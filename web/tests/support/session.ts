@@ -46,3 +46,16 @@ export async function openPublicPage(page: Page): Promise<void> {
   });
   await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
 }
+
+/** Lets the API handle the request but keeps its answer from the page until `release` is called. */
+export async function holdAnswer(page: Page, url: string) {
+  const answered = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  await page.route(url, async (route) => {
+    const response = await route.fetch();
+    answered.resolve();
+    await released.promise;
+    await route.fulfill({ response });
+  });
+  return { answered: answered.promise, release: released.resolve };
+}

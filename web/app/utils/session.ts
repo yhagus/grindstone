@@ -5,10 +5,16 @@ import type { SessionEnd } from "./sharedSession";
 /**
  * This tab's view of the session named `id`. Signed in without an access token means that the session
  * is open as far as this tab knows, and that the next request has to fetch a token first.
- * `activeIdentity` is missing only until the API has said what the session acts under.
+ * `activeIdentity` and `availableIdentities` are missing only until the API has said what they are.
  */
 type TabState =
-  | { isSignedIn: true; id: string; activeIdentity?: SessionIdentity; accessToken?: string }
+  | {
+      isSignedIn: true;
+      id: string;
+      activeIdentity?: SessionIdentity;
+      availableIdentities?: DashboardIdentity[];
+      accessToken?: string;
+    }
   | { isSignedIn: false; id?: string; endedBy?: SessionEnd };
 
 export interface Session {
@@ -19,8 +25,16 @@ export interface Session {
    * while the API cannot be reached to find out.
    */
   readonly activeIdentity: ComputedRef<SessionIdentity | undefined>;
+  /** The identities that the session can act under, as the API last said. Empty while unknown. */
+  readonly availableIdentities: ComputedRef<DashboardIdentity[]>;
   /** Throws what `unwrap` throws when the API refuses or cannot be reached. */
   signIn(credentials: components["schemas"]["v1LoginRequest"]): Promise<void>;
+  /**
+   * Makes the session act under `identityType`. The route guard then opens its dashboard. When the
+   * session turns out to have ended, this resolves and the route guard opens the sign-in page.
+   * Throws what `unwrap` throws when the API refuses or cannot be reached.
+   */
+  selectIdentity(identityType: DashboardIdentity): Promise<void>;
   /**
    * Always ends the session in every tab, even when the API does not confirm it. A sign-in that
    * another tab finishes in the meantime is a new session, which this tab then takes over.
@@ -32,6 +46,7 @@ export interface Session {
 interface Access {
   accessToken: string;
   activeIdentity: SessionIdentity;
+  availableIdentities: DashboardIdentity[];
 }
 
 interface SessionParts {
@@ -40,7 +55,8 @@ interface SessionParts {
   restore(): Promise<void>;
   /**
    * `fetch` with the access token. When the token has expired, it gets a new one and sends the
-   * request once more. Throws when that fails for any reason but a refusal.
+   * request once more, unless the session now acts under another identity than when the request was
+   * made. Throws when that fails for any reason but a refusal.
    */
   fetchWithSession(request: Request): Promise<Response>;
 }
@@ -123,25 +139,71 @@ export function createSession(authApi: ApiClient): SessionParts {
   }
 
   /** Continues session `id` with what the API has just granted. Tells the other tabs its identity. */
-  function openSession(id: string, { accessToken, activeIdentity }: Access): void {
-    state.value = { isSignedIn: true, id, activeIdentity, accessToken };
-    writeSessionIdentity(id, activeIdentity);
+  function openSession(id: string, access: Access): void {
+    state.value = { isSignedIn: true, id, ...access };
+    writeSessionIdentity(id, access.activeIdentity);
   }
 
   /** Returns `undefined` when the API refuses the refresh cookie. Needs the turn. */
   async function refreshAccess(signal: AbortSignal): Promise<Access | undefined> {
     try {
-      const { accessToken, activeIdentity } = await unwrap(
+      const { accessToken, activeIdentity, availableIdentities } = await unwrap(
         trackRefresh(() =>
           // `keepalive` lets the answer deliver its cookie after this tab is closed or reloaded.
           authApi.POST("/api/v1/auth/refresh", { body: {}, keepalive: true, signal }),
         ),
       );
-      return { accessToken, activeIdentity: toSessionIdentity(activeIdentity) };
+      return {
+        accessToken,
+        activeIdentity: toSessionIdentity(activeIdentity),
+        availableIdentities,
+      };
     } catch (error) {
       if (isRefusal(error, "AUTH_INVALID_REFRESH_TOKEN")) return undefined;
       throw error;
     }
+  }
+
+  /**
+   * Selects `identityType` for the session that this tab has when its turn comes. The API refuses the
+   * access token when it has expired and when another tab changed the identity. A new one then shows
+   * what the session acts under now, and whether there is still something to select. Needs the turn.
+   */
+  async function selectIdentityInTurn(identityType: DashboardIdentity): Promise<void> {
+    try {
+      return await requestIdentity(identityType);
+    } catch (error) {
+      if (!isRefusal(error, "AUTH_UNAUTHENTICATED")) throw error;
+    }
+
+    await renewInTurn();
+    const renewed = state.value;
+    if (!renewed.isSignedIn || renewed.activeIdentity === identityType) return;
+    if (!renewed.availableIdentities?.includes(identityType)) {
+      throw new ApiError(403, {
+        errorCode: "AUTH_IDENTITY_UNAVAILABLE",
+        message: `The session can no longer act as ${identityType}.`,
+      });
+    }
+    await requestIdentity(identityType);
+  }
+
+  /** Asks the API once, with the access token as it is. Needs the turn. */
+  async function requestIdentity(identityType: DashboardIdentity): Promise<void> {
+    const tab = state.value;
+    if (!tab.isSignedIn) return;
+
+    // Without a token, the API refuses the request as it does with an expired one.
+    const headers = tab.accessToken ? { Authorization: `Bearer ${tab.accessToken}` } : {};
+    const { accessToken, user } = await unwrap(
+      authApi.POST("/api/v1/auth/identity", {
+        body: { identityType },
+        headers,
+        signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
+      }),
+    );
+    if (hasEnded(tab.id)) return followRecord();
+    openSession(tab.id, toAccess(accessToken, user));
   }
 
   async function fetchWithSession(request: Request): Promise<Response> {
@@ -159,7 +221,10 @@ export function createSession(authApi: ApiClient): SessionParts {
 
     const renewed = state.value;
     const isSameSession = renewed.isSignedIn && renewed.id === tab.id;
-    if (isSameSession && renewed.accessToken) return send(secondRequest, renewed.accessToken);
+    // What a page asked for under one identity must never happen under the other.
+    const isSameIdentity =
+      isSameSession && (!tab.activeIdentity || renewed.activeIdentity === tab.activeIdentity);
+    if (isSameIdentity && renewed.accessToken) return send(secondRequest, renewed.accessToken);
     return refusal ?? fetch(secondRequest);
   }
 
@@ -193,6 +258,9 @@ export function createSession(authApi: ApiClient): SessionParts {
     activeIdentity: computed(() =>
       state.value.isSignedIn ? state.value.activeIdentity : undefined,
     ),
+    availableIdentities: computed(() =>
+      state.value.isSignedIn ? (state.value.availableIdentities ?? []) : [],
+    ),
 
     async signIn(credentials) {
       await takeSessionTurn(async () => {
@@ -203,11 +271,18 @@ export function createSession(authApi: ApiClient): SessionParts {
           authApi.POST("/api/v1/auth/login", { body: credentials, signal }),
         );
         const id = createSessionId();
-        openSession(id, {
-          accessToken,
-          activeIdentity: toSessionIdentity(user.activeIdentity),
-        });
+        openSession(id, toAccess(accessToken, user));
         writeSessionRecord({ id, status: "open" });
+      });
+    },
+
+    async selectIdentity(identityType) {
+      const { id } = state.value;
+      await takeSessionTurn(async () => {
+        followRecord();
+        // The choice was about a session that has been replaced, perhaps by one of another user.
+        if (state.value.id !== id) return;
+        await selectIdentityInTurn(identityType);
       });
     },
 
@@ -249,6 +324,19 @@ export function createSession(authApi: ApiClient): SessionParts {
       }
     },
   };
+}
+
+function toAccess(accessToken: string, user: components["schemas"]["v1UserView"]): Access {
+  return {
+    accessToken,
+    activeIdentity: toSessionIdentity(user.activeIdentity),
+    availableIdentities: user.availableIdentities,
+  };
+}
+
+/** Whether any tab has ended or replaced session `id`. */
+function hasEnded(id: string): boolean {
+  return isReplaced(id) || (readSessionRecord()?.status ?? "open") !== "open";
 }
 
 /** Whether a later sign-in, in any tab, took the place of session `id`. */

@@ -17,13 +17,62 @@ type Role struct {
 	Permissions          []string
 }
 
+// AdminRole is the system role that holds every permission.
+const AdminRole = "admin"
+
+// AssignedTo returns the identities that receive r when it is assigned to a
+// user, given its grants. A role with grants, or admin, belongs to
+// administrator and any other role to staff. The system role user always
+// belongs to staff and, while it has grants, to administrator too.
+// 00008_user_identities.sql applied the same rule to earlier assignments.
+func (r Role) AssignedTo() []IdentityType {
+	granting := len(r.Permissions) > 0
+	switch {
+	case r.IsSystem && r.Name == DefaultRole && granting:
+		return []IdentityType{AdministratorIdentity, StaffIdentity}
+	case r.IsSystem && r.Name == DefaultRole:
+		return []IdentityType{StaffIdentity}
+	case r.IsSystem && r.Name == AdminRole || granting:
+		return []IdentityType{AdministratorIdentity}
+	default:
+		return []IdentityType{StaffIdentity}
+	}
+}
+
+// permissionCatalog lists every permission with the identity it works under.
+// Another identity cannot exercise it, whatever its roles grant.
+var permissionCatalog = []struct {
+	name     string
+	identity IdentityType
+}{
+	{"users:read", AdministratorIdentity},
+	{"users:create", AdministratorIdentity},
+	{"users:update", AdministratorIdentity},
+	{"users:delete", AdministratorIdentity},
+	{"roles:read", AdministratorIdentity},
+	{"roles:create", AdministratorIdentity},
+	{"roles:update", AdministratorIdentity},
+	{"roles:delete", AdministratorIdentity},
+	{"sessions:read", AdministratorIdentity},
+	{"sessions:revoke", AdministratorIdentity},
+}
+
 // Permissions returns the permission catalog roles grant from.
 func Permissions() []string {
-	return []string{
-		"users:read", "users:create", "users:update", "users:delete",
-		"roles:read", "roles:create", "roles:update", "roles:delete",
-		"sessions:read", "sessions:revoke",
+	names := make([]string, len(permissionCatalog))
+	for i, p := range permissionCatalog {
+		names[i] = p.name
 	}
+	return names
+}
+
+func permissionWorksUnder(name string, identity IdentityType) bool {
+	for _, p := range permissionCatalog {
+		if p.name == name {
+			return p.identity == identity
+		}
+	}
+	return false
 }
 
 type RoleWriter interface {

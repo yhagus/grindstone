@@ -45,6 +45,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Opens a session under the user's only available identity. With several, the session has no active identity, and operations that need a permission fail with 403 AUTH_IDENTITY_REQUIRED. Without one the sign-in fails with 403 AUTH_NO_IDENTITY. */
         post: operations["AuthService_Login"];
         delete?: never;
         options?: never;
@@ -141,7 +142,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Rotates the refresh token, read from the body or, when absent there, from the refresh_token cookie. Reusing a rotated token revokes its session. */
+        /** @description Rotates the refresh token, read from the body or, when absent there, from the refresh_token cookie. Reusing a rotated token revokes its session. Replaces an active identity that is no longer available, and activates the only one left. Without any the session ends with 401 AUTH_INVALID_REFRESH_TOKEN. */
         post: operations["AuthService_Refresh"];
         delete?: never;
         options?: never;
@@ -375,6 +376,12 @@ export interface components {
             roleIds?: components["schemas"]["v1RoleIds"];
             emailVerified?: boolean;
         };
+        UserViewIdentity: {
+            /** @enum {string} */
+            identityType: "administrator" | "staff";
+            enabled: boolean;
+            roles: components["schemas"]["UserViewRole"][];
+        };
         UserViewRole: {
             /** Format: uuid */
             id: string;
@@ -482,6 +489,13 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             current: boolean;
+            /** @description Where the user signed in. The value local means email and password. */
+            provider: string;
+            /**
+             * @description The identity the session acts under. Empty before a choice.
+             * @enum {string}
+             */
+            activeIdentity: "" | "administrator" | "staff";
         };
         v1TokenPair: {
             accessToken: string;
@@ -493,6 +507,13 @@ export interface components {
             expiresIn: number;
             /** @enum {string} */
             tokenType: "Bearer";
+            /**
+             * @description The identity the session acts under. Empty before a choice.
+             * @enum {string}
+             */
+            activeIdentity: "" | "administrator" | "staff";
+            /** @description Identities the session can act under. */
+            availableIdentities: ("administrator" | "staff")[];
         };
         v1UpdateProfileRequest: {
             name: string;
@@ -510,6 +531,14 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            identities: components["schemas"]["UserViewIdentity"][];
+            /**
+             * @description The identity the caller's own session acts under, whose roles and permissions this view then shows. Empty before a choice, and always when viewing a user as an administrator.
+             * @enum {string}
+             */
+            activeIdentity: "" | "administrator" | "staff";
+            /** @description Identities the caller's own session can act under. Empty when viewing a user as an administrator. */
+            availableIdentities: ("administrator" | "staff")[];
         };
         v1VerifyEmailRequest: {
             token: string;
@@ -518,7 +547,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
             details?: {

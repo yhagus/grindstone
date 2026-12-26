@@ -17,8 +17,6 @@ type user struct {
 	CreatedAt, UpdatedAt            time.Time
 }
 
-type userRole struct{ UserID, RoleID string }
-
 type seedWriter struct{ roleWriter }
 
 func (s *Store) WithSeedTransaction(ctx context.Context, fn func(biz.SeedWriter) error) error {
@@ -56,12 +54,22 @@ func (w seedWriter) EnsureAdministrator(u biz.User, roleID string) error {
 		return result.Error
 	}
 	if result.RowsAffected == 1 {
-		return w.tx.Create(&userRole{UserID: u.ID, RoleID: roleID}).Error
+		if err := linkLocal(w.tx, u.ID); err != nil {
+			return err
+		}
+		if err := ensureIdentity(w.tx, u.ID, biz.AdministratorIdentity); err != nil {
+			return err
+		}
+		return w.tx.Create(&userRole{UserID: u.ID, RoleID: roleID, IdentityType: biz.AdministratorIdentity}).Error
 	}
 	// A pre-registered address must never receive administrator privileges.
+	// Only an enabled Administrator identity holding the role counts as one.
+	administrators := w.tx.Model(&userRole{}).Select("user_id").
+		Joins("JOIN user_identities USING (user_id, identity_type)").
+		Where("role_id = ? AND identity_type = ? AND enabled", roleID, biz.AdministratorIdentity)
 	var admin user
 	result = w.tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").
-		Where("email = ? AND id IN (?)", u.Email, w.tx.Model(&userRole{}).Select("user_id").Where("role_id = ?", roleID)).
+		Where("email = ? AND id IN (?)", u.Email, administrators).
 		Limit(1).Find(&admin)
 	if result.Error != nil {
 		return result.Error

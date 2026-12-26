@@ -73,4 +73,30 @@ func testSeed(t *testing.T, run func(string) string) {
 	if other.Name != "Other" || other.EmailVerified || len(other.RoleIDs) != 0 || !slices.Equal(member.Permissions, []string{"users:read"}) {
 		t.Fatal("seed changed unrelated data")
 	}
+	if got := state.Identities(t, first.member); !slices.Equal(got, []string{"administrator"}) {
+		t.Fatalf("seeded account has identities %v, want administrator alone", got)
+	}
+	// The address alone proves nothing: neither a Staff user nor an account
+	// whose Administrator identity is disabled becomes the administrator.
+	refuseSeed := func(address string) {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), "make", "db-seed")
+		cmd.Env = append(cmd.Environ(), "SEED_ADMIN_EMAIL="+address)
+		if out, err := cmd.CombinedOutput(); err == nil {
+			t.Fatalf("seed accepted %s: %s", address, out)
+		}
+	}
+	refuseSeed("other@example.test")
+	if got, _ := state.User(t, "other@example.test"); got.EmailVerified || len(got.RoleIDs) != 0 {
+		t.Fatalf("refused seed left %+v", got)
+	}
+	if got := state.Identities(t, other.ID); !slices.Equal(got, []string{"staff"}) {
+		t.Fatalf("refused seed left identities %v, want staff alone", got)
+	}
+	state.SetIdentityEnabled(t, first.member, "administrator", false)
+	refuseSeed("admin@example.test")
+	if got := state.Identities(t, first.member); !slices.Equal(got, []string{"administrator disabled"}) {
+		t.Fatalf("refused seed left identities %v, want administrator disabled", got)
+	}
+	state.SetIdentityEnabled(t, first.member, "administrator", true)
 }

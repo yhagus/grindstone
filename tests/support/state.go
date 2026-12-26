@@ -1,6 +1,7 @@
 package support
 
 import (
+	"crypto/sha256"
 	"database/sql"
 	"path/filepath"
 	"strings"
@@ -76,4 +77,70 @@ func split(list sql.NullString) []string {
 		return nil
 	}
 	return strings.Split(list.String, ",")
+}
+
+// InsertSystemRole stores a system role, as the seed does.
+func (s *State) InsertSystemRole(t *testing.T, id, name string) {
+	t.Helper()
+	s.exec(t, "INSERT INTO roles(id, name, is_system) VALUES ($1, $2, true)", id, name)
+}
+
+// InsertAccountBeforeIdentities stores u with its roles and a session that
+// refreshToken continues, in the schema before 00008_user_identities.sql.
+func (s *State) InsertAccountBeforeIdentities(t *testing.T, u User, refreshToken string) {
+	t.Helper()
+	s.exec(t, "INSERT INTO users(id, email, name, password_digest, email_verified) VALUES ($1, $2, $3, $4, $5)",
+		u.ID, u.Email, u.Name, u.PasswordDigest, u.EmailVerified)
+	for _, role := range u.RoleIDs {
+		s.exec(t, "INSERT INTO user_roles(user_id, role_id) VALUES ($1, $2)", u.ID, role)
+	}
+	digest := sha256.Sum256([]byte(refreshToken))
+	s.exec(t, `INSERT INTO sessions(id, user_id, created_at, last_used_at, expires_at, refresh_digest)
+		VALUES (gen_random_uuid(), $1, now(), now(), now() + interval '1 day', $2)`, u.ID, digest[:])
+}
+
+// Identities lists the user's identities in name order, a disabled one with
+// the suffix " disabled".
+func (s *State) Identities(t *testing.T, userID string) []string {
+	t.Helper()
+	var list sql.NullString
+	err := s.db.QueryRowContext(t.Context(), `SELECT string_agg(identity_type || CASE WHEN enabled THEN '' ELSE ' disabled' END, ',' ORDER BY identity_type)
+		FROM user_identities WHERE user_id = $1`, userID).Scan(&list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return split(list)
+}
+
+// SetIdentityEnabled enables or disables an identity the user holds.
+func (s *State) SetIdentityEnabled(t *testing.T, userID, identity string, enabled bool) {
+	t.Helper()
+	s.exec(t, "UPDATE user_identities SET enabled = $1 WHERE user_id = $2 AND identity_type = $3", enabled, userID, identity)
+}
+
+// PermitIdentities makes provider an enabled sign-in provider that permits
+// exactly identities. No product code signs in through a provider other than
+// "local", so tests continue the sessions that InsertProviderSession stores.
+func (s *State) PermitIdentities(t *testing.T, provider string, identities ...string) {
+	t.Helper()
+	s.exec(t, "INSERT INTO sign_in_providers(provider) VALUES ($1) ON CONFLICT DO NOTHING", provider)
+	s.exec(t, "DELETE FROM sign_in_provider_identities WHERE provider = $1", provider)
+	for _, identity := range identities {
+		s.exec(t, "INSERT INTO sign_in_provider_identities(provider, identity_type) VALUES ($1, $2)", provider, identity)
+	}
+}
+
+// LinkProvider records that provider knows the user as subject.
+func (s *State) LinkProvider(t *testing.T, provider, subject, userID string) {
+	t.Helper()
+	s.exec(t, "INSERT INTO user_provider_links(provider, subject, user_id) VALUES ($1, $2, $3)", provider, subject, userID)
+}
+
+// InsertProviderSession stores a day-long session of the user through
+// provider, without an active identity. Enter it by refreshing refreshToken.
+func (s *State) InsertProviderSession(t *testing.T, provider, userID, refreshToken string) {
+	t.Helper()
+	digest := sha256.Sum256([]byte(refreshToken))
+	s.exec(t, `INSERT INTO sessions(id, user_id, provider, created_at, last_used_at, expires_at, refresh_digest)
+		VALUES (gen_random_uuid(), $1, $2, now(), now(), now() + interval '1 day', $3)`, userID, provider, digest[:])
 }

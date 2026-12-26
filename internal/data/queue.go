@@ -30,11 +30,12 @@ const (
 	// drainTimeout is how long running deliveries may finish after Shutdown
 	// starts. Then they are interrupted.
 	drainTimeout = 8 * time.Second
-	// evictionCheckInterval is the pause while Redis does not answer.
-	evictionCheckInterval = 10 * time.Second
 	// ShutdownTimeout bounds Shutdown. After drainTimeout it leaves an
 	// interrupted delivery time to record its outcome.
 	ShutdownTimeout = 14 * time.Second
+
+	// evictionCheckInterval is the pause while Redis does not answer.
+	evictionCheckInterval = 10 * time.Second
 )
 
 func queueRedis(addr string) asynq.RedisClientOpt {

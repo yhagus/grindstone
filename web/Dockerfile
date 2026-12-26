@@ -16,14 +16,22 @@ WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/pnpm-store \
     pnpm_config_store_dir=/pnpm-store pnpm install --frozen-lockfile
-# The static files keep the API address they are built with.
-ARG NUXT_PUBLIC_API_BASE_URL=http://localhost:8000
-RUN NUXT_PUBLIC_API_BASE_URL="$NUXT_PUBLIC_API_BASE_URL" \
+# nginx replaces this placeholder with the setting of the container.
+RUN NUXT_PUBLIC_API_BASE_URL=__API_BASE_URL__ \
     pnpm_config_verify_deps_before_run=error pnpm build
 
 # Production: the static files on nginx, as a non-root user. It stays last, so
 # a build without a target makes it.
 FROM nginxinc/nginx-unprivileged:1.30-alpine AS production
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Settings of the container. An empty address means that the browser finds the
+# API at the address of the application, where nginx forwards /api to API_UPSTREAM.
+ENV API_UPSTREAM=api:8000 \
+    NUXT_PUBLIC_API_BASE_URL=
+# How the base image fills in the template: with its DNS servers, and with
+# nothing else from the environment, so that nginx keeps its own variables.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|NUXT_PUBLIC_API_BASE_URL|NGINX_LOCAL_RESOLVERS)$"
+COPY scripts/check-image-settings.sh /docker-entrypoint.d/05-check-image-settings.sh
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /src/.output/public /usr/share/nginx/html
 EXPOSE 8080

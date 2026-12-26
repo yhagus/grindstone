@@ -19,17 +19,22 @@ const editableFiles = [
       </h1>
       <p class="max-w-prose text-lg text-pretty text-muted-foreground">
         It is a separate application from the API and talks to it over HTTP. Start the API too, then
-        use the links below to check that it answers.
+        sign in to check that it answers.
       </p>
     </section>
 
     <section aria-labelledby="api-heading" class="space-y-4">
       <h2 id="api-heading" class="text-xl font-semibold">API</h2>
-      <p>
+      <p v-if="!apiBaseUrl">
+        This application forwards
+        <code class="font-mono text-sm font-medium">/api</code> to the API. The API's documentation
+        and health check are only at its own address.
+      </p>
+      <p v-else>
         This application uses the API at
         <code class="font-mono text-sm font-medium wrap-anywhere">{{ apiBaseUrl }}</code>
       </p>
-      <div class="flex flex-col gap-3 sm:flex-row">
+      <div v-if="apiBaseUrl" class="flex flex-col gap-3 sm:flex-row">
         <Button as-child size="lg">
           <a :href="`${apiBaseUrl}/docs`"
             ><BookOpen aria-hidden="true" />Read the API documentation</a

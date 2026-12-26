@@ -3,6 +3,9 @@ export const apiErrorMessages = defineMessages({
     unreachable: "The server could not be reached. Check your connection and try again.",
     rateLimited: "Too many attempts. Wait a few minutes and try again.",
     registrationClosed: "Registration is closed. Ask an administrator for an account.",
+    localSignInDisabled:
+      "Signing in with a password is turned off here. Ask an administrator how to sign in.",
+    forbidden: "You do not have permission for this. Ask an administrator for access.",
     identityUnavailable:
       "You cannot open that dashboard with this sign-in. Ask an administrator for access.",
     identityRequired: "Choose a dashboard before you continue.",
@@ -13,6 +16,9 @@ export const apiErrorMessages = defineMessages({
     unreachable: "Server tidak dapat dihubungi. Periksa koneksi Anda, lalu coba lagi.",
     rateLimited: "Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.",
     registrationClosed: "Pendaftaran ditutup. Minta akun kepada administrator.",
+    localSignInDisabled:
+      "Masuk dengan kata sandi dinonaktifkan di sini. Tanyakan kepada administrator cara masuk.",
+    forbidden: "Anda tidak memiliki izin untuk ini. Minta akses kepada administrator.",
     identityUnavailable:
       "Anda tidak dapat membuka dasbor itu dengan sesi masuk ini. Minta akses kepada administrator.",
     identityRequired: "Pilih dasbor sebelum melanjutkan.",

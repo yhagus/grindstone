@@ -3,6 +3,8 @@ import { apiErrorMessages } from "~/messages/apiErrors";
 interface ApiErrorMessages {
   /** Explains a failure that any request can have. Handle the codes specific to a page before this. */
   describeApiError(error: unknown): string;
+  /** Says that passwords do not work here, before or after a request. */
+  localSignInDisabled: ComputedRef<string>;
   /** The message for an `email` field, or `undefined` when the API did not reject its format. */
   describeEmailRejection(error: unknown): string | undefined;
 }
@@ -20,6 +22,10 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.rateLimited;
         case "AUTH_REGISTRATION_CLOSED":
           return messages.value.registrationClosed;
+        case "AUTH_LOCAL_SIGN_IN_DISABLED":
+          return messages.value.localSignInDisabled;
+        case "AUTH_FORBIDDEN":
+          return messages.value.forbidden;
         case "AUTH_IDENTITY_UNAVAILABLE":
           return messages.value.identityUnavailable;
         case "AUTH_IDENTITY_REQUIRED":
@@ -28,6 +34,7 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.unexpected;
       }
     },
+    localSignInDisabled: computed(() => messages.value.localSignInDisabled),
     describeEmailRejection(error) {
       return rejectedFields(error).includes("email") ? messages.value.invalidEmail : undefined;
     },

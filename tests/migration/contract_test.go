@@ -72,6 +72,15 @@ var (
 		"lastUsedAt": instant, "expiresAt": instant, "current": boolean,
 		"provider": text, "activeIdentity": activeIdentity,
 	}))
+	userSessionPage = object(map[string]shape{
+		"items": arrayOf(*object(map[string]shape{
+			"id": id, "userAgent": nullableText, "ip": nullableText, "createdAt": instant,
+			"lastUsedAt": instant, "expiresAt": instant, "current": boolean,
+			"provider": text, "activeIdentity": activeIdentity,
+			"user": *object(map[string]shape{"id": id, "name": text, "email": email}),
+		})),
+		"total": integer, "page": integer, "limit": integer,
+	})
 	roleViews = arrayOf(*roleView)
 	tokenPair = object(map[string]shape{
 		"accessToken": text, "refreshToken": text, "expiresIn": integer, "tokenType": oneOf("Bearer"),
@@ -108,7 +117,7 @@ var (
 			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE",
 			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
 			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE", "NOT_FOUND", "USER_EMAIL_TAKEN",
-			"USER_CANNOT_DELETE_SELF", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
+			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
 		"message":  text,
@@ -163,16 +172,20 @@ var operations = map[string]operation{
 	"SessionService_ListMySessions":      {method: "GET", path: "/api/v1/auth/sessions", status: 200, reply: &sessionViews},
 	"SessionService_RevokeMySession":     {method: "DELETE", path: "/api/v1/auth/sessions/{id}", status: 204},
 	"SessionService_RevokeOtherSessions": {method: "DELETE", path: "/api/v1/auth/sessions", status: 204},
-	"SessionService_ListUserSessions":    {method: "GET", path: "/api/v1/users/{id}/sessions", status: 200, reply: &sessionViews},
-	"SessionService_RevokeUserSession":   {method: "DELETE", path: "/api/v1/users/{id}/sessions/{sessionId}", status: 204},
+	"SessionService_ListSessions": {method: "GET", path: "/api/v1/sessions", status: 200, reply: userSessionPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"SessionService_ListUserSessions":  {method: "GET", path: "/api/v1/users/{id}/sessions", status: 200, reply: &sessionViews},
+	"SessionService_RevokeUserSession": {method: "DELETE", path: "/api/v1/users/{id}/sessions/{sessionId}", status: 204},
 
 	"UserService_ListUsers": {method: "GET", path: "/api/v1/users", status: 200, reply: userPage,
-		query: map[string]shape{"page": integer, "limit": integer, "search": text}},
+		query: map[string]shape{"page": integer, "limit": integer, "search": text, "identity": identityType}},
 	"UserService_GetUser": {method: "GET", path: "/api/v1/users/{id}", status: 200, reply: userView},
 	"UserService_CreateUser": {method: "POST", path: "/api/v1/users", status: 201, reply: userView,
 		request: object(map[string]shape{"email": email, "password": text, "name": text, "roleIds?": arrayOf(id), "emailVerified?": boolean})},
 	"UserService_UpdateUser": {method: "PATCH", path: "/api/v1/users/{id}", status: 200, reply: userView,
 		request: object(map[string]shape{"email?": email, "password?": text, "name?": text, "roleIds?": arrayOf(id), "emailVerified?": boolean})},
+	"UserService_SetUserIdentity": {method: "PUT", path: "/api/v1/users/{id}/identities/{identityType}", status: 200, reply: userView,
+		request: object(map[string]shape{"enabled": boolean})},
 	"UserService_DeleteUser": {method: "DELETE", path: "/api/v1/users/{id}", status: 204},
 
 	"RoleService_ListRoles": {method: "GET", path: "/api/v1/roles", status: 200, reply: &roleViews},
@@ -528,11 +541,19 @@ func testResponses(t *testing.T, base, inbox string) {
 	if len(devices.([]any)) != 1 {
 		t.Fatalf("managed sessions = %v, want 1", devices)
 	}
+	all, _ := c.ok(t, "SessionService_ListSessions", request{token: admin, query: "?limit=1"})
+	if newest := all.(map[string]any)["items"].([]any); len(newest) != 1 || field(t, newest[0], "id") != field(t, devices.([]any)[0], "id") {
+		t.Errorf("newest session = %v, want the managed user's", newest)
+	}
+	c.fail(t, "SessionService_ListSessions", request{token: admin, query: "?limit=101&sort=name"}, 400, "VALIDATION_FAILED", "limit", "sort")
 	c.ok(t, "SessionService_RevokeUserSession", request{token: admin, params: []string{userID[0], field(t, devices.([]any)[0], "id")}})
 	devices, _ = c.ok(t, "SessionService_ListUserSessions", request{token: admin, params: userID})
 	if len(devices.([]any)) != 0 {
 		t.Errorf("managed sessions = %v, want an empty array", devices)
 	}
+	c.ok(t, "UserService_SetUserIdentity", request{token: admin, params: []string{userID[0], "staff"}, body: `{"enabled":false}`})
+	c.fail(t, "UserService_SetUserIdentity", request{token: admin, params: []string{unknown, "staff"}, body: `{"enabled":false}`}, 404, "NOT_FOUND")
+	c.fail(t, "UserService_SetUserIdentity", request{token: admin, params: []string{userID[0], "owner"}}, 400, "VALIDATION_FAILED", "enabled", "identityType")
 	c.ok(t, "UserService_DeleteUser", request{token: admin, params: userID})
 	c.ok(t, "RoleService_DeleteRole", request{token: admin, params: roleID})
 
@@ -729,8 +750,12 @@ func checkParameters(t *testing.T, doc description, got []parameter, want operat
 		delete(expected, key)
 		switch param.In {
 		case "path":
-			if !param.Required || param.Type != "string" || param.Format != "uuid" {
-				t.Errorf("%s = %+v, want a required UUID", key, param)
+			format := "uuid"
+			if param.Name == "identityType" {
+				format = ""
+			}
+			if !param.Required || param.Type != "string" || param.Format != format {
+				t.Errorf("%s = %+v, want a required string with format %q", key, param, format)
 			}
 		case "query":
 			if param.Required || param.Type != want.query[param.Name].kind {

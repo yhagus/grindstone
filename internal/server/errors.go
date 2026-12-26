@@ -44,7 +44,7 @@ func describe(err error) problem {
 		p.Status, p.Message = 403, "Forbidden"
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
-	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.RoleProtected,
+	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.LastAdministrator, biz.RoleProtected,
 		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:

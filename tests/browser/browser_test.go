@@ -40,6 +40,7 @@ var groups = []group{
 	{name: "verification-off", specs: `web/tests/verification-off/[^/]+\.spec\.ts$`, settings: []string{"EMAIL_VERIFICATION_ENABLED=false"}},
 	{name: "local-mail", specs: `web/tests/session\.spec\.ts$`, settings: []string{"MAIL_MODE=local", "SMTP_ADDR="}},
 	{name: "short-access-token", specs: `web/tests/short-access-token/[^/]+\.spec\.ts$`, settings: []string{"ACCESS_TOKEN_TTL=3s"}},
+	{name: "two-providers", specs: `web/tests/two-providers/[^/]+\.spec\.ts$`, serve: (*app).serveTwoProviders},
 	{name: "one-origin", specs: `web/tests/(browser-origin|session|session-tabs)\.spec\.ts$`, serve: (*app).serveOneOrigin},
 	{name: "split-hosts", specs: `web/tests/(browser-origin|session|session-tabs)\.spec\.ts$`, serve: (*app).serveSplitHosts},
 	// Production marks the refresh cookie Secure. Chromium accepts that over

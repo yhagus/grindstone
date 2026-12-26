@@ -48,7 +48,7 @@ func TestDatabase(t *testing.T) {
 			t.Fatal(out)
 		}
 	}
-	redis, err := tc.Run(ctx, "redis:7-alpine", tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
+	redis, err := tc.Run(ctx, support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
 	if err != nil {
 		t.Fatal(err)
 	}

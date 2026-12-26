@@ -227,6 +227,7 @@ docker compose exec web sh /app/scripts/web-container.sh pnpm generate:api
 | `make test`, `make test-race` | Run every Go test of the project, optionally with the race detector |
 | `make test-feature` | Run only the feature tests in `tests/`, which start their own containers |
 | `make cover` | Run every Go test with race detection and write `coverage.out` |
+| `make db-backup`, `make db-restore` | Move a PostgreSQL 16 database to the pinned version; see [the steps](docs/postgresql-upgrade.md) |
 | `make build` | Build every command into `bin/` |
 | `make web-check` | Check the format, lint rules and types of the web application |
 | `make web-build` | Build the web application into `web/.output/public` |
@@ -531,17 +532,22 @@ ports directly. `cmd/server/services.go` builds them.
 ## PostgreSQL
 
 Development and tests run the PostgreSQL version in
-`deploy/compose/dependencies.yaml`. A development database from before
-version 18 is not converted: `docker compose up` starts an empty one, so run
-`make db-migrate` and `make db-seed` again. The old data stays in the unnamed
-volume of the earlier container until you delete that volume.
+`deploy/compose/dependencies.yaml`. The database is in the volume
+`postgres-data`. To keep it elsewhere, set `POSTGRES_DATA` in `.env` to an
+absolute host path. It survives a replaced container and
+`docker compose down`, but `docker compose down --volumes` deletes the volume.
+
+A database from before version 18 is not converted, and in development it is
+in an unnamed volume that `docker volume prune` can delete.
+[Upgrade PostgreSQL 16 and recover](docs/postgresql-upgrade.md) explains how
+to find it and move it with `make db-backup` and `make db-restore`. To start
+with an empty database instead, run `make db-migrate` and `make db-seed`.
 
 Run `make db-status` to list pending and applied Goose migrations.
 Run `make db-migrate` after pulling new migrations. Server startup never
 changes the schema. Back up your data before `make db-rollback`, which
 undoes the last migration and can drop tables. Run migrations from one
-process at a time. The local database is in the volume `postgres-data`, which
-survives `docker compose down` but not `docker compose down --volumes`. For an external database set DB_ADDR (host:port),
+process at a time. For an external database set DB_ADDR (host:port),
 DB_NAME, DB_USER, DB_PASSWORD and DB_SSLMODE (use verify-full with a
 trusted certificate). Check these settings if /health returns 503.
 

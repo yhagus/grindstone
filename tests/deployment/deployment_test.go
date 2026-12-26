@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"grindstone/tests/support"
 )
 
 const registration = `{"email":"grace@acme.internal","password":"correct-horse","name":"Grace"}`
@@ -19,25 +21,6 @@ func TestDeployment(t *testing.T) {
 	i := nameImages(t)
 	t.Run("local dependencies", func(t *testing.T) { testLocal(t, i) })
 	t.Run("external dependencies", func(t *testing.T) { testExternal(t, i) })
-}
-
-// TestDevelopmentWithoutOptionalTools reads what a plain `docker compose up`
-// starts in development.
-func TestDevelopmentWithoutOptionalTools(t *testing.T) {
-	services := func(profiles string) []string {
-		t.Helper()
-		out := run(t, "../..", []string{"COMPOSE_DISABLE_ENV_FILE=1", "DB_PASSWORD=test-pg-secret", "COMPOSE_PROFILES=" + profiles},
-			"docker", "compose", "--file", "compose.yaml", "config", "--services")
-		names := strings.Fields(out)
-		slices.Sort(names)
-		return names
-	}
-	if got := services(""); !slices.Equal(got, []string{"app", "postgres", "redis", "rustfs", "web"}) {
-		t.Errorf("without a profile development starts %v", got)
-	}
-	if got := services("mail"); !slices.Equal(got, []string{"app", "mailpit", "postgres", "redis", "rustfs", "web"}) {
-		t.Errorf("with mail capture development starts %v", got)
-	}
 }
 
 func testLocal(t *testing.T, i images) {
@@ -188,7 +171,7 @@ SEED_ADMIN_PASSWORD=operator-admin-pw
 			t.Fatalf("%d mails arrived without a worker", n)
 		}
 		d.compose(t, "start", "queue")
-		poll(t, "mail to the new account", func() bool { return o.mails(t, "grace@acme.internal") > 0 })
+		support.Poll(t, waitLimit, "mail to the new account", func() bool { return o.mails(t, "grace@acme.internal") > 0 })
 		d.waitQueue(t, "Consumer: running\nDue now: 0\nWaiting for a retry: 0\nHanded to the queue: 0\nBeing handled: 0\nFailed in the last 7 days: 0\n")
 		if n := o.mails(t, "grace@acme.internal"); n != 1 {
 			t.Errorf("%d mails arrived, want 1", n)

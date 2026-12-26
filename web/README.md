@@ -153,6 +153,18 @@ The API emails links to `/verify-email?token=...` and `/reset-password?token=...
 
 Changing the password ends every session of the account, so `/reset-password` also ends the session in this browser and continues at `/login`. To confirm a finished step there, set `useSignInNotice()` before the navigation and add its text to `stepCompleted` in `app/messages/signIn.ts`.
 
+## Invitations
+
+On an installation [without a mail server](../README.md#invitations), Administrators invite colleagues at `/admin/invitations`. The page builds the link `/accept-invitation#token=...` under the address that the Administrator is using. The token is as good as an account until it is used, revoked or expires, so:
+
+- The API returns it once. The page keeps it in memory, shows it until the Administrator leaves, and never lists it.
+- It is in the fragment of the link, which browsers keep out of every request. No access log can contain it.
+- `definePageMeta({ middleware: "invitation-token" })` moves it out of the address before the page loads, and also when a second link is opened in the same tab. `/accept-invitation` reads it from `openedInvitationToken`, in memory only. A reload loses it, and the page then asks for the link again.
+
+`/accept-invitation` creates the account, signs in and opens the Staff dashboard. A visitor who is signed in already has to choose to sign out first. When only the sign-in fails, the visitor continues at `/login`, because the invitation is used up.
+
+The clipboard is missing on plain HTTP under any name but `localhost`. The copy button then selects the link instead.
+
 ## Languages
 
 The interface is in English and Bahasa Indonesia. It starts in the language chosen before, else in the first language of the browser that has a translation, else in English. The choice is in local storage under `language`, and `<html lang>` follows it.
@@ -216,7 +228,7 @@ docker run -d --name web --network web-proxy -e API_UPSTREAM=echo:8000 -p 127.0.
 pnpm test:e2e tests/proxy
 ```
 
-The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. For those in `tests/local-mail`, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
+The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. For those in `tests/local-mail`, which also cover invitations, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
 
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 

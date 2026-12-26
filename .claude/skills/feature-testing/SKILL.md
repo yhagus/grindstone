@@ -17,6 +17,8 @@ it survives any refactoring that keeps the behavior.
 | `tests/schema` | Creating, applying and rolling back migrations |
 | `tests/upgrade` | Moving a PostgreSQL 16 database to the pinned version, recovery and the data location |
 | `tests/setup` | `make setup`, local mail mode and the first sign-in of a new installation |
+| `tests/storage` | `make storage-init` and signed transfers between Chromium and the pinned object storage |
+| `tests/deployment` | Both deployment shapes from a clean checkout, their outages, and what development starts |
 | `tests/observability` | Logs, traces and metrics |
 | `tests/toolchain` | The check that finds files disagreeing about a version |
 | `tests/queue` | Replacing the API, worker and Redis containers while work is pending |

@@ -16,9 +16,11 @@ it survives any refactoring that keeps the behavior.
 | `tests/mail` | Accounts, mailed links, background delivery and the audit trail |
 | `tests/schema` | Creating, applying and rolling back migrations |
 | `tests/observability` | Logs, traces and metrics |
+| `tests/toolchain` | The check that finds files disagreeing about a version |
 | `web/tests` | The web application in Chromium, which `tests/browser` runs against the built server and a fresh static build |
 
-`tests/support` starts the database and gives access to stored state. Its `State` prepares fixtures
+`tests/support` starts the database, names the image of every other container with `Image`, and gives
+access to stored state. Its `State` prepares fixtures
 and reads what was stored; the behavior under test always goes through a public entry point.
 
 ## Write the scenario

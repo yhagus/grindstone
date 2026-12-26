@@ -60,6 +60,9 @@ type AuthRepo interface {
 	// user's locked session. change also receives the available identities.
 	// found is false when the session is revoked, expired or unknown.
 	ChangeIdentity(ctx context.Context, userID, sessionID string, change func(s *Session, available []IdentityType) error) (found bool, err error)
+	// JoinedByInvitation reports whether the account was created by accepting
+	// an invitation.
+	JoinedByInvitation(ctx context.Context, userID string) (bool, error)
 	RevokeSession(context.Context, string, string) (bool, error)
 	RevokeOtherSessions(context.Context, string, string) ([]string, error)
 }
@@ -70,7 +73,11 @@ type AuthUsecase struct {
 	Secret                             []byte
 	AccessTTL, RefreshTTL, AbsoluteTTL time.Duration
 	RequireVerified                    bool
-	Audit                              *Auditor
+	// AdmitInvited exempts users who joined by invitation from
+	// RequireVerified. Only local mail mode sets it, because no mail could
+	// verify them there.
+	AdmitInvited bool
+	Audit        *Auditor
 }
 
 type Tokens struct {
@@ -129,7 +136,9 @@ func (uc *AuthUsecase) Login(ctx context.Context, email, password, agent, ip str
 		return Identity{}, Tokens{}, InvalidCredentials
 	}
 	if uc.RequireVerified && !user.EmailVerified {
-		return Identity{}, Tokens{}, EmailNotVerified
+		if err := uc.exempt(ctx, user.ID); err != nil {
+			return Identity{}, Tokens{}, err
+		}
 	}
 	profile, err := uc.Repo.Profile(ctx, user.ID)
 	if err != nil {
@@ -170,6 +179,22 @@ func (uc *AuthUsecase) Login(ctx context.Context, email, password, agent, ip str
 	}
 	event.ActorID, event.SessionID = user.ID, session.ID
 	return Identity{SessionID: session.ID, Profile: profile, Active: session.ActiveIdentity, Available: available}, tokens, nil
+}
+
+// exempt returns nil when the user may sign in without a verified address
+// although RequireVerified is set, and EmailNotVerified when not.
+func (uc *AuthUsecase) exempt(ctx context.Context, userID string) error {
+	if !uc.AdmitInvited {
+		return EmailNotVerified
+	}
+	invited, err := uc.Repo.JoinedByInvitation(ctx, userID)
+	if err != nil {
+		return Unavailable
+	}
+	if !invited {
+		return EmailNotVerified
+	}
+	return nil
 }
 
 type accessClaims struct {

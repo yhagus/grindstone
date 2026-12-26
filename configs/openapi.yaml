@@ -120,6 +120,30 @@ openapiOptions:
       option:
         description: Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.
         responses: *empty
+    - method: api.invitation.v1.InvitationService.IssueInvitation
+      option:
+        description: >-
+          Invites a new Staff user. The token is shown only here: hand it over privately. Revokes
+          the open invitation for the same address. Fails with 409 INVITATION_UNAVAILABLE
+          unless MAIL_MODE is local, 409 USER_EMAIL_TAKEN when an account uses the address, and
+          403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in.
+        responses:
+          "201": {description: The invitation was issued., schema: {jsonSchema: {ref: .api.invitation.v1.IssueInvitationResponse}}}
+    - method: api.invitation.v1.InvitationService.ListInvitations
+      option: {description: Lists invitations with the newest first.}
+    - method: api.invitation.v1.InvitationService.RevokeInvitation
+      option: {description: Ends an open invitation. Any other answers 404 NOT_FOUND., responses: *empty}
+    - method: api.invitation.v1.InvitationService.AcceptInvitation
+      option:
+        security: *public
+        description: >-
+          Creates the invited account as Staff with an unverified email. An unknown, expired,
+          revoked or used token fails with 400 AUTH_INVALID_TOKEN, and an address that got an
+          account in the meantime with 409 USER_EMAIL_TAKEN. Fails with 409 INVITATION_UNAVAILABLE
+          unless MAIL_MODE is local, and 403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let
+          nobody sign in.
+        responses:
+          "201": {description: The account was created., schema: {jsonSchema: {ref: .api.auth.v1.UserView}}}
     - method: api.role.v1.RoleService.CreateRole
       option:
         responses:
@@ -190,7 +214,20 @@ openapiOptions:
     - message: api.settings.v1.UpdateAdmissionSettingsRequest
       option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
 
+    - message: api.invitation.v1.InvitationView
+      option: {jsonSchema: {required: [id, email, status, createdAt, expiresAt, acceptedAt, revokedAt]}}
+    - message: api.invitation.v1.ListInvitationsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.invitation.v1.IssueInvitationRequest
+      option: {jsonSchema: {required: [email]}}
+    - message: api.invitation.v1.IssueInvitationResponse
+      option: {jsonSchema: {required: [invitation, token]}}
+    - message: api.invitation.v1.AcceptInvitationRequest
+      option: {jsonSchema: {required: [token, name, password]}}
+
   field:
+    - field: api.invitation.v1.InvitationView.status
+      option: {description: Only an open invitation can be accepted or revoked., enum: [open, expired, accepted, revoked]}
     - field: api.auth.v1.GetAdmissionResponse.registration_mode
       option:
         description: >-
@@ -263,6 +300,10 @@ openapiOptions:
       option: *nullable
     - field: api.auth.v1.UserSessionView.ip
       option: *nullable
+    - field: api.invitation.v1.InvitationView.accepted_at
+      option: *nullable
+    - field: api.invitation.v1.InvitationView.revoked_at
+      option: *nullable
 
     - field: api.auth.v1.UserView.permissions
       option: &permissions
@@ -279,6 +320,9 @@ openapiOptions:
           - sessions:revoke
           - settings:read
           - settings:update
+          - invitations:read
+          - invitations:create
+          - invitations:revoke
     - field: api.role.v1.RoleView.permissions
       option: *permissions
     - field: api.role.v1.Permissions.values
@@ -288,6 +332,10 @@ openapiOptions:
 
     - field: api.auth.v1.UserView.email
       option: &email {format: email}
+    - field: api.invitation.v1.InvitationView.email
+      option: *email
+    - field: api.invitation.v1.IssueInvitationRequest.email
+      option: *email
     - field: api.auth.v1.RegisterRequest.email
       option: *email
     - field: api.auth.v1.LoginRequest.email
@@ -303,6 +351,8 @@ openapiOptions:
 
     - field: api.auth.v1.RegisterRequest.password
       option: &password {minLength: 8, maxLength: 128}
+    - field: api.invitation.v1.AcceptInvitationRequest.password
+      option: *password
     - field: api.auth.v1.ResetPasswordRequest.password
       option: *password
     - field: api.auth.v1.ChangePasswordRequest.new_password
@@ -323,9 +373,17 @@ openapiOptions:
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.auth.v1.ListSessionsRequest.limit
       option: {description: Sessions per page from 1 to 100. Defaults to 20.}
+    - field: api.invitation.v1.ListInvitationsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.invitation.v1.ListInvitationsRequest.limit
+      option: {description: Invitations per page from 1 to 100. Defaults to 20.}
 
     - field: api.auth.v1.UserView.id
       option: &uuid {format: uuid}
+    - field: api.invitation.v1.InvitationView.id
+      option: *uuid
+    - field: api.invitation.v1.RevokeInvitationRequest.id
+      option: *uuid
     - field: api.auth.v1.UserView.Role.id
       option: *uuid
     - field: api.auth.v1.SessionView.id

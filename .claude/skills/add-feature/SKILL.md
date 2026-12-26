@@ -33,7 +33,8 @@ not reach it.
 
 ## New permission
 
-Add it to `biz.Permissions` in `internal/biz/role.go`, to the `permissions` enum in `configs/openapi.yaml`
+Add it to `permissionCatalog` in `internal/biz/role.go` with the identity it works under, to the
+`permissions` enum in `configs/openapi.yaml`
 and to the expectations in `tests/migration`. `make db-seed` grants it to administrators.
 
 ## New error code

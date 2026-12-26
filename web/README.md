@@ -35,11 +35,17 @@ Open http://localhost:3000.
 
 ## Settings
 
-Set these in the environment or in a `.env` file here. The build stores their values in the static files, so set them before `pnpm build` and never put a secret in them.
+Set these in the environment, in a `.env` file here for `pnpm dev`, or on the container of the production image. Never put a secret in them.
 
-| Variable                   | Default                 | Purpose                                |
-| -------------------------- | ----------------------- | -------------------------------------- |
-| `NUXT_PUBLIC_API_BASE_URL` | `http://localhost:8000` | Address of the API, no trailing slash. |
+| Variable                   | Default                                   | Purpose                                                                                            |
+| -------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `NUXT_PUBLIC_API_BASE_URL` | empty                                     | Address of the API in the browser, no trailing slash. Empty means the address of this application. |
+| `API_UPSTREAM`             | `localhost:8001`, in the image `api:8000` | `host:port` that `/api` is forwarded to, WebSockets included.                                      |
+| `TRUSTED_PROXIES`          | empty                                     | Proxies in front of the production image: IP addresses and CIDR ranges, separated by commas only.  |
+
+`pnpm build` stores `NUXT_PUBLIC_API_BASE_URL` in the static files. The production image reads these settings when its container starts.
+
+The development server also forwards pages whose address only starts with `/api`, such as `/api-keys`, when you open them directly. The production image does not.
 
 The application name is in `nuxt.config.ts`.
 
@@ -127,11 +133,24 @@ The Playwright tests in `tests/` run against the static build and a real, seeded
 | Variable                                 | Value                                      |
 | ---------------------------------------- | ------------------------------------------ |
 | `E2E_WEB_URL`                            | Address of the static build.               |
-| `E2E_API_URL`                            | Address of the API, as given to the build. |
+| `E2E_API_URL`                            | Address that the browser uses for the API. |
 | `E2E_MAILPIT_URL`                        | Address of Mailpit's web interface.        |
 | `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | The seeded administrator, from `../.env`.  |
 
 Use the same host name for both applications, such as `localhost`. The browser treats `localhost` and `127.0.0.1` as different sites and withholds the refresh cookie. The API needs the web address in `WEB_APP_URL` and `CORS_ORIGINS`, higher limits than usual, and its worker running, because the tests follow links from real emails. Set `AUTH_THROTTLE_LOGIN`, `AUTH_THROTTLE_REGISTER`, `AUTH_THROTTLE_MAIL` and `AUTH_THROTTLE_RESET` to, for example, `1000/1m`, and `THROTTLE_LIMIT` to `100000`.
+
+With one address for both, give `E2E_API_URL` the value of `E2E_WEB_URL`. For a host each, use names below `localhost`, such as `http://app.grindstone.localhost:3000` and `http://api.grindstone.localhost:8001`.
+
+The specs in `tests/proxy` need no API. They run against the production image with `tests/support/echoUpstream.ts` as its upstream, which echoes requests and WebSocket messages:
+
+```sh
+docker network create web-proxy
+docker run -d --name echo --network web-proxy -e HOST=0.0.0.0 -v "$PWD:/web:ro" -w /web \
+  node:26.15.1-slim node tests/support/echoUpstream.ts 8000
+docker run -d --name web --network web-proxy -e API_UPSTREAM=echo:8000 -p 127.0.0.1:3000:8080 \
+  grindstone-web:latest
+pnpm test:e2e tests/proxy
+```
 
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 
@@ -160,9 +179,24 @@ This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the n
 
 ## Deployment
 
-Deploy the web application and the API on the same site, for example `https://app.example.com` and `https://api.example.com`. The refresh cookie is `SameSite=Strict`, so the browser withholds it from an API on an unrelated domain. Build with `NUXT_PUBLIC_API_BASE_URL` set to the API's address, and set `WEB_APP_URL` and `CORS_ORIGINS` in the API to the exact origin of the web application. Requests from any other origin fail, and the pages then say that the server could not be reached.
+`make web-image` in the project root builds an image that serves the files with nginx, configured by `nginx.conf.template`. The same image serves both arrangements:
 
-`make web-image` in the project root builds an image that serves the files with nginx, configured by `nginx.conf`. Or upload the contents of `.output/public` to any static host. Configure the host to answer every path that is not a file with `200.html` and status 200, without a redirect, so that links into the application open directly and keep their query string. For nginx:
+- **One address.** Leave `NUXT_PUBLIC_API_BASE_URL` empty and set `API_UPSTREAM` to the API. nginx forwards `/api` and everything below it, with the path and query unchanged. Set `WEB_APP_URL` in the API to this address.
+- **A subdomain each**, for example `https://app.example.com` and `https://api.example.com`. Set `NUXT_PUBLIC_API_BASE_URL` to the API's address, and `WEB_APP_URL` and `CORS_ORIGINS` in the API to the exact origin of the web application. Requests from any other origin fail, and the pages then say that the server could not be reached. Both must be on the same site: the refresh cookie is `SameSite=Strict`, so the browser withholds it from an API on an unrelated domain.
+
+About the forwarding:
+
+- `API_UPSTREAM` is an IP address or a name that the container's DNS server knows. Names from `/etc/hosts`, such as those of `--add-host`, and names on Docker's default network do not work.
+- The container starts without the API and finds it again under a new address. Until then `/api` answers 502.
+- With `TRUST_PROXY=true`, the API takes the client address from nginx, which replaces what the client sends with the address that connected to it.
+- Behind another proxy, such as one that handles HTTPS, that address is the proxy's, so all clients share one login throttle and the audit trail names the proxy. Set `TRUSTED_PROXIES` to the address that nginx sees for the proxy, such as `TRUSTED_PROXIES=10.0.0.5,172.16.0.0/12,2001:db8::/32`. Requests through a port that Docker publishes can arrive from the gateway of the Docker network instead.
+  - From a listed proxy, the client is the last address in `X-Forwarded-For` that is not listed itself, so list every proxy on the way. nginx also passes on its `X-Forwarded-Proto` when that is `http` or `https`. The proxy must set both headers itself.
+  - From any other address, these headers are ignored. List only proxies, because a listed address can claim to be any client.
+  - A malformed list stops the container with a message.
+- The log names failed API requests without their query string. nginx's own error messages for requests are off, because they would quote it.
+- nginx closes a WebSocket after 60 seconds without a message in either direction.
+
+To use another static host, upload the contents of `.output/public`. Configure it to answer every path that is not a file with `200.html` and status 200, without a redirect, so that links into the application open directly and keep their query string. Unless the build has the API's address, the host must also forward `/api`. For nginx, the first part is:
 
 ```nginx
 location / {

@@ -9,6 +9,7 @@ DB_ADDR: "127.0.0.1:5432"
 DB_USER: starter
 DB_NAME: starter
 DB_SSLMODE: disable
+DB_BUNDLED: false
 REDIS_ADDR: "127.0.0.1:6379"
 ACCESS_TOKEN_TTL: 15m
 REFRESH_TOKEN_TTL: 30d
@@ -16,10 +17,12 @@ SESSION_ABSOLUTE_TTL: 90d
 REQUEST_TIMEOUT: 10s
 WORKER_CONCURRENCY: 10
 OUTBOX_DISPATCH_INTERVAL: 1s
+# local runs without a mail server: no mail is sent and registration is closed.
+MAIL_MODE: smtp
 SMTP_ADDR: "127.0.0.1:1025"
 MAIL_FROM: "Starter <no-reply@example.test>"
-WEB_APP_URL: "http://localhost:3000"
-CORS_ORIGINS: "http://localhost:3000"
+WEB_APP_URL: "http://localhost:8000"
+CORS_ORIGINS: "http://localhost:8000"
 TRUST_PROXY: false
 THROTTLE_LIMIT: 100
 THROTTLE_TTL: 1m
@@ -31,3 +34,8 @@ AUTH_THROTTLE_RESET: 10/15m
 OTEL_EXPORTER_OTLP_ENDPOINT: ""
 METRICS_ENABLED: false
 METRICS_ALLOWED_NETWORKS: "127.0.0.0/8,::1/128"
+# Object storage: the address the server uses, then the one browsers reach.
+STORAGE_ENDPOINT: "http://127.0.0.1:9000"
+STORAGE_PUBLIC_ENDPOINT: "http://localhost:9000"
+STORAGE_REGION: us-east-1
+STORAGE_BUCKET: grindstone

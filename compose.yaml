@@ -6,6 +6,8 @@ services:
         build:
             context: .
             target: dev
+        # Longer than the server needs to finish or hand back its work.
+        stop_grace_period: 25s
         volumes:
             - .:/app
             - go-mod:/go/pkg/mod
@@ -14,8 +16,13 @@ services:
             DB_ADDR: "postgres:5432"
             REDIS_ADDR: "redis:6379"
             SMTP_ADDR: "mailpit:1025"
+            # Browsers use STORAGE_PUBLIC_ENDPOINT, an address on the host.
+            STORAGE_ENDPOINT: "http://rustfs:9000"
+        # The browser reaches the API through the web application. This port is
+        # for other clients, the API documentation and a web application that runs
+        # on the host.
         ports:
-            - "127.0.0.1:8000:8000"
+            - "127.0.0.1:8001:8000"
         healthcheck:
             test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/readyz"]
             interval: 5s
@@ -25,11 +32,21 @@ services:
             start_period: 10m
             start_interval: 2s
         # So that make dev-api, which names this service alone, starts them too.
-        depends_on: [postgres, redis, mailpit]
-    # The web application. It and the API neither wait for each other nor stop
-    # together. The browser calls the API from outside Compose, at its address on
-    # the host. When you change that port, set NUXT_PUBLIC_API_BASE_URL in
-    # web/.env.
+        depends_on:
+            postgres:
+                condition: service_started
+            redis:
+                condition: service_started
+            rustfs:
+                condition: service_started
+            # Only while its profile is on.
+            mailpit:
+                condition: service_started
+                required: false
+    # The web application, which is the address to open in a browser. Its
+    # development server forwards /api to API_UPSTREAM. It and the API neither
+    # wait for each other nor stop together. When you change its port on the host,
+    # set WEB_APP_URL and CORS_ORIGINS in .env to the new address.
     web:
         build:
             context: ./web
@@ -49,6 +66,7 @@ services:
             - ./internal/server:/app/internal/server:ro
         environment:
             NUXT_HOST: "0.0.0.0"
+            API_UPSTREAM: "app:8000"
             # Bind mounts do not always deliver file events, so poll for changes.
             CHOKIDAR_USEPOLLING: "true"
             # Beside the installed packages, so that they are linked, not copied.
@@ -56,7 +74,7 @@ services:
             # Replace packages of another version or platform without asking.
             pnpm_config_confirm_modules_purge: "false"
         ports:
-            - "127.0.0.1:3000:3000"
+            - "127.0.0.1:8000:3000"
         healthcheck:
             test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
             interval: 5s
@@ -88,7 +106,11 @@ services:
             - 127.0.0.1:16686:16686
         profiles:
             - observability
+    # Captures mail instead of sending it. Set MAIL_MODE=smtp and
+    # COMPOSE_PROFILES=mail in .env for that.
     mailpit:
+        profiles:
+            - mail
         healthcheck:
             interval: 2s
             retries: 20
@@ -114,19 +136,11 @@ services:
             - observability
         volumes:
             - ./deploy/observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    # Version, settings and data location are in the extended file.
     postgres:
-        environment:
-            POSTGRES_DB: ${DB_NAME:-starter}
-            POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
-            POSTGRES_USER: ${DB_USER:-starter}
-        healthcheck:
-            interval: 2s
-            retries: 20
-            test:
-                - CMD-SHELL
-                - pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
-            timeout: 2s
-        image: postgres:16-alpine
+        extends:
+            file: deploy/compose/dependencies.yaml
+            service: postgres
         ports:
             - 127.0.0.1:5432:5432
     prometheus:
@@ -140,18 +154,21 @@ services:
         volumes:
             - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     redis:
-        healthcheck:
-            interval: 2s
-            retries: 20
-            test:
-                - CMD
-                - redis-cli
-                - ping
-            timeout: 2s
-        image: redis:7-alpine
+        extends:
+            file: deploy/compose/dependencies.yaml
+            service: redis
         ports:
             - 127.0.0.1:6379:6379
+    rustfs:
+        extends:
+            file: deploy/compose/dependencies.yaml
+            service: rustfs
+        ports:
+            - 127.0.0.1:9000:9000
 volumes:
+    postgres-data:
+    redis-data:
+    storage-data:
     go-mod:
     go-build:
     web-modules:

@@ -15,10 +15,17 @@ it survives any refactoring that keeps the behavior.
 | `tests/migration` | The API over HTTP, seeding, throttling and the HTTP contract |
 | `tests/mail` | Accounts, mailed links, background delivery and the audit trail |
 | `tests/schema` | Creating, applying and rolling back migrations |
+| `tests/upgrade` | Moving a PostgreSQL 16 database to the pinned version, recovery and the data location |
+| `tests/setup` | `make setup`, local mail mode and the first sign-in of a new installation |
+| `tests/storage` | `make storage-init` and signed transfers between Chromium and the pinned object storage |
+| `tests/deployment` | Both deployment shapes from a clean checkout, their outages, and what development starts |
 | `tests/observability` | Logs, traces and metrics |
+| `tests/toolchain` | The check that finds files disagreeing about a version |
+| `tests/queue` | Replacing the API, worker and Redis containers while work is pending |
 | `web/tests` | The web application in Chromium, which `tests/browser` runs against the built server and a fresh static build |
 
-`tests/support` starts the database and gives access to stored state. Its `State` prepares fixtures
+`tests/support` starts the database, names the image of every other container with `Image`, and gives
+access to stored state. Its `State` prepares fixtures
 and reads what was stored; the behavior under test always goes through a public entry point.
 
 ## Write the scenario

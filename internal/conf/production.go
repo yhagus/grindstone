@@ -12,23 +12,33 @@ import (
 // mailpitPort is the SMTP port of the local Mailpit that development uses.
 const mailpitPort = "1025"
 
+// bundledDatabase is where compose.deploy.local.yaml runs its database.
+const bundledDatabase = "postgres:5432"
+
 // checkProduction rejects the development defaults of configs/config.yaml
 // that are unsafe or cannot work in a deployment: plaintext database
 // connections, local frontends and mail capture, and reserved example
 // domains. Secrets are checked separately.
 func checkProduction(cfg *Config) error {
-	// Plaintext stays acceptable over loopback, where a sidecar or proxy
-	// such as the Cloud SQL Auth Proxy encrypts the onward connection.
-	if host, _, err := net.SplitHostPort(cfg.DbAddr); cfg.DbSslmode == "disable" && (err != nil || !loopbackHost(host)) {
+	if cfg.DbSslmode == "disable" && !plaintextDatabase(cfg) {
 		return errors.New("DB_SSLMODE must encrypt database connections in production: use require or verify-full")
 	}
-	if app, err := url.Parse(cfg.WebAppUrl); err != nil || reservedHost(app.Hostname()) {
+	app, err := url.Parse(cfg.WebAppUrl)
+	// Only mailed links use this address, so local mail mode accepts any.
+	if cfg.SendsMail() && (err != nil || reservedHost(app.Hostname())) {
 		return errors.New("WEB_APP_URL must name the deployed frontend in production, not a local or example host")
 	}
 	for _, value := range cfg.CorsOrigins {
+		// WEB_APP_URL passed above, so its own origin does too.
+		if err == nil && value == app.Scheme+"://"+app.Host {
+			continue
+		}
 		if origin, err := url.Parse(value); err != nil || reservedHost(origin.Hostname()) {
 			return errors.New("CORS_ORIGINS must list deployed origins in production, not local or example hosts")
 		}
+	}
+	if !cfg.SendsMail() {
+		return nil // The settings below only matter to delivered mail.
 	}
 	if host, port, err := net.SplitHostPort(cfg.SmtpAddr); err != nil || (port == mailpitPort && loopbackHost(host)) {
 		return errors.New("SMTP_ADDR must name a mail server in production, not the local Mailpit")
@@ -40,6 +50,16 @@ func checkProduction(cfg *Config) error {
 		return errors.New("SEED_ADMIN_EMAIL must be a deliverable address in production, not an example domain")
 	}
 	return nil
+}
+
+// plaintextDatabase reports whether an unencrypted connection to the database
+// stays private: over loopback, where a proxy such as the Cloud SQL Auth Proxy
+// encrypts the onward connection, or within the network of a deployment that
+// brings its own database. The address and the setting must both say so, which
+// leaves the database of an operator out.
+func plaintextDatabase(cfg *Config) bool {
+	host, _, err := net.SplitHostPort(cfg.DbAddr)
+	return err == nil && loopbackHost(host) || cfg.DbBundled && cfg.DbAddr == bundledDatabase
 }
 
 // reservedMail reports whether address is unparseable or at a reserved host.

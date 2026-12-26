@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	htmltemplate "html/template"
+	"maps"
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
@@ -19,6 +20,7 @@ import (
 	"net/smtp"
 	"net/textproto"
 	"net/url"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
@@ -44,6 +46,9 @@ var kinds = map[string]*kind{
 	biz.MailResetPassword:   {subject: "Reset your password", linkPath: "/reset-password"},
 	biz.MailPasswordChanged: {subject: "Your password was changed"},
 }
+
+// Kinds returns the event kinds this package delivers.
+func Kinds() []string { return slices.Collect(maps.Keys(kinds)) }
 
 // Templates are embedded, so a parse failure is a build defect.
 func init() {

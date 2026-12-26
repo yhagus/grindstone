@@ -13,6 +13,9 @@ const DefaultRole = "user"
 
 // AccountRepo runs self-service account changes in one transaction each.
 type AccountRepo interface {
+	// Initialized reports whether a seed has created the first administrator.
+	// Once true it stays true.
+	Initialized(context.Context) (bool, error)
 	WithAccountTransaction(context.Context, func(AccountWriter) error) error
 }
 
@@ -49,6 +52,9 @@ type AccountUsecase struct {
 	Outbox *Outbox
 	// Auth denies revoked sessions' access tokens.
 	Auth *AuthUsecase
+	// AllowRegistration lets visitors create accounts once the installation is
+	// initialized. Leave it off where no mail can prove their addresses.
+	AllowRegistration bool
 	// VerifyOnRegister mails a verification link to every new account.
 	// Resending and verifying work either way.
 	VerifyOnRegister bool
@@ -58,8 +64,19 @@ type AccountUsecase struct {
 }
 
 // Register creates an unverified account with the default role and, when
-// VerifyOnRegister is set, its verification mail, all in one transaction.
+// VerifyOnRegister is set, its verification mail, all in one transaction. It
+// returns RegistrationClosed when visitors cannot create accounts.
 func (uc AccountUsecase) Register(ctx context.Context, email, password, name string) (Profile, error) {
+	if !uc.AllowRegistration {
+		return Profile{}, RegistrationClosed
+	}
+	initialized, err := uc.Repo.Initialized(ctx)
+	if err != nil {
+		return Profile{}, err
+	}
+	if !initialized {
+		return Profile{}, RegistrationClosed
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Profile{}, err

@@ -14,7 +14,7 @@ Give PostgreSQL, Redis, RustFS and local backup staging explicit, configurable s
 
 ## Installation and upgrades
 
-The target installation flow is to prepare the root environment from the complete `.env.example`, run `make setup`, then use `make up`, `make db-migrate` and `make db-seed`. These are planned operator commands. Setup fills missing secrets, preserves existing settings and validates configuration. A seed run must preserve team customizations. Keep registrations closed until initialization succeeds. The initial Administrator completes setup at the [frontend entry point](0003-share-one-frontend-and-sign-in.md#routing).
+The target installation flow is to prepare the root environment from the complete `.env.example`, run `make setup`, then use `make up`, `make deploy-db-migrate`, `make deploy-db-seed` and `make deploy-storage-init`. The prefix keeps them apart from `make db-migrate` and `make db-seed`, which act on development. The [installation guide](../installation.md) explains each step. Setup fills missing secrets, preserves existing settings and validates configuration. A seed run must preserve team customizations. Keep registrations closed until initialization succeeds. The initial Administrator completes setup at the [frontend entry point](0003-share-one-frontend-and-sign-in.md#routing).
 
 Keep deployment secrets outside the application database. Recover essential keys separately, including the shared outbox encryption key. Product settings belong in [administrative controls](0003-share-one-frontend-and-sign-in.md#administrative-controls).
 

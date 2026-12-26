@@ -55,6 +55,41 @@ services:
                 - redis-cli
                 - ping
             timeout: 2s
-    # Only the version, for the storage fixture. No environment starts it yet.
     rustfs:
         image: rustfs/rustfs:1.0.7
+        # The server runs as the image's user rustfs, who cannot write to a
+        # directory that Docker or the operator created on the host. So start as
+        # root, hand over the directory and drop to that user for good. Files
+        # below it are not visited, because a large store has many.
+        user: root
+        entrypoint:
+            - /bin/sh
+            - -c
+            - |
+                [ "$$(stat -c %U /data)" = rustfs ] || chown rustfs:rustfs /data
+                exec su -s /bin/sh rustfs -c 'exec /etc/rustfs/entrypoint.sh rustfs'
+        environment:
+            # Not required with `:?`, which would also stop the projects that extend
+            # another service of this file. The image refuses to start with an
+            # empty key. `make setup` generates both.
+            RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-}
+            RUSTFS_SECRET_KEY: ${STORAGE_SECRET_KEY:-}
+            RUSTFS_REGION: ${STORAGE_REGION:-us-east-1}
+            RUSTFS_CONSOLE_ENABLE: "false"
+            # Empty writes the log to the container's output, not to a file.
+            RUSTFS_OBS_LOG_DIRECTORY: ""
+        # STORAGE_DATA is an absolute host path or a volume that the extending
+        # file declares, as for POSTGRES_DATA.
+        volumes:
+            - ${STORAGE_DATA:-storage-data}:/data
+        healthcheck:
+            interval: 2s
+            retries: 20
+            test:
+                - CMD
+                - curl
+                - -fsS
+                - -o
+                - /dev/null
+                - http://127.0.0.1:9000/health/ready
+            timeout: 2s

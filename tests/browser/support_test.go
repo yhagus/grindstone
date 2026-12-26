@@ -43,15 +43,22 @@ const (
 	cleanupTime = 30 * time.Second
 )
 
-// app is the web application, served from a fresh static build, with what the
-// API needs to run: a migrated and seeded database, Redis and Mailpit.
+// site holds the addresses that a browser uses.
+type site struct {
+	webURL string
+	apiURL string
+}
+
+// app is the web application, served from a fresh static build and packaged as
+// its production image, with what the API needs to run: a migrated and seeded
+// database, Redis and Mailpit.
 type app struct {
 	// ctx ends when the run is interrupted or about to time out.
 	ctx        context.Context
 	server     string // the built server binary
-	apiPort    *port
-	webURL     string
-	apiURL     string
+	webImage   string // the production image of the web application
+	static     site
+	apiPort    *port // of static
 	mailpitURL string
 }
 
@@ -67,6 +74,7 @@ func setup(t *testing.T) *app {
 	if err := os.RemoveAll(results); err != nil {
 		t.Fatal(err)
 	}
+	imageBuilt := a.buildWebImage(t)
 
 	db := support.StartDatabase(t)
 	redis, err := tc.Run(a.ctx, support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
@@ -94,7 +102,7 @@ func setup(t *testing.T) *app {
 
 	webPort := reservePort(t)
 	a.apiPort = reservePort(t)
-	a.webURL, a.apiURL = "http://localhost:"+webPort.number, "http://localhost:"+a.apiPort.number
+	a.static = site{webURL: "http://localhost:" + webPort.number, apiURL: "http://localhost:" + a.apiPort.number}
 	for key, value := range db.Env {
 		t.Setenv(key, value)
 	}
@@ -104,7 +112,7 @@ func setup(t *testing.T) *app {
 		"APP_ENV": "test", "REDIS_ADDR": redisAddr, "SMTP_ADDR": smtpAddr,
 		"JWT_SECRET":            "test-only-generated-project-browser-suite",
 		"OUTBOX_ENCRYPTION_KEY": "91c4e7a05d3b8f2619e0c7d4a5b6382f70e1d2c3b4a5968778695a4b3c2d1e0f",
-		"WEB_APP_URL":           a.webURL, "CORS_ORIGINS": a.webURL,
+		"WEB_APP_URL":           a.static.webURL, "CORS_ORIGINS": a.static.webURL,
 		"SEED_ADMIN_EMAIL": adminEmail, "SEED_ADMIN_PASSWORD": adminPassword,
 		"EMAIL_VERIFICATION_ENABLED": "true", "CSRF_ENABLED": "true",
 		"THROTTLE_LIMIT": "100000", "AUTH_THROTTLE_REGISTER": "1000/1m", "AUTH_THROTTLE_LOGIN": "1000/1m",
@@ -117,6 +125,7 @@ func setup(t *testing.T) *app {
 	a.server = filepath.Join(t.TempDir(), "server")
 	a.run(t, "go", "build", "-o", a.server, "./cmd/server")
 	a.serveWeb(t, webPort)
+	imageBuilt()
 	return a
 }
 
@@ -133,25 +142,33 @@ func (a *app) serveWeb(t *testing.T, on *port) {
 	}
 	removeBuild()
 	t.Cleanup(removeBuild)
-	t.Setenv("NUXT_PUBLIC_API_BASE_URL", a.apiURL)
+	t.Setenv("NUXT_PUBLIC_API_BASE_URL", a.static.apiURL)
 	a.run(t, "pnpm", "--dir", "web", "build")
 
 	on.release(t)
 	var log buffer
 	server := start(t, &log, []string{"HOST=127.0.0.1"}, "pnpm", "--dir", "web", "serve:static", on.number)
-	a.waitUntilServed(t, server, &log, a.webURL)
+	a.waitUntilServed(t, server, &log, a.static.webURL)
 }
 
-// serveAPI runs the API and the worker with the settings of g, on the address
-// the web application was built for, until t ends.
-func (a *app) serveAPI(t *testing.T, g group) {
+// serveStatic runs the API that the static build was made for.
+func (a *app) serveStatic(t *testing.T, g group) site {
+	t.Helper()
+	a.serveAPI(t, g.name, a.apiPort, g.settings...)
+	return a.static
+}
+
+// serveAPI runs the API and the worker with settings on a port of 127.0.0.1
+// until t ends, and returns their log. When t fails, the log is kept in the
+// directory name of results.
+func (a *app) serveAPI(t *testing.T, name string, on *port, settings ...string) *buffer {
 	t.Helper()
 	var log buffer
 	t.Cleanup(func() {
 		if !t.Failed() {
 			return
 		}
-		file := filepath.Join(results, g.name, "api.log")
+		file := filepath.Join(results, name, "api.log")
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -160,17 +177,19 @@ func (a *app) serveAPI(t *testing.T, g group) {
 		}
 		t.Logf("API log: %s", file)
 	})
-	a.apiPort.release(t)
-	env := append([]string{"HTTP_ADDR=127.0.0.1:" + a.apiPort.number, "GRPC_ADDR=127.0.0.1:0"}, g.settings...)
+	on.release(t)
+	env := append([]string{"HTTP_ADDR=127.0.0.1:" + on.number, "GRPC_ADDR=127.0.0.1:0"}, settings...)
 	server := start(t, &log, env, a.server)
-	a.waitUntilServed(t, server, &log, a.apiURL+"/health")
+	a.waitUntilServed(t, server, &log, "http://127.0.0.1:"+on.number+"/health")
+	return &log
 }
 
-// runSpecs runs the specs of g. Playwright's report is part of the output of t.
-func (a *app) runSpecs(t *testing.T, g group) {
+// runSpecs runs the specs of g against s. Playwright's report is part of the
+// output of t.
+func (a *app) runSpecs(t *testing.T, g group, s site) {
 	t.Helper()
 	specs := start(t, t.Output(), []string{
-		"E2E_WEB_URL=" + a.webURL, "E2E_API_URL=" + a.apiURL, "E2E_MAILPIT_URL=" + a.mailpitURL,
+		"E2E_WEB_URL=" + s.webURL, "E2E_API_URL=" + s.apiURL, "E2E_MAILPIT_URL=" + a.mailpitURL,
 		"E2E_ADMIN_EMAIL=" + adminEmail, "E2E_ADMIN_PASSWORD=" + adminPassword,
 	}, "pnpm", "--dir", "web", "test:e2e", "--output="+filepath.Base(results)+"/"+g.name, g.specs)
 	if err := specs.wait(a.ctx, t); err != nil {

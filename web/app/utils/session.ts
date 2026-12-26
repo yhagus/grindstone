@@ -5,14 +5,20 @@ import type { SessionEnd } from "./sharedSession";
 /**
  * This tab's view of the session named `id`. Signed in without an access token means that the session
  * is open as far as this tab knows, and that the next request has to fetch a token first.
+ * `activeIdentity` is missing only until the API has said what the session acts under.
  */
 type TabState =
-  | { isSignedIn: true; id: string; accessToken?: string }
+  | { isSignedIn: true; id: string; activeIdentity?: SessionIdentity; accessToken?: string }
   | { isSignedIn: false; id?: string; endedBy?: SessionEnd };
 
 export interface Session {
   readonly isSignedIn: ComputedRef<boolean>;
   readonly endedBy: ComputedRef<SessionEnd | undefined>;
+  /**
+   * What the session acts under, as the API last said. `undefined` when nobody is signed in, and
+   * while the API cannot be reached to find out.
+   */
+  readonly activeIdentity: ComputedRef<SessionIdentity | undefined>;
   /** Throws what `unwrap` throws when the API refuses or cannot be reached. */
   signIn(credentials: components["schemas"]["v1LoginRequest"]): Promise<void>;
   /**
@@ -20,6 +26,12 @@ export interface Session {
    * another tab finishes in the meantime is a new session, which this tab then takes over.
    */
   signOut(): Promise<void>;
+}
+
+/** What the API says about a session when it hands out an access token. */
+interface Access {
+  accessToken: string;
+  activeIdentity: SessionIdentity;
 }
 
 interface SessionParts {
@@ -71,7 +83,11 @@ export function createSession(authApi: ApiClient): SessionParts {
     }
 
     if (tab.isSignedIn && tab.id === record.id) return;
-    state.value = { isSignedIn: true, id: record.id };
+    state.value = {
+      isSignedIn: true,
+      id: record.id,
+      activeIdentity: readSessionIdentity(record.id),
+    };
     // Another sign-in replaced the session, perhaps of another user. A reload is the only way to
     // drop everything the pages loaded for the previous one.
     if (tab.isSignedIn) window.location.reload();
@@ -90,32 +106,38 @@ export function createSession(authApi: ApiClient): SessionParts {
     const before = readSessionRecord();
     if (before && before.status !== "open") return;
 
-    const accessToken = await refreshAccessToken(AbortSignal.timeout(ANSWER_LIMIT_MS));
+    const access = await refreshAccess(AbortSignal.timeout(ANSWER_LIMIT_MS));
 
     const after = readSessionRecord();
     if (after?.id !== before?.id || after?.status !== before?.status) return followRecord();
 
     const id = before?.id ?? createSessionId();
-    if (!accessToken) {
+    if (!access) {
       writeSessionRecord({ id, status: "expired" });
       return followRecord();
     }
-    state.value = { isSignedIn: true, id, accessToken };
+    openSession(id, access);
     // Never writes "open" over an existing record: another tab may have ended the session a moment
     // ago, and the browser can take a while to show that here.
     if (!before) writeSessionRecord({ id, status: "open" });
   }
 
+  /** Continues session `id` with what the API has just granted. Tells the other tabs its identity. */
+  function openSession(id: string, { accessToken, activeIdentity }: Access): void {
+    state.value = { isSignedIn: true, id, activeIdentity, accessToken };
+    writeSessionIdentity(id, activeIdentity);
+  }
+
   /** Returns `undefined` when the API refuses the refresh cookie. Needs the turn. */
-  async function refreshAccessToken(signal: AbortSignal): Promise<string | undefined> {
+  async function refreshAccess(signal: AbortSignal): Promise<Access | undefined> {
     try {
-      const { accessToken } = await unwrap(
+      const { accessToken, activeIdentity } = await unwrap(
         trackRefresh(() =>
           // `keepalive` lets the answer deliver its cookie after this tab is closed or reloaded.
           authApi.POST("/api/v1/auth/refresh", { body: {}, keepalive: true, signal }),
         ),
       );
-      return accessToken;
+      return { accessToken, activeIdentity: toSessionIdentity(activeIdentity) };
     } catch (error) {
       if (isRefusal(error, "AUTH_INVALID_REFRESH_TOKEN")) return undefined;
       throw error;
@@ -145,10 +167,11 @@ export function createSession(authApi: ApiClient): SessionParts {
   async function closeSession(accessToken: string | undefined, signal: AbortSignal): Promise<void> {
     if (accessToken && (await logOut(accessToken, signal))) return;
 
-    const renewedToken = await refreshAccessToken(signal);
+    const renewed = await refreshAccess(signal);
     // The API refuses the cookie of a closed session.
-    if (!renewedToken) return;
-    if (!(await logOut(renewedToken, signal))) throw new Error("The API refused to log out.");
+    if (!renewed) return;
+    if (!(await logOut(renewed.accessToken, signal)))
+      throw new Error("The API refused to log out.");
   }
 
   /** Returns `false` when the API refuses the access token. */
@@ -167,16 +190,23 @@ export function createSession(authApi: ApiClient): SessionParts {
     isSignedIn: computed(() => state.value.isSignedIn),
     endedBy: computed(() => (state.value.isSignedIn ? undefined : state.value.endedBy)),
 
+    activeIdentity: computed(() =>
+      state.value.isSignedIn ? state.value.activeIdentity : undefined,
+    ),
+
     async signIn(credentials) {
       await takeSessionTurn(async () => {
         // The response also carries the refresh token. The browser already has it as an HttpOnly
         // cookie, so it is ignored here.
         const signal = AbortSignal.timeout(ANSWER_LIMIT_MS);
-        const { accessToken } = await unwrap(
+        const { accessToken, user } = await unwrap(
           authApi.POST("/api/v1/auth/login", { body: credentials, signal }),
         );
         const id = createSessionId();
-        state.value = { isSignedIn: true, id, accessToken };
+        openSession(id, {
+          accessToken,
+          activeIdentity: toSessionIdentity(user.activeIdentity),
+        });
         writeSessionRecord({ id, status: "open" });
       });
     },

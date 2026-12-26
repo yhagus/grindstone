@@ -12,6 +12,7 @@ import (
 	authv1 "grindstone/api/auth/v1"
 	healthv1 "grindstone/api/health/v1"
 	rolev1 "grindstone/api/role/v1"
+	settingsv1 "grindstone/api/settings/v1"
 	"grindstone/internal/biz"
 	"grindstone/internal/service"
 )
@@ -31,6 +32,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	authv1.RegisterAuthServiceHTTPServer(srv, auth)
 	authv1.RegisterUserServiceHTTPServer(srv, services.Users)
 	authv1.RegisterSessionServiceHTTPServer(srv, &service.SessionService{Auth: auth.Auth})
+	settingsv1.RegisterSettingsServiceHTTPServer(srv, services.Settings)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	if docsEnabled {
 		registerDocs(srv)

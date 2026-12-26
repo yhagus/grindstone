@@ -50,7 +50,7 @@ var (
 	permissions = arrayOf(oneOf(
 		"users:read", "users:create", "users:update", "users:delete",
 		"roles:read", "roles:create", "roles:update", "roles:delete",
-		"sessions:read", "sessions:revoke",
+		"sessions:read", "sessions:revoke", "settings:read", "settings:update",
 	))
 	identityType   = oneOf("administrator", "staff")
 	activeIdentity = oneOf("", "administrator", "staff") // empty before a choice
@@ -84,6 +84,10 @@ var (
 	userPage = object(map[string]shape{
 		"items": arrayOf(*userView), "total": integer, "page": integer, "limit": integer,
 	})
+	admissionSettings = object(map[string]shape{
+		"registrationMode": oneOf("invitation_only", "open", "approved_domains"),
+		"approvedDomains":  arrayOf(text), "localSignInEnabled": boolean,
+	})
 	healthy = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
@@ -92,7 +96,9 @@ var (
 			"VALIDATION_FAILED", "BAD_REQUEST", "AUTH_UNAUTHENTICATED", "AUTH_INVALID_CREDENTIALS",
 			"AUTH_INVALID_REFRESH_TOKEN", "AUTH_INVALID_TOKEN", "AUTH_INVALID_CURRENT_PASSWORD",
 			"AUTH_EMAIL_NOT_VERIFIED", "AUTH_REGISTRATION_CLOSED", "AUTH_FORBIDDEN",
-			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE",
+			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
+			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -120,6 +126,8 @@ var operations = map[string]operation{
 	"HealthService_Check":  {method: "GET", path: "/health", public: true, status: 200, reply: healthy},
 	"HealthService_Check2": {method: "GET", path: "/readyz", public: true, status: 200, reply: healthy},
 
+	"AuthService_GetAdmission": {method: "GET", path: "/api/v1/auth/admission", public: true, status: 200, reply: object(map[string]shape{
+		"registrationMode": oneOf("closed", "invitation_only", "open", "approved_domains"), "localSignInEnabled": boolean})},
 	"AuthService_Register": {method: "POST", path: "/api/v1/auth/register", public: true, status: 201, reply: userView,
 		request: object(map[string]shape{"email": email, "password": text, "name": text})},
 	"AuthService_VerifyEmail": {method: "POST", path: "/api/v1/auth/email/verify", public: true, status: 204,
@@ -166,6 +174,10 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"name?": text, "description?": text, "permissions?": permissions})},
 	"RoleService_DeleteRole":            {method: "DELETE", path: "/api/v1/roles/{id}", status: 204},
 	"PermissionService_ListPermissions": {method: "GET", path: "/api/v1/permissions", status: 200, reply: &permissions},
+
+	"SettingsService_GetAdmissionSettings": {method: "GET", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings},
+	"SettingsService_UpdateAdmissionSettings": {method: "PUT", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings,
+		request: admissionSettings},
 }
 
 // testContract compares the running API and its published description with
@@ -406,6 +418,18 @@ func testResponses(t *testing.T, base, inbox string) {
 	res, body := send(t, "GET", base+"/api/v1/nowhere", "")
 	requireProblem(t, "unknown route", res, body, 404, "NOT_FOUND")
 
+	// Admission, as the seeded administrator and as a visitor.
+	admin, _ := login("admin@example.test", "test-admin-secret")
+	admission := func(mode, domains string) request {
+		return request{token: admin, body: `{"registrationMode":"` + mode + `","approvedDomains":` + domains + `,"localSignInEnabled":true}`}
+	}
+	c.ok(t, "SettingsService_GetAdmissionSettings", request{token: admin})
+	c.fail(t, "SettingsService_UpdateAdmissionSettings", request{token: admin}, 400, "VALIDATION_FAILED", "approvedDomains", "localSignInEnabled", "registrationMode")
+	c.ok(t, "SettingsService_UpdateAdmissionSettings", admission("approved_domains", `["other.test"]`))
+	c.ok(t, "AuthService_GetAdmission", request{})
+	c.fail(t, "AuthService_Register", request{body: `{"email":"` + member + `","password":"` + password + `","name":"Contract"}`}, 403, "AUTH_EMAIL_DOMAIN_NOT_ALLOWED")
+	c.ok(t, "SettingsService_UpdateAdmissionSettings", admission("open", "[]"))
+
 	// Registration, verification and recovery.
 	registration := request{body: `{"email":"` + member + `","password":"` + password + `","name":"Contract"}`}
 	c.ok(t, "AuthService_Register", registration)
@@ -457,10 +481,9 @@ func testResponses(t *testing.T, base, inbox string) {
 	}
 
 	// Roles, users and their sessions, as the seeded administrator.
-	admin, _ := login("admin@example.test", "test-admin-secret")
 	granted, _ := c.ok(t, "PermissionService_ListPermissions", request{token: admin})
-	if len(granted.([]any)) != 10 {
-		t.Errorf("permissions = %v, want all 10", granted)
+	if len(granted.([]any)) != 12 {
+		t.Errorf("permissions = %v, want all 12", granted)
 	}
 	role, _ := c.ok(t, "RoleService_CreateRole", request{token: admin, body: `{"name":"contract-reader","permissions":["users:read"]}`})
 	roleID := []string{field(t, role, "id")}

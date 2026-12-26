@@ -46,7 +46,7 @@ type suite struct {
 }
 
 // setup starts the infrastructure, seeds the user role that registration
-// assigns and raises the throttles, so scenarios that mail many accounts stay
+// assigns, opens registration and raises the throttles, so scenarios that mail many accounts stay
 // clear of them. The migration suite covers the default limits.
 func setup(t *testing.T) *suite {
 	t.Helper()
@@ -103,6 +103,10 @@ func setup(t *testing.T) *suite {
 	if err != nil {
 		t.Fatal(err)
 	}
+	api := start(t, binary, "api")
+	api.waitHealthy(t)
+	support.OpenRegistration(t, "http://"+api.addr, "admin@acme.internal", "test-admin-secret")
+	api.shutdown(t)
 	return &suite{state: support.OpenState(t, cfg), binary: binary, redis: redis, mailpit: mailpit{container: mp, url: apiURL}}
 }
 

@@ -53,7 +53,10 @@ func TestInstallation(t *testing.T) {
 	mailing := start(t, server, "api", outage...)
 	mailing.waitLive(t)
 	mailing.post(t, "register", registration, 403, "AUTH_REGISTRATION_CLOSED")
+	mailing.requireAdmission(t, "closed")
 	command(t, "make", "db-seed")
+	mailing.post(t, "register", registration, 403, "AUTH_REGISTRATION_CLOSED")
+	mailing.requireAdmission(t, "invitation_only")
 
 	local := start(t, server, "")
 	local.waitLive(t)
@@ -70,12 +73,15 @@ func TestInstallation(t *testing.T) {
 	})
 	local.stop() // Its worker would take the mail of the next server.
 
-	// The seed opened registration in the running server. No mail server
-	// answers at its address.
-	t.Run("an outage keeps the verification rule", func(t *testing.T) {
+	// The administrator opens registration although no mail server answers.
+	t.Run("an outage keeps the policy and the verification rule", func(t *testing.T) {
+		support.OpenRegistration(t, "http://"+mailing.addr, "admin@acme.io", environment(t)["SEED_ADMIN_PASSWORD"])
 		mailing.post(t, "register", registration, 201, "")
 		start(t, server, "worker", outage...).waitLog(t, "outbox delivery will retry")
 		mailing.post(t, "login", `{"email":"grace@example.test","password":"correct-horse"}`, 403, "AUTH_EMAIL_NOT_VERIFIED")
+		mailing.requireAdmission(t, "open")
+		mailing.post(t, "register", `{"email":"lin@example.test","password":"correct-horse","name":"Lin"}`, 201, "")
+		mailing.post(t, "login", `{"email":"lin@example.test","password":"correct-horse"}`, 403, "AUTH_EMAIL_NOT_VERIFIED")
 	})
 
 	t.Run("a missing mail server alone does not select local mode", func(t *testing.T) {
@@ -178,6 +184,20 @@ func (p *process) waitRefusal(t *testing.T, reason string) {
 	}
 	if p.err == nil || !strings.Contains(p.out.String(), reason) {
 		t.Errorf("the server ended with %v and does not explain %q:\n%s", p.err, reason, p.out.String())
+	}
+}
+
+// requireAdmission checks what the server tells visitors about registration.
+func (p *process) requireAdmission(t *testing.T, mode string) {
+	t.Helper()
+	res, err := http.Get("http://" + p.addr + "/api/v1/auth/admission")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var got struct{ RegistrationMode string }
+	if err := json.NewDecoder(res.Body).Decode(&got); err != nil || got.RegistrationMode != mode {
+		t.Fatalf("registration mode = %d %q, want %q: %v", res.StatusCode, got.RegistrationMode, mode, err)
 	}
 }
 

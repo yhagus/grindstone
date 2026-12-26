@@ -69,8 +69,16 @@ type Config struct {
 	MetricsEnabled         bool     `protobuf:"varint,51,opt,name=metrics_enabled,json=metricsEnabled,proto3" json:"metrics_enabled,omitempty"`
 	MetricsToken           string   `protobuf:"bytes,52,opt,name=metrics_token,json=metricsToken,proto3" json:"metrics_token,omitempty"`
 	MetricsAllowedNetworks []string `protobuf:"bytes,53,rep,name=metrics_allowed_networks,json=metricsAllowedNetworks,proto3" json:"metrics_allowed_networks,omitempty"` // CIDR prefixes.
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Object storage. Empty without the storage keys. Numbered from 60 to leave
+	// room for other settings.
+	StorageEndpoint       string `protobuf:"bytes,60,opt,name=storage_endpoint,json=storageEndpoint,proto3" json:"storage_endpoint,omitempty"`                     // The address the server uses.
+	StoragePublicEndpoint string `protobuf:"bytes,61,opt,name=storage_public_endpoint,json=storagePublicEndpoint,proto3" json:"storage_public_endpoint,omitempty"` // The address of the same store in signed links.
+	StorageRegion         string `protobuf:"bytes,62,opt,name=storage_region,json=storageRegion,proto3" json:"storage_region,omitempty"`
+	StorageBucket         string `protobuf:"bytes,63,opt,name=storage_bucket,json=storageBucket,proto3" json:"storage_bucket,omitempty"`
+	StorageAccessKey      string `protobuf:"bytes,64,opt,name=storage_access_key,json=storageAccessKey,proto3" json:"storage_access_key,omitempty"`
+	StorageSecretKey      string `protobuf:"bytes,65,opt,name=storage_secret_key,json=storageSecretKey,proto3" json:"storage_secret_key,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Config) Reset() {
@@ -369,6 +377,48 @@ func (x *Config) GetMetricsAllowedNetworks() []string {
 	return nil
 }
 
+func (x *Config) GetStorageEndpoint() string {
+	if x != nil {
+		return x.StorageEndpoint
+	}
+	return ""
+}
+
+func (x *Config) GetStoragePublicEndpoint() string {
+	if x != nil {
+		return x.StoragePublicEndpoint
+	}
+	return ""
+}
+
+func (x *Config) GetStorageRegion() string {
+	if x != nil {
+		return x.StorageRegion
+	}
+	return ""
+}
+
+func (x *Config) GetStorageBucket() string {
+	if x != nil {
+		return x.StorageBucket
+	}
+	return ""
+}
+
+func (x *Config) GetStorageAccessKey() string {
+	if x != nil {
+		return x.StorageAccessKey
+	}
+	return ""
+}
+
+func (x *Config) GetStorageSecretKey() string {
+	if x != nil {
+		return x.StorageSecretKey
+	}
+	return ""
+}
+
 // Throttle holds per-client-IP request limits. Endpoint limits replace the
 // global limit for their operations.
 type Throttle struct {
@@ -504,7 +554,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xf5\v\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\x82\x0e\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -549,7 +599,13 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\rotlp_endpoint\x182 \x01(\tR\fotlpEndpoint\x12'\n" +
 	"\x0fmetrics_enabled\x183 \x01(\bR\x0emetricsEnabled\x12#\n" +
 	"\rmetrics_token\x184 \x01(\tR\fmetricsToken\x128\n" +
-	"\x18metrics_allowed_networks\x185 \x03(\tR\x16metricsAllowedNetworks\"\xd0\x01\n" +
+	"\x18metrics_allowed_networks\x185 \x03(\tR\x16metricsAllowedNetworks\x12)\n" +
+	"\x10storage_endpoint\x18< \x01(\tR\x0fstorageEndpoint\x126\n" +
+	"\x17storage_public_endpoint\x18= \x01(\tR\x15storagePublicEndpoint\x12%\n" +
+	"\x0estorage_region\x18> \x01(\tR\rstorageRegion\x12%\n" +
+	"\x0estorage_bucket\x18? \x01(\tR\rstorageBucket\x12,\n" +
+	"\x12storage_access_key\x18@ \x01(\tR\x10storageAccessKey\x12,\n" +
+	"\x12storage_secret_key\x18A \x01(\tR\x10storageSecretKey\"\xd0\x01\n" +
 	"\bThrottle\x12#\n" +
 	"\x06global\x18\x01 \x01(\v2\v.conf.LimitR\x06global\x12'\n" +
 	"\bregister\x18\x02 \x01(\v2\v.conf.LimitR\bregister\x12!\n" +

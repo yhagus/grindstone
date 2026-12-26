@@ -11,6 +11,32 @@ import (
 // bucketName is what every S3-compatible server accepts as a bucket name.
 var bucketName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$`)
 
+// loadStorage reads and checks the object storage settings into cfg. It leaves
+// them empty without the two keys, because no server role uses storage yet.
+func loadStorage(cfg *Config, lookup func(string) string) error {
+	if lookup("STORAGE_ACCESS_KEY") == "" && lookup("STORAGE_SECRET_KEY") == "" {
+		return nil
+	}
+	if err := checkStorage(cfg, lookup); err != nil {
+		return err
+	}
+	cfg.StorageEndpoint = strings.TrimSuffix(lookup("STORAGE_ENDPOINT"), "/")
+	cfg.StoragePublicEndpoint = strings.TrimSuffix(lookup("STORAGE_PUBLIC_ENDPOINT"), "/")
+	cfg.StorageRegion = strings.TrimSpace(lookup("STORAGE_REGION"))
+	cfg.StorageBucket = lookup("STORAGE_BUCKET")
+	cfg.StorageAccessKey, cfg.StorageSecretKey = lookup("STORAGE_ACCESS_KEY"), lookup("STORAGE_SECRET_KEY")
+	return nil
+}
+
+// ValidateStorage reports whether object storage is configured. Loading has
+// already checked the settings that are present.
+func (cfg *Config) ValidateStorage() error {
+	if cfg.StorageAccessKey == "" {
+		return errors.New("STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY must hold the keys of the object storage: run make setup")
+	}
+	return nil
+}
+
 // checkStorage checks the object storage settings. Browsers open the signed
 // links, so only an installation in local mail mode, which may serve a single
 // machine, can use a local address for them in production.

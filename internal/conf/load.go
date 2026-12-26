@@ -77,7 +77,7 @@ func ValidateInstallation(mode string, values map[string]string) error {
 	if err := cfg.ValidateSeed(); err != nil {
 		return err
 	}
-	return checkStorage(cfg, lookup)
+	return cfg.ValidateStorage()
 }
 
 // readDefaults reads configs/config.yaml, which must not hold secrets.
@@ -171,7 +171,7 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 		return nil, errors.New("LOG_LEVEL must be debug, info, warn or error")
 	}
 	if mode == "development" && cfg.JwtSecret == "" && cfg.OutboxEncryptionKey == "" && cfg.DbPassword == "" {
-		return cfg, nil
+		return cfg, loadStorage(cfg, lookup)
 	}
 	if len(strings.TrimSpace(cfg.JwtSecret)) < 32 || placeholder(cfg.JwtSecret) {
 		return nil, errors.New("JWT_SECRET requires at least 32 random bytes")
@@ -188,7 +188,7 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 			return nil, err
 		}
 	}
-	return cfg, nil
+	return cfg, loadStorage(cfg, lookup)
 }
 
 // parseSeconds reads a positive whole-second duration such as 15m or 30d.

@@ -108,7 +108,7 @@ test("takes the token out of the address, the history and storage", async ({ pag
   const requests: Request[] = [];
   page.on("request", (request) => requests.push(request));
 
-  await page.goto("/");
+  await page.goto("/login");
   await page.goto("/reset-password?token=not-a-real-token");
   await expect(page.getByLabel("New password")).toBeVisible();
   await expect(page).toHaveURL("/reset-password");
@@ -130,7 +130,7 @@ test("takes the token out of the address, the history and storage", async ({ pag
   await expect(page.getByRole("link", { name: "Request a new link" })).toBeVisible();
 
   await page.goBack();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/login");
 });
 
 test("ends another account's session in this tab before returning to sign in", async ({

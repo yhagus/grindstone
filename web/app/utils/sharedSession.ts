@@ -13,6 +13,7 @@ export interface SessionRecord {
 }
 
 const RECORD_KEY = "session";
+const IDENTITY_KEY = "session-identity";
 const REFRESH_STARTED_KEY = "session-refresh-started";
 const LOCK_NAME = "session";
 
@@ -27,20 +28,30 @@ const ABANDONED_REFRESH_LIMIT_MS = 2_000;
 const ABANDONED_REFRESH_CHECK_MS = 50;
 
 export function readSessionRecord(): SessionRecord | undefined {
-  const text = readItem(RECORD_KEY);
-  if (!text) return undefined;
-
-  try {
-    const value: unknown = JSON.parse(text);
-    return isSessionRecord(value) ? value : undefined;
-  } catch {
-    return undefined;
-  }
+  const value = readJson(RECORD_KEY);
+  return isSessionRecord(value) ? value : undefined;
 }
 
 /** The other tabs learn about it through `onSessionRecordChange`. */
 export function writeSessionRecord({ id, status }: SessionRecord): void {
   writeItem(RECORD_KEY, JSON.stringify({ id, status }));
+}
+
+/**
+ * Notes what session `id` acts under. This is apart from the record, so that writing it can never
+ * reopen a session that another tab has just ended. Write it before a new record.
+ */
+export function writeSessionIdentity(id: string, activeIdentity: SessionIdentity): void {
+  writeItem(IDENTITY_KEY, JSON.stringify({ id, activeIdentity }));
+}
+
+/** What session `id` acted under when a tab last heard from the API. */
+export function readSessionIdentity(id: string): SessionIdentity | undefined {
+  const value = readJson(IDENTITY_KEY);
+  const isAboutSession =
+    typeof value === "object" && value !== null && "id" in value && value.id === id;
+  if (!isAboutSession || !("activeIdentity" in value)) return undefined;
+  return isSessionIdentity(value.activeIdentity) ? value.activeIdentity : undefined;
 }
 
 /** Calls `listener` after another tab wrote the record, or may have done so unnoticed. */
@@ -112,6 +123,17 @@ function isSessionRecord(value: unknown): value is SessionRecord {
     "status" in value &&
     STATUSES.includes(value.status)
   );
+}
+
+function readJson(key: string): unknown {
+  const text = readItem(key);
+  if (!text) return undefined;
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
 // Storage throws when the browser blocks site data. The refresh cookie is blocked along with it, so

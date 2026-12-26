@@ -1,33 +1,46 @@
+import type { RouteLocationNormalized, RouteLocationRaw } from "vue-router";
+
 declare module "#app" {
   interface PageMeta {
-    /** Send visitors who are not signed in to the sign-in page. */
-    requiresSession?: boolean;
+    /**
+     * The identity that a session has to act under for this page. Send visitors who are not signed in
+     * to the sign-in page, and every other session to its own start.
+     */
+    dashboard?: SessionIdentity;
   }
 }
 
-/** Keeps pages with `requiresSession` closed to signed-out visitors, on entry and while open. */
+/** Keeps pages with `dashboard` closed to everyone else, on entry and while open. */
 export default defineNuxtPlugin({
   name: "route-guard",
   dependsOn: ["api"],
   setup(nuxtApp) {
-    const { isSignedIn, endedBy } = nuxtApp.$session;
+    const { isSignedIn, endedBy, activeIdentity } = nuxtApp.$session;
     const router = useRouter();
 
-    addRouteMiddleware(
-      "session",
-      (to) => {
-        if (to.meta.requiresSession && !isSignedIn.value) return signInLocation(to.fullPath);
-      },
-      { global: true },
-    );
+    /** Where a visitor who may not see the page at `to` belongs. */
+    function findRedirect({
+      meta,
+      fullPath,
+    }: RouteLocationNormalized): RouteLocationRaw | undefined {
+      if (!meta.dashboard) return undefined;
+      if (!isSignedIn.value) return signInLocation(fullPath);
 
-    watch(isSignedIn, async () => {
-      const { meta, fullPath } = router.currentRoute.value;
-      if (isSignedIn.value || !meta.requiresSession) return;
+      // Unknown while the API cannot be reached. The page then asks it again and shows the problem.
+      const identity = activeIdentity.value;
+      if (!identity || identity === meta.dashboard) return undefined;
+      return HOME_PATHS[identity];
+    }
+
+    addRouteMiddleware("dashboard", (to) => findRedirect(to), { global: true });
+
+    watch([isSignedIn, activeIdentity], async () => {
+      const redirect = findRedirect(router.currentRoute.value);
+      if (!redirect) return;
 
       // Someone who signed out has finished here. Anyone else continues where they were.
-      const isExpired = endedBy.value === "expired";
-      await router.replace(isExpired ? signInLocation(fullPath) : "/login");
+      const hasFinished = !isSignedIn.value && endedBy.value !== "expired";
+      await router.replace(hasFinished ? "/login" : redirect);
     });
   },
 });

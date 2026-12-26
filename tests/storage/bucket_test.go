@@ -54,7 +54,7 @@ func TestInitializeBucket(t *testing.T) {
 		{"readable objects", "anyone can read its objects", []string{"publicAccessBlock", "policy"}},
 	} {
 		t.Run("a store that cannot block public access is refused with "+store.name, func(t *testing.T) {
-			t.Setenv("STORAGE_ENDPOINT", storeWithout(t, os.Getenv("STORAGE_ENDPOINT"), store.lacks...))
+			t.Setenv("STORAGE_ENDPOINT", storeAnswering(t, http.StatusNotImplemented, store.lacks...))
 			requireText(t, run(t, false, "make", "storage-init"), store.reason)
 		})
 	}
@@ -73,6 +73,35 @@ func TestInitializeBucket(t *testing.T) {
 		if len(listed.Contents) != 1 {
 			t.Errorf("the bucket holds %d objects, want only kept.txt", len(listed.Contents))
 		}
+	})
+	t.Run("a store without cross-origin rules leaves them to the operator", func(t *testing.T) {
+		if _, err := operator.DeletePublicAccessBlock(t.Context(), &s3.DeletePublicAccessBlockInput{Bucket: aws.String(bucket)}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := operator.PutBucketPolicy(t.Context(), &s3.PutBucketPolicyInput{Bucket: aws.String(bucket), Policy: aws.String(publicPolicy)}); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("WEB_APP_URL", "https://projects.acme.io/app")
+		t.Setenv("STORAGE_ENDPOINT", storeAnswering(t, http.StatusNotImplemented, "cors"))
+		out := run(t, true, "make", "storage-init")
+		requireText(t, out, "The bucket grindstone-files is private.")
+		requireText(t, out, "Warning: the store does not support cross-origin rules")
+		requireText(t, out, "allow the origin https://projects.acme.io in the store")
+		if status := anonymousStatus(t, object); status != 403 {
+			t.Errorf("anonymous read = %d, want 403", status)
+		}
+	})
+	t.Run("a store without cross-origin rules must still be private", func(t *testing.T) {
+		if _, err := operator.DeletePublicAccessBlock(t.Context(), &s3.DeletePublicAccessBlockInput{Bucket: aws.String(bucket)}); err != nil {
+			t.Fatal(err)
+		}
+		// The store of the operator keeps the policy, but does not tell.
+		t.Setenv("STORAGE_ENDPOINT", storeAnswering(t, http.StatusNotImplemented, "cors", "publicAccessBlock", "policy"))
+		requireText(t, run(t, false, "make", "storage-init"), "anyone can read its objects")
+	})
+	t.Run("a refused cross-origin rule is an error", func(t *testing.T) {
+		t.Setenv("STORAGE_ENDPOINT", storeAnswering(t, http.StatusForbidden, "cors"))
+		requireText(t, run(t, false, "make", "storage-init"), "set cross-origin rule")
 	})
 	t.Run("a wrong key is refused without being printed", func(t *testing.T) {
 		const wrong = "0b7d3e9f1a5c8246d0e7b3f9a1c5d8240e6b7f93"
@@ -123,14 +152,16 @@ func anonymousStatus(t *testing.T, address string) int {
 	return res.StatusCode
 }
 
-// storeWithout returns the address of a store that lacks the S3 operations on
-// the given subresources of a bucket and is otherwise the one at endpoint.
-func storeWithout(t *testing.T, endpoint string, subresources ...string) string {
+// storeAnswering returns the address of a store that answers status to the S3
+// operations on the given subresources of a bucket and is otherwise the one at
+// STORAGE_ENDPOINT.
+func storeAnswering(t *testing.T, status int, subresources ...string) string {
 	t.Helper()
-	target, err := url.Parse(endpoint)
+	target, err := url.Parse(os.Getenv("STORAGE_ENDPOINT"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	code := map[int]string{http.StatusNotImplemented: "NotImplemented", http.StatusForbidden: "AccessDenied"}[status]
 	// The signature covers the Host header, which this keeps.
 	proxy := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
 		r.SetURL(target)
@@ -138,8 +169,8 @@ func storeWithout(t *testing.T, endpoint string, subresources ...string) string 
 	}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if slices.ContainsFunc(subresources, r.URL.Query().Has) {
-			w.WriteHeader(http.StatusNotImplemented)
-			_, _ = io.WriteString(w, "<Error><Code>NotImplemented</Code></Error>")
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, "<Error><Code>"+code+"</Code></Error>")
 			return
 		}
 		proxy.ServeHTTP(w, r)

@@ -42,8 +42,8 @@ var groups = []group{
 	{name: "short-access-token", specs: `web/tests/short-access-token/[^/]+\.spec\.ts$`, settings: []string{"ACCESS_TOKEN_TTL=3s"}},
 	{name: "one-origin", specs: `web/tests/(browser-origin|session|session-tabs)\.spec\.ts$`, serve: (*app).serveOneOrigin},
 	{name: "split-hosts", specs: `web/tests/(browser-origin|session)\.spec\.ts$`, serve: (*app).serveSplitHosts},
-	// Production marks the refresh cookie Secure. Browsers accept that over
-	// plain HTTP from localhost alone, which a local installation relies on.
+	// Production marks the refresh cookie Secure. Chromium accepts that over
+	// plain HTTP from localhost, which a local installation relies on.
 	{name: "one-origin-production", specs: `web/tests/browser-origin\.spec\.ts$`, serve: (*app).serveOneOrigin,
 		settings: []string{"APP_ENV=production", "MAIL_MODE=local", "SMTP_ADDR="}},
 	{name: "proxy", specs: `web/tests/proxy/[^/]+\.spec\.ts$`, serve: (*app).serveEcho},

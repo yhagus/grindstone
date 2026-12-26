@@ -163,9 +163,10 @@ default. Pages of any other origin can neither use a session nor read an
 answer. The hosts must share a site: the refresh cookie is `SameSite=Strict`.
 
 Production also marks that cookie `Secure`, so browsers keep it only over
-HTTPS. They make an exception for `localhost`, where an installation with
-`MAIL_MODE=local` works at http://localhost:8000. Any other name or address,
-such as `http://192.168.1.10:8000`, needs HTTPS to keep a user signed in.
+HTTPS. Chromium makes an exception for `localhost`: the tests sign in there
+over plain HTTP, with `APP_ENV=production` and `MAIL_MODE=local`. Other
+browsers may not, Safari in particular. Any other name or address, such as
+`http://192.168.1.10:8000`, needs HTTPS to keep a user signed in.
 
 [`web/README.md`](web/README.md#deployment) describes the settings and limits
 of the web container.
@@ -656,8 +657,9 @@ Chromium. `tests/browser` builds the web application, serves the static
 files and starts the API with its worker, the database, Redis and Mailpit,
 all on free ports. It also builds the production image of the web application
 and repeats the sign-in journey through it, with one address and with a host
-each for the application and the API. It installs nothing: without Node.js, pnpm, the web
-dependencies or the pinned Chromium it fails and prints what to run.
+each for the application and the API. It installs nothing: without Node.js,
+pnpm, the web dependencies or the pinned Chromium it fails and prints what to
+run.
 Install Chromium again whenever the Playwright version changes:
 
 ```sh

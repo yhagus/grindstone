@@ -72,6 +72,13 @@ openapiOptions:
           Replaces an active identity that is no longer available, and activates the
           only one left. Without any the session ends with 401 AUTH_INVALID_REFRESH_TOKEN.
         responses: *tokens
+    - method: api.auth.v1.AuthService.SelectIdentity
+      option:
+        description: >-
+          Chooses or switches the identity of the caller's session and returns an access
+          token for it. Earlier access tokens fail with 401 AUTH_UNAUTHENTICATED once the
+          identity changes. The refresh token stays valid. An identity that is not available
+          fails with 403 AUTH_IDENTITY_UNAVAILABLE.
     - method: api.auth.v1.AuthService.Logout
       option:
         responses:
@@ -115,6 +122,10 @@ openapiOptions:
       option: {jsonSchema: {required: [accessToken, refreshToken, expiresIn, tokenType, activeIdentity, availableIdentities]}}
     - message: api.auth.v1.LoginResponse
       option: {jsonSchema: {required: [accessToken, refreshToken, expiresIn, tokenType, user]}}
+    - message: api.auth.v1.SelectIdentityRequest
+      option: {jsonSchema: {required: [identityType]}}
+    - message: api.auth.v1.SelectIdentityResponse
+      option: {jsonSchema: {required: [accessToken, expiresIn, tokenType, user]}}
     - message: api.auth.v1.SessionView
       option: {jsonSchema: {required: [id, userAgent, ip, createdAt, lastUsedAt, expiresAt, current, provider, activeIdentity]}}
     - message: api.auth.v1.ListUsersResponse
@@ -151,9 +162,13 @@ openapiOptions:
       option: &tokenType {enum: [Bearer]}
     - field: api.auth.v1.LoginResponse.token_type
       option: *tokenType
+    - field: api.auth.v1.SelectIdentityResponse.token_type
+      option: *tokenType
     - field: api.auth.v1.TokenPair.expires_in
       option: &expiresIn {description: Lifetime of the access token in seconds.}
     - field: api.auth.v1.LoginResponse.expires_in
+      option: *expiresIn
+    - field: api.auth.v1.SelectIdentityResponse.expires_in
       option: *expiresIn
 
     - field: api.auth.v1.UserView.Identity.identity_type
@@ -168,6 +183,8 @@ openapiOptions:
       option:
         description: Identities the caller's own session can act under. Empty when viewing a user as an administrator.
         enum: &identityTypes [administrator, staff]
+    - field: api.auth.v1.SelectIdentityRequest.identity_type
+      option: {enum: *identityTypes}
     - field: api.auth.v1.TokenPair.active_identity
       option: {description: The identity the session acts under. Empty before a choice., enum: *activeIdentity}
     - field: api.auth.v1.TokenPair.available_identities

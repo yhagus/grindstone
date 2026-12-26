@@ -43,6 +43,10 @@ service AuthService {
     option (google.api.http) = {post: "/api/v1/auth/refresh" body: "*"};
     option (api.policy.v1.access) = {public: true};
   }
+  rpc SelectIdentity(SelectIdentityRequest) returns (SelectIdentityResponse) {
+    option (google.api.http) = {post: "/api/v1/auth/identity" body: "*"};
+    option (api.policy.v1.access) = {authenticated: true};
+  }
   rpc Login(LoginRequest) returns (LoginResponse) {
     option (google.api.http) = {post: "/api/v1/auth/login" body: "*"};
     option (api.policy.v1.access) = {public: true};
@@ -140,6 +144,16 @@ message TokenPair {
   string token_type = 4;
   string active_identity = 5;
   repeated string available_identities = 6;
+}
+
+message SelectIdentityRequest {
+  string identity_type = 1 [(buf.validate.field).string = {in: ["administrator", "staff"]}];
+}
+message SelectIdentityResponse {
+  string access_token = 1;
+  int32 expires_in = 2;
+  string token_type = 3;
+  UserView user = 4;
 }
 
 message UpdateProfileRequest {

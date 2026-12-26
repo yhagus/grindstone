@@ -1,0 +1,39 @@
+# The services the applications depend on, and the only place that chooses
+# their versions. Every environment takes them from here through `extends`, and
+# the tests read the image names, so change a version in this file alone.
+# This file publishes no ports. A file that extends a service declares the
+# volumes the service names.
+services:
+    postgres:
+        image: postgres:18.7-alpine
+        environment:
+            POSTGRES_DB: ${DB_NAME:-starter}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+            POSTGRES_USER: ${DB_USER:-starter}
+        # Since version 18 the image keeps each major version in a directory of
+        # its own below this one. It refuses to start with a volume mounted at
+        # the earlier /var/lib/postgresql/data.
+        volumes:
+            - postgres-data:/var/lib/postgresql
+        healthcheck:
+            interval: 2s
+            retries: 20
+            test:
+                - CMD-SHELL
+                - pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+            timeout: 2s
+    # Redis 8.2 has the longest support of the 8.x releases, until September
+    # 2030. Asynq 0.26 needs Redis 4 or later.
+    redis:
+        image: redis:8.2.13-alpine
+        healthcheck:
+            interval: 2s
+            retries: 20
+            test:
+                - CMD
+                - redis-cli
+                - ping
+            timeout: 2s
+    # Only the version, for the storage fixture. No environment starts it yet.
+    rustfs:
+        image: rustfs/rustfs:1.0.7

@@ -8,6 +8,8 @@ import (
 
 	tc "github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+
+	"grindstone/tests/support"
 )
 
 // testOutbox follows mail that registrations record from the database change
@@ -75,7 +77,7 @@ func testOutbox(t *testing.T, s *suite) {
 		// The API throttles registrations in Redis, so an API process with a
 		// Redis of its own keeps accepting them while the worker's queue is
 		// down.
-		throttle, err := tc.Run(ctx, "redis:7-alpine", tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
+		throttle, err := tc.Run(ctx, support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
 		if err != nil {
 			t.Fatal(err)
 		}

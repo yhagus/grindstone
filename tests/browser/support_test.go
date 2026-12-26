@@ -69,7 +69,7 @@ func setup(t *testing.T) *app {
 	}
 
 	db := support.StartDatabase(t)
-	redis, err := tc.Run(a.ctx, "redis:7-alpine", tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
+	redis, err := tc.Run(a.ctx, support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
 	tc.CleanupContainer(t, redis)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +78,7 @@ func setup(t *testing.T) *app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mailpit, err := tc.Run(a.ctx, "axllent/mailpit:v1.28", tc.WithExposedPorts("1025/tcp", "8025/tcp"),
+	mailpit, err := tc.Run(a.ctx, support.Image(t, "mailpit"), tc.WithExposedPorts("1025/tcp", "8025/tcp"),
 		tc.WithWaitStrategy(wait.ForHTTP("/livez").WithPort("8025/tcp")))
 	tc.CleanupContainer(t, mailpit)
 	if err != nil {

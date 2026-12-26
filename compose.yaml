@@ -114,19 +114,11 @@ services:
             - observability
         volumes:
             - ./deploy/observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    # Version, settings and data location are in the extended file.
     postgres:
-        environment:
-            POSTGRES_DB: ${DB_NAME:-starter}
-            POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
-            POSTGRES_USER: ${DB_USER:-starter}
-        healthcheck:
-            interval: 2s
-            retries: 20
-            test:
-                - CMD-SHELL
-                - pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
-            timeout: 2s
-        image: postgres:16-alpine
+        extends:
+            file: deploy/compose/dependencies.yaml
+            service: postgres
         ports:
             - 127.0.0.1:5432:5432
     prometheus:
@@ -140,18 +132,13 @@ services:
         volumes:
             - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     redis:
-        healthcheck:
-            interval: 2s
-            retries: 20
-            test:
-                - CMD
-                - redis-cli
-                - ping
-            timeout: 2s
-        image: redis:7-alpine
+        extends:
+            file: deploy/compose/dependencies.yaml
+            service: redis
         ports:
             - 127.0.0.1:6379:6379
 volumes:
+    postgres-data:
     go-mod:
     go-build:
     web-modules:

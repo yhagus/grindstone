@@ -38,6 +38,9 @@ var groups = []group{
 	{name: "default", specs: `web/tests/[^/]+\.spec\.ts$`},
 	// These specs change who may register, so nothing else may run beside them.
 	{name: "admission", specs: `web/tests/admission/[^/]+\.spec\.ts$`},
+	// These specs leave a single active Administrator, so nothing else may run
+	// beside them.
+	{name: "last-administrator", specs: `web/tests/last-administrator/[^/]+\.spec\.ts$`},
 	{name: "csrf-off", specs: `web/tests/(session|registration)\.spec\.ts$`, settings: []string{"CSRF_ENABLED=false"}},
 	{name: "verification-off", specs: `web/tests/verification-off/[^/]+\.spec\.ts$`, settings: []string{"EMAIL_VERIFICATION_ENABLED=false"}},
 	{name: "local-mail", specs: `web/tests/(session|local-mail/[^/]+)\.spec\.ts$`, settings: []string{"MAIL_MODE=local", "SMTP_ADDR="}},

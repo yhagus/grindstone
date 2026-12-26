@@ -64,7 +64,8 @@ project commands with `docker compose exec app`, such as
 `docker compose exec app make db-status`.
 
 Mail capture and monitoring are optional. `.env.example` sets `MAIL_MODE=local`,
-which sends no mail and keeps visitors from registering. To register accounts and
+which sends no mail and keeps visitors from registering; an administrator
+[invites](#invitations) them instead. To register accounts and
 read their mail at http://localhost:8025, set `MAIL_MODE=smtp` and
 `COMPOSE_PROFILES=mail` in `.env`, run `docker compose up -d --wait` again and
 [open registration](#admission).
@@ -266,6 +267,32 @@ it, also after an upgrade. Administrators read and replace the policy with
 
 `GET /api/v1/auth/admission` tells visitors the mode in force, `closed` before the
 seed, and whether passwords work. It does not name the domains.
+
+### Invitations
+
+Without a mail server, in [`MAIL_MODE=local`](#without-a-mail-server), an Administrator admits a new
+colleague by handing them a private invitation:
+
+1. `POST /api/v1/invitations` with `{"email": "colleague@example.com"}` answers with the invitation and
+   its `token`. The token is shown only this once, because the database keeps its digest alone.
+2. The Administrator hands `WEB_APP_URL/accept-invitation#token=...` to the colleague. The part after
+   `#` never reaches a server, so no access log holds the token.
+3. The colleague chooses a name and password, which the page posts with the token to
+   `POST /api/v1/auth/invitations/accept`. This creates a Staff user with the role `user`.
+
+`GET /api/v1/invitations` lists invitations, the newest first, as `open`, `expired`, `accepted` or
+`revoked`, and `DELETE /api/v1/invitations/{id}` revokes an open one. These operations need
+`invitations:read`, `invitations:create` and `invitations:revoke`.
+
+- An invitation works once and expires after `INVITATION_TTL` (7d). Another one for the same address
+  revokes the earlier one. A token that no longer works answers 400 `AUTH_INVALID_TOKEN`.
+- It never touches an existing account: issuing and accepting answer 409 `USER_EMAIL_TAKEN` when one
+  uses the address.
+- The email address stays unverified. In local mode invited users sign in all the same; other
+  unverified accounts do not. After a change to `MAIL_MODE=smtp` with `EMAIL_VERIFICATION_ENABLED`, their next
+  sign-in needs a verified address too, whether or not the mail server answers.
+- With `MAIL_MODE=smtp`, issuing and accepting answer 409 `INVITATION_UNAVAILABLE`. Listing and
+  revoking still work.
 
 ### Identities
 
@@ -514,11 +541,12 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `EMAIL_VERIFICATION_ENABLED` | `true` | Refuse login until the email is verified |
 | `EMAIL_VERIFICATION_TTL` | `24h` | Verification link lifetime |
 | `PASSWORD_RESET_TTL` | `1h` | Reset link lifetime |
+| `INVITATION_TTL` | `7d` | Lifetime of an [invitation](#invitations) |
 | `CSRF_ENABLED` | `true` | Deny cross-site browser mutations |
 | `CORS_ORIGINS` | `http://localhost:8000` | Comma-separated browser origins allowed to call the API from another address than its own |
 | `TRUST_PROXY` | `false` | Take the client IP from `X-Forwarded-For`; enable only behind your proxy |
 | `THROTTLE_LIMIT`, `THROTTLE_TTL` | `100`, `1m` | Requests per client IP across the API |
-| `AUTH_THROTTLE_REGISTER` | `5/1m` | Registrations per IP |
+| `AUTH_THROTTLE_REGISTER` | `5/1m` | Registrations per IP, and separately accepted invitations |
 | `AUTH_THROTTLE_LOGIN` | `10/1m` | Logins per IP |
 | `AUTH_THROTTLE_MAIL` | `3/15m` | Forgot-password and resend-verification requests per IP |
 | `AUTH_THROTTLE_RESET` | `10/15m` | Password resets per IP |
@@ -560,7 +588,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -629,7 +657,8 @@ address still cannot sign in.
 Set `MAIL_MODE=local` to run without one. The seeded administrator is verified,
 so they can sign in. Visitors cannot register, whatever
 [mode](#admission) is saved, because nobody could verify their address; an
-administrator creates accounts through `POST /api/v1/users`.
+administrator hands out [invitations](#invitations) or creates accounts through
+`POST /api/v1/users`.
 The worker logs mail that an operation asks for as undeliverable and erases it,
 so it is not sent later either. An empty `SMTP_ADDR` alone does not select this
 mode: the server then refuses to start.

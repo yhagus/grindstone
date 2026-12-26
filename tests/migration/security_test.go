@@ -232,6 +232,19 @@ func testSecurity(t *testing.T, redis tc.Container) {
 		}
 	})
 
+	t.Run("default invitation acceptance limit", func(t *testing.T) {
+		flush(t)
+		addr, _, _ := startServer(t, "MAIL_MODE=local", "SMTP_ADDR=")
+		url := "http://" + addr + "/api/v1/auth/invitations/accept"
+		const guess = `{"token":"not-a-real-token","name":"Guesser","password":"test-user-secret"}`
+		for range 5 {
+			res, body := send(t, "POST", url, guess)
+			expect(t, res, body, 400, "AUTH_INVALID_TOKEN")
+		}
+		res, body := send(t, "POST", url, guess)
+		expect(t, res, body, 429, "RATE_LIMITED")
+	})
+
 	t.Run("default password recovery limits", func(t *testing.T) {
 		flush(t)
 		addr, rpcAddr, _ := startServer(t)

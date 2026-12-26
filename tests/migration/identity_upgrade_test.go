@@ -39,6 +39,7 @@ type legacyAccount struct {
 }
 
 var allPermissions = []string{
+	"invitations:create", "invitations:read", "invitations:revoke",
 	"roles:create", "roles:delete", "roles:read", "roles:update", "sessions:read", "sessions:revoke",
 	"settings:read", "settings:update", "users:create", "users:delete", "users:read", "users:update",
 }

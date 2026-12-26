@@ -1,0 +1,54 @@
+// Drives one Chromium page for browser_test.go, with the Playwright of web/.
+// It reads a command per line from standard input and answers each with a line
+// of JSON. It asserts nothing: the Go test does.
+import { createRequire } from "node:module";
+import { createInterface } from "node:readline";
+
+const require = createRequire(new URL("../../web/package.json", import.meta.url));
+const { chromium } = require("@playwright/test");
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+
+// Everything the browser received or printed, to search for credentials.
+const seen = [];
+page.on("console", (message) => seen.push(message.text()));
+page.on("response", (response) => {
+  seen.push(
+    Promise.all([response.request().allHeaders(), response.allHeaders(), response.body()])
+      .then(([sent, received, body]) => [response.url(), JSON.stringify([sent, received]), body.toString("latin1")].join("\n"))
+      // A refused cross-origin response and a preflight have no readable body.
+      .catch(() => response.url()),
+  );
+});
+
+const commands = {
+  async open({ url }) {
+    const response = await page.goto(url);
+    return { status: response.status() };
+  },
+  // Requests url from the script of the open page, under its origin.
+  fetch: ({ url, method, body }) =>
+    page.evaluate(
+      async ({ url, method, body }) => {
+        try {
+          const bytes = body && Uint8Array.from(atob(body), (char) => char.charCodeAt(0));
+          const response = await fetch(url, { method, body: bytes || undefined });
+          const received = new Uint8Array(await response.arrayBuffer());
+          return { status: response.status, body: received.toBase64() };
+        } catch (error) {
+          return { error: String(error) };
+        }
+      },
+      { url, method, body },
+    ),
+  async seen() {
+    return { text: [...(await Promise.all(seen)), await page.content()].join("\n") };
+  },
+};
+
+for await (const line of createInterface({ input: process.stdin })) {
+  const { command, ...options } = JSON.parse(line);
+  console.log(JSON.stringify(await commands[command](options)));
+}
+await browser.close();

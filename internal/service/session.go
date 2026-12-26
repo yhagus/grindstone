@@ -18,7 +18,8 @@ type SessionService struct {
 func sessionViews(sessions []biz.Session, current string) []*v1.SessionView {
 	var views []*v1.SessionView
 	for _, s := range sessions {
-		view := &v1.SessionView{Id: s.ID, Current: s.ID == current, CreatedAt: timestamppb.New(s.CreatedAt), LastUsedAt: timestamppb.New(s.LastUsedAt), ExpiresAt: timestamppb.New(s.ExpiresAt)}
+		view := &v1.SessionView{Id: s.ID, Current: s.ID == current, CreatedAt: timestamppb.New(s.CreatedAt), LastUsedAt: timestamppb.New(s.LastUsedAt), ExpiresAt: timestamppb.New(s.ExpiresAt),
+			Provider: s.Provider, ActiveIdentity: string(s.ActiveIdentity)}
 		if s.UserAgent != nil {
 			view.UserAgent = wrapperspb.String(*s.UserAgent)
 		}

@@ -15,6 +15,12 @@ const (
 	Unauthenticated Failure = "AUTH_UNAUTHENTICATED"
 	// Forbidden rejects a request the caller may not make.
 	Forbidden Failure = "AUTH_FORBIDDEN"
+	// NoIdentity rejects a sign-in when the user has no enabled identity that
+	// the sign-in provider permits.
+	NoIdentity Failure = "AUTH_NO_IDENTITY"
+	// IdentityRequired rejects privileged work before the user chose which
+	// identity the session acts under.
+	IdentityRequired Failure = "AUTH_IDENTITY_REQUIRED"
 	// InvalidCredentials rejects a sign-in with an unknown email or wrong password.
 	InvalidCredentials Failure = "AUTH_INVALID_CREDENTIALS"
 	// EmailNotVerified rejects a sign-in before the account proved its email

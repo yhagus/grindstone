@@ -43,12 +43,26 @@ func authorize(auth *biz.AuthUsecase) middleware.Middleware {
 				return nil, err
 			}
 			ctx = service.WithIdentity(ctx, id)
-			if !access.GetAuthenticated() && (access.GetPermission() == "" || !slices.Contains(id.Profile.Permissions, access.GetPermission())) {
-				err := biz.Forbidden
+			if err := permit(access, id); err != nil {
 				auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditAccessDenied, Details: map[string]any{"operation": tr.Operation()}}, err)
 				return nil, err
 			}
 			return next(ctx, req)
 		}
 	}
+}
+
+// permit reports why access denies the operation to id, nil when it does not.
+func permit(access *policy.Access, id biz.Identity) error {
+	switch {
+	case access.GetAuthenticated():
+		return nil
+	case access.GetPermission() == "":
+		return biz.Forbidden
+	case id.Active == "":
+		return biz.IdentityRequired
+	case !slices.Contains(id.Permissions(), access.GetPermission()):
+		return biz.Forbidden
+	}
+	return nil
 }

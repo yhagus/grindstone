@@ -1,0 +1,130 @@
+package data
+
+import (
+	"context"
+	"slices"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"grindstone/internal/biz"
+)
+
+type userIdentity struct {
+	UserID       string
+	IdentityType biz.IdentityType
+	Enabled      bool
+}
+
+type userRole struct {
+	UserID, RoleID string
+	IdentityType   biz.IdentityType
+}
+
+func (s *Store) AvailableIdentities(ctx context.Context, userID, provider string) ([]biz.IdentityType, error) {
+	return availableIdentities(s.db.WithContext(ctx), userID, provider)
+}
+
+// availableIdentities decides which identities a session of the user through
+// provider can act under. A disabled or unlinked provider permits none.
+func availableIdentities(db *gorm.DB, userID, provider string) ([]biz.IdentityType, error) {
+	var available []biz.IdentityType
+	err := db.Table("user_identities").
+		Joins("JOIN user_provider_links USING (user_id)").
+		Joins("JOIN sign_in_providers USING (provider)").
+		Joins("JOIN sign_in_provider_identities USING (provider, identity_type)").
+		Where("user_id = ? AND provider = ? AND user_identities.enabled AND sign_in_providers.enabled", userID, provider).
+		Order("identity_type").Pluck("identity_type", &available).Error
+	return available, err
+}
+
+// insertUser stores u, who can sign in locally, without an identity yet.
+func insertUser(tx *gorm.DB, u biz.User) error {
+	row := user{ID: u.ID, Name: u.Name, Email: u.Email, PasswordDigest: u.PasswordDigest, EmailVerified: u.EmailVerified}
+	if err := tx.Create(&row).Error; err != nil {
+		return userError(err)
+	}
+	return linkLocal(tx, u.ID)
+}
+
+// linkLocal lets the user sign in with the password stored here.
+func linkLocal(tx *gorm.DB, userID string) error {
+	return tx.Exec("INSERT INTO user_provider_links(provider,subject,user_id) VALUES (?,?,?)", biz.LocalProvider, userID, userID).Error
+}
+
+// ensureIdentity gives the user an enabled identity of the kind unless they
+// hold one. A disabled one stays disabled.
+func ensureIdentity(tx *gorm.DB, userID string, kind biz.IdentityType) error {
+	return tx.Clauses(clause.OnConflict{DoNothing: true}).
+		Create(&userIdentity{UserID: userID, IdentityType: kind, Enabled: true}).Error
+}
+
+// replaceRoles makes roleIDs the user's only roles, each under the identities
+// it belongs to. Without an administrator role the user stops being an
+// Administrator. A user left without an identity becomes Staff. Call it with
+// the user row locked.
+func replaceRoles(tx *gorm.DB, userID string, roleIDs []string) error {
+	assignments, err := assign(tx, userID, roleIDs)
+	if err != nil {
+		return err
+	}
+	if err := tx.Where("user_id = ?", userID).Delete(&userRole{}).Error; err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(assignments, func(a userRole) bool { return a.IdentityType == biz.AdministratorIdentity }) {
+		err := tx.Where("user_id = ? AND identity_type = ?", userID, biz.AdministratorIdentity).Delete(&userIdentity{}).Error
+		if err != nil {
+			return err
+		}
+	}
+	for _, a := range assignments {
+		if err := ensureIdentity(tx, userID, a.IdentityType); err != nil {
+			return err
+		}
+	}
+	var held int64
+	if err := tx.Model(&userIdentity{}).Where("user_id = ?", userID).Count(&held).Error; err != nil {
+		return err
+	}
+	if held == 0 {
+		if err := ensureIdentity(tx, userID, biz.StaffIdentity); err != nil {
+			return err
+		}
+	}
+	if len(assignments) == 0 {
+		return nil
+	}
+	return tx.Create(&assignments).Error
+}
+
+// assign returns the assignments that give the user roleIDs. It locks the
+// roles, so their grants cannot change before the assignments are stored.
+func assign(tx *gorm.DB, userID string, roleIDs []string) ([]userRole, error) {
+	if len(roleIDs) == 0 {
+		return nil, nil
+	}
+	var rows []role
+	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("id IN ?", roleIDs).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	if len(rows) != len(roleIDs) {
+		return nil, biz.UnknownRole
+	}
+	var grants []rolePermission
+	if err := tx.Where("role_id IN ?", roleIDs).Find(&grants).Error; err != nil {
+		return nil, err
+	}
+	var assignments []userRole
+	for _, row := range rows {
+		r := biz.Role{ID: row.ID, Name: row.Name, IsSystem: row.IsSystem}
+		for _, g := range grants {
+			if g.RoleID == r.ID {
+				r.Permissions = append(r.Permissions, g.Permission)
+			}
+		}
+		for _, kind := range r.AssignedTo() {
+			assignments = append(assignments, userRole{UserID: userID, RoleID: r.ID, IdentityType: kind})
+		}
+	}
+	return assignments, nil
+}

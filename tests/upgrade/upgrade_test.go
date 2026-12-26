@@ -207,8 +207,8 @@ func requireRecords(t *testing.T, saved records) {
 	t.Helper()
 	server := startAPI(t)
 	defer server.stop()
-	if id := server.login(t, adminEmail, adminPassword); id != saved.Admin.ID {
-		t.Errorf("administrator signed in as %s, want %s", id, saved.Admin.ID)
+	if id, identity := server.login(t, adminEmail, adminPassword); id != saved.Admin.ID || identity != "administrator" {
+		t.Errorf("administrator signed in as %s with identity %q, want %s with administrator", id, identity, saved.Admin.ID)
 	}
 	// Right password, unverified address: its mail is the pending event.
 	server.post(t, "login", `{"email":"`+memberEmail+`","password":"`+memberPassword+`"}`, 403)

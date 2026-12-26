@@ -93,6 +93,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
+        "description": "Opens a session under the user's only available identity. With several, the session has no active identity, and operations that need a permission fail with 403 AUTH_IDENTITY_REQUIRED. Without one the sign-in fails with 403 AUTH_NO_IDENTITY.",
         "operationId": "AuthService_Login",
         "responses": {
           "200": {
@@ -298,7 +299,7 @@
     },
     "/api/v1/auth/refresh": {
       "post": {
-        "description": "Rotates the refresh token, read from the body or, when absent there, from the refresh_token cookie. Reusing a rotated token revokes its session.",
+        "description": "Rotates the refresh token, read from the body or, when absent there, from the refresh_token cookie. Reusing a rotated token revokes its session. Replaces an active identity that is no longer available, and activates the only one left. Without any the session ends with 401 AUTH_INVALID_REFRESH_TOKEN.",
         "operationId": "AuthService_Refresh",
         "responses": {
           "200": {
@@ -950,6 +951,33 @@
         }
       }
     },
+    "UserViewIdentity": {
+      "type": "object",
+      "properties": {
+        "identityType": {
+          "type": "string",
+          "enum": [
+            "administrator",
+            "staff"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/UserViewRole"
+          }
+        }
+      },
+      "required": [
+        "identityType",
+        "enabled",
+        "roles"
+      ]
+    },
     "UserViewRole": {
       "type": "object",
       "properties": {
@@ -1352,6 +1380,19 @@
         },
         "current": {
           "type": "boolean"
+        },
+        "provider": {
+          "type": "string",
+          "description": "Where the user signed in. The value local means email and password."
+        },
+        "activeIdentity": {
+          "type": "string",
+          "enum": [
+            "",
+            "administrator",
+            "staff"
+          ],
+          "description": "The identity the session acts under. Empty before a choice."
         }
       },
       "required": [
@@ -1361,7 +1402,9 @@
         "createdAt",
         "lastUsedAt",
         "expiresAt",
-        "current"
+        "current",
+        "provider",
+        "activeIdentity"
       ]
     },
     "v1TokenPair": {
@@ -1383,13 +1426,35 @@
           "enum": [
             "Bearer"
           ]
+        },
+        "activeIdentity": {
+          "type": "string",
+          "enum": [
+            "",
+            "administrator",
+            "staff"
+          ],
+          "description": "The identity the session acts under. Empty before a choice."
+        },
+        "availableIdentities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "administrator",
+              "staff"
+            ]
+          },
+          "description": "Identities the session can act under."
         }
       },
       "required": [
         "accessToken",
         "refreshToken",
         "expiresIn",
-        "tokenType"
+        "tokenType",
+        "activeIdentity",
+        "availableIdentities"
       ]
     },
     "v1UpdateProfileRequest": {
@@ -1452,6 +1517,33 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "identities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/UserViewIdentity"
+          }
+        },
+        "activeIdentity": {
+          "type": "string",
+          "enum": [
+            "",
+            "administrator",
+            "staff"
+          ],
+          "description": "The identity the caller's own session acts under, whose roles and permissions this view then shows. Empty before a choice, and always when viewing a user as an administrator."
+        },
+        "availableIdentities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "administrator",
+              "staff"
+            ]
+          },
+          "description": "Identities the caller's own session can act under. Empty when viewing a user as an administrator."
         }
       },
       "required": [
@@ -1462,7 +1554,10 @@
         "roles",
         "permissions",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "identities",
+        "activeIdentity",
+        "availableIdentities"
       ]
     },
     "v1VerifyEmailRequest": {
@@ -1496,6 +1591,8 @@
             "AUTH_EMAIL_NOT_VERIFIED",
             "AUTH_REGISTRATION_CLOSED",
             "AUTH_FORBIDDEN",
+            "AUTH_NO_IDENTITY",
+            "AUTH_IDENTITY_REQUIRED",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

@@ -92,7 +92,7 @@ func testRoles(t *testing.T, base string, conn *grpc.ClientConn, token string) {
 	if protojson.Unmarshal(b, &role) != nil || role.Name != "reviewer" || !slices.Equal(role.Permissions, []string{"roles:read"}) {
 		t.Fatalf("patch: %s", b)
 	}
-	member := testCurrentGrants(t, base, conn, token, role.Id, list[2].Id)
+	member := testCurrentGrants(t, base, conn, token, role.Id)
 	b, _ = apiHTTP(t, base, "DELETE", "roles/"+role.Id, "", token, 204, "")
 	if len(b) != 0 {
 		t.Fatal("delete returned a body")
@@ -101,7 +101,7 @@ func testRoles(t *testing.T, base string, conn *grpc.ClientConn, token string) {
 	apiHTTP(t, base, "GET", "roles", "", member, 403, "AUTH_FORBIDDEN")
 	b, _ = authHTTP(t, base, "GET", "me", "", member, 200, "")
 	var profile authv1.UserView
-	if protojson.Unmarshal(b, &profile) != nil || len(profile.Roles) != 1 || profile.Roles[0].Name != "user" || !slices.Equal(profile.Permissions, []string{"users:read"}) {
+	if protojson.Unmarshal(b, &profile) != nil || len(profile.Roles) != 1 || profile.Roles[0].Name != "lister" || !slices.Equal(profile.Permissions, []string{"users:read"}) {
 		t.Fatalf("deleted membership: %s", b)
 	}
 	authHTTP(t, base, "POST", "logout", "", member, 204, "")
@@ -111,21 +111,17 @@ func testRoles(t *testing.T, base string, conn *grpc.ClientConn, token string) {
 	}
 }
 
-func testCurrentGrants(t *testing.T, base string, conn *grpc.ClientConn, admin, roleID, userRoleID string) string {
+func testCurrentGrants(t *testing.T, base string, conn *grpc.ClientConn, admin, roleID string) string {
 	t.Helper()
 	ctx := metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+admin)
-	b, _ := apiHTTP(t, base, "GET", "users?search=other@example.test", "", admin, 200, "")
-	var found authv1.ListUsersResponse
-	if protojson.Unmarshal(b, &found) != nil || len(found.Items) != 1 {
-		t.Fatalf("find role member: %s", b)
-	}
-	membership := `{"emailVerified":true,"roleIds":["` + roleID + `","` + userRoleID + `"]}`
-	if !rpcEnabled {
-		apiHTTP(t, base, "PATCH", "users/"+found.Items[0].Id, membership, admin, 200, "")
-	} else if _, err := authv1.NewUserServiceClient(conn).UpdateUser(ctx, &authv1.UpdateUserRequest{Id: found.Items[0].Id, EmailVerified: proto.Bool(true), RoleIds: &authv1.RoleIds{Values: []string{roleID, userRoleID}}}); err != nil {
+	b, _ := apiHTTP(t, base, "POST", "roles", `{"name":"lister","permissions":["users:read"]}`, admin, 201, "")
+	var lister v1.RoleView
+	if err := protojson.Unmarshal(b, &lister); err != nil {
 		t.Fatal(err)
 	}
-	login := signIn(t, base, authv1.NewAuthServiceClient(conn), "other@example.test", "test-admin-secret")
+	holder := `{"email":"reviewer@example.test","name":"Reviewer","password":"test-admin-secret","emailVerified":true,"roleIds":["` + roleID + `","` + lister.Id + `"]}`
+	apiHTTP(t, base, "POST", "users", holder, admin, 201, "")
+	login := signIn(t, base, authv1.NewAuthServiceClient(conn), "reviewer@example.test", "test-admin-secret")
 	if !slices.Equal(login.User.Permissions, []string{"roles:read", "users:read"}) {
 		t.Fatalf("union: %v", login.User.Permissions)
 	}

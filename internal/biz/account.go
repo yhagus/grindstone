@@ -24,7 +24,8 @@ type AccountRepo interface {
 type AccountWriter interface {
 	OutboxWriter
 	TokenWriter
-	// InsertUser stores u with the role named role. It returns
+	// InsertUser stores u as Staff with the role named role, whatever that
+	// role grants, and lets it sign in locally. It returns
 	// EmailTaken when the email is in use.
 	InsertUser(ctx context.Context, u User, role string) error
 	// LockUserByEmail returns the user with the normalized email, locked until

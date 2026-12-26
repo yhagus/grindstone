@@ -249,14 +249,16 @@ func (a *api) post(t *testing.T, operation, body string, want int) []byte {
 	return got
 }
 
-// login signs in and returns the ID of the account.
-func (a *api) login(t *testing.T, email, password string) string {
+// login signs in and returns the ID of the account and its active identity.
+func (a *api) login(t *testing.T, email, password string) (id, identity string) {
 	t.Helper()
-	var login struct{ User struct{ ID string } }
+	var login struct {
+		User struct{ ID, ActiveIdentity string }
+	}
 	if err := json.Unmarshal(a.post(t, "login", `{"email":"`+email+`","password":"`+password+`"}`, 200), &login); err != nil {
 		t.Fatal(err)
 	}
-	return login.User.ID
+	return login.User.ID, login.User.ActiveIdentity
 }
 
 // run executes a command, whose success must match want, and returns its

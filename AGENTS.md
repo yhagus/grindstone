@@ -15,6 +15,8 @@ PostgreSQL through GORM. Redis holds revocations, throttles, cache and jobs.
 - `cmd/server`: starts the API and the workers and wires everything by hand. `cmd/migrate` and
   `cmd/seed` hold the database commands.
 - `migrations/`: the numbered Goose SQL files.
+- `deploy/compose/dependencies.yaml`: the versions and settings of PostgreSQL, Redis and RustFS. Compose
+  files extend it, and tests get an image with `support.Image`.
 - `tests/`: the feature suites, which drive the built commands from outside.
 - `web/`: the web application, a separate package. See "Web application" below.
 
@@ -29,7 +31,7 @@ changes. Run the database commands in `app`. Tests, checks and generators run on
 - Schema: `docker compose exec app make db-status`, `docker compose exec app make db-rollback`.
 - Test: `make test` runs every Go test and needs Docker and, for the browser tests, the tools of `web/`. One suite: `go test -count=1 ./tests/migration`.
 - Fix: `make fmt` and `make imports`.
-- Verify: `make check` runs the format, test integrity, import, vet, lint, vulnerability and
+- Verify: `make check` runs the format, version pin, test integrity, import, vet, lint, vulnerability and
   generated code checks, and `make web-check` for the web application. `make ci` adds the tests,
   the builds and the image. Both download pinned tools on first use and need the tools of `web/`.
   Run `make ci` before pushing, because no pipeline does it for you.

@@ -17,10 +17,10 @@ generate: proto
 	@sh scripts/web-types.sh generate
 
 # The pipeline runs check, cover, build, web-build and image; `make ci` runs them here.
-.PHONY: ci check fmt fmt-check tests-check imports imports-check lint vet vuln
+.PHONY: ci check fmt fmt-check pins-check tests-check imports imports-check lint vet vuln
 ci: check cover build web-build image
 
-check: fmt-check tests-check imports-check vet lint vuln generate-check web-check
+check: fmt-check pins-check tests-check imports-check vet lint vuln generate-check web-check
 
 fmt:
 	$(GO_FILES) | xargs gofmt -w
@@ -28,6 +28,10 @@ fmt:
 fmt-check:
 	@out=$$($(GO_FILES) | xargs gofmt -l); \
 	if [ -n "$$out" ]; then echo "Not formatted (run make fmt):"; echo "$$out"; exit 1; fi
+
+# Rejects files that disagree about the version of a tool or an image.
+pins-check:
+	go run scripts/check-pins.go .
 
 # Rejects assertions that cannot fail. Checks for tests in other languages
 # belong in this target too, so every pipeline runs them.

@@ -21,6 +21,9 @@ const (
 	// IdentityRequired rejects privileged work before the user chose which
 	// identity the session acts under.
 	IdentityRequired Failure = "AUTH_IDENTITY_REQUIRED"
+	// IdentityUnavailable rejects the choice of an identity that the user does
+	// not hold, that is disabled or that the sign-in provider does not permit.
+	IdentityUnavailable Failure = "AUTH_IDENTITY_UNAVAILABLE"
 	// InvalidCredentials rejects a sign-in with an unknown email or wrong password.
 	InvalidCredentials Failure = "AUTH_INVALID_CREDENTIALS"
 	// EmailNotVerified rejects a sign-in before the account proved its email

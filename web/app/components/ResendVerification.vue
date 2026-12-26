@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { CircleAlert } from "@lucide/vue";
 
+import { commonMessages } from "~/messages/common";
+import { registrationMessages } from "~/messages/registration";
+
 /**
  * Sends a new verification link to `email`, or to an address the visitor enters when it is missing.
  * The slot says why to ask for one. The acknowledgment replaces it.
@@ -8,6 +11,9 @@ import { CircleAlert } from "@lucide/vue";
 const props = defineProps<{ email?: string }>();
 
 const { $api } = useNuxtApp();
+const common = useMessages(commonMessages);
+const messages = useMessages(registrationMessages);
+const { describeApiError, describeEmailRejection } = useApiErrorMessages();
 
 const enteredEmail = ref("");
 const requestedEmail = ref<string>();
@@ -34,16 +40,16 @@ watch(requestedEmail, () => container.value?.focus(), { flush: "post" });
 
 <template>
   <div ref="container" tabindex="-1" class="space-y-4 outline-none">
-    <!-- The API answers the same for every address, so this must not suggest that one is known. -->
     <template v-if="requestedEmail">
       <p>
-        If <strong class="font-semibold wrap-anywhere">{{ requestedEmail }}</strong> still has to be
-        verified, we have sent it a new link. Only the newest link works.
+        {{ messages.resend.sentBeforeEmail }}
+        <strong class="font-semibold wrap-anywhere">{{ requestedEmail }}</strong>
+        {{ messages.resend.sentAfterEmail }}
       </p>
-      <p class="text-muted-foreground">
-        Nothing after a few minutes? Check your spam folder and the spelling of the address.
-      </p>
-      <Button size="lg" variant="outline" class="w-full" @click="handleTryAgain">Try again</Button>
+      <p class="text-muted-foreground">{{ messages.resend.nothingArrived }}</p>
+      <Button size="lg" variant="outline" class="w-full" @click="handleTryAgain">{{
+        common.tryAgain
+      }}</Button>
     </template>
 
     <template v-else>
@@ -59,7 +65,7 @@ watch(requestedEmail, () => container.value?.focus(), { flush: "post" });
         <TextField
           v-if="email === undefined"
           v-model="enteredEmail"
-          label="Email"
+          :label="messages.email"
           type="email"
           name="email"
           autocomplete="username"
@@ -72,7 +78,7 @@ watch(requestedEmail, () => container.value?.focus(), { flush: "post" });
           class="w-full aria-disabled:opacity-50"
           :aria-disabled="isSubmitting"
         >
-          {{ isSubmitting ? "Sending" : "Send a new link" }}
+          {{ isSubmitting ? messages.resend.submitting : messages.resend.submit }}
         </Button>
       </form>
     </template>

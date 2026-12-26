@@ -119,6 +119,39 @@
         "security": []
       }
     },
+    "/api/v1/auth/identity": {
+      "post": {
+        "description": "Chooses or switches the identity of the caller's session and returns an access token for it. Earlier access tokens fail with 401 AUTH_UNAUTHENTICATED once the identity changes. The refresh token stays valid. An identity that is not available fails with 403 AUTH_IDENTITY_UNAVAILABLE.",
+        "operationId": "AuthService_SelectIdentity",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SelectIdentityResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SelectIdentityRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AuthService"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "description": "Opens a session under the user's only available identity. With several, the session has no active identity, and operations that need a permission fail with 403 AUTH_IDENTITY_REQUIRED. Without one the sign-in fails with 403 AUTH_NO_IDENTITY.",
@@ -1493,6 +1526,49 @@
         "updatedAt"
       ]
     },
+    "v1SelectIdentityRequest": {
+      "type": "object",
+      "properties": {
+        "identityType": {
+          "type": "string",
+          "enum": [
+            "administrator",
+            "staff"
+          ]
+        }
+      },
+      "required": [
+        "identityType"
+      ]
+    },
+    "v1SelectIdentityResponse": {
+      "type": "object",
+      "properties": {
+        "accessToken": {
+          "type": "string"
+        },
+        "expiresIn": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Lifetime of the access token in seconds."
+        },
+        "tokenType": {
+          "type": "string",
+          "enum": [
+            "Bearer"
+          ]
+        },
+        "user": {
+          "$ref": "#/definitions/v1UserView"
+        }
+      },
+      "required": [
+        "accessToken",
+        "expiresIn",
+        "tokenType",
+        "user"
+      ]
+    },
     "v1SessionView": {
       "type": "object",
       "properties": {
@@ -1762,6 +1838,7 @@
             "AUTH_FORBIDDEN",
             "AUTH_NO_IDENTITY",
             "AUTH_IDENTITY_REQUIRED",
+            "AUTH_IDENTITY_UNAVAILABLE",
             "AUTH_EMAIL_DOMAIN_NOT_ALLOWED",
             "AUTH_LOCAL_SIGN_IN_DISABLED",
             "REGISTRATION_MODE_UNAVAILABLE",

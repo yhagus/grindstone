@@ -78,6 +78,9 @@ var (
 	loginResult = object(map[string]shape{
 		"accessToken": text, "refreshToken": text, "expiresIn": integer, "tokenType": oneOf("Bearer"), "user": *userView,
 	})
+	selection = object(map[string]shape{
+		"accessToken": text, "expiresIn": integer, "tokenType": oneOf("Bearer"), "user": *userView,
+	})
 	userPage = object(map[string]shape{
 		"items": arrayOf(*userView), "total": integer, "page": integer, "limit": integer,
 	})
@@ -93,7 +96,7 @@ var (
 			"VALIDATION_FAILED", "BAD_REQUEST", "AUTH_UNAUTHENTICATED", "AUTH_INVALID_CREDENTIALS",
 			"AUTH_INVALID_REFRESH_TOKEN", "AUTH_INVALID_TOKEN", "AUTH_INVALID_CURRENT_PASSWORD",
 			"AUTH_EMAIL_NOT_VERIFIED", "AUTH_REGISTRATION_CLOSED", "AUTH_FORBIDDEN",
-			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED",
+			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE",
 			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
 			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
@@ -141,6 +144,8 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"email": email, "password": text})},
 	"AuthService_Refresh": {method: "POST", path: "/api/v1/auth/refresh", public: true, status: 200, reply: tokenPair, cookie: true,
 		request: object(map[string]shape{"refreshToken?": text})},
+	"AuthService_SelectIdentity": {method: "POST", path: "/api/v1/auth/identity", status: 200, reply: selection,
+		request: object(map[string]shape{"identityType": identityType})},
 	"AuthService_Logout":     {method: "POST", path: "/api/v1/auth/logout", status: 204, cookie: true},
 	"AuthService_GetProfile": {method: "GET", path: "/api/v1/auth/me", status: 200, reply: userView},
 	"AuthService_UpdateProfile": {method: "PATCH", path: "/api/v1/auth/me", status: 200, reply: userView,
@@ -452,6 +457,10 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "AuthService_GetProfile", request{token: first})
 	c.fail(t, "AuthService_GetProfile", request{}, 401, "AUTH_UNAUTHENTICATED")
 	c.ok(t, "AuthService_UpdateProfile", request{token: first, body: `{"name":"Renamed"}`})
+	c.ok(t, "AuthService_SelectIdentity", request{token: first, body: `{"identityType":"staff"}`})
+	c.fail(t, "AuthService_SelectIdentity", request{token: first, body: `{"identityType":"administrator"}`}, 403, "AUTH_IDENTITY_UNAVAILABLE")
+	c.fail(t, "AuthService_SelectIdentity", request{token: first, body: `{"identityType":"owner"}`}, 400, "VALIDATION_FAILED", "identityType")
+	c.fail(t, "AuthService_SelectIdentity", request{body: `{"identityType":"staff"}`}, 401, "AUTH_UNAUTHENTICATED")
 	login(member, password)
 	sessions, _ := c.ok(t, "SessionService_ListMySessions", request{token: first})
 	if len(sessions.([]any)) != 2 {

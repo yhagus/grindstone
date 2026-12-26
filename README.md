@@ -275,7 +275,8 @@ the user that its sign-in provider permits. `local`, email and password, is the
 only provider and permits both.
 
 - With one identity available, signing in activates it.
-- With two, `activeIdentity` is empty until the user chooses. The profile,
+- With two, `activeIdentity` is empty until the user
+  [chooses](#choosing-and-switching). The profile,
   sessions, password change and logout work. Operations that need a permission
   answer 403 `AUTH_IDENTITY_REQUIRED`.
 - With none, signing in answers 403 `AUTH_NO_IDENTITY`.
@@ -289,6 +290,22 @@ them even when a role grants them.
 Each protected request checks the identities again. When the active one is no
 longer available, access tokens fail with 401 `AUTH_UNAUTHENTICATED`. A refresh
 then activates the only identity left, or ends the session when there is none.
+
+#### Choosing and switching
+
+`POST /api/v1/auth/identity` with `{"identityType": "staff"}` or `"administrator"`
+chooses the identity of the current session, and later switches it without
+another sign-in. The reply holds a new access token and the profile under that
+identity.
+
+- A change voids every earlier access token of the session, so an old tab gets
+  401 `AUTH_UNAUTHENTICATED` until it refreshes. It cannot switch back with its
+  old token either. Selecting the active identity again voids nothing.
+- The refresh token and its cookie stay valid, and a refresh keeps the choice.
+- An identity that is not available answers 403 `AUTH_IDENTITY_UNAVAILABLE` and
+  changes nothing.
+
+#### Roles and identities
 
 Assigning roles through `roleIds` also sets the identities:
 
@@ -541,7 +558,7 @@ because no mail leaves the installation.
 
 ## Audit records
 
-Logins, refreshes and refresh-token reuse, denied access, session
+Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
 role, user and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
@@ -777,7 +794,7 @@ targets, `generate`, `generate-check`, `tests-check`, `web-check` and
 [browser tests](#browser-tests). In local development, `dev` and `dev-web`
 use them too. In Docker development, the web container has its own.
 
-The application starts with these account pages:
+The application starts with these pages:
 
 | Path | Shows |
 | --- | --- |
@@ -786,7 +803,9 @@ The application starts with these account pages:
 | `/login` | The sign-in form. Afterwards the visitor returns to the page that asked for it. |
 | `/forgot-password` | The form that asks for a password reset email. |
 | `/reset-password` | The page that a reset email links to, with the form for the new password. |
-| `/dashboard` | The profile of the signed-in user and a button to sign out. Anyone else is sent to `/login`. |
+| `/` | The Staff dashboard: the profile of the signed-in user and a button to sign out. Anyone who is not signed in is sent to `/login`. |
+| `/admin` | The same for the Administrator dashboard. Each user is sent to the dashboard of their active identity. |
+| `/choose` | Where a user with both identities waits until they choose a dashboard. |
 
 The access token stays in memory and the refresh token in an HttpOnly,
 `SameSite=Strict` cookie, so deploy the API and the web application on the

@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 import { administrator, apiUrl } from "./support/environment";
+import { openPublicPage } from "./support/session";
 import { signIn, submitSignInForm } from "./support/signIn";
 
 const AUTH_URL = `${apiUrl}/api/v1/auth`;
 
 test("sends an anonymous visitor to sign in, then back to the requested page", async ({ page }) => {
-  await page.goto("/dashboard?from=bookmark");
+  await page.goto("/admin?from=bookmark");
 
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.getByText(administrator.email)).toBeHidden();
@@ -14,15 +15,15 @@ test("sends an anonymous visitor to sign in, then back to the requested page", a
   await submitSignInForm(page, administrator);
 
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-  await expect(page).toHaveURL("/dashboard?from=bookmark");
+  await expect(page).toHaveURL("/admin?from=bookmark");
 });
 
 test("stays in the application when the link names another site", async ({ page }) => {
-  await page.goto("/login?redirect=//example.com/dashboard");
+  await page.goto("/login?redirect=//example.com/admin");
   await submitSignInForm(page, administrator);
 
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/admin");
 });
 
 test("shows the signed-in user's own profile", async ({ page }) => {
@@ -48,7 +49,7 @@ test("refuses a wrong password without starting a session", async ({ page, conte
   );
   expect(await context.cookies()).toEqual([]);
 
-  await page.goto("/dashboard");
+  await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
@@ -94,13 +95,13 @@ test("ends access in the browser and on the API when signing out", async ({ page
   expect((await page.request.get(`${AUTH_URL}/me`, { headers })).status()).toBe(200);
 
   // Leaves the dashboard in the browser's history, two steps before the sign-in page.
-  await page.getByRole("link", { name: "Web application" }).click();
+  await openPublicPage(page);
   await page.getByRole("link", { name: "Dashboard" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("main").getByRole("status")).toHaveText("You are signed out.");
 
   await page.goBack();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/forgot-password");
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.getByText(administrator.email)).toBeHidden();
@@ -122,7 +123,7 @@ test("warns when the API did not confirm the sign-out", async ({ page }) => {
 
 test("asks for a new sign-in when the session was revoked elsewhere", async ({ page }) => {
   const { accessToken } = await signIn(page, administrator);
-  await page.getByRole("link", { name: "Web application" }).click();
+  await openPublicPage(page);
   const headers = { Authorization: `Bearer ${accessToken}` };
   expect((await page.request.post(`${AUTH_URL}/logout`, { headers })).status()).toBe(204);
 
@@ -130,5 +131,5 @@ test("asks for a new sign-in when the session was revoked elsewhere", async ({ p
 
   await expect(page.getByRole("main").getByRole("status")).toContainText("session has ended");
   await submitSignInForm(page, administrator);
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/admin");
 });

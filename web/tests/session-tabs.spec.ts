@@ -8,6 +8,7 @@ import {
   expectDashboardOf,
   expectSignedOut,
   expectSignedOutForGood,
+  openPublicPage,
   PROFILE_URL,
   REFRESH_URL,
 } from "./support/session";
@@ -22,7 +23,7 @@ async function openTwoTabs(context: BrowserContext, account: Account): Promise<[
   const first = await context.newPage();
   await signIn(first, account);
   const second = await context.newPage();
-  await second.goto("/dashboard");
+  await second.goto("/");
   await expectDashboardOf(second, account);
   return [first, second];
 }
@@ -51,7 +52,7 @@ test("restores the session after a reload and in a new tab", async ({ page, cont
   expect(visited).not.toContain("/login");
 
   const newTab = await context.newPage();
-  await newTab.goto("/dashboard");
+  await newTab.goto("/");
   await expectDashboardOf(newTab, account);
   await expectDashboardOf(page, account);
 });
@@ -101,7 +102,7 @@ test("ends access in every tab once the session is revoked elsewhere", async ({
   const [first, second] = await openTwoTabs(context, account);
   await revokeSessions(request, account);
 
-  await first.getByRole("link", { name: "Web application" }).click();
+  await openPublicPage(first);
   await first.getByRole("link", { name: "Dashboard" }).click();
 
   await expect(first.getByRole("main").getByRole("status")).toContainText("session has ended");
@@ -251,7 +252,7 @@ for (const { status, errorCode, explanation } of [
 
 test("sends a refused request only once more", async ({ page, request }) => {
   await signIn(page, await createVerifiedAccount(request));
-  await page.getByRole("link", { name: "Web application" }).click();
+  await openPublicPage(page);
   const requests: string[] = [];
   page.on("request", (sent) => requests.push(`${sent.method()} ${sent.url()}`));
   const refusal = { statusCode: 401, errorCode: "AUTH_UNAUTHENTICATED", message: "Not signed in" };

@@ -37,7 +37,7 @@ async function reloadAndRenew(page: Page): Promise<Response> {
 }
 
 async function expectAdministratorsDashboard(page: Page): Promise<void> {
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/admin");
   await expect(page.getByRole("region", { name: "Your profile" })).toContainText(
     administrator.email,
   );

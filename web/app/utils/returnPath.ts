@@ -1,4 +1,5 @@
-const DEFAULT_PATH = "/dashboard";
+// The route guard goes on from here to the dashboard of the session.
+const DEFAULT_PATH = "/";
 
 /** The sign-in page, set to continue at `returnPath` afterwards. */
 export function signInLocation(returnPath: string): { path: string; query: { redirect: string } } {

@@ -46,6 +46,10 @@ type AuthRepo interface {
 	// AvailableIdentities lists the enabled identities of the user that
 	// provider permits. It is empty when provider does not know the user.
 	AvailableIdentities(ctx context.Context, userID, provider string) ([]IdentityType, error)
+	// ChangeIdentity stores the identity and generation that change sets in the
+	// user's locked session. change also receives the available identities.
+	// found is false when the session is revoked, expired or unknown.
+	ChangeIdentity(ctx context.Context, userID, sessionID string, change func(s *Session, available []IdentityType) error) (found bool, err error)
 	RevokeSession(context.Context, string, string) (bool, error)
 	RevokeOtherSessions(context.Context, string, string) ([]string, error)
 }
@@ -216,7 +220,7 @@ func (uc *AuthUsecase) Authenticate(ctx context.Context, raw string) (Identity, 
 	if err != nil {
 		return Identity{}, Unavailable
 	}
-	return Identity{SessionID: session.ID, Profile: profile, Active: session.ActiveIdentity, Available: available}, nil
+	return Identity{SessionID: session.ID, Generation: session.IdentityGeneration, Profile: profile, Active: session.ActiveIdentity, Available: available}, nil
 }
 
 // Revoke ends the user's session sid, auditing the outcome.
@@ -298,6 +302,43 @@ func (uc *AuthUsecase) Refresh(ctx context.Context, raw string) (_ Refreshed, er
 		return Refreshed{}, InvalidRefresh
 	}
 	return issued, nil
+}
+
+// SelectIdentity makes next the active identity of the caller's session and
+// returns the caller under it with a new access token, auditing the outcome.
+// The refresh token stays valid: replacing it would make a refresh already
+// under way look like reuse and end the session. SelectIdentity returns
+// IdentityUnavailable when the session cannot act under next, and
+// Unauthenticated when it ended or changed its identity since the caller was
+// authenticated.
+func (uc *AuthUsecase) SelectIdentity(ctx context.Context, caller Identity, next IdentityType) (_ Identity, _ Tokens, err error) {
+	event := AuditEvent{Action: AuditIdentitySelect, Details: map[string]any{"from": caller.Active, "to": next}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	var tokens Tokens
+	found, err := uc.Repo.ChangeIdentity(ctx, caller.Profile.ID, caller.SessionID, func(s *Session, available []IdentityType) error {
+		// Another tab may have switched while this request waited. Its token is
+		// void now and must not undo that switch.
+		if s.IdentityGeneration != caller.Generation {
+			return Unauthenticated
+		}
+		if err := s.selectIdentity(next, available); err != nil {
+			return err
+		}
+		caller.Active, caller.Available, caller.Generation = s.ActiveIdentity, available, s.IdentityGeneration
+		var err error
+		tokens, err = uc.IssueTokens(*s, "", time.Now().UTC())
+		return err
+	})
+	if _, refused := errors.AsType[Failure](err); refused {
+		return Identity{}, Tokens{}, err
+	}
+	if err != nil {
+		return Identity{}, Tokens{}, Unavailable
+	}
+	if !found {
+		return Identity{}, Tokens{}, Unauthenticated
+	}
+	return caller, tokens, nil
 }
 
 func (uc *AuthUsecase) Sessions(ctx context.Context, userID string) ([]Session, error) {

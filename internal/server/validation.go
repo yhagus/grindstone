@@ -120,10 +120,15 @@ func normalize(msg protoreflect.Message) {
 		case fd.IsMap():
 			return true
 		case fd.IsList():
-			if fd.Message() != nil {
-				list := value.List()
+			list := value.List()
+			switch {
+			case fd.Message() != nil:
 				for i := 0; i < list.Len(); i++ {
 					normalize(list.Get(i).Message())
+				}
+			case fd.FullName() == "api.settings.v1.EmailDomains.values":
+				for i := 0; i < list.Len(); i++ {
+					list.Set(i, protoreflect.ValueOfString(strings.ToLower(strings.TrimSpace(list.Get(i).String()))))
 				}
 			}
 		case fd.Message() != nil:

@@ -239,10 +239,11 @@ type suite struct {
 	state  *support.State
 }
 
-// register signs an account up through p and returns the outbox event of
-// its verification mail.
+// register opens registration, signs an account up through p and returns the
+// outbox event of its verification mail.
 func (s *suite) register(t *testing.T, p *process) string {
 	t.Helper()
+	support.OpenRegistration(t, "http://"+p.addr, "admin@acme.internal", "test-admin-secret")
 	status, body := p.post(t, "/api/v1/auth/register", `{"email":"ada@example.test","password":"correct-horse","name":"Ada"}`)
 	if status != http.StatusCreated {
 		t.Fatalf("register = %d %s, want 201", status, body)

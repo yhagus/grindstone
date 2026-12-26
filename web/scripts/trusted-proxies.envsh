@@ -1,0 +1,5 @@
+# The production image sources this after check-image-settings.sh has accepted
+# TRUSTED_PROXIES. It writes the list in the two forms that nginx.conf.template needs.
+TRUSTED_PROXY_DIRECTIVES=$(printf '%s' "$TRUSTED_PROXIES" | sed 's/[^,]\{1,\}/set_real_ip_from &;/g; s/,/ /g')
+TRUSTED_PROXY_GEO_ENTRIES=$(printf '%s' "$TRUSTED_PROXIES" | sed 's/[^,]\{1,\}/& 1;/g; s/,/ /g')
+export TRUSTED_PROXY_DIRECTIVES TRUSTED_PROXY_GEO_ENTRIES

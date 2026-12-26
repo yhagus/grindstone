@@ -41,8 +41,9 @@ Set these in the environment, in a `.env` file here for `pnpm dev`, or on the co
 | -------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `NUXT_PUBLIC_API_BASE_URL` | empty                                     | Address of the API in the browser, no trailing slash. Empty means the address of this application. |
 | `API_UPSTREAM`             | `localhost:8001`, in the image `api:8000` | `host:port` that `/api` is forwarded to, WebSockets included.                                      |
+| `TRUSTED_PROXIES`          | empty                                     | Proxies in front of the production image: IP addresses and CIDR ranges, separated by commas only.  |
 
-`pnpm build` stores `NUXT_PUBLIC_API_BASE_URL` in the static files. The production image reads both settings when its container starts.
+`pnpm build` stores `NUXT_PUBLIC_API_BASE_URL` in the static files. The production image reads these settings when its container starts.
 
 The development server also forwards pages whose address only starts with `/api`, such as `/api-keys`, when you open them directly. The production image does not.
 
@@ -187,7 +188,11 @@ About the forwarding:
 
 - `API_UPSTREAM` is an IP address or a name that the container's DNS server knows. Names from `/etc/hosts`, such as those of `--add-host`, and names on Docker's default network do not work.
 - The container starts without the API and finds it again under a new address. Until then `/api` answers 502.
-- With `TRUST_PROXY=true`, the API takes the client address from nginx, which replaces what the client sends. Behind another proxy that address is the other proxy's, so all clients then share one throttle.
+- With `TRUST_PROXY=true`, the API takes the client address from nginx, which replaces what the client sends with the address that connected to it.
+- Behind another proxy, such as one that handles HTTPS, that address is the proxy's, so all clients share one login throttle and the audit trail names the proxy. Set `TRUSTED_PROXIES` to the address that nginx sees for the proxy, such as `TRUSTED_PROXIES=10.0.0.5,172.16.0.0/12,2001:db8::/32`. Requests through a port that Docker publishes can arrive from the gateway of the Docker network instead.
+  - From a listed proxy, the client is the last address in `X-Forwarded-For` that is not listed itself, so list every proxy on the way. nginx also passes on its `X-Forwarded-Proto` when that is `http` or `https`. The proxy must set both headers itself.
+  - From any other address, these headers are ignored. List only proxies, because a listed address can claim to be any client.
+  - A malformed list stops the container with a message.
 - The log names failed API requests without their query string. nginx's own error messages for requests are off, because they would quote it.
 - nginx closes a WebSocket after 60 seconds without a message in either direction.
 

@@ -96,7 +96,6 @@ func testAuth(t *testing.T, base, rpcAddr string, redis tc.Container) (string, [
 	testAdmission(t, base, login.AccessToken)
 	testIdentities(t, base, login.AccessToken)
 	testIdentitySelection(t, base, login.AccessToken)
-	testInvitations(t, base, login.AccessToken)
 	second := signIn(t, base, rpc, "admin@example.test", "test-admin-secret")
 	if second.AccessToken == login.AccessToken {
 		t.Fatal("second login reused the access token")

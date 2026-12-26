@@ -762,7 +762,7 @@ targets, `generate`, `generate-check`, `tests-check`, `web-check` and
 [browser tests](#browser-tests). In local development, `dev` and `dev-web`
 use them too. In Docker development, the web container has its own.
 
-The application starts with these account pages:
+The application starts with these pages:
 
 | Path | Shows |
 | --- | --- |
@@ -771,7 +771,9 @@ The application starts with these account pages:
 | `/login` | The sign-in form. Afterwards the visitor returns to the page that asked for it. |
 | `/forgot-password` | The form that asks for a password reset email. |
 | `/reset-password` | The page that a reset email links to, with the form for the new password. |
-| `/dashboard` | The profile of the signed-in user and a button to sign out. Anyone else is sent to `/login`. |
+| `/` | The Staff dashboard: the profile of the signed-in user and a button to sign out. Anyone who is not signed in is sent to `/login`. |
+| `/admin` | The same for the Administrator dashboard. Each user is sent to the dashboard of their active identity. |
+| `/choose` | Where a user with both identities waits until they choose a dashboard. |
 
 The access token stays in memory and the refresh token in an HttpOnly,
 `SameSite=Strict` cookie, so deploy the API and the web application on the

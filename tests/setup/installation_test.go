@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -50,7 +49,7 @@ func TestInstallation(t *testing.T) {
 	command(t, "make", "db-migrate")
 
 	// Mail works here, so only the missing seed keeps registration closed.
-	outage := []string{"MAIL_MODE=smtp", "SMTP_ADDR=" + freeAddr(t)}
+	outage := []string{"MAIL_MODE=smtp", "SMTP_ADDR=" + support.FreeAddr(t)}
 	mailing := start(t, server, "api", outage...)
 	mailing.waitLive(t)
 	mailing.post(t, "register", registration, 403, "AUTH_REGISTRATION_CLOSED")
@@ -113,7 +112,7 @@ type process struct {
 // .env and env on top. It ends with t.
 func start(t *testing.T, server, role string, env ...string) *process {
 	t.Helper()
-	p := &process{addr: freeAddr(t), done: make(chan struct{})}
+	p := &process{addr: support.FreeAddr(t), done: make(chan struct{})}
 	p.cmd = exec.Command(server, strings.Fields(role)...)
 	p.cmd.Env = append(append(os.Environ(), "HTTP_ADDR="+p.addr), env...)
 	p.cmd.Stdout, p.cmd.Stderr = &p.out, &p.out
@@ -155,16 +154,18 @@ func (p *process) waitLive(t *testing.T) {
 // waitLog waits until the server logged text.
 func (p *process) waitLog(t *testing.T, text string) {
 	t.Helper()
-	p.poll(t, text, func() bool { return strings.Contains(p.out.String(), text) })
+	p.poll(t, "the log to say "+text, func() bool { return strings.Contains(p.out.String(), text) })
 }
 
+// poll waits for done and shows the log of the server when that fails.
 func (p *process) poll(t *testing.T, what string, done func() bool) {
 	t.Helper()
-	for deadline := time.Now().Add(20 * time.Second); !done(); time.Sleep(100 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("no %s:\n%s", what, p.out.String())
+	defer func() {
+		if t.Failed() {
+			t.Logf("server log:\n%s", p.out.String())
 		}
-	}
+	}()
+	support.Poll(t, 20*time.Second, what, done)
 }
 
 // waitRefusal waits until the server ended with an error that contains reason.
@@ -198,16 +199,6 @@ func (p *process) post(t *testing.T, operation, body string, want int, code stri
 	if res.StatusCode != want || problem.ErrorCode != code {
 		t.Fatalf("%s = %d %q, want %d %q\n%s", operation, res.StatusCode, problem.ErrorCode, want, code, p.out.String())
 	}
-}
-
-func freeAddr(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	return l.Addr().String()
 }
 
 // output collects what a process writes while the test reads it.

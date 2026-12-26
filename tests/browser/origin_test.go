@@ -16,6 +16,8 @@ import (
 	"time"
 
 	tcexec "github.com/testcontainers/testcontainers-go/exec"
+
+	"grindstone/tests/support"
 )
 
 const (
@@ -40,7 +42,7 @@ func (a *app) testOneOrigin(t *testing.T) {
 		if res.StatusCode != http.StatusBadGateway || strings.Contains(body, shellMark) {
 			t.Errorf("GET /api/v1/auth/me = %d, want 502 without the application\n%s", res.StatusCode, body)
 		}
-		eventually(t, `the web log to name the failed request`, func() bool {
+		support.Poll(t, backgroundLimit, `the web log to name the failed request`, func() bool {
 			return strings.Contains(web.log(t), `502 "GET /api/v1/auth/me"`)
 		})
 	})
@@ -50,7 +52,7 @@ func (a *app) testOneOrigin(t *testing.T) {
 	t.Run("passes an unknown path on to the API", func(t *testing.T) {
 		res, body := request(t, "GET", s.webURL+"/api/v1/no-such-operation?token="+querySecret, "")
 		expectFailure(t, res, body, 404, "NOT_FOUND")
-		eventually(t, "the API log to name the original path", func() bool {
+		support.Poll(t, backgroundLimit, "the API log to name the original path", func() bool {
 			return strings.Contains(apiLog.String(), " path=/api/v1/no-such-operation status=404 ")
 		})
 	})
@@ -155,7 +157,7 @@ func (a *app) testSplitHosts(t *testing.T) {
 			t.Fatalf("forgot password = %d %s, want 202", res.StatusCode, body)
 		}
 		var link string
-		eventually(t, "the mail with the link", func() bool {
+		support.Poll(t, backgroundLimit, "the mail with the link", func() bool {
 			link = regexp.MustCompile(`http\S+`).FindString(a.newestMail(t, adminEmail))
 			return link != ""
 		})
@@ -170,7 +172,7 @@ func (a *app) testSplitHosts(t *testing.T) {
 		}
 		res, body = request(t, "GET", s.apiURL+"/api/v1/no-such-operation?token="+token, "")
 		expectFailure(t, res, body, 404, "NOT_FOUND")
-		eventually(t, "the API log to name the request", func() bool {
+		support.Poll(t, backgroundLimit, "the API log to name the request", func() bool {
 			return strings.Contains(apiLog.String(), " path=/api/v1/no-such-operation status=404 ")
 		})
 		omits(t, "web log", web.log(t), token)
@@ -333,16 +335,6 @@ func omits(t *testing.T, name, log, secret string) {
 	for line := range strings.Lines(log) {
 		if strings.Contains(line, secret) {
 			t.Errorf("the %s shows a query value: %s", name, line)
-		}
-	}
-}
-
-// eventually waits until done reports true.
-func eventually(t *testing.T, what string, done func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(backgroundLimit); !done(); time.Sleep(100 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("waited %v for %s", backgroundLimit, what)
 		}
 	}
 }

@@ -19,7 +19,12 @@ export const ADMINISTRATION_SECTIONS: AdministrationSection[] = [
   },
   {
     title: defineMessages({ en: "Access Management", id: "Manajemen Akses" }),
-    pages: [],
+    pages: [
+      {
+        path: "/admin/invitations",
+        label: defineMessages({ en: "Invitations", id: "Undangan" }),
+      },
+    ],
   },
   {
     title: defineMessages({ en: "System", id: "Sistem" }),

@@ -102,6 +102,8 @@ test.describe("on a narrow screen", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
+    await expect(navigation.getByRole("link", { name: "Invitations" })).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(authentication).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Authentication" })).toBeVisible();

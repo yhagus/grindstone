@@ -1,0 +1,226 @@
+// Package queue_test replaces the containers of an installation while work is
+// pending, and requires that it still finishes once.
+package queue_test
+
+import (
+	"encoding/json"
+	"os/exec"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestQueue runs its groups in turn on one installation, because they stop its
+// containers.
+func TestQueue(t *testing.T) {
+	in := install(t)
+	t.Run("production image", func(t *testing.T) { testMail(t, in) })
+	t.Run("redis", func(t *testing.T) { testRedis(t, in) })
+	t.Run("test event", func(t *testing.T) { testEvent(t, in) })
+}
+
+func testMail(t *testing.T, in *installation) {
+	t.Run("mail waits for the queue and survives replacing both processes", func(t *testing.T) {
+		compose(t, "stop", "mailpit")
+		replace(t, []string{"api"})
+		ada := in.register(t)
+		time.Sleep(2500 * time.Millisecond) // More than two dispatch rounds.
+		if e := in.event(t, ada.Event); e.State != "pending" || e.Attempts != 0 {
+			t.Fatalf("the API alone left the event %s after %d attempts, want it pending", e.State, e.Attempts)
+		}
+		if keys, err := openRedis(t).Keys(t.Context(), "asynq:*").Result(); err != nil || len(keys) != 0 {
+			t.Fatalf("the API alone wrote queue keys %v, error %v", keys, err)
+		}
+
+		// The first worker takes the event, but no mail server answers.
+		replace(t, []string{"worker"})
+		in.wait(t, ada.Event, "pending", 1)
+		replace(t, []string{"api", "worker"})
+		compose(t, "start", "mailpit")
+		in.state.MakeOutboxDue(t, ada.Event)
+		in.wait(t, ada.Event, "delivered", 2)
+		mails := mailTo(t, ada.Email)
+		if len(mails) != 1 || !strings.Contains(mails[0], "/verify-email?token=") {
+			t.Errorf("captured mail = %q, want one verification link", mails)
+		}
+		if names := joined(t, ""); len(names) != 0 {
+			t.Errorf("the production image handled the test event: %v", names)
+		}
+	})
+
+	t.Run("stopping worker finishes the delivery it runs", func(t *testing.T) {
+		compose(t, "pause", "mailpit")
+		ada := in.register(t)
+		in.wait(t, ada.Event, "processing", 1)
+		stop := exec.CommandContext(t.Context(), "docker", "compose", "stop", "worker")
+		if err := stop.Start(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Second)
+		compose(t, "unpause", "mailpit")
+		if err := stop.Wait(); err != nil {
+			t.Fatal(err)
+		}
+		stopWorker(t) // Checks the exit code.
+		in.wait(t, ada.Event, "delivered", 1)
+		if mails := mailTo(t, ada.Email); len(mails) != 1 {
+			t.Errorf("captured %d mails, want 1", len(mails))
+		}
+	})
+}
+
+// queueWithoutWorker returns an account whose mail is a task in Redis, with no
+// worker left to run it. The outbox would hand it off again only after five
+// minutes, longer than any wait of this suite.
+func queueWithoutWorker(t *testing.T, in *installation) account {
+	t.Helper()
+	replace(t, []string{"worker"}, "WORKER_CONCURRENCY=1")
+	compose(t, "pause", "mailpit")
+	blocker := in.register(t)
+	in.wait(t, blocker.Event, "processing", 1)
+	ada := in.register(t)
+	in.wait(t, ada.Event, "queued", 0)
+	compose(t, "kill", "worker")
+	compose(t, "unpause", "mailpit")
+	return ada
+}
+
+func testRedis(t *testing.T, in *installation) {
+	replace(t, []string{"api"})
+	t.Run("queued task survives replacing Redis", func(t *testing.T) {
+		ada := queueWithoutWorker(t, in)
+		// A kill leaves no time to save, and rm also removes anonymous volumes.
+		compose(t, "kill", "redis")
+		compose(t, "rm", "--force", "--volumes", "redis")
+		replace(t, []string{"redis"})
+		waitReady(t)
+		replace(t, []string{"worker"})
+		in.wait(t, ada.Event, "delivered", 1)
+	})
+
+	t.Run("queued task survives a full cache", func(t *testing.T) {
+		ada := queueWithoutWorker(t, in)
+		client := openRedis(t)
+		value := strings.Repeat("x", 1<<20)
+		for i := range 400 { // MiB, more than the limit in dependencies.yaml.
+			if err := client.Set(t.Context(), "cache:"+strings.Repeat("k", i+1), value, time.Hour).Err(); err != nil {
+				t.Fatalf("Redis refused cache entry %d: %v", i, err)
+			}
+		}
+		stats, err := client.InfoMap(t.Context(), "stats").Result()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if evicted := stats["Stats"]["evicted_keys"]; evicted == "0" || evicted == "" {
+			t.Fatalf("Redis evicted %q keys, so the cache never filled it", evicted)
+		}
+		replace(t, []string{"worker"})
+		in.wait(t, ada.Event, "delivered", 1)
+	})
+
+	t.Run("REDIS_DATA chooses the location", func(t *testing.T) {
+		for _, tt := range []struct{ setting, kind, source string }{
+			{"", "volume", "redis-data"},
+			{"/srv/grindstone/redis", "bind", "/srv/grindstone/redis"},
+		} {
+			cmd := exec.CommandContext(t.Context(), "docker", "compose", "config", "--format", "json", "redis")
+			cmd.Env = append(cmd.Environ(), "COMPOSE_FILE=compose.yaml", "COMPOSE_DISABLE_ENV_FILE=1", "REDIS_DATA="+tt.setting)
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var project struct {
+				Services map[string]struct {
+					Volumes []struct{ Type, Source, Target string }
+				}
+			}
+			if err := json.Unmarshal(out, &project); err != nil {
+				t.Fatal(err)
+			}
+			volumes := project.Services["redis"].Volumes
+			if len(volumes) != 1 || volumes[0].Type != tt.kind || volumes[0].Source != tt.source || volumes[0].Target != "/data" {
+				t.Errorf("REDIS_DATA=%q mounts %+v, want %s %s at /data", tt.setting, volumes, tt.kind, tt.source)
+			}
+		}
+	})
+}
+
+// testEvent follows an event that is not mail. Each account records one, whose
+// effect is a role named after the account.
+func testEvent(t *testing.T, in *installation) {
+	fixture := []string{"BACKEND_IMAGE=" + in.fixture, "EMAIL_VERIFICATION_ENABLED=false"}
+	compose(t, "stop", "worker")
+	replace(t, []string{"api"}, fixture...)
+	worker := func(t *testing.T, mode string) {
+		t.Helper()
+		replace(t, []string{"worker"}, append(slices.Clone(fixture), "EVENT_FIXTURE="+mode)...)
+	}
+	waitEffect := func(t *testing.T, a account) {
+		t.Helper()
+		poll(t, "effect of the event", func() bool { return len(joined(t, a.ID)) > 0 })
+	}
+	requireOneEffect := func(t *testing.T, a account) {
+		t.Helper()
+		if names := joined(t, a.ID); !slices.Equal(names, []string{"joined-" + a.ID + "-1"}) {
+			t.Errorf("effects = %v, want only that of the first attempt", names)
+		}
+	}
+
+	t.Run("rolled back operation has no effect", func(t *testing.T) {
+		before := in.register(t)
+		repair := in.state.BreakProfiles(t)
+		post(t, "register", `{"email":"grace@example.test","password":"correct-horse","name":"Grace"}`, 500, nil)
+		repair()
+		if latest := in.state.LatestOutboxEvent(t); latest != before.Event {
+			t.Errorf("the failed registration left event %s", latest)
+		}
+		// The queue is first in, first out: the later event comes after any other.
+		after := in.register(t)
+		worker(t, "")
+		in.wait(t, after.Event, "delivered", 1)
+		requireOneEffect(t, before)
+		requireOneEffect(t, after)
+		if names := joined(t, ""); len(names) != 2 {
+			t.Errorf("effects = %v, want those of the two committed accounts", names)
+		}
+	})
+
+	t.Run("event of a worker killed after the effect has one effect", func(t *testing.T) {
+		worker(t, "hold")
+		ada := in.register(t)
+		waitEffect(t, ada)
+		compose(t, "kill", "worker")
+		in.state.ExpireClaim(t, ada.Event)
+		worker(t, "")
+		in.wait(t, ada.Event, "delivered", 2)
+		requireOneEffect(t, ada)
+	})
+
+	t.Run("event of a stopped worker is handed back and has one effect", func(t *testing.T) {
+		worker(t, "hold")
+		ada := in.register(t)
+		waitEffect(t, ada)
+		stopWorker(t)
+		in.wait(t, ada.Event, "pending", 0)
+		worker(t, "")
+		in.wait(t, ada.Event, "delivered", 1)
+		requireOneEffect(t, ada)
+	})
+
+	t.Run("failing event ends as failed after five attempts", func(t *testing.T) {
+		worker(t, "fail")
+		ada := in.register(t)
+		for attempt := range 4 {
+			in.wait(t, ada.Event, "pending", attempt+1)
+			in.state.MakeOutboxDue(t, ada.Event)
+		}
+		in.wait(t, ada.Event, "failed", 5)
+		if e := in.event(t, ada.Event); e.LastError != "attempts_exhausted" {
+			t.Errorf("last error = %q, want attempts_exhausted", e.LastError)
+		}
+		if names := joined(t, ada.ID); len(names) != 0 {
+			t.Errorf("a failed event had effects %v", names)
+		}
+	})
+}

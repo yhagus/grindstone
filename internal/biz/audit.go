@@ -19,6 +19,7 @@ const (
 	AuditLogin                AuditAction = "auth.login"
 	AuditRefresh              AuditAction = "auth.refresh"
 	AuditRefreshReuse         AuditAction = "auth.refresh_reuse"
+	AuditIdentitySelect       AuditAction = "auth.identity_select"
 	AuditAccessDenied         AuditAction = "auth.access_denied"
 	AuditSessionRevoke        AuditAction = "session.revoke"
 	AuditSessionRevokeOthers  AuditAction = "session.revoke_others"

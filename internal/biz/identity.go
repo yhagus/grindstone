@@ -32,6 +32,8 @@ type UserIdentity struct {
 // Identity is the caller of a protected operation.
 type Identity struct {
 	SessionID string
+	// Generation is the session's IdentityGeneration when it was authenticated.
+	Generation int
 	// Profile combines the roles and permissions of every identity. Use
 	// Roles and Permissions for what the caller may do now.
 	Profile Profile
@@ -86,6 +88,20 @@ func soleIdentity(available []IdentityType) IdentityType {
 		return available[0]
 	}
 	return ""
+}
+
+// selectIdentity makes next the active identity. A change voids the access
+// tokens issued before. Selecting the active identity again changes nothing,
+// so other tabs keep working.
+func (s *Session) selectIdentity(next IdentityType, available []IdentityType) error {
+	if !slices.Contains(available, next) {
+		return IdentityUnavailable
+	}
+	if s.ActiveIdentity != next {
+		s.ActiveIdentity = next
+		s.IdentityGeneration++
+	}
+	return nil
 }
 
 // settleIdentity replaces an active identity that is no longer available and

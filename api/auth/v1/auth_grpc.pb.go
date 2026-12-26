@@ -27,6 +27,7 @@ const (
 	AuthService_ChangePassword_FullMethodName     = "/api.auth.v1.AuthService/ChangePassword"
 	AuthService_UpdateProfile_FullMethodName      = "/api.auth.v1.AuthService/UpdateProfile"
 	AuthService_Refresh_FullMethodName            = "/api.auth.v1.AuthService/Refresh"
+	AuthService_SelectIdentity_FullMethodName     = "/api.auth.v1.AuthService/SelectIdentity"
 	AuthService_Login_FullMethodName              = "/api.auth.v1.AuthService/Login"
 	AuthService_GetProfile_FullMethodName         = "/api.auth.v1.AuthService/GetProfile"
 	AuthService_Logout_FullMethodName             = "/api.auth.v1.AuthService/Logout"
@@ -44,6 +45,7 @@ type AuthServiceClient interface {
 	ChangePassword(ctx context.Context, in *ChangePasswordRequest, opts ...grpc.CallOption) (*ChangePasswordResponse, error)
 	UpdateProfile(ctx context.Context, in *UpdateProfileRequest, opts ...grpc.CallOption) (*UserView, error)
 	Refresh(ctx context.Context, in *RefreshRequest, opts ...grpc.CallOption) (*TokenPair, error)
+	SelectIdentity(ctx context.Context, in *SelectIdentityRequest, opts ...grpc.CallOption) (*SelectIdentityResponse, error)
 	Login(ctx context.Context, in *LoginRequest, opts ...grpc.CallOption) (*LoginResponse, error)
 	GetProfile(ctx context.Context, in *GetProfileRequest, opts ...grpc.CallOption) (*UserView, error)
 	Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*LogoutResponse, error)
@@ -137,6 +139,16 @@ func (c *authServiceClient) Refresh(ctx context.Context, in *RefreshRequest, opt
 	return out, nil
 }
 
+func (c *authServiceClient) SelectIdentity(ctx context.Context, in *SelectIdentityRequest, opts ...grpc.CallOption) (*SelectIdentityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SelectIdentityResponse)
+	err := c.cc.Invoke(ctx, AuthService_SelectIdentity_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *authServiceClient) Login(ctx context.Context, in *LoginRequest, opts ...grpc.CallOption) (*LoginResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(LoginResponse)
@@ -179,6 +191,7 @@ type AuthServiceServer interface {
 	ChangePassword(context.Context, *ChangePasswordRequest) (*ChangePasswordResponse, error)
 	UpdateProfile(context.Context, *UpdateProfileRequest) (*UserView, error)
 	Refresh(context.Context, *RefreshRequest) (*TokenPair, error)
+	SelectIdentity(context.Context, *SelectIdentityRequest) (*SelectIdentityResponse, error)
 	Login(context.Context, *LoginRequest) (*LoginResponse, error)
 	GetProfile(context.Context, *GetProfileRequest) (*UserView, error)
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
@@ -215,6 +228,9 @@ func (UnimplementedAuthServiceServer) UpdateProfile(context.Context, *UpdateProf
 }
 func (UnimplementedAuthServiceServer) Refresh(context.Context, *RefreshRequest) (*TokenPair, error) {
 	return nil, status.Error(codes.Unimplemented, "method Refresh not implemented")
+}
+func (UnimplementedAuthServiceServer) SelectIdentity(context.Context, *SelectIdentityRequest) (*SelectIdentityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SelectIdentity not implemented")
 }
 func (UnimplementedAuthServiceServer) Login(context.Context, *LoginRequest) (*LoginResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Login not implemented")
@@ -390,6 +406,24 @@ func _AuthService_Refresh_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AuthService_SelectIdentity_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SelectIdentityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).SelectIdentity(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_SelectIdentity_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).SelectIdentity(ctx, req.(*SelectIdentityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AuthService_Login_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(LoginRequest)
 	if err := dec(in); err != nil {
@@ -482,6 +516,10 @@ var AuthService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Refresh",
 			Handler:    _AuthService_Refresh_Handler,
+		},
+		{
+			MethodName: "SelectIdentity",
+			Handler:    _AuthService_SelectIdentity_Handler,
 		},
 		{
 			MethodName: "Login",

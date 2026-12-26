@@ -990,6 +990,118 @@ func (x *TokenPair) GetAvailableIdentities() []string {
 	return nil
 }
 
+type SelectIdentityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	IdentityType  string                 `protobuf:"bytes,1,opt,name=identity_type,json=identityType,proto3" json:"identity_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelectIdentityRequest) Reset() {
+	*x = SelectIdentityRequest{}
+	mi := &file_api_auth_v1_auth_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelectIdentityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelectIdentityRequest) ProtoMessage() {}
+
+func (x *SelectIdentityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_auth_v1_auth_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelectIdentityRequest.ProtoReflect.Descriptor instead.
+func (*SelectIdentityRequest) Descriptor() ([]byte, []int) {
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SelectIdentityRequest) GetIdentityType() string {
+	if x != nil {
+		return x.IdentityType
+	}
+	return ""
+}
+
+type SelectIdentityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken   string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	ExpiresIn     int32                  `protobuf:"varint,2,opt,name=expires_in,json=expiresIn,proto3" json:"expires_in,omitempty"`
+	TokenType     string                 `protobuf:"bytes,3,opt,name=token_type,json=tokenType,proto3" json:"token_type,omitempty"`
+	User          *UserView              `protobuf:"bytes,4,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelectIdentityResponse) Reset() {
+	*x = SelectIdentityResponse{}
+	mi := &file_api_auth_v1_auth_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelectIdentityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelectIdentityResponse) ProtoMessage() {}
+
+func (x *SelectIdentityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_auth_v1_auth_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelectIdentityResponse.ProtoReflect.Descriptor instead.
+func (*SelectIdentityResponse) Descriptor() ([]byte, []int) {
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *SelectIdentityResponse) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *SelectIdentityResponse) GetExpiresIn() int32 {
+	if x != nil {
+		return x.ExpiresIn
+	}
+	return 0
+}
+
+func (x *SelectIdentityResponse) GetTokenType() string {
+	if x != nil {
+		return x.TokenType
+	}
+	return ""
+}
+
+func (x *SelectIdentityResponse) GetUser() *UserView {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
 type UpdateProfileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -999,7 +1111,7 @@ type UpdateProfileRequest struct {
 
 func (x *UpdateProfileRequest) Reset() {
 	*x = UpdateProfileRequest{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[19]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1011,7 +1123,7 @@ func (x *UpdateProfileRequest) String() string {
 func (*UpdateProfileRequest) ProtoMessage() {}
 
 func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[19]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1024,7 +1136,7 @@ func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProfileRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProfileRequest) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{19}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *UpdateProfileRequest) GetName() string {
@@ -1042,7 +1154,7 @@ type ListMySessionsRequest struct {
 
 func (x *ListMySessionsRequest) Reset() {
 	*x = ListMySessionsRequest{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[20]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1054,7 +1166,7 @@ func (x *ListMySessionsRequest) String() string {
 func (*ListMySessionsRequest) ProtoMessage() {}
 
 func (x *ListMySessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[20]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1067,7 +1179,7 @@ func (x *ListMySessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMySessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListMySessionsRequest) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{20}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{22}
 }
 
 type ListMySessionsResponse struct {
@@ -1079,7 +1191,7 @@ type ListMySessionsResponse struct {
 
 func (x *ListMySessionsResponse) Reset() {
 	*x = ListMySessionsResponse{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[21]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1091,7 +1203,7 @@ func (x *ListMySessionsResponse) String() string {
 func (*ListMySessionsResponse) ProtoMessage() {}
 
 func (x *ListMySessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[21]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1104,7 +1216,7 @@ func (x *ListMySessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMySessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListMySessionsResponse) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{21}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListMySessionsResponse) GetItems() []*SessionView {
@@ -1131,7 +1243,7 @@ type SessionView struct {
 
 func (x *SessionView) Reset() {
 	*x = SessionView{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[22]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1143,7 +1255,7 @@ func (x *SessionView) String() string {
 func (*SessionView) ProtoMessage() {}
 
 func (x *SessionView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[22]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1156,7 +1268,7 @@ func (x *SessionView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionView.ProtoReflect.Descriptor instead.
 func (*SessionView) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{22}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SessionView) GetId() string {
@@ -1231,7 +1343,7 @@ type RevokeMySessionRequest struct {
 
 func (x *RevokeMySessionRequest) Reset() {
 	*x = RevokeMySessionRequest{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[23]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1243,7 +1355,7 @@ func (x *RevokeMySessionRequest) String() string {
 func (*RevokeMySessionRequest) ProtoMessage() {}
 
 func (x *RevokeMySessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[23]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1256,7 +1368,7 @@ func (x *RevokeMySessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeMySessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeMySessionRequest) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{23}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RevokeMySessionRequest) GetId() string {
@@ -1274,7 +1386,7 @@ type RevokeMySessionResponse struct {
 
 func (x *RevokeMySessionResponse) Reset() {
 	*x = RevokeMySessionResponse{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[24]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1286,7 +1398,7 @@ func (x *RevokeMySessionResponse) String() string {
 func (*RevokeMySessionResponse) ProtoMessage() {}
 
 func (x *RevokeMySessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[24]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1299,7 +1411,7 @@ func (x *RevokeMySessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeMySessionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeMySessionResponse) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{24}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{26}
 }
 
 type RevokeOtherSessionsRequest struct {
@@ -1310,7 +1422,7 @@ type RevokeOtherSessionsRequest struct {
 
 func (x *RevokeOtherSessionsRequest) Reset() {
 	*x = RevokeOtherSessionsRequest{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[25]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1322,7 +1434,7 @@ func (x *RevokeOtherSessionsRequest) String() string {
 func (*RevokeOtherSessionsRequest) ProtoMessage() {}
 
 func (x *RevokeOtherSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[25]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1335,7 +1447,7 @@ func (x *RevokeOtherSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeOtherSessionsRequest.ProtoReflect.Descriptor instead.
 func (*RevokeOtherSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{25}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{27}
 }
 
 type RevokeOtherSessionsResponse struct {
@@ -1346,7 +1458,7 @@ type RevokeOtherSessionsResponse struct {
 
 func (x *RevokeOtherSessionsResponse) Reset() {
 	*x = RevokeOtherSessionsResponse{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[26]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1358,7 +1470,7 @@ func (x *RevokeOtherSessionsResponse) String() string {
 func (*RevokeOtherSessionsResponse) ProtoMessage() {}
 
 func (x *RevokeOtherSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[26]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1371,7 +1483,7 @@ func (x *RevokeOtherSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeOtherSessionsResponse.ProtoReflect.Descriptor instead.
 func (*RevokeOtherSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{26}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{28}
 }
 
 type ListUserSessionsRequest struct {
@@ -1383,7 +1495,7 @@ type ListUserSessionsRequest struct {
 
 func (x *ListUserSessionsRequest) Reset() {
 	*x = ListUserSessionsRequest{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[27]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1395,7 +1507,7 @@ func (x *ListUserSessionsRequest) String() string {
 func (*ListUserSessionsRequest) ProtoMessage() {}
 
 func (x *ListUserSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[27]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1408,7 +1520,7 @@ func (x *ListUserSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUserSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListUserSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{27}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListUserSessionsRequest) GetId() string {
@@ -1427,7 +1539,7 @@ type ListUserSessionsResponse struct {
 
 func (x *ListUserSessionsResponse) Reset() {
 	*x = ListUserSessionsResponse{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[28]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1439,7 +1551,7 @@ func (x *ListUserSessionsResponse) String() string {
 func (*ListUserSessionsResponse) ProtoMessage() {}
 
 func (x *ListUserSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[28]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1452,7 +1564,7 @@ func (x *ListUserSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUserSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListUserSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{28}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListUserSessionsResponse) GetItems() []*SessionView {
@@ -1472,7 +1584,7 @@ type RevokeUserSessionRequest struct {
 
 func (x *RevokeUserSessionRequest) Reset() {
 	*x = RevokeUserSessionRequest{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[29]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1484,7 +1596,7 @@ func (x *RevokeUserSessionRequest) String() string {
 func (*RevokeUserSessionRequest) ProtoMessage() {}
 
 func (x *RevokeUserSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[29]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1497,7 +1609,7 @@ func (x *RevokeUserSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeUserSessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeUserSessionRequest) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{29}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RevokeUserSessionRequest) GetId() string {
@@ -1522,7 +1634,7 @@ type RevokeUserSessionResponse struct {
 
 func (x *RevokeUserSessionResponse) Reset() {
 	*x = RevokeUserSessionResponse{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[30]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1534,7 +1646,7 @@ func (x *RevokeUserSessionResponse) String() string {
 func (*RevokeUserSessionResponse) ProtoMessage() {}
 
 func (x *RevokeUserSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[30]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1547,7 +1659,7 @@ func (x *RevokeUserSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeUserSessionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeUserSessionResponse) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{30}
+	return file_api_auth_v1_auth_proto_rawDescGZIP(), []int{32}
 }
 
 type UserView_Role struct {
@@ -1560,7 +1672,7 @@ type UserView_Role struct {
 
 func (x *UserView_Role) Reset() {
 	*x = UserView_Role{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[31]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1572,7 +1684,7 @@ func (x *UserView_Role) String() string {
 func (*UserView_Role) ProtoMessage() {}
 
 func (x *UserView_Role) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[31]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1613,7 +1725,7 @@ type UserView_Identity struct {
 
 func (x *UserView_Identity) Reset() {
 	*x = UserView_Identity{}
-	mi := &file_api_auth_v1_auth_proto_msgTypes[32]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1625,7 +1737,7 @@ func (x *UserView_Identity) String() string {
 func (*UserView_Identity) ProtoMessage() {}
 
 func (x *UserView_Identity) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_auth_proto_msgTypes[32]
+	mi := &file_api_auth_v1_auth_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1742,7 +1854,16 @@ const file_api_auth_v1_auth_proto_rawDesc = "" +
 	"\n" +
 	"token_type\x18\x04 \x01(\tR\ttokenType\x12'\n" +
 	"\x0factive_identity\x18\x05 \x01(\tR\x0eactiveIdentity\x121\n" +
-	"\x14available_identities\x18\x06 \x03(\tR\x13availableIdentities\"3\n" +
+	"\x14available_identities\x18\x06 \x03(\tR\x13availableIdentities\"Y\n" +
+	"\x15SelectIdentityRequest\x12@\n" +
+	"\ridentity_type\x18\x01 \x01(\tB\x1b\xbaH\x18r\x16R\radministratorR\x05staffR\fidentityType\"\xa4\x01\n" +
+	"\x16SelectIdentityResponse\x12!\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x1d\n" +
+	"\n" +
+	"expires_in\x18\x02 \x01(\x05R\texpiresIn\x12\x1d\n" +
+	"\n" +
+	"token_type\x18\x03 \x01(\tR\ttokenType\x12)\n" +
+	"\x04user\x18\x04 \x01(\v2\x15.api.auth.v1.UserViewR\x04user\"3\n" +
 	"\x14UpdateProfileRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\x17\n" +
 	"\x15ListMySessionsRequest\"H\n" +
@@ -1775,8 +1896,7 @@ const file_api_auth_v1_auth_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x02 \x01(\tR\tsessionId\"\x1b\n" +
-	"\x19RevokeUserSessionResponse2\xab\n" +
-	"\n" +
+	"\x19RevokeUserSessionResponse2\xaf\v\n" +
 	"\vAuthService\x12g\n" +
 	"\bRegister\x12\x1c.api.auth.v1.RegisterRequest\x1a\x15.api.auth.v1.UserView\"&\xca\xf3\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/api/v1/auth/register\x12|\n" +
 	"\vVerifyEmail\x12\x1f.api.auth.v1.VerifyEmailRequest\x1a .api.auth.v1.VerifyEmailResponse\"*\xca\xf3\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/api/v1/auth/email/verify\x12\x91\x01\n" +
@@ -1785,7 +1905,8 @@ const file_api_auth_v1_auth_proto_rawDesc = "" +
 	"\rResetPassword\x12!.api.auth.v1.ResetPasswordRequest\x1a\".api.auth.v1.ResetPasswordResponse\",\xca\xf3\x18\x02\b\x01\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/api/v1/auth/password/reset\x12\x88\x01\n" +
 	"\x0eChangePassword\x12\".api.auth.v1.ChangePasswordRequest\x1a#.api.auth.v1.ChangePasswordResponse\"-\xca\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/api/v1/auth/password/change\x12k\n" +
 	"\rUpdateProfile\x12!.api.auth.v1.UpdateProfileRequest\x1a\x15.api.auth.v1.UserView\" \xca\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02\x14:\x01*2\x0f/api/v1/auth/me\x12e\n" +
-	"\aRefresh\x12\x1b.api.auth.v1.RefreshRequest\x1a\x16.api.auth.v1.TokenPair\"%\xca\xf3\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/api/v1/auth/refresh\x12c\n" +
+	"\aRefresh\x12\x1b.api.auth.v1.RefreshRequest\x1a\x16.api.auth.v1.TokenPair\"%\xca\xf3\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/api/v1/auth/refresh\x12\x81\x01\n" +
+	"\x0eSelectIdentity\x12\".api.auth.v1.SelectIdentityRequest\x1a#.api.auth.v1.SelectIdentityResponse\"&\xca\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/api/v1/auth/identity\x12c\n" +
 	"\x05Login\x12\x19.api.auth.v1.LoginRequest\x1a\x1a.api.auth.v1.LoginResponse\"#\xca\xf3\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/api/v1/auth/login\x12b\n" +
 	"\n" +
 	"GetProfile\x12\x1e.api.auth.v1.GetProfileRequest\x1a\x15.api.auth.v1.UserView\"\x1d\xca\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02\x11\x12\x0f/api/v1/auth/me\x12g\n" +
@@ -1809,7 +1930,7 @@ func file_api_auth_v1_auth_proto_rawDescGZIP() []byte {
 	return file_api_auth_v1_auth_proto_rawDescData
 }
 
-var file_api_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_api_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_api_auth_v1_auth_proto_goTypes = []any{
 	(*RegisterRequest)(nil),             // 0: api.auth.v1.RegisterRequest
 	(*VerifyEmailRequest)(nil),          // 1: api.auth.v1.VerifyEmailRequest
@@ -1830,74 +1951,79 @@ var file_api_auth_v1_auth_proto_goTypes = []any{
 	(*GetProfileRequest)(nil),           // 16: api.auth.v1.GetProfileRequest
 	(*RefreshRequest)(nil),              // 17: api.auth.v1.RefreshRequest
 	(*TokenPair)(nil),                   // 18: api.auth.v1.TokenPair
-	(*UpdateProfileRequest)(nil),        // 19: api.auth.v1.UpdateProfileRequest
-	(*ListMySessionsRequest)(nil),       // 20: api.auth.v1.ListMySessionsRequest
-	(*ListMySessionsResponse)(nil),      // 21: api.auth.v1.ListMySessionsResponse
-	(*SessionView)(nil),                 // 22: api.auth.v1.SessionView
-	(*RevokeMySessionRequest)(nil),      // 23: api.auth.v1.RevokeMySessionRequest
-	(*RevokeMySessionResponse)(nil),     // 24: api.auth.v1.RevokeMySessionResponse
-	(*RevokeOtherSessionsRequest)(nil),  // 25: api.auth.v1.RevokeOtherSessionsRequest
-	(*RevokeOtherSessionsResponse)(nil), // 26: api.auth.v1.RevokeOtherSessionsResponse
-	(*ListUserSessionsRequest)(nil),     // 27: api.auth.v1.ListUserSessionsRequest
-	(*ListUserSessionsResponse)(nil),    // 28: api.auth.v1.ListUserSessionsResponse
-	(*RevokeUserSessionRequest)(nil),    // 29: api.auth.v1.RevokeUserSessionRequest
-	(*RevokeUserSessionResponse)(nil),   // 30: api.auth.v1.RevokeUserSessionResponse
-	(*UserView_Role)(nil),               // 31: api.auth.v1.UserView.Role
-	(*UserView_Identity)(nil),           // 32: api.auth.v1.UserView.Identity
-	(*timestamppb.Timestamp)(nil),       // 33: google.protobuf.Timestamp
-	(*wrapperspb.StringValue)(nil),      // 34: google.protobuf.StringValue
+	(*SelectIdentityRequest)(nil),       // 19: api.auth.v1.SelectIdentityRequest
+	(*SelectIdentityResponse)(nil),      // 20: api.auth.v1.SelectIdentityResponse
+	(*UpdateProfileRequest)(nil),        // 21: api.auth.v1.UpdateProfileRequest
+	(*ListMySessionsRequest)(nil),       // 22: api.auth.v1.ListMySessionsRequest
+	(*ListMySessionsResponse)(nil),      // 23: api.auth.v1.ListMySessionsResponse
+	(*SessionView)(nil),                 // 24: api.auth.v1.SessionView
+	(*RevokeMySessionRequest)(nil),      // 25: api.auth.v1.RevokeMySessionRequest
+	(*RevokeMySessionResponse)(nil),     // 26: api.auth.v1.RevokeMySessionResponse
+	(*RevokeOtherSessionsRequest)(nil),  // 27: api.auth.v1.RevokeOtherSessionsRequest
+	(*RevokeOtherSessionsResponse)(nil), // 28: api.auth.v1.RevokeOtherSessionsResponse
+	(*ListUserSessionsRequest)(nil),     // 29: api.auth.v1.ListUserSessionsRequest
+	(*ListUserSessionsResponse)(nil),    // 30: api.auth.v1.ListUserSessionsResponse
+	(*RevokeUserSessionRequest)(nil),    // 31: api.auth.v1.RevokeUserSessionRequest
+	(*RevokeUserSessionResponse)(nil),   // 32: api.auth.v1.RevokeUserSessionResponse
+	(*UserView_Role)(nil),               // 33: api.auth.v1.UserView.Role
+	(*UserView_Identity)(nil),           // 34: api.auth.v1.UserView.Identity
+	(*timestamppb.Timestamp)(nil),       // 35: google.protobuf.Timestamp
+	(*wrapperspb.StringValue)(nil),      // 36: google.protobuf.StringValue
 }
 var file_api_auth_v1_auth_proto_depIdxs = []int32{
 	13, // 0: api.auth.v1.LoginResponse.user:type_name -> api.auth.v1.UserView
-	31, // 1: api.auth.v1.UserView.roles:type_name -> api.auth.v1.UserView.Role
-	33, // 2: api.auth.v1.UserView.created_at:type_name -> google.protobuf.Timestamp
-	33, // 3: api.auth.v1.UserView.updated_at:type_name -> google.protobuf.Timestamp
-	32, // 4: api.auth.v1.UserView.identities:type_name -> api.auth.v1.UserView.Identity
-	22, // 5: api.auth.v1.ListMySessionsResponse.items:type_name -> api.auth.v1.SessionView
-	34, // 6: api.auth.v1.SessionView.user_agent:type_name -> google.protobuf.StringValue
-	34, // 7: api.auth.v1.SessionView.ip:type_name -> google.protobuf.StringValue
-	33, // 8: api.auth.v1.SessionView.created_at:type_name -> google.protobuf.Timestamp
-	33, // 9: api.auth.v1.SessionView.last_used_at:type_name -> google.protobuf.Timestamp
-	33, // 10: api.auth.v1.SessionView.expires_at:type_name -> google.protobuf.Timestamp
-	22, // 11: api.auth.v1.ListUserSessionsResponse.items:type_name -> api.auth.v1.SessionView
-	31, // 12: api.auth.v1.UserView.Identity.roles:type_name -> api.auth.v1.UserView.Role
-	0,  // 13: api.auth.v1.AuthService.Register:input_type -> api.auth.v1.RegisterRequest
-	1,  // 14: api.auth.v1.AuthService.VerifyEmail:input_type -> api.auth.v1.VerifyEmailRequest
-	3,  // 15: api.auth.v1.AuthService.ResendVerification:input_type -> api.auth.v1.ResendVerificationRequest
-	5,  // 16: api.auth.v1.AuthService.ForgotPassword:input_type -> api.auth.v1.ForgotPasswordRequest
-	7,  // 17: api.auth.v1.AuthService.ResetPassword:input_type -> api.auth.v1.ResetPasswordRequest
-	9,  // 18: api.auth.v1.AuthService.ChangePassword:input_type -> api.auth.v1.ChangePasswordRequest
-	19, // 19: api.auth.v1.AuthService.UpdateProfile:input_type -> api.auth.v1.UpdateProfileRequest
-	17, // 20: api.auth.v1.AuthService.Refresh:input_type -> api.auth.v1.RefreshRequest
-	11, // 21: api.auth.v1.AuthService.Login:input_type -> api.auth.v1.LoginRequest
-	16, // 22: api.auth.v1.AuthService.GetProfile:input_type -> api.auth.v1.GetProfileRequest
-	14, // 23: api.auth.v1.AuthService.Logout:input_type -> api.auth.v1.LogoutRequest
-	27, // 24: api.auth.v1.SessionService.ListUserSessions:input_type -> api.auth.v1.ListUserSessionsRequest
-	29, // 25: api.auth.v1.SessionService.RevokeUserSession:input_type -> api.auth.v1.RevokeUserSessionRequest
-	20, // 26: api.auth.v1.SessionService.ListMySessions:input_type -> api.auth.v1.ListMySessionsRequest
-	23, // 27: api.auth.v1.SessionService.RevokeMySession:input_type -> api.auth.v1.RevokeMySessionRequest
-	25, // 28: api.auth.v1.SessionService.RevokeOtherSessions:input_type -> api.auth.v1.RevokeOtherSessionsRequest
-	13, // 29: api.auth.v1.AuthService.Register:output_type -> api.auth.v1.UserView
-	2,  // 30: api.auth.v1.AuthService.VerifyEmail:output_type -> api.auth.v1.VerifyEmailResponse
-	4,  // 31: api.auth.v1.AuthService.ResendVerification:output_type -> api.auth.v1.ResendVerificationResponse
-	6,  // 32: api.auth.v1.AuthService.ForgotPassword:output_type -> api.auth.v1.ForgotPasswordResponse
-	8,  // 33: api.auth.v1.AuthService.ResetPassword:output_type -> api.auth.v1.ResetPasswordResponse
-	10, // 34: api.auth.v1.AuthService.ChangePassword:output_type -> api.auth.v1.ChangePasswordResponse
-	13, // 35: api.auth.v1.AuthService.UpdateProfile:output_type -> api.auth.v1.UserView
-	18, // 36: api.auth.v1.AuthService.Refresh:output_type -> api.auth.v1.TokenPair
-	12, // 37: api.auth.v1.AuthService.Login:output_type -> api.auth.v1.LoginResponse
-	13, // 38: api.auth.v1.AuthService.GetProfile:output_type -> api.auth.v1.UserView
-	15, // 39: api.auth.v1.AuthService.Logout:output_type -> api.auth.v1.LogoutResponse
-	28, // 40: api.auth.v1.SessionService.ListUserSessions:output_type -> api.auth.v1.ListUserSessionsResponse
-	30, // 41: api.auth.v1.SessionService.RevokeUserSession:output_type -> api.auth.v1.RevokeUserSessionResponse
-	21, // 42: api.auth.v1.SessionService.ListMySessions:output_type -> api.auth.v1.ListMySessionsResponse
-	24, // 43: api.auth.v1.SessionService.RevokeMySession:output_type -> api.auth.v1.RevokeMySessionResponse
-	26, // 44: api.auth.v1.SessionService.RevokeOtherSessions:output_type -> api.auth.v1.RevokeOtherSessionsResponse
-	29, // [29:45] is the sub-list for method output_type
-	13, // [13:29] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	33, // 1: api.auth.v1.UserView.roles:type_name -> api.auth.v1.UserView.Role
+	35, // 2: api.auth.v1.UserView.created_at:type_name -> google.protobuf.Timestamp
+	35, // 3: api.auth.v1.UserView.updated_at:type_name -> google.protobuf.Timestamp
+	34, // 4: api.auth.v1.UserView.identities:type_name -> api.auth.v1.UserView.Identity
+	13, // 5: api.auth.v1.SelectIdentityResponse.user:type_name -> api.auth.v1.UserView
+	24, // 6: api.auth.v1.ListMySessionsResponse.items:type_name -> api.auth.v1.SessionView
+	36, // 7: api.auth.v1.SessionView.user_agent:type_name -> google.protobuf.StringValue
+	36, // 8: api.auth.v1.SessionView.ip:type_name -> google.protobuf.StringValue
+	35, // 9: api.auth.v1.SessionView.created_at:type_name -> google.protobuf.Timestamp
+	35, // 10: api.auth.v1.SessionView.last_used_at:type_name -> google.protobuf.Timestamp
+	35, // 11: api.auth.v1.SessionView.expires_at:type_name -> google.protobuf.Timestamp
+	24, // 12: api.auth.v1.ListUserSessionsResponse.items:type_name -> api.auth.v1.SessionView
+	33, // 13: api.auth.v1.UserView.Identity.roles:type_name -> api.auth.v1.UserView.Role
+	0,  // 14: api.auth.v1.AuthService.Register:input_type -> api.auth.v1.RegisterRequest
+	1,  // 15: api.auth.v1.AuthService.VerifyEmail:input_type -> api.auth.v1.VerifyEmailRequest
+	3,  // 16: api.auth.v1.AuthService.ResendVerification:input_type -> api.auth.v1.ResendVerificationRequest
+	5,  // 17: api.auth.v1.AuthService.ForgotPassword:input_type -> api.auth.v1.ForgotPasswordRequest
+	7,  // 18: api.auth.v1.AuthService.ResetPassword:input_type -> api.auth.v1.ResetPasswordRequest
+	9,  // 19: api.auth.v1.AuthService.ChangePassword:input_type -> api.auth.v1.ChangePasswordRequest
+	21, // 20: api.auth.v1.AuthService.UpdateProfile:input_type -> api.auth.v1.UpdateProfileRequest
+	17, // 21: api.auth.v1.AuthService.Refresh:input_type -> api.auth.v1.RefreshRequest
+	19, // 22: api.auth.v1.AuthService.SelectIdentity:input_type -> api.auth.v1.SelectIdentityRequest
+	11, // 23: api.auth.v1.AuthService.Login:input_type -> api.auth.v1.LoginRequest
+	16, // 24: api.auth.v1.AuthService.GetProfile:input_type -> api.auth.v1.GetProfileRequest
+	14, // 25: api.auth.v1.AuthService.Logout:input_type -> api.auth.v1.LogoutRequest
+	29, // 26: api.auth.v1.SessionService.ListUserSessions:input_type -> api.auth.v1.ListUserSessionsRequest
+	31, // 27: api.auth.v1.SessionService.RevokeUserSession:input_type -> api.auth.v1.RevokeUserSessionRequest
+	22, // 28: api.auth.v1.SessionService.ListMySessions:input_type -> api.auth.v1.ListMySessionsRequest
+	25, // 29: api.auth.v1.SessionService.RevokeMySession:input_type -> api.auth.v1.RevokeMySessionRequest
+	27, // 30: api.auth.v1.SessionService.RevokeOtherSessions:input_type -> api.auth.v1.RevokeOtherSessionsRequest
+	13, // 31: api.auth.v1.AuthService.Register:output_type -> api.auth.v1.UserView
+	2,  // 32: api.auth.v1.AuthService.VerifyEmail:output_type -> api.auth.v1.VerifyEmailResponse
+	4,  // 33: api.auth.v1.AuthService.ResendVerification:output_type -> api.auth.v1.ResendVerificationResponse
+	6,  // 34: api.auth.v1.AuthService.ForgotPassword:output_type -> api.auth.v1.ForgotPasswordResponse
+	8,  // 35: api.auth.v1.AuthService.ResetPassword:output_type -> api.auth.v1.ResetPasswordResponse
+	10, // 36: api.auth.v1.AuthService.ChangePassword:output_type -> api.auth.v1.ChangePasswordResponse
+	13, // 37: api.auth.v1.AuthService.UpdateProfile:output_type -> api.auth.v1.UserView
+	18, // 38: api.auth.v1.AuthService.Refresh:output_type -> api.auth.v1.TokenPair
+	20, // 39: api.auth.v1.AuthService.SelectIdentity:output_type -> api.auth.v1.SelectIdentityResponse
+	12, // 40: api.auth.v1.AuthService.Login:output_type -> api.auth.v1.LoginResponse
+	13, // 41: api.auth.v1.AuthService.GetProfile:output_type -> api.auth.v1.UserView
+	15, // 42: api.auth.v1.AuthService.Logout:output_type -> api.auth.v1.LogoutResponse
+	30, // 43: api.auth.v1.SessionService.ListUserSessions:output_type -> api.auth.v1.ListUserSessionsResponse
+	32, // 44: api.auth.v1.SessionService.RevokeUserSession:output_type -> api.auth.v1.RevokeUserSessionResponse
+	23, // 45: api.auth.v1.SessionService.ListMySessions:output_type -> api.auth.v1.ListMySessionsResponse
+	26, // 46: api.auth.v1.SessionService.RevokeMySession:output_type -> api.auth.v1.RevokeMySessionResponse
+	28, // 47: api.auth.v1.SessionService.RevokeOtherSessions:output_type -> api.auth.v1.RevokeOtherSessionsResponse
+	31, // [31:48] is the sub-list for method output_type
+	14, // [14:31] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_api_auth_v1_auth_proto_init() }
@@ -1912,7 +2038,7 @@ func file_api_auth_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_auth_v1_auth_proto_rawDesc), len(file_api_auth_v1_auth_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   33,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

@@ -104,9 +104,11 @@ When a container does not start:
 Run `make db-migrate` and `make db-seed` before accepting registrations: the
 API answers them with `AUTH_REGISTRATION_CLOSED` until the first seed succeeds.
 Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before the first seed.
-This creates a verified administrator. Reruns restore the admin grants and
-verification, preserving passwords and edits to the user role. Seeding fails
-if a custom role occupies a system name or the email belongs to a non-admin.
+This creates a verified account with the Administrator identity alone. Reruns
+restore the admin grants and verification, preserving passwords and edits to
+the user role. Seeding fails if a custom role occupies a system name, or if the
+email belongs to an account without an enabled Administrator identity that
+holds the admin role.
 
 In another terminal, run `curl http://localhost:8001/health`.
 Use Ctrl+C to stop the service. Run `make test` with
@@ -208,8 +210,8 @@ Each refresh restarts the sliding lifetime up to the absolute limit.
 List devices with `GET /api/v1/auth/sessions`. Use `DELETE` on that path
 to revoke all other devices, or append `/{id}` to revoke one device.
 
-Register with `POST /api/v1/auth/register`. New accounts get the `user`
-role. With `EMAIL_VERIFICATION_ENABLED` (the default) registration mails a
+Register with `POST /api/v1/auth/register`. New accounts get the Staff
+identity and the `user` role. With `EMAIL_VERIFICATION_ENABLED` (the default) registration mails a
 link to `WEB_APP_URL/verify-email?token=...` and login refuses the account
 until the frontend posts that token to `/api/v1/auth/email/verify`.
 `POST /api/v1/auth/email/resend` mails a new link and voids the earlier
@@ -233,6 +235,42 @@ Set `ACCESS_TOKEN_TTL` (15m), `REFRESH_TOKEN_TTL` (30d) and
 Each protected request checks Redis and the database. An unavailable
 check returns `SERVICE_UNAVAILABLE`. Declare access on each RPC with
 `(api.policy.v1.access)`. Undeclared operations deny access.
+
+### Identities
+
+A user holds the `administrator` identity, the `staff` identity or both, and a
+session acts under one of them at a time. It can use the enabled identities of
+the user that its sign-in provider permits. `local`, email and password, is the
+only provider and permits both.
+
+- With one identity available, signing in activates it.
+- With two, `activeIdentity` is empty until the user chooses. The profile,
+  sessions, password change and logout work. Operations that need a permission
+  answer 403 `AUTH_IDENTITY_REQUIRED`.
+- With none, signing in answers 403 `AUTH_NO_IDENTITY`.
+
+The replies of login, refresh and `GET /api/v1/auth/me` hold `activeIdentity`
+and `availableIdentities`. The roles and permissions of the profile are those of
+the active identity. Each permission works under one identity, set in
+`internal/biz/role.go`: all current ones need `administrator`, so Staff cannot use
+them even when a role grants them.
+
+Each protected request checks the identities again. When the active one is no
+longer available, access tokens fail with 401 `AUTH_UNAUTHENTICATED`. A refresh
+then activates the only identity left, or ends the session when there is none.
+
+Assigning roles through `roleIds` also sets the identities:
+
+- `admin` and roles with grants belong to `administrator`, other roles to `staff`.
+  The `user` role always belongs to `staff`, and to both while it has grants.
+- The rule applies when a role is assigned. After giving a role its first grant,
+  assign it again to its users.
+- An assignment adds a missing identity but never enables a disabled one. A
+  user left without an administrator role loses that identity, and a user left
+  without any becomes Staff.
+
+`00008_user_identities.sql` applies the same rule to existing accounts. IDs,
+passwords, roles and sessions stay.
 
 ## Health and caching
 

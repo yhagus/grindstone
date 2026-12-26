@@ -39,6 +39,12 @@ type legacyAccount struct {
 }
 
 var allPermissions = []string{
+	"roles:create", "roles:delete", "roles:read", "roles:update", "sessions:read", "sessions:revoke",
+	"settings:read", "settings:update", "users:create", "users:delete", "users:read", "users:update",
+}
+
+// legacyPermissions are those that existed before the upgrade.
+var legacyPermissions = []string{
 	"roles:create", "roles:delete", "roles:read", "roles:update", "sessions:read",
 	"sessions:revoke", "users:create", "users:delete", "users:read", "users:update",
 }
@@ -95,7 +101,7 @@ func TestIdentityUpgrade(t *testing.T) {
 	state.InsertSystemRole(t, legacyUserRole, "user")
 	state.InsertRole(t, legacyAuditorRole, "auditor")
 	state.InsertRole(t, legacyLabelRole, "label")
-	state.ReplaceGrants(t, "admin", allPermissions...)
+	state.ReplaceGrants(t, "admin", legacyPermissions...)
 	state.ReplaceGrants(t, "auditor", "users:read")
 	digest, err := argon2id.CreateHash(legacyPassword, argon2id.DefaultParams)
 	if err != nil {
@@ -140,6 +146,13 @@ func TestIdentityUpgrade(t *testing.T) {
 	state.ReplaceGrants(t, "user")
 
 	for _, target := range []string{"db-migrate", "db-seed", "db-seed"} {
+		if target == "db-seed" {
+			// The migration grants the new permissions, so an Administrator
+			// need not wait for a seed.
+			if role, _ := state.Role(t, "admin"); !slices.Equal(role.Permissions, allPermissions) {
+				t.Errorf("upgraded admin role grants %v, want %v", role.Permissions, allPermissions)
+			}
+		}
 		if out, err := exec.CommandContext(t.Context(), "make", target).CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v\n%s", target, err, out)
 		}
@@ -148,6 +161,11 @@ func TestIdentityUpgrade(t *testing.T) {
 
 	addr, _, _ := startServer(t, "AUTH_THROTTLE_LOGIN=1000/1m")
 	base := "http://" + addr
+	t.Run("registration becomes invitation only", func(t *testing.T) {
+		administrator := signInAs(t, base, "admin@legacy.test", legacyPassword)
+		requireAdmission(t, base, administrator.AccessToken, invitationOnly, `{"registrationMode":"invitation_only","localSignInEnabled":true}`)
+		authHTTP(t, base, "POST", "register", `{"email":"visitor@legacy.test","password":"visitor-secret","name":"Visitor"}`, "", 403, "AUTH_REGISTRATION_CLOSED")
+	})
 	for _, account := range legacyAccounts {
 		t.Run(account.name, func(t *testing.T) {
 			b, _ := authHTTP(t, base, "POST", "refresh", `{"refreshToken":"legacy-session-`+account.name+`"}`, "", 200, "")

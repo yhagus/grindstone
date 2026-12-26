@@ -22,6 +22,10 @@
     },
     {
       "name": "PermissionService"
+    },
+    {
+      "name": "SettingsService",
+      "description": "SettingsService holds what Administrators decide for the installation."
     }
   ],
   "consumes": [
@@ -31,6 +35,30 @@
     "application/json"
   ],
   "paths": {
+    "/api/v1/auth/admission": {
+      "get": {
+        "description": "How visitors can register now and whether users can sign in with email and password.",
+        "operationId": "AuthService_GetAdmission",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetAdmissionResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "AuthService"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/auth/email/resend": {
       "post": {
         "operationId": "AuthService_ResendVerification",
@@ -372,7 +400,7 @@
     },
     "/api/v1/auth/register": {
       "post": {
-        "description": "Fails with 403 AUTH_REGISTRATION_CLOSED until the installation has its first administrator, and always in local mail mode (MAIL_MODE=local).",
+        "description": "Fails with 403 AUTH_REGISTRATION_CLOSED while registration is closed or by invitation only, 403 AUTH_EMAIL_DOMAIN_NOT_ALLOWED outside the approved domains, and 403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in.",
         "operationId": "AuthService_Register",
         "responses": {
           "201": {
@@ -636,6 +664,59 @@
         ],
         "tags": [
           "RoleService"
+        ]
+      }
+    },
+    "/api/v1/settings/admission": {
+      "get": {
+        "operationId": "SettingsService_GetAdmissionSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AdmissionSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "SettingsService"
+        ]
+      },
+      "put": {
+        "description": "Replaces all admission settings. Fails with 409 REGISTRATION_MODE_UNAVAILABLE when the mail configuration does not support the mode, and 409 SIGN_IN_PROVIDER_REQUIRED when no active Administrator could sign in without a password. Sessions stay when local sign-in ends.",
+        "operationId": "SettingsService_UpdateAdmissionSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AdmissionSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateAdmissionSettingsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SettingsService"
         ]
       }
     },
@@ -1027,6 +1108,33 @@
         "name"
       ]
     },
+    "v1AdmissionSettings": {
+      "type": "object",
+      "properties": {
+        "registrationMode": {
+          "type": "string",
+          "enum": [
+            "invitation_only",
+            "open",
+            "approved_domains"
+          ]
+        },
+        "approvedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "localSignInEnabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "registrationMode",
+        "approvedDomains",
+        "localSignInEnabled"
+      ]
+    },
     "v1ChangePasswordRequest": {
       "type": "object",
       "properties": {
@@ -1104,6 +1212,12 @@
         "password"
       ]
     },
+    "v1EmailDomains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "v1ForgotPasswordRequest": {
       "type": "object",
       "properties": {
@@ -1114,6 +1228,28 @@
       },
       "required": [
         "email"
+      ]
+    },
+    "v1GetAdmissionResponse": {
+      "type": "object",
+      "properties": {
+        "registrationMode": {
+          "type": "string",
+          "enum": [
+            "closed",
+            "invitation_only",
+            "open",
+            "approved_domains"
+          ],
+          "description": "The value closed means that the installation has no administrator yet. A chosen mode that the mail configuration no longer supports shows as invitation_only."
+        },
+        "localSignInEnabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "registrationMode",
+        "localSignInEnabled"
       ]
     },
     "v1ListMySessionsResponse": {
@@ -1137,7 +1273,9 @@
           "roles:update",
           "roles:delete",
           "sessions:read",
-          "sessions:revoke"
+          "sessions:revoke",
+          "settings:read",
+          "settings:update"
         ]
       }
     },
@@ -1261,7 +1399,9 @@
           "roles:update",
           "roles:delete",
           "sessions:read",
-          "sessions:revoke"
+          "sessions:revoke",
+          "settings:read",
+          "settings:update"
         ]
       }
     },
@@ -1358,7 +1498,9 @@
               "roles:update",
               "roles:delete",
               "sessions:read",
-              "sessions:revoke"
+              "sessions:revoke",
+              "settings:read",
+              "settings:update"
             ]
           }
         },
@@ -1533,6 +1675,31 @@
         "availableIdentities"
       ]
     },
+    "v1UpdateAdmissionSettingsRequest": {
+      "type": "object",
+      "properties": {
+        "registrationMode": {
+          "type": "string",
+          "enum": [
+            "invitation_only",
+            "open",
+            "approved_domains"
+          ]
+        },
+        "approvedDomains": {
+          "$ref": "#/definitions/v1EmailDomains",
+          "description": "Domains such as example.com, in any case. A subdomain needs its own entry. Not empty in the mode approved_domains."
+        },
+        "localSignInEnabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "registrationMode",
+        "approvedDomains",
+        "localSignInEnabled"
+      ]
+    },
     "v1UpdateProfileRequest": {
       "type": "object",
       "properties": {
@@ -1582,7 +1749,9 @@
               "roles:update",
               "roles:delete",
               "sessions:read",
-              "sessions:revoke"
+              "sessions:revoke",
+              "settings:read",
+              "settings:update"
             ]
           }
         },
@@ -1670,6 +1839,10 @@
             "AUTH_NO_IDENTITY",
             "AUTH_IDENTITY_REQUIRED",
             "AUTH_IDENTITY_UNAVAILABLE",
+            "AUTH_EMAIL_DOMAIN_NOT_ALLOWED",
+            "AUTH_LOCAL_SIGN_IN_DISABLED",
+            "REGISTRATION_MODE_UNAVAILABLE",
+            "SIGN_IN_PROVIDER_REQUIRED",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

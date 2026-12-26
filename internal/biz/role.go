@@ -55,6 +55,8 @@ var permissionCatalog = []struct {
 	{"roles:delete", AdministratorIdentity},
 	{"sessions:read", AdministratorIdentity},
 	{"sessions:revoke", AdministratorIdentity},
+	{"settings:read", AdministratorIdentity},
+	{"settings:update", AdministratorIdentity},
 }
 
 // Permissions returns the permission catalog roles grant from.

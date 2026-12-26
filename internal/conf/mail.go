@@ -12,7 +12,7 @@ const (
 	// MailModeSMTP delivers mail through SMTP_ADDR.
 	MailModeSMTP = "smtp"
 	// MailModeLocal runs without a mail server: no mail leaves the
-	// installation and nobody can register an account. Only the setting
+	// installation and no visitor can register an account. Only the setting
 	// itself selects it, never a missing SMTP_ADDR.
 	MailModeLocal = "local"
 )

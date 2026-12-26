@@ -130,6 +130,12 @@ func (s *State) PermitIdentities(t *testing.T, provider string, identities ...st
 	}
 }
 
+// SetProviderEnabled enables or disables a sign-in provider.
+func (s *State) SetProviderEnabled(t *testing.T, provider string, enabled bool) {
+	t.Helper()
+	s.exec(t, "UPDATE sign_in_providers SET enabled = $1 WHERE provider = $2", enabled, provider)
+}
+
 // LinkProvider records that provider knows the user as subject.
 func (s *State) LinkProvider(t *testing.T, provider, subject, userID string) {
 	t.Helper()

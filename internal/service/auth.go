@@ -24,6 +24,14 @@ func (s *AuthService) refreshCookie(ctx context.Context, value string, seconds i
 	khttp.SetCookie(ctx, &http.Cookie{Name: "refresh_token", Value: value, Path: "/api/v1/auth", HttpOnly: true, Secure: s.SecureCookies, SameSite: http.SameSiteStrictMode, MaxAge: seconds})
 }
 
+func (s *AuthService) GetAdmission(ctx context.Context, _ *v1.GetAdmissionRequest) (*v1.GetAdmissionResponse, error) {
+	mode, localSignIn, err := s.Accounts.Admission(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.GetAdmissionResponse{RegistrationMode: string(mode), LocalSignInEnabled: localSignIn}, nil
+}
+
 func (s *AuthService) Register(ctx context.Context, in *v1.RegisterRequest) (*v1.UserView, error) {
 	p, err := s.Accounts.Register(ctx, in.Email, in.Password, in.Name)
 	if err != nil {

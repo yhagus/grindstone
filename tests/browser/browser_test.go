@@ -1,8 +1,9 @@
 //go:build unix
 
 // Package browser_test runs the Playwright specs in web/tests against the
-// static web build, the built server, the selected database, Redis and
-// Mailpit. It fails, never skips, when a web tool is missing.
+// static web build or the production image of the web application, the built
+// server, the selected database, Redis and Mailpit. It also checks over HTTP
+// what no browser shows. It fails, never skips, when a web tool is missing.
 package browser_test
 
 import (
@@ -22,11 +23,15 @@ type group struct {
 	// specs is a regular expression for the paths of the spec files. The run
 	// fails when it selects nothing.
 	specs string
+	// serve starts what the specs use and returns its addresses. Without it,
+	// they use the static build and an API on another port of localhost.
+	serve func(*app, *testing.T, group) site
 	// settings override the environment that setup prepares for the API.
 	settings []string
 }
 
-// groups run in turn, because the web build knows a single API address. Specs
+// groups run in turn, because the web build knows a single API address and the
+// workers of two APIs would take each other's mail. Specs
 // for the default settings go directly in web/tests. To test other settings,
 // put the specs in a directory below it and add a group that selects it.
 var groups = []group{
@@ -35,6 +40,13 @@ var groups = []group{
 	{name: "verification-off", specs: `web/tests/verification-off/[^/]+\.spec\.ts$`, settings: []string{"EMAIL_VERIFICATION_ENABLED=false"}},
 	{name: "local-mail", specs: `web/tests/session\.spec\.ts$`, settings: []string{"MAIL_MODE=local", "SMTP_ADDR="}},
 	{name: "short-access-token", specs: `web/tests/short-access-token/[^/]+\.spec\.ts$`, settings: []string{"ACCESS_TOKEN_TTL=3s"}},
+	{name: "one-origin", specs: `web/tests/(browser-origin|session|session-tabs)\.spec\.ts$`, serve: (*app).serveOneOrigin},
+	{name: "split-hosts", specs: `web/tests/(browser-origin|session)\.spec\.ts$`, serve: (*app).serveSplitHosts},
+	// Production marks the refresh cookie Secure. Browsers accept that over
+	// plain HTTP from localhost alone, which a local installation relies on.
+	{name: "one-origin-production", specs: `web/tests/browser-origin\.spec\.ts$`, serve: (*app).serveOneOrigin,
+		settings: []string{"APP_ENV=production", "MAIL_MODE=local", "SMTP_ADDR="}},
+	{name: "proxy", specs: `web/tests/proxy/[^/]+\.spec\.ts$`, serve: (*app).serveEcho},
 }
 
 func TestBrowser(t *testing.T) {
@@ -43,10 +55,15 @@ func TestBrowser(t *testing.T) {
 	a := setup(t)
 	for _, g := range groups {
 		t.Run(g.name, func(t *testing.T) {
-			a.serveAPI(t, g)
-			a.runSpecs(t, g)
+			serve := g.serve
+			if serve == nil {
+				serve = (*app).serveStatic
+			}
+			a.runSpecs(t, g, serve(a, t, g))
 		})
 	}
+	t.Run("one-origin-http", a.testOneOrigin)
+	t.Run("split-hosts-http", a.testSplitHosts)
 }
 
 // requireGroups fails for every spec file that no group runs.

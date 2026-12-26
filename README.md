@@ -624,7 +624,8 @@ Files are private objects in an S3-compatible store. Compose runs RustFS, or
 point the `STORAGE_*` settings at a store of your own. The server uses
 `STORAGE_ENDPOINT`. Browsers transfer the bytes themselves, at
 `STORAGE_PUBLIC_ENDPOINT`, through links that the server signs for that
-address. A download link works for 60 seconds at most. A link contains the
+address. A download link works for 60 seconds at most and an upload link for
+five minutes. A transfer that started in time may finish. A link contains the
 access key's ID, never the secret key.
 
 `make storage-init` creates the bucket if needed, blocks public access, lets
@@ -634,6 +635,12 @@ bucket but replaces its cross-origin rules. Run it again after you change
 `WEB_APP_URL` or the store; no server start does it. Its keys must be allowed to
 create the bucket and change these settings. On a store without the S3 operation
 `PutPublicAccessBlock` it refuses a bucket that has a policy.
+
+A store without the S3 operation `PutBucketCors`, such as MinIO, keeps its
+cross-origin rules elsewhere. `make storage-init` then succeeds with a warning,
+and browsers can transfer files only if the settings of the store allow the
+origin of `WEB_APP_URL`. For MinIO that is `MINIO_API_CORS_ALLOW_ORIGIN`, which
+allows every origin by default.
 
 RustFS keeps its data in the volume `storage-data`. To keep it elsewhere, set
 `STORAGE_DATA` in `.env` to an absolute host path. The container gives that

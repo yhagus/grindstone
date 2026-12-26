@@ -17,6 +17,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	v1 "grindstone/api/auth/v1"
+	"grindstone/tests/support"
 )
 
 const (
@@ -167,6 +168,7 @@ func testSecurity(t *testing.T, redis tc.Container) {
 		flush(t)
 		addr, rpcAddr, _ := startServer(t)
 		base := "http://" + addr + "/api/v1/auth"
+		support.OpenRegistration(t, "http://"+addr, "admin@example.test", "test-admin-secret")
 		register := func(n int) string {
 			return `{"email":"throttled` + strconv.Itoa(n) + `@example.test","password":"test-user-secret","name":"Throttled"}`
 		}

@@ -19,6 +19,7 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationAuthServiceChangePassword = "/api.auth.v1.AuthService/ChangePassword"
 const OperationAuthServiceForgotPassword = "/api.auth.v1.AuthService/ForgotPassword"
+const OperationAuthServiceGetAdmission = "/api.auth.v1.AuthService/GetAdmission"
 const OperationAuthServiceGetProfile = "/api.auth.v1.AuthService/GetProfile"
 const OperationAuthServiceLogin = "/api.auth.v1.AuthService/Login"
 const OperationAuthServiceLogout = "/api.auth.v1.AuthService/Logout"
@@ -32,6 +33,7 @@ const OperationAuthServiceVerifyEmail = "/api.auth.v1.AuthService/VerifyEmail"
 type AuthServiceHTTPServer interface {
 	ChangePassword(context.Context, *ChangePasswordRequest) (*ChangePasswordResponse, error)
 	ForgotPassword(context.Context, *ForgotPasswordRequest) (*ForgotPasswordResponse, error)
+	GetAdmission(context.Context, *GetAdmissionRequest) (*GetAdmissionResponse, error)
 	GetProfile(context.Context, *GetProfileRequest) (*UserView, error)
 	Login(context.Context, *LoginRequest) (*LoginResponse, error)
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
@@ -45,6 +47,7 @@ type AuthServiceHTTPServer interface {
 
 func RegisterAuthServiceHTTPServer(s *http.Server, srv AuthServiceHTTPServer) {
 	r := s.Route("/")
+	r.Handle("GET", "/api/v1/auth/admission", _AuthService_GetAdmission0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/register", _AuthService_Register0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/email/verify", _AuthService_VerifyEmail0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/email/resend", _AuthService_ResendVerification0_HTTP_Handler(srv))
@@ -56,6 +59,25 @@ func RegisterAuthServiceHTTPServer(s *http.Server, srv AuthServiceHTTPServer) {
 	r.Handle("POST", "/api/v1/auth/login", _AuthService_Login0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/auth/me", _AuthService_GetProfile0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/logout", _AuthService_Logout0_HTTP_Handler(srv))
+}
+
+func _AuthService_GetAdmission0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetAdmissionRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAuthServiceGetAdmission)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetAdmission(ctx, req.(*GetAdmissionRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GetAdmissionResponse)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _AuthService_Register0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.Context) error {
@@ -270,6 +292,7 @@ func _AuthService_Logout0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.
 type AuthServiceHTTPClient interface {
 	ChangePassword(ctx context.Context, req *ChangePasswordRequest, opts ...http.CallOption) (rsp *ChangePasswordResponse, err error)
 	ForgotPassword(ctx context.Context, req *ForgotPasswordRequest, opts ...http.CallOption) (rsp *ForgotPasswordResponse, err error)
+	GetAdmission(ctx context.Context, req *GetAdmissionRequest, opts ...http.CallOption) (rsp *GetAdmissionResponse, err error)
 	GetProfile(ctx context.Context, req *GetProfileRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	Login(ctx context.Context, req *LoginRequest, opts ...http.CallOption) (rsp *LoginResponse, err error)
 	Logout(ctx context.Context, req *LogoutRequest, opts ...http.CallOption) (rsp *LogoutResponse, err error)
@@ -317,6 +340,22 @@ func (c *AuthServiceHTTPClientImpl) ForgotPassword(ctx context.Context, in *Forg
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *AuthServiceHTTPClientImpl) GetAdmission(ctx context.Context, in *GetAdmissionRequest, opts ...http.CallOption) (*GetAdmissionResponse, error) {
+	var out GetAdmissionResponse
+	pattern := "/api/v1/auth/admission"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAuthServiceGetAdmission),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

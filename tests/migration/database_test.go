@@ -77,9 +77,13 @@ func TestDatabase(t *testing.T) {
 	t.Run("HTTP contract", testContract)
 }
 
+// generousLimits are settings that keep scenarios clear of throttling.
+var generousLimits = []string{"THROTTLE_LIMIT=100000", "AUTH_THROTTLE_LOGIN=100000/1m", "AUTH_THROTTLE_REGISTER=100000/1m",
+	"AUTH_THROTTLE_MAIL=100000/1m", "AUTH_THROTTLE_RESET=100000/1m"}
+
 func checkServer(t *testing.T, database, redis tc.Container, seeded bool) {
-	// Generous limits keep the shared scenarios clear of throttling; security_test.go covers the defaults.
-	addr, rpcAddr, stop := startServer(t, "THROTTLE_LIMIT=100000", "AUTH_THROTTLE_LOGIN=100000/1m")
+	// security_test.go covers the default limits.
+	addr, rpcAddr, stop := startServer(t, generousLimits...)
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
 	var secrets []string

@@ -27,8 +27,21 @@ const (
 	// address, when verification is required.
 	EmailNotVerified Failure = "AUTH_EMAIL_NOT_VERIFIED"
 	// RegistrationClosed rejects a registration before the seed created the
-	// first administrator, and in an installation without a mail server.
+	// first administrator, and while visitors need an invitation.
 	RegistrationClosed Failure = "AUTH_REGISTRATION_CLOSED"
+	// EmailDomainNotAllowed rejects a registration outside the approved domains.
+	EmailDomainNotAllowed Failure = "AUTH_EMAIL_DOMAIN_NOT_ALLOWED"
+	// LocalSignInDisabled rejects what leads to a sign-in with email and
+	// password while the installation does not allow one.
+	LocalSignInDisabled Failure = "AUTH_LOCAL_SIGN_IN_DISABLED"
+	// ApprovedDomainsRequired rejects restricting registration to no domain.
+	ApprovedDomainsRequired Failure = "APPROVED_DOMAINS_REQUIRED"
+	// RegistrationModeUnavailable rejects a registration mode that the mail
+	// configuration does not support.
+	RegistrationModeUnavailable Failure = "REGISTRATION_MODE_UNAVAILABLE"
+	// SignInProviderRequired stops disabling local sign-in while no active
+	// Administrator could sign in through another provider.
+	SignInProviderRequired Failure = "SIGN_IN_PROVIDER_REQUIRED"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.

@@ -29,12 +29,21 @@ openapiOptions:
       option: {security: &public [{}]} # one empty requirement: no token needed
     - method: api.health.v1.HealthService.Check
       option: {security: *public}
+    - method: api.auth.v1.AuthService.GetAdmission
+      option: {security: *public, description: How visitors can register now and whether users can sign in with email and password.}
+    - method: api.settings.v1.SettingsService.UpdateAdmissionSettings
+      option:
+        description: >-
+          Replaces all admission settings. Fails with 409 REGISTRATION_MODE_UNAVAILABLE when the
+          mail configuration does not support the mode, and 409 SIGN_IN_PROVIDER_REQUIRED when no
+          active Administrator could sign in without a password. Sessions stay when local sign-in ends.
     - method: api.auth.v1.AuthService.Register
       option:
         security: *public
         description: >-
-          Fails with 403 AUTH_REGISTRATION_CLOSED until the installation has its first
-          administrator, and always in local mail mode (MAIL_MODE=local).
+          Fails with 403 AUTH_REGISTRATION_CLOSED while registration is closed or by invitation
+          only, 403 AUTH_EMAIL_DOMAIN_NOT_ALLOWED outside the approved domains, and 403
+          AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in.
         responses:
           "201": {description: The account was created., schema: {jsonSchema: {ref: .api.auth.v1.UserView}}}
     - method: api.auth.v1.AuthService.VerifyEmail
@@ -142,7 +151,27 @@ openapiOptions:
     - message: api.role.v1.CreateRoleRequest
       option: {jsonSchema: {required: [name, permissions]}}
 
+    - message: api.auth.v1.GetAdmissionResponse
+      option: {jsonSchema: {required: [registrationMode, localSignInEnabled]}}
+    - message: api.settings.v1.AdmissionSettings
+      option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
+    - message: api.settings.v1.UpdateAdmissionSettingsRequest
+      option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
+
   field:
+    - field: api.auth.v1.GetAdmissionResponse.registration_mode
+      option:
+        description: >-
+          The value closed means that the installation has no administrator yet. A chosen mode
+          that the mail configuration no longer supports shows as invitation_only.
+        enum: [closed, invitation_only, open, approved_domains]
+    - field: api.settings.v1.AdmissionSettings.registration_mode
+      option: &registrationMode {enum: [invitation_only, open, approved_domains]}
+    - field: api.settings.v1.UpdateAdmissionSettingsRequest.registration_mode
+      option: *registrationMode
+    - field: api.settings.v1.UpdateAdmissionSettingsRequest.approved_domains
+      option: {description: "Domains such as example.com, in any case. A subdomain needs its own entry. Not empty in the mode approved_domains."}
+
     - field: api.health.v1.LiveResponse.status
       option: &ok {enum: [ok]}
     - field: api.health.v1.CheckResponse.status
@@ -195,6 +224,8 @@ openapiOptions:
           - roles:delete
           - sessions:read
           - sessions:revoke
+          - settings:read
+          - settings:update
     - field: api.role.v1.RoleView.permissions
       option: *permissions
     - field: api.role.v1.Permissions.values

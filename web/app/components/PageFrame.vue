@@ -3,8 +3,11 @@ import { commonMessages } from "~/messages/common";
 
 /** What every layout shares. `dashboardName` says which dashboard the page belongs to, if any. */
 defineProps<{ homePath: string; dashboardName?: string }>();
-/** `navigation` holds the links of the layout, beside the language switcher. */
-defineSlots<{ default(): unknown; navigation?(): unknown }>();
+/**
+ * `navigation` holds the links of the layout, beside the language switcher. `sidebar` goes beside the
+ * page on a wide screen and above it on a narrow one.
+ */
+defineSlots<{ default(): unknown; navigation?(): unknown; sidebar?(): unknown }>();
 
 const { appName } = useRuntimeConfig().public;
 const messages = useMessages(commonMessages);
@@ -21,7 +24,8 @@ const messages = useMessages(commonMessages);
 
     <header class="border-b">
       <div
-        class="mx-auto flex min-h-14 w-full max-w-3xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-2 sm:px-8"
+        class="mx-auto flex min-h-14 w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-2 sm:px-8"
+        :class="$slots.sidebar ? 'max-w-5xl' : 'max-w-3xl'"
       >
         <div class="flex flex-wrap items-center gap-x-3">
           <NuxtLink :to="homePath" class="rounded-sm font-semibold">{{ appName }}</NuxtLink>
@@ -36,12 +40,18 @@ const messages = useMessages(commonMessages);
       </div>
     </header>
 
-    <main
-      id="main-content"
-      tabindex="-1"
-      class="mx-auto w-full max-w-3xl flex-1 px-5 py-12 outline-none sm:px-8 sm:py-20"
+    <div
+      class="mx-auto flex w-full flex-1 flex-col"
+      :class="$slots.sidebar ? 'max-w-5xl lg:flex-row' : 'max-w-3xl'"
     >
-      <slot />
-    </main>
+      <slot name="sidebar" />
+      <main
+        id="main-content"
+        tabindex="-1"
+        class="w-full min-w-0 flex-1 px-5 py-12 outline-none sm:px-8 sm:py-20"
+      >
+        <slot />
+      </main>
+    </div>
   </div>
 </template>

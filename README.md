@@ -45,6 +45,7 @@ which reloads in the browser.
 docker compose up -d --wait
 docker compose exec app make db-migrate
 docker compose exec app make db-seed
+docker compose exec app make storage-init
 docker compose logs -f app web
 ```
 
@@ -105,7 +106,7 @@ The browser tests also need the tools that [Browser tests](#browser-tests) lists
 ## Production images
 
 `make image` builds a distroless image (override the tag with `IMAGE=`)
-holding the `server`, `migrate` and `seed` binaries and `configs/`. It
+holding the `server`, `migrate`, `seed` and `storage` binaries and `configs/`. It
 runs as a non-root user with `APP_ENV=production`, so it refuses to start
 with missing secrets, placeholders or development defaults, and ignores
 `.env`. Supply settings through the environment, for example
@@ -114,6 +115,7 @@ with missing secrets, placeholders or development defaults, and ignores
 ```sh
 docker run --rm --env-file prod.env --entrypoint /app/migrate IMAGE up
 docker run --rm --env-file prod.env --entrypoint /app/seed IMAGE
+docker run --rm --env-file prod.env --entrypoint /app/storage IMAGE init
 docker run -d --env-file prod.env --stop-timeout 25 -p 8000:8000 IMAGE api
 docker run -d --env-file prod.env --stop-timeout 25 IMAGE worker
 ```
@@ -273,6 +275,7 @@ docker compose exec web sh /app/scripts/web-container.sh pnpm generate:api
 | `make test-feature` | Run only the feature tests in `tests/`, which start their own containers |
 | `make cover` | Run every Go test with race detection and write `coverage.out` |
 | `make db-backup`, `make db-restore` | Move a PostgreSQL 16 database to the pinned version; see [the steps](docs/postgresql-upgrade.md) |
+| `make storage-init` | Create the [storage bucket](#object-storage) if needed and make it private |
 | `make build` | Build every command into `bin/` |
 | `make web-check` | Check the format, lint rules and types of the web application |
 | `make web-build` | Build the web application into `web/.output/public` |
@@ -415,7 +418,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
 | `MAIL_FROM` | `Starter <no-reply@example.test>` | Sender of every mail |
-| `WEB_APP_URL` | `http://localhost:8000` | Frontend that mailed links open |
+| `WEB_APP_URL` | `http://localhost:8000` | Frontend that mailed links open, and the only origin whose pages may transfer files |
 | `STORAGE_ENDPOINT` | `http://127.0.0.1:9000` | Object storage as the server reaches it |
 | `STORAGE_PUBLIC_ENDPOINT` | `http://localhost:9000` | Object storage as browsers reach it, in signed links |
 | `STORAGE_REGION` | `us-east-1` | Region of the object storage |
@@ -427,9 +430,9 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `METRICS_TOKEN` | empty | Bearer token for `/metrics`, 24 characters or more |
 | `METRICS_ALLOWED_NETWORKS` | `127.0.0.0/8,::1/128` | CIDR prefixes that may scrape without the token |
 
-`make setup` checks the `STORAGE_*` settings; the server does not use them yet.
-For production it refuses a local `STORAGE_PUBLIC_ENDPOINT`, except with
-`MAIL_MODE=local`.
+Every command checks the `STORAGE_*` settings once one of the two keys is set.
+Only `make storage-init` needs them so far. Production refuses a local
+`STORAGE_PUBLIC_ENDPOINT`, except with `MAIL_MODE=local`.
 
 The generated `.env` enables metrics for the observability profile and
 widens `METRICS_ALLOWED_NETWORKS` to the Docker network. Under
@@ -595,6 +598,69 @@ undoes the last migration and can drop tables. Run migrations from one
 process at a time. For an external database set DB_ADDR (host:port),
 DB_NAME, DB_USER, DB_PASSWORD and DB_SSLMODE (use verify-full with a
 trusted certificate). Check these settings if /health returns 503.
+
+## Object storage
+
+Files are private objects in an S3-compatible store. Compose runs RustFS, or
+point the `STORAGE_*` settings at a store of your own. The server uses
+`STORAGE_ENDPOINT`. Browsers transfer the bytes themselves, at
+`STORAGE_PUBLIC_ENDPOINT`, through links that the server signs for that
+address. A download link works for 60 seconds at most. A link contains the
+access key's ID, never the secret key.
+
+`make storage-init` creates the bucket if needed, blocks public access, lets
+only pages of `WEB_APP_URL` transfer files, and fails when a request without
+credentials can still read an object. It keeps the objects of an existing
+bucket but replaces its cross-origin rules. Run it again after you change
+`WEB_APP_URL` or the store; no server start does it. Its keys must be allowed to
+create the bucket and change these settings. On a store without the S3 operation
+`PutPublicAccessBlock` it refuses a bucket that has a policy.
+
+RustFS keeps its data in the volume `storage-data`. To keep it elsewhere, set
+`STORAGE_DATA` in `.env` to an absolute host path. The container gives that
+directory to its user, `10001`. After you restore a copy, give the files in it to
+that user too. The data survives a replaced container and `docker compose down`,
+but `docker compose down --volumes` deletes the volume. The console is off.
+
+### Checking a store
+
+`go test -count=1 ./tests/storage` checks the RustFS version that Compose pins,
+in Chromium and with a replaced container. It needs the tools of the
+[browser tests](#browser-tests) and touches no other store.
+
+Check your installation, or a store of your own, in this order. Set the
+`STORAGE_*` and `WEB_APP_URL` values of the installation in your shell first.
+
+1. From the server's network, run `make storage-init`, or `/app/storage init` in
+   the production image. Success proves the internal address, the keys and that
+   the bucket is private.
+2. From a computer that uses the application, ask the public address for an
+   object without credentials, then for permission to upload from the frontend:
+
+   ```sh
+   curl -i "$STORAGE_PUBLIC_ENDPOINT/$STORAGE_BUCKET/check.txt"
+   curl -i -X OPTIONS -H "Origin: $WEB_APP_URL" -H "Access-Control-Request-Method: PUT" \
+     "$STORAGE_PUBLIC_ENDPOINT/$STORAGE_BUCKET/check.txt"
+   ```
+
+   The first must answer 403. The second must answer 200 or 204 with your
+   frontend in `Access-Control-Allow-Origin`. A proxy in front of the store must
+   keep the `Host` header, which every signature covers.
+3. Store an object, replace the storage container or restart your store, and read
+   the object again. `curl` signs these requests, and reads the keys from standard
+   input to keep them out of the process list:
+
+   ```sh
+   signed() {
+     printf 'user = "%s:%s"\n' "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" |
+       curl -K - -fsS --aws-sigv4 "aws:amz:$STORAGE_REGION:s3" "$@"
+   }
+   date > check.txt
+   signed -T check.txt "$STORAGE_PUBLIC_ENDPOINT/$STORAGE_BUCKET/check.txt"
+   docker compose up -d --wait --force-recreate rustfs
+   signed "$STORAGE_PUBLIC_ENDPOINT/$STORAGE_BUCKET/check.txt" | diff check.txt - && echo same
+   signed -X DELETE "$STORAGE_PUBLIC_ENDPOINT/$STORAGE_BUCKET/check.txt"
+   ```
 
 
 ## Web application

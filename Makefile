@@ -156,6 +156,11 @@ db-seed:
 db-status:
 	go run ./cmd/migrate status
 
+# Creates the storage bucket if needed and makes it private. Keeps its objects.
+.PHONY: storage-init
+storage-init:
+	go run ./cmd/storage init
+
 # Move a PostgreSQL 16 database to the pinned version, on the host with Docker.
 # docs/postgresql-upgrade.md explains the steps.
 .PHONY: db-backup db-restore

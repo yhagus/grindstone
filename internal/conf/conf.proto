@@ -58,6 +58,15 @@ message Config {
   bool metrics_enabled = 51;
   string metrics_token = 52;
   repeated string metrics_allowed_networks = 53; // CIDR prefixes.
+
+  // Object storage. Empty without the storage keys. Numbered from 60 to leave
+  // room for other settings.
+  string storage_endpoint = 60; // The address the server uses.
+  string storage_public_endpoint = 61; // The address of the same store in signed links.
+  string storage_region = 62;
+  string storage_bucket = 63;
+  string storage_access_key = 64;
+  string storage_secret_key = 65;
 }
 
 // Throttle holds per-client-IP request limits. Endpoint limits replace the

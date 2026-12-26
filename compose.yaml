@@ -16,6 +16,8 @@ services:
             DB_ADDR: "postgres:5432"
             REDIS_ADDR: "redis:6379"
             SMTP_ADDR: "mailpit:1025"
+            # Browsers use STORAGE_PUBLIC_ENDPOINT, an address on the host.
+            STORAGE_ENDPOINT: "http://rustfs:9000"
         # The browser reaches the API through the web application. This port is
         # for other clients, the API documentation and a web application that runs
         # on the host.
@@ -30,7 +32,7 @@ services:
             start_period: 10m
             start_interval: 2s
         # So that make dev-api, which names this service alone, starts them too.
-        depends_on: [postgres, redis, mailpit]
+        depends_on: [postgres, redis, rustfs, mailpit]
     # The web application, which is the address to open in a browser. Its
     # development server forwards /api to API_UPSTREAM. It and the API neither
     # wait for each other nor stop together. When you change its port on the host,
@@ -143,9 +145,16 @@ services:
             service: redis
         ports:
             - 127.0.0.1:6379:6379
+    rustfs:
+        extends:
+            file: deploy/compose/dependencies.yaml
+            service: rustfs
+        ports:
+            - 127.0.0.1:9000:9000
 volumes:
     postgres-data:
     redis-data:
+    storage-data:
     go-mod:
     go-build:
     web-modules:

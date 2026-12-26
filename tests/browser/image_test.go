@@ -6,6 +6,7 @@ import (
 	"io"
 	"os/exec"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -42,8 +43,9 @@ type packagedWeb struct {
 
 // startWebImage runs the web image until t ends. It forwards /api to upstream,
 // a port of this machine that may still be closed, and tells the browser that
-// the API is at apiURL. Empty means the address of the application.
-func (a *app) startWebImage(t *testing.T, upstream *port, apiURL string) *packagedWeb {
+// the API is at apiURL. Empty means the address of the application. It believes
+// what trustedProxies say about their clients.
+func (a *app) startWebImage(t *testing.T, upstream *port, apiURL string, trustedProxies ...string) *packagedWeb {
 	t.Helper()
 	number, err := strconv.Atoi(upstream.number)
 	if err != nil {
@@ -52,7 +54,7 @@ func (a *app) startWebImage(t *testing.T, upstream *port, apiURL string) *packag
 	container, err := tc.Run(a.ctx, a.webImage,
 		// Opens a tunnel to the port, on Linux as well as from a virtual machine.
 		tc.WithHostPortAccess(number), tc.WithExposedPorts("8080/tcp"),
-		tc.WithEnv(map[string]string{"NUXT_PUBLIC_API_BASE_URL": apiURL}),
+		tc.WithEnv(map[string]string{"NUXT_PUBLIC_API_BASE_URL": apiURL, "TRUSTED_PROXIES": strings.Join(trustedProxies, ",")}),
 		// The tunnel gets its address when the container starts and has a name in
 		// /etc/hosts only, where nginx does not look.
 		tc.WithEntrypoint("sh", "-c", `API_UPSTREAM="$(getent hosts `+tc.HostInternal+` | cut -d ' ' -f 1):$0" exec /docker-entrypoint.sh "$@"`),

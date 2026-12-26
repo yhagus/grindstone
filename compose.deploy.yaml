@@ -44,6 +44,8 @@ services:
         environment:
             API_UPSTREAM: api:8000
             NUXT_PUBLIC_API_BASE_URL: ${NUXT_PUBLIC_API_BASE_URL:-}
+            # Proxies in front of this container, which name the client.
+            TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
         ports:
             - "${PUBLISH_ADDRESS:-127.0.0.1}:${WEB_PORT:-8000}:8080"
         healthcheck:

@@ -22,7 +22,7 @@ RUN NUXT_PUBLIC_API_BASE_URL=__API_BASE_URL__ \
 
 # Production: the static files on nginx, as a non-root user. It stays last, so
 # a build without a target makes it.
-FROM nginxinc/nginx-unprivileged:1.30-alpine AS production
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine AS production
 # Settings of the container. An empty address means that the browser finds the
 # API at the address of the application, where nginx forwards /api to API_UPSTREAM.
 ENV API_UPSTREAM=api:8000 \

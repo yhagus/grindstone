@@ -868,6 +868,10 @@ The application starts with these pages:
 | `/` | The Staff dashboard: the profile of the signed-in user and a button to sign out. Anyone who is not signed in is sent to `/login`. |
 | `/admin` | The same for the Administrator dashboard. Each user is sent to the dashboard of their active identity. Its navigation leads to the other pages of administration. |
 | `/admin/authentication` | Who may register, the approved email domains and whether passwords work. For Administrators. |
+| `/admin/users` | Every account with its email verification and identities, with a search. For Administrators. |
+| `/admin/identities` | Enables or disables the identities of each user. For Administrators. |
+| `/admin/administrators` | Who has the Administrator identity, whether it is enabled, and the way to demote them. For Administrators. |
+| `/admin/sessions` | Where people are signed in now, and revokes sessions. For Administrators. |
 | `/admin/invitations` | Invites a colleague, shows the link once, lists all invitations and revokes open ones. For Administrators. |
 | `/choose` | Where a user with both identities waits until they choose a dashboard. |
 

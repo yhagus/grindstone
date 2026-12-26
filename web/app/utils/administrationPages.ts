@@ -19,7 +19,15 @@ export const ADMINISTRATION_SECTIONS: AdministrationSection[] = [
   },
   {
     title: defineMessages({ en: "Access Management", id: "Manajemen Akses" }),
-    pages: [],
+    pages: [
+      { path: "/admin/users", label: defineMessages({ en: "Users", id: "Pengguna" }) },
+      { path: "/admin/identities", label: defineMessages({ en: "Identities", id: "Identitas" }) },
+      {
+        path: "/admin/administrators",
+        label: defineMessages({ en: "Administrators", id: "Para Administrator" }),
+      },
+      { path: "/admin/sessions", label: defineMessages({ en: "Sessions", id: "Sesi" }) },
+    ],
   },
   {
     title: defineMessages({ en: "System", id: "Sistem" }),

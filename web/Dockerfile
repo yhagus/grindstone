@@ -25,13 +25,17 @@ RUN NUXT_PUBLIC_API_BASE_URL=__API_BASE_URL__ \
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine AS production
 # Settings of the container. An empty address means that the browser finds the
 # API at the address of the application, where nginx forwards /api to API_UPSTREAM.
+# TRUSTED_PROXIES lists the proxies in front of this container, none by default.
 ENV API_UPSTREAM=api:8000 \
-    NUXT_PUBLIC_API_BASE_URL=
-# How the base image fills in the template: with its DNS servers, and with
-# nothing else from the environment, so that nginx keeps its own variables.
+    NUXT_PUBLIC_API_BASE_URL= \
+    TRUSTED_PROXIES=
+# How the base image fills in the template: with its DNS servers, the lists from
+# trusted-proxies.envsh, and nothing else from the environment, so that nginx
+# keeps its own variables.
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-    NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|NUXT_PUBLIC_API_BASE_URL|NGINX_LOCAL_RESOLVERS)$"
+    NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|NUXT_PUBLIC_API_BASE_URL|NGINX_LOCAL_RESOLVERS|TRUSTED_PROXY_DIRECTIVES|TRUSTED_PROXY_GEO_ENTRIES)$"
 COPY scripts/check-image-settings.sh /docker-entrypoint.d/05-check-image-settings.sh
+COPY scripts/trusted-proxies.envsh /docker-entrypoint.d/06-trusted-proxies.envsh
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /src/.output/public /usr/share/nginx/html
 EXPOSE 8080

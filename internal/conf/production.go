@@ -22,13 +22,17 @@ func checkProduction(cfg *Config) error {
 	if host, _, err := net.SplitHostPort(cfg.DbAddr); cfg.DbSslmode == "disable" && (err != nil || !loopbackHost(host)) {
 		return errors.New("DB_SSLMODE must encrypt database connections in production: use require or verify-full")
 	}
-	if app, err := url.Parse(cfg.WebAppUrl); err != nil || reservedHost(app.Hostname()) {
+	// Only mailed links use this address, so local mail mode accepts any.
+	if app, err := url.Parse(cfg.WebAppUrl); cfg.MailMode == MailModeSMTP && (err != nil || reservedHost(app.Hostname())) {
 		return errors.New("WEB_APP_URL must name the deployed frontend in production, not a local or example host")
 	}
 	for _, value := range cfg.CorsOrigins {
 		if origin, err := url.Parse(value); err != nil || reservedHost(origin.Hostname()) {
 			return errors.New("CORS_ORIGINS must list deployed origins in production, not local or example hosts")
 		}
+	}
+	if cfg.MailMode == MailModeLocal {
+		return nil // The settings below only matter to delivered mail.
 	}
 	if host, port, err := net.SplitHostPort(cfg.SmtpAddr); err != nil || (port == mailpitPort && loopbackHost(host)) {
 		return errors.New("SMTP_ADDR must name a mail server in production, not the local Mailpit")

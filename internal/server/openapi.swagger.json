@@ -338,6 +338,7 @@
     },
     "/api/v1/auth/register": {
       "post": {
+        "description": "Fails with 403 AUTH_REGISTRATION_CLOSED until the installation has its first administrator, and always in local mail mode (MAIL_MODE=local).",
         "operationId": "AuthService_Register",
         "responses": {
           "201": {
@@ -1493,6 +1494,7 @@
             "AUTH_INVALID_TOKEN",
             "AUTH_INVALID_CURRENT_PASSWORD",
             "AUTH_EMAIL_NOT_VERIFIED",
+            "AUTH_REGISTRATION_CLOSED",
             "AUTH_FORBIDDEN",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",

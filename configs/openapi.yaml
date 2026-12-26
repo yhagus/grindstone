@@ -32,6 +32,9 @@ openapiOptions:
     - method: api.auth.v1.AuthService.Register
       option:
         security: *public
+        description: >-
+          Fails with 403 AUTH_REGISTRATION_CLOSED until the installation has its first
+          administrator, and always in local mail mode (MAIL_MODE=local).
         responses:
           "201": {description: The account was created., schema: {jsonSchema: {ref: .api.auth.v1.UserView}}}
     - method: api.auth.v1.AuthService.VerifyEmail

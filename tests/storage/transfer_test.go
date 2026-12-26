@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"grindstone/internal/storage"
+	"grindstone/tests/support"
 )
 
 // TestPrivateTransfer takes a file through the browser, then replaces the
@@ -84,14 +85,21 @@ func transfer(t *testing.T, location string) {
 			t.Errorf("a link for 61 seconds = %d %s, want 400", got.Status, got.Body)
 		}
 	})
+	t.Run("an upload link lasts five minutes at most", func(t *testing.T) {
+		query := parse(t, page.link(t, "PUT", "reports/known.bin", "5m")).Query()
+		if got := query.Get("X-Amz-Expires"); got != "300" {
+			t.Errorf("X-Amz-Expires = %q, want 300", got)
+		}
+		if got := page.requestLink(t, "PUT", "reports/known.bin", "301s"); got.Status != 400 {
+			t.Errorf("a link for 301 seconds = %d %s, want 400", got.Status, got.Body)
+		}
+	})
 	t.Run("an expired link is refused", func(t *testing.T) {
 		short := page.link(t, "GET", "reports/known.bin", "3s")
 		page.requireFile(t, short, file)
-		for deadline := time.Now().Add(15 * time.Second); page.fetch(t, "GET", short, nil).Status == 200; time.Sleep(250 * time.Millisecond) {
-			if time.Now().After(deadline) {
-				t.Fatal("a link for 3 seconds still works long after")
-			}
-		}
+		support.Poll(t, 15*time.Second, "a link for 3 seconds to stop working", func() bool {
+			return page.fetch(t, "GET", short, nil).Status != 200
+		})
 		if status := page.open(t, short); status != 403 {
 			t.Errorf("read through an expired link = %d, want 403", status)
 		}
@@ -109,7 +117,7 @@ func transfer(t *testing.T, location string) {
 }
 
 // requestLink asks the fixture for a link from the open page.
-func (b *browser) requestLink(t *testing.T, method, object, lifetime string) answer {
+func (b browser) requestLink(t *testing.T, method, object, lifetime string) answer {
 	t.Helper()
 	body, err := json.Marshal(linkRequest{Method: method, Object: object, Lifetime: lifetime})
 	if err != nil {
@@ -118,7 +126,7 @@ func (b *browser) requestLink(t *testing.T, method, object, lifetime string) ans
 	return b.fetch(t, "POST", fixturePath, body)
 }
 
-func (b *browser) link(t *testing.T, method, object, lifetime string) string {
+func (b browser) link(t *testing.T, method, object, lifetime string) string {
 	t.Helper()
 	got := b.requestLink(t, method, object, lifetime)
 	if got.Status != 200 {
@@ -128,7 +136,7 @@ func (b *browser) link(t *testing.T, method, object, lifetime string) string {
 }
 
 // requireFile downloads link in the page and compares every byte.
-func (b *browser) requireFile(t *testing.T, link string, want []byte) {
+func (b browser) requireFile(t *testing.T, link string, want []byte) {
 	t.Helper()
 	got := b.fetch(t, "GET", link, nil)
 	if got.Status != 200 {

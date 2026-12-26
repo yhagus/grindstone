@@ -3,7 +3,8 @@
 # are in deploy/compose/dependencies.yaml.
 
 # The containers reach the dependencies by service name. .env can keep the
-# addresses that development uses on the host.
+# addresses that development uses on the host. Repeat a change in
+# cmd/setup/deployment.go, which checks .env against these.
 x-settings: &settings
     DB_ADDR: postgres:5432
     # The bundled database has no certificate, and nothing outside the network

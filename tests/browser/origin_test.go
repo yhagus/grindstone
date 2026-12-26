@@ -16,6 +16,8 @@ import (
 	"time"
 
 	tcexec "github.com/testcontainers/testcontainers-go/exec"
+
+	"grindstone/tests/support"
 )
 
 const (
@@ -40,7 +42,7 @@ func (a *app) testOneOrigin(t *testing.T) {
 		if res.StatusCode != http.StatusBadGateway || strings.Contains(body, shellMark) {
 			t.Errorf("GET /api/v1/auth/me = %d, want 502 without the application\n%s", res.StatusCode, body)
 		}
-		eventually(t, `the web log to name the failed request`, func() bool {
+		support.Poll(t, backgroundLimit, `the web log to name the failed request`, func() bool {
 			return strings.Contains(web.log(t), `502 "GET /api/v1/auth/me"`)
 		})
 	})
@@ -50,33 +52,18 @@ func (a *app) testOneOrigin(t *testing.T) {
 	t.Run("passes an unknown path on to the API", func(t *testing.T) {
 		res, body := request(t, "GET", s.webURL+"/api/v1/no-such-operation?token="+querySecret, "")
 		expectFailure(t, res, body, 404, "NOT_FOUND")
-		eventually(t, "the API log to name the original path", func() bool {
+		support.Poll(t, backgroundLimit, "the API log to name the original path", func() bool {
 			return strings.Contains(apiLog.String(), " path=/api/v1/no-such-operation status=404 ")
 		})
 	})
 
 	t.Run("ignores the address that a client claims", func(t *testing.T) {
 		login := signIn(t, s, "X-Forwarded-For", claimedIP, "X-Real-IP", claimedIP, "Forwarded", "for="+claimedIP)
-		_, body := request(t, "GET", s.apiURL+"/api/v1/auth/sessions", "", "Authorization", "Bearer "+login.accessToken)
-		var sessions []struct {
-			IP      string
-			Current bool
+		// Loopback is the tunnel to the API, so the address came from nginx.
+		recorded := sessionIP(t, s, login)
+		if ip, err := netip.ParseAddr(recorded); err != nil || ip.IsLoopback() || recorded == claimedIP {
+			t.Errorf("session ip = %q, want the address that nginx saw", recorded)
 		}
-		if err := json.Unmarshal([]byte(body), &sessions); err != nil {
-			t.Fatalf("%v: %s", err, body)
-		}
-		for _, session := range sessions {
-			if !session.Current {
-				continue
-			}
-			// Loopback is the tunnel to the API, so the address came from nginx.
-			ip, err := netip.ParseAddr(session.IP)
-			if err != nil || ip.IsLoopback() || session.IP == claimedIP {
-				t.Errorf("session ip = %q, want the address that nginx saw", session.IP)
-			}
-			return
-		}
-		t.Errorf("no current session in %s", body)
 	})
 
 	t.Run("refuses unrelated origins", func(t *testing.T) {
@@ -115,6 +102,44 @@ func (a *app) testOneOrigin(t *testing.T) {
 	})
 }
 
+// testTrustedProxy puts this test in the place of a proxy in front of the image
+// and lets the API accept two sign-ins per address.
+func (a *app) testTrustedProxy(t *testing.T) {
+	apiPort := reservePort(t)
+	_, untrusting := a.startOneOrigin(t, apiPort)
+	// A Redis of its own, because the other tests also count sign-ins.
+	a.serveAPI(t, "trusted-proxy", apiPort, append(oneOriginSettings(untrusting),
+		"TRUST_PROXY=true", "AUTH_THROTTLE_LOGIN=2/1m", "REDIS_ADDR="+a.startRedis(t))...)
+	attempt := func(t *testing.T, s site, forwardedFor string, want int) {
+		t.Helper()
+		res, body := request(t, "POST", s.apiURL+"/api/v1/auth/login",
+			`{"email":"`+adminEmail+`","password":"`+adminPassword+`"}`, "X-Forwarded-For", forwardedFor)
+		if res.StatusCode != want {
+			t.Fatalf("sign in from %q = %d %s, want %d", forwardedFor, res.StatusCode, body, want)
+		}
+	}
+
+	peer := sessionIP(t, untrusting, signIn(t, untrusting, "X-Forwarded-For", claimedIP))
+	t.Run("a peer that is not trusted cannot choose its address", func(t *testing.T) {
+		attempt(t, untrusting, "198.51.100.1", 200)
+		attempt(t, untrusting, "198.51.100.2", 429)
+	})
+
+	web := a.startWebImage(t, apiPort, "", peer)
+	origin := "http://localhost:" + web.port
+	trusting := site{webURL: origin, apiURL: origin}
+	t.Run("clients behind a trusted proxy have a throttle each", func(t *testing.T) {
+		attempt(t, trusting, "203.0.113.1", 200)
+		attempt(t, trusting, "203.0.113.1", 200)
+		attempt(t, trusting, "203.0.113.1", 429)
+		attempt(t, trusting, "203.0.113.2", 200)
+	})
+	t.Run("a client behind a trusted proxy cannot choose its address", func(t *testing.T) {
+		// The proxy appends the address it sees to what the client sent.
+		attempt(t, trusting, "198.51.100.3, 203.0.113.1", 429)
+	})
+}
+
 // testSplitHosts covers the application and the API on hosts of the same site.
 func (a *app) testSplitHosts(t *testing.T) {
 	apiPort := reservePort(t)
@@ -132,7 +157,7 @@ func (a *app) testSplitHosts(t *testing.T) {
 			t.Fatalf("forgot password = %d %s, want 202", res.StatusCode, body)
 		}
 		var link string
-		eventually(t, "the mail with the link", func() bool {
+		support.Poll(t, backgroundLimit, "the mail with the link", func() bool {
 			link = regexp.MustCompile(`http\S+`).FindString(a.newestMail(t, adminEmail))
 			return link != ""
 		})
@@ -147,7 +172,7 @@ func (a *app) testSplitHosts(t *testing.T) {
 		}
 		res, body = request(t, "GET", s.apiURL+"/api/v1/no-such-operation?token="+token, "")
 		expectFailure(t, res, body, 404, "NOT_FOUND")
-		eventually(t, "the API log to name the request", func() bool {
+		support.Poll(t, backgroundLimit, "the API log to name the request", func() bool {
 			return strings.Contains(apiLog.String(), " path=/api/v1/no-such-operation status=404 ")
 		})
 		omits(t, "web log", web.log(t), token)
@@ -225,6 +250,26 @@ func signIn(t *testing.T, s site, headers ...string) login {
 	return login{accessToken: reply.AccessToken, cookie: cookie.Name + "=" + cookie.Value}
 }
 
+// sessionIP returns the client address that the API recorded for login.
+func sessionIP(t *testing.T, s site, login login) string {
+	t.Helper()
+	_, body := request(t, "GET", s.apiURL+"/api/v1/auth/sessions", "", "Authorization", "Bearer "+login.accessToken)
+	var sessions []struct {
+		IP      string
+		Current bool
+	}
+	if err := json.Unmarshal([]byte(body), &sessions); err != nil {
+		t.Fatalf("%v: %s", err, body)
+	}
+	for _, session := range sessions {
+		if session.Current {
+			return session.IP
+		}
+	}
+	t.Fatalf("no current session in %s", body)
+	return ""
+}
+
 // client finds every name below localhost on this machine, as browsers do.
 // Not every resolver knows them.
 var client = &http.Client{Transport: &http.Transport{
@@ -290,16 +335,6 @@ func omits(t *testing.T, name, log, secret string) {
 	for line := range strings.Lines(log) {
 		if strings.Contains(line, secret) {
 			t.Errorf("the %s shows a query value: %s", name, line)
-		}
-	}
-}
-
-// eventually waits until done reports true.
-func eventually(t *testing.T, what string, done func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(backgroundLimit); !done(); time.Sleep(100 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("waited %v for %s", backgroundLimit, what)
 		}
 	}
 }

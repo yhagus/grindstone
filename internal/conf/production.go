@@ -25,7 +25,7 @@ func checkProduction(cfg *Config) error {
 	}
 	app, err := url.Parse(cfg.WebAppUrl)
 	// Only mailed links use this address, so local mail mode accepts any.
-	if cfg.MailMode == MailModeSMTP && (err != nil || reservedHost(app.Hostname())) {
+	if cfg.SendsMail() && (err != nil || reservedHost(app.Hostname())) {
 		return errors.New("WEB_APP_URL must name the deployed frontend in production, not a local or example host")
 	}
 	for _, value := range cfg.CorsOrigins {
@@ -37,7 +37,7 @@ func checkProduction(cfg *Config) error {
 			return errors.New("CORS_ORIGINS must list deployed origins in production, not local or example hosts")
 		}
 	}
-	if cfg.MailMode == MailModeLocal {
+	if !cfg.SendsMail() {
 		return nil // The settings below only matter to delivered mail.
 	}
 	if host, port, err := net.SplitHostPort(cfg.SmtpAddr); err != nil || (port == mailpitPort && loopbackHost(host)) {

@@ -131,7 +131,7 @@ func replace(t *testing.T, services []string, settings ...string) {
 
 func waitReady(t *testing.T) {
 	t.Helper()
-	poll(t, "a ready API", func() bool {
+	support.Poll(t, deliveryLimit, "a ready API", func() bool {
 		res, err := http.Get("http://" + address(t, "api", "8000") + "/readyz")
 		if err != nil {
 			return false
@@ -148,15 +148,6 @@ func stopWorker(t *testing.T) {
 	compose(t, "stop", "worker")
 	if code := docker(t, "inspect", "--format", "{{.State.ExitCode}}", compose(t, "ps", "--all", "--quiet", "worker")); code != "0" {
 		t.Fatalf("worker exited with %s, want 0", code)
-	}
-}
-
-func poll(t *testing.T, what string, done func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(deliveryLimit); !done(); time.Sleep(200 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("no %s in time", what)
-		}
 	}
 }
 
@@ -224,7 +215,7 @@ func (in *installation) wait(t *testing.T, id, state string, attempts int) {
 			t.Logf("event %s ended as %s after %d attempts, last error %q", id, e.State, e.Attempts, e.LastError)
 		}
 	}()
-	poll(t, "event in state "+state, func() bool {
+	support.Poll(t, deliveryLimit, "event in state "+state, func() bool {
 		e = in.event(t, id)
 		return e.State == state && e.Attempts == attempts
 	})

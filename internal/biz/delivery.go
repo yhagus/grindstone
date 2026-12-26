@@ -32,7 +32,8 @@ const (
 
 var (
 	// ErrUndeliverable tells the worker that retrying cannot succeed, for
-	// example an unknown kind or a rejected recipient. The event fails at once.
+	// example a rejected recipient. The event fails at once. An event of an
+	// unknown kind is retried instead, because a newer worker may know it.
 	ErrUndeliverable = errors.New("outbox event undeliverable")
 	// ErrStale tells the worker the content was superseded, for example by a
 	// newer verification link. The event expires without delivery.

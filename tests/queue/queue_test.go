@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"grindstone/tests/support"
 )
 
 // TestQueue runs its groups in turn on one installation, because they stop its
@@ -53,11 +55,15 @@ func testMail(t *testing.T, in *installation) {
 		compose(t, "pause", "mailpit")
 		ada := in.register(t)
 		in.wait(t, ada.Event, "processing", 1)
+		worker := compose(t, "ps", "--quiet", "worker")
 		stop := exec.CommandContext(t.Context(), "docker", "compose", "stop", "worker")
 		if err := stop.Start(); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(2 * time.Second)
+		// The mail server answers only once the worker was told to stop.
+		support.Poll(t, deliveryLimit, "SIGTERM to the worker", func() bool {
+			return docker(t, "events", "--since", "1m", "--until", "0s", "--filter", "container="+worker, "--filter", "event=kill") != ""
+		})
 		compose(t, "unpause", "mailpit")
 		if err := stop.Wait(); err != nil {
 			t.Fatal(err)
@@ -158,7 +164,7 @@ func testEvent(t *testing.T, in *installation) {
 	}
 	waitEffect := func(t *testing.T, a account) {
 		t.Helper()
-		poll(t, "effect of the event", func() bool { return len(joined(t, a.ID)) > 0 })
+		support.Poll(t, deliveryLimit, "effect of the event", func() bool { return len(joined(t, a.ID)) > 0 })
 	}
 	requireOneEffect := func(t *testing.T, a account) {
 		t.Helper()

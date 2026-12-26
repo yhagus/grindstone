@@ -1,7 +1,6 @@
 package storage_test
 
 import (
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,7 +42,7 @@ type installation struct{ project, file string }
 // removed when t ends.
 func start(t *testing.T, location string) installation {
 	t.Helper()
-	port := freePort(t)
+	port := support.FreePort(t)
 	for key, value := range map[string]string{
 		"APP_ENV": "test", "DB_PASSWORD": "test-pg-secret",
 		"JWT_SECRET":            "test-only-generated-project-storage-suite",
@@ -123,20 +122,6 @@ func run(t *testing.T, want bool, name string, args ...string) string {
 		t.Fatalf("%s %v: %v\n%s", name, args, err, out)
 	}
 	return string(out)
-}
-
-func freePort(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	_, port, err := net.SplitHostPort(l.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return port
 }
 
 func requireText(t *testing.T, out, want string) {

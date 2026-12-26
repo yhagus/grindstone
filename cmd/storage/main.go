@@ -41,9 +41,14 @@ func run(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	if err := storage.New(cfg).InitBucket(ctx, app.Scheme+"://"+app.Host); err != nil {
+	origin := app.Scheme + "://" + app.Host
+	originSet, err := storage.New(cfg).InitBucket(ctx, origin)
+	if err != nil {
 		return err
 	}
 	fmt.Printf("The bucket %s is private.\n", cfg.StorageBucket)
+	if !originSet {
+		fmt.Fprintf(os.Stderr, "Warning: the store does not support cross-origin rules for a bucket. Unless you allow the origin %s in the store itself, browsers cannot transfer files.\n", origin)
+	}
 	return nil
 }

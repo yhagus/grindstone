@@ -102,7 +102,8 @@ func TestSetupPreservesOperatorSettings(t *testing.T) {
 
 func TestSetupValidatesSettings(t *testing.T) {
 	t.Chdir(copyProject(t))
-	const deployed = validSecrets + `DB_ADDR=db.acme.io:5432
+	const deployed = validSecrets + `DEPLOY_DEPENDENCIES=external
+DB_ADDR=db.acme.io:5432
 DB_SSLMODE=verify-full
 WEB_APP_URL=https://app.acme.io
 CORS_ORIGINS=https://app.acme.io
@@ -122,11 +123,13 @@ STORAGE_PUBLIC_ENDPOINT=https://s3.acme.io
 		{"local deployment on its own address", "production", deployed + "MAIL_MODE=local\nWEB_APP_URL=http://localhost:8000\nCORS_ORIGINS=http://localhost:8000\n", ""},
 		{"local deployment that trusts another local page", "production", deployed + "MAIL_MODE=local\nWEB_APP_URL=http://localhost:8000\nCORS_ORIGINS=http://localhost:3000\n", "CORS_ORIGINS must list deployed origins"},
 		{"deployment that kept the local origin", "production", deployed + "MAIL_MODE=local\nCORS_ORIGINS=http://localhost:8000\n", "CORS_ORIGINS must list deployed origins"},
+		{"deployment on another local port", "production", validSecrets + "MAIL_MODE=local\nWEB_PORT=8080\nSTORAGE_PORT=9001\n", ""},
+		{"local dependencies whatever the addresses say", "production", validSecrets + "MAIL_MODE=local\nDB_ADDR=db.acme.io:5432\nDB_SSLMODE=disable\n", ""},
+		{"unknown dependencies", "production", deployed + "DEPLOY_DEPENDENCIES=remote\n", "DEPLOY_DEPENDENCIES must be local or external"},
 		{"production with development defaults", "production", validSecrets, "WEB_APP_URL must name the deployed frontend"},
 		{"production without database encryption", "production", deployed + "DB_SSLMODE=disable\n", "DB_SSLMODE must encrypt"},
-		{"production with the bundled database", "production", deployed + "DB_BUNDLED=true\nDB_ADDR=postgres:5432\nDB_SSLMODE=disable\n", ""},
 		{"production with an undeclared database of that name", "production", deployed + "DB_ADDR=postgres:5432\nDB_SSLMODE=disable\n", "DB_SSLMODE must encrypt"},
-		{"production that calls its own database bundled", "production", deployed + "DB_BUNDLED=true\nDB_SSLMODE=disable\n", "DB_SSLMODE must encrypt"},
+		{"production that calls its own database bundled", "production", deployed + "DB_BUNDLED=true\nDB_ADDR=postgres:5432\nDB_SSLMODE=disable\n", "DB_SSLMODE must encrypt"},
 		{"production on a local address", "production", deployed + "WEB_APP_URL=http://localhost:8000\n", "WEB_APP_URL must name the deployed frontend"},
 		{"production with local file links", "production", deployed + "STORAGE_PUBLIC_ENDPOINT=http://localhost:9000\n", "STORAGE_PUBLIC_ENDPOINT must be reachable"},
 		{"weak signing key", "development", validSecrets + "JWT_SECRET=short-pw\n", "JWT_SECRET requires at least 32 random bytes"},
@@ -184,12 +187,12 @@ func TestSetupWithoutGo(t *testing.T) {
 func copyProject(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for _, name := range []string{"api", "cmd", "configs", "internal", "migrations", "scripts"} {
+	for _, name := range []string{"api", "cmd", "configs", "deploy", "internal", "migrations", "scripts"} {
 		if err := os.CopyFS(filepath.Join(dir, name), os.DirFS(filepath.Join("../..", name))); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"go.mod", "go.sum", "Makefile", "Dockerfile", ".dockerignore", ".env.example"} {
+	for _, name := range []string{"go.mod", "go.sum", "Makefile", "Dockerfile", ".dockerignore", ".env.example", "compose.deploy.yaml", "compose.deploy.local.yaml"} {
 		writeFile(t, filepath.Join(dir, name), readFile(t, filepath.Join("../..", name)))
 	}
 	return dir

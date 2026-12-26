@@ -864,9 +864,11 @@ The application starts with these pages:
 | `/login` | The sign-in form. Afterwards the visitor returns to the page that asked for it. Says so when passwords are off. |
 | `/forgot-password` | The form that asks for a password reset email. |
 | `/reset-password` | The page that a reset email links to, with the form for the new password. |
+| `/accept-invitation` | The page that an [invitation](#invitations) link opens. The visitor enters a name and a password and continues on the Staff dashboard. A signed-in visitor has to choose to sign out first. |
 | `/` | The Staff dashboard: the profile of the signed-in user and a button to sign out. Anyone who is not signed in is sent to `/login`. |
 | `/admin` | The same for the Administrator dashboard. Each user is sent to the dashboard of their active identity. Its navigation leads to the other pages of administration. |
 | `/admin/authentication` | Who may register, the approved email domains and whether passwords work. For Administrators. |
+| `/admin/invitations` | Invites a colleague, shows the link once, lists all invitations and revokes open ones. For Administrators. |
 | `/choose` | Where a user with both identities waits until they choose a dashboard. |
 
 The access token stays in memory and the refresh token in an HttpOnly,

@@ -107,7 +107,11 @@ Give every page of a dashboard its layout and its identity:
 definePageMeta({ layout: "administrator", dashboard: "administrator" });
 ```
 
-The route guard sends every other session to its own start, also when the identity changes while the page is open. Link to `/` for "the dashboard" of whoever is signed in. `/dashboard` is the former address and redirects there.
+The route guard sends every other session to its own start, also when the identity changes while the page is open. Following a link never changes the identity. Link to `/` for "the dashboard" of whoever is signed in. `/dashboard` is the former address and redirects there.
+
+`/login` and `/choose` keep the page that the visitor asked for in the query parameter `redirect`, so it survives a reload at each step. `readReturnPath()` in `app/utils/returnPath.ts` accepts only a page with a `dashboard` in this application and ignores everything else. It opens when the identity permits it, and otherwise the session goes to its own start.
+
+After each change of page, `app/plugins/page-focus.ts` moves the focus to the `main` element of `PageFrame`, so that keyboard and screen reader users continue in the new page.
 
 The navigation of the Administrator dashboard is the list in `app/utils/administrationPages.ts`. Add a page there with one line, in both languages. A section shows once it has a page. On a narrow screen the list is behind a button.
 
@@ -121,7 +125,8 @@ The tabs of a browser share one refresh cookie. Each refresh replaces it, and th
 
 - One tab at a time signs in, signs out, refreshes or selects an identity, under a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API). Each tab gets an access token of its own, so no token travels between tabs.
 - Local storage holds the key `session` with a made-up id for each sign-in and whether that session is open or how it ended. Every tab follows it. An answer that arrives after its session ended or was replaced is ignored.
-- The key `session-identity` holds what that session acts under, so that a tab opens the right dashboard before it has asked the API. An open tab does not follow a switch in another one: its next request is refused, and the refresh then tells it the new identity.
+- The key `session-identity` holds what that session acts under, so that a tab opens the right dashboard before it has asked the API. When one tab switches, the others drop their access token, their data and the old page at once and open the new dashboard. A tab never sends a request that its page made under the earlier identity.
+- With the identity goes its generation, which the API counts up with every change and puts in the claim `gen` of the access token. An answer with a lower generation than the noted one is out of date and is ignored, in whichever order the answers arrive.
 - When another tab signs in while this one is signed in, this one reloads, so that nothing of the previous user stays on the screen.
 
 Some situations still cost a session or some time:
@@ -129,7 +134,8 @@ Some situations still cost a session or some time:
 - When the connection drops after the API replaced the cookie, the browser never receives the new one. The next refresh is refused and the user signs in again.
 - When a tab is closed or reloaded while it refreshes, its request goes on. The next refresh waits up to 2 seconds for that answer. An answer that takes longer ends the session as above.
 - A tab that cannot get its turn within 10 seconds reports that the server could not be reached. The user can try again.
-- Browsers have Web Locks only on HTTPS and localhost. On any other address, two tabs that refresh in the same instant can end the session.
+- A tab that sends no request does not notice that its session was revoked elsewhere. The first tab that does tells the others.
+- Browsers have Web Locks only on HTTPS and localhost. On any other address, the tabs claim a refresh through a note in local storage, which adds 100 milliseconds to each. Two tabs can still use the same cookie, and end the session, when a refresh takes longer than 2 seconds.
 
 ## Registration
 
@@ -154,6 +160,18 @@ The API emails links to `/verify-email?token=...` and `/reset-password?token=...
 `/forgot-password` and the form for a new verification link show the same answer for every address, because the API does not say whether an account exists. Keep it that way when you change the text.
 
 Changing the password ends every session of the account, so `/reset-password` also ends the session in this browser and continues at `/login`. To confirm a finished step there, set `useSignInNotice()` before the navigation and add its text to `stepCompleted` in `app/messages/signIn.ts`.
+
+## Invitations
+
+On an installation [without a mail server](../README.md#invitations), Administrators invite colleagues at `/admin/invitations`. The page builds the link `/accept-invitation#token=...` under the address that the Administrator is using. The token is as good as an account until it is used, revoked or expires, so:
+
+- The API returns it once. The page keeps it in memory, shows it until the Administrator leaves, and never lists it.
+- It is in the fragment of the link, which browsers keep out of every request. No access log can contain it.
+- `definePageMeta({ middleware: "invitation-token" })` moves it out of the address before the page loads, and also when a second link is opened in the same tab. `/accept-invitation` reads it from `openedInvitationToken`, in memory only. A reload loses it, and the page then asks for the link again.
+
+`/accept-invitation` creates the account, signs in and opens the Staff dashboard. A visitor who is signed in already has to choose to sign out first. When only the sign-in fails, the visitor continues at `/login`, because the invitation is used up.
+
+The clipboard is missing on plain HTTP under any name but `localhost`. The copy button then selects the link instead.
 
 ## Languages
 
@@ -218,7 +236,7 @@ docker run -d --name web --network web-proxy -e API_UPSTREAM=echo:8000 -p 127.0.
 pnpm test:e2e tests/proxy
 ```
 
-The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. Run those in `tests/last-administrator` alone too: they disable the Administrator identity of everyone but the seeded administrator. For those in `tests/local-mail`, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
+The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. Run those in `tests/last-administrator` alone too: they disable the Administrator identity of everyone but the seeded administrator. For those in `tests/local-mail`, which also cover invitations, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
 
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 

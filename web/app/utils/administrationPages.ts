@@ -27,6 +27,10 @@ export const ADMINISTRATION_SECTIONS: AdministrationSection[] = [
         label: defineMessages({ en: "Administrators", id: "Para Administrator" }),
       },
       { path: "/admin/sessions", label: defineMessages({ en: "Sessions", id: "Sesi" }) },
+      {
+        path: "/admin/invitations",
+        label: defineMessages({ en: "Invitations", id: "Undangan" }),
+      },
     ],
   },
   {

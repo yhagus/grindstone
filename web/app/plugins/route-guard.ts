@@ -22,25 +22,38 @@ export default defineNuxtPlugin({
     function findRedirect({
       meta,
       fullPath,
+      query,
     }: RouteLocationNormalized): RouteLocationRaw | undefined {
       if (!meta.dashboard) return undefined;
-      if (!isSignedIn.value) return signInLocation(fullPath);
+
+      // The page of the choice is never a destination itself. It holds the one to go on to.
+      const isChoice = meta.dashboard === "not-chosen";
+      if (!isSignedIn.value) {
+        return signInLocation(isChoice ? readReturnPath(query.redirect) : fullPath);
+      }
 
       // Unknown while the API cannot be reached. The page then asks it again and shows the problem.
       const identity = activeIdentity.value;
       if (!identity || identity === meta.dashboard) return undefined;
-      return HOME_PATHS[identity];
+      if (identity === "not-chosen") return choiceLocation(fullPath);
+      return isChoice ? readReturnPath(query.redirect) : HOME_PATHS[identity];
     }
 
-    addRouteMiddleware("dashboard", (to) => findRedirect(to), { global: true });
-
-    watch([isSignedIn, activeIdentity], async () => {
+    async function leaveForbiddenPage(): Promise<void> {
       const redirect = findRedirect(router.currentRoute.value);
       if (!redirect) return;
 
       // Someone who signed out has finished here. Anyone else continues where they were.
       const hasFinished = !isSignedIn.value && endedBy.value !== "expired";
       await router.replace(hasFinished ? "/login" : redirect);
+    }
+
+    addRouteMiddleware("dashboard", (to) => findRedirect(to), { global: true });
+
+    watch([isSignedIn, activeIdentity], leaveForbiddenPage);
+    // The session can change while a page that it was allowed to open is still loading.
+    router.afterEach((_to, _from, failure) => {
+      if (!failure) void leaveForbiddenPage();
     });
   },
 });

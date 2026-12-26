@@ -27,7 +27,7 @@ const registration = `{"email":"grace@example.test","password":"correct-horse","
 // completes to the first sign-in, without a mail server.
 func TestInstallation(t *testing.T) {
 	db := support.StartDatabase(t)
-	redis, err := tc.Run(t.Context(), "redis:7-alpine", tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
+	redis, err := tc.Run(t.Context(), support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
 	tc.CleanupContainer(t, redis)
 	if err != nil {
 		t.Fatal(err)

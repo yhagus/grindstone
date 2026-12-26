@@ -208,6 +208,33 @@ test("keeps a new sign-in that finishes after another tab signed out", async ({
   await expectDashboardOf(first, secondUser);
 });
 
+test("opens the dashboard of a new sign-in that it hears of in the middle of a sign-out", async ({
+  context,
+  request,
+}) => {
+  const [firstUser, secondUser] = await Promise.all([
+    createVerifiedAccount(request),
+    createVerifiedAccount(request),
+  ]);
+  const second = await context.newPage();
+  await second.goto("/login");
+  const first = await context.newPage();
+  await signIn(first, firstUser);
+  const login = await holdAnswer(second, LOGIN_URL);
+  await submitSignInForm(second, secondUser);
+  await login.answered;
+  await first.getByRole("button", { name: "Sign out" }).click();
+  await expect(first.getByRole("button", { name: "Signing out" })).toBeVisible();
+  // The browser reports the identity of a new sign-in on its own, before it shows the open session.
+  await first.evaluate(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: "session-identity" }));
+  });
+  login.release();
+
+  await expectDashboardOf(second, secondUser);
+  await expectDashboardOf(first, secondUser);
+});
+
 test("keeps the session when the API cannot be reached", async ({ page, request }) => {
   const account = await createVerifiedAccount(request);
   await signIn(page, account);

@@ -3,6 +3,7 @@ package mail_test
 import (
 	"bytes"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -170,6 +171,32 @@ func testOutbox(t *testing.T, s *suite) {
 		}
 		s.waitMail(t, id, 0)
 		worker.shutdown(t)
+	})
+
+	t.Run("worker reports a Redis that may evict its jobs", func(t *testing.T) {
+		redis, err := tc.Run(ctx, support.Image(t, "redis"), tc.WithCmd("redis-server", "--maxmemory-policy", "allkeys-lru"),
+			tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
+		tc.CleanupContainer(t, redis)
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr, err := redis.Endpoint(ctx, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		const warning = "Redis can evict queued jobs"
+		unsafe := start(t, s.binary, "worker", "REDIS_ADDR="+addr)
+		unsafe.waitLog(t, warning)
+		unsafe.waitLog(t, "allkeys-lru")
+		unsafe.shutdown(t)
+
+		// This worker had the same time to check a Redis that evicts nothing.
+		safe := start(t, s.binary, "worker")
+		s.waitDelivered(t, s.register(t, api, newAddress(), "Ada"))
+		safe.shutdown(t)
+		if strings.Contains(safe.logs(), warning) {
+			t.Errorf("worker warns about a safe Redis:\n%s", safe.logs())
+		}
 	})
 
 	api.shutdown(t)

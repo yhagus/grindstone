@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/hibiken/asynq"
@@ -28,6 +30,8 @@ const (
 	// drainTimeout is how long running deliveries may finish after Shutdown
 	// starts. Then they are interrupted.
 	drainTimeout = 8 * time.Second
+	// evictionCheckInterval is the pause while Redis does not answer.
+	evictionCheckInterval = 10 * time.Second
 	// ShutdownTimeout bounds Shutdown. After drainTimeout it leaves an
 	// interrupted delivery time to record its outcome.
 	ShutdownTimeout = 14 * time.Second
@@ -65,13 +69,17 @@ type QueueServer struct {
 	// draining ends when running deliveries must stop.
 	draining  context.Context
 	interrupt context.CancelFunc
+
+	addr       string
+	logger     *slog.Logger
+	background sync.WaitGroup
 }
 
 // NewQueueServer prepares a server that passes each queued event ID to deliver.
 func NewQueueServer(addr string, concurrency int, logger *slog.Logger, deliver func(context.Context, string) error) *QueueServer {
 	logger = logger.With("component", "queue")
 	draining, interrupt := context.WithCancel(context.Background())
-	return &QueueServer{deliver: deliver, draining: draining, interrupt: interrupt, server: asynq.NewServer(queueRedis(addr), asynq.Config{
+	return &QueueServer{deliver: deliver, draining: draining, interrupt: interrupt, addr: addr, logger: logger, server: asynq.NewServer(queueRedis(addr), asynq.Config{
 		Concurrency:     concurrency,
 		Queues:          map[string]int{"default": 1},
 		ShutdownTimeout: ShutdownTimeout,
@@ -86,6 +94,7 @@ func NewQueueServer(addr string, concurrency int, logger *slog.Logger, deliver f
 // Start begins processing in the background. Redis outages are retried
 // internally, so Start does not wait for Redis.
 func (s *QueueServer) Start() error {
+	s.background.Go(s.checkEviction)
 	return s.server.Start(asynq.HandlerFunc(func(ctx context.Context, t *asynq.Task) error {
 		id := string(t.Payload())
 		ctx, span := telemetry.Tracer().Start(ctx, "outbox.deliver", trace.WithSpanKind(trace.SpanKindConsumer),
@@ -108,9 +117,33 @@ func (s *QueueServer) Start() error {
 // Shutdown stops fetching tasks and waits for running ones. It interrupts those
 // that outlast drainTimeout, so another worker can take them at once.
 func (s *QueueServer) Shutdown() {
-	defer s.interrupt()
 	defer time.AfterFunc(drainTimeout, s.interrupt).Stop()
 	s.server.Shutdown()
+	s.interrupt()
+	s.background.Wait()
+}
+
+// checkEviction warns once when Redis may drop queued tasks to free memory. The
+// dispatcher recovers their events, but only after biz.ClaimLease. It asks until
+// Redis answers.
+func (s *QueueServer) checkEviction() {
+	redis := OpenRedis(s.addr)
+	defer redis.Close()
+	for {
+		policy, err := redis.EvictionPolicy(s.draining)
+		if err == nil {
+			// The other policies spare keys without a lifetime, as tasks are.
+			if strings.HasPrefix(policy, "allkeys-") {
+				s.logger.Warn("Redis can evict queued jobs: set maxmemory-policy to volatile-lru or noeviction", "policy", policy)
+			}
+			return
+		}
+		select {
+		case <-s.draining.Done():
+			return
+		case <-time.After(evictionCheckInterval):
+		}
+	}
 }
 
 type queueLogger struct{ *slog.Logger }

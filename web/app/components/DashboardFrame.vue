@@ -1,0 +1,40 @@
+<script setup lang="ts">
+import { CircleAlert } from "@lucide/vue";
+
+import { dashboardMessages } from "~/messages/dashboards";
+
+/** The page frame of the dashboard of `identity`, with the switch to the other one. */
+const props = defineProps<{ identity: DashboardIdentity }>();
+defineSlots<{ default(): unknown }>();
+
+const { availableIdentities } = useNuxtApp().$session;
+const { isSelecting, problem, selectIdentity } = useIdentitySelection();
+const messages = useMessages(dashboardMessages);
+
+const otherIdentity = computed(() =>
+  availableIdentities.value.find((identity) => identity !== props.identity),
+);
+</script>
+
+<template>
+  <PageFrame :home-path="HOME_PATHS[identity]" :dashboard-name="messages[identity].name">
+    <template #navigation>
+      <Button
+        v-if="otherIdentity"
+        variant="outline"
+        size="sm"
+        class="aria-disabled:opacity-50"
+        :aria-disabled="isSelecting"
+        @click="selectIdentity(otherIdentity)"
+      >
+        {{ messages[otherIdentity].switchTo }}
+      </Button>
+    </template>
+
+    <Alert v-if="problem" variant="destructive" class="mb-8">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription>{{ problem }}</AlertDescription>
+    </Alert>
+    <slot />
+  </PageFrame>
+</template>

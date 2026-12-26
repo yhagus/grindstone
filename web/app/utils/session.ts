@@ -83,6 +83,8 @@ const RENEWAL_PATIENCE_MS = 10_000;
 export function createSession(authApi: ApiClient): SessionParts {
   const state = shallowRef<TabState>({ isSignedIn: false });
   let renewal: Promise<void> | undefined;
+  /** The session that this tab is ending, until it knows how that went. */
+  let endingId: string | undefined;
 
   onSessionRecordChange(followRecord);
 
@@ -93,6 +95,9 @@ export function createSession(authApi: ApiClient): SessionParts {
     const tab = state.value;
 
     if (record.status !== "open") {
+      // The record is this tab's own, and `signOut` follows it once the API has answered. Leaving the
+      // page now would strand the user on the sign-in page when another tab has just signed in.
+      if (tab.isSignedIn && record.id === endingId) return;
       if (tab.isSignedIn || tab.id === record.id) {
         state.value = { isSignedIn: false, id: record.id, endedBy: record.status };
       }
@@ -335,6 +340,7 @@ export function createSession(authApi: ApiClient): SessionParts {
       if (!tab.isSignedIn) return;
       const signal = AbortSignal.timeout(SIGN_OUT_LIMIT_MS);
       let endedBy: SessionEnd = "unconfirmed-sign-out";
+      endingId = tab.id;
 
       // Recorded before the API is asked, so that the session stays closed in this browser even if
       // this tab is closed now or the API never answers. Its cookie may then still be valid.
@@ -350,6 +356,7 @@ export function createSession(authApi: ApiClient): SessionParts {
       } catch {
         // The record already says that the API did not confirm it.
       }
+      endingId = undefined;
       if (isReplaced(tab.id)) return followRecord();
       state.value = { isSignedIn: false, id: tab.id, endedBy };
     },

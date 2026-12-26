@@ -170,6 +170,44 @@ db-backup:
 db-restore:
 	@sh scripts/postgres-upgrade.sh restore "$$BACKUP" "$$TO"
 
+# Shows whether a consumer runs and what the events wait for.
+.PHONY: queue-status
+queue-status:
+	go run ./cmd/queue status
+
+# The deployment of compose.deploy.yaml. No other target touches it, and these
+# touch nothing else: the db-* targets above act on the database that .env names,
+# which is that of development. docs/installation.md explains each step.
+DEPLOY := @sh scripts/deploy.sh
+# A container of its own for one command, removed at its end.
+DEPLOY_RUN := $(DEPLOY) run --rm --no-deps --entrypoint
+
+.PHONY: up down
+# Starts the deployment and waits until it is healthy. Builds an image only when
+# there is none. Never migrates or seeds.
+up:
+	$(DEPLOY) up --detach --wait || { sh scripts/deploy.sh logs --tail 10 web api queue; exit 1; }
+
+# Removes the containers and keeps every volume.
+down:
+	$(DEPLOY) down
+
+.PHONY: deploy-db-migrate deploy-db-status deploy-db-seed deploy-storage-init deploy-queue-status
+deploy-db-migrate:
+	$(DEPLOY_RUN) /app/migrate api up
+
+deploy-db-status:
+	$(DEPLOY_RUN) /app/migrate api status
+
+deploy-db-seed:
+	$(DEPLOY_RUN) /app/seed api
+
+deploy-storage-init:
+	$(DEPLOY_RUN) /app/storage api init
+
+deploy-queue-status:
+	$(DEPLOY_RUN) /app/queue api status
+
 .PHONY: dev
 dev:
 	docker compose up --build

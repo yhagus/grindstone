@@ -1,0 +1,35 @@
+# Stands for the services of an operator: a project of its own that the
+# deployment under test reaches through ports of this machine.
+services:
+    postgres:
+        extends:
+            file: ../../../deploy/compose/dependencies.yaml
+            service: postgres
+        # A deployment refuses to send a password to another host unencrypted.
+        command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/postgresql.crt, -c, ssl_key_file=/etc/postgresql.key]
+        configs:
+            - {source: certificate, target: /etc/postgresql.crt, uid: "70", mode: 0600}
+            - {source: key, target: /etc/postgresql.key, uid: "70", mode: 0600}
+        ports: ["5432"]
+    redis:
+        extends:
+            file: ../../../deploy/compose/dependencies.yaml
+            service: redis
+        ports: ["6379"]
+    rustfs:
+        extends:
+            file: ../../../deploy/compose/dependencies.yaml
+            service: rustfs
+        ports: ["9000"]
+    mailpit:
+        image: ${MAILPIT_IMAGE:?}
+        ports: ["1025", "8025"]
+configs:
+    certificate:
+        environment: DATABASE_CERTIFICATE
+    key:
+        environment: DATABASE_KEY
+volumes:
+    postgres-data:
+    redis-data:
+    storage-data:

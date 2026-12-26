@@ -171,6 +171,11 @@ message UpdateProfileRequest {
 }
 
 service SessionService {
+  // ListSessions lists the live sessions of every user, the newest first.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option (google.api.http) = {get: "/api/v1/sessions"};
+    option (api.policy.v1.access) = {permission: "sessions:read"};
+  }
   rpc ListUserSessions(ListUserSessionsRequest) returns (ListUserSessionsResponse) {
     option (google.api.http) = {get: "/api/v1/users/{id}/sessions"};
     option (api.policy.v1.access) = {permission: "sessions:read"};
@@ -214,6 +219,35 @@ message RevokeMySessionRequest {
 message RevokeMySessionResponse {}
 message RevokeOtherSessionsRequest {}
 message RevokeOtherSessionsResponse {}
+
+message ListSessionsRequest {
+  optional int32 page = 1 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 2 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListSessionsResponse {
+  repeated UserSessionView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+// UserSessionView is a SessionView that also names the user.
+message UserSessionView {
+  message User {
+    string id = 1;
+    string name = 2;
+    string email = 3;
+  }
+  string id = 1;
+  google.protobuf.StringValue user_agent = 2;
+  google.protobuf.StringValue ip = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp last_used_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  bool current = 7;
+  string provider = 8;
+  string active_identity = 9;
+  User user = 10;
+}
 
 message ListUserSessionsRequest { string id = 1; }
 message ListUserSessionsResponse { repeated SessionView items = 1; }

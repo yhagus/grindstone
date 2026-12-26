@@ -183,6 +183,12 @@ func (s *State) ExpireSession(t *testing.T, id string) {
 	s.exec(t, "UPDATE sessions SET expires_at = now() - interval '1 second' WHERE id = $1", id)
 }
 
+// ExpireInvitation ends the lifetime of an invitation.
+func (s *State) ExpireInvitation(t *testing.T, id string) {
+	t.Helper()
+	s.exec(t, "UPDATE invitations SET expires_at = now() - interval '1 minute' WHERE id = $1", id)
+}
+
 // ExpireTokens ends the lifetime of every single-use token with purpose.
 func (s *State) ExpireTokens(t *testing.T, purpose biz.TokenPurpose) {
 	t.Helper()

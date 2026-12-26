@@ -10,12 +10,20 @@ definePageMeta({
 });
 
 const messages = useMessages(signInMessages);
-const { describeApiError, describeEmailRejection } = useApiErrorMessages();
+const { describeApiError, describeEmailRejection, localSignInDisabled } = useApiErrorMessages();
 useHead({ title: () => messages.value.title });
 
 const route = useRoute();
 const { $session } = useNuxtApp();
 const completedStep = useSignInNotice();
+
+// The form does not wait for the policy, because nearly every installation accepts passwords.
+const { data: admission } = useAdmission();
+const isPasswordAccepted = computed(() => admission.value?.localSignInEnabled !== false);
+const canRegister = computed(() => {
+  const mode = admission.value?.registrationMode;
+  return isPasswordAccepted.value && mode !== "closed" && mode !== "invitation_only";
+});
 
 // Confirmed once: a later visit to this page is about something else.
 onBeforeUnmount(() => {
@@ -90,8 +98,9 @@ function describeProblem(failure: unknown): string | undefined {
       <AlertDescription class="text-foreground">{{ notice }}</AlertDescription>
     </Alert>
 
+    <p v-if="!isPasswordAccepted">{{ localSignInDisabled }}</p>
     <!-- The API validates the fields, so the browser's own messages are turned off. -->
-    <form class="space-y-5" novalidate @submit.prevent="submit">
+    <form v-else class="space-y-5" novalidate @submit.prevent="submit">
       <TextField
         v-model="email"
         :label="messages.email"
@@ -118,11 +127,15 @@ function describeProblem(failure: unknown): string | undefined {
       </Button>
     </form>
 
-    <div class="flex flex-wrap justify-between gap-x-6 gap-y-3 text-sm">
+    <div v-if="isPasswordAccepted" class="flex flex-wrap justify-between gap-x-6 gap-y-3 text-sm">
       <NuxtLink to="/forgot-password" class="rounded-sm font-medium underline underline-offset-4">
         {{ messages.forgotPassword }}
       </NuxtLink>
-      <NuxtLink to="/register" class="rounded-sm font-medium underline underline-offset-4">
+      <NuxtLink
+        v-if="canRegister"
+        to="/register"
+        class="rounded-sm font-medium underline underline-offset-4"
+      >
         {{ messages.createAccount }}
       </NuxtLink>
     </div>

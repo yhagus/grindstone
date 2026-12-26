@@ -52,11 +52,12 @@ func NewGuard(cfg *conf.Config, counter Counter) Guard {
 
 // endpointLimits selects the operations whose own limit replaces the global one.
 var endpointLimits = map[string]func(*conf.Throttle) *conf.Limit{
-	"/api.auth.v1.AuthService/Register":           (*conf.Throttle).GetRegister,
-	"/api.auth.v1.AuthService/Login":              (*conf.Throttle).GetLogin,
-	"/api.auth.v1.AuthService/ForgotPassword":     (*conf.Throttle).GetMail,
-	"/api.auth.v1.AuthService/ResendVerification": (*conf.Throttle).GetMail,
-	"/api.auth.v1.AuthService/ResetPassword":      (*conf.Throttle).GetPasswordReset,
+	"/api.auth.v1.AuthService/Register":                     (*conf.Throttle).GetRegister,
+	"/api.invitation.v1.InvitationService/AcceptInvitation": (*conf.Throttle).GetRegister,
+	"/api.auth.v1.AuthService/Login":                        (*conf.Throttle).GetLogin,
+	"/api.auth.v1.AuthService/ForgotPassword":               (*conf.Throttle).GetMail,
+	"/api.auth.v1.AuthService/ResendVerification":           (*conf.Throttle).GetMail,
+	"/api.auth.v1.AuthService/ResetPassword":                (*conf.Throttle).GetPasswordReset,
 }
 
 // Probes stay reachable so orchestrators can observe an overloaded instance.

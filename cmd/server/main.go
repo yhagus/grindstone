@@ -90,7 +90,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	}
 	audit := &biz.Auditor{Repo: store, Logger: logger, Context: service.AuditContext}
 	auth := &service.AuthService{SecureCookies: cfg.AppEnv == "production", Auth: &biz.AuthUsecase{
-		Repo: store, Cache: cache, Audit: audit, Secret: []byte(cfg.JwtSecret), RequireVerified: cfg.EmailVerificationEnabled,
+		Repo: store, Cache: cache, Audit: audit, Secret: []byte(cfg.JwtSecret), RequireVerified: cfg.EmailVerificationEnabled, AdmitInvited: !cfg.SendsMail(),
 		AccessTTL: time.Duration(cfg.AccessTokenSeconds) * time.Second, RefreshTTL: time.Duration(cfg.RefreshTokenSeconds) * time.Second, AbsoluteTTL: time.Duration(cfg.SessionAbsoluteSeconds) * time.Second,
 	}}
 	users, roles := newUserServices(store, auth.Auth, audit)
@@ -107,6 +107,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		VerificationTTL: time.Duration(cfg.EmailVerificationSeconds) * time.Second,
 		ResetTTL:        time.Duration(cfg.PasswordResetSeconds) * time.Second}
 	settings := &service.SettingsService{Settings: biz.SettingsUsecase{Repo: store, Audit: audit, SendsMail: cfg.SendsMail(), RequireVerified: cfg.EmailVerificationEnabled}}
+	invitations := &service.InvitationService{Invitations: biz.InvitationUsecase{Repo: store, Audit: audit, LocalMode: !cfg.SendsMail(),
+		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
 	guard := server.NewGuard(cfg, cache)
 	tel, err := telemetry.New(context.Background(), appName, cfg.OtlpEndpoint)
 	if err != nil {
@@ -120,7 +122,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)

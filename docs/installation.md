@@ -70,7 +70,8 @@ and `STORAGE_PUBLIC_ENDPOINT` to its addresses, then run `make up` and `make dep
 host each for the application and the API, send both to `WEB_PORT` and set `CORS_ORIGINS` and
 `NUXT_PUBLIC_API_BASE_URL` too. Then [name the proxy](#behind-your-own-proxy).
 
-`make setup` starts with `MAIL_MODE=local`, which sends no mail and lets no visitor register. See
+`make setup` starts with `MAIL_MODE=local`, which sends no mail and lets no visitor register. An
+administrator [invites](../README.md#invitations) new users privately instead. To use a mail server, see
 [Send mail](#send-mail).
 
 ## Install with your own dependencies
@@ -157,6 +158,9 @@ SEED_ADMIN_EMAIL=you@example.com
 ```
 
 Check them with `make setup APP_ENV=production`, then run `make up` and `make deploy-storage-init`.
+
+Users who joined by invitation have not verified their address, so their next sign-in needs the link that
+`POST /api/v1/auth/email/resend` mails them. New invitations stop working.
 
 Visitors still cannot register: an administrator [opens registration](../README.md#admission) to everyone or
 to approved email domains.

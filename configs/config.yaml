@@ -5,6 +5,7 @@ EMAIL_VERIFICATION_ENABLED: true
 CSRF_ENABLED: true
 EMAIL_VERIFICATION_TTL: 24h
 PASSWORD_RESET_TTL: 1h
+INVITATION_TTL: 7d
 DB_ADDR: "127.0.0.1:5432"
 DB_USER: starter
 DB_NAME: starter
@@ -17,7 +18,8 @@ SESSION_ABSOLUTE_TTL: 90d
 REQUEST_TIMEOUT: 10s
 WORKER_CONCURRENCY: 10
 OUTBOX_DISPATCH_INTERVAL: 1s
-# local runs without a mail server: no mail is sent and registration is closed.
+# local runs without a mail server: no mail is sent, registration is
+# closed and administrators invite new users.
 MAIL_MODE: smtp
 SMTP_ADDR: "127.0.0.1:1025"
 MAIL_FROM: "Starter <no-reply@example.test>"

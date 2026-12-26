@@ -39,18 +39,20 @@ func oneOf(values ...string) shape          { return shape{kind: "string", enum:
 // The bodies of the HTTP contract, written by hand. Never derive them from the
 // API description or the Protobuf types: the test compares both with these.
 var (
-	text         = shape{kind: "string"}
-	nullableText = shape{kind: "string", nullable: true}
-	email        = shape{kind: "string", format: "email"}
-	id           = shape{kind: "string", format: "uuid"}
-	instant      = shape{kind: "string", format: "date-time"}
-	integer      = shape{kind: "integer"}
-	boolean      = shape{kind: "boolean"}
+	text            = shape{kind: "string"}
+	nullableText    = shape{kind: "string", nullable: true}
+	email           = shape{kind: "string", format: "email"}
+	id              = shape{kind: "string", format: "uuid"}
+	instant         = shape{kind: "string", format: "date-time"}
+	nullableInstant = shape{kind: "string", format: "date-time", nullable: true}
+	integer         = shape{kind: "integer"}
+	boolean         = shape{kind: "boolean"}
 
 	permissions = arrayOf(oneOf(
 		"users:read", "users:create", "users:update", "users:delete",
 		"roles:read", "roles:create", "roles:update", "roles:delete",
 		"sessions:read", "sessions:revoke", "settings:read", "settings:update",
+		"invitations:read", "invitations:create", "invitations:revoke",
 	))
 	identityType   = oneOf("administrator", "staff")
 	activeIdentity = oneOf("", "administrator", "staff") // empty before a choice
@@ -88,6 +90,13 @@ var (
 		"registrationMode": oneOf("invitation_only", "open", "approved_domains"),
 		"approvedDomains":  arrayOf(text), "localSignInEnabled": boolean,
 	})
+	invitationView = object(map[string]shape{
+		"id": id, "email": email, "status": oneOf("open", "expired", "accepted", "revoked"),
+		"createdAt": instant, "expiresAt": instant, "acceptedAt": nullableInstant, "revokedAt": nullableInstant,
+	})
+	invitationPage = object(map[string]shape{
+		"items": arrayOf(*invitationView), "total": integer, "page": integer, "limit": integer,
+	})
 	healthy = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
@@ -98,7 +107,7 @@ var (
 			"AUTH_EMAIL_NOT_VERIFIED", "AUTH_REGISTRATION_CLOSED", "AUTH_FORBIDDEN",
 			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE",
 			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
-			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -178,6 +187,14 @@ var operations = map[string]operation{
 	"SettingsService_GetAdmissionSettings": {method: "GET", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings},
 	"SettingsService_UpdateAdmissionSettings": {method: "PUT", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings,
 		request: admissionSettings},
+
+	"InvitationService_ListInvitations": {method: "GET", path: "/api/v1/invitations", status: 200, reply: invitationPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"InvitationService_IssueInvitation": {method: "POST", path: "/api/v1/invitations", status: 201,
+		reply: object(map[string]shape{"invitation": *invitationView, "token": text}), request: object(map[string]shape{"email": email})},
+	"InvitationService_RevokeInvitation": {method: "DELETE", path: "/api/v1/invitations/{id}", status: 204},
+	"InvitationService_AcceptInvitation": {method: "POST", path: "/api/v1/auth/invitations/accept", public: true, status: 201, reply: userView,
+		request: object(map[string]shape{"token": text, "name": text, "password": text})},
 }
 
 // testContract compares the running API and its published description with
@@ -197,6 +214,7 @@ func testContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("live invitations", testInvitationResponses)
 	addr, _, _ := startServer(t, "SMTP_ADDR="+smtp, "EMAIL_VERIFICATION_ENABLED=true", "THROTTLE_LIMIT=100000",
 		"AUTH_THROTTLE_LOGIN=1000/1m", "AUTH_THROTTLE_REGISTER=1000/1m", "AUTH_THROTTLE_MAIL=1000/1m", "AUTH_THROTTLE_RESET=1000/1m")
 	base := "http://" + addr
@@ -482,8 +500,8 @@ func testResponses(t *testing.T, base, inbox string) {
 
 	// Roles, users and their sessions, as the seeded administrator.
 	granted, _ := c.ok(t, "PermissionService_ListPermissions", request{token: admin})
-	if len(granted.([]any)) != 12 {
-		t.Errorf("permissions = %v, want all 12", granted)
+	if len(granted.([]any)) != 15 {
+		t.Errorf("permissions = %v, want all 15", granted)
 	}
 	role, _ := c.ok(t, "RoleService_CreateRole", request{token: admin, body: `{"name":"contract-reader","permissions":["users:read"]}`})
 	roleID := []string{field(t, role, "id")}
@@ -519,7 +537,42 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "RoleService_DeleteRole", request{token: admin, params: roleID})
 
 	for name := range operations {
-		if !c.called[name] {
+		// testInvitationResponses calls these in local mail mode.
+		if !c.called[name] && !strings.HasPrefix(name, "InvitationService_") {
+			t.Errorf("%s was never called successfully", name)
+		}
+	}
+}
+
+// testInvitationResponses calls every operation on invitations, which need a
+// server without mail. That server stops with t, before its worker could take
+// the mail of the next one.
+func testInvitationResponses(t *testing.T) {
+	addr, _, _ := startServer(t, append([]string{"MAIL_MODE=local", "SMTP_ADDR="}, generousLimits...)...)
+	c := &apiClient{base: "http://" + addr, called: map[string]bool{}}
+	login, _ := c.ok(t, "AuthService_Login", request{body: adminLogin})
+	admin := field(t, login, "accessToken")
+	invite := request{token: admin, body: `{"email":"contract-invited@example.test"}`}
+
+	c.ok(t, "InvitationService_IssueInvitation", invite)
+	reply, _ := c.ok(t, "InvitationService_IssueInvitation", invite)
+	acceptance := request{body: `{"token":"` + field(t, reply, "token") + `","name":"Invited","password":"first-password"}`}
+	c.ok(t, "InvitationService_AcceptInvitation", acceptance)
+	c.fail(t, "InvitationService_AcceptInvitation", acceptance, 400, "AUTH_INVALID_TOKEN")
+	c.fail(t, "InvitationService_AcceptInvitation", request{}, 400, "VALIDATION_FAILED", "name", "password", "token")
+	c.fail(t, "InvitationService_IssueInvitation", invite, 409, "USER_EMAIL_TAKEN")
+	c.fail(t, "InvitationService_IssueInvitation", request{token: admin, body: `{"email":"nobody"}`}, 400, "VALIDATION_FAILED", "email")
+
+	reply, _ = c.ok(t, "InvitationService_IssueInvitation", request{token: admin, body: `{"email":"contract-open@example.test"}`})
+	open := request{token: admin, params: []string{field(t, reply.(map[string]any)["invitation"], "id")}}
+	c.ok(t, "InvitationService_RevokeInvitation", open)
+	c.fail(t, "InvitationService_RevokeInvitation", open, 404, "NOT_FOUND")
+	c.fail(t, "InvitationService_RevokeInvitation", request{token: admin, params: []string{"not-a-uuid"}}, 400, "BAD_REQUEST")
+	// The page holds a replaced, an accepted and a revoked invitation.
+	c.ok(t, "InvitationService_ListInvitations", request{token: admin, query: "?page=1&limit=3"})
+	c.fail(t, "InvitationService_ListInvitations", request{token: admin, query: "?limit=101&page=0"}, 400, "VALIDATION_FAILED", "limit", "page")
+	for name := range operations {
+		if strings.HasPrefix(name, "InvitationService_") && !c.called[name] {
 			t.Errorf("%s was never called successfully", name)
 		}
 	}

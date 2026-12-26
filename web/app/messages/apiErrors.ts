@@ -3,6 +3,9 @@ export const apiErrorMessages = defineMessages({
     unreachable: "The server could not be reached. Check your connection and try again.",
     rateLimited: "Too many attempts. Wait a few minutes and try again.",
     registrationClosed: "Registration is closed. Ask an administrator for an account.",
+    identityUnavailable:
+      "You cannot open that dashboard with this sign-in. Ask an administrator for access.",
+    identityRequired: "Choose a dashboard before you continue.",
     unexpected: "Something went wrong on the server. Try again later.",
     invalidEmail: "Enter a valid email address, such as name@example.com.",
   },
@@ -10,6 +13,9 @@ export const apiErrorMessages = defineMessages({
     unreachable: "Server tidak dapat dihubungi. Periksa koneksi Anda, lalu coba lagi.",
     rateLimited: "Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.",
     registrationClosed: "Pendaftaran ditutup. Minta akun kepada administrator.",
+    identityUnavailable:
+      "Anda tidak dapat membuka dasbor itu dengan sesi masuk ini. Minta akses kepada administrator.",
+    identityRequired: "Pilih dasbor sebelum melanjutkan.",
     unexpected: "Terjadi kesalahan pada server. Coba lagi nanti.",
     invalidEmail: "Masukkan alamat email yang valid, misalnya nama@example.com.",
   },

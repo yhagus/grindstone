@@ -22,8 +22,11 @@ can open the file afterwards. Without Go on the host, setup runs in the Go
 image of the `Dockerfile`.
 
 When a setting is invalid, setup names it and fails. Correct `.env` and run it
-again. `make setup APP_ENV=production` applies the rules of a deployment to a
-`.env` that you pass to production containers.
+again. `make setup APP_ENV=production` applies the rules of a deployment.
+
+To run the application rather than develop it, follow
+[Install, upgrade and recover a deployment](docs/installation.md): `make up`
+starts it, and the sections below are about development.
 
 Keep `OUTBOX_ENCRYPTION_KEY` stable across restarts and the same for the API
 and the worker, so pending messages remain readable. The `api` and `worker`
@@ -59,6 +62,13 @@ dependencies by service name, through the `environment` addresses in
 `compose.yaml`, while `.env` still supplies secrets. Run other
 project commands with `docker compose exec app`, such as
 `docker compose exec app make db-status`.
+
+Mail capture and monitoring are optional. `.env.example` sets `MAIL_MODE=local`,
+which sends no mail and keeps registration closed. To register accounts and read
+their mail at http://localhost:8025, set `MAIL_MODE=smtp` and
+`COMPOSE_PROFILES=mail` in `.env` and run `docker compose up -d --wait` again.
+[Observability](#observability) covers monitoring.
+
 Tests start their own containers, so run `make test` on the host with Go.
 
 `make dev` starts both applications in the foreground, `make dev-api` the
@@ -105,8 +115,11 @@ The browser tests also need the tools that [Browser tests](#browser-tests) lists
 
 ## Production images
 
+[Install, upgrade and recover a deployment](docs/installation.md) runs these
+images with Docker Compose. This section is for another way to run them.
+
 `make image` builds a distroless image (override the tag with `IMAGE=`)
-holding the `server`, `migrate`, `seed` and `storage` binaries and `configs/`. It
+holding every command below `cmd/` and `configs/`. It
 runs as a non-root user with `APP_ENV=production`, so it refuses to start
 with missing secrets, placeholders or development defaults, and ignores
 `.env`. Supply settings through the environment, for example
@@ -122,8 +135,10 @@ docker run -d --env-file prod.env --stop-timeout 25 IMAGE worker
 
 Run migrations before starting a new release. Without an argument the
 server runs the API and workers in one process; `api` and `worker` let you
-scale them separately. Route traffic on `/readyz`, restart on `/livez`,
-and stop containers with SIGTERM (`docker stop`) so requests and jobs drain.
+scale them separately. Route traffic on `/readyz`, restart on `/livez`.
+Inside a container `/app/healthcheck ready`, `live` and `worker` ask the same
+of the API and of a worker, which has no port. Stop
+containers with SIGTERM (`docker stop`) so requests and jobs drain.
 Allow 25 seconds before the kill, as above or with `stop_grace_period` in
 Compose: see [Background processing](#background-processing).
 
@@ -275,6 +290,8 @@ docker compose exec web sh /app/scripts/web-container.sh pnpm generate:api
 | `make test-feature` | Run only the feature tests in `tests/`, which start their own containers |
 | `make cover` | Run every Go test with race detection and write `coverage.out` |
 | `make db-backup`, `make db-restore` | Move a PostgreSQL 16 database to the pinned version; see [the steps](docs/postgresql-upgrade.md) |
+| `make up`, `make down`, `make deploy-…` | Run a [deployment](docs/installation.md) |
+| `make queue-status` | Show whether a worker runs and what waits for it |
 | `make storage-init` | Create the [storage bucket](#object-storage) if needed and make it private |
 | `make build` | Build every command into `bin/` |
 | `make web-check` | Check the format, lint rules and types of the web application |
@@ -394,7 +411,8 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `DB_USER` | `starter` | Database user |
 | `DB_NAME` | `starter` | Database name |
 | `DB_PASSWORD` | required secret | Database password |
-| `DB_SSLMODE` | `disable` | Database TLS; production refuses `disable` except over loopback |
+| `DB_SSLMODE` | `disable` | Database TLS; production refuses `disable` except over loopback and for the bundled database |
+| `DB_BUNDLED` | `false` | Whether the database is the container of `compose.deploy.local.yaml`, which sets it |
 | `REDIS_ADDR` | `127.0.0.1:6379` | Redis host:port for revocation, throttling, cache and jobs |
 | `SEED_ADMIN_EMAIL` | none | Administrator that `make db-seed` creates |
 | `SEED_ADMIN_PASSWORD` | required secret for seeding | Initial administrator password, 8–128 characters |
@@ -438,8 +456,9 @@ The generated `.env` enables metrics for the observability profile and
 widens `METRICS_ALLOWED_NETWORKS` to the Docker network. Under
 `APP_ENV=production` startup also refuses the development defaults that
 cannot work in a deployment: `DB_SSLMODE=disable` unless `DB_ADDR` is a
-loopback address such as a database proxy, a local or example host
-in `WEB_APP_URL` or `CORS_ORIGINS`, Mailpit on a loopback `SMTP_ADDR`, and
+loopback address such as a database proxy, or `postgres:5432` with
+`DB_BUNDLED=true`; a local or example host in `WEB_APP_URL`, or in
+`CORS_ORIGINS` other than the origin of `WEB_APP_URL`; Mailpit on a loopback `SMTP_ADDR`, and
 an example domain (`example.test`, `example.com`, `localhost`) in
 `MAIL_FROM` or `SEED_ADMIN_EMAIL`. With `MAIL_MODE=local` the rules for
 `WEB_APP_URL`, `SMTP_ADDR`, `MAIL_FROM` and `SEED_ADMIN_EMAIL` do not apply,
@@ -494,8 +513,8 @@ implements those ports.
 ## Mail
 
 Workers send verification, password reset and password change mail over
-SMTP. Compose runs Mailpit, which captures every message at
-http://localhost:8025 instead of delivering it. For a real provider set
+SMTP. In development the Compose profile `mail` runs Mailpit, which captures
+every message at http://localhost:8025 instead of delivering it. For a real provider set
 SMTP_ADDR (host:port), SMTP_USERNAME and SMTP_PASSWORD; the connection
 upgrades with STARTTLS when the server offers it, and credentials are
 sent only over TLS or to localhost. MAIL_FROM sets the sender and

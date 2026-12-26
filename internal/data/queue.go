@@ -63,6 +63,25 @@ func (q *Queue) Enqueue(ctx context.Context, id string) error {
 	return nil
 }
 
+// ConsumerHosts returns the host name of every process that takes tasks from the
+// queue at addr. Each reports every five seconds. One that was killed stays
+// listed for up to ten seconds, one that stops leaves at once.
+func ConsumerHosts(addr string) ([]string, error) {
+	inspector := asynq.NewInspector(queueRedis(addr))
+	defer inspector.Close()
+	servers, err := inspector.Servers()
+	if err != nil {
+		return nil, fmt.Errorf("list queue consumers: %w", err)
+	}
+	var hosts []string
+	for _, server := range servers {
+		if server.Status == "active" {
+			hosts = append(hosts, server.Host)
+		}
+	}
+	return hosts, nil
+}
+
 // QueueServer runs queued deliveries with bounded concurrency.
 type QueueServer struct {
 	server  *asynq.Server

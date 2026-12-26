@@ -109,6 +109,8 @@ definePageMeta({ layout: "administrator", dashboard: "administrator" });
 
 The route guard sends every other session to its own start, also when the identity changes while the page is open. Link to `/` for "the dashboard" of whoever is signed in. `/dashboard` is the former address and redirects there.
 
+The navigation of the Administrator dashboard is the list in `app/utils/administrationPages.ts`. Add a page there with one line, in both languages. A section shows once it has a page. On a narrow screen the list is behind a button.
+
 `/choose` and the header of both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The header offers it only while `availableIdentities` holds the other identity. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
 
 ### Several tabs
@@ -130,6 +132,11 @@ Some situations still cost a session or some time:
 ## Registration
 
 `/register` creates an account and continues at `/login`. It starts no session. When another tab signed in meanwhile, that session stays and `/register` confirms the new account itself. The web application does not know whether the API requires a verified email address, so the same build works when `EMAIL_VERIFICATION_ENABLED` changes. The API decides at sign-in: when it answers `AUTH_EMAIL_NOT_VERIFIED`, the sign-in page explains what to do and offers a new link.
+
+Administrators choose [who may register](../README.md#admission) at `/admin/authentication`. `/register` and `/login` ask `GET /api/v1/auth/admission` through `useAdmission()` and explain what is not possible instead of offering it. This only saves the visitor an attempt:
+
+- Without an answer within 3 seconds, `/register` shows its form and the API decides. `/login` shows its form at once and removes it only when passwords are off.
+- The policy can change while a form is open. The page then explains the refusal and keeps what the visitor entered.
 
 ## Emailed links
 
@@ -209,6 +216,8 @@ docker run -d --name web --network web-proxy -e API_UPSTREAM=echo:8000 -p 127.0.
 pnpm test:e2e tests/proxy
 ```
 
+The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. For those in `tests/local-mail`, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
+
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 
 ```sh
@@ -218,9 +227,9 @@ pnpm serve:static 3000 # keeps running; use another terminal for the next comman
 pnpm test:e2e 'tests/[^/]+\.spec\.ts$'
 ```
 
-That runs the tests directly in `tests/`, which need `EMAIL_VERIFICATION_ENABLED=true`. To run those in a directory, restart the API with the settings of its group in `../tests/browser/browser_test.go` and name the directory, such as `pnpm test:e2e verification-off`.
+That runs the tests directly in `tests/`, which need `EMAIL_VERIFICATION_ENABLED=true` and [open registration](../README.md#admission). To run those in a directory, restart the API with the settings of its group in `../tests/browser/browser_test.go` and name the directory, such as `pnpm test:e2e verification-off`.
 
-Tests share the administrator and must not change it. `tests/support/accounts.ts` creates an account for one test, and `tests/support/mail.ts` finds the links it was sent.
+Tests share the administrator and the admission policy and must not change them, except as above. `tests/support/accounts.ts` creates an account for one test, and `tests/support/mail.ts` finds the links it was sent.
 
 `pnpm serve:static` takes the port as its argument or from `PORT`, listens on `HOST` (`localhost` by default) and fails when the port is taken.
 

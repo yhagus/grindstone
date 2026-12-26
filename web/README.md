@@ -111,6 +111,8 @@ The route guard sends every other session to its own start, also when the identi
 
 The navigation of the Administrator dashboard is the list in `app/utils/administrationPages.ts`. Add a page there with one line, in both languages. A section shows once it has a page. On a narrow screen the list is behind a button.
 
+A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both.
+
 `/choose` and the header of both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The header offers it only while `availableIdentities` holds the other identity. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
 
 ### Several tabs
@@ -216,7 +218,7 @@ docker run -d --name web --network web-proxy -e API_UPSTREAM=echo:8000 -p 127.0.
 pnpm test:e2e tests/proxy
 ```
 
-The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. For those in `tests/local-mail`, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
+The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. Run those in `tests/last-administrator` alone too: they disable the Administrator identity of everyone but the seeded administrator. For those in `tests/local-mail`, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
 
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 

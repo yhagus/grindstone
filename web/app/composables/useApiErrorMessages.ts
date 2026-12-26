@@ -30,6 +30,10 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.identityUnavailable;
         case "AUTH_IDENTITY_REQUIRED":
           return messages.value.identityRequired;
+        case "USER_LAST_ADMINISTRATOR":
+          return messages.value.lastAdministrator;
+        case "NOT_FOUND":
+          return messages.value.notFound;
         default:
           return messages.value.unexpected;
       }

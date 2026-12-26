@@ -87,8 +87,8 @@ test.describe("on a narrow screen", () => {
     await signIn(page, administrator);
     const navigation = page.getByRole("navigation", { name: "Administration" });
     const menu = navigation.getByRole("button", { name: "Menu" });
-    const authentication = navigation.getByRole("link", { name: "Authentication" });
-    await expect(authentication).toBeHidden();
+    const users = navigation.getByRole("link", { name: "Users" });
+    await expect(users).toBeHidden();
 
     await menu.focus();
     await page.keyboard.press("Enter");
@@ -96,16 +96,16 @@ test.describe("on a narrow screen", () => {
     await page.keyboard.press("Tab");
     await expect(navigation.getByRole("link", { name: "Overview" })).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(authentication).toBeHidden();
+    await expect(users).toBeHidden();
     await expect(menu).toBeFocused();
 
     await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await expect(authentication).toBeFocused();
+    await expect(users).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "Authentication" })).toBeVisible();
-    await expect(authentication).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
+    await expect(users).toBeHidden();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

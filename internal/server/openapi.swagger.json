@@ -18,6 +18,10 @@
       "name": "UserService"
     },
     {
+      "name": "InvitationService",
+      "description": "InvitationService admits new Staff users to an installation without mail."
+    },
+    {
       "name": "RoleService"
     },
     {
@@ -150,6 +154,40 @@
         "tags": [
           "AuthService"
         ]
+      }
+    },
+    "/api/v1/auth/invitations/accept": {
+      "post": {
+        "description": "Creates the invited account as Staff with an unverified email. An unknown, expired, revoked or used token fails with 400 AUTH_INVALID_TOKEN, and an address that got an account in the meantime with 409 USER_EMAIL_TAKEN. Fails with 409 INVITATION_UNAVAILABLE unless MAIL_MODE is local, and 403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in.",
+        "operationId": "InvitationService_AcceptInvitation",
+        "responses": {
+          "201": {
+            "description": "The account was created.",
+            "schema": {
+              "$ref": "#/definitions/v1UserView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AcceptInvitationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "InvitationService"
+        ],
+        "security": []
       }
     },
     "/api/v1/auth/login": {
@@ -496,6 +534,107 @@
         ],
         "tags": [
           "SessionService"
+        ]
+      }
+    },
+    "/api/v1/invitations": {
+      "get": {
+        "description": "Lists invitations with the newest first.",
+        "operationId": "InvitationService_ListInvitations",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListInvitationsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Invitations per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "InvitationService"
+        ]
+      },
+      "post": {
+        "description": "Invites a new Staff user. The token is shown only here: hand it over privately. Revokes the open invitation for the same address. Fails with 409 INVITATION_UNAVAILABLE unless MAIL_MODE is local, 409 USER_EMAIL_TAKEN when an account uses the address, and 403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in.",
+        "operationId": "InvitationService_IssueInvitation",
+        "responses": {
+          "201": {
+            "description": "The invitation was issued.",
+            "schema": {
+              "$ref": "#/definitions/v1IssueInvitationResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1IssueInvitationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "InvitationService"
+        ]
+      }
+    },
+    "/api/v1/invitations/{id}": {
+      "delete": {
+        "description": "Ends an open invitation. Any other answers 404 NOT_FOUND.",
+        "operationId": "InvitationService_RevokeInvitation",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "InvitationService"
         ]
       }
     },
@@ -1108,6 +1247,27 @@
         "name"
       ]
     },
+    "v1AcceptInvitationRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 8
+        }
+      },
+      "required": [
+        "token",
+        "name",
+        "password"
+      ]
+    },
     "v1AdmissionSettings": {
       "type": "object",
       "properties": {
@@ -1252,6 +1412,113 @@
         "localSignInEnabled"
       ]
     },
+    "v1InvitationView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "expired",
+            "accepted",
+            "revoked"
+          ],
+          "description": "Only an open invitation can be accepted or revoked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "status",
+        "createdAt",
+        "expiresAt",
+        "acceptedAt",
+        "revokedAt"
+      ]
+    },
+    "v1IssueInvitationRequest": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "email"
+      ]
+    },
+    "v1IssueInvitationResponse": {
+      "type": "object",
+      "properties": {
+        "invitation": {
+          "$ref": "#/definitions/v1InvitationView"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "invitation",
+        "token"
+      ]
+    },
+    "v1ListInvitationsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InvitationView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListMySessionsResponse": {
       "type": "array",
       "items": {
@@ -1275,7 +1542,10 @@
           "sessions:read",
           "sessions:revoke",
           "settings:read",
-          "settings:update"
+          "settings:update",
+          "invitations:read",
+          "invitations:create",
+          "invitations:revoke"
         ]
       }
     },
@@ -1401,7 +1671,10 @@
           "sessions:read",
           "sessions:revoke",
           "settings:read",
-          "settings:update"
+          "settings:update",
+          "invitations:read",
+          "invitations:create",
+          "invitations:revoke"
         ]
       }
     },
@@ -1500,7 +1773,10 @@
               "sessions:read",
               "sessions:revoke",
               "settings:read",
-              "settings:update"
+              "settings:update",
+              "invitations:read",
+              "invitations:create",
+              "invitations:revoke"
             ]
           }
         },
@@ -1751,7 +2027,10 @@
               "sessions:read",
               "sessions:revoke",
               "settings:read",
-              "settings:update"
+              "settings:update",
+              "invitations:read",
+              "invitations:create",
+              "invitations:revoke"
             ]
           }
         },
@@ -1843,6 +2122,7 @@
             "AUTH_LOCAL_SIGN_IN_DISABLED",
             "REGISTRATION_MODE_UNAVAILABLE",
             "SIGN_IN_PROVIDER_REQUIRED",
+            "INVITATION_UNAVAILABLE",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

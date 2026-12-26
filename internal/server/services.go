@@ -6,9 +6,10 @@ import "grindstone/internal/service"
 // a service, add its field here, construct it in cmd/server/main.go and
 // register it in NewHTTPServer and, in dual-transport projects, NewGRPCServer.
 type Services struct {
-	Health   *service.HealthService
-	Auth     *service.AuthService
-	Users    *service.UserService
-	Roles    *service.RoleService
-	Settings *service.SettingsService
+	Health      *service.HealthService
+	Auth        *service.AuthService
+	Users       *service.UserService
+	Roles       *service.RoleService
+	Settings    *service.SettingsService
+	Invitations *service.InvitationService
 }

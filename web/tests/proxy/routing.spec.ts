@@ -25,11 +25,11 @@ test("forwards the original path and query", async ({ request }) => {
   expect(await response.json()).toMatchObject({ method: "GET", url: path });
 });
 
-test("replaces the client address and scheme that a client claims", async ({ request }) => {
+test("ignores the client address and scheme that an untrusted peer claims", async ({ request }) => {
   const response = await request.get("/api/v1/auth/me", {
     headers: {
-      "X-Forwarded-For": "203.0.113.9",
-      "X-Forwarded-Proto": "claimed",
+      "X-Forwarded-For": "203.0.113.9, 198.51.100.7",
+      "X-Forwarded-Proto": "https",
       "X-Real-IP": "203.0.113.9",
       Forwarded: "for=203.0.113.9",
     },
@@ -39,7 +39,7 @@ test("replaces the client address and scheme that a client claims", async ({ req
   // One address, because the API takes the first in the list.
   expect(headers["x-forwarded-for"]).toMatch(/^[\d.]+$|^[\da-f:]+$/);
   expect(headers["x-forwarded-proto"]).toBe("http");
-  expect(JSON.stringify(headers)).not.toContain("203.0.113.9");
+  expect(JSON.stringify(headers)).not.toMatch(/203\.0\.113\.9|198\.51\.100\.7/);
 });
 
 test("opens a deep link in the application", async ({ page }) => {

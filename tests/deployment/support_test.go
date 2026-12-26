@@ -337,7 +337,7 @@ func (b browser) waitSession(t *testing.T, email string) {
 	}()
 	support.Poll(t, waitLimit, "dashboard after a reload", func() bool {
 		v = b.do(t, map[string]any{"command": "reload"})
-		return v.Path == "/dashboard" && strings.Contains(v.Text, email)
+		return v.Path == "/admin" && strings.Contains(v.Text, email)
 	})
 }
 

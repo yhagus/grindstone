@@ -16,7 +16,7 @@ const commands = {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL(`${url}/dashboard`);
+    await page.waitForURL(`${url}/admin`);
   },
   reload: () => page.reload(),
 };

@@ -30,6 +30,7 @@ type Session struct {
 }
 
 type AuthRepo interface {
+	AdmissionReader
 	Sessions(context.Context, string) ([]Session, error)
 	// RotateRefresh replaces the refresh token with the given digest by what
 	// rotate stores in the locked session. rotate also receives the available
@@ -84,11 +85,17 @@ func NewOpaqueToken() (string, []byte) {
 
 // Login checks credentials and opens a session, auditing the outcome. The
 // session acts under the user's only available identity, or under none until
-// the user chooses. Login returns NoIdentity when there is none to choose.
+// the user chooses. Login returns NoIdentity when there is none to choose and
+// LocalSignInDisabled while the installation does not allow passwords.
 func (uc *AuthUsecase) Login(ctx context.Context, email, password, agent, ip string) (_ Identity, _ Tokens, err error) {
 	event := AuditEvent{Action: AuditLogin}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if len(uc.Secret) < 32 {
+		return Identity{}, Tokens{}, Unavailable
+	}
+	if err := requireLocalSignIn(ctx, uc.Repo); errors.Is(err, LocalSignInDisabled) {
+		return Identity{}, Tokens{}, err
+	} else if err != nil {
 		return Identity{}, Tokens{}, Unavailable
 	}
 	user, err := uc.Repo.Credentials(ctx, NormalizeEmail(email))

@@ -191,6 +191,7 @@ func save(t *testing.T) records {
 	run(t, true, "make", "db-seed")
 	server := startAPI(t)
 	defer server.stop()
+	support.OpenRegistration(t, "http://"+server.addr, adminEmail, adminPassword)
 	server.post(t, "register", `{"email":"`+memberEmail+`","password":"`+memberPassword+`","name":"Ada"}`, 201)
 	state := openState(t)
 	id := state.LatestOutboxEvent(t)

@@ -63,9 +63,13 @@ func TestSetupFillsMissingSecrets(t *testing.T) {
 	}
 	requirePrivate(t)
 
-	setup(t, true)
-	if readFile(t, ".env") != written {
-		t.Error("a second run changed .env")
+	// The same file starts a local deployment, so the rules of one accept it.
+	for _, mode := range []string{"development", "production"} {
+		t.Setenv("APP_ENV", mode)
+		setup(t, true)
+		if readFile(t, ".env") != written {
+			t.Errorf("a second run for %s changed .env", mode)
+		}
 	}
 }
 
@@ -115,8 +119,14 @@ STORAGE_PUBLIC_ENDPOINT=https://s3.acme.io
 		{"development defaults", "development", validSecrets, ""},
 		{"deployment", "production", deployed, ""},
 		{"local deployment without a mail server", "production", deployed + "MAIL_MODE=local\nSMTP_ADDR=\nMAIL_FROM=Starter <no-reply@example.test>\nSEED_ADMIN_EMAIL=admin@example.test\nWEB_APP_URL=http://localhost:8000\nSTORAGE_PUBLIC_ENDPOINT=http://localhost:9000\n", ""},
+		{"local deployment on its own address", "production", deployed + "MAIL_MODE=local\nWEB_APP_URL=http://localhost:8000\nCORS_ORIGINS=http://localhost:8000\n", ""},
+		{"local deployment that trusts another local page", "production", deployed + "MAIL_MODE=local\nWEB_APP_URL=http://localhost:8000\nCORS_ORIGINS=http://localhost:3000\n", "CORS_ORIGINS must list deployed origins"},
+		{"deployment that kept the local origin", "production", deployed + "MAIL_MODE=local\nCORS_ORIGINS=http://localhost:8000\n", "CORS_ORIGINS must list deployed origins"},
 		{"production with development defaults", "production", validSecrets, "WEB_APP_URL must name the deployed frontend"},
 		{"production without database encryption", "production", deployed + "DB_SSLMODE=disable\n", "DB_SSLMODE must encrypt"},
+		{"production with the bundled database", "production", deployed + "DB_BUNDLED=true\nDB_ADDR=postgres:5432\nDB_SSLMODE=disable\n", ""},
+		{"production with an undeclared database of that name", "production", deployed + "DB_ADDR=postgres:5432\nDB_SSLMODE=disable\n", "DB_SSLMODE must encrypt"},
+		{"production that calls its own database bundled", "production", deployed + "DB_BUNDLED=true\nDB_SSLMODE=disable\n", "DB_SSLMODE must encrypt"},
 		{"production on a local address", "production", deployed + "WEB_APP_URL=http://localhost:8000\n", "WEB_APP_URL must name the deployed frontend"},
 		{"production with local file links", "production", deployed + "STORAGE_PUBLIC_ENDPOINT=http://localhost:9000\n", "STORAGE_PUBLIC_ENDPOINT must be reachable"},
 		{"weak signing key", "development", validSecrets + "JWT_SECRET=short-pw\n", "JWT_SECRET requires at least 32 random bytes"},

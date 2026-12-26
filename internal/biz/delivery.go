@@ -74,6 +74,20 @@ type OutboxRepo interface {
 	PurgeOutboxEvents(ctx context.Context, cutoff time.Time) error
 }
 
+// OutboxBacklog counts the stored events by what they wait for.
+type OutboxBacklog struct {
+	// Due events wait for a dispatcher, the oldest since OldestDue. A running
+	// worker takes them within a dispatch interval.
+	Due       int
+	OldestDue time.Time
+	// Retrying events wait for the time of their next attempt.
+	Retrying   int
+	Queued     int
+	Processing int
+	// Failed events gave up within OutboxRetention.
+	Failed int
+}
+
 // Queue hands an event ID to background workers. Only the ID travels.
 type Queue interface {
 	Enqueue(ctx context.Context, id string) error

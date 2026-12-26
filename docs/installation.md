@@ -1,0 +1,247 @@
+# Install, upgrade and recover a deployment
+
+A deployment runs on one host with Docker. Choose who runs its dependencies:
+
+| `DEPLOY_DEPENDENCIES` | Containers | Files |
+| --- | --- | --- |
+| `local` (default) | six: `web`, `api`, `queue`, `postgres`, `redis`, `rustfs` | `compose.deploy.yaml`, `compose.deploy.local.yaml` |
+| `external` | three: `web`, `api`, `queue` | `compose.deploy.yaml` |
+
+`api` and `queue` run the same image with another argument. Only `web` publishes a port, and `rustfs`
+one for the files that browsers transfer. No other container belongs to a running deployment: the
+commands below remove theirs when they end.
+
+| Command | Does |
+| --- | --- |
+| `make setup` | Creates `.env` or fills its missing secrets, and checks it |
+| `make up` | Starts the deployment and waits until it is healthy. Builds an image only when there is none |
+| `make down` | Removes the containers and keeps the data |
+| `make deploy-db-migrate`, `make deploy-db-status` | Applies the migrations of the image, or lists them |
+| `make deploy-db-seed` | Creates the administrator and opens registration. Keeps passwords when repeated |
+| `make deploy-storage-init` | Creates the private bucket or corrects its settings |
+| `make deploy-queue-status` | Shows whether the queue runs and what waits for it |
+| `sh scripts/deploy.sh …` | Any other Docker Compose command on the deployment, such as `ps` or `logs -f api` |
+
+These commands act on the deployment only. Its Compose project is `grindstone-deploy`, apart from the
+development environment in the same directory. `make db-migrate`, `make db-seed` and
+`docker compose …` belong to development, which is why those of a deployment have the prefix `deploy-`.
+
+A start never migrates or seeds.
+
+## Install with local dependencies
+
+In a clean checkout:
+
+```sh
+make setup
+make up
+make deploy-db-migrate
+make deploy-db-seed
+make deploy-storage-init
+```
+
+Until the migration, the queue logs `outbox dispatch failed`. Registration is refused until the seed.
+
+Open http://localhost:8000 and sign in as `SEED_ADMIN_EMAIL` with `SEED_ADMIN_PASSWORD`, both in `.env`.
+Browsers keep the session over plain HTTP on `localhost` only, and Safari may not even there: see
+[One address or two hosts](../README.md#one-address-or-two-hosts).
+
+`sh scripts/deploy.sh ps --all` lists the six containers, each `healthy`.
+
+The addresses `DB_ADDR`, `REDIS_ADDR` and `STORAGE_ENDPOINT` in `.env` do not matter here, because the
+Compose file sets those of the containers. It also allows the unencrypted connection to its own
+database, which stays inside the network of the project.
+
+These settings in `.env` change what the host publishes. The addresses that browsers use follow the
+ports unless you set them.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `WEB_PORT` | `8000` | Port of the application |
+| `STORAGE_PORT` | `9000` | Port for file transfers |
+| `PUBLISH_ADDRESS` | `127.0.0.1` | Address of the host that both ports listen on |
+| `DEPLOY_PROJECT` | `grindstone-deploy` | Name of the Compose project, for a second deployment on the host |
+| `IMAGE`, `WEB_IMAGE` | `grindstone:latest`, `grindstone-web:latest` | Images to run |
+
+To serve other computers, put a proxy with HTTPS on the host in front of both ports. Set `WEB_APP_URL`
+and `STORAGE_PUBLIC_ENDPOINT` to its addresses, then run `make up` and `make deploy-storage-init`. For a
+host each for the application and the API, send both to `WEB_PORT` and set `CORS_ORIGINS` and
+`NUXT_PUBLIC_API_BASE_URL` too. The API then sees every visitor at the address of that proxy, so all
+share one throttle limit.
+
+`make setup` starts with `MAIL_MODE=local`, which sends no mail and keeps registration closed. To send
+mail, set `MAIL_MODE=smtp`, `SMTP_ADDR`, `MAIL_FROM`, `WEB_APP_URL` and a real `SEED_ADMIN_EMAIL`.
+
+## Install with your own dependencies
+
+1. Run `make setup`, then set these in `.env`:
+
+   ```sh
+   DEPLOY_DEPENDENCIES=external
+   DB_ADDR=db.example.com:5432
+   DB_NAME=grindstone
+   DB_USER=grindstone
+   DB_PASSWORD=...
+   DB_SSLMODE=verify-full
+   REDIS_ADDR=redis.example.com:6379
+   STORAGE_ENDPOINT=https://s3.example.com
+   STORAGE_PUBLIC_ENDPOINT=https://s3.example.com
+   STORAGE_BUCKET=grindstone
+   STORAGE_ACCESS_KEY=...
+   STORAGE_SECRET_KEY=...
+   ```
+
+2. Check them: `make setup APP_ENV=production`.
+3. Continue with `make up` and the three commands after it, as above.
+
+The database must accept encrypted connections: the server refuses `DB_SSLMODE=disable`. `verify-full`
+needs a certificate from a public authority, because the image has no place for your own. `require`
+encrypts without checking the certificate. Redis is reached without encryption or password, so keep it on
+a private network, and see [what it needs](../README.md#redis-and-queued-work). For a service on the
+same host, use the name `host.docker.internal`.
+
+To change the shape later, run `make down` first and move the data yourself.
+
+## Is it healthy?
+
+`sh scripts/deploy.sh ps --all` answers for each container:
+
+| Container | `healthy` means |
+| --- | --- |
+| `web` | It serves the application |
+| `api` | It is ready: the database and Redis answer |
+| `queue` | It takes jobs, and the database and Redis answer |
+
+Readiness and liveness answer different questions. Ask the API for both:
+
+```sh
+sh scripts/deploy.sh exec api /app/healthcheck ready
+sh scripts/deploy.sh exec api /app/healthcheck live
+```
+
+| Ready | Live | Do |
+| --- | --- | --- |
+| ok | ok | Nothing |
+| 503 | ok | Restore the database or Redis. The API recovers by itself, so do not restart it. Signed-in users stay signed in |
+| fails | fails | The process is the problem: read `sh scripts/deploy.sh logs api` |
+
+A lost dependency shows as `unhealthy` after 15 to 30 seconds and as `healthy` a few seconds after it
+returns. Docker restarts a container whose process ended, not one that is unhealthy.
+
+When `make up` fails, it prints the last log lines. `invalid configuration` names the setting to correct.
+
+## The queue
+
+The API stays ready while the queue is down: changes are saved and their background work waits.
+`make deploy-queue-status` tells the cases apart:
+
+| Output | Meaning | Do |
+| --- | --- | --- |
+| `Consumer: running`, `Due now: 0` | Idle, or keeping up | Nothing |
+| `Consumer: stopped` | Nothing takes work. `Due now` grows | `sh scripts/deploy.sh start queue`, or `make up` when the container is gone |
+| `Consumer: running`, and `Oldest due for` grows | It cannot hand work on | Read `sh scripts/deploy.sh logs queue`, then `sh scripts/deploy.sh restart queue` |
+| `Waiting for a retry` above 0 | Attempts failed, usually because of the mail server | Read the log for the cause. Five attempts are made |
+| `Failed in the last 7 days` above 0 | Those were given up | The log names each with `outbox event failed` and a reason |
+
+A killed queue counts as running for up to ten seconds.
+
+`sh scripts/deploy.sh stop queue` lets running work finish for eight seconds and returns the rest, which
+the next start takes at once. After a crash or `kill`, work that was running waits up to five minutes and
+is then tried again. Nothing needs to be repeated by hand. A mail can arrive twice after a crash.
+
+## Data and secrets
+
+| Data | Default volume | Setting for a host path | Back it up |
+| --- | --- | --- | --- |
+| Accounts, content and pending work | `grindstone-deploy_postgres-data` | `POSTGRES_DATA` | Yes |
+| Files | `grindstone-deploy_storage-data` | `STORAGE_DATA` | Yes, at the same time |
+| Queue, throttles, ended sessions | `grindstone-deploy_redis-data` | `REDIS_DATA` | No. Pending work comes back from the database |
+
+A host path must be absolute. The volumes survive `make down` and new containers.
+`sh scripts/deploy.sh down --volumes` deletes them.
+
+Keep a copy of `.env` too, apart from the backup, because together they open everything. Without it:
+
+| Lost secret | Consequence |
+| --- | --- |
+| `OUTBOX_ENCRYPTION_KEY` | Pending work, such as unsent mail, is unreadable for good |
+| `DB_PASSWORD` | The database stays closed until you set a new password in it |
+| `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | Choose new ones. Local storage takes them at its next start |
+| `JWT_SECRET` | Choose a new one. Users renew their session once |
+| `SEED_ADMIN_PASSWORD` | None after the first seed, which is the only one that uses it |
+
+### Back up
+
+With local dependencies, stop what writes, so that database and files match:
+
+```sh
+umask 077
+mkdir backup
+sh scripts/deploy.sh stop web api queue
+sh scripts/deploy.sh exec -T postgres sh -c 'pg_dump --format custom -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > backup/database.dump
+sh scripts/deploy.sh stop rustfs
+sh scripts/deploy.sh run --rm --no-deps -T --user root --entrypoint tar rustfs -C /data -cf - . > backup/files.tar
+make up
+```
+
+Copy `backup` to another machine. With your own dependencies, use their tools.
+
+### Restore
+
+Into empty volumes, with the `.env` of the backup and the images that made it:
+
+```sh
+sh scripts/deploy.sh up --detach --wait postgres
+sh scripts/deploy.sh exec -T postgres sh -c 'pg_restore --exit-on-error --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backup/database.dump
+sh scripts/deploy.sh run --rm --no-deps -T --user root --entrypoint tar rustfs -C /data -xpf - < backup/files.tar
+make up
+```
+
+Then sign in and run `make deploy-queue-status`. Try a restore before you depend on the backup.
+
+## Upgrade
+
+1. Back up, as above, and keep the previous images:
+   `docker tag grindstone:latest grindstone:previous`, and the same for `grindstone-web`.
+2. Get the new release and build it: `make image web-image`. The deployment still runs the old one.
+3. Run `make setup`. It fills secrets that the release added.
+4. Stop the applications: `sh scripts/deploy.sh stop web api queue`.
+5. Migrate with the new image: `make deploy-db-migrate`.
+6. Run `make up`, which replaces the applications and keeps the dependencies.
+7. Verify: `sh scripts/deploy.sh ps --all`, `make deploy-db-status`, sign in,
+   `make deploy-queue-status` and open a file.
+
+To go back, tag the previous images as `latest` again and run `make up`. That works only while they
+understand the new schema. If the release changed it in another way than adding to it, restore the backup.
+Do not count on `down` migrations: they can delete data.
+
+A new major version of PostgreSQL needs more: see [Upgrade PostgreSQL 16](postgresql-upgrade.md). Its
+examples name development. Here the default volume is `grindstone-deploy_postgres-data`.
+
+## Rehearsal of 27 December 2026
+
+On Docker 29.9 for macOS (arm64), with generated secrets, project names of their own and free host ports
+instead of 8000 and 9000. `go test -count=1 -v ./tests/deployment` repeats the first table in about four
+minutes. It needs the tools of the [browser tests](../README.md#browser-tests).
+
+| Step | Local dependencies | External dependencies |
+| --- | --- | --- |
+| `make setup`, `make up` | Six healthy containers. Ports of `web` and `rustfs` on 127.0.0.1 only | Three healthy containers. Port of `web` only. Without database encryption `make up` failed and named `DB_SSLMODE` |
+| Schema after the start | Every migration pending | Registration refused |
+| Migrated | Every migration applied, administrator unknown | Registration still closed, with mail enabled |
+| Seeded, storage prepared | Signed in through `web` in Chromium. No container left behind | The same |
+| Setup and seed again, applications replaced | `.env` and schema unchanged, session went on, original password valid | Not repeated |
+| Queue stopped | Exit code 0, `Consumer: stopped`, `Due now: 1`, API ready. After the start nothing waited | During a delivery: exit code 0 and the event due again. After the start one mail arrived |
+| Queue frozen with `SIGSTOP` | `unhealthy`, API healthy. Healthy after `SIGCONT` | Not repeated |
+| PostgreSQL, then Redis lost | Stopped: ready 503, live ok, same API process, session went on after the return | Paused, so that connections hang: the same |
+| `make down`, `make up` | Session and account kept | Not repeated |
+
+These steps were done by hand:
+
+| Step | Outcome |
+| --- | --- |
+| Backup, then restore into empty volumes | Administrator signed in with the original password, a stored file was identical |
+| Upgrade to an image with one more migration | Pending until `make deploy-db-migrate`. `make up` replaced the applications and kept PostgreSQL |
+| Development without optional tools | Five containers. A change of the API was served after 4 seconds. A change of a page appeared in the open browser without a reload |
+| Development with mail capture | Registration sent its verification mail to Mailpit |
+| Development with the observability profile | Prometheus scraped the API, Jaeger listed its traces, Grafana had its dashboard |

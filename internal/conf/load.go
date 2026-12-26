@@ -122,6 +122,10 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 			return nil, fmt.Errorf("%s must be a positive whole-second duration", key)
 		}
 	}
+	cfg.DbBundled, err = strconv.ParseBool(lookup("DB_BUNDLED"))
+	if err != nil {
+		return nil, errors.New("DB_BUNDLED must be true or false")
+	}
 	if err := loadWorker(cfg, lookup); err != nil {
 		return nil, err
 	}

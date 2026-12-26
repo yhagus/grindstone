@@ -73,6 +73,7 @@ func TestDatabase(t *testing.T) {
 	t.Setenv("SEED_ADMIN_PASSWORD", adminPassword)
 	testSeed(t, run)
 	checkServer(t, db.Container, redis, true)
+	t.Run("identity administration", testIdentityAdministration)
 	t.Run("invitations", testInvitations)
 	t.Run("browser and abuse controls", func(t *testing.T) { testSecurity(t, redis) })
 	t.Run("HTTP contract", testContract)

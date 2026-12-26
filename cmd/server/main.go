@@ -33,6 +33,11 @@ const (
 	roleWorker = "worker"
 )
 
+// stopTimeout bounds the drain after SIGTERM. The queue may use all but the
+// last second of it. With the final telemetry flush the process ends within 20
+// seconds, so give its container a longer stop grace period than that.
+const stopTimeout = data.ShutdownTimeout + time.Second
+
 func main() {
 	role, err := parseRole(os.Args[1:])
 	if err != nil {
@@ -128,7 +133,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		kratos.Name(appName),
 		kratos.Logger(logger),
 		kratos.Server(servers...),
-		kratos.StopTimeout(15*time.Second),
+		kratos.StopTimeout(stopTimeout),
 	)
 	return app.Run()
 }
@@ -157,12 +162,17 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox,
 func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, jobs biz.JobRecorder) (*server.Worker, func()) {
 	logger = logger.With("component", "worker")
 	queue := data.NewQueue(cfg.RedisAddr)
-	var sender biz.Sender = mail.LocalSender{}
+	send := mail.LocalSender{}.Send
 	if cfg.MailMode == conf.MailModeSMTP {
-		sender = &mail.SMTPSender{Addr: cfg.SmtpAddr, Username: cfg.SmtpUsername, Password: cfg.SmtpPassword,
+		smtp := &mail.SMTPSender{Addr: cfg.SmtpAddr, Username: cfg.SmtpUsername, Password: cfg.SmtpPassword,
 			From: cfg.MailFrom, WebAppURL: cfg.WebAppUrl, Links: biz.TokenLinks{Store: store}}
+		send = smtp.Send
 	}
-	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Sender: sender, Logger: logger, Jobs: jobs}
+	handlers := map[string]biz.OutboxHandler{}
+	for _, kind := range mail.Kinds() {
+		handlers[kind] = send
+	}
+	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Handlers: handlers, Logger: logger, Jobs: jobs}
 	dispatcher := &biz.OutboxDispatcher{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.OutboxDispatchIntervalSeconds) * time.Second}
 	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger, deliveries.Deliver)

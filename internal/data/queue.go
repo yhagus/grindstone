@@ -24,6 +24,13 @@ const (
 	queueRetries = 3
 	// queueTaskTimeout outlasts biz.DeliveryTimeout and stays below biz.ClaimLease.
 	queueTaskTimeout = 2 * time.Minute
+
+	// drainTimeout is how long running deliveries may finish after Shutdown
+	// starts. Then they are interrupted.
+	drainTimeout = 8 * time.Second
+	// ShutdownTimeout bounds Shutdown. After drainTimeout it leaves an
+	// interrupted delivery time to record its outcome.
+	ShutdownTimeout = 14 * time.Second
 )
 
 func queueRedis(addr string) asynq.RedisClientOpt {
@@ -55,15 +62,19 @@ func (q *Queue) Enqueue(ctx context.Context, id string) error {
 type QueueServer struct {
 	server  *asynq.Server
 	deliver func(context.Context, string) error
+	// draining ends when running deliveries must stop.
+	draining  context.Context
+	interrupt context.CancelFunc
 }
 
 // NewQueueServer prepares a server that passes each queued event ID to deliver.
 func NewQueueServer(addr string, concurrency int, logger *slog.Logger, deliver func(context.Context, string) error) *QueueServer {
 	logger = logger.With("component", "queue")
-	return &QueueServer{deliver: deliver, server: asynq.NewServer(queueRedis(addr), asynq.Config{
+	draining, interrupt := context.WithCancel(context.Background())
+	return &QueueServer{deliver: deliver, draining: draining, interrupt: interrupt, server: asynq.NewServer(queueRedis(addr), asynq.Config{
 		Concurrency:     concurrency,
 		Queues:          map[string]int{"default": 1},
-		ShutdownTimeout: 10 * time.Second,
+		ShutdownTimeout: ShutdownTimeout,
 		Logger:          queueLogger{logger},
 		LogLevel:        asynq.WarnLevel,
 		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, _ *asynq.Task, err error) {
@@ -80,6 +91,11 @@ func (s *QueueServer) Start() error {
 		ctx, span := telemetry.Tracer().Start(ctx, "outbox.deliver", trace.WithSpanKind(trace.SpanKindConsumer),
 			trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String("outbox.event_id", id)))
 		defer span.End()
+		// asynq drops a task whose own context ends without waiting for it, so
+		// interrupt only the delivery.
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		defer context.AfterFunc(s.draining, cancel)()
 		err := s.deliver(ctx, id)
 		if err != nil {
 			span.RecordError(err)
@@ -89,8 +105,13 @@ func (s *QueueServer) Start() error {
 	}))
 }
 
-// Shutdown stops fetching tasks and waits for running ones up to its timeout.
-func (s *QueueServer) Shutdown() { s.server.Shutdown() }
+// Shutdown stops fetching tasks and waits for running ones. It interrupts those
+// that outlast drainTimeout, so another worker can take them at once.
+func (s *QueueServer) Shutdown() {
+	defer s.interrupt()
+	defer time.AfterFunc(drainTimeout, s.interrupt).Stop()
+	s.server.Shutdown()
+}
 
 type queueLogger struct{ *slog.Logger }
 

@@ -26,6 +26,8 @@ export const signInMessages = defineMessages({
         "Your account is created. Sign in to continue. If your email address has to be verified first, we have sent you a link.",
       "email-verified": "Your email address is verified. Sign in to continue.",
       "password-reset": "Your password is changed. Sign in with the new one.",
+      "invitation-accepted":
+        "Your account is ready. Sign in with the email address that was invited and the password you just chose.",
     },
   },
   id: {
@@ -54,6 +56,8 @@ export const signInMessages = defineMessages({
         "Akun Anda sudah dibuat. Masuk untuk melanjutkan. Jika alamat email Anda harus diverifikasi dahulu, kami sudah mengirimkan tautan kepada Anda.",
       "email-verified": "Alamat email Anda sudah diverifikasi. Masuk untuk melanjutkan.",
       "password-reset": "Kata sandi Anda sudah diganti. Masuk dengan kata sandi yang baru.",
+      "invitation-accepted":
+        "Akun Anda sudah siap. Masuk dengan alamat email yang diundang dan kata sandi yang baru saja Anda pilih.",
     },
   },
 });

@@ -7,9 +7,23 @@ import (
 	"strings"
 )
 
-// loadMail reads the SMTP transport and the settings mail content depends on.
-// SMTP_ADDR is checked with the other addresses.
+// The values of MAIL_MODE.
+const (
+	// MailModeSMTP delivers mail through SMTP_ADDR.
+	MailModeSMTP = "smtp"
+	// MailModeLocal runs without a mail server: no mail leaves the
+	// installation and nobody can register an account. Only the setting
+	// itself selects it, never a missing SMTP_ADDR.
+	MailModeLocal = "local"
+)
+
+// loadMail reads the mail mode, the SMTP transport and the settings mail
+// content depends on. SMTP_ADDR is checked with the other addresses.
 func loadMail(cfg *Config, lookup func(string) string) error {
+	cfg.MailMode = lookup("MAIL_MODE")
+	if cfg.MailMode != MailModeSMTP && cfg.MailMode != MailModeLocal {
+		return errors.New("MAIL_MODE must be smtp or local")
+	}
 	cfg.SmtpAddr = lookup("SMTP_ADDR")
 	cfg.SmtpUsername = lookup("SMTP_USERNAME")
 	cfg.SmtpPassword = lookup("SMTP_PASSWORD")

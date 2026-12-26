@@ -45,6 +45,9 @@ message Config {
   // Deadline of each HTTP and gRPC request.
   int32 request_timeout_seconds = 30;
 
+  // How mail leaves the installation: smtp, or local without a mail server.
+  string mail_mode = 31;
+
   // Browser and abuse controls. Numbered from 40 to leave room for other settings.
   repeated string cors_origins = 40;
   bool trust_proxy = 41;

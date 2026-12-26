@@ -45,6 +45,9 @@ const (
 	// SignInProviderRequired stops disabling local sign-in while no active
 	// Administrator could sign in through another provider.
 	SignInProviderRequired Failure = "SIGN_IN_PROVIDER_REQUIRED"
+	// InvitationUnavailable rejects issuing and accepting invitations outside
+	// local mail mode.
+	InvitationUnavailable Failure = "INVITATION_UNAVAILABLE"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.

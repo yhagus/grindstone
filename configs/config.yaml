@@ -20,8 +20,8 @@ OUTBOX_DISPATCH_INTERVAL: 1s
 MAIL_MODE: smtp
 SMTP_ADDR: "127.0.0.1:1025"
 MAIL_FROM: "Starter <no-reply@example.test>"
-WEB_APP_URL: "http://localhost:3000"
-CORS_ORIGINS: "http://localhost:3000"
+WEB_APP_URL: "http://localhost:8000"
+CORS_ORIGINS: "http://localhost:8000"
 TRUST_PROXY: false
 THROTTLE_LIMIT: 100
 THROTTLE_TTL: 1m

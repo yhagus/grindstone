@@ -69,16 +69,16 @@ func (s *AuthService) ChangePassword(ctx context.Context, in *v1.ChangePasswordR
 
 func (s *AuthService) Login(ctx context.Context, in *v1.LoginRequest) (*v1.LoginResponse, error) {
 	tr, _ := transport.FromServerContext(ctx)
-	profile, tokens, err := s.Auth.Login(ctx, in.Email, in.Password, tr.RequestHeader().Get("user-agent"), ClientIP(ctx))
+	id, tokens, err := s.Auth.Login(ctx, in.Email, in.Password, tr.RequestHeader().Get("user-agent"), ClientIP(ctx))
 	if err != nil {
 		return nil, err
 	}
 	s.refreshCookie(ctx, tokens.Refresh, tokens.RefreshSeconds)
-	return &v1.LoginResponse{User: UserView(profile), AccessToken: tokens.Access, RefreshToken: tokens.Refresh, ExpiresIn: int32(tokens.AccessSeconds), TokenType: "Bearer"}, nil
+	return &v1.LoginResponse{User: callerView(id), AccessToken: tokens.Access, RefreshToken: tokens.Refresh, ExpiresIn: int32(tokens.AccessSeconds), TokenType: "Bearer"}, nil
 }
 
 func (s *AuthService) GetProfile(ctx context.Context, _ *v1.GetProfileRequest) (*v1.UserView, error) {
-	return UserView(Current(ctx).Profile), nil
+	return callerView(Current(ctx)), nil
 }
 
 func (s *AuthService) Logout(ctx context.Context, _ *v1.LogoutRequest) (*v1.LogoutResponse, error) {
@@ -102,5 +102,6 @@ func (s *AuthService) Refresh(ctx context.Context, in *v1.RefreshRequest) (*v1.T
 		return nil, err
 	}
 	s.refreshCookie(ctx, tokens.Refresh, tokens.RefreshSeconds)
-	return &v1.TokenPair{AccessToken: tokens.Access, RefreshToken: tokens.Refresh, ExpiresIn: int32(tokens.AccessSeconds), TokenType: "Bearer"}, nil
+	return &v1.TokenPair{AccessToken: tokens.Access, RefreshToken: tokens.Refresh, ExpiresIn: int32(tokens.AccessSeconds), TokenType: "Bearer",
+		ActiveIdentity: string(tokens.Active), AvailableIdentities: identityNames(tokens.Available)}, nil
 }

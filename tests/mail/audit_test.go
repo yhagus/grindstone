@@ -75,7 +75,7 @@ func testAudit(t *testing.T, s *suite) {
 			do(t, "PATCH", base+"/roles/"+role.ID, `{"permissions":["users:read","roles:read"]}`, admin.AccessToken, 200, "", nil)
 			managedAddr := mode + "-managed@example.test"
 			var managed struct{ ID string }
-			do(t, "POST", base+"/users", `{"email":"`+managedAddr+`","name":"Managed","password":"`+first+`","emailVerified":true}`, admin.AccessToken, 201, "", &managed)
+			do(t, "POST", base+"/users", `{"email":"`+managedAddr+`","name":"Managed","password":"`+first+`","emailVerified":true,"roleIds":["`+role.ID+`"]}`, admin.AccessToken, 201, "", &managed)
 			do(t, "PATCH", base+"/users/"+managed.ID, `{"roleIds":["`+role.ID+`"],"password":"`+second+`"}`, admin.AccessToken, 200, "", nil)
 			var member login
 			call(t, "POST", auth+"/login", `{"email":"`+managedAddr+`","password":"`+second+`"}`, 200, "", &member)

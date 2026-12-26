@@ -1,0 +1,211 @@
+package migration_test
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/alexedwards/argon2id"
+	tc "github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/wait"
+
+	"grindstone/internal/conf"
+	"grindstone/tests/support"
+)
+
+const (
+	legacyPassword = "legacy-secret"
+
+	legacyAdminRole   = "01930000-0000-7000-8000-0000000000a1"
+	legacyUserRole    = "01930000-0000-7000-8000-0000000000a2"
+	legacyAuditorRole = "01930000-0000-7000-8000-0000000000a3" // users:read
+	legacyLabelRole   = "01930000-0000-7000-8000-0000000000a4" // no grants
+)
+
+// legacyAccount is an account stored before identities existed and what the
+// upgrade makes of it.
+type legacyAccount struct {
+	name  string
+	id    string
+	roles []string
+
+	identities  []string
+	active      string // of its session and of a new sign-in
+	permissions []string
+}
+
+var allPermissions = []string{
+	"roles:create", "roles:delete", "roles:read", "roles:update", "sessions:read",
+	"sessions:revoke", "users:create", "users:delete", "users:read", "users:update",
+}
+
+var legacyAccounts = []legacyAccount{
+	{name: "admin", id: "01930000-0000-7000-8000-0000000000b1", roles: []string{legacyAdminRole},
+		identities: []string{"administrator"}, active: "administrator", permissions: allPermissions},
+	{name: "member", id: "01930000-0000-7000-8000-0000000000b2", roles: []string{legacyUserRole},
+		identities: []string{"staff"}, active: "staff", permissions: []string{}},
+	{name: "both", id: "01930000-0000-7000-8000-0000000000b3", roles: []string{legacyAdminRole, legacyUserRole},
+		identities: []string{"administrator", "staff"}, active: "", permissions: []string{}},
+	{name: "none", id: "01930000-0000-7000-8000-0000000000b4",
+		identities: []string{"staff"}, active: "staff", permissions: []string{}},
+	{name: "auditor", id: "01930000-0000-7000-8000-0000000000b5", roles: []string{legacyAuditorRole},
+		identities: []string{"administrator"}, active: "administrator", permissions: []string{"users:read"}},
+	{name: "label", id: "01930000-0000-7000-8000-0000000000b6", roles: []string{legacyLabelRole},
+		identities: []string{"staff"}, active: "staff", permissions: []string{}},
+}
+
+// TestIdentityUpgrade takes accounts stored before user identities through the
+// migration, its rollback and the migration again, then signs them in.
+func TestIdentityUpgrade(t *testing.T) {
+	db := support.StartDatabase(t)
+	for key, value := range db.Env {
+		t.Setenv(key, value)
+	}
+	redis, err := tc.Run(t.Context(), support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
+	tc.CleanupContainer(t, redis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	redisAddr, err := redis.Endpoint(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, value := range map[string]string{
+		"APP_ENV": "test", "REDIS_ADDR": redisAddr,
+		"JWT_SECRET":            "test-only-generated-project-migration-suite",
+		"OUTBOX_ENCRYPTION_KEY": "fff80767a763047985c08028be3f4c7a488a049aee555e67d098934c15933163",
+		"SEED_ADMIN_EMAIL":      "admin@legacy.test", "SEED_ADMIN_PASSWORD": "another-secret",
+	} {
+		t.Setenv(key, value)
+	}
+	t.Chdir("../..")
+	migrate := olderMigrations(t, "00007_audit_events.sql")
+	migrate("up")
+
+	cfg, err := conf.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := support.OpenState(t, cfg)
+	state.InsertSystemRole(t, legacyAdminRole, "admin")
+	state.InsertSystemRole(t, legacyUserRole, "user")
+	state.InsertRole(t, legacyAuditorRole, "auditor")
+	state.InsertRole(t, legacyLabelRole, "label")
+	state.ReplaceGrants(t, "admin", allPermissions...)
+	state.ReplaceGrants(t, "auditor", "users:read")
+	digest, err := argon2id.CreateHash(legacyPassword, argon2id.DefaultParams)
+	if err != nil {
+		t.Fatal(err)
+	}
+	users := map[string]support.User{}
+	for _, account := range legacyAccounts {
+		u := support.User{ID: account.id, Email: account.name + "@legacy.test", Name: account.name,
+			PasswordDigest: digest, EmailVerified: true, RoleIDs: account.roles}
+		state.InsertAccountBeforeIdentities(t, u, "legacy-session-"+account.name)
+		users[account.name] = u
+	}
+	unchanged := func(when string) {
+		t.Helper()
+		for name, want := range users {
+			if got, ok := state.User(t, want.Email); !ok || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s %s: stored %+v, want %+v", name, when, got, want)
+			}
+		}
+	}
+
+	migrate = olderMigrations(t, "00008_user_identities.sql")
+	migrate("up")
+	unchanged("after the upgrade")
+	for _, account := range legacyAccounts {
+		if got := state.Identities(t, account.id); !slices.Equal(got, account.identities) {
+			t.Errorf("%s has identities %v, want %v", account.name, got, account.identities)
+		}
+	}
+
+	migrate("down")
+	unchanged("after the rollback")
+
+	// An installation that extended the user role keeps those permissions too.
+	state.ReplaceGrants(t, "user", "users:read")
+	migrate("up")
+	if got := state.Identities(t, users["member"].ID); !slices.Equal(got, []string{"administrator", "staff"}) {
+		t.Errorf("holder of a user role with grants has identities %v, want both", got)
+	}
+	migrate("down")
+	unchanged("after the second rollback")
+	state.ReplaceGrants(t, "user")
+
+	for _, target := range []string{"db-migrate", "db-seed", "db-seed"} {
+		if out, err := exec.CommandContext(t.Context(), "make", target).CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v\n%s", target, err, out)
+		}
+	}
+	unchanged("after migrating and seeding twice")
+
+	addr, _, _ := startServer(t, "AUTH_THROTTLE_LOGIN=1000/1m")
+	base := "http://" + addr
+	for _, account := range legacyAccounts {
+		t.Run(account.name, func(t *testing.T) {
+			b, _ := authHTTP(t, base, "POST", "refresh", `{"refreshToken":"legacy-session-`+account.name+`"}`, "", 200, "")
+			var pair struct {
+				ActiveIdentity      string
+				AvailableIdentities []string
+			}
+			if err := json.Unmarshal(b, &pair); err != nil {
+				t.Fatal(err)
+			}
+			if pair.ActiveIdentity != account.active || !slices.Equal(pair.AvailableIdentities, account.identities) {
+				t.Errorf("session continued as %+v, want active %q of %v", pair, account.active, account.identities)
+			}
+			got := signInAs(t, base, account.name+"@legacy.test", legacyPassword).User
+			if got.ID != account.id || got.ActiveIdentity != account.active || !slices.Equal(got.AvailableIdentities, account.identities) || !slices.Equal(got.Permissions, account.permissions) {
+				t.Errorf("signed in as %+v, want %+v", got, account)
+			}
+		})
+	}
+}
+
+// olderMigrations returns the migrate command for the migrations up to last,
+// so that later ones do not take part.
+func olderMigrations(t *testing.T, last string) func(command string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.CopyFS(filepath.Join(dir, "configs"), os.DirFS("configs")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "migrations"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob("migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if filepath.Base(file) > last {
+			continue
+		}
+		body, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, file), body, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	binary := filepath.Join(dir, "migrate.exe")
+	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./cmd/migrate").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	return func(command string) {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), binary, command)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("migrate %s to %s: %v\n%s", command, last, err, out)
+		}
+	}
+}

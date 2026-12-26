@@ -67,11 +67,13 @@ type User struct {
 	RoleIDs []string
 }
 
-// InsertUser stores u without roles.
+// InsertUser stores u without roles, as a Staff user who signs in locally.
 func (s *State) InsertUser(t *testing.T, u User) {
 	t.Helper()
 	s.exec(t, "INSERT INTO users(id, email, name, password_digest, email_verified) VALUES ($1, $2, $3, $4, $5)",
 		u.ID, u.Email, u.Name, u.PasswordDigest, u.EmailVerified)
+	s.exec(t, "INSERT INTO user_identities(user_id, identity_type) VALUES ($1, 'staff')", u.ID)
+	s.LinkProvider(t, "local", u.ID, u.ID)
 }
 
 // User returns the account stored under email.
@@ -80,7 +82,7 @@ func (s *State) User(t *testing.T, email string) (User, bool) {
 	var u User
 	var roles sql.NullString
 	err := s.db.QueryRowContext(t.Context(), `SELECT id, email, name, password_digest, email_verified,
-		(SELECT string_agg(role_id::text, ',' ORDER BY role_id) FROM user_roles WHERE user_id = users.id)
+		(SELECT string_agg(DISTINCT role_id::text, ',' ORDER BY role_id::text) FROM user_roles WHERE user_id = users.id)
 		FROM users WHERE email = $1`, email).Scan(&u.ID, &u.Email, &u.Name, &u.PasswordDigest, &u.EmailVerified, &roles)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, false

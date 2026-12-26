@@ -36,11 +36,13 @@ type accountWriter struct {
 
 func (w accountWriter) InsertUser(ctx context.Context, u biz.User, role string) error {
 	tx := w.tx.WithContext(ctx)
-	row := user{ID: u.ID, Name: u.Name, Email: u.Email, PasswordDigest: u.PasswordDigest, EmailVerified: u.EmailVerified}
-	if err := tx.Create(&row).Error; err != nil {
-		return userError(err)
+	if err := insertUser(tx, u); err != nil {
+		return err
 	}
-	result := tx.Exec("INSERT INTO user_roles(user_id,role_id) SELECT ?,id FROM roles WHERE name = ? FOR SHARE", u.ID, role)
+	if err := ensureIdentity(tx, u.ID, biz.StaffIdentity); err != nil {
+		return err
+	}
+	result := tx.Exec("INSERT INTO user_roles(user_id,role_id,identity_type) SELECT ?,id,? FROM roles WHERE name = ? FOR SHARE", u.ID, biz.StaffIdentity, role)
 	if result.Error != nil {
 		return result.Error
 	}

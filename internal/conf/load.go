@@ -155,7 +155,7 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 	}
 	addresses := loadTransport(cfg, lookup)
 	addresses["REDIS_ADDR"], addresses["DB_ADDR"] = cfg.RedisAddr, cfg.DbAddr
-	if cfg.MailMode == MailModeSMTP {
+	if cfg.SendsMail() {
 		if cfg.SmtpAddr == "" {
 			return nil, errors.New("SMTP_ADDR must name a mail server; set MAIL_MODE=local to run without one")
 		}

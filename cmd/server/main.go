@@ -95,7 +95,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	}}
 	users, roles := newUserServices(store, auth.Auth, audit)
 	auth.Users = users
-	if cfg.MailMode == conf.MailModeLocal {
+	if !cfg.SendsMail() {
 		logger.Warn("MAIL_MODE=local: no mail is sent and registration is closed")
 	}
 	outbox, err := newOutbox(cfg, logger, role)
@@ -103,7 +103,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	auth.Accounts = biz.AccountUsecase{Repo: accountRepo(store, outbox), Outbox: outbox, Auth: auth.Auth, Audit: audit,
-		AllowRegistration: cfg.MailMode == conf.MailModeSMTP, VerifyOnRegister: cfg.EmailVerificationEnabled,
+		AllowRegistration: cfg.SendsMail(), VerifyOnRegister: cfg.EmailVerificationEnabled,
 		VerificationTTL: time.Duration(cfg.EmailVerificationSeconds) * time.Second,
 		ResetTTL:        time.Duration(cfg.PasswordResetSeconds) * time.Second}
 	guard := server.NewGuard(cfg, cache)
@@ -163,7 +163,7 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	logger = logger.With("component", "worker")
 	queue := data.NewQueue(cfg.RedisAddr)
 	send := mail.LocalSender{}.Send
-	if cfg.MailMode == conf.MailModeSMTP {
+	if cfg.SendsMail() {
 		smtp := &mail.SMTPSender{Addr: cfg.SmtpAddr, Username: cfg.SmtpUsername, Password: cfg.SmtpPassword,
 			From: cfg.MailFrom, WebAppURL: cfg.WebAppUrl, Links: biz.TokenLinks{Store: store}}
 		send = smtp.Send

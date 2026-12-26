@@ -17,6 +17,10 @@ const (
 	MailModeLocal = "local"
 )
 
+// SendsMail reports whether mail leaves the installation. It does not in local
+// mail mode.
+func (cfg *Config) SendsMail() bool { return cfg.MailMode == MailModeSMTP }
+
 // loadMail reads the mail mode, the SMTP transport and the settings mail
 // content depends on. SMTP_ADDR is checked with the other addresses.
 func loadMail(cfg *Config, lookup func(string) string) error {

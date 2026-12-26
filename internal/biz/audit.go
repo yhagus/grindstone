@@ -32,6 +32,7 @@ const (
 	AuditUserCreate           AuditAction = "user.create"
 	AuditUserUpdate           AuditAction = "user.update"
 	AuditUserDelete           AuditAction = "user.delete"
+	AuditAdmissionUpdate      AuditAction = "settings.admission_update"
 )
 
 // AuditOutcome says whether an audited operation succeeded.
@@ -44,9 +45,10 @@ const (
 
 // Kinds of audit event targets.
 const (
-	TargetUser    = "user"
-	TargetRole    = "role"
-	TargetSession = "session"
+	TargetUser     = "user"
+	TargetRole     = "role"
+	TargetSession  = "session"
+	TargetSettings = "settings"
 )
 
 // AuditContext is who made a request and how to find it in other telemetry.

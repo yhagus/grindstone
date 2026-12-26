@@ -13,6 +13,7 @@ const DefaultRole = "user"
 
 // AccountRepo runs self-service account changes in one transaction each.
 type AccountRepo interface {
+	AdmissionReader
 	// Initialized reports whether a seed has created the first administrator.
 	// Once true it stays true.
 	Initialized(context.Context) (bool, error)
@@ -24,6 +25,9 @@ type AccountRepo interface {
 type AccountWriter interface {
 	OutboxWriter
 	TokenWriter
+	// LockAdmission returns the policy in force, which cannot change until the
+	// transaction ends.
+	LockAdmission(context.Context) (AdmissionPolicy, error)
 	// InsertUser stores u as Staff with the role named role, whatever that
 	// role grants, and lets it sign in locally. It returns
 	// EmailTaken when the email is in use.
@@ -53,30 +57,76 @@ type AccountUsecase struct {
 	Outbox *Outbox
 	// Auth denies revoked sessions' access tokens.
 	Auth *AuthUsecase
-	// AllowRegistration lets visitors create accounts once the installation is
-	// initialized. Leave it off where no mail can prove their addresses.
-	AllowRegistration bool
-	// VerifyOnRegister mails a verification link to every new account.
-	// Resending and verifying work either way.
+	// SendsMail says that mail leaves the installation. Without it visitors
+	// cannot register, whatever the admission policy says.
+	SendsMail bool
+	// VerifyOnRegister mails a verification link to every new account, and
+	// login requires a verified address. Resending and verifying work either
+	// way.
 	VerifyOnRegister bool
 	VerificationTTL  time.Duration
 	ResetTTL         time.Duration
 	Audit            *Auditor
 }
 
+// Admission returns how visitors can register now and whether users can sign
+// in with email and password. A mode that the mail configuration does not
+// support counts as ModeInvitationOnly.
+func (uc AccountUsecase) Admission(ctx context.Context) (mode RegistrationMode, localSignIn bool, err error) {
+	policy, err := uc.Repo.Admission(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	initialized, err := uc.Repo.Initialized(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	switch {
+	case !initialized:
+		mode = ModeClosed
+	case !policy.Mode.supported(uc.SendsMail, uc.VerifyOnRegister):
+		mode = ModeInvitationOnly
+	default:
+		mode = policy.Mode
+	}
+	return mode, policy.LocalSignInEnabled, nil
+}
+
+// admit returns why policy keeps a visitor with the normalized email from
+// registering, nil when it does not.
+func (uc AccountUsecase) admit(policy AdmissionPolicy, email string) error {
+	switch {
+	case !policy.LocalSignInEnabled:
+		return LocalSignInDisabled
+	case policy.Mode == ModeInvitationOnly || !policy.Mode.supported(uc.SendsMail, uc.VerifyOnRegister):
+		return RegistrationClosed
+	case policy.Mode == ModeApprovedDomains && !policy.approves(email):
+		return EmailDomainNotAllowed
+	}
+	return nil
+}
+
 // Register creates an unverified account with the default role and, when
 // VerifyOnRegister is set, its verification mail, all in one transaction. It
-// returns RegistrationClosed when visitors cannot create accounts.
+// returns RegistrationClosed before the seed and while visitors need an
+// invitation, EmailDomainNotAllowed outside the approved domains and
+// LocalSignInDisabled when the account could not sign in.
 func (uc AccountUsecase) Register(ctx context.Context, email, password, name string) (Profile, error) {
-	if !uc.AllowRegistration {
-		return Profile{}, RegistrationClosed
-	}
+	email = NormalizeEmail(email)
 	initialized, err := uc.Repo.Initialized(ctx)
 	if err != nil {
 		return Profile{}, err
 	}
 	if !initialized {
 		return Profile{}, RegistrationClosed
+	}
+	// Refuse before the expensive hash. The transaction decides.
+	policy, err := uc.Repo.Admission(ctx)
+	if err != nil {
+		return Profile{}, err
+	}
+	if err := uc.admit(policy, email); err != nil {
+		return Profile{}, err
 	}
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -86,9 +136,16 @@ func (uc AccountUsecase) Register(ctx context.Context, email, password, name str
 	if err != nil {
 		return Profile{}, err
 	}
-	u := User{ID: id.String(), Email: NormalizeEmail(email), Name: name, PasswordDigest: digest}
+	u := User{ID: id.String(), Email: email, Name: name, PasswordDigest: digest}
 	var profile Profile
 	err = uc.Repo.WithAccountTransaction(ctx, func(w AccountWriter) error {
+		policy, err := w.LockAdmission(ctx)
+		if err != nil {
+			return err
+		}
+		if err := uc.admit(policy, email); err != nil {
+			return err
+		}
 		if err := w.InsertUser(ctx, u, DefaultRole); err != nil {
 			return err
 		}
@@ -97,7 +154,6 @@ func (uc AccountUsecase) Register(ctx context.Context, email, password, name str
 				return err
 			}
 		}
-		var err error
 		profile, err = w.Profile(ctx, u.ID)
 		return err
 	})
@@ -131,10 +187,14 @@ func (uc AccountUsecase) VerifyEmail(ctx context.Context, token string) error {
 
 // ForgotPassword mails a password reset link, voiding earlier ones, when
 // email belongs to an account, and silently does nothing otherwise so callers
-// cannot probe for accounts.
+// cannot probe for accounts. It returns LocalSignInDisabled for every address
+// while a password lets nobody sign in.
 func (uc AccountUsecase) ForgotPassword(ctx context.Context, email string) (err error) {
 	event := AuditEvent{Action: AuditPasswordResetRequest}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
+	if err := requireLocalSignIn(ctx, uc.Repo); err != nil {
+		return err
+	}
 	return uc.Repo.WithAccountTransaction(ctx, func(w AccountWriter) error {
 		u, found, err := w.LockUserByEmail(ctx, NormalizeEmail(email))
 		if err != nil || !found {
@@ -153,10 +213,14 @@ func (uc AccountUsecase) ForgotPassword(ctx context.Context, email string) (err 
 // ResetPassword spends a password reset token, sets its account's password,
 // marks the email verified, since the link proves ownership of the mailbox,
 // and revokes every session. It returns InvalidToken for unknown, used or
-// expired tokens.
+// expired tokens and, without spending one, LocalSignInDisabled while a
+// password lets nobody sign in.
 func (uc AccountUsecase) ResetPassword(ctx context.Context, token, password string) (err error) {
 	event := AuditEvent{Action: AuditPasswordReset}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
+	if err := requireLocalSignIn(ctx, uc.Repo); err != nil {
+		return err
+	}
 	digest, err := argon2id.CreateHash(password, argon2id.DefaultParams)
 	if err != nil {
 		return err

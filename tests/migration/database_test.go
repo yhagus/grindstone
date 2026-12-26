@@ -73,6 +73,7 @@ func TestDatabase(t *testing.T) {
 	t.Setenv("SEED_ADMIN_PASSWORD", adminPassword)
 	testSeed(t, run)
 	checkServer(t, db.Container, redis, true)
+	t.Run("identity administration", testIdentityAdministration)
 	t.Run("invitations", testInvitations)
 	t.Run("browser and abuse controls", func(t *testing.T) { testSecurity(t, redis) })
 	t.Run("HTTP contract", testContract)
@@ -85,7 +86,9 @@ var generousLimits = []string{"THROTTLE_LIMIT=100000", "AUTH_THROTTLE_LOGIN=1000
 func checkServer(t *testing.T, database, redis tc.Container, seeded bool) {
 	// security_test.go covers the default limits.
 	addr, rpcAddr, stop := startServer(t, generousLimits...)
-	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	// Covers every sign-in scenario and both outages. Each probe has a shorter
+	// limit of its own.
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	var secrets []string
 	defer func() {

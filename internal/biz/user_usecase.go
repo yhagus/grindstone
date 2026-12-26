@@ -5,10 +5,16 @@ import (
 	"strings"
 )
 
+// UserUsecase manages the accounts of other users. Changes that could end
+// someone's administration return LastAdministrator when no active
+// Administrator would be left.
 type UserUsecase struct {
-	Repo  UserRepo
-	Auth  SessionDenier
-	Audit *Auditor
+	Repo UserRepo
+	Auth SessionDenier
+	// RequireVerified says that signing in takes a verified email address, so
+	// an Administrator without one is not active.
+	RequireVerified bool
+	Audit           *Auditor
 }
 
 func (uc UserUsecase) Create(ctx context.Context, u User, password string, roles []string) (_ Profile, err error) {
@@ -28,7 +34,7 @@ func (uc UserUsecase) Update(ctx context.Context, id string, patch UserPatch, pa
 	if err := hashPatchPassword(&patch, password); err != nil {
 		return Profile{}, err
 	}
-	p, ids, err := uc.Repo.UpdateUser(ctx, id, patch)
+	p, ids, err := uc.Repo.UpdateUser(ctx, id, patch, uc.RequireVerified)
 	if err != nil {
 		return Profile{}, err
 	}
@@ -41,9 +47,19 @@ func (uc UserUsecase) Delete(ctx context.Context, actor, id string) (err error) 
 	if strings.EqualFold(actor, id) {
 		return CannotDeleteSelf
 	}
-	ids, err := uc.Repo.DeleteUser(ctx, id)
+	ids, err := uc.Repo.DeleteUser(ctx, id, uc.RequireVerified)
 	if err != nil {
 		return err
 	}
 	return denySessions(ctx, uc.Auth, ids)
+}
+
+// SetIdentity enables or disables an identity of the user with the given ID
+// and adds it when they lack it, auditing the outcome. It keeps the roles
+// assigned to the identity. Disabling takes effect on the next request of a
+// session that acts under it.
+func (uc UserUsecase) SetIdentity(ctx context.Context, id string, kind IdentityType, enabled bool) (_ Profile, err error) {
+	event := AuditEvent{Action: AuditUserIdentityUpdate, TargetType: TargetUser, TargetID: id, Details: map[string]any{"identity_type": kind, "enabled": enabled}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	return uc.Repo.SetIdentity(ctx, id, kind, enabled, uc.RequireVerified)
 }

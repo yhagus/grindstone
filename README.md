@@ -64,9 +64,10 @@ project commands with `docker compose exec app`, such as
 `docker compose exec app make db-status`.
 
 Mail capture and monitoring are optional. `.env.example` sets `MAIL_MODE=local`,
-which sends no mail and keeps registration closed. To register accounts and read
-their mail at http://localhost:8025, set `MAIL_MODE=smtp` and
-`COMPOSE_PROFILES=mail` in `.env` and run `docker compose up -d --wait` again.
+which sends no mail and keeps visitors from registering. To register accounts and
+read their mail at http://localhost:8025, set `MAIL_MODE=smtp` and
+`COMPOSE_PROFILES=mail` in `.env`, run `docker compose up -d --wait` again and
+[open registration](#admission).
 [Observability](#observability) covers monitoring.
 
 Tests start their own containers, so run `make test` on the host with Go.
@@ -101,8 +102,8 @@ When a container does not start:
   `docker compose restart web`. Do not use `docker compose down --volumes`:
   it deletes the database too.
 
-Run `make db-migrate` and `make db-seed` before accepting registrations: the
-API answers them with `AUTH_REGISTRATION_CLOSED` until the first seed succeeds.
+Run `make db-migrate` and `make db-seed` before accepting registrations.
+Afterwards an administrator [chooses who may register](#admission).
 Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before the first seed.
 This creates a verified account with the Administrator identity alone. Reruns
 restore the admin grants and verification, preserving passwords and edits to
@@ -217,9 +218,8 @@ until the frontend posts that token to `/api/v1/auth/email/verify`.
 `POST /api/v1/auth/email/resend` mails a new link and voids the earlier
 ones; it answers 202 whether or not the address belongs to an unverified
 account. Both endpoints work while verification is disabled. Links work
-once and expire after `EMAIL_VERIFICATION_TTL` (24h). Registration is refused
-with `AUTH_REGISTRATION_CLOSED` before the first seed and in
-[local mail mode](#without-a-mail-server).
+once and expire after `EMAIL_VERIFICATION_TTL` (24h).
+[Admission](#admission) decides who may register.
 
 `POST /api/v1/auth/password/forgot` answers 202 for any address and mails
 a link to `WEB_APP_URL/reset-password?token=...` only when an account uses
@@ -235,6 +235,37 @@ Set `ACCESS_TOKEN_TTL` (15m), `REFRESH_TOKEN_TTL` (30d) and
 Each protected request checks Redis and the database. An unavailable
 check returns `SERVICE_UNAVAILABLE`. Declare access on each RPC with
 `(api.policy.v1.access)`. Undeclared operations deny access.
+
+### Admission
+
+An installation admits nobody before the first seed and by invitation only after
+it, also after an upgrade. Administrators read and replace the policy with
+`GET` and `PUT /api/v1/settings/admission`, which need `settings:read` and
+`settings:update`:
+
+```json
+{"registrationMode": "approved_domains", "approvedDomains": ["example.com"], "localSignInEnabled": true}
+```
+
+| `registrationMode` | Visitors who register | Needs |
+| --- | --- | --- |
+| `invitation_only` | 403 `AUTH_REGISTRATION_CLOSED` | nothing |
+| `open` | get an account | `MAIL_MODE=smtp` |
+| `approved_domains` | get an account when the domain of their address is listed, else 403 `AUTH_EMAIL_DOMAIN_NOT_ALLOWED` | `MAIL_MODE=smtp` and `EMAIL_VERIFICATION_ENABLED` |
+
+- A domain covers no subdomain. Add each one, up to 100. Case does not matter.
+- A mode without what it needs answers 409 `REGISTRATION_MODE_UNAVAILABLE`. When a
+  restart takes that away, the saved mode stays but visitors cannot register.
+  A mail server that is down changes neither the mode nor the verification rule.
+- `localSignInEnabled: false` refuses new sign-ins with a password, registration and
+  password recovery with 403 `AUTH_LOCAL_SIGN_IN_DISABLED`. It needs another
+  provider through which an active Administrator can sign in, else it answers 409
+  `SIGN_IN_PROVIDER_REQUIRED`. No provider other than `local` exists yet.
+- Sessions that exist keep working when local sign-in ends. Revoke them to end
+  them sooner.
+
+`GET /api/v1/auth/admission` tells visitors the mode in force, `closed` before the
+seed, and whether passwords work. It does not name the domains.
 
 ### Identities
 
@@ -512,12 +543,12 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, denied access, session
 revocations, password changes, reset requests and resets, and every
-role and user change are recorded with their outcome. Each event is a log
+role, user and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
 ID and trace ID. Details carry only safe values such as permission names or
-changed field names, never passwords, tokens or links. A failed write is
+changed field names and approved domains, never passwords, tokens or links. A failed write is
 logged and never fails the request. Rows have no foreign keys, so they
 outlive the users and roles they name; nothing deletes them, so archive or
 prune old rows to suit your retention policy.
@@ -579,8 +610,9 @@ address still cannot sign in.
 ### Without a mail server
 
 Set `MAIL_MODE=local` to run without one. The seeded administrator is verified,
-so they can sign in. Visitors cannot register, because nobody could verify
-their address; an administrator creates accounts through `POST /api/v1/users`.
+so they can sign in. Visitors cannot register, whatever
+[mode](#admission) is saved, because nobody could verify their address; an
+administrator creates accounts through `POST /api/v1/users`.
 The worker logs mail that an operation asks for as undeliverable and erases it,
 so it is not sent later either. An empty `SMTP_ADDR` alone does not select this
 mode: the server then refuses to start.

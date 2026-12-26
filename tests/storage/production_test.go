@@ -13,7 +13,7 @@ func TestFixtureStaysInTests(t *testing.T) {
 	t.Chdir("../..")
 	dir := t.TempDir()
 	run(t, true, "go", "build", "-trimpath", "-ldflags=-s -w", "-o", dir+"/", "./cmd/...")
-	for _, name := range []string{"server", "migrate", "seed", "setup", "storage"} {
+	for _, name := range []string{"server", "migrate", "seed", "setup", "storage", "queue", "healthcheck"} {
 		if holdsFixture(t, filepath.Join(dir, name)) {
 			t.Errorf("the command %s contains the signed transfer fixture", name)
 		}

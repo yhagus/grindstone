@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"gorm.io/gorm"
@@ -108,6 +109,30 @@ func (s *Store) FinishOutboxEvent(ctx context.Context, id, token string, f biz.O
 	result := s.db.WithContext(ctx).Model(&outboxEvent{}).
 		Where("id = ? AND claim_token = ? AND state = ?", id, token, biz.OutboxProcessing).Updates(changes)
 	return result.RowsAffected == 1, result.Error
+}
+
+// OutboxBacklog counts the events that are not finished, and the failed ones, at now.
+func (s *Store) OutboxBacklog(ctx context.Context, now time.Time) (biz.OutboxBacklog, error) {
+	var row struct {
+		Due, Retrying, Queued, Processing, Failed int
+		OldestDue                                 *time.Time
+	}
+	err := s.db.WithContext(ctx).Raw(`SELECT
+			count(*) FILTER (WHERE state = 'pending' AND available_at <= @now) AS due,
+			min(available_at) FILTER (WHERE state = 'pending' AND available_at <= @now) AS oldest_due,
+			count(*) FILTER (WHERE state = 'pending' AND available_at > @now) AS retrying,
+			count(*) FILTER (WHERE state = 'queued') AS queued,
+			count(*) FILTER (WHERE state = 'processing') AS processing,
+			count(*) FILTER (WHERE state = 'failed') AS failed
+		FROM outbox_events`, sql.Named("now", now)).Scan(&row).Error
+	if err != nil {
+		return biz.OutboxBacklog{}, err
+	}
+	backlog := biz.OutboxBacklog{Due: row.Due, Retrying: row.Retrying, Queued: row.Queued, Processing: row.Processing, Failed: row.Failed}
+	if row.OldestDue != nil {
+		backlog.OldestDue = *row.OldestDue
+	}
+	return backlog, nil
 }
 
 func (s *Store) PurgeOutboxEvents(ctx context.Context, cutoff time.Time) error {

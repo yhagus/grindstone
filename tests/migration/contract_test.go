@@ -18,6 +18,8 @@ import (
 	"github.com/google/uuid"
 	tc "github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+
+	"grindstone/tests/support"
 )
 
 // shape describes one JSON value a client sends or receives.
@@ -157,7 +159,7 @@ var operations = map[string]operation{
 // testContract compares the running API and its published description with
 // operations, each on its own, so the two cannot agree on the same mistake.
 func testContract(t *testing.T) {
-	mailpit, err := tc.Run(t.Context(), "axllent/mailpit:v1.28", tc.WithExposedPorts("1025/tcp", "8025/tcp"),
+	mailpit, err := tc.Run(t.Context(), support.Image(t, "mailpit"), tc.WithExposedPorts("1025/tcp", "8025/tcp"),
 		tc.WithWaitStrategy(wait.ForHTTP("/livez").WithPort("8025/tcp")))
 	tc.CleanupContainer(t, mailpit)
 	if err != nil {

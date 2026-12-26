@@ -27,6 +27,7 @@ const OperationAuthServiceRefresh = "/api.auth.v1.AuthService/Refresh"
 const OperationAuthServiceRegister = "/api.auth.v1.AuthService/Register"
 const OperationAuthServiceResendVerification = "/api.auth.v1.AuthService/ResendVerification"
 const OperationAuthServiceResetPassword = "/api.auth.v1.AuthService/ResetPassword"
+const OperationAuthServiceSelectIdentity = "/api.auth.v1.AuthService/SelectIdentity"
 const OperationAuthServiceUpdateProfile = "/api.auth.v1.AuthService/UpdateProfile"
 const OperationAuthServiceVerifyEmail = "/api.auth.v1.AuthService/VerifyEmail"
 
@@ -41,6 +42,7 @@ type AuthServiceHTTPServer interface {
 	Register(context.Context, *RegisterRequest) (*UserView, error)
 	ResendVerification(context.Context, *ResendVerificationRequest) (*ResendVerificationResponse, error)
 	ResetPassword(context.Context, *ResetPasswordRequest) (*ResetPasswordResponse, error)
+	SelectIdentity(context.Context, *SelectIdentityRequest) (*SelectIdentityResponse, error)
 	UpdateProfile(context.Context, *UpdateProfileRequest) (*UserView, error)
 	VerifyEmail(context.Context, *VerifyEmailRequest) (*VerifyEmailResponse, error)
 }
@@ -56,6 +58,7 @@ func RegisterAuthServiceHTTPServer(s *http.Server, srv AuthServiceHTTPServer) {
 	r.Handle("POST", "/api/v1/auth/password/change", _AuthService_ChangePassword0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/auth/me", _AuthService_UpdateProfile0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/refresh", _AuthService_Refresh0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/auth/identity", _AuthService_SelectIdentity0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/login", _AuthService_Login0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/auth/me", _AuthService_GetProfile0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/logout", _AuthService_Logout0_HTTP_Handler(srv))
@@ -232,6 +235,25 @@ func _AuthService_Refresh0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http
 	}
 }
 
+func _AuthService_SelectIdentity0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SelectIdentityRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAuthServiceSelectIdentity)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.SelectIdentity(ctx, req.(*SelectIdentityRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SelectIdentityResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _AuthService_Login0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in LoginRequest
@@ -300,6 +322,7 @@ type AuthServiceHTTPClient interface {
 	Register(ctx context.Context, req *RegisterRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	ResendVerification(ctx context.Context, req *ResendVerificationRequest, opts ...http.CallOption) (rsp *ResendVerificationResponse, err error)
 	ResetPassword(ctx context.Context, req *ResetPasswordRequest, opts ...http.CallOption) (rsp *ResetPasswordResponse, err error)
+	SelectIdentity(ctx context.Context, req *SelectIdentityRequest, opts ...http.CallOption) (rsp *SelectIdentityResponse, err error)
 	UpdateProfile(ctx context.Context, req *UpdateProfileRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	VerifyEmail(ctx context.Context, req *VerifyEmailRequest, opts ...http.CallOption) (rsp *VerifyEmailResponse, err error)
 }
@@ -471,6 +494,23 @@ func (c *AuthServiceHTTPClientImpl) ResetPassword(ctx context.Context, in *Reset
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationAuthServiceResetPassword),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *AuthServiceHTTPClientImpl) SelectIdentity(ctx context.Context, in *SelectIdentityRequest, opts ...http.CallOption) (*SelectIdentityResponse, error) {
+	var out SelectIdentityResponse
+	pattern := "/api/v1/auth/identity"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAuthServiceSelectIdentity),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)

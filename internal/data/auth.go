@@ -94,6 +94,31 @@ func (s *Store) ActiveSession(ctx context.Context, userID, sid string) (biz.Sess
 	return row.entity(), result.RowsAffected == 1, result.Error
 }
 
+func (s *Store) ChangeIdentity(ctx context.Context, userID, sid string, change func(*biz.Session, []biz.IdentityType) error) (bool, error) {
+	var found bool
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var row session
+		// The lock orders this change with refreshes, revocations and other
+		// changes of the session, so each sees what the one before it committed.
+		result := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Omit("refresh_digest").
+			Where("id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP(6)", sid, userID).Limit(1).Find(&row)
+		if result.Error != nil || result.RowsAffected == 0 {
+			return result.Error
+		}
+		found = true
+		available, err := availableIdentities(tx, row.UserID, row.Provider)
+		if err != nil {
+			return err
+		}
+		updated := row.entity()
+		if err := change(&updated, available); err != nil {
+			return err
+		}
+		return tx.Model(&row).Select("ActiveIdentity", "IdentityGeneration").Updates(sessionRow(updated)).Error
+	})
+	return found, err
+}
+
 func (s *Store) RevokeSession(ctx context.Context, userID, sid string) (bool, error) {
 	result := s.db.WithContext(ctx).Model(&session{}).Where("id = ? AND user_id = ? AND revoked_at IS NULL", sid, userID).Updates(map[string]any{"revoked_at": time.Now().UTC(), "refresh_digest": nil})
 	return result.RowsAffected == 1, result.Error

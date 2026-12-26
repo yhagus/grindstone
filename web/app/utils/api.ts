@@ -32,6 +32,11 @@ export function isRefusal(error: unknown, errorCode: ApiErrorCode): error is Api
   return error instanceof ApiError && error.errorCode === errorCode;
 }
 
+/** The names of the fields the API rejected. Its messages vary, so pages supply their own. */
+export function rejectedFields(error: unknown): string[] {
+  return isRefusal(error, "VALIDATION_FAILED") ? error.details.map((detail) => detail.field) : [];
+}
+
 function isErrorResponse(body: unknown): body is ErrorResponse {
   return typeof body === "object" && body !== null && "errorCode" in body && "message" in body;
 }

@@ -85,6 +85,14 @@ func (s *AuthService) Login(ctx context.Context, in *v1.LoginRequest) (*v1.Login
 	return &v1.LoginResponse{User: callerView(id), AccessToken: tokens.Access, RefreshToken: tokens.Refresh, ExpiresIn: int32(tokens.AccessSeconds), TokenType: "Bearer"}, nil
 }
 
+func (s *AuthService) SelectIdentity(ctx context.Context, in *v1.SelectIdentityRequest) (*v1.SelectIdentityResponse, error) {
+	id, tokens, err := s.Auth.SelectIdentity(ctx, Current(ctx), biz.IdentityType(in.IdentityType))
+	if err != nil {
+		return nil, err
+	}
+	return &v1.SelectIdentityResponse{User: callerView(id), AccessToken: tokens.Access, ExpiresIn: int32(tokens.AccessSeconds), TokenType: "Bearer"}, nil
+}
+
 func (s *AuthService) GetProfile(ctx context.Context, _ *v1.GetProfileRequest) (*v1.UserView, error) {
 	return callerView(Current(ctx)), nil
 }

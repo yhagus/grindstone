@@ -69,8 +69,8 @@ host each for the application and the API, send both to `WEB_PORT` and set `CORS
 `NUXT_PUBLIC_API_BASE_URL` too. The API then sees every visitor at the address of that proxy, so all
 share one throttle limit.
 
-`make setup` starts with `MAIL_MODE=local`, which sends no mail and keeps registration closed. To send
-mail, set `MAIL_MODE=smtp`, `SMTP_ADDR`, `MAIL_FROM`, `WEB_APP_URL` and a real `SEED_ADMIN_EMAIL`.
+`make setup` starts with `MAIL_MODE=local`, which sends no mail and keeps registration closed. See
+[Send mail](#send-mail).
 
 ## Install with your own dependencies
 
@@ -101,6 +101,26 @@ a private network, and see [what it needs](../README.md#redis-and-queued-work). 
 same host, use the name `host.docker.internal`.
 
 To change the shape later, run `make down` first and move the data yourself.
+
+## Send mail
+
+With either kind of dependencies, set these in `.env`, `SEED_ADMIN_EMAIL` before the first seed:
+
+```sh
+MAIL_MODE=smtp
+SMTP_ADDR=smtp.example.com:587
+MAIL_FROM=Grindstone <no-reply@example.com>
+WEB_APP_URL=https://grindstone.example.com
+STORAGE_PUBLIC_ENDPOINT=https://files.example.com
+SEED_ADMIN_EMAIL=you@example.com
+```
+
+Check them with `make setup APP_ENV=production`, then run `make up` and `make deploy-storage-init`.
+
+A mailed link opens on any computer, so the application needs an address that others reach. Its pages
+load files from `STORAGE_PUBLIC_ENDPOINT`, so that needs one too: the server refuses `localhost` for
+both. Local dependencies need the proxy described above for them. With your own dependencies, keep the
+`STORAGE_PUBLIC_ENDPOINT` you have.
 
 ## Is it healthy?
 

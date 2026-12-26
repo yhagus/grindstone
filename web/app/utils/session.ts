@@ -1,21 +1,21 @@
 import type { components } from "../generated/api";
 import type { ApiClient } from "./api";
-import type { SessionEnd } from "./sharedSession";
+import type { IdentityRecord, SessionEnd } from "./sharedSession";
 
 /**
  * This tab's view of the session named `id`. Signed in without an access token means that the session
  * is open as far as this tab knows, and that the next request has to fetch a token first.
- * `activeIdentity` and `availableIdentities` are missing only until the API has said what they are.
+ * `identity` and `availableIdentities` are missing only until the API has said what they are.
  */
-type TabState =
-  | {
-      isSignedIn: true;
-      id: string;
-      activeIdentity?: SessionIdentity;
-      availableIdentities?: DashboardIdentity[];
-      accessToken?: string;
-    }
-  | { isSignedIn: false; id?: string; endedBy?: SessionEnd };
+type TabState = SignedInTab | { isSignedIn: false; id?: string; endedBy?: SessionEnd };
+
+interface SignedInTab {
+  isSignedIn: true;
+  id: string;
+  identity?: IdentityRecord;
+  availableIdentities?: DashboardIdentity[];
+  accessToken?: string;
+}
 
 export interface Session {
   readonly isSignedIn: ComputedRef<boolean>;
@@ -45,7 +45,7 @@ export interface Session {
 /** What the API says about a session when it hands out an access token. */
 interface Access {
   accessToken: string;
-  activeIdentity: SessionIdentity;
+  identity: IdentityRecord;
   availableIdentities: DashboardIdentity[];
 }
 
@@ -75,7 +75,8 @@ const RENEWAL_PATIENCE_MS = 10_000;
  *
  * Every sign-in gives the session a new id, and the shared record says whether that session is still
  * open. An answer counts only if the record is the same as when its request was sent, so one that
- * arrives after the session ended or was replaced changes nothing, however late it is.
+ * arrives after the session ended or was replaced changes nothing, however late it is. Within a
+ * session, an answer from before the latest change of the identity counts for as little.
  *
  * `authApi` is a client without `fetchWithSession`.
  */
@@ -98,15 +99,26 @@ export function createSession(authApi: ApiClient): SessionParts {
       return;
     }
 
-    if (tab.isSignedIn && tab.id === record.id) return;
-    state.value = {
-      isSignedIn: true,
-      id: record.id,
-      activeIdentity: readSessionIdentity(record.id),
-    };
+    const identity = readSessionIdentity(record.id);
+    if (tab.isSignedIn && tab.id === record.id) {
+      if (identity) followIdentity(tab, identity);
+      return;
+    }
+    state.value = { isSignedIn: true, id: record.id, identity };
     // Another sign-in replaced the session, perhaps of another user. A reload is the only way to
     // drop everything the pages loaded for the previous one.
     if (tab.isSignedIn) window.location.reload();
+  }
+
+  /** Goes on under the latest identity that any tab has heard of. It needs an access token of its own. */
+  function followIdentity(tab: SignedInTab, noted: IdentityRecord): void {
+    const generation = tab.identity?.generation ?? -1;
+    if (noted.generation > generation) {
+      const { id, availableIdentities } = tab;
+      state.value = { isSignedIn: true, id, identity: noted, availableIdentities };
+    }
+    // Two tabs wrote in the same instant, and the older identity came last.
+    if (tab.identity && noted.generation < generation) writeSessionIdentity(tab.id, tab.identity);
   }
 
   /** Gets a new access token, or ends the session when the API refuses. Throws when it does neither. */
@@ -118,30 +130,54 @@ export function createSession(authApi: ApiClient): SessionParts {
   }
 
   async function renewInTurn(): Promise<void> {
+    // A switch can overtake a refresh that did not wait for it. The next one then knows of it.
+    if ((await refreshInTurn()) === "outdated") await refreshInTurn();
+  }
+
+  async function refreshInTurn(): Promise<"settled" | "outdated"> {
     followRecord();
     const before = readSessionRecord();
-    if (before && before.status !== "open") return;
+    if (before && before.status !== "open") return "settled";
 
     const access = await refreshAccess(AbortSignal.timeout(ANSWER_LIMIT_MS));
 
     const after = readSessionRecord();
-    if (after?.id !== before?.id || after?.status !== before?.status) return followRecord();
+    if (after?.id !== before?.id || after?.status !== before?.status) {
+      followRecord();
+      return "settled";
+    }
 
     const id = before?.id ?? createSessionId();
     if (!access) {
       writeSessionRecord({ id, status: "expired" });
-      return followRecord();
+      followRecord();
+      return "settled";
     }
-    openSession(id, access);
+    if (!continueSession(id, access)) return "outdated";
     // Never writes "open" over an existing record: another tab may have ended the session a moment
     // ago, and the browser can take a while to show that here.
     if (!before) writeSessionRecord({ id, status: "open" });
+    return "settled";
   }
 
-  /** Continues session `id` with what the API has just granted. Tells the other tabs its identity. */
+  /** Opens session `id` with what the API has just granted. Tells the other tabs its identity. */
   function openSession(id: string, access: Access): void {
     state.value = { isSignedIn: true, id, ...access };
-    writeSessionIdentity(id, access.activeIdentity);
+    writeSessionIdentity(id, access.identity);
+  }
+
+  /**
+   * Continues session `id` with what the API has granted. Returns `false` and keeps the latest
+   * identity when the session has changed it since: the API no longer accepts such an access token.
+   */
+  function continueSession(id: string, access: Access): boolean {
+    followRecord();
+    const tab = state.value;
+    const latest = tab.isSignedIn && tab.id === id ? tab.identity : undefined;
+    if (latest && access.identity.generation < latest.generation) return false;
+
+    openSession(id, access);
+    return true;
   }
 
   /** Returns `undefined` when the API refuses the refresh cookie. Needs the turn. */
@@ -153,11 +189,7 @@ export function createSession(authApi: ApiClient): SessionParts {
           authApi.POST("/api/v1/auth/refresh", { body: {}, keepalive: true, signal }),
         ),
       );
-      return {
-        accessToken,
-        activeIdentity: toSessionIdentity(activeIdentity),
-        availableIdentities,
-      };
+      return toAccess(accessToken, activeIdentity, availableIdentities);
     } catch (error) {
       if (isRefusal(error, "AUTH_INVALID_REFRESH_TOKEN")) return undefined;
       throw error;
@@ -178,7 +210,7 @@ export function createSession(authApi: ApiClient): SessionParts {
 
     await renewInTurn();
     const renewed = state.value;
-    if (!renewed.isSignedIn || renewed.activeIdentity === identityType) return;
+    if (!renewed.isSignedIn || renewed.identity?.activeIdentity === identityType) return;
     if (!renewed.availableIdentities?.includes(identityType)) {
       throw new ApiError(403, {
         errorCode: "AUTH_IDENTITY_UNAVAILABLE",
@@ -203,13 +235,16 @@ export function createSession(authApi: ApiClient): SessionParts {
       }),
     );
     if (hasEnded(tab.id)) return followRecord();
-    openSession(tab.id, toAccess(accessToken, user));
+    continueSession(tab.id, toAccess(accessToken, user.activeIdentity, user.availableIdentities));
   }
 
   async function fetchWithSession(request: Request): Promise<Response> {
+    const identityOfPage = readActiveIdentity();
     followRecord();
     const tab = state.value;
-    if (!tab.isSignedIn) return fetch(request);
+    // The API refuses a request without a token. What a page asked for under one identity must never
+    // happen under the other.
+    if (!tab.isSignedIn || !isStillActive(identityOfPage)) return fetch(request);
 
     // Sending a request uses up its body, so the copy is made first.
     const secondRequest = request.clone();
@@ -217,15 +252,26 @@ export function createSession(authApi: ApiClient): SessionParts {
     if (refusal && refusal.status !== 401) return refusal;
 
     // Another request may have renewed the token while this one was on its way.
-    if (state.value.isSignedIn && state.value.accessToken === tab.accessToken) await renew();
+    const current = state.value;
+    const hasNewToken =
+      current.isSignedIn && current.accessToken && current.accessToken !== tab.accessToken;
+    if (current.isSignedIn && !hasNewToken) await renew();
 
     const renewed = state.value;
     const isSameSession = renewed.isSignedIn && renewed.id === tab.id;
-    // What a page asked for under one identity must never happen under the other.
-    const isSameIdentity =
-      isSameSession && (!tab.activeIdentity || renewed.activeIdentity === tab.activeIdentity);
-    if (isSameIdentity && renewed.accessToken) return send(secondRequest, renewed.accessToken);
+    if (isSameSession && renewed.accessToken && isStillActive(tab.identity?.activeIdentity)) {
+      return send(secondRequest, renewed.accessToken);
+    }
     return refusal ?? fetch(secondRequest);
+  }
+
+  function readActiveIdentity(): SessionIdentity | undefined {
+    return state.value.isSignedIn ? state.value.identity?.activeIdentity : undefined;
+  }
+
+  /** Whether the session acts under `identity`. A page that did not know its own accepts any. */
+  function isStillActive(identity: SessionIdentity | undefined): boolean {
+    return !identity || readActiveIdentity() === identity;
   }
 
   /** Closes the session on the API. Throws when it may still be open. Needs the turn. */
@@ -255,9 +301,7 @@ export function createSession(authApi: ApiClient): SessionParts {
     isSignedIn: computed(() => state.value.isSignedIn),
     endedBy: computed(() => (state.value.isSignedIn ? undefined : state.value.endedBy)),
 
-    activeIdentity: computed(() =>
-      state.value.isSignedIn ? state.value.activeIdentity : undefined,
-    ),
+    activeIdentity: computed(readActiveIdentity),
     availableIdentities: computed(() =>
       state.value.isSignedIn ? (state.value.availableIdentities ?? []) : [],
     ),
@@ -271,7 +315,7 @@ export function createSession(authApi: ApiClient): SessionParts {
           authApi.POST("/api/v1/auth/login", { body: credentials, signal }),
         );
         const id = createSessionId();
-        openSession(id, toAccess(accessToken, user));
+        openSession(id, toAccess(accessToken, user.activeIdentity, user.availableIdentities));
         writeSessionRecord({ id, status: "open" });
       });
     },
@@ -326,12 +370,34 @@ export function createSession(authApi: ApiClient): SessionParts {
   };
 }
 
-function toAccess(accessToken: string, user: components["schemas"]["v1UserView"]): Access {
+function toAccess(
+  accessToken: string,
+  activeIdentity: "" | DashboardIdentity,
+  availableIdentities: DashboardIdentity[],
+): Access {
   return {
     accessToken,
-    activeIdentity: toSessionIdentity(user.activeIdentity),
-    availableIdentities: user.availableIdentities,
+    identity: {
+      activeIdentity: toSessionIdentity(activeIdentity),
+      generation: readGeneration(accessToken),
+    },
+    availableIdentities,
   };
+}
+
+/**
+ * How often the session had changed its identity when the API issued this access token: its claim
+ * `gen`. It puts answers in order that arrive in another one. The API alone verifies the token.
+ */
+function readGeneration(accessToken: string): number {
+  try {
+    const payload = accessToken.split(".")[1] ?? "";
+    const claims: unknown = JSON.parse(atob(payload.replaceAll("-", "+").replaceAll("_", "/")));
+    const hasGeneration = typeof claims === "object" && claims !== null && "gen" in claims;
+    return hasGeneration && typeof claims.gen === "number" ? claims.gen : 0;
+  } catch {
+    return 0;
+  }
 }
 
 /** Whether any tab has ended or replaced session `id`. */

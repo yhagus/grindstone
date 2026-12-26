@@ -1,121 +1,28 @@
 import { expect, test } from "@playwright/test";
-import type { APIRequestContext, Page, Request } from "@playwright/test";
 
-import type { components } from "../app/generated/api";
+import { createVerifiedAccount, replaceRoles, revokeSessions } from "./support/accounts";
 import {
-  createUser,
-  createVerifiedAccount,
-  replaceRoles,
-  revokeSessions,
-} from "./support/accounts";
-import type { Account } from "./support/accounts";
-import { administrator, apiUrl, webUrl } from "./support/environment";
-import { holdAnswer, PROFILE_URL, REFRESH_URL } from "./support/session";
+  ENGLISH,
+  expectAdministratorDashboard,
+  expectStaffDashboard,
+  IDENTITY_URL,
+  LANGUAGES,
+  listUsers,
+  recordRequests,
+  refuseOnce,
+  selectIdentity,
+  signInWithBothIdentities,
+  USERS_URL,
+} from "./support/dashboards";
+import { administrator } from "./support/environment";
+import {
+  holdAnswer,
+  PROFILE_URL,
+  REFRESH_URL,
+  removeLocks,
+  silenceOtherTabs,
+} from "./support/session";
 import { submitSignInForm } from "./support/signIn";
-
-const IDENTITY_URL = `${apiUrl}/api/v1/auth/identity`;
-const USERS_URL = `${apiUrl}/api/v1/users`;
-
-const ENGLISH = {
-  locale: "en-US",
-  password: "Password",
-  signIn: "Sign in",
-  staff: "Staff dashboard",
-  administrator: "Administrator dashboard",
-  profile: "Your profile",
-  choose: "Choose a dashboard",
-  switchToStaff: "Switch to Staff",
-  switchToAdministrator: "Switch to Administrator",
-  unavailable: "You cannot open that dashboard with this sign-in. Ask an administrator for access.",
-  choiceRequired: "Choose a dashboard before you continue.",
-};
-const INDONESIAN = {
-  locale: "id-ID",
-  password: "Kata sandi",
-  signIn: "Masuk",
-  staff: "Dasbor Staf",
-  administrator: "Dasbor Administrator",
-  profile: "Profil Anda",
-  choose: "Pilih dasbor",
-  switchToStaff: "Beralih ke Staf",
-  switchToAdministrator: "Beralih ke Administrator",
-  unavailable:
-    "Anda tidak dapat membuka dasbor itu dengan sesi masuk ini. Minta akses kepada administrator.",
-  choiceRequired: "Pilih dasbor sebelum melanjutkan.",
-};
-const LANGUAGES = [ENGLISH, INDONESIAN];
-
-/** Signs in a new user with both identities and stops at the choice between them. */
-async function signInWithBothIdentities(
-  page: Page,
-  request: APIRequestContext,
-  text = ENGLISH,
-): Promise<Account> {
-  const account = await createUser(request, ["user", "admin"]);
-  await page.goto("/login");
-  await submitSignInForm(page, account, text);
-  await expect(page.getByRole("heading", { name: text.choose })).toBeVisible();
-  return account;
-}
-
-/** Presses the button `name` and returns the access token that the choice of an identity gave. */
-async function selectIdentity(page: Page, name: string): Promise<string> {
-  const selection = page.waitForResponse(
-    (response) => response.url() === IDENTITY_URL && response.request().method() === "POST",
-  );
-  await page.getByRole("button", { name }).click();
-  const answer: components["schemas"]["v1SelectIdentityResponse"] = await (await selection).json();
-  return answer.accessToken;
-}
-
-async function expectStaffDashboard(page: Page): Promise<void> {
-  await expect(page.getByRole("heading", { name: ENGLISH.staff })).toBeVisible();
-  await expect(page).toHaveURL("/");
-}
-
-async function expectAdministratorDashboard(page: Page): Promise<void> {
-  await expect(page.getByRole("heading", { name: ENGLISH.administrator })).toBeVisible();
-  await expect(page).toHaveURL("/admin");
-}
-
-/** Requests the list of users as a page would, and returns the status of the answer. */
-async function listUsers(page: Page): Promise<number> {
-  return page.evaluate(async () => {
-    const { response } = await window.useNuxtApp().$api.GET("/api/v1/users");
-    return response.status;
-  });
-}
-
-/** Refuses the next request to `url` in place of the API. */
-async function refuseOnce(
-  page: Page,
-  url: string,
-  statusCode: number,
-  errorCode: string,
-): Promise<void> {
-  await page.route(
-    url,
-    (route) =>
-      route.fulfill({
-        status: statusCode,
-        headers: {
-          "Access-Control-Allow-Origin": webUrl,
-          "Access-Control-Allow-Credentials": "true",
-        },
-        json: { statusCode, errorCode, message: "Refused" },
-      }),
-    { times: 1 },
-  );
-}
-
-/** Lists the requests with `method` that the page sends to `url` from now on. */
-function recordRequests(page: Page, method: string, url: string): Request[] {
-  const requests: Request[] = [];
-  page.on("request", (sent) => {
-    if (sent.url() === url && sent.method() === method) requests.push(sent);
-  });
-  return requests;
-}
 
 for (const text of LANGUAGES) {
   test.describe(`with a browser in ${text.locale}`, () => {
@@ -282,7 +189,7 @@ for (const { browser, hasLocks } of [
     request,
   }) => {
     if (!hasLocks) {
-      await page.addInitScript(() => Reflect.deleteProperty(Navigator.prototype, "locks"));
+      await removeLocks(page);
     }
     await page.clock.install();
     await signInWithBothIdentities(page, request);
@@ -338,6 +245,7 @@ test("does not repeat a request of one identity under the other", async ({ page,
 test("follows a choice made with an outdated access token", async ({ page, context, request }) => {
   await signInWithBothIdentities(page, request);
   const other = await context.newPage();
+  await silenceOtherTabs(other);
   await other.goto("/choose");
   await page.getByRole("button", { name: ENGLISH.staff }).click();
   await expectStaffDashboard(page);
@@ -356,6 +264,7 @@ test("does not repeat a choice that another tab already made", async ({
 }) => {
   await signInWithBothIdentities(page, request);
   const other = await context.newPage();
+  await silenceOtherTabs(other);
   await other.goto("/choose");
   await page.getByRole("button", { name: ENGLISH.staff }).click();
   await expectStaffDashboard(page);

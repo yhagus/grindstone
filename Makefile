@@ -1,0 +1,164 @@
+BUF := go run github.com/bufbuild/buf/cmd/buf@v1.76.0
+YQ := go run github.com/mikefarah/yq/v4@v4.55.1
+IMAGE ?= grindstone:latest
+WEB_IMAGE ?= grindstone-web:latest
+AGAINST ?= .git\#branch=main
+
+GOIMPORTS := go run golang.org/x/tools/cmd/goimports@v0.54.0
+GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+GOVULNCHECK := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
+# Go files outside hidden directories (.git, CI caches) and Air's tmp/.
+GO_FILES := find . \( -path './.*' -o -path ./tmp -o -path ./web \) -prune -o -type f -name '*.go' -print
+# Hand-written Go files: generated bindings keep their generators' imports.
+EDITED_GO_FILES := $(GO_FILES) | xargs grep -L '^// Code generated .* DO NOT EDIT\.$$'
+
+.PHONY: generate proto proto-lint proto-breaking generate-check
+generate: proto
+	@sh scripts/web-types.sh generate
+
+# The pipeline runs check, cover, build, web-build and image; `make ci` runs them here.
+.PHONY: ci check fmt fmt-check tests-check imports imports-check lint vet vuln
+ci: check cover build web-build image
+
+check: fmt-check tests-check imports-check vet lint vuln generate-check web-check
+
+fmt:
+	$(GO_FILES) | xargs gofmt -w
+
+fmt-check:
+	@out=$$($(GO_FILES) | xargs gofmt -l); \
+	if [ -n "$$out" ]; then echo "Not formatted (run make fmt):"; echo "$$out"; exit 1; fi
+
+# Rejects assertions that cannot fail. Checks for tests in other languages
+# belong in this target too, so every pipeline runs them.
+GO_TESTS := .
+WEB_TESTS := web/tests
+tests-check:
+	go run scripts/check-tests.go $(GO_TESTS)
+	@sh scripts/web-tools.sh "Checks of the browser tests"
+	web/node_modules/.bin/oxlint --config scripts/web-tests.oxlintrc.json --no-ignore=vcs --format unix $(WEB_TESTS)
+
+# By default pnpm installs outdated dependencies before it runs a script. This
+# makes it fail instead, so a check tests what the lockfile pins.
+WEB := pnpm_config_verify_deps_before_run=error pnpm --dir web
+
+.PHONY: web-check web-build
+# Checks the format, lint rules and types of the web application.
+web-check:
+	@sh scripts/web-tools.sh "Checks of web/"
+	$(WEB) check
+
+# Writes the static files of the web application to web/.output/public.
+# NUXT_PUBLIC_API_BASE_URL sets the address of the API they call.
+web-build:
+	@sh scripts/web-tools.sh "Builds of web/"
+	$(WEB) build
+
+imports:
+	$(EDITED_GO_FILES) | xargs $(GOIMPORTS) -local grindstone -w
+
+imports-check:
+	@out=$$($(EDITED_GO_FILES) | xargs $(GOIMPORTS) -local grindstone -l); \
+	if [ -n "$$out" ]; then echo "Imports not organized (run make imports):"; echo "$$out"; exit 1; fi
+
+lint:
+	$(GOLANGCI_LINT) run ./...
+
+vet:
+	go vet ./...
+
+# Scans with the Go toolchain on PATH: update Go when the standard library
+# is affected.
+vuln:
+	$(GOVULNCHECK) ./...
+
+# The enabled Go suites. test, test-race and cover fail when one of them has no
+# tests, then run every Go test of the project, wherever it is.
+SUITES := feature
+
+.PHONY: test test-feature suites-check test-race cover build
+# Start a suite in another language from a Go package in tests/, so that every
+# one of these commands runs it.
+test: suites-check
+	go test -count=1 ./...
+
+# Only the scenarios through public entry points, in tests/.
+test-feature:
+	packages=$$(sh scripts/test-packages.sh feature) && go test -count=1 $$packages
+
+suites-check:
+	@for suite in $(SUITES); do sh scripts/test-packages.sh $$suite >/dev/null || exit 1; done
+
+test-race: suites-check
+	go test -count=1 -race ./...
+
+# Runs the tests once with the race detector and writes coverage.out.
+cover: suites-check
+	go test -count=1 -race -covermode=atomic -coverpkg=./... -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out | tail -n 1
+
+build:
+	CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
+
+# Build the production image of the API (no Air, no Go toolchain).
+.PHONY: image web-image
+image:
+	docker build -t "$(IMAGE)" .
+
+# Build the production image of the web application: its static files on nginx.
+# NUXT_PUBLIC_API_BASE_URL sets the address of the API they call.
+web-image:
+	docker build -t "$(WEB_IMAGE)" $(if $(NUXT_PUBLIC_API_BASE_URL),--build-arg NUXT_PUBLIC_API_BASE_URL="$(NUXT_PUBLIC_API_BASE_URL)") web
+
+proto:
+	$(BUF) generate --path api --path internal/conf $(if $(OUT),--output "$(OUT)")
+	$(YQ) --inplace -p json -o json --from-file scripts/openapi.yq "$(if $(OUT),$(OUT)/)internal/server/openapi.swagger.json"
+
+proto-lint:
+	$(BUF) lint
+
+proto-breaking:
+	$(BUF) breaking --against "$(AGAINST)"
+
+generate-check:
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	$(MAKE) proto OUT="$$tmp"; \
+	sh scripts/check-proto.sh "$$tmp"
+	@sh scripts/web-types.sh check
+
+.PHONY: db-create
+db-create:
+	$(if $(filter command line,$(origin NAME)),,$(error set the migration name, for example: make db-create NAME=add_phone_to_users))go run ./cmd/migrate create "$$NAME"
+
+.PHONY: db-migrate
+db-migrate:
+	go run ./cmd/migrate up
+
+.PHONY: db-rollback
+db-rollback:
+	go run ./cmd/migrate down
+
+.PHONY: db-seed
+db-seed:
+	go run ./cmd/seed
+
+.PHONY: db-status
+db-status:
+	go run ./cmd/migrate status
+
+.PHONY: dev
+dev:
+	docker compose up --build
+
+.PHONY: dev-api
+dev-api:
+	docker compose up --build app
+
+.PHONY: dev-web
+dev-web:
+	docker compose up --build web
+
+.PHONY: observability
+observability:
+	docker compose --profile observability up -d --wait
+

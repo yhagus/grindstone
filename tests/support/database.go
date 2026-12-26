@@ -1,0 +1,282 @@
+// Package support starts the database the feature tests run against and
+// reaches the stored state they cannot observe through public interfaces.
+// Every database layer supplies this package with the same API, so the
+// shared suite runs unchanged on each of them.
+package support
+
+import (
+	"database/sql"
+	"errors"
+	"testing"
+	"time"
+
+	tc "github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/modules/postgres"
+
+	"grindstone/internal/biz"
+)
+
+const password = "test-pg-secret"
+
+// Database is an empty database server that lives as long as one test.
+type Database struct {
+	// Container runs the server. Pause it to simulate an outage.
+	Container tc.Container
+	// Env holds the settings that point the application at the server.
+	Env map[string]string
+}
+
+// StartDatabase starts a database server and removes it when t ends.
+func StartDatabase(t *testing.T) Database {
+	t.Helper()
+	ctx := t.Context()
+	pg, err := postgres.Run(ctx, "postgres:16-alpine",
+		postgres.WithUsername("starter"),
+		postgres.WithDatabase("starter"),
+		postgres.WithPassword(password),
+		postgres.BasicWaitStrategies(),
+	)
+	tc.CleanupContainer(t, pg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr, err := pg.Endpoint(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Database{Container: pg, Env: map[string]string{
+		"DB_ADDR": addr, "DB_PASSWORD": password, "DB_NAME": "starter", "DB_USER": "starter", "DB_SSLMODE": "disable",
+	}}
+}
+
+// Now returns the database clock.
+func (s *State) Now(t *testing.T) time.Time {
+	t.Helper()
+	var now time.Time
+	if err := s.db.QueryRowContext(t.Context(), "SELECT now()").Scan(&now); err != nil {
+		t.Fatal(err)
+	}
+	return now
+}
+
+// User is a stored account.
+type User struct {
+	ID, Email, Name, PasswordDigest string
+	EmailVerified                   bool
+	// RoleIDs lists the assigned roles in ID order.
+	RoleIDs []string
+}
+
+// InsertUser stores u without roles.
+func (s *State) InsertUser(t *testing.T, u User) {
+	t.Helper()
+	s.exec(t, "INSERT INTO users(id, email, name, password_digest, email_verified) VALUES ($1, $2, $3, $4, $5)",
+		u.ID, u.Email, u.Name, u.PasswordDigest, u.EmailVerified)
+}
+
+// User returns the account stored under email.
+func (s *State) User(t *testing.T, email string) (User, bool) {
+	t.Helper()
+	var u User
+	var roles sql.NullString
+	err := s.db.QueryRowContext(t.Context(), `SELECT id, email, name, password_digest, email_verified,
+		(SELECT string_agg(role_id::text, ',' ORDER BY role_id) FROM user_roles WHERE user_id = users.id)
+		FROM users WHERE email = $1`, email).Scan(&u.ID, &u.Email, &u.Name, &u.PasswordDigest, &u.EmailVerified, &roles)
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, false
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.RoleIDs = split(roles)
+	return u, true
+}
+
+// SetEmailVerified marks the account stored under email.
+func (s *State) SetEmailVerified(t *testing.T, email string, verified bool) {
+	t.Helper()
+	s.exec(t, "UPDATE users SET email_verified = $1 WHERE email = $2", verified, email)
+}
+
+// Role is a stored role.
+type Role struct {
+	ID       string
+	IsSystem bool
+	// Permissions lists the grants in name order.
+	Permissions []string
+}
+
+// InsertRole stores a custom role without grants.
+func (s *State) InsertRole(t *testing.T, id, name string) {
+	t.Helper()
+	s.exec(t, "INSERT INTO roles(id, name) VALUES ($1, $2)", id, name)
+}
+
+// DeleteRole removes the role named name.
+func (s *State) DeleteRole(t *testing.T, name string) {
+	t.Helper()
+	s.exec(t, "DELETE FROM roles WHERE name = $1", name)
+}
+
+// Role returns the role named name.
+func (s *State) Role(t *testing.T, name string) (Role, bool) {
+	t.Helper()
+	var r Role
+	var grants sql.NullString
+	err := s.db.QueryRowContext(t.Context(), `SELECT id, is_system,
+		(SELECT string_agg(permission, ',' ORDER BY permission) FROM role_permissions WHERE role_id = roles.id)
+		FROM roles WHERE name = $1`, name).Scan(&r.ID, &r.IsSystem, &grants)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Role{}, false
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Permissions = split(grants)
+	return r, true
+}
+
+// ReplaceGrants sets the permissions of the role named name.
+func (s *State) ReplaceGrants(t *testing.T, name string, permissions ...string) {
+	t.Helper()
+	s.exec(t, "DELETE FROM role_permissions WHERE role_id = (SELECT id FROM roles WHERE name = $1)", name)
+	for _, p := range permissions {
+		s.exec(t, "INSERT INTO role_permissions(role_id, permission) SELECT id, $2 FROM roles WHERE name = $1", name, p)
+	}
+}
+
+// RefuseGrant makes the database reject new grants of permission, so a role
+// change fails after its first writes. allow lifts the refusal.
+func (s *State) RefuseGrant(t *testing.T, permission string) (allow func()) {
+	t.Helper()
+	// NOT VALID leaves the grants already stored alone.
+	s.exec(t, "ALTER TABLE role_permissions ADD CONSTRAINT refused_grant CHECK (permission <> '"+permission+"') NOT VALID")
+	return func() {
+		t.Helper()
+		s.exec(t, "ALTER TABLE role_permissions DROP CONSTRAINT refused_grant")
+	}
+}
+
+// RefuseMail makes the database reject new outbox events, so a change that
+// records mail fails. Call allow to end the refusal.
+func (s *State) RefuseMail(t *testing.T) (allow func()) {
+	t.Helper()
+	// Events already stored are older and stay valid.
+	s.exec(t, "ALTER TABLE outbox_events ADD CONSTRAINT refused_mail CHECK (created_at < '"+time.Now().UTC().Format(time.RFC3339Nano)+"')")
+	return func() {
+		t.Helper()
+		s.exec(t, "ALTER TABLE outbox_events DROP CONSTRAINT refused_mail")
+	}
+}
+
+// BackdateSession moves the session's creation age into the past.
+func (s *State) BackdateSession(t *testing.T, id string, age time.Duration) {
+	t.Helper()
+	s.exec(t, "UPDATE sessions SET created_at = now() - make_interval(secs => $1) WHERE id = $2", age.Seconds(), id)
+}
+
+// ExpireSession ends the session's lifetime.
+func (s *State) ExpireSession(t *testing.T, id string) {
+	t.Helper()
+	s.exec(t, "UPDATE sessions SET expires_at = now() - interval '1 second' WHERE id = $1", id)
+}
+
+// ExpireTokens ends the lifetime of every single-use token with purpose.
+func (s *State) ExpireTokens(t *testing.T, purpose biz.TokenPurpose) {
+	t.Helper()
+	s.exec(t, "UPDATE verification_tokens SET expires_at = now() - interval '1 second' WHERE purpose = $1", string(purpose))
+}
+
+// TokenExpiry returns when the pending single-use token with purpose for the
+// account under email expires.
+func (s *State) TokenExpiry(t *testing.T, email string, purpose biz.TokenPurpose) time.Time {
+	t.Helper()
+	var at time.Time
+	err := s.db.QueryRowContext(t.Context(), `SELECT expires_at FROM verification_tokens
+		JOIN users ON users.id = user_id WHERE email = $1 AND purpose = $2`, email, string(purpose)).Scan(&at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return at
+}
+
+// OutboxEvent is the stored delivery state of one mail.
+type OutboxEvent struct {
+	State     string
+	Attempts  int
+	LastError string
+	// Payload is the encrypted content, nil once erased.
+	Payload                []byte
+	AvailableAt, UpdatedAt time.Time
+}
+
+// OutboxEvent returns the event stored under id.
+func (s *State) OutboxEvent(t *testing.T, id string) (OutboxEvent, bool) {
+	t.Helper()
+	var e OutboxEvent
+	var lastError sql.NullString
+	err := s.db.QueryRowContext(t.Context(), `SELECT state, attempts, last_error, payload, available_at, updated_at
+		FROM outbox_events WHERE id = $1`, id).Scan(&e.State, &e.Attempts, &lastError, &e.Payload, &e.AvailableAt, &e.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return OutboxEvent{}, false
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.LastError = lastError.String
+	return e, true
+}
+
+// MakeOutboxDue makes a pending retry due now instead of after its backoff.
+func (s *State) MakeOutboxDue(t *testing.T, id string) {
+	t.Helper()
+	s.exec(t, "UPDATE outbox_events SET available_at = now() WHERE id = $1 AND state = 'pending'", id)
+}
+
+// LoseHandoff backdates the queued event's handoff by an hour, as if the
+// queue had lost its task. The task itself stays, so the next handoff
+// duplicates it.
+func (s *State) LoseHandoff(t *testing.T, id string) {
+	t.Helper()
+	s.exec(t, "UPDATE outbox_events SET queued_at = now() - interval '1 hour' WHERE id = $1 AND state = 'queued'", id)
+}
+
+// ExpireClaim ends the claim a worker holds on the event, as if the worker
+// had stopped long ago.
+func (s *State) ExpireClaim(t *testing.T, id string) {
+	t.Helper()
+	s.exec(t, "UPDATE outbox_events SET claimed_until = now() - interval '1 second' WHERE id = $1 AND state = 'processing'", id)
+}
+
+// AuditEvent is a stored audit record with empty strings for NULL.
+type AuditEvent struct {
+	Action, Outcome, Reason, Actor, Session, TargetType, Target, IP, RequestID, TraceID string
+	// Details is the JSON object of safe values.
+	Details string
+}
+
+// AuditEvents returns the audit records that occurred since since, oldest first.
+func (s *State) AuditEvents(t *testing.T, since time.Time) []AuditEvent {
+	t.Helper()
+	rows, err := s.db.QueryContext(t.Context(), `SELECT action, outcome, coalesce(reason, ''),
+		coalesce(actor_id::text, ''), coalesce(session_id::text, ''), coalesce(target_type, ''),
+		coalesce(target_id, ''), coalesce(ip, ''), coalesce(request_id, ''), coalesce(trace_id, ''), details::text
+		FROM audit_events WHERE occurred_at >= $1 ORDER BY occurred_at, id`, since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []AuditEvent
+	for rows.Next() {
+		var e AuditEvent
+		if err := rows.Scan(&e.Action, &e.Outcome, &e.Reason, &e.Actor, &e.Session, &e.TargetType,
+			&e.Target, &e.IP, &e.RequestID, &e.TraceID, &e.Details); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}

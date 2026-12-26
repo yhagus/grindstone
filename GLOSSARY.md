@@ -1,0 +1,159 @@
+# Grindstone
+
+Grindstone helps organizations plan work, track delivery and document decisions. One installation can serve several independent organizations.
+
+## Language
+
+### People and access
+
+**User** — A person with a Grindstone account. One user can have both Administrator and Staff identities.
+
+**Identity** — The capacity in which a user or automation acts in Grindstone. For a signed-in user, one dashboard identity is active at a time, either Administrator or Staff.
+
+**Provider** — The source that verifies a user's sign-in, such as Grindstone itself or a company sign-in service.
+
+**Administrator** — The identity used to manage a Grindstone installation, its users and its settings. This identity alone grants no access to private project content.
+
+**Staff** — The identity used to participate in workspaces and projects. A Staff user can be a Project Manager in one project and a Developer in another.
+
+**Dashboard** — The working area a user chooses for administration or project work. Administrator and Staff are the two dashboard choices at sign-in.
+
+**Scope** — The installation, workspace, project or folder where a role assignment applies.
+
+**Permission** — Authorization to perform a particular action, such as creating a work item or moving it from Pending to Ready to Test.
+
+**Role** — A named, configurable set of permissions. Each workspace defines roles that it can reuse across its projects and folders.
+
+**Role Preset** — A starting set of permissions for a role that a team can customize.
+
+**Role Assignment** — A grant of a role to a user's identity in a particular scope.
+
+**Permission Condition** — A limit on which work items a permission covers, such as items assigned to the user.
+
+**Effective Permissions** — The actions a user can perform on a particular resource under their active identity, after accounting for role assignments, inheritance and conditions.
+
+**Workspace Owner** — The one person accountable for transferring ownership and recovering control of a workspace. The owner's everyday permissions come from their role assignments.
+
+**Restricted Folder** — A folder that limits access to explicitly authorized people. Its descendants inherit the restriction.
+
+### Planning and delivery
+
+**Workspace** — The boundary for an organization's members, projects and shared information.
+
+_Avoid_ Tenant
+
+**Project** — A group of related work within one workspace, with its own members, work item numbering and optional folder hierarchy.
+
+**Folder** — A named group of content within one project. It sits at the project root or inside another folder in the same project, with no fixed limit on nesting depth.
+
+**List** — A collection of work items at the project root or in a folder. Each list uses the project's default workflow or selects another workflow from the workspace.
+
+**Work Item** — A unit of work that a team can describe, assign and track through its list's workflow.
+
+_Avoid_ Issue, ticket, task
+
+**Work Item Key** — A project's identifier paired with a sequence number, such as `VLD-42`. An item keeps its key within the project. After a move to another project, the former key remains a permanent reference to the same item.
+
+**Sub-item** — A work item with a parent work item. It has its own key, assignees, dates, priority and status.
+
+**Work Item Type** — A classification for the kind of work an item represents, such as a Bug or Feature.
+
+**Priority** — A ranked indication of how urgently a team should address a work item.
+
+**Custom Field** — A workspace-defined property that a project or list can use to capture information about a work item, such as its target environment.
+
+**Assignee** — A person responsible for working on an item. Several people can share the work.
+
+**Primary Assignee** — The optional single assignee who takes the lead on a work item.
+
+**Relationship** — A named link between work items, such as Blocks or Relates to. A link can have a different meaning when read in the opposite direction.
+
+**Activity History** — The chronological record of who or what changed a work item and when.
+
+**Workflow** — A reusable set of statuses and directed transitions that describes how work progresses in a workspace.
+
+**Status** — A configurable stage of a work item in its workflow, such as Pending or Ready to Test.
+
+**Status Category** — A workspace-wide grouping of statuses that determines how work counts toward progress and completion. For example, Developing and Testing can both count as work in progress.
+
+**Transition** — A change from one specific status to another. The reverse direction is a separate transition.
+
+**Transition Requirement** — A condition the work item must meet before a transition can occur, such as having a QA engineer assigned.
+
+**Recurring Work Item** — Work that repeats on a schedule. Each occurrence is an independent work item with its own key, status and history.
+
+### Planning and reporting
+
+**Cycle** — A period in which a project team plans to complete a set of work items. An item can be in only one active cycle at a time.
+
+_Avoid_ Sprint
+
+**Cycle Snapshot** — The record of a cycle's results at closure, using the reporting rules in effect at that time.
+
+**Module** — A project deliverable or functional area that groups work items across lists, folders and cycles. A work item can contribute to multiple modules.
+
+**Estimation Scale** — A set of values or units a project uses to estimate work, such as Fibonacci points, sizes or hours.
+
+**Time Entry** — A period of work a person records against a work item, manually or with a timer.
+
+**Timesheet** — A person's time entries for a reporting period.
+
+**Report** — A measure of work presented for a selected period and set of records, optionally grouped or segmented by a field.
+
+**Reporting Dashboard** — A customizable collection of widgets for one person, a project or a workspace.
+
+**Widget** — One part of a reporting dashboard, such as a workload chart, an upcoming deadlines list or a count of overdue items.
+
+### Views and collaboration
+
+**View** — A saved selection of work items with its own filters, grouping, ordering, visible properties and layout. Several views of the same list can use the same layout.
+
+_Avoid_ Saved search
+
+**View Layout** — The way a view presents its work items. The choices are List, Board, Calendar, Spreadsheet, Gantt and Timeline.
+
+**Work Item Draft** — An unfinished work item that a user can save during creation and return to later.
+
+**Archive** — A place for work the team has set aside while keeping it available for reference.
+
+**Trash** — A holding area for deleted work that can be restored until its retention period expires or an authorized person permanently deletes it.
+
+**Intake** — The place where a project team reviews incoming requests before deciding which to take on.
+
+**Intake Form** — A project's reusable set of questions, defaults and destination list for incoming requests.
+
+**Intake Request** — A submission that retains its original details, submitter, attachments and discussion even after acceptance creates a work item.
+
+**Triage Status** — The stage of an intake request during review. The resulting work item follows its list's workflow.
+
+**Page** — A collaborative document for specifications, notes and decisions. A page can have child pages and keeps its permanent link when reorganized.
+
+**Page Template** — A reusable starting document available across a workspace or within a project.
+
+**Page Version** — A saved revision of a page that people can compare with another revision or restore.
+
+**Discussion** — A comment and its replies on a work item or page. A page discussion can refer to a particular selection of text.
+
+**Assigned Comment** — A comment that asks a specific person to follow up. The recipient can track it in their Inbox and turn it into a work item.
+
+**Inbox** — A person's collection of notifications, assigned comments and reminders.
+
+**My Work** — A personal view of work items across the projects a person can access in one workspace.
+
+**Personal Reminder** — A private prompt scheduled by a user for themselves, either on its own or linked to a work item, comment or page.
+
+### Automation and approvals
+
+**Automation Rule** — A trigger, conditions and actions that describe what Grindstone should do when an event occurs.
+
+**Automation Run** — One execution of a rule, including the event that triggered it and the outcome of its actions.
+
+**Automation Identity** — The identity whose permissions govern the actions of an automation rule. The person who triggered the rule may have different permissions.
+
+**Approval Request** — A request for designated reviewers to authorize a specific change.
+
+**Approval Step** — One stage of a review that identifies eligible reviewers and how many must approve.
+
+**Material Change** — An edit to a field that the workflow requires reviewers to approve again.
+
+**Service Account** — An account with its own scoped roles for an automated client.

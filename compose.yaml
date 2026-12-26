@@ -1,0 +1,157 @@
+# The development environment: the API and the web application, each from the
+# dev stage of its own Dockerfile, next to their dependencies.
+services:
+    # The API, rebuilt by Air when a mounted source changes.
+    app:
+        build:
+            context: .
+            target: dev
+        volumes:
+            - .:/app
+            - go-mod:/go/pkg/mod
+            - go-build:/root/.cache/go-build
+        environment:
+            DB_ADDR: "postgres:5432"
+            REDIS_ADDR: "redis:6379"
+            SMTP_ADDR: "mailpit:1025"
+        ports:
+            - "127.0.0.1:8000:8000"
+        healthcheck:
+            test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/readyz"]
+            interval: 5s
+            timeout: 2s
+            retries: 3
+            # The first start downloads modules and compiles the server.
+            start_period: 10m
+            start_interval: 2s
+        # So that make dev-api, which names this service alone, starts them too.
+        depends_on: [postgres, redis, mailpit]
+    # The web application. It and the API neither wait for each other nor stop
+    # together. The browser calls the API from outside Compose, at its address on
+    # the host. When you change that port, set NUXT_PUBLIC_API_BASE_URL in
+    # web/.env.
+    web:
+        build:
+            context: ./web
+            target: dev
+        init: true
+        working_dir: /app/web
+        volumes:
+            - ./web:/app/web
+            # Covers any node_modules of the host, which can hold binaries for
+            # another platform. The script installs into it from the lockfile.
+            - web-modules:/app/web/node_modules
+            # The same checkout without that volume, so the script can correct the
+            # owner of the directory Docker creates there for it.
+            - ./web:/mnt/web
+            - ./scripts:/app/scripts:ro
+            # `pnpm generate:api` reads the OpenAPI document.
+            - ./internal/server:/app/internal/server:ro
+        environment:
+            NUXT_HOST: "0.0.0.0"
+            # Bind mounts do not always deliver file events, so poll for changes.
+            CHOKIDAR_USEPOLLING: "true"
+            # Beside the installed packages, so that they are linked, not copied.
+            pnpm_config_store_dir: /app/web/node_modules/.pnpm-store
+            # Replace packages of another version or platform without asking.
+            pnpm_config_confirm_modules_purge: "false"
+        ports:
+            - "127.0.0.1:3000:3000"
+        healthcheck:
+            test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+            interval: 5s
+            timeout: 4s
+            retries: 3
+            # The first start downloads the dependencies.
+            start_period: 10m
+            start_interval: 2s
+    grafana:
+        depends_on:
+            - prometheus
+            - jaeger
+        environment:
+            GF_AUTH_ANONYMOUS_ENABLED: "true"
+            GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+            GF_AUTH_DISABLE_LOGIN_FORM: "true"
+            GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/application.json
+        image: grafana/grafana:13.3.3
+        ports:
+            - 127.0.0.1:3001:3000
+        profiles:
+            - observability
+        volumes:
+            - ./deploy/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+            - ./deploy/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    jaeger:
+        image: jaegertracing/jaeger:2.23.0
+        ports:
+            - 127.0.0.1:16686:16686
+        profiles:
+            - observability
+    mailpit:
+        healthcheck:
+            interval: 2s
+            retries: 20
+            test:
+                - CMD
+                - /mailpit
+                - readyz
+            timeout: 2s
+        image: axllent/mailpit:v1.28
+        ports:
+            - 127.0.0.1:1025:1025
+            - 127.0.0.1:8025:8025
+    otel-collector:
+        command:
+            - --config=/etc/otelcol/config.yaml
+        depends_on:
+            - jaeger
+        image: otel/opentelemetry-collector:0.167.0
+        ports:
+            - 127.0.0.1:4317:4317
+            - 127.0.0.1:4318:4318
+        profiles:
+            - observability
+        volumes:
+            - ./deploy/observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    postgres:
+        environment:
+            POSTGRES_DB: ${DB_NAME:-starter}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+            POSTGRES_USER: ${DB_USER:-starter}
+        healthcheck:
+            interval: 2s
+            retries: 20
+            test:
+                - CMD-SHELL
+                - pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+            timeout: 2s
+        image: postgres:16-alpine
+        ports:
+            - 127.0.0.1:5432:5432
+    prometheus:
+        extra_hosts:
+            - host.docker.internal:host-gateway
+        image: prom/prometheus:v3.17.0
+        ports:
+            - 127.0.0.1:9090:9090
+        profiles:
+            - observability
+        volumes:
+            - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    redis:
+        healthcheck:
+            interval: 2s
+            retries: 20
+            test:
+                - CMD
+                - redis-cli
+                - ping
+            timeout: 2s
+        image: redis:7-alpine
+        ports:
+            - 127.0.0.1:6379:6379
+volumes:
+    go-mod:
+    go-build:
+    web-modules:

@@ -13,7 +13,7 @@ PostgreSQL through GORM. Redis holds revocations, throttles, cache and jobs.
 - `internal/service`: maps requests to operations and results to replies.
 - `internal/server`: transports, middleware, access checks and the mapping of failures to responses.
 - `cmd/server`: starts the API and the workers and wires everything by hand. `cmd/migrate` and
-  `cmd/seed` hold the database commands.
+  `cmd/seed` hold the database commands, and `cmd/setup` prepares `.env`.
 - `migrations/`: the numbered Goose SQL files.
 - `deploy/compose/dependencies.yaml`: the versions and settings of PostgreSQL, Redis and RustFS. Compose
   files extend it, and tests get an image with `support.Image`.
@@ -25,7 +25,7 @@ PostgreSQL through GORM. Redis holds revocations, throttles, cache and jobs.
 The API runs in the Compose service `app` and the web application in `web`. Both reload when a file
 changes. Run the database commands in `app`. Tests, checks and generators run on the host with Go.
 
-- Start: `docker compose up -d --wait`, then `docker compose exec app make db-migrate` and
+- Start: `make setup` once, `docker compose up -d --wait`, then `docker compose exec app make db-migrate` and
   `docker compose exec app make db-seed`. Follow the log with `docker compose logs -f app`.
   `make dev-api` starts the API without `web`.
 - Schema: `docker compose exec app make db-status`, `docker compose exec app make db-rollback`.

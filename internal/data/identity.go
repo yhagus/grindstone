@@ -59,6 +59,30 @@ func ensureIdentity(tx *gorm.DB, userID string, kind biz.IdentityType) error {
 		Create(&userIdentity{UserID: userID, IdentityType: kind, Enabled: true}).Error
 }
 
+// setIdentity enables or disables the user's identity of the kind, adding it
+// when it is missing. Disabling voids the access tokens of sessions that act
+// under it, so enabling it again revives none of them.
+func setIdentity(tx *gorm.DB, userID string, kind biz.IdentityType, enabled bool) error {
+	if err := lockUser(tx, userID); err != nil {
+		return err
+	}
+	if !enabled {
+		// A session may be selecting this identity right now. Locking all of
+		// them first makes the update below see that choice, and makes a later
+		// choice wait and find the identity disabled.
+		if _, err := lockSessions(tx, "user_id = ?", userID); err != nil {
+			return err
+		}
+	}
+	err := tx.Exec(`INSERT INTO user_identities(user_id, identity_type, enabled) VALUES (?, ?, ?)
+		ON CONFLICT (user_id, identity_type) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()`, userID, kind, enabled).Error
+	if err != nil || enabled {
+		return err
+	}
+	return tx.Model(&session{}).Where("user_id = ? AND active_identity = ? AND revoked_at IS NULL", userID, kind).
+		Update("identity_generation", gorm.Expr("identity_generation + 1")).Error
+}
+
 // replaceRoles makes roleIDs the user's only roles, each under the identities
 // it belongs to. Without an administrator role the user stops being an
 // Administrator. A user left without an identity becomes Staff. Call it with

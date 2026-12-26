@@ -18,17 +18,21 @@ type SessionService struct {
 func sessionViews(sessions []biz.Session, current string) []*v1.SessionView {
 	var views []*v1.SessionView
 	for _, s := range sessions {
-		view := &v1.SessionView{Id: s.ID, Current: s.ID == current, CreatedAt: timestamppb.New(s.CreatedAt), LastUsedAt: timestamppb.New(s.LastUsedAt), ExpiresAt: timestamppb.New(s.ExpiresAt),
-			Provider: s.Provider, ActiveIdentity: string(s.ActiveIdentity)}
-		if s.UserAgent != nil {
-			view.UserAgent = wrapperspb.String(*s.UserAgent)
-		}
-		if s.IP != nil {
-			view.Ip = wrapperspb.String(*s.IP)
-		}
-		views = append(views, view)
+		views = append(views, sessionView(s, current))
 	}
 	return views
+}
+
+func sessionView(s biz.Session, current string) *v1.SessionView {
+	view := &v1.SessionView{Id: s.ID, Current: s.ID == current, CreatedAt: timestamppb.New(s.CreatedAt), LastUsedAt: timestamppb.New(s.LastUsedAt), ExpiresAt: timestamppb.New(s.ExpiresAt),
+		Provider: s.Provider, ActiveIdentity: string(s.ActiveIdentity)}
+	if s.UserAgent != nil {
+		view.UserAgent = wrapperspb.String(*s.UserAgent)
+	}
+	if s.IP != nil {
+		view.Ip = wrapperspb.String(*s.IP)
+	}
+	return view
 }
 
 func (s *SessionService) ListMySessions(ctx context.Context, _ *v1.ListMySessionsRequest) (*v1.ListMySessionsResponse, error) {
@@ -52,6 +56,24 @@ func (s *SessionService) RevokeOtherSessions(ctx context.Context, _ *v1.RevokeOt
 		return nil, err
 	}
 	return &v1.RevokeOtherSessionsResponse{}, nil
+}
+
+func (s *SessionService) ListSessions(ctx context.Context, in *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error) {
+	page, limit := in.GetPage(), in.GetLimit()
+	sessions, total, err := s.Auth.Repo.AllSessions(ctx, int(page-1)*int(limit), int(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListSessionsResponse{Page: page, Limit: limit, Total: int32(total)}
+	current := Current(ctx).SessionID
+	for _, held := range sessions {
+		view := sessionView(held.Session, current)
+		out.Items = append(out.Items, &v1.UserSessionView{Id: view.Id, UserAgent: view.UserAgent, Ip: view.Ip,
+			CreatedAt: view.CreatedAt, LastUsedAt: view.LastUsedAt, ExpiresAt: view.ExpiresAt,
+			Current: view.Current, Provider: view.Provider, ActiveIdentity: view.ActiveIdentity,
+			User: &v1.UserSessionView_User{Id: held.UserID, Name: held.UserName, Email: held.UserEmail}})
+	}
+	return out, nil
 }
 
 func (s *SessionService) ListUserSessions(ctx context.Context, in *v1.ListUserSessionsRequest) (*v1.ListUserSessionsResponse, error) {

@@ -32,6 +32,7 @@ const (
 	AuditUserCreate           AuditAction = "user.create"
 	AuditUserUpdate           AuditAction = "user.update"
 	AuditUserDelete           AuditAction = "user.delete"
+	AuditUserIdentityUpdate   AuditAction = "user.identity_update"
 	AuditAdmissionUpdate      AuditAction = "settings.admission_update"
 )
 

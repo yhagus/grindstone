@@ -667,6 +667,47 @@
         ]
       }
     },
+    "/api/v1/sessions": {
+      "get": {
+        "summary": "ListSessions lists the live sessions of every user, the newest first.",
+        "operationId": "SessionService_ListSessions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSessionsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Sessions per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "SessionService"
+        ]
+      }
+    },
     "/api/v1/settings/admission": {
       "get": {
         "operationId": "SettingsService_GetAdmissionSettings",
@@ -760,6 +801,17 @@
             "in": "query",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "identity",
+            "description": "Only users who hold this identity, enabled or not.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "administrator",
+              "staff"
+            ]
           }
         ],
         "tags": [
@@ -828,6 +880,7 @@
         ]
       },
       "delete": {
+        "description": "Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.",
         "operationId": "UserService_DeleteUser",
         "responses": {
           "204": {
@@ -854,6 +907,7 @@
         ]
       },
       "patch": {
+        "description": "Changes the given fields. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.",
         "operationId": "UserService_UpdateUser",
         "responses": {
           "200": {
@@ -883,6 +937,54 @@
             "required": false,
             "schema": {
               "$ref": "#/definitions/UserServiceUpdateUserBody"
+            }
+          }
+        ],
+        "tags": [
+          "UserService"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/identities/{identityType}": {
+      "put": {
+        "summary": "SetUserIdentity enables or disables one identity of a user.",
+        "description": "Enables or disables an identity and adds it when the user lacks it. Its roles stay. Disabling voids the access tokens of sessions that act under it at once. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.",
+        "operationId": "UserService_SetUserIdentity",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UserView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "identityType",
+            "description": "Either administrator or staff.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UserServiceSetUserIdentityBody"
             }
           }
         ],
@@ -1042,6 +1144,17 @@
         }
       }
     },
+    "UserServiceSetUserIdentityBody": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
+      ]
+    },
     "UserServiceUpdateUserBody": {
       "type": "object",
       "properties": {
@@ -1064,6 +1177,27 @@
           "type": "boolean"
         }
       }
+    },
+    "UserSessionViewUser": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
     },
     "UserViewIdentity": {
       "type": "object",
@@ -1285,6 +1419,36 @@
         "type": "object",
         "$ref": "#/definitions/v1RoleView"
       }
+    },
+    "v1ListSessionsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1UserSessionView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
     },
     "v1ListUserSessionsResponse": {
       "type": "array",
@@ -1711,6 +1875,68 @@
         "name"
       ]
     },
+    "v1UserSessionView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "userAgent": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "ip": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastUsedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "current": {
+          "type": "boolean",
+          "description": "Whether the caller makes this request in the session."
+        },
+        "provider": {
+          "type": "string",
+          "description": "Where the user signed in. The value local means email and password."
+        },
+        "activeIdentity": {
+          "type": "string",
+          "enum": [
+            "",
+            "administrator",
+            "staff"
+          ],
+          "description": "The identity the session acts under. Empty before a choice."
+        },
+        "user": {
+          "$ref": "#/definitions/UserSessionViewUser"
+        }
+      },
+      "description": "UserSessionView is a SessionView that also names the user.",
+      "required": [
+        "id",
+        "userAgent",
+        "ip",
+        "createdAt",
+        "lastUsedAt",
+        "expiresAt",
+        "current",
+        "provider",
+        "activeIdentity",
+        "user"
+      ]
+    },
     "v1UserView": {
       "type": "object",
       "properties": {
@@ -1846,6 +2072,7 @@
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",
+            "USER_LAST_ADMINISTRATOR",
             "ROLE_NAME_TAKEN",
             "ROLE_PROTECTED",
             "CONFLICT",

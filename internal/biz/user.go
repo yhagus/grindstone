@@ -33,10 +33,30 @@ type SessionDenier interface {
 
 type UserRepo interface {
 	Profile(context.Context, string) (Profile, error)
-	ListUsers(context.Context, string, int, int) ([]Profile, int64, error)
+	// ListUsers returns the users matching filter from offset on, ordered by
+	// email, and how many match in total.
+	ListUsers(ctx context.Context, filter UserFilter, offset, limit int) ([]Profile, int64, error)
 	CreateUser(context.Context, User, []string) (Profile, error)
-	UpdateUser(context.Context, string, UserPatch) (Profile, []string, error)
-	DeleteUser(context.Context, string) ([]string, error)
+	// UpdateUser, DeleteUser and SetIdentity return LastAdministrator, and
+	// change nothing, when the change would leave no active Administrator.
+	// requireVerified excludes Administrators with an unverified email address
+	// from the active ones.
+	//
+	// UpdateUser returns the IDs of the sessions a new password revoked.
+	UpdateUser(ctx context.Context, id string, patch UserPatch, requireVerified bool) (Profile, []string, error)
+	// DeleteUser returns the IDs of the sessions it ended.
+	DeleteUser(ctx context.Context, id string, requireVerified bool) ([]string, error)
+	// SetIdentity enables or disables an identity of the user and adds it when
+	// they lack it. Disabling voids the access tokens issued for it.
+	SetIdentity(ctx context.Context, userID string, kind IdentityType, enabled, requireVerified bool) (Profile, error)
+}
+
+// UserFilter selects users. Its zero value selects everyone.
+type UserFilter struct {
+	// Search matches part of an email or name in any case.
+	Search string
+	// Identity selects users who hold it, enabled or not.
+	Identity IdentityType
 }
 
 type UserPatch struct {

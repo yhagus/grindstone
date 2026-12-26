@@ -105,8 +105,21 @@ openapiOptions:
       option:
         responses:
           "201": {description: The user was created., schema: {jsonSchema: {ref: .api.auth.v1.UserView}}}
+    - method: api.auth.v1.UserService.UpdateUser
+      option:
+        description: >-
+          Changes the given fields. Fails with 409 USER_LAST_ADMINISTRATOR when no active
+          Administrator would be left.
+    - method: api.auth.v1.UserService.SetUserIdentity
+      option:
+        description: >-
+          Enables or disables an identity and adds it when the user lacks it. Its roles stay.
+          Disabling voids the access tokens of sessions that act under it at once. Fails with
+          409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.
     - method: api.auth.v1.UserService.DeleteUser
-      option: {responses: *empty}
+      option:
+        description: Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.
+        responses: *empty
     - method: api.role.v1.RoleService.CreateRole
       option:
         responses:
@@ -137,6 +150,14 @@ openapiOptions:
       option: {jsonSchema: {required: [accessToken, expiresIn, tokenType, user]}}
     - message: api.auth.v1.SessionView
       option: {jsonSchema: {required: [id, userAgent, ip, createdAt, lastUsedAt, expiresAt, current, provider, activeIdentity]}}
+    - message: api.auth.v1.UserSessionView
+      option: {jsonSchema: {required: [id, userAgent, ip, createdAt, lastUsedAt, expiresAt, current, provider, activeIdentity, user]}}
+    - message: api.auth.v1.UserSessionView.User
+      option: {jsonSchema: {required: [id, name, email]}}
+    - message: api.auth.v1.ListSessionsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.auth.v1.SetUserIdentityRequest
+      option: {jsonSchema: {required: [enabled]}}
     - message: api.auth.v1.ListUsersResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.role.v1.RoleView
@@ -214,6 +235,10 @@ openapiOptions:
         enum: &identityTypes [administrator, staff]
     - field: api.auth.v1.SelectIdentityRequest.identity_type
       option: {enum: *identityTypes}
+    - field: api.auth.v1.SetUserIdentityRequest.identity_type
+      option: {description: Either administrator or staff.} # path parameters carry no enum
+    - field: api.auth.v1.ListUsersRequest.identity
+      option: {description: "Only users who hold this identity, enabled or not.", enum: *identityTypes}
     - field: api.auth.v1.TokenPair.active_identity
       option: {description: The identity the session acts under. Empty before a choice., enum: *activeIdentity}
     - field: api.auth.v1.TokenPair.available_identities
@@ -223,9 +248,20 @@ openapiOptions:
     - field: api.auth.v1.SessionView.active_identity
       option: {description: The identity the session acts under. Empty before a choice., enum: *activeIdentity}
 
+    - field: api.auth.v1.UserSessionView.provider
+      option: {description: Where the user signed in. The value local means email and password.}
+    - field: api.auth.v1.UserSessionView.active_identity
+      option: {description: The identity the session acts under. Empty before a choice., enum: *activeIdentity}
+    - field: api.auth.v1.UserSessionView.current
+      option: {description: Whether the caller makes this request in the session.}
+
     - field: api.auth.v1.SessionView.user_agent
       option: &nullable {extensions: {x-nullable: true}}
     - field: api.auth.v1.SessionView.ip
+      option: *nullable
+    - field: api.auth.v1.UserSessionView.user_agent
+      option: *nullable
+    - field: api.auth.v1.UserSessionView.ip
       option: *nullable
 
     - field: api.auth.v1.UserView.permissions
@@ -283,6 +319,11 @@ openapiOptions:
     - field: api.auth.v1.ListUsersRequest.search
       option: {description: Matches part of an email or name in any case.}
 
+    - field: api.auth.v1.ListSessionsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.auth.v1.ListSessionsRequest.limit
+      option: {description: Sessions per page from 1 to 100. Defaults to 20.}
+
     - field: api.auth.v1.UserView.id
       option: &uuid {format: uuid}
     - field: api.auth.v1.UserView.Role.id
@@ -303,6 +344,14 @@ openapiOptions:
       option: *uuid
     - field: api.auth.v1.UpdateUserRequest.id
       option: *uuid
+    - field: api.auth.v1.SetUserIdentityRequest.id
+      option: *uuid
+    - field: api.auth.v1.UserSessionView.id
+      option: *uuid
+    - field: api.auth.v1.UserSessionView.User.id
+      option: *uuid
+    - field: api.auth.v1.UserSessionView.User.email
+      option: *email
     - field: api.auth.v1.DeleteUserRequest.id
       option: *uuid
     - field: api.role.v1.RoleView.id

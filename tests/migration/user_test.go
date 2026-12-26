@@ -109,7 +109,6 @@ func testUsers(t *testing.T, base string, conn *grpc.ClientConn, admin *v1.Login
 		return signIn(t, base, auth, u.Email, password)
 	}
 	first := login("test-secret")
-	member := metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+first.AccessToken)
 	if renamed := update(&v1.UpdateUserRequest{Id: u.Id, Name: proto.String("Renamed")}, `{"name":"Renamed"}`); len(renamed.Roles) != 1 || renamed.Name != "Renamed" {
 		t.Fatalf("omitted roles: %v", renamed)
 	}
@@ -118,7 +117,7 @@ func testUsers(t *testing.T, base string, conn *grpc.ClientConn, admin *v1.Login
 	// Without the role the Administrator identity is gone, and its token with it.
 	apiHTTP(t, base, "GET", "users", "", first.AccessToken, 401, "AUTH_UNAUTHENTICATED")
 	first.AccessToken = refreshed(t, base, first.RefreshToken).AccessToken
-	member = metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+first.AccessToken)
+	member := metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+first.AccessToken)
 	apiHTTP(t, base, "GET", "users", "", first.AccessToken, 403, "AUTH_FORBIDDEN")
 	if rpcEnabled {
 		_, err := users.GetUser(member, &v1.GetUserRequest{Id: u.Id})

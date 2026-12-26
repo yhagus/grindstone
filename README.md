@@ -827,13 +827,14 @@ The application starts with these pages:
 
 | Path | Shows |
 | --- | --- |
-| `/register` | The form for a new account, which continues at `/login`. |
+| `/register` | The form for a new account, which continues at `/login`, or why nobody can register. |
 | `/verify-email` | The page that a verification email links to. It verifies the address when the visitor presses its button. |
-| `/login` | The sign-in form. Afterwards the visitor returns to the page that asked for it. |
+| `/login` | The sign-in form. Afterwards the visitor returns to the page that asked for it. Says so when passwords are off. |
 | `/forgot-password` | The form that asks for a password reset email. |
 | `/reset-password` | The page that a reset email links to, with the form for the new password. |
 | `/` | The Staff dashboard: the profile of the signed-in user and a button to sign out. Anyone who is not signed in is sent to `/login`. |
-| `/admin` | The same for the Administrator dashboard. Each user is sent to the dashboard of their active identity. |
+| `/admin` | The same for the Administrator dashboard. Each user is sent to the dashboard of their active identity. Its navigation leads to the other pages of administration. |
+| `/admin/authentication` | Who may register, the approved email domains and whether passwords work. For Administrators. |
 | `/choose` | Where a user with both identities waits until they choose a dashboard. |
 
 The access token stays in memory and the refresh token in an HttpOnly,

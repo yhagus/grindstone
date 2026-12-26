@@ -36,9 +36,11 @@ type group struct {
 // put the specs in a directory below it and add a group that selects it.
 var groups = []group{
 	{name: "default", specs: `web/tests/[^/]+\.spec\.ts$`},
+	// These specs change who may register, so nothing else may run beside them.
+	{name: "admission", specs: `web/tests/admission/[^/]+\.spec\.ts$`},
 	{name: "csrf-off", specs: `web/tests/(session|registration)\.spec\.ts$`, settings: []string{"CSRF_ENABLED=false"}},
 	{name: "verification-off", specs: `web/tests/verification-off/[^/]+\.spec\.ts$`, settings: []string{"EMAIL_VERIFICATION_ENABLED=false"}},
-	{name: "local-mail", specs: `web/tests/session\.spec\.ts$`, settings: []string{"MAIL_MODE=local", "SMTP_ADDR="}},
+	{name: "local-mail", specs: `web/tests/(session|local-mail/[^/]+)\.spec\.ts$`, settings: []string{"MAIL_MODE=local", "SMTP_ADDR="}},
 	{name: "short-access-token", specs: `web/tests/short-access-token/[^/]+\.spec\.ts$`, settings: []string{"ACCESS_TOKEN_TTL=3s"}},
 	{name: "two-providers", specs: `web/tests/two-providers/[^/]+\.spec\.ts$`, serve: (*app).serveTwoProviders},
 	{name: "one-origin", specs: `web/tests/(browser-origin|session|session-tabs)\.spec\.ts$`, serve: (*app).serveOneOrigin},

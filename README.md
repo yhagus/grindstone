@@ -161,7 +161,9 @@ docker run -d --name web --network grindstone -p 127.0.0.1:8000:8080 WEB_IMAGE
 
 Publish no port for the API here: `TRUST_PROXY=true` makes it believe the
 client address that the web container sends, and anyone who reaches the API
-directly could send another.
+directly could send another. With your own proxy in front of the web container,
+also set its `TRUSTED_PROXIES`, or all visitors count as one: see
+[Behind your own proxy](docs/installation.md#behind-your-own-proxy).
 
 The application and the API can also have a host each on the same site, such
 as `app.example.com` and `api.example.com` behind your own proxy. Then tell

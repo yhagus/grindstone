@@ -57,26 +57,11 @@ func (a *app) testOneOrigin(t *testing.T) {
 
 	t.Run("ignores the address that a client claims", func(t *testing.T) {
 		login := signIn(t, s, "X-Forwarded-For", claimedIP, "X-Real-IP", claimedIP, "Forwarded", "for="+claimedIP)
-		_, body := request(t, "GET", s.apiURL+"/api/v1/auth/sessions", "", "Authorization", "Bearer "+login.accessToken)
-		var sessions []struct {
-			IP      string
-			Current bool
+		// Loopback is the tunnel to the API, so the address came from nginx.
+		recorded := sessionIP(t, s, login)
+		if ip, err := netip.ParseAddr(recorded); err != nil || ip.IsLoopback() || recorded == claimedIP {
+			t.Errorf("session ip = %q, want the address that nginx saw", recorded)
 		}
-		if err := json.Unmarshal([]byte(body), &sessions); err != nil {
-			t.Fatalf("%v: %s", err, body)
-		}
-		for _, session := range sessions {
-			if !session.Current {
-				continue
-			}
-			// Loopback is the tunnel to the API, so the address came from nginx.
-			ip, err := netip.ParseAddr(session.IP)
-			if err != nil || ip.IsLoopback() || session.IP == claimedIP {
-				t.Errorf("session ip = %q, want the address that nginx saw", session.IP)
-			}
-			return
-		}
-		t.Errorf("no current session in %s", body)
 	})
 
 	t.Run("refuses unrelated origins", func(t *testing.T) {
@@ -112,6 +97,44 @@ func (a *app) testOneOrigin(t *testing.T) {
 		}
 		omits(t, "web log", web.log(t), querySecret)
 		omits(t, "API log", apiLog.String(), querySecret)
+	})
+}
+
+// testTrustedProxy puts this test in the place of a proxy in front of the image
+// and lets the API accept two sign-ins per address.
+func (a *app) testTrustedProxy(t *testing.T) {
+	apiPort := reservePort(t)
+	_, untrusting := a.startOneOrigin(t, apiPort)
+	// A Redis of its own, because the other tests also count sign-ins.
+	a.serveAPI(t, "trusted-proxy", apiPort, append(oneOriginSettings(untrusting),
+		"TRUST_PROXY=true", "AUTH_THROTTLE_LOGIN=2/1m", "REDIS_ADDR="+a.startRedis(t))...)
+	attempt := func(t *testing.T, s site, forwardedFor string, want int) {
+		t.Helper()
+		res, body := request(t, "POST", s.apiURL+"/api/v1/auth/login",
+			`{"email":"`+adminEmail+`","password":"`+adminPassword+`"}`, "X-Forwarded-For", forwardedFor)
+		if res.StatusCode != want {
+			t.Fatalf("sign in from %q = %d %s, want %d", forwardedFor, res.StatusCode, body, want)
+		}
+	}
+
+	peer := sessionIP(t, untrusting, signIn(t, untrusting, "X-Forwarded-For", claimedIP))
+	t.Run("a peer that is not trusted cannot choose its address", func(t *testing.T) {
+		attempt(t, untrusting, "198.51.100.1", 200)
+		attempt(t, untrusting, "198.51.100.2", 429)
+	})
+
+	web := a.startWebImage(t, apiPort, "", peer)
+	origin := "http://localhost:" + web.port
+	trusting := site{webURL: origin, apiURL: origin}
+	t.Run("clients behind a trusted proxy have a throttle each", func(t *testing.T) {
+		attempt(t, trusting, "203.0.113.1", 200)
+		attempt(t, trusting, "203.0.113.1", 200)
+		attempt(t, trusting, "203.0.113.1", 429)
+		attempt(t, trusting, "203.0.113.2", 200)
+	})
+	t.Run("a client behind a trusted proxy cannot choose its address", func(t *testing.T) {
+		// The proxy appends the address it sees to what the client sent.
+		attempt(t, trusting, "198.51.100.3, 203.0.113.1", 429)
 	})
 }
 
@@ -223,6 +246,26 @@ func signIn(t *testing.T, s site, headers ...string) login {
 	}
 	cookie := res.Cookies()[0]
 	return login{accessToken: reply.AccessToken, cookie: cookie.Name + "=" + cookie.Value}
+}
+
+// sessionIP returns the client address that the API recorded for login.
+func sessionIP(t *testing.T, s site, login login) string {
+	t.Helper()
+	_, body := request(t, "GET", s.apiURL+"/api/v1/auth/sessions", "", "Authorization", "Bearer "+login.accessToken)
+	var sessions []struct {
+		IP      string
+		Current bool
+	}
+	if err := json.Unmarshal([]byte(body), &sessions); err != nil {
+		t.Fatalf("%v: %s", err, body)
+	}
+	for _, session := range sessions {
+		if session.Current {
+			return session.IP
+		}
+	}
+	t.Fatalf("no current session in %s", body)
+	return ""
 }
 
 // client finds every name below localhost on this machine, as browsers do.

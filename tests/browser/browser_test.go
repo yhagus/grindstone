@@ -63,6 +63,7 @@ func TestBrowser(t *testing.T) {
 		})
 	}
 	t.Run("one-origin-http", a.testOneOrigin)
+	t.Run("trusted-proxy-http", a.testTrustedProxy)
 	t.Run("split-hosts-http", a.testSplitHosts)
 }
 

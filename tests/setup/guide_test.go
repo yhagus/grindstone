@@ -37,7 +37,8 @@ func TestDocumentedInstallations(t *testing.T) {
 			writeFile(t, ".env", readFile(t, ".env")+tt.settings)
 			command(t, "make", "setup", "APP_ENV=production")
 
-			api, queue := containerSettings(t)
+			containers := containerSettings(t)
+			api, queue := containers["api"], containers["queue"]
 			if !maps.Equal(api, queue) {
 				t.Errorf("the queue gets other settings than the API")
 			}
@@ -51,6 +52,19 @@ func TestDocumentedInstallations(t *testing.T) {
 			}
 			start(t, server, "api", env...).waitLive(t)
 		})
+	}
+}
+
+func TestTrustedProxiesReachTheWebContainer(t *testing.T) {
+	proxies := guideSettings(t, "Behind your own proxy")
+	t.Chdir(copyProject(t))
+	command(t, "make", "setup")
+	if got, found := containerSettings(t)["web"]["TRUSTED_PROXIES"]; !found || got != "" {
+		t.Errorf("TRUSTED_PROXIES = %q, want it empty by default", got)
+	}
+	writeFile(t, ".env", readFile(t, ".env")+proxies)
+	if got := containerSettings(t)["web"]["TRUSTED_PROXIES"]; got != "172.20.0.1" {
+		t.Errorf("TRUSTED_PROXIES = %q, want 172.20.0.1", got)
 	}
 }
 
@@ -80,9 +94,9 @@ func guideSettings(t *testing.T, section string) string {
 	return settings.String()
 }
 
-// containerSettings returns the environment that Compose resolves for the API
-// and the queue of the deployment in this directory.
-func containerSettings(t *testing.T) (api, queue map[string]string) {
+// containerSettings returns the environment that Compose resolves for each
+// service of the deployment in this directory.
+func containerSettings(t *testing.T) map[string]map[string]string {
 	t.Helper()
 	out, err := exec.CommandContext(t.Context(), "sh", "scripts/deploy.sh", "config", "--format", "json").Output()
 	if err != nil {
@@ -94,5 +108,9 @@ func containerSettings(t *testing.T) (api, queue map[string]string) {
 	if err := json.Unmarshal(out, &project); err != nil {
 		t.Fatal(err)
 	}
-	return project.Services["api"].Environment, project.Services["queue"].Environment
+	settings := map[string]map[string]string{}
+	for name, service := range project.Services {
+		settings[name] = service.Environment
+	}
+	return settings
 }

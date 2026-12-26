@@ -87,10 +87,14 @@ for (const text of LANGUAGES) {
       await expect(heading).toBeVisible();
       await expect(page).toHaveURL("/choose");
 
-      for (const address of ["/admin", "/", "/login"]) {
+      for (const { address, choice } of [
+        { address: "/admin", choice: "/choose?redirect=/admin" },
+        { address: "/", choice: "/choose" },
+        { address: "/login", choice: "/choose" },
+      ]) {
         await page.goto(address);
         await expect(heading).toBeVisible();
-        await expect(page).toHaveURL("/choose");
+        await expect(page).toHaveURL(choice);
       }
 
       const refusal = await page.evaluate(async () => {

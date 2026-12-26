@@ -24,8 +24,14 @@ test("offers a person only what each sign-in permits", async ({ page, context })
     },
   ]);
 
-  await page.goto("/admin");
-  await expect(page.getByRole("heading", { name: "Staff dashboard" })).toBeVisible();
+  const visited: string[] = [];
+  page.on("framenavigated", (frame) => visited.push(new URL(frame.url()).pathname));
+  for (const link of ["/admin", "/login?redirect=/admin", "/"]) {
+    await page.goto(link);
+    await expect(page.getByRole("heading", { name: "Staff dashboard" })).toBeVisible();
+    await expect(page).toHaveURL("/");
+  }
+  expect(visited).not.toContain("/choose");
   await expect(page.getByRole("region", { name: "Your profile" })).toContainText(email);
   await expect(page.getByRole("button", { name: "Switch to Administrator" })).toBeHidden();
   await page.getByRole("combobox", { name: "Language" }).selectOption("Bahasa Indonesia");

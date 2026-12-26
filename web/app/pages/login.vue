@@ -4,8 +4,8 @@ import { CircleAlert } from "@lucide/vue";
 import { signInMessages } from "~/messages/signIn";
 
 definePageMeta({
-  middleware: () => {
-    if (useNuxtApp().$session.isSignedIn.value) return navigateTo("/");
+  middleware: ({ query }) => {
+    if (useNuxtApp().$session.isSignedIn.value) return navigateTo(readReturnPath(query.redirect));
   },
 });
 

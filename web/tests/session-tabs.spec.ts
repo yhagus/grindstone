@@ -8,6 +8,7 @@ import {
   expectDashboardOf,
   expectSignedOut,
   expectSignedOutForGood,
+  holdAnswer,
   openPublicPage,
   PROFILE_URL,
   REFRESH_URL,
@@ -26,19 +27,6 @@ async function openTwoTabs(context: BrowserContext, account: Account): Promise<[
   await second.goto("/");
   await expectDashboardOf(second, account);
   return [first, second];
-}
-
-/** Lets the API handle the request but keeps its answer from the page until `release` is called. */
-async function holdAnswer(page: Page, url: string) {
-  const answered = Promise.withResolvers<void>();
-  const released = Promise.withResolvers<void>();
-  await page.route(url, async (route) => {
-    const response = await route.fetch();
-    answered.resolve();
-    await released.promise;
-    await route.fulfill({ response });
-  });
-  return { answered: answered.promise, release: released.resolve };
 }
 
 test("restores the session after a reload and in a new tab", async ({ page, context, request }) => {

@@ -1,0 +1,57 @@
+# Adds PostgreSQL, Redis and object storage to compose.deploy.yaml, for a
+# deployment that brings its own. Their versions, settings and data locations
+# are in deploy/compose/dependencies.yaml.
+
+# The containers reach the dependencies by service name. .env can keep the
+# addresses that development uses on the host.
+x-settings: &settings
+    DB_ADDR: postgres:5432
+    # The bundled database has no certificate, and nothing outside the network
+    # of this project can listen in or connect.
+    DB_BUNDLED: "true"
+    DB_SSLMODE: disable
+    REDIS_ADDR: redis:6379
+    STORAGE_ENDPOINT: http://rustfs:9000
+    STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-http://localhost:${STORAGE_PORT:-9000}}
+
+# So that the queue stops, and saves its work, before what it saves it to.
+x-dependencies: &dependencies
+    postgres:
+        condition: service_healthy
+    redis:
+        condition: service_healthy
+    rustfs:
+        condition: service_healthy
+
+services:
+    api:
+        environment: *settings
+        depends_on: *dependencies
+    queue:
+        environment: *settings
+        depends_on: *dependencies
+    postgres:
+        extends:
+            file: deploy/compose/dependencies.yaml
+            service: postgres
+        restart: unless-stopped
+        # Time to write a large checkpoint.
+        stop_grace_period: 1m
+    redis:
+        extends:
+            file: deploy/compose/dependencies.yaml
+            service: redis
+        restart: unless-stopped
+    rustfs:
+        extends:
+            file: deploy/compose/dependencies.yaml
+            service: rustfs
+        restart: unless-stopped
+        # Browsers transfer files here, through links that the API signs.
+        ports:
+            - "${PUBLISH_ADDRESS:-127.0.0.1}:${STORAGE_PORT:-9000}:9000"
+
+volumes:
+    postgres-data:
+    redis-data:
+    storage-data:

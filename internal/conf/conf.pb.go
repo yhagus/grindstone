@@ -62,6 +62,8 @@ type Config struct {
 	MailMode string `protobuf:"bytes,31,opt,name=mail_mode,json=mailMode,proto3" json:"mail_mode,omitempty"`
 	// Whether db_addr is the database container of the deployment itself.
 	DbBundled bool `protobuf:"varint,32,opt,name=db_bundled,json=dbBundled,proto3" json:"db_bundled,omitempty"`
+	// Lifetime of invitations.
+	InvitationSeconds int32 `protobuf:"varint,33,opt,name=invitation_seconds,json=invitationSeconds,proto3" json:"invitation_seconds,omitempty"`
 	// Browser and abuse controls. Numbered from 40 to leave room for other settings.
 	CorsOrigins []string  `protobuf:"bytes,40,rep,name=cors_origins,json=corsOrigins,proto3" json:"cors_origins,omitempty"`
 	TrustProxy  bool      `protobuf:"varint,41,opt,name=trust_proxy,json=trustProxy,proto3" json:"trust_proxy,omitempty"`
@@ -337,6 +339,13 @@ func (x *Config) GetDbBundled() bool {
 	return false
 }
 
+func (x *Config) GetInvitationSeconds() int32 {
+	if x != nil {
+		return x.InvitationSeconds
+	}
+	return 0
+}
+
 func (x *Config) GetCorsOrigins() []string {
 	if x != nil {
 		return x.CorsOrigins
@@ -563,7 +572,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xa1\x0e\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xd0\x0e\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -602,7 +611,8 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x17request_timeout_seconds\x18\x1e \x01(\x05R\x15requestTimeoutSeconds\x12\x1b\n" +
 	"\tmail_mode\x18\x1f \x01(\tR\bmailMode\x12\x1d\n" +
 	"\n" +
-	"db_bundled\x18  \x01(\bR\tdbBundled\x12!\n" +
+	"db_bundled\x18  \x01(\bR\tdbBundled\x12-\n" +
+	"\x12invitation_seconds\x18! \x01(\x05R\x11invitationSeconds\x12!\n" +
 	"\fcors_origins\x18( \x03(\tR\vcorsOrigins\x12\x1f\n" +
 	"\vtrust_proxy\x18) \x01(\bR\n" +
 	"trustProxy\x12*\n" +

@@ -29,6 +29,24 @@ services:
     # 2030. Asynq 0.26 needs Redis 4 or later.
     redis:
         image: redis:8.2.13-alpine
+        # The queue shares this instance with throttles, revocations and cache.
+        # The append-only file brings queued jobs back after a restart. When
+        # memory runs out, volatile-lru drops only keys with a lifetime. Queued
+        # jobs have none, and throttles, revocations and cache always have one.
+        # noeviction would keep jobs too, but a full cache would then block
+        # every sign-in and new job.
+        command:
+            - redis-server
+            - --appendonly
+            - "yes"
+            - --maxmemory
+            - 256mb
+            - --maxmemory-policy
+            - volatile-lru
+        # REDIS_DATA is an absolute host path or a volume that the extending
+        # file declares, as POSTGRES_DATA is.
+        volumes:
+            - ${REDIS_DATA:-redis-data}:/data
         healthcheck:
             interval: 2s
             retries: 20

@@ -516,6 +516,16 @@ func (p *process) waitHealthy(t *testing.T) {
 	}
 }
 
+// waitLog waits until the process logged text.
+func (p *process) waitLog(t *testing.T, text string) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); !strings.Contains(p.logs(), text); time.Sleep(100 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("process never logged %q:\n%s", text, p.logs())
+		}
+	}
+}
+
 func (p *process) kill(t *testing.T) {
 	t.Helper()
 	_ = p.cmd.Process.Kill()

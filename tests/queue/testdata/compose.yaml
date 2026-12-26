@@ -1,0 +1,50 @@
+# An API and a worker of one image beside the dependencies of every
+# environment. The suite sets the variables and a project name of its own.
+x-backend: &backend
+    image: ${BACKEND_IMAGE:?}
+    # Longer than the server needs to stop, see stopTimeout in cmd/server.
+    stop_grace_period: 25s
+    environment:
+        APP_ENV: test
+        DB_ADDR: postgres:5432
+        DB_NAME: ${DB_NAME:?}
+        DB_USER: ${DB_USER:?}
+        DB_PASSWORD: ${DB_PASSWORD:?}
+        DB_SSLMODE: disable
+        REDIS_ADDR: redis:6379
+        SMTP_ADDR: mailpit:1025
+        MAIL_FROM: Starter <no-reply@acme.internal>
+        JWT_SECRET: ${JWT_SECRET:?}
+        OUTBOX_ENCRYPTION_KEY: ${OUTBOX_ENCRYPTION_KEY:?}
+        SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?}
+        SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?}
+        EMAIL_VERIFICATION_ENABLED: ${EMAIL_VERIFICATION_ENABLED:-true}
+        AUTH_THROTTLE_REGISTER: 1000/1m
+        AUTH_THROTTLE_LOGIN: 1000/1m
+        THROTTLE_LIMIT: "10000"
+        WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-10}
+        EVENT_FIXTURE: ${EVENT_FIXTURE:-}
+services:
+    api:
+        <<: *backend
+        command: [api]
+        ports: ["127.0.0.1::8000"]
+    worker:
+        <<: *backend
+        command: [worker]
+    postgres:
+        extends:
+            file: ../../../deploy/compose/dependencies.yaml
+            service: postgres
+        ports: ["127.0.0.1::5432"]
+    redis:
+        extends:
+            file: ../../../deploy/compose/dependencies.yaml
+            service: redis
+        ports: ["127.0.0.1::6379"]
+    mailpit:
+        image: ${MAILPIT_IMAGE:?}
+        ports: ["127.0.0.1::8025"]
+volumes:
+    postgres-data:
+    redis-data:

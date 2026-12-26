@@ -48,8 +48,8 @@ func (w *Worker) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop ends dispatch, then lets running deliveries finish within the queue's
-// shutdown timeout.
+// Stop ends dispatch, then lets running deliveries finish or hands them back
+// within the queue's shutdown timeout.
 func (w *Worker) Stop(ctx context.Context) error {
 	w.mu.Lock()
 	if w.cancel != nil {

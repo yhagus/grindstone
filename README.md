@@ -361,6 +361,10 @@ the behavior is wrong. For example, after creating a user, compare the
 response with the email you sent, not with what the server's own mapping
 function returns.
 
+One entry point is still missing: no operation issues storage links yet, so
+`tests/storage` requests them from a fixture that calls `internal/storage`.
+When the attachment operations exist, test the links through those instead.
+
 `make tests-check` finds only mistakes visible in the source, such as
 `got != got`. It cannot tell where an expected value came from, so a green
 pipeline does not replace this review.

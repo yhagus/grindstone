@@ -12,9 +12,12 @@ services:
             POSTGRES_USER: ${DB_USER:-starter}
         # Since version 18 the image keeps each major version in a directory of
         # its own below this one. It refuses to start with a volume mounted at
-        # the earlier /var/lib/postgresql/data.
+        # the earlier /var/lib/postgresql/data, and beside the files of an
+        # earlier version. POSTGRES_DATA is an absolute host path or a volume
+        # that the extending file declares. A relative path would start here,
+        # not in the project.
         volumes:
-            - postgres-data:/var/lib/postgresql
+            - ${POSTGRES_DATA:-postgres-data}:/var/lib/postgresql
         healthcheck:
             interval: 2s
             retries: 20

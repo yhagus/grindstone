@@ -6,6 +6,9 @@ export function describeApiError(error: unknown): string {
   if (error.errorCode === "RATE_LIMITED") {
     return "Too many attempts. Wait a few minutes and try again.";
   }
+  if (error.errorCode === "AUTH_REGISTRATION_CLOSED") {
+    return "Registration is closed. Ask an administrator for an account.";
+  }
   return "Something went wrong on the server. Try again later.";
 }
 

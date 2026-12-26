@@ -26,6 +26,11 @@ service UserService {
     option (google.api.http) = {patch: "/api/v1/users/{id}" body: "*"};
     option (api.policy.v1.access) = {permission: "users:update"};
   }
+  // SetUserIdentity enables or disables one identity of a user.
+  rpc SetUserIdentity(SetUserIdentityRequest) returns (UserView) {
+    option (google.api.http) = {put: "/api/v1/users/{id}/identities/{identity_type}" body: "*"};
+    option (api.policy.v1.access) = {permission: "users:update"};
+  }
   rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse) {
     option (google.api.http) = {delete: "/api/v1/users/{id}"};
     option (api.policy.v1.access) = {permission: "users:delete"};
@@ -36,6 +41,7 @@ message ListUsersRequest {
   optional int32 page = 1 [(buf.validate.field).int32.gte = 1];
   optional int32 limit = 2 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
   string search = 3;
+  optional string identity = 4 [(buf.validate.field).string = {in: ["administrator", "staff"]}];
 }
 message ListUsersResponse {
   repeated UserView items = 1;
@@ -61,6 +67,11 @@ message UpdateUserRequest {
   optional string password = 4 [(buf.validate.field).string = {min_len: 8 max_len: 128}];
   RoleIds role_ids = 5;
   optional bool email_verified = 6;
+}
+message SetUserIdentityRequest {
+  string id = 1;
+  string identity_type = 2 [(buf.validate.field).string = {in: ["administrator", "staff"]}];
+  optional bool enabled = 3 [(buf.validate.field).required = true];
 }
 message DeleteUserRequest { string id = 1; }
 message DeleteUserResponse {}

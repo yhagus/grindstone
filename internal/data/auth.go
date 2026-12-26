@@ -167,6 +167,28 @@ func (s *Store) Sessions(ctx context.Context, userID string) ([]biz.Session, err
 	return sessions, err
 }
 
+func (s *Store) AllSessions(ctx context.Context, offset, limit int) ([]biz.UserSession, int64, error) {
+	live := s.db.WithContext(ctx).Model(&session{}).Joins("JOIN users ON users.id = sessions.user_id").
+		Where("revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP(6)")
+	var count int64
+	if err := live.Session(&gorm.Session{}).Count(&count).Error; err != nil {
+		return nil, 0, err
+	}
+	var rows []struct {
+		Session  session `gorm:"embedded"`
+		UserName string
+		Email    string
+	}
+	err := live.Session(&gorm.Session{}).
+		Select("sessions.id, user_id, user_agent, ip, sessions.created_at, last_used_at, expires_at, provider, active_identity, users.name AS user_name, email").
+		Order("sessions.created_at DESC, sessions.id DESC").Limit(limit).Offset(offset).Scan(&rows).Error
+	sessions := make([]biz.UserSession, len(rows))
+	for i, row := range rows {
+		sessions[i] = biz.UserSession{Session: row.Session.entity(), UserName: row.UserName, UserEmail: row.Email}
+	}
+	return sessions, count, err
+}
+
 func (s *Store) RevokeOtherSessions(ctx context.Context, userID, except string) ([]string, error) {
 	var ids []string
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -180,13 +202,21 @@ func (s *Store) RevokeOtherSessions(ctx context.Context, userID, except string) 
 // revokeSessions revokes the live sessions matching where and returns their
 // IDs. Call it inside a transaction: the rows stay locked until it ends.
 func revokeSessions(tx *gorm.DB, where string, args ...any) ([]string, error) {
-	var ids []string
-	err := tx.Model(&session{}).Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where(where, args...).Where("revoked_at IS NULL").Pluck("id", &ids).Error
+	ids, err := lockSessions(tx, where, args...)
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
 	err = tx.Model(&session{}).Where("id IN ?", ids).
 		Updates(map[string]any{"revoked_at": gorm.Expr("CURRENT_TIMESTAMP(6)"), "refresh_digest": nil}).Error
+	return ids, err
+}
+
+// lockSessions locks the unrevoked sessions matching where until tx ends and
+// returns their IDs. The common order keeps two transactions that lock
+// sessions of the same user from waiting for each other.
+func lockSessions(tx *gorm.DB, where string, args ...any) ([]string, error) {
+	var ids []string
+	err := tx.Model(&session{}).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where(where, args...).Where("revoked_at IS NULL").Order("id").Pluck("id", &ids).Error
 	return ids, err
 }

@@ -11,10 +11,13 @@ import (
 	"grindstone/internal/biz"
 )
 
-func (s *Store) ListUsers(ctx context.Context, search string, offset, limit int) ([]biz.Profile, int64, error) {
+func (s *Store) ListUsers(ctx context.Context, filter biz.UserFilter, offset, limit int) ([]biz.Profile, int64, error) {
 	db := s.db.WithContext(ctx).Model(&user{})
-	if search != "" {
-		db = db.Where("POSITION(LOWER(?) IN LOWER(email)) > 0 OR POSITION(LOWER(?) IN LOWER(name)) > 0", search, search)
+	if filter.Search != "" {
+		db = db.Where("(POSITION(LOWER(?) IN LOWER(email)) > 0 OR POSITION(LOWER(?) IN LOWER(name)) > 0)", filter.Search, filter.Search)
+	}
+	if filter.Identity != "" {
+		db = db.Where("EXISTS (SELECT FROM user_identities WHERE user_id = users.id AND identity_type = ?)", filter.Identity)
 	}
 	var count int64
 	if err := db.Count(&count).Error; err != nil {
@@ -113,10 +116,10 @@ func revokeAll(tx *gorm.DB, id string) ([]string, error) {
 	return revokeSessions(tx, "user_id = ?", id)
 }
 
-func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch) (biz.Profile, []string, error) {
+func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch, requireVerified bool) (biz.Profile, []string, error) {
 	var profile biz.Profile
 	var revoked []string
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	update := func(tx *gorm.DB) error {
 		changes := map[string]any{"updated_at": time.Now().UTC()}
 		if p.Email != nil {
 			changes["email"] = *p.Email
@@ -151,23 +154,57 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch) (biz
 		}
 		profile, err = (&Store{tx}).Profile(ctx, id)
 		return err
+	}
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Other fields cannot end an administration and need no shared lock.
+		if p.RoleIDs == nil && (p.EmailVerified == nil || *p.EmailVerified) {
+			return update(tx)
+		}
+		return keepAdministrator(tx, requireVerified, biz.LastAdministrator, func() error { return update(tx) })
 	})
 	return profile, revoked, err
 }
 
-func (s *Store) DeleteUser(ctx context.Context, id string) ([]string, error) {
+func (s *Store) DeleteUser(ctx context.Context, id string, requireVerified bool) ([]string, error) {
 	var ids []string
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var row user
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&row).Error; err != nil {
-			return userError(err)
-		}
+		return keepAdministrator(tx, requireVerified, biz.LastAdministrator, func() error {
+			if err := lockUser(tx, id); err != nil {
+				return err
+			}
+			var err error
+			ids, err = revokeAll(tx, id)
+			if err != nil {
+				return err
+			}
+			return tx.Where("id = ?", id).Delete(&user{}).Error
+		})
+	})
+	return ids, err
+}
+
+// lockUser locks the user row until tx ends. It returns biz.NotFound when
+// there is none.
+func lockUser(tx *gorm.DB, id string) error {
+	var row user
+	return userError(tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&row).Error)
+}
+
+func (s *Store) SetIdentity(ctx context.Context, userID string, kind biz.IdentityType, enabled, requireVerified bool) (biz.Profile, error) {
+	var profile biz.Profile
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		set := func() error { return setIdentity(tx, userID, kind, enabled) }
 		var err error
-		ids, err = revokeAll(tx, id)
+		if enabled || kind != biz.AdministratorIdentity {
+			err = set()
+		} else {
+			err = keepAdministrator(tx, requireVerified, biz.LastAdministrator, set)
+		}
 		if err != nil {
 			return err
 		}
-		return tx.Delete(&row).Error
+		profile, err = (&Store{tx}).Profile(ctx, userID)
+		return err
 	})
-	return ids, err
+	return profile, err
 }

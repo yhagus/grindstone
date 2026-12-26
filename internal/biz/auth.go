@@ -29,9 +29,19 @@ type Session struct {
 	IdentityGeneration int
 }
 
+// UserSession is a session with the user it belongs to.
+type UserSession struct {
+	Session
+	UserName, UserEmail string
+}
+
 type AuthRepo interface {
 	AdmissionReader
 	Sessions(context.Context, string) ([]Session, error)
+	// AllSessions returns the live sessions of every user from offset on, the
+	// newest first, and how many there are in total. The sessions carry no
+	// refresh digest.
+	AllSessions(ctx context.Context, offset, limit int) ([]UserSession, int64, error)
 	// RotateRefresh replaces the refresh token with the given digest by what
 	// rotate stores in the locked session. rotate also receives the available
 	// identities and ends the session by setting its RevokedAt. Presenting a

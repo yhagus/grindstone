@@ -281,6 +281,23 @@ export interface paths {
         patch: operations["RoleService_UpdateRole"];
         trace?: never;
     };
+    "/api/v1/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ListSessions lists the live sessions of every user, the newest first. */
+        get: operations["SessionService_ListSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/admission": {
         parameters: {
             query?: never;
@@ -324,10 +341,32 @@ export interface paths {
         get: operations["UserService_GetUser"];
         put?: never;
         post?: never;
+        /** @description Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left. */
         delete: operations["UserService_DeleteUser"];
         options?: never;
         head?: never;
+        /** @description Changes the given fields. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left. */
         patch: operations["UserService_UpdateUser"];
+        trace?: never;
+    };
+    "/api/v1/users/{id}/identities/{identityType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SetUserIdentity enables or disables one identity of a user.
+         * @description Enables or disables an identity and adds it when the user lacks it. Its roles stay. Disabling voids the access tokens of sessions that act under it at once. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.
+         */
+        put: operations["UserService_SetUserIdentity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/users/{id}/sessions": {
@@ -419,6 +458,9 @@ export interface components {
             description?: string;
             permissions?: components["schemas"]["v1Permissions"];
         };
+        UserServiceSetUserIdentityBody: {
+            enabled: boolean;
+        };
         UserServiceUpdateUserBody: {
             /** Format: email */
             email?: string;
@@ -426,6 +468,13 @@ export interface components {
             password?: string;
             roleIds?: components["schemas"]["v1RoleIds"];
             emailVerified?: boolean;
+        };
+        UserSessionViewUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
         };
         UserViewIdentity: {
             /** @enum {string} */
@@ -481,6 +530,15 @@ export interface components {
         v1ListMySessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update")[];
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
+        v1ListSessionsResponse: {
+            items: components["schemas"]["v1UserSessionView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListUserSessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListUsersResponse: {
             items: components["schemas"]["v1UserView"][];
@@ -605,6 +663,29 @@ export interface components {
         v1UpdateProfileRequest: {
             name: string;
         };
+        /** @description UserSessionView is a SessionView that also names the user. */
+        v1UserSessionView: {
+            /** Format: uuid */
+            id: string;
+            userAgent: string | null;
+            ip: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Whether the caller makes this request in the session. */
+            current: boolean;
+            /** @description Where the user signed in. The value local means email and password. */
+            provider: string;
+            /**
+             * @description The identity the session acts under. Empty before a choice.
+             * @enum {string}
+             */
+            activeIdentity: "" | "administrator" | "staff";
+            user: components["schemas"]["UserSessionViewUser"];
+        };
         v1UserView: {
             /** Format: uuid */
             id: string;
@@ -634,7 +715,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
             details?: {
@@ -1334,6 +1415,40 @@ export interface operations {
             };
         };
     };
+    SessionService_ListSessions: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Sessions per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListSessionsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     SettingsService_GetAdmissionSettings: {
         parameters: {
             query?: never;
@@ -1405,6 +1520,8 @@ export interface operations {
                 limit?: number;
                 /** @description Matches part of an email or name in any case. */
                 search?: string;
+                /** @description Only users who hold this identity, enabled or not. */
+                identity?: "administrator" | "staff";
             };
             header?: never;
             path?: never;
@@ -1537,6 +1654,43 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["UserServiceUpdateUserBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1UserView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UserService_SetUserIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description Either administrator or staff. */
+                identityType: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserServiceSetUserIdentityBody"];
             };
         };
         responses: {

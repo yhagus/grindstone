@@ -210,6 +210,7 @@ Each refresh restarts the sliding lifetime up to the absolute limit.
 
 List devices with `GET /api/v1/auth/sessions`. Use `DELETE` on that path
 to revoke all other devices, or append `/{id}` to revoke one device.
+Administrators [see and end the sessions of others](#managing-identities-and-sessions).
 
 Register with `POST /api/v1/auth/register`. New accounts get the Staff
 identity and the `user` role. With `EMAIL_VERIFICATION_ENABLED` (the default) registration mails a
@@ -316,6 +317,35 @@ Assigning roles through `roleIds` also sets the identities:
 - An assignment adds a missing identity but never enables a disabled one. A
   user left without an administrator role loses that identity, and a user left
   without any becomes Staff.
+
+#### Managing identities and sessions
+
+An Administrator manages other users with these operations. A Staff session gets
+403 `AUTH_FORBIDDEN` on each, one without a choice 403 `AUTH_IDENTITY_REQUIRED`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET /api/v1/users?identity=staff` | `users:read` | Lists the users who hold the identity, enabled or not. Combines with `search` |
+| `PUT /api/v1/users/{id}/identities/{identityType}` with `{"enabled": false}` | `users:update` | Disables or enables an identity, and adds one the user lacks |
+| `GET /api/v1/sessions?page=1&limit=20` | `sessions:read` | Lists the live sessions of all users with their `user`, the newest first, up to 100 per page |
+| `DELETE /api/v1/users/{id}/sessions/{sessionId}` | `sessions:revoke` | Ends a session: its access and refresh tokens stop at once |
+
+- Disabling an identity keeps its roles. Sessions that act under it get 401 on
+  their next request, and a refresh moves them to the identity that is left.
+  Enabling it again revives no earlier access token.
+- Disabling both identities deactivates the account.
+- An identity added this way has no roles, so it grants nothing yet.
+
+The last active Administrator stays. Deleting that user, taking the `admin` role,
+disabling the identity or marking the address unverified answers 409
+`USER_LAST_ADMINISTRATOR` and changes nothing, also when two requests arrive at
+the same moment. An active Administrator holds the `admin` role under an enabled
+`administrator` identity and can sign in: through an enabled provider that permits
+the identity, and with a verified address while `EMAIL_VERIFICATION_ENABLED` is on.
+A custom role with every permission does not count.
+
+A change that could remove an Administrator must go through `keepAdministrator` in
+`internal/data/settings.go`, before its transaction locks anything else.
 
 `00008_user_identities.sql` applies the same rule to existing accounts. IDs,
 passwords, roles and sessions stay.

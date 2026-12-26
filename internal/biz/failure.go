@@ -55,6 +55,8 @@ const (
 	EmailTaken Failure = "USER_EMAIL_TAKEN"
 	// CannotDeleteSelf stops administrators from deleting their own account.
 	CannotDeleteSelf Failure = "USER_CANNOT_DELETE_SELF"
+	// LastAdministrator stops a change that would leave no active Administrator.
+	LastAdministrator Failure = "USER_LAST_ADMINISTRATOR"
 	// UnknownRole rejects a role assignment naming a role that does not exist.
 	UnknownRole Failure = "UNKNOWN_ROLE"
 	// RoleNameTaken rejects a role name another role uses.

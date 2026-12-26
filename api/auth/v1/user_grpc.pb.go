@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	UserService_ListUsers_FullMethodName  = "/api.auth.v1.UserService/ListUsers"
-	UserService_GetUser_FullMethodName    = "/api.auth.v1.UserService/GetUser"
-	UserService_CreateUser_FullMethodName = "/api.auth.v1.UserService/CreateUser"
-	UserService_UpdateUser_FullMethodName = "/api.auth.v1.UserService/UpdateUser"
-	UserService_DeleteUser_FullMethodName = "/api.auth.v1.UserService/DeleteUser"
+	UserService_ListUsers_FullMethodName       = "/api.auth.v1.UserService/ListUsers"
+	UserService_GetUser_FullMethodName         = "/api.auth.v1.UserService/GetUser"
+	UserService_CreateUser_FullMethodName      = "/api.auth.v1.UserService/CreateUser"
+	UserService_UpdateUser_FullMethodName      = "/api.auth.v1.UserService/UpdateUser"
+	UserService_SetUserIdentity_FullMethodName = "/api.auth.v1.UserService/SetUserIdentity"
+	UserService_DeleteUser_FullMethodName      = "/api.auth.v1.UserService/DeleteUser"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -34,6 +35,8 @@ type UserServiceClient interface {
 	GetUser(ctx context.Context, in *GetUserRequest, opts ...grpc.CallOption) (*UserView, error)
 	CreateUser(ctx context.Context, in *CreateUserRequest, opts ...grpc.CallOption) (*UserView, error)
 	UpdateUser(ctx context.Context, in *UpdateUserRequest, opts ...grpc.CallOption) (*UserView, error)
+	// SetUserIdentity enables or disables one identity of a user.
+	SetUserIdentity(ctx context.Context, in *SetUserIdentityRequest, opts ...grpc.CallOption) (*UserView, error)
 	DeleteUser(ctx context.Context, in *DeleteUserRequest, opts ...grpc.CallOption) (*DeleteUserResponse, error)
 }
 
@@ -85,6 +88,16 @@ func (c *userServiceClient) UpdateUser(ctx context.Context, in *UpdateUserReques
 	return out, nil
 }
 
+func (c *userServiceClient) SetUserIdentity(ctx context.Context, in *SetUserIdentityRequest, opts ...grpc.CallOption) (*UserView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UserView)
+	err := c.cc.Invoke(ctx, UserService_SetUserIdentity_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *userServiceClient) DeleteUser(ctx context.Context, in *DeleteUserRequest, opts ...grpc.CallOption) (*DeleteUserResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteUserResponse)
@@ -103,6 +116,8 @@ type UserServiceServer interface {
 	GetUser(context.Context, *GetUserRequest) (*UserView, error)
 	CreateUser(context.Context, *CreateUserRequest) (*UserView, error)
 	UpdateUser(context.Context, *UpdateUserRequest) (*UserView, error)
+	// SetUserIdentity enables or disables one identity of a user.
+	SetUserIdentity(context.Context, *SetUserIdentityRequest) (*UserView, error)
 	DeleteUser(context.Context, *DeleteUserRequest) (*DeleteUserResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
@@ -125,6 +140,9 @@ func (UnimplementedUserServiceServer) CreateUser(context.Context, *CreateUserReq
 }
 func (UnimplementedUserServiceServer) UpdateUser(context.Context, *UpdateUserRequest) (*UserView, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateUser not implemented")
+}
+func (UnimplementedUserServiceServer) SetUserIdentity(context.Context, *SetUserIdentityRequest) (*UserView, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetUserIdentity not implemented")
 }
 func (UnimplementedUserServiceServer) DeleteUser(context.Context, *DeleteUserRequest) (*DeleteUserResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteUser not implemented")
@@ -222,6 +240,24 @@ func _UserService_UpdateUser_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_SetUserIdentity_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetUserIdentityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).SetUserIdentity(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_SetUserIdentity_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).SetUserIdentity(ctx, req.(*SetUserIdentityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _UserService_DeleteUser_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteUserRequest)
 	if err := dec(in); err != nil {
@@ -262,6 +298,10 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateUser",
 			Handler:    _UserService_UpdateUser_Handler,
+		},
+		{
+			MethodName: "SetUserIdentity",
+			Handler:    _UserService_SetUserIdentity_Handler,
 		},
 		{
 			MethodName: "DeleteUser",

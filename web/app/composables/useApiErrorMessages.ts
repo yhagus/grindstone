@@ -20,6 +20,10 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.rateLimited;
         case "AUTH_REGISTRATION_CLOSED":
           return messages.value.registrationClosed;
+        case "AUTH_IDENTITY_UNAVAILABLE":
+          return messages.value.identityUnavailable;
+        case "AUTH_IDENTITY_REQUIRED":
+          return messages.value.identityRequired;
         default:
           return messages.value.unexpected;
       }

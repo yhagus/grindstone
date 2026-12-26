@@ -1,8 +1,12 @@
 /** Both dashboards, the page that chooses between them and the profile they show. */
 export const dashboardMessages = defineMessages({
   en: {
-    staff: { name: "Staff", title: "Staff dashboard" },
-    administrator: { name: "Administrator", title: "Administrator dashboard" },
+    staff: { name: "Staff", title: "Staff dashboard", switchTo: "Switch to Staff" },
+    administrator: {
+      name: "Administrator",
+      title: "Administrator dashboard",
+      switchTo: "Switch to Administrator",
+    },
     choose: {
       title: "Choose a dashboard",
       detail:
@@ -24,8 +28,12 @@ export const dashboardMessages = defineMessages({
     },
   },
   id: {
-    staff: { name: "Staf", title: "Dasbor Staf" },
-    administrator: { name: "Administrator", title: "Dasbor Administrator" },
+    staff: { name: "Staf", title: "Dasbor Staf", switchTo: "Beralih ke Staf" },
+    administrator: {
+      name: "Administrator",
+      title: "Dasbor Administrator",
+      switchTo: "Beralih ke Administrator",
+    },
     choose: {
       title: "Pilih dasbor",
       detail:

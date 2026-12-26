@@ -54,6 +54,9 @@ export function readSessionIdentity(id: string): SessionIdentity | undefined {
   return isSessionIdentity(value.activeIdentity) ? value.activeIdentity : undefined;
 }
 
+/** Settles once every turn that this tab took without a lock is over. Never rejects. */
+let earlierTurns: Promise<unknown> = Promise.resolve();
+
 /** Calls `listener` after another tab wrote the record, or may have done so unnoticed. */
 export function onSessionRecordChange(listener: () => void): void {
   window.addEventListener("storage", (event) => {
@@ -66,11 +69,13 @@ export function onSessionRecordChange(listener: () => void): void {
 }
 
 /**
- * Runs `task` while no other tab signs in, signs out or refreshes, so that each of these uses the
- * cookie the previous one left behind. `signal` gives up waiting for the turn.
+ * Runs `task` while nothing else signs in, signs out, refreshes or selects an identity, in this tab
+ * or another. Each of these then starts from what the previous one left behind, such as its cookie.
+ * `signal` gives up waiting for the turn.
  *
- * Browsers have locks only on HTTPS and localhost. Elsewhere, tabs that act in the same instant can
- * use the same cookie. The API then closes the session and the user has to sign in again.
+ * Browsers have locks only on HTTPS and localhost. Elsewhere only the turns of one tab wait for each
+ * other, and tabs that act in the same instant can use the same cookie. The API then closes the
+ * session and the user has to sign in again.
  */
 export async function takeSessionTurn<Result>(
   task: () => Promise<Result>,
@@ -81,8 +86,31 @@ export async function takeSessionTurn<Result>(
     return task();
   }
 
-  if (!("locks" in navigator)) return run();
+  if (!("locks" in navigator)) return queueInTab(run, signal);
   return navigator.locks.request(LOCK_NAME, { signal }, run);
+}
+
+async function queueInTab<Result>(
+  run: () => Promise<Result>,
+  signal: AbortSignal | undefined,
+): Promise<Result> {
+  const previous = earlierTurns;
+
+  async function runAfterPrevious(): Promise<Result> {
+    await Promise.race([previous, rejectOnAbort(signal)]);
+    return run();
+  }
+
+  const turn = runAfterPrevious();
+  // A turn that was given up leaves the previous one running.
+  earlierTurns = Promise.allSettled([previous, turn]);
+  return turn;
+}
+
+function rejectOnAbort(signal: AbortSignal | undefined): Promise<never> {
+  return new Promise((_, reject) => {
+    signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
 }
 
 /**

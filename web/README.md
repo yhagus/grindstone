@@ -77,12 +77,12 @@ To refresh only the types from the current document, without Go, run `pnpm gener
 
 ## Sessions
 
-`$session`, in `app/utils/session.ts`, is the only code that knows the access token. Pages use `isSignedIn`, `activeIdentity`, `endedBy`, `signIn()` and `signOut()`.
+`$session`, in `app/utils/session.ts`, is the only code that knows the access token. Pages use `isSignedIn`, `activeIdentity`, `availableIdentities`, `endedBy`, `signIn()`, `selectIdentity()` and `signOut()`.
 
 - The access token lives in memory. A reload or a new tab gets a new one through the refresh cookie before the first page opens, so the user stays signed in.
 - The refresh token arrives as an HttpOnly cookie. The copy in the response body is ignored. Never put either token in `localStorage`, `sessionStorage` or a readable cookie.
 - A page is protected by the `dashboard` it belongs to. See [Dashboards](#dashboards). `app/plugins/route-guard.ts` sends signed-out visitors to `/login`, both when they open the page and when their session ends while they are on it, and returns them afterwards.
-- When the access token expires, `$api` refreshes it and sends the request once more, in full. Requests in flight share one refresh.
+- When the access token expires, `$api` refreshes it and sends the request once more, in full. Requests in flight share one refresh. A request made under one identity is never repeated under the other: it fails with `AUTH_UNAUTHENTICATED`.
 - Signing out always ends the session in the browser. When the API does not confirm it, the sign-in page says that the session may still be active. A reload does not bring it back, and the user can sign in again.
 - Only the API's refusal of the refresh cookie ends a session. When the API cannot be reached or answers with 429 or a server error, the page shows the problem and the user stays signed in.
 
@@ -90,7 +90,7 @@ This only controls what the browser shows. The API checks every request itself.
 
 ### Dashboards
 
-A session acts under one identity, and each identity has its own dashboard. `$session.activeIdentity` says which one, as the API last reported it at sign-in or refresh:
+A session acts under one identity, and each identity has its own dashboard. `$session.activeIdentity` says which one, as the API last reported it at sign-in, selection or refresh:
 
 | `activeIdentity`  | Start     | Layout          |
 | ----------------- | --------- | --------------- |
@@ -109,13 +109,15 @@ definePageMeta({ layout: "administrator", dashboard: "administrator" });
 
 The route guard sends every other session to its own start, also when the identity changes while the page is open. Link to `/` for "the dashboard" of whoever is signed in. `/dashboard` is the former address and redirects there.
 
+`/choose` and the header of both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The header offers it only while `availableIdentities` holds the other identity. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
+
 ### Several tabs
 
 The tabs of a browser share one refresh cookie. Each refresh replaces it, and the API closes the session when an old one is used again. `app/utils/sharedSession.ts` therefore coordinates the tabs:
 
-- One tab at a time signs in, signs out or refreshes, under a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API). Each tab gets an access token of its own, so no token travels between tabs.
+- One tab at a time signs in, signs out, refreshes or selects an identity, under a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API). Each tab gets an access token of its own, so no token travels between tabs.
 - Local storage holds the key `session` with a made-up id for each sign-in and whether that session is open or how it ended. Every tab follows it. An answer that arrives after its session ended or was replaced is ignored.
-- The key `session-identity` holds what that session acts under, so that a tab opens the right dashboard before it has asked the API.
+- The key `session-identity` holds what that session acts under, so that a tab opens the right dashboard before it has asked the API. An open tab does not follow a switch in another one: its next request is refused, and the refresh then tells it the new identity.
 - When another tab signs in while this one is signed in, this one reloads, so that nothing of the previous user stays on the screen.
 
 Some situations still cost a session or some time:

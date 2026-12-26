@@ -12,6 +12,8 @@ export const dashboardMessages = defineMessages({
       detail:
         "Your account can open the Staff and Administrator dashboards. Neither opens until you choose one.",
     },
+    administration: "Administration",
+    menu: "Menu",
     signOut: "Sign out",
     signingOut: "Signing out",
     profile: {
@@ -39,6 +41,8 @@ export const dashboardMessages = defineMessages({
       detail:
         "Akun Anda dapat membuka dasbor Staf dan Administrator. Keduanya belum terbuka sampai Anda memilih salah satu.",
     },
+    administration: "Administrasi",
+    menu: "Menu",
     signOut: "Keluar",
     signingOut: "Sedang keluar",
     profile: {

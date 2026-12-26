@@ -136,6 +136,42 @@ func testOutbox(t *testing.T, s *suite) {
 		}
 	})
 
+	t.Run("stopping worker hands an unfinished delivery back", func(t *testing.T) {
+		resume := pause(t, s.mailpit.container)
+		stopped := start(t, s.binary, "worker")
+		id := s.register(t, api, newAddress(), "Ada")
+		s.waitState(t, id, "processing")
+		// The mail server never answers, so the worker cannot finish in time.
+		stopped.shutdown(t)
+		if r := s.row(t, id); r.State != "pending" || r.Attempts != 0 || r.LastError != "interrupted" || r.Erased {
+			t.Fatalf("interrupted event = %+v, want it pending, with its payload and no attempt spent", r)
+		}
+		resume()
+		successor := start(t, s.binary, "worker")
+		s.waitDelivered(t, id)
+		s.waitMail(t, id, 1)
+		successor.shutdown(t)
+	})
+
+	t.Run("event whose workers keep crashing fails after five attempts", func(t *testing.T) {
+		resume := pause(t, s.mailpit.container)
+		id := s.register(t, api, newAddress(), "Ada")
+		for attempt := range 5 {
+			crashed := start(t, s.binary, "worker")
+			s.waitRow(t, id, func(r row) bool { return r.State == "processing" && r.Attempts == attempt+1 })
+			crashed.kill(t)
+			s.state.ExpireClaim(t, id)
+		}
+		resume()
+		worker := start(t, s.binary, "worker")
+		r := s.waitRow(t, id, func(r row) bool { return r.State == "failed" || r.State == "delivered" })
+		if r.State != "failed" || r.LastError != "attempts_exhausted" || !r.Erased {
+			t.Errorf("event of five crashed workers = %+v, want failed with its attempts exhausted", r)
+		}
+		s.waitMail(t, id, 0)
+		worker.shutdown(t)
+	})
+
 	api.shutdown(t)
 	t.Run("combined process serves and delivers", func(t *testing.T) {
 		combined := start(t, s.binary, "")

@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -10,7 +11,8 @@ import (
 )
 
 const (
-	// MaxDeliveryAttempts bounds how often a worker tries one event.
+	// MaxDeliveryAttempts bounds how often workers try one event. Attempts
+	// that ended with a crashed worker count too.
 	MaxDeliveryAttempts = 5
 	// FirstRetryDelay doubles after every failed attempt.
 	FirstRetryDelay = 10 * time.Second
@@ -50,7 +52,9 @@ type OutboxFinish struct {
 	RetryAt time.Time
 	// Error is a sanitized failure code, never provider text or content.
 	Error string
-	At    time.Time
+	// ReturnAttempt takes back the attempt the claim counted.
+	ReturnAttempt bool
+	At            time.Time
 }
 
 // OutboxRepo persists outbox delivery state. Implementations must make
@@ -76,7 +80,7 @@ type Queue interface {
 }
 
 // OutboxEvent is a claimed event with its decrypted payload. The worker
-// clears Payload after Send returns.
+// clears Payload after the handler returns.
 type OutboxEvent struct {
 	ID        string
 	Kind      string
@@ -85,12 +89,15 @@ type OutboxEvent struct {
 	CreatedAt time.Time
 }
 
-// Sender delivers one event. An error schedules another attempt unless it
-// wraps ErrUndeliverable or ErrStale. Error text is logged, so it must not
-// include payload content.
-type Sender interface {
-	Send(context.Context, OutboxEvent) error
-}
+// OutboxHandler carries out one event. An error schedules another attempt
+// unless it wraps ErrUndeliverable or ErrStale. Error text is logged, so it
+// must not include payload content.
+//
+// The same event can arrive again, even after its effect took place, because a
+// worker can stop before it records the outcome. A handler must leave one
+// effect: store it under the event ID, in one transaction, and treat an ID that
+// is already there as success. It must return soon after ctx ends.
+type OutboxHandler func(context.Context, OutboxEvent) error
 
 // OutboxDispatcher hands due events to the queue and recovers events whose
 // handoff or worker was lost.
@@ -163,14 +170,16 @@ const DeliveryJob = "outbox_delivery"
 type OutboxWorker struct {
 	Repo   OutboxRepo
 	Outbox *Outbox
-	Sender Sender
-	Logger *slog.Logger
-	Jobs   JobRecorder // Optional.
+	// Handlers holds the consumer of each event kind.
+	Handlers map[string]OutboxHandler
+	Logger   *slog.Logger
+	Jobs     JobRecorder // Optional.
 }
 
-// Deliver claims the event, sends it and records the outcome. It returns an
-// error only when the claim could not be read or recorded; the dispatcher
-// recovers such events after ClaimLease.
+// Deliver claims the event, passes it to its handler and records the outcome.
+// It returns an error only when the claim could not be read or recorded; the
+// dispatcher recovers such events after ClaimLease. Cancel ctx to interrupt the
+// attempt: the event is then due again at once.
 func (w *OutboxWorker) Deliver(ctx context.Context, id string) error {
 	started := time.Now()
 	outcome := "error"
@@ -217,14 +226,23 @@ func (w *OutboxWorker) attempt(ctx context.Context, r OutboxRecord, now time.Tim
 	if !r.ExpiresAt.IsZero() && !now.Before(r.ExpiresAt) {
 		return OutboxFinish{State: OutboxExpired, Error: "expired"}
 	}
+	// The workers of the earlier attempts stopped without an outcome.
+	if r.Attempts > MaxDeliveryAttempts {
+		return OutboxFinish{State: OutboxFailed, Error: "attempts_exhausted"}
+	}
 	payload, err := w.Outbox.open(r.ID, r.Ciphertext)
 	if err != nil {
 		return OutboxFinish{State: OutboxFailed, Error: "decrypt_failed"}
 	}
 	defer clear(payload)
-	ctx, cancel := context.WithTimeout(ctx, DeliveryTimeout)
+	handle, ok := w.Handlers[r.Kind]
+	if !ok {
+		// A newer release may have recorded it, so leave time to replace this one.
+		handle = func(context.Context, OutboxEvent) error { return fmt.Errorf("no handler for %q events", r.Kind) }
+	}
+	attempt, cancel := context.WithTimeout(ctx, DeliveryTimeout)
 	defer cancel()
-	err = w.Sender.Send(ctx, OutboxEvent{ID: r.ID, Kind: r.Kind, Payload: payload, Attempt: r.Attempts, CreatedAt: r.CreatedAt})
+	err = handle(attempt, OutboxEvent{ID: r.ID, Kind: r.Kind, Payload: payload, Attempt: r.Attempts, CreatedAt: r.CreatedAt})
 	switch {
 	case err == nil:
 		return OutboxFinish{State: OutboxDelivered}
@@ -233,6 +251,8 @@ func (w *OutboxWorker) attempt(ctx context.Context, r OutboxRecord, now time.Tim
 	case errors.Is(err, ErrUndeliverable):
 		w.Logger.Warn("outbox send rejected", "event_id", r.ID, "error", err)
 		return OutboxFinish{State: OutboxFailed, Error: "undeliverable"}
+	case errors.Is(ctx.Err(), context.Canceled):
+		return OutboxFinish{State: OutboxPending, Error: "interrupted", RetryAt: time.Now().UTC(), ReturnAttempt: true}
 	case r.Attempts >= MaxDeliveryAttempts:
 		w.Logger.Warn("outbox send failed", "event_id", r.ID, "error", err)
 		return OutboxFinish{State: OutboxFailed, Error: "attempts_exhausted"}

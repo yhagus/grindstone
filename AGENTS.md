@@ -67,7 +67,7 @@ The service `web` has them: put `docker compose exec web sh /app/scripts/web-con
 `pnpm` command to run it there.
 
 - Start: `make dev-web`, beside the running API.
-  `NUXT_PUBLIC_API_BASE_URL` points it at an API that is not on port 8000.
+  `API_UPSTREAM` points it at an API that is not on localhost:8001.
 - API calls go through the shared client `$api`, inside `unwrap`, as in
   `web/app/composables/useProfile.ts`. Branch on the `errorCode` of an `ApiError`, not its message.
 - `web/app/generated` holds types written from the OpenAPI document. After the API changes, run

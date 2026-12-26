@@ -52,10 +52,9 @@ func (s *spanBodies) String() string {
 	return s.all.String()
 }
 
-// testInvitations onboards Staff users without a mail server. base serves an
-// installation that sends mail and token belongs to its administrator.
-func testInvitations(t *testing.T, base, token string) {
-	t.Helper()
+// testInvitations onboards Staff users of the seeded installation without a
+// mail server.
+func testInvitations(t *testing.T) {
 	cfg, err := conf.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -67,8 +66,8 @@ func testInvitations(t *testing.T, base, token string) {
 	t.Cleanup(collector.Close)
 	addr, _, stop := startServer(t, append([]string{"MAIL_MODE=local", "SMTP_ADDR=", "EMAIL_VERIFICATION_ENABLED=true",
 		"LOG_LEVEL=debug", "OTEL_EXPORTER_OTLP_ENDPOINT=" + collector.URL}, generousLimits...)...)
-	defer stop() // Its worker would take the mail of later servers.
 	local := "http://" + addr
+	token := signInAs(t, local, "admin@example.test", adminPassword).AccessToken
 	const password = "invited-secret"
 
 	var secrets []string
@@ -164,7 +163,7 @@ func testInvitations(t *testing.T, base, token string) {
 
 	t.Run("only an active Administrator manages invitations", func(t *testing.T) {
 		open := issue(t, "guarded@invited.test")
-		createDual(t, base, token, state, "inviter")
+		createDual(t, local, token, state, "inviter")
 		staff := signInAs(t, local, "colleague@invited.test", password).AccessToken
 		undecided := signInAs(t, local, "inviter@selection.test", dualPassword).AccessToken
 		for _, caller := range []struct {
@@ -365,7 +364,7 @@ func testInvitations(t *testing.T, base, token string) {
 
 	t.Run("no invitation leads to a sign-in that is switched off", func(t *testing.T) {
 		open := issue(t, "stranded@invited.test")
-		administrator := createDual(t, base, token, state, "federated-inviter")
+		administrator := createDual(t, local, token, state, "federated-inviter")
 		state.PermitIdentities(t, "invitation-fixture", "administrator")
 		state.LinkProvider(t, "invitation-fixture", "inviter-1", administrator.ID)
 		apiHTTP(t, local, "PUT", "settings/admission", providerOnly, token, 200, "")

@@ -318,6 +318,9 @@ Assigning roles through `roleIds` also sets the identities:
   user left without an administrator role loses that identity, and a user left
   without any becomes Staff.
 
+`00008_user_identities.sql` applies the same rule to existing accounts. IDs,
+passwords, roles and sessions stay.
+
 #### Managing identities and sessions
 
 An Administrator manages other users with these operations. A Staff session gets
@@ -346,9 +349,6 @@ A custom role with every permission does not count.
 
 A change that could remove an Administrator must go through `keepAdministrator` in
 `internal/data/settings.go`, before its transaction locks anything else.
-
-`00008_user_identities.sql` applies the same rule to existing accounts. IDs,
-passwords, roles and sessions stay.
 
 ## Health and caching
 

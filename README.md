@@ -48,9 +48,11 @@ docker compose exec app make db-seed
 docker compose logs -f app web
 ```
 
-The API answers on http://localhost:8000 and the web application on
-http://localhost:3000. The first start downloads all dependencies and
-compiles the server, so `--wait`
+Open the application at http://localhost:8000. Its development server
+forwards `/api`, WebSockets included, to the API, so the browser needs one
+address. The API also answers directly on http://localhost:8001, for other
+clients, its documentation and its health endpoints. The first start
+downloads all dependencies and compiles the server, so `--wait`
 can take a few minutes. Inside Compose the application reaches its
 dependencies by service name, through the `environment` addresses in
 `compose.yaml`, while `.env` still supplies secrets. Run other
@@ -95,7 +97,7 @@ This creates a verified administrator. Reruns restore the admin grants and
 verification, preserving passwords and edits to the user role. Seeding fails
 if a custom role occupies a system name or the email belongs to a non-admin.
 
-In another terminal, run `curl http://localhost:8000/health`.
+In another terminal, run `curl http://localhost:8001/health`.
 Use Ctrl+C to stop the service. Run `make test` with
 Docker running. Testcontainers starts isolated database, Redis and Mailpit containers for the tests.
 The browser tests also need the tools that [Browser tests](#browser-tests) lists.
@@ -125,11 +127,51 @@ Compose: see [Background processing](#background-processing).
 
 `make web-image` builds the web application (override the tag with
 `WEB_IMAGE=`): its static files on nginx, as a non-root user on port 8080.
-The files keep the API address they are built with, so set it then:
+One image serves both arrangements below, because it reads the addresses when
+its container starts.
+
+### One address or two hosts
+
+By default the browser uses one address. The web container serves the
+application there and forwards `/api`, WebSockets included, to the API at
+`API_UPSTREAM`, which is `api:8000` unless you set it:
 
 ```sh
-make web-image NUXT_PUBLIC_API_BASE_URL=https://api.example.com
+docker network create grindstone
+docker run -d --name api --network grindstone --env-file prod.env -e TRUST_PROXY=true IMAGE api
+docker run -d --name web --network grindstone -p 127.0.0.1:8000:8080 WEB_IMAGE
 ```
+
+Publish no port for the API here: `TRUST_PROXY=true` makes it believe the
+client address that the web container sends, and anyone who reaches the API
+directly could send another.
+
+The application and the API can also have a host each on the same site, such
+as `app.example.com` and `api.example.com` behind your own proxy. Then tell
+the browser where the API is:
+
+```sh
+docker run -d --name web -p 127.0.0.1:8000:8080 \
+  -e NUXT_PUBLIC_API_BASE_URL=https://api.example.com WEB_IMAGE
+```
+
+| Setting of the API | One address | A host each |
+| --- | --- | --- |
+| `WEB_APP_URL` | that address | `https://app.example.com` |
+| `CORS_ORIGINS` | empty | `https://app.example.com` |
+
+Set `CORS_ORIGINS` in both cases, because production refuses its local
+default. Pages of any other origin can neither use a session nor read an
+answer. The hosts must share a site: the refresh cookie is `SameSite=Strict`.
+
+Production also marks that cookie `Secure`, so browsers keep it only over
+HTTPS. Chromium makes an exception for `localhost`: the tests sign in there
+over plain HTTP, with `APP_ENV=production` and `MAIL_MODE=local`. Other
+browsers may not, Safari in particular. Any other name or address, such as
+`http://192.168.1.10:8000`, needs HTTPS to keep a user signed in.
+
+[`web/README.md`](web/README.md#deployment) describes the settings and limits
+of the web container.
 
 ## Authentication
 
@@ -185,8 +227,8 @@ Inject `biz.Cache` only where needed. Queries bypass the cache by default.
 
 ## API documentation and generation
 
-Open [Swagger UI](http://localhost:8000/docs) or download the
-[OpenAPI specification](http://localhost:8000/openapi.json).
+Open [Swagger UI](http://localhost:8001/docs) or download the
+[OpenAPI specification](http://localhost:8001/openapi.json).
 Both routes are disabled by default in production. Set `DOCS_ENABLED`
 to `true` or `false` to override the default.
 
@@ -360,7 +402,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `EMAIL_VERIFICATION_TTL` | `24h` | Verification link lifetime |
 | `PASSWORD_RESET_TTL` | `1h` | Reset link lifetime |
 | `CSRF_ENABLED` | `true` | Deny cross-site browser mutations |
-| `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated browser origins allowed to call the API |
+| `CORS_ORIGINS` | `http://localhost:8000` | Comma-separated browser origins allowed to call the API from another address than its own |
 | `TRUST_PROXY` | `false` | Take the client IP from `X-Forwarded-For`; enable only behind your proxy |
 | `THROTTLE_LIMIT`, `THROTTLE_TTL` | `100`, `1m` | Requests per client IP across the API |
 | `AUTH_THROTTLE_REGISTER` | `5/1m` | Registrations per IP |
@@ -373,7 +415,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
 | `MAIL_FROM` | `Starter <no-reply@example.test>` | Sender of every mail |
-| `WEB_APP_URL` | `http://localhost:3000` | Frontend that mailed links open |
+| `WEB_APP_URL` | `http://localhost:8000` | Frontend that mailed links open |
 | `STORAGE_ENDPOINT` | `http://127.0.0.1:9000` | Object storage as the server reaches it |
 | `STORAGE_PUBLIC_ENDPOINT` | `http://localhost:9000` | Object storage as browsers reach it, in signed links |
 | `STORAGE_REGION` | `us-east-1` | Region of the object storage |
@@ -520,7 +562,7 @@ http://localhost:9090, Jaeger at http://localhost:16686 and an
 OpenTelemetry Collector on ports 4317 and 4318. Then set
 OTEL_EXPORTER_OTLP_ENDPOINT in .env to http://127.0.0.1:4318, or to
 http://otel-collector:4318 when the application runs in Compose, and
-restart it. Prometheus scrapes the server on port 8000; if a target
+restart it. Prometheus scrapes the server at `app:8000` inside Compose; if a target
 stays down, add the address it scrapes from to METRICS_ALLOWED_NETWORKS.
 
 
@@ -590,8 +632,10 @@ cd web
 pnpm install --frozen-lockfile
 ```
 
-With the API running, `pnpm dev` starts the web application alone on
-http://localhost:3000.
+With the API running in Compose, `pnpm dev` starts the web application alone
+on http://localhost:3000 and forwards `/api` to `localhost:8001`. Set
+`API_UPSTREAM` to another `host:port` when the API runs elsewhere. Mailed
+links still open `WEB_APP_URL`.
 
 The types of the API in `web/app/generated` come from the OpenAPI
 specification and are committed with it, so a build never generates
@@ -614,8 +658,11 @@ are missing, it prints what to run.
 `make test-feature` also runs the Playwright specs in `web/tests` in
 Chromium. `tests/browser` builds the web application, serves the static
 files and starts the API with its worker, the database, Redis and Mailpit,
-all on free ports. It installs nothing: without Node.js, pnpm, the web
-dependencies or the pinned Chromium it fails and prints what to run.
+all on free ports. It also builds the production image of the web application
+and repeats the sign-in journey through it, with one address and with a host
+each for the application and the API. It installs nothing: without Node.js,
+pnpm, the web dependencies or the pinned Chromium it fails and prints what to
+run.
 Install Chromium again whenever the Playwright version changes:
 
 ```sh
@@ -639,6 +686,13 @@ Specs directly in `web/tests` run with email verification and CSRF
 protection on. To test other settings, put specs in a directory below it
 and add a group to `tests/browser/browser_test.go` that selects it and
 lists the settings. A spec file that no group selects fails the suite.
+Specs in `web/tests/proxy` get a fixture in place of the API that echoes
+requests and WebSocket messages.
+
+The tests with a host each use names below `localhost`, such as
+`app.grindstone.localhost`. Chromium finds them by itself, but the specs also
+need them from the system: when a spec reports `ENOTFOUND`, add
+`127.0.0.1 app.grindstone.localhost api.grindstone.localhost` to `/etc/hosts`.
 
 `make tests-check` also reads `web/tests`. It rejects assertions that
 cannot fail, such as `expect(name).toBe(name)`, with the rule in
@@ -658,8 +712,8 @@ fail, the job keeps `web/test-results` as an artifact. To read a trace, run
 `pnpm exec playwright show-trace <trace.zip>` in `web/`.
 
 `web/README.md` explains how to install pnpm, configure the application, add
-components and deploy the static build. When you deploy it, set
-`WEB_APP_URL` and `CORS_ORIGINS` of the API to its origin.
+components and deploy the static build. When you deploy it, set the
+addresses that [One address or two hosts](#one-address-or-two-hosts) lists.
 
 `web/package.json` and `web/pnpm-lock.yaml` pin every dependency, and
 nothing upgrades them for you. To upgrade, change a version, run

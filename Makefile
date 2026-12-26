@@ -156,6 +156,15 @@ db-seed:
 db-status:
 	go run ./cmd/migrate status
 
+# Move a PostgreSQL 16 database to the pinned version, on the host with Docker.
+# docs/postgresql-upgrade.md explains the steps.
+.PHONY: db-backup db-restore
+db-backup:
+	@sh scripts/postgres-upgrade.sh backup "$$FROM" "$$BACKUP"
+
+db-restore:
+	@sh scripts/postgres-upgrade.sh restore "$$BACKUP" "$$TO"
+
 .PHONY: dev
 dev:
 	docker compose up --build

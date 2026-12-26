@@ -112,14 +112,16 @@ with missing secrets, placeholders or development defaults, and ignores
 ```sh
 docker run --rm --env-file prod.env --entrypoint /app/migrate IMAGE up
 docker run --rm --env-file prod.env --entrypoint /app/seed IMAGE
-docker run -d --env-file prod.env -p 8000:8000 IMAGE api
-docker run -d --env-file prod.env IMAGE worker
+docker run -d --env-file prod.env --stop-timeout 25 -p 8000:8000 IMAGE api
+docker run -d --env-file prod.env --stop-timeout 25 IMAGE worker
 ```
 
 Run migrations before starting a new release. Without an argument the
 server runs the API and workers in one process; `api` and `worker` let you
 scale them separately. Route traffic on `/readyz`, restart on `/livez`,
 and stop containers with SIGTERM (`docker stop`) so requests and jobs drain.
+Allow 25 seconds before the kill, as above or with `stop_grace_period` in
+Compose: see [Background processing](#background-processing).
 
 `make web-image` builds the web application (override the tag with
 `WEB_IMAGE=`): its static files on nginx, as a non-root user on port 8080.
@@ -178,6 +180,7 @@ Both `/readyz` and `/health` return 200 when the database and Redis respond,
 or 503 with `SERVICE_UNAVAILABLE` if either dependency is down.
 Set `REDIS_ADDR` to override the local Redis address (`127.0.0.1:6379`).
 The local Redis container accepts unauthenticated connections on loopback.
+[Redis and queued work](#redis-and-queued-work) covers its data and memory.
 Inject `biz.Cache` only where needed. Queries bypass the cache by default.
 
 ## API documentation and generation
@@ -340,7 +343,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `DOCS_ENABLED` | on outside production | Serve `/docs` and `/openapi.json` |
 | `REQUEST_TIMEOUT` | `10s` | Deadline of each HTTP and gRPC request; the throttle's Redis call gets a quarter of it |
 | `JWT_SECRET` | required secret | Signs access tokens; 32 random bytes or more |
-| `OUTBOX_ENCRYPTION_KEY` | required secret | Encrypts pending mail; 32 random bytes as hex, kept across restarts |
+| `OUTBOX_ENCRYPTION_KEY` | required secret | Encrypts pending events; 32 random bytes as hex, kept across restarts |
 | `DB_ADDR` | `127.0.0.1:5432` | Database host:port |
 | `DB_USER` | `starter` | Database user |
 | `DB_NAME` | `starter` | Database name |
@@ -364,7 +367,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `AUTH_THROTTLE_MAIL` | `3/15m` | Forgot-password and resend-verification requests per IP |
 | `AUTH_THROTTLE_RESET` | `10/15m` | Password resets per IP |
 | `WORKER_CONCURRENCY` | `10` | Background jobs a worker process runs at once, 1–1000 |
-| `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending mail is handed to Redis, 1s–1h |
+| `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending events are handed to Redis, 1s–1h |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
@@ -662,10 +665,41 @@ and commit both files.
 
 `go run ./cmd/server` serves the API and runs background workers in one
 process. Run `go run ./cmd/server api` and `go run ./cmd/server worker` to
-scale them separately. Mail requests are committed to the `outbox_events`
-table with the business change, then a worker hands their IDs to Redis
-and delivers them, so a Redis outage only delays mail. Keep
-OUTBOX_ENCRYPTION_KEY stable: pending mail encrypted with an old key is
+scale them separately. The API only records events: they stay pending until a
+worker runs. Mail and other critical events are committed to the
+`outbox_events` table with the business change, then a worker hands their IDs to
+Redis and handles them, so a Redis outage only delays them. Keep
+OUTBOX_ENCRYPTION_KEY stable: pending events encrypted with an old key are
 unreadable. Tune WORKER_CONCURRENCY and OUTBOX_DISPATCH_INTERVAL in
-configs/config.yaml. Finished events are deleted after seven days.
+configs/config.yaml.
+
+An event gets five attempts, 10s apart and doubling. An attempt whose worker
+crashed counts too, and its event is due again after five minutes. An event
+that gives up ends in the state `failed` with a reason in `last_error`, and the
+worker logs `outbox event failed`. Finished events lose their content at once
+and are deleted after seven days.
+
+On SIGTERM a worker takes no new jobs and gives running ones 8 seconds. It then
+interrupts them and returns their events, which the next worker takes at once
+without a lost attempt. The process ends within 20 seconds.
+
+To add an event, record it with `biz.Outbox.Record` inside the transaction of
+the change, and register a `biz.OutboxHandler` for its kind in `newWorker` in
+`cmd/server/main.go`. The same event can arrive twice, so a handler stores its
+effect under the event ID. `cmd/server/fixture.go` is an example that only
+`tests/queue` builds. An external system can deduplicate only if it accepts that
+ID: SMTP does not, so a crash at the wrong moment sends a mail twice.
+
+### Redis and queued work
+
+The Redis container writes every change to an append-only file, so queued jobs
+survive its replacement. The file is in the volume `redis-data`. Set
+`REDIS_DATA` in `.env` to an absolute host path to keep it there.
+
+Jobs share Redis with throttles, revocations and cached values. At 256 MB the
+policy `volatile-lru` evicts only keys with a lifetime, which jobs do not have.
+A Redis of your own needs persistence and the policy `volatile-lru` or
+`noeviction`. A worker logs `Redis can evict queued jobs` when it finds an
+`allkeys-` policy. An evicted job is not lost, because its event returns to the
+queue, but only after five minutes.
 

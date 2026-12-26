@@ -6,6 +6,8 @@ services:
         build:
             context: .
             target: dev
+        # Longer than the server needs to finish or hand back its work.
+        stop_grace_period: 25s
         volumes:
             - .:/app
             - go-mod:/go/pkg/mod
@@ -139,6 +141,7 @@ services:
             - 127.0.0.1:6379:6379
 volumes:
     postgres-data:
+    redis-data:
     go-mod:
     go-build:
     web-modules:

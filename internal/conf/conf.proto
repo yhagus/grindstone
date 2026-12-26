@@ -48,6 +48,9 @@ message Config {
   // How mail leaves the installation: smtp, or local without a mail server.
   string mail_mode = 31;
 
+  // Whether db_addr is the database container of the deployment itself.
+  bool db_bundled = 32;
+
   // Browser and abuse controls. Numbered from 40 to leave room for other settings.
   repeated string cors_origins = 40;
   bool trust_proxy = 41;

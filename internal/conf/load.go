@@ -17,6 +17,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Load reads and checks the settings of this process: its environment first,
+// then the local file of a development or test run, then configs/config.yaml.
 func Load() (*Config, error) {
 	mode, ok := os.LookupEnv("APP_ENV")
 	if !ok {
@@ -38,6 +40,48 @@ func Load() (*Config, error) {
 	default:
 		return nil, errors.New("APP_ENV must be development, test or production")
 	}
+	defaults, err := readDefaults()
+	if err != nil {
+		return nil, err
+	}
+	return build(mode, func(key string) string {
+		if value, ok := os.LookupEnv(key); ok {
+			return value
+		}
+		if value, ok := local[key]; ok {
+			return value
+		}
+		return defaults[key]
+	})
+}
+
+// ValidateInstallation checks values, the settings of an environment file, as
+// the server, the first seed and object storage under mode need them. It
+// ignores the environment of this process, and its errors name the setting
+// without its value.
+func ValidateInstallation(mode string, values map[string]string) error {
+	defaults, err := readDefaults()
+	if err != nil {
+		return err
+	}
+	lookup := func(key string) string {
+		if value, ok := values[key]; ok {
+			return value
+		}
+		return defaults[key]
+	}
+	cfg, err := build(mode, lookup)
+	if err != nil {
+		return err
+	}
+	if err := cfg.ValidateSeed(); err != nil {
+		return err
+	}
+	return checkStorage(cfg, lookup)
+}
+
+// readDefaults reads configs/config.yaml, which must not hold secrets.
+func readDefaults() (map[string]string, error) {
 	data, err := os.ReadFile("configs/config.yaml")
 	if err != nil {
 		return nil, err
@@ -46,20 +90,17 @@ func Load() (*Config, error) {
 	if yaml.Unmarshal(data, &defaults) != nil {
 		return nil, errors.New("invalid configs/config.yaml: expected scalar settings")
 	}
-	lookup := func(key string) string {
-		if value, ok := os.LookupEnv(key); ok {
-			return value
-		}
-		if value, ok := local[key]; ok {
-			return value
-		}
-		return defaults[key]
-	}
-	for _, key := range []string{"JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "DB_PASSWORD", "SEED_ADMIN_PASSWORD", "SMTP_PASSWORD", "METRICS_TOKEN"} {
+	for _, key := range []string{"JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "DB_PASSWORD", "SEED_ADMIN_PASSWORD", "SMTP_PASSWORD", "METRICS_TOKEN", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY"} {
 		if _, ok := defaults[key]; ok {
 			return nil, fmt.Errorf("remove %s from configs/config.yaml and supply it via the environment", key)
 		}
 	}
+	return defaults, nil
+}
+
+// build checks the settings that lookup returns and converts them.
+func build(mode string, lookup func(string) string) (*Config, error) {
+	var err error
 	cfg := &Config{
 		AppEnv:              mode,
 		HttpAddr:            lookup("HTTP_ADDR"),
@@ -109,7 +150,13 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	addresses := loadTransport(cfg, lookup)
-	addresses["REDIS_ADDR"], addresses["DB_ADDR"], addresses["SMTP_ADDR"] = cfg.RedisAddr, cfg.DbAddr, cfg.SmtpAddr
+	addresses["REDIS_ADDR"], addresses["DB_ADDR"] = cfg.RedisAddr, cfg.DbAddr
+	if cfg.MailMode == MailModeSMTP {
+		if cfg.SmtpAddr == "" {
+			return nil, errors.New("SMTP_ADDR must name a mail server; set MAIL_MODE=local to run without one")
+		}
+		addresses["SMTP_ADDR"] = cfg.SmtpAddr
+	}
 	for key, addr := range addresses {
 		_, port, err := net.SplitHostPort(addr)
 		if err != nil || port == "" {

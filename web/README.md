@@ -107,7 +107,11 @@ Give every page of a dashboard its layout and its identity:
 definePageMeta({ layout: "administrator", dashboard: "administrator" });
 ```
 
-The route guard sends every other session to its own start, also when the identity changes while the page is open. Link to `/` for "the dashboard" of whoever is signed in. `/dashboard` is the former address and redirects there.
+The route guard sends every other session to its own start, also when the identity changes while the page is open. Following a link never changes the identity. Link to `/` for "the dashboard" of whoever is signed in. `/dashboard` is the former address and redirects there.
+
+`/login` and `/choose` keep the page that the visitor asked for in the query parameter `redirect`, so it survives a reload at each step. `readReturnPath()` in `app/utils/returnPath.ts` accepts only a page with a `dashboard` in this application and ignores everything else. It opens when the identity permits it, and otherwise the session goes to its own start.
+
+After each change of page, `app/plugins/page-focus.ts` moves the focus to the `main` element of `PageFrame`, so that keyboard and screen reader users continue in the new page.
 
 `/choose` and the header of both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The header offers it only while `availableIdentities` holds the other identity. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
 
@@ -117,7 +121,8 @@ The tabs of a browser share one refresh cookie. Each refresh replaces it, and th
 
 - One tab at a time signs in, signs out, refreshes or selects an identity, under a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API). Each tab gets an access token of its own, so no token travels between tabs.
 - Local storage holds the key `session` with a made-up id for each sign-in and whether that session is open or how it ended. Every tab follows it. An answer that arrives after its session ended or was replaced is ignored.
-- The key `session-identity` holds what that session acts under, so that a tab opens the right dashboard before it has asked the API. An open tab does not follow a switch in another one: its next request is refused, and the refresh then tells it the new identity.
+- The key `session-identity` holds what that session acts under, so that a tab opens the right dashboard before it has asked the API. When one tab switches, the others drop their access token, their data and the old page at once and open the new dashboard. A tab never sends a request that its page made under the earlier identity.
+- With the identity goes its generation, which the API counts up with every change and puts in the claim `gen` of the access token. An answer with a lower generation than the noted one is out of date and is ignored, in whichever order the answers arrive.
 - When another tab signs in while this one is signed in, this one reloads, so that nothing of the previous user stays on the screen.
 
 Some situations still cost a session or some time:
@@ -125,7 +130,8 @@ Some situations still cost a session or some time:
 - When the connection drops after the API replaced the cookie, the browser never receives the new one. The next refresh is refused and the user signs in again.
 - When a tab is closed or reloaded while it refreshes, its request goes on. The next refresh waits up to 2 seconds for that answer. An answer that takes longer ends the session as above.
 - A tab that cannot get its turn within 10 seconds reports that the server could not be reached. The user can try again.
-- Browsers have Web Locks only on HTTPS and localhost. On any other address, two tabs that refresh in the same instant can end the session.
+- A tab that sends no request does not notice that its session was revoked elsewhere. The first tab that does tells the others.
+- Browsers have Web Locks only on HTTPS and localhost. On any other address, the tabs claim a refresh through a note in local storage, which adds 100 milliseconds to each. Two tabs can still use the same cookie, and end the session, when a refresh takes longer than 2 seconds.
 
 ## Registration
 

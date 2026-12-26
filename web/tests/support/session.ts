@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import type { Router } from "vue-router";
 
 import type { ApiClient } from "../../app/utils/api";
@@ -58,4 +58,16 @@ export async function holdAnswer(page: Page, url: string) {
     await route.fulfill({ response });
   });
   return { answered: answered.promise, release: released.resolve };
+}
+
+/** Makes every page that opens from now on work as on plain HTTP, where browsers have no Web Locks. */
+export async function removeLocks(target: BrowserContext | Page): Promise<void> {
+  await target.addInitScript(() => Reflect.deleteProperty(Navigator.prototype, "locks"));
+}
+
+/** Keeps the page from hearing what other tabs do, as when the browser tells a tab in the background late. */
+export async function silenceOtherTabs(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.addEventListener("storage", (event) => event.stopImmediatePropagation());
+  });
 }

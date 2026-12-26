@@ -12,6 +12,12 @@ export interface SessionRecord {
   status: "open" | SessionEnd;
 }
 
+/** What a session acts under. The API counts up `generation` with every change of the identity. */
+export interface IdentityRecord {
+  activeIdentity: SessionIdentity;
+  generation: number;
+}
+
 const RECORD_KEY = "session";
 const IDENTITY_KEY = "session-identity";
 const REFRESH_STARTED_KEY = "session-refresh-started";
@@ -26,6 +32,8 @@ const STATUSES: readonly unknown[] = [
 
 const ABANDONED_REFRESH_LIMIT_MS = 2_000;
 const ABANDONED_REFRESH_CHECK_MS = 50;
+// Longer than a note takes to show in the other tabs.
+const REFRESH_CLAIM_MS = 100;
 
 export function readSessionRecord(): SessionRecord | undefined {
   const value = readJson(RECORD_KEY);
@@ -41,26 +49,28 @@ export function writeSessionRecord({ id, status }: SessionRecord): void {
  * Notes what session `id` acts under. This is apart from the record, so that writing it can never
  * reopen a session that another tab has just ended. Write it before a new record.
  */
-export function writeSessionIdentity(id: string, activeIdentity: SessionIdentity): void {
-  writeItem(IDENTITY_KEY, JSON.stringify({ id, activeIdentity }));
+export function writeSessionIdentity(
+  id: string,
+  { activeIdentity, generation }: IdentityRecord,
+): void {
+  writeItem(IDENTITY_KEY, JSON.stringify({ id, activeIdentity, generation }));
 }
 
 /** What session `id` acted under when a tab last heard from the API. */
-export function readSessionIdentity(id: string): SessionIdentity | undefined {
+export function readSessionIdentity(id: string): IdentityRecord | undefined {
   const value = readJson(IDENTITY_KEY);
   const isAboutSession =
     typeof value === "object" && value !== null && "id" in value && value.id === id;
-  if (!isAboutSession || !("activeIdentity" in value)) return undefined;
-  return isSessionIdentity(value.activeIdentity) ? value.activeIdentity : undefined;
+  return isAboutSession && isIdentityRecord(value) ? value : undefined;
 }
 
 /** Settles once every turn that this tab took without a lock is over. Never rejects. */
 let earlierTurns: Promise<unknown> = Promise.resolve();
 
-/** Calls `listener` after another tab wrote the record, or may have done so unnoticed. */
+/** Calls `listener` after another tab wrote the record or the identity, or may have done so unnoticed. */
 export function onSessionRecordChange(listener: () => void): void {
   window.addEventListener("storage", (event) => {
-    if (event.key === RECORD_KEY) listener();
+    if (event.key === RECORD_KEY || event.key === IDENTITY_KEY) listener();
   });
   // A page that the back button brings back from memory was not told what changed meanwhile.
   window.addEventListener("pageshow", (event) => {
@@ -74,8 +84,7 @@ export function onSessionRecordChange(listener: () => void): void {
  * `signal` gives up waiting for the turn.
  *
  * Browsers have locks only on HTTPS and localhost. Elsewhere only the turns of one tab wait for each
- * other, and tabs that act in the same instant can use the same cookie. The API then closes the
- * session and the user has to sign in again.
+ * other, and `trackRefresh` keeps the tabs from using the same cookie.
  */
 export async function takeSessionTurn<Result>(
   task: () => Promise<Result>,
@@ -118,10 +127,33 @@ function rejectOnAbort(signal: AbortSignal | undefined): Promise<never> {
  * is closed, and also when `send` throws: a reload makes it throw although the request goes on.
  */
 export async function trackRefresh<Answer>(send: () => Promise<Answer>): Promise<Answer> {
-  writeItem(REFRESH_STARTED_KEY, String(Date.now()));
+  const note = "locks" in navigator ? noteRefresh() : await claimRefresh();
   const answer = await send();
-  removeItem(REFRESH_STARTED_KEY);
+  if (readItem(REFRESH_STARTED_KEY) === note) removeItem(REFRESH_STARTED_KEY);
   return answer;
+}
+
+/**
+ * Lets one tab at a time refresh in a browser without locks. A switch makes every other tab refresh
+ * in the same instant, and the API closes the session when two of them use the same cookie. The tab
+ * whose note is still there after a moment goes first. Returns that note.
+ */
+async function claimRefresh(): Promise<string> {
+  while (true) {
+    await waitForAbandonedRefresh();
+    const note = noteRefresh();
+    const isStored = readItem(REFRESH_STARTED_KEY) === note;
+    if (isStored) await sleep(REFRESH_CLAIM_MS);
+    // Without storage, no tab can tell another anything.
+    if (!isStored || readItem(REFRESH_STARTED_KEY) === note) return note;
+  }
+}
+
+/** Returns the note, which differs from that of any other tab. */
+function noteRefresh(): string {
+  const note = `${Date.now()}-${Math.random()}`;
+  writeItem(REFRESH_STARTED_KEY, note);
+  return note;
 }
 
 /**
@@ -130,15 +162,19 @@ export async function trackRefresh<Answer>(send: () => Promise<Answer>): Promise
  */
 async function waitForAbandonedRefresh(): Promise<void> {
   while (isRefreshUnderWay()) {
-    await new Promise((resolve) => setTimeout(resolve, ABANDONED_REFRESH_CHECK_MS));
+    await sleep(ABANDONED_REFRESH_CHECK_MS);
   }
+}
+
+function sleep(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
 function isRefreshUnderWay(): boolean {
   const startedAt = readItem(REFRESH_STARTED_KEY);
   if (!startedAt) return false;
 
-  const age = Date.now() - Number(startedAt);
+  const age = Date.now() - Number.parseInt(startedAt);
   return age >= 0 && age < ABANDONED_REFRESH_LIMIT_MS;
 }
 
@@ -150,6 +186,15 @@ function isSessionRecord(value: unknown): value is SessionRecord {
     typeof value.id === "string" &&
     "status" in value &&
     STATUSES.includes(value.status)
+  );
+}
+
+function isIdentityRecord(value: object): value is IdentityRecord {
+  return (
+    "activeIdentity" in value &&
+    isSessionIdentity(value.activeIdentity) &&
+    "generation" in value &&
+    typeof value.generation === "number"
   );
 }
 

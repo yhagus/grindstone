@@ -12,6 +12,7 @@ import {
   openPublicPage,
   PROFILE_URL,
   REFRESH_URL,
+  removeLocks,
 } from "./support/session";
 import { signIn, submitSignInForm } from "./support/signIn";
 import { startSlowApi } from "./support/slowApi";
@@ -101,7 +102,7 @@ test("ends access in every tab once the session is revoked elsewhere", async ({
 
 test("ignores a refresh that answers after the sign-out", async ({ context, request }) => {
   // Without locks, the sign-out does not wait for the refresh and really finishes first.
-  await context.addInitScript(() => Reflect.deleteProperty(Navigator.prototype, "locks"));
+  await removeLocks(context);
   const [first, second] = await openTwoTabs(context, await createVerifiedAccount(request));
   const refresh = await holdAnswer(second, REFRESH_URL);
   await second.reload();

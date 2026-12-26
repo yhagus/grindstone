@@ -29,7 +29,7 @@ const messages = useMessages(commonMessages);
             {{ dashboardName }}
           </span>
         </div>
-        <div class="flex items-center gap-4 text-sm font-medium">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium">
           <slot name="navigation" />
           <LanguageSwitcher />
         </div>

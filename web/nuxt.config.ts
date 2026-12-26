@@ -3,6 +3,9 @@ import tailwindcss from "@tailwindcss/vite";
 // Shown in the header and in every page title.
 const appName = "Web application";
 
+// Where the development server forwards /api, as host:port. The production image has the same setting.
+const apiUpstream = process.env.API_UPSTREAM || "localhost:8001";
+
 export default defineNuxtConfig({
   compatibilityDate: "2026-12-25",
   telemetry: false,
@@ -13,13 +16,19 @@ export default defineNuxtConfig({
 
   devServer: { port: 3000 },
 
+  nitro: {
+    // The target repeats the prefix, because the proxy removes it. This also catches page addresses
+    // that start with "/api", such as /api-keys. nginx.conf.template does not.
+    devProxy: { "/api": { target: `http://${apiUpstream}/api`, ws: true } },
+  },
+
   runtimeConfig: {
     // Public values reach the browser. Never put a secret here.
     public: {
       appName,
-      // Set NUXT_PUBLIC_API_BASE_URL to change it. No trailing slash.
-      // The static build keeps the value it was built with.
-      apiBaseUrl: "http://localhost:8000",
+      // Empty means the address of this application, which then forwards /api. For an API on an
+      // address of its own, set NUXT_PUBLIC_API_BASE_URL, without a trailing slash.
+      apiBaseUrl: "",
     },
   },
 

@@ -16,8 +16,11 @@ services:
             SMTP_ADDR: "mailpit:1025"
             # Browsers use STORAGE_PUBLIC_ENDPOINT, an address on the host.
             STORAGE_ENDPOINT: "http://rustfs:9000"
+        # The browser reaches the API through the web application. This port is
+        # for other clients, the API documentation and a web application that runs
+        # on the host.
         ports:
-            - "127.0.0.1:8000:8000"
+            - "127.0.0.1:8001:8000"
         healthcheck:
             test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/readyz"]
             interval: 5s
@@ -28,10 +31,10 @@ services:
             start_interval: 2s
         # So that make dev-api, which names this service alone, starts them too.
         depends_on: [postgres, redis, rustfs, mailpit]
-    # The web application. It and the API neither wait for each other nor stop
-    # together. The browser calls the API from outside Compose, at its address on
-    # the host. When you change that port, set NUXT_PUBLIC_API_BASE_URL in
-    # web/.env.
+    # The web application, which is the address to open in a browser. Its
+    # development server forwards /api to API_UPSTREAM. It and the API neither
+    # wait for each other nor stop together. When you change its port on the host,
+    # set WEB_APP_URL and CORS_ORIGINS in .env to the new address.
     web:
         build:
             context: ./web
@@ -51,6 +54,7 @@ services:
             - ./internal/server:/app/internal/server:ro
         environment:
             NUXT_HOST: "0.0.0.0"
+            API_UPSTREAM: "app:8000"
             # Bind mounts do not always deliver file events, so poll for changes.
             CHOKIDAR_USEPOLLING: "true"
             # Beside the installed packages, so that they are linked, not copied.
@@ -58,7 +62,7 @@ services:
             # Replace packages of another version or platform without asking.
             pnpm_config_confirm_modules_purge: "false"
         ports:
-            - "127.0.0.1:3000:3000"
+            - "127.0.0.1:8000:3000"
         healthcheck:
             test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
             interval: 5s

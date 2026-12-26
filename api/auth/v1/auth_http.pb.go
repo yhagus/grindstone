@@ -555,6 +555,7 @@ func (c *AuthServiceHTTPClientImpl) VerifyEmail(ctx context.Context, in *VerifyE
 }
 
 const OperationSessionServiceListMySessions = "/api.auth.v1.SessionService/ListMySessions"
+const OperationSessionServiceListSessions = "/api.auth.v1.SessionService/ListSessions"
 const OperationSessionServiceListUserSessions = "/api.auth.v1.SessionService/ListUserSessions"
 const OperationSessionServiceRevokeMySession = "/api.auth.v1.SessionService/RevokeMySession"
 const OperationSessionServiceRevokeOtherSessions = "/api.auth.v1.SessionService/RevokeOtherSessions"
@@ -562,6 +563,8 @@ const OperationSessionServiceRevokeUserSession = "/api.auth.v1.SessionService/Re
 
 type SessionServiceHTTPServer interface {
 	ListMySessions(context.Context, *ListMySessionsRequest) (*ListMySessionsResponse, error)
+	// ListSessions ListSessions lists the live sessions of every user, the newest first.
+	ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error)
 	ListUserSessions(context.Context, *ListUserSessionsRequest) (*ListUserSessionsResponse, error)
 	RevokeMySession(context.Context, *RevokeMySessionRequest) (*RevokeMySessionResponse, error)
 	RevokeOtherSessions(context.Context, *RevokeOtherSessionsRequest) (*RevokeOtherSessionsResponse, error)
@@ -570,11 +573,31 @@ type SessionServiceHTTPServer interface {
 
 func RegisterSessionServiceHTTPServer(s *http.Server, srv SessionServiceHTTPServer) {
 	r := s.Route("/")
+	r.Handle("GET", "/api/v1/sessions", _SessionService_ListSessions0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/users/{id}/sessions", _SessionService_ListUserSessions0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/users/{id}/sessions/{session_id}", _SessionService_RevokeUserSession0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/auth/sessions", _SessionService_ListMySessions0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/auth/sessions/{id}", _SessionService_RevokeMySession0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/auth/sessions", _SessionService_RevokeOtherSessions0_HTTP_Handler(srv))
+}
+
+func _SessionService_ListSessions0_HTTP_Handler(srv SessionServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListSessionsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationSessionServiceListSessions)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListSessions(ctx, req.(*ListSessionsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListSessionsResponse)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _SessionService_ListUserSessions0_HTTP_Handler(srv SessionServiceHTTPServer) func(ctx http.Context) error {
@@ -683,6 +706,8 @@ func _SessionService_RevokeOtherSessions0_HTTP_Handler(srv SessionServiceHTTPSer
 
 type SessionServiceHTTPClient interface {
 	ListMySessions(ctx context.Context, req *ListMySessionsRequest, opts ...http.CallOption) (rsp *ListMySessionsResponse, err error)
+	// ListSessions ListSessions lists the live sessions of every user, the newest first.
+	ListSessions(ctx context.Context, req *ListSessionsRequest, opts ...http.CallOption) (rsp *ListSessionsResponse, err error)
 	ListUserSessions(ctx context.Context, req *ListUserSessionsRequest, opts ...http.CallOption) (rsp *ListUserSessionsResponse, err error)
 	RevokeMySession(ctx context.Context, req *RevokeMySessionRequest, opts ...http.CallOption) (rsp *RevokeMySessionResponse, err error)
 	RevokeOtherSessions(ctx context.Context, req *RevokeOtherSessionsRequest, opts ...http.CallOption) (rsp *RevokeOtherSessionsResponse, err error)
@@ -704,6 +729,23 @@ func (c *SessionServiceHTTPClientImpl) ListMySessions(ctx context.Context, in *L
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationSessionServiceListMySessions),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListSessions ListSessions lists the live sessions of every user, the newest first.
+func (c *SessionServiceHTTPClientImpl) ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...http.CallOption) (*ListSessionsResponse, error) {
+	var out ListSessionsResponse
+	pattern := "/api/v1/sessions"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationSessionServiceListSessions),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

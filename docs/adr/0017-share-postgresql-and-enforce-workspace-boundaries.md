@@ -20,6 +20,6 @@ Use optimistic concurrency control for structured records. If two users edit the
 
 ## Verification
 
-Align PostgreSQL development and test environments on the [version 18 target](0002-run-three-application-containers.md#deployment-boundary). The current [development configuration](../../compose.yaml#L129) and [test setup](../../tests/support/database.go#L29-L38) still select PostgreSQL 16.
+Development and test environments run the [version 18 target](0002-run-three-application-containers.md#deployment-boundary). The [dependency definitions](../../deploy/compose/dependencies.yaml) record the version for both. PostgreSQL 16 remains only for the upgrade rehearsal.
 
 Each change in behavior needs a feature test through a public entry point with literal expectations. Cover complex business rules, PostgreSQL integration, API contracts, scoped permissions, cross-workspace isolation and migrations. Exercise user-facing workflows in the browser and check both English and Bahasa Indonesia.

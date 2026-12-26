@@ -53,7 +53,8 @@ web-check:
 	$(WEB) check
 
 # Writes the static files of the web application to web/.output/public.
-# NUXT_PUBLIC_API_BASE_URL sets the address of the API they call.
+# NUXT_PUBLIC_API_BASE_URL sets the address of the API they call. Without it,
+# they call the address that serves them.
 web-build:
 	@sh scripts/web-tools.sh "Builds of web/"
 	$(WEB) build
@@ -110,9 +111,8 @@ image:
 	docker build -t "$(IMAGE)" .
 
 # Build the production image of the web application: its static files on nginx.
-# NUXT_PUBLIC_API_BASE_URL sets the address of the API they call.
 web-image:
-	docker build -t "$(WEB_IMAGE)" $(if $(NUXT_PUBLIC_API_BASE_URL),--build-arg NUXT_PUBLIC_API_BASE_URL="$(NUXT_PUBLIC_API_BASE_URL)") web
+	docker build -t "$(WEB_IMAGE)" web
 
 proto:
 	$(BUF) generate --path api --path internal/conf $(if $(OUT),--output "$(OUT)")

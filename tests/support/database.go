@@ -30,7 +30,7 @@ type Database struct {
 func StartDatabase(t *testing.T) Database {
 	t.Helper()
 	ctx := t.Context()
-	pg, err := postgres.Run(ctx, "postgres:16-alpine",
+	pg, err := postgres.Run(ctx, Image(t, "postgres"),
 		postgres.WithUsername("starter"),
 		postgres.WithDatabase("starter"),
 		postgres.WithPassword(password),

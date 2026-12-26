@@ -45,6 +45,12 @@ message Config {
   // Deadline of each HTTP and gRPC request.
   int32 request_timeout_seconds = 30;
 
+  // How mail leaves the installation: smtp, or local without a mail server.
+  string mail_mode = 31;
+
+  // Whether db_addr is the database container of the deployment itself.
+  bool db_bundled = 32;
+
   // Browser and abuse controls. Numbered from 40 to leave room for other settings.
   repeated string cors_origins = 40;
   bool trust_proxy = 41;
@@ -55,6 +61,15 @@ message Config {
   bool metrics_enabled = 51;
   string metrics_token = 52;
   repeated string metrics_allowed_networks = 53; // CIDR prefixes.
+
+  // Object storage. Empty without the storage keys. Numbered from 60 to leave
+  // room for other settings.
+  string storage_endpoint = 60; // The address the server uses.
+  string storage_public_endpoint = 61; // The address of the same store in signed links.
+  string storage_region = 62;
+  string storage_bucket = 63;
+  string storage_access_key = 64;
+  string storage_secret_key = 65;
 }
 
 // Throttle holds per-client-IP request limits. Endpoint limits replace the

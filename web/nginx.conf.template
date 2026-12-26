@@ -1,0 +1,82 @@
+# The image fills in the ${...} settings when the container starts. Every other
+# variable is one of nginx's own.
+
+# Only WebSocket upgrades pass. Any other protocol could carry requests past this proxy.
+map $http_upgrade $api_upgrade {
+    default "";
+    ~*^websocket$ websocket;
+}
+map $api_upgrade $api_connection {
+    default upgrade;
+    "" "";
+}
+
+# Whether the peer itself, not the client it names, is in TRUSTED_PROXIES.
+geo $realip_remote_addr $is_trusted_proxy {
+    default 0;
+    ${TRUSTED_PROXY_GEO_ENTRIES}
+}
+# Only a trusted proxy may say which scheme the client used.
+map "$is_trusted_proxy $http_x_forwarded_proto" $client_scheme {
+    default $scheme;
+    "1 http" http;
+    "1 https" https;
+}
+
+# Emailed links and API requests can carry secrets in their query string, so no
+# log may contain one. $uri has none, unlike $request.
+log_format failed_api_request '$time_iso8601 $status "$request_method $uri" '
+                              'upstream=$upstream_addr upstream_status=$upstream_status';
+map $status $is_server_error {
+    default 0;
+    ~^5 1;
+}
+
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+    access_log off;
+    # nginx's own error messages quote the whole request line. Failed API
+    # requests are logged below instead.
+    error_log /dev/null emerg;
+
+    # When the peer is a trusted proxy, $remote_addr becomes the last address in
+    # X-Forwarded-For that is not one. From any other peer the header is ignored.
+    ${TRUSTED_PROXY_DIRECTIVES}
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+
+    # The API gets the path and query exactly as the browser sent them.
+    location ~ ^/api(/|$) {
+        # A name in a variable is looked up while serving, not once at the
+        # start. The container therefore starts before the API does and finds
+        # it again under a new address.
+        resolver ${NGINX_LOCAL_RESOLVERS} valid=5s;
+        resolver_timeout 5s;
+        set $api_upstream "http://${API_UPSTREAM}";
+        proxy_pass $api_upstream;
+        proxy_connect_timeout 5s;
+
+        proxy_set_header Host $http_host;
+        proxy_set_header Upgrade $api_upgrade;
+        proxy_set_header Connection $api_connection;
+
+        # Replaces what the client claims. The API trusts the first address in
+        # X-Forwarded-For, so nothing may be appended to the client's own list.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $client_scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Forwarded "";
+
+        access_log /var/log/nginx/access.log failed_api_request if=$is_server_error;
+    }
+
+    # The browser renders every page, so any path that is not a file gets the
+    # shell, with status 200 and no redirect.
+    location / {
+        try_files $uri /200.html;
+        # The build leaves this placeholder where the shell holds the setting.
+        sub_filter __API_BASE_URL__ "${NUXT_PUBLIC_API_BASE_URL}";
+        sub_filter_once off;
+    }
+}

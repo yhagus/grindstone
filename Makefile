@@ -17,10 +17,10 @@ generate: proto
 	@sh scripts/web-types.sh generate
 
 # The pipeline runs check, cover, build, web-build and image; `make ci` runs them here.
-.PHONY: ci check fmt fmt-check tests-check imports imports-check lint vet vuln
+.PHONY: ci check fmt fmt-check pins-check tests-check imports imports-check lint vet vuln
 ci: check cover build web-build image
 
-check: fmt-check tests-check imports-check vet lint vuln generate-check web-check
+check: fmt-check pins-check tests-check imports-check vet lint vuln generate-check web-check
 
 fmt:
 	$(GO_FILES) | xargs gofmt -w
@@ -28,6 +28,10 @@ fmt:
 fmt-check:
 	@out=$$($(GO_FILES) | xargs gofmt -l); \
 	if [ -n "$$out" ]; then echo "Not formatted (run make fmt):"; echo "$$out"; exit 1; fi
+
+# Rejects files that disagree about the version of a tool or an image.
+pins-check:
+	go run scripts/check-pins.go .
 
 # Rejects assertions that cannot fail. Checks for tests in other languages
 # belong in this target too, so every pipeline runs them.
@@ -49,7 +53,8 @@ web-check:
 	$(WEB) check
 
 # Writes the static files of the web application to web/.output/public.
-# NUXT_PUBLIC_API_BASE_URL sets the address of the API they call.
+# NUXT_PUBLIC_API_BASE_URL sets the address of the API they call. Without it,
+# they call the address that serves them.
 web-build:
 	@sh scripts/web-tools.sh "Builds of web/"
 	$(WEB) build
@@ -106,9 +111,8 @@ image:
 	docker build -t "$(IMAGE)" .
 
 # Build the production image of the web application: its static files on nginx.
-# NUXT_PUBLIC_API_BASE_URL sets the address of the API they call.
 web-image:
-	docker build -t "$(WEB_IMAGE)" $(if $(NUXT_PUBLIC_API_BASE_URL),--build-arg NUXT_PUBLIC_API_BASE_URL="$(NUXT_PUBLIC_API_BASE_URL)") web
+	docker build -t "$(WEB_IMAGE)" web
 
 proto:
 	$(BUF) generate --path api --path internal/conf $(if $(OUT),--output "$(OUT)")
@@ -125,6 +129,12 @@ generate-check:
 	$(MAKE) proto OUT="$$tmp"; \
 	sh scripts/check-proto.sh "$$tmp"
 	@sh scripts/web-types.sh check
+
+# Creates .env or fills its missing secrets, and checks it. APP_ENV=production
+# applies the rules of a deployment. Needs Docker or Go.
+.PHONY: setup
+setup:
+	@sh scripts/setup.sh
 
 .PHONY: db-create
 db-create:
@@ -145,6 +155,58 @@ db-seed:
 .PHONY: db-status
 db-status:
 	go run ./cmd/migrate status
+
+# Creates the storage bucket if needed and makes it private. Keeps its objects.
+.PHONY: storage-init
+storage-init:
+	go run ./cmd/storage init
+
+# Move a PostgreSQL 16 database to the pinned version, on the host with Docker.
+# docs/postgresql-upgrade.md explains the steps.
+.PHONY: db-backup db-restore
+db-backup:
+	@sh scripts/postgres-upgrade.sh backup "$$FROM" "$$BACKUP"
+
+db-restore:
+	@sh scripts/postgres-upgrade.sh restore "$$BACKUP" "$$TO"
+
+# Shows whether a consumer runs and what the events wait for.
+.PHONY: queue-status
+queue-status:
+	go run ./cmd/queue status
+
+# The deployment of compose.deploy.yaml. No other target touches it, and these
+# touch nothing else: the db-* targets above act on the database that .env names,
+# which is that of development. docs/installation.md explains each step.
+DEPLOY := @sh scripts/deploy.sh
+# A container of its own for one command, removed at its end.
+DEPLOY_RUN := $(DEPLOY) run --rm --no-deps --entrypoint
+
+.PHONY: up down
+# Starts the deployment and waits until it is healthy. Builds an image only when
+# there is none. Never migrates or seeds.
+up:
+	$(DEPLOY) up --detach --wait || { sh scripts/deploy.sh logs --tail 10 web api queue; exit 1; }
+
+# Removes the containers and keeps every volume.
+down:
+	$(DEPLOY) down
+
+.PHONY: deploy-db-migrate deploy-db-status deploy-db-seed deploy-storage-init deploy-queue-status
+deploy-db-migrate:
+	$(DEPLOY_RUN) /app/migrate api up
+
+deploy-db-status:
+	$(DEPLOY_RUN) /app/migrate api status
+
+deploy-db-seed:
+	$(DEPLOY_RUN) /app/seed api
+
+deploy-storage-init:
+	$(DEPLOY_RUN) /app/storage api init
+
+deploy-queue-status:
+	$(DEPLOY_RUN) /app/queue api status
 
 .PHONY: dev
 dev:

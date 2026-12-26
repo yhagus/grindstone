@@ -31,6 +31,13 @@ func OpenRedis(addr string) *Redis {
 func (r *Redis) Close() error                   { return r.client.Close() }
 func (r *Redis) Ping(ctx context.Context) error { return r.client.Ping(ctx).Err() }
 
+// EvictionPolicy returns the maxmemory policy, empty when Redis does not tell.
+// It reads INFO, because managed services block CONFIG.
+func (r *Redis) EvictionPolicy(ctx context.Context) (string, error) {
+	info, err := r.client.InfoMap(ctx, "memory").Result()
+	return info["Memory"]["maxmemory_policy"], err
+}
+
 func (r *Redis) Get(ctx context.Context, key string) ([]byte, bool, error) {
 	value, err := r.client.Get(ctx, key).Bytes()
 	if err == redis.Nil {

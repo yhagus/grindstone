@@ -13,8 +13,12 @@ PostgreSQL through GORM. Redis holds revocations, throttles, cache and jobs.
 - `internal/service`: maps requests to operations and results to replies.
 - `internal/server`: transports, middleware, access checks and the mapping of failures to responses.
 - `cmd/server`: starts the API and the workers and wires everything by hand. `cmd/migrate` and
-  `cmd/seed` hold the database commands.
+  `cmd/seed` hold the database commands, `cmd/storage` prepares the bucket and `cmd/setup` the `.env`.
+  `cmd/healthcheck` answers for a running container and `cmd/queue` shows pending work.
 - `migrations/`: the numbered Goose SQL files.
+- `deploy/compose/dependencies.yaml`: the versions and settings of PostgreSQL, Redis and RustFS. Compose
+  files extend it, and tests get an image with `support.Image`.
+- `compose.deploy.yaml`: a deployment, started with `make up`. `docs/installation.md` explains it.
 - `tests/`: the feature suites, which drive the built commands from outside.
 - `web/`: the web application, a separate package. See "Web application" below.
 
@@ -23,13 +27,15 @@ PostgreSQL through GORM. Redis holds revocations, throttles, cache and jobs.
 The API runs in the Compose service `app` and the web application in `web`. Both reload when a file
 changes. Run the database commands in `app`. Tests, checks and generators run on the host with Go.
 
-- Start: `docker compose up -d --wait`, then `docker compose exec app make db-migrate` and
+- Start: `make setup` once, `docker compose up -d --wait`, then `docker compose exec app make db-migrate` and
   `docker compose exec app make db-seed`. Follow the log with `docker compose logs -f app`.
   `make dev-api` starts the API without `web`.
 - Schema: `docker compose exec app make db-status`, `docker compose exec app make db-rollback`.
+- Deployment: `make up`, `make down` and the `make deploy-*` targets act on the deployment only, never on
+  development. Mail capture and monitoring in development are the Compose profiles `mail` and `observability`.
 - Test: `make test` runs every Go test and needs Docker and, for the browser tests, the tools of `web/`. One suite: `go test -count=1 ./tests/migration`.
 - Fix: `make fmt` and `make imports`.
-- Verify: `make check` runs the format, test integrity, import, vet, lint, vulnerability and
+- Verify: `make check` runs the format, version pin, test integrity, import, vet, lint, vulnerability and
   generated code checks, and `make web-check` for the web application. `make ci` adds the tests,
   the builds and the image. Both download pinned tools on first use and need the tools of `web/`.
   Run `make ci` before pushing, because no pipeline does it for you.
@@ -65,7 +71,7 @@ The service `web` has them: put `docker compose exec web sh /app/scripts/web-con
 `pnpm` command to run it there.
 
 - Start: `make dev-web`, beside the running API.
-  `NUXT_PUBLIC_API_BASE_URL` points it at an API that is not on port 8000.
+  `API_UPSTREAM` points it at an API that is not on localhost:8001.
 - API calls go through the shared client `$api`, inside `unwrap`, as in
   `web/app/composables/useProfile.ts`. Branch on the `errorCode` of an `ApiError`, not its message.
 - `web/app/generated` holds types written from the OpenAPI document. After the API changes, run

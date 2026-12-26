@@ -11,6 +11,18 @@ map $api_upgrade $api_connection {
     "" "";
 }
 
+# Whether the peer itself, not the client it names, is in TRUSTED_PROXIES.
+geo $realip_remote_addr $is_trusted_proxy {
+    default 0;
+    ${TRUSTED_PROXY_GEO_ENTRIES}
+}
+# Only a trusted proxy may say which scheme the client used.
+map "$is_trusted_proxy $http_x_forwarded_proto" $client_scheme {
+    default $scheme;
+    "1 http" http;
+    "1 https" https;
+}
+
 # Emailed links and API requests can carry secrets in their query string, so no
 # log may contain one. $uri has none, unlike $request.
 log_format failed_api_request '$time_iso8601 $status "$request_method $uri" '
@@ -27,6 +39,12 @@ server {
     # nginx's own error messages quote the whole request line. Failed API
     # requests are logged below instead.
     error_log /dev/null emerg;
+
+    # When the peer is a trusted proxy, $remote_addr becomes the last address in
+    # X-Forwarded-For that is not one. From any other peer the header is ignored.
+    ${TRUSTED_PROXY_DIRECTIVES}
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
 
     # The API gets the path and query exactly as the browser sent them.
     location ~ ^/api(/|$) {
@@ -46,7 +64,7 @@ server {
         # Replaces what the client claims. The API trusts the first address in
         # X-Forwarded-For, so nothing may be appended to the client's own list.
         proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $client_scheme;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Forwarded "";
 

@@ -10,9 +10,14 @@ import { dashboardMessages } from "~/messages/dashboards";
 const props = defineProps<{ identity: DashboardIdentity }>();
 defineSlots<{ default(): unknown; sidebar?(): unknown }>();
 
-const { availableIdentities } = useNuxtApp().$session;
+const { isSignedIn, activeIdentity, availableIdentities } = useNuxtApp().$session;
 const { isSelecting, problem, selectIdentity } = useIdentitySelection();
 const messages = useMessages(dashboardMessages);
+
+// Hides the page at once when the session leaves its identity, however long the next one takes to load.
+const isOpen = computed(
+  () => isSignedIn.value && (!activeIdentity.value || activeIdentity.value === props.identity),
+);
 
 const otherIdentity = computed(() =>
   availableIdentities.value.find((identity) => identity !== props.identity),
@@ -41,6 +46,6 @@ const otherIdentity = computed(() =>
       <CircleAlert aria-hidden="true" />
       <AlertDescription>{{ problem }}</AlertDescription>
     </Alert>
-    <slot />
+    <slot v-if="isOpen" />
   </PageFrame>
 </template>

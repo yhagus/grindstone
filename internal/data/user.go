@@ -34,27 +34,51 @@ func loadProfiles(db *gorm.DB, users []user) ([]biz.Profile, error) {
 		return profiles, nil
 	}
 	ids := make([]string, len(users))
-	index := make(map[string]int, len(users))
 	for i, u := range users {
-		profiles[i].User = u.entity()
 		ids[i] = u.ID
-		index[u.ID] = i
 	}
-	var roles []struct{ UserID, ID, Name string }
-	if err := db.Table("user_roles").Select("user_id, roles.id, roles.name").Joins("JOIN roles ON roles.id=user_roles.role_id").Where("user_id IN ?", ids).Order("roles.name").Find(&roles).Error; err != nil {
+	var held []userIdentity
+	if err := db.Where("user_id IN ?", ids).Order("identity_type").Find(&held).Error; err != nil {
+		return nil, err
+	}
+	identities := make(map[string][]biz.UserIdentity, len(users))
+	for _, row := range held {
+		identities[row.UserID] = append(identities[row.UserID], biz.UserIdentity{Type: row.IdentityType, Enabled: row.Enabled})
+	}
+	// identity finds the one an assignment belongs to, which its foreign key
+	// guarantees unless the identity was removed or added since the first query.
+	identity := func(userID string, kind biz.IdentityType) *biz.UserIdentity {
+		for i := range identities[userID] {
+			if identities[userID][i].Type == kind {
+				return &identities[userID][i]
+			}
+		}
+		return &biz.UserIdentity{}
+	}
+	var roles []struct {
+		UserID, ID, Name string
+		IdentityType     biz.IdentityType
+	}
+	if err := db.Table("user_roles").Select("user_id, identity_type, roles.id, roles.name").Joins("JOIN roles ON roles.id=user_roles.role_id").Where("user_id IN ?", ids).Order("roles.name").Find(&roles).Error; err != nil {
 		return nil, err
 	}
 	for _, r := range roles {
-		p := &profiles[index[r.UserID]]
-		p.Roles = append(p.Roles, biz.Role{ID: r.ID, Name: r.Name})
+		held := identity(r.UserID, r.IdentityType)
+		held.Roles = append(held.Roles, biz.Role{ID: r.ID, Name: r.Name})
 	}
-	var grants []struct{ UserID, Permission string }
-	if err := db.Table("user_roles").Distinct("user_id", "permission").Joins("JOIN role_permissions USING (role_id)").Where("user_id IN ?", ids).Order("permission").Find(&grants).Error; err != nil {
+	var grants []struct {
+		UserID, Permission string
+		IdentityType       biz.IdentityType
+	}
+	if err := db.Table("user_roles").Distinct("user_id", "identity_type", "permission").Joins("JOIN role_permissions USING (role_id)").Where("user_id IN ?", ids).Order("permission").Find(&grants).Error; err != nil {
 		return nil, err
 	}
 	for _, g := range grants {
-		p := &profiles[index[g.UserID]]
-		p.Permissions = append(p.Permissions, g.Permission)
+		held := identity(g.UserID, g.IdentityType)
+		held.Permissions = append(held.Permissions, g.Permission)
+	}
+	for i, u := range users {
+		profiles[i] = biz.NewProfile(u.entity(), identities[u.ID])
 	}
 	return profiles, nil
 }
@@ -69,29 +93,11 @@ func userError(err error) error {
 	return err
 }
 
-func replaceRoles(tx *gorm.DB, id string, roles []string) error {
-	if err := tx.Where("user_id = ?", id).Delete(&userRole{}).Error; err != nil {
-		return err
-	}
-	if len(roles) == 0 {
-		return nil
-	}
-	result := tx.Exec("INSERT INTO user_roles(user_id,role_id) SELECT ?,id FROM roles WHERE id IN ? FOR SHARE", id, roles)
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected != int64(len(roles)) {
-		return biz.UnknownRole
-	}
-	return nil
-}
-
 func (s *Store) CreateUser(ctx context.Context, u biz.User, roles []string) (biz.Profile, error) {
 	var profile biz.Profile
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		row := user{ID: u.ID, Name: u.Name, Email: u.Email, PasswordDigest: u.PasswordDigest, EmailVerified: u.EmailVerified}
-		if err := tx.Create(&row).Error; err != nil {
-			return userError(err)
+		if err := insertUser(tx, u); err != nil {
+			return err
 		}
 		if err := replaceRoles(tx, u.ID, roles); err != nil {
 			return err

@@ -108,6 +108,11 @@ message UserView {
     string id = 1;
     string name = 2;
   }
+  message Identity {
+    string identity_type = 1;
+    bool enabled = 2;
+    repeated Role roles = 3;
+  }
   string id = 1;
   string email = 2;
   string name = 3;
@@ -116,6 +121,9 @@ message UserView {
   repeated string permissions = 6;
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp updated_at = 8;
+  repeated Identity identities = 9;
+  string active_identity = 10;
+  repeated string available_identities = 11;
 }
 
 message LogoutRequest {}
@@ -130,6 +138,8 @@ message TokenPair {
   string refresh_token = 2;
   int32 expires_in = 3;
   string token_type = 4;
+  string active_identity = 5;
+  repeated string available_identities = 6;
 }
 
 message UpdateProfileRequest {
@@ -171,6 +181,8 @@ message SessionView {
   google.protobuf.Timestamp last_used_at = 5;
   google.protobuf.Timestamp expires_at = 6;
   bool current = 7;
+  string provider = 8;
+  string active_identity = 9;
 }
 message RevokeMySessionRequest {
   string id = 1;

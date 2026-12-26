@@ -52,10 +52,14 @@ var (
 		"roles:read", "roles:create", "roles:update", "roles:delete",
 		"sessions:read", "sessions:revoke",
 	))
-	userView = object(map[string]shape{
+	identityType   = oneOf("administrator", "staff")
+	activeIdentity = oneOf("", "administrator", "staff") // empty before a choice
+	userRoles      = arrayOf(*object(map[string]shape{"id": id, "name": text}))
+	userView       = object(map[string]shape{
 		"id": id, "email": email, "name": text, "emailVerified": boolean,
-		"roles":       arrayOf(*object(map[string]shape{"id": id, "name": text})),
-		"permissions": permissions, "createdAt": instant, "updatedAt": instant,
+		"roles": userRoles, "permissions": permissions, "createdAt": instant, "updatedAt": instant,
+		"identities":     arrayOf(*object(map[string]shape{"identityType": identityType, "enabled": boolean, "roles": userRoles})),
+		"activeIdentity": activeIdentity, "availableIdentities": arrayOf(identityType),
 	})
 	roleView = object(map[string]shape{
 		"id": id, "name": text, "description": text, "permissions": permissions,
@@ -64,10 +68,12 @@ var (
 	sessionViews = arrayOf(*object(map[string]shape{
 		"id": id, "userAgent": nullableText, "ip": nullableText, "createdAt": instant,
 		"lastUsedAt": instant, "expiresAt": instant, "current": boolean,
+		"provider": text, "activeIdentity": activeIdentity,
 	}))
 	roleViews = arrayOf(*roleView)
 	tokenPair = object(map[string]shape{
 		"accessToken": text, "refreshToken": text, "expiresIn": integer, "tokenType": oneOf("Bearer"),
+		"activeIdentity": activeIdentity, "availableIdentities": arrayOf(identityType),
 	})
 	loginResult = object(map[string]shape{
 		"accessToken": text, "refreshToken": text, "expiresIn": integer, "tokenType": oneOf("Bearer"), "user": *userView,
@@ -82,7 +88,8 @@ var (
 		"errorCode": oneOf(
 			"VALIDATION_FAILED", "BAD_REQUEST", "AUTH_UNAUTHENTICATED", "AUTH_INVALID_CREDENTIALS",
 			"AUTH_INVALID_REFRESH_TOKEN", "AUTH_INVALID_TOKEN", "AUTH_INVALID_CURRENT_PASSWORD",
-			"AUTH_EMAIL_NOT_VERIFIED", "AUTH_REGISTRATION_CLOSED", "AUTH_FORBIDDEN", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"AUTH_EMAIL_NOT_VERIFIED", "AUTH_REGISTRATION_CLOSED", "AUTH_FORBIDDEN",
+			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),

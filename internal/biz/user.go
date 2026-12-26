@@ -17,10 +17,11 @@ type User struct {
 
 func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
 
-// Profile is a user with the roles assigned to it and the permissions they
-// grant.
+// Profile is a user with their identities. Roles and Permissions combine
+// those of every identity.
 type Profile struct {
 	User
+	Identities  []UserIdentity
 	Roles       []Role
 	Permissions []string
 }

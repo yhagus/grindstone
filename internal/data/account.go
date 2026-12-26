@@ -11,6 +11,15 @@ import (
 	"grindstone/internal/biz"
 )
 
+// Initialized looks for the system role admin. Only a seed creates it, in the
+// transaction that also creates the first administrator, and it cannot be
+// deleted.
+func (s *Store) Initialized(ctx context.Context) (bool, error) {
+	var found int64
+	err := s.db.WithContext(ctx).Model(&role{}).Where("name = ? AND is_system", "admin").Count(&found).Error
+	return found > 0, err
+}
+
 // WithAccountTransaction runs fn in a transaction covering the account, its
 // single-use tokens and its mail.
 func (s *Store) WithAccountTransaction(ctx context.Context, fn func(biz.AccountWriter) error) error {

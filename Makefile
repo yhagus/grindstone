@@ -126,6 +126,12 @@ generate-check:
 	sh scripts/check-proto.sh "$$tmp"
 	@sh scripts/web-types.sh check
 
+# Creates .env or fills its missing secrets, and checks it. APP_ENV=production
+# applies the rules of a deployment. Needs Docker or Go.
+.PHONY: setup
+setup:
+	@sh scripts/setup.sh
+
 .PHONY: db-create
 db-create:
 	$(if $(filter command line,$(origin NAME)),,$(error set the migration name, for example: make db-create NAME=add_phone_to_users))go run ./cmd/migrate create "$$NAME"

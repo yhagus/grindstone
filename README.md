@@ -161,7 +161,9 @@ docker run -d --name web --network grindstone -p 127.0.0.1:8000:8080 WEB_IMAGE
 
 Publish no port for the API here: `TRUST_PROXY=true` makes it believe the
 client address that the web container sends, and anyone who reaches the API
-directly could send another.
+directly could send another. With your own proxy in front of the web container,
+also set its `TRUSTED_PROXIES`, or all visitors count as one: see
+[Behind your own proxy](docs/installation.md#behind-your-own-proxy).
 
 The application and the API can also have a host each on the same site, such
 as `app.example.com` and `api.example.com` behind your own proxy. Then tell
@@ -358,6 +360,10 @@ a copy of its logic, repeats the code's mistakes, so the test passes while
 the behavior is wrong. For example, after creating a user, compare the
 response with the email you sent, not with what the server's own mapping
 function returns.
+
+One entry point is still missing: no operation issues storage links yet, so
+`tests/storage` requests them from a fixture that calls `internal/storage`.
+When the attachment operations exist, test the links through those instead.
 
 `make tests-check` finds only mistakes visible in the source, such as
 `got != got`. It cannot tell where an expected value came from, so a green
@@ -624,7 +630,8 @@ Files are private objects in an S3-compatible store. Compose runs RustFS, or
 point the `STORAGE_*` settings at a store of your own. The server uses
 `STORAGE_ENDPOINT`. Browsers transfer the bytes themselves, at
 `STORAGE_PUBLIC_ENDPOINT`, through links that the server signs for that
-address. A download link works for 60 seconds at most. A link contains the
+address. A download link works for 60 seconds at most and an upload link for
+five minutes. A transfer that started in time may finish. A link contains the
 access key's ID, never the secret key.
 
 `make storage-init` creates the bucket if needed, blocks public access, lets
@@ -634,6 +641,12 @@ bucket but replaces its cross-origin rules. Run it again after you change
 `WEB_APP_URL` or the store; no server start does it. Its keys must be allowed to
 create the bucket and change these settings. On a store without the S3 operation
 `PutPublicAccessBlock` it refuses a bucket that has a policy.
+
+A store without the S3 operation `PutBucketCors`, such as MinIO, keeps its
+cross-origin rules elsewhere. `make storage-init` then succeeds with a warning,
+and browsers can transfer files only if the settings of the store allow the
+origin of `WEB_APP_URL`. For MinIO that is `MINIO_API_CORS_ALLOW_ORIGIN`, which
+allows every origin by default.
 
 RustFS keeps its data in the volume `storage-data`. To keep it elsewhere, set
 `STORAGE_DATA` in `.env` to an absolute host path. The container gives that

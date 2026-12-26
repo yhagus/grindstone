@@ -65,7 +65,9 @@ func (q *Queue) Enqueue(ctx context.Context, id string) error {
 
 // ConsumerHosts returns the host name of every process that takes tasks from the
 // queue at addr. Each reports every five seconds. One that was killed stays
-// listed for up to ten seconds, one that stops leaves at once.
+// listed for up to ten seconds, one that stops leaves at once. It takes no
+// context, because asynq's Inspector accepts none: the timeouts of queueRedis
+// bound the call instead.
 func ConsumerHosts(addr string) ([]string, error) {
 	inspector := asynq.NewInspector(queueRedis(addr))
 	defer inspector.Close()

@@ -66,11 +66,10 @@ ports unless you set them.
 To serve other computers, put a proxy with HTTPS on the host in front of both ports. Set `WEB_APP_URL`
 and `STORAGE_PUBLIC_ENDPOINT` to its addresses, then run `make up` and `make deploy-storage-init`. For a
 host each for the application and the API, send both to `WEB_PORT` and set `CORS_ORIGINS` and
-`NUXT_PUBLIC_API_BASE_URL` too. The API then sees every visitor at the address of that proxy, so all
-share one throttle limit.
+`NUXT_PUBLIC_API_BASE_URL` too. Then [name the proxy](#behind-your-own-proxy).
 
-`make setup` starts with `MAIL_MODE=local`, which sends no mail and keeps registration closed. To send
-mail, set `MAIL_MODE=smtp`, `SMTP_ADDR`, `MAIL_FROM`, `WEB_APP_URL` and a real `SEED_ADMIN_EMAIL`.
+`make setup` starts with `MAIL_MODE=local`, which sends no mail and keeps registration closed. See
+[Send mail](#send-mail).
 
 ## Install with your own dependencies
 
@@ -101,6 +100,66 @@ a private network, and see [what it needs](../README.md#redis-and-queued-work). 
 same host, use the name `host.docker.internal`.
 
 To change the shape later, run `make down` first and move the data yourself.
+
+## Behind your own proxy
+
+Without further settings every visitor behind a proxy has the address of that proxy. They share one
+throttle limit, so ten sign-ins in a minute lock everyone out, and the audit records name the proxy.
+Set `TRUSTED_PROXIES` in `.env` to the address that the `web` container sees for the proxy, then run
+`make up`:
+
+```sh
+TRUSTED_PROXIES=172.20.0.1
+```
+
+It takes IP addresses and CIDR ranges, separated by commas without spaces. The proxy must append the
+address of its client to `X-Forwarded-For`, or replace the header with it, and set
+`X-Forwarded-Proto`. From any other address both headers are ignored.
+
+A proxy on the same host does not arrive as `127.0.0.1`:
+
+- With Docker Engine on Linux it has the gateway address of the project's network, which this prints
+  while the deployment runs:
+
+  ```sh
+  docker network inspect --format '{{range .IPAM.Config}}{{.Gateway}} {{end}}' grindstone-deploy_default
+  ```
+
+- Docker Desktop passes connections through its virtual machine. Depending on the version they
+  arrive from that gateway too, or from an address of the machine such as `192.168.65.1`.
+
+To see the address on any system, leave `TRUSTED_PROXIES` empty, sign in through the proxy and read
+the `ip` of the newest record:
+
+```sh
+sh scripts/deploy.sh logs --no-log-prefix api | grep '"msg":"audit"' | tail -n 1
+```
+
+`make down` removes the network, and the next one can have another gateway. Look again after it, or
+name a range that covers Docker's networks, such as `172.16.0.0/12`, if no visitor has an address in it.
+
+Keep `PUBLISH_ADDRESS` at `127.0.0.1`. Whoever reaches the port without the proxy can arrive from the
+same gateway, and could then claim any address.
+
+## Send mail
+
+With either kind of dependencies, set these in `.env`, `SEED_ADMIN_EMAIL` before the first seed:
+
+```sh
+MAIL_MODE=smtp
+SMTP_ADDR=smtp.example.com:587
+MAIL_FROM=Grindstone <no-reply@example.com>
+WEB_APP_URL=https://grindstone.example.com
+STORAGE_PUBLIC_ENDPOINT=https://files.example.com
+SEED_ADMIN_EMAIL=you@example.com
+```
+
+Check them with `make setup APP_ENV=production`, then run `make up` and `make deploy-storage-init`.
+
+A mailed link opens on any computer, so the application needs an address that others reach. Its pages
+load files from `STORAGE_PUBLIC_ENDPOINT`, so that needs one too: the server refuses `localhost` for
+both. Local dependencies need the proxy described above for them. With your own dependencies, keep the
+`STORAGE_PUBLIC_ENDPOINT` you have.
 
 ## Is it healthy?
 

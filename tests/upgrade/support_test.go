@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -186,26 +185,30 @@ func startAPI(t *testing.T) *api {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "server.exe")
 	run(t, true, "go", "build", "-o", binary, "./cmd/server")
-	a := &api{addr: freeAddr(t), cmd: exec.Command(binary, "api"), logs: &bytes.Buffer{}}
+	a := &api{addr: support.FreeAddr(t), cmd: exec.Command(binary, "api"), logs: &bytes.Buffer{}}
 	a.cmd.Env = append(os.Environ(), "HTTP_ADDR="+a.addr)
 	a.cmd.Stdout, a.cmd.Stderr = a.logs, a.logs
 	if err := a.cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.stop)
-	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+	ready := false
+	defer func() {
+		if !ready {
+			a.stop() // It still writes to its log.
+			t.Logf("server log:\n%s", a.logs)
+		}
+	}()
+	support.Poll(t, 20*time.Second, "a ready server", func() bool {
 		res, err := http.Get("http://" + a.addr + "/readyz")
-		if err == nil {
-			res.Body.Close()
-			if res.StatusCode == http.StatusOK {
-				return a
-			}
+		if err != nil {
+			return false
 		}
-		if time.Now().After(deadline) {
-			a.stop()
-			t.Fatalf("server did not become ready: %v\n%s", err, a.logs)
-		}
-	}
+		res.Body.Close()
+		ready = res.StatusCode == http.StatusOK
+		return ready
+	})
+	return a
 }
 
 // stop ends the server with SIGTERM, or a kill when it ignores that. It does
@@ -300,14 +303,4 @@ func requireEmpty(t *testing.T, dir string) {
 	if len(entries) != 0 {
 		t.Errorf("%s holds %v after a failed restore, want nothing", dir, entries)
 	}
-}
-
-func freeAddr(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	return l.Addr().String()
 }

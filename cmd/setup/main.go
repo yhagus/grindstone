@@ -1,7 +1,8 @@
 // Command setup prepares the .env of an installation. It creates the file from
 // .env.example when there is none, generates the missing secrets, keeps
-// everything else and checks the result. APP_ENV=production applies the rules
-// of a deployment. Run it again at any time.
+// everything else and checks the result. APP_ENV=production checks what the
+// containers of a deployment get from the file, by the rules that apply there.
+// Run it again at any time.
 package main
 
 import (
@@ -67,9 +68,22 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if err := conf.ValidateInstallation(mode, values); err != nil {
+	if err := validate(mode, values); err != nil {
 		return fmt.Errorf("correct .env and run make setup again: %w", err)
 	}
 	fmt.Printf("The settings in .env are valid for %s.\n", mode)
 	return nil
+}
+
+// validate checks values, the settings in .env, as the server under mode gets
+// them.
+func validate(mode string, values map[string]string) error {
+	if mode == "production" {
+		var err error
+		values, err = containerSettings(values)
+		if err != nil {
+			return err
+		}
+	}
+	return conf.ValidateInstallation(mode, values)
 }

@@ -22,20 +22,26 @@ const cleanupTimeout = 10 * time.Second
 // InitBucket creates the bucket when it is missing, closes it to anonymous
 // requests and lets only pages of origin transfer objects. It keeps the objects
 // and can run again at any time. It fails when a stranger could still read.
-func (s *Store) InitBucket(ctx context.Context, origin string) error {
+//
+// originSet is false when the store has no cross-origin rules per bucket, as
+// MinIO. The bucket is private then too, but only the operator can allow origin,
+// in the settings of the store.
+func (s *Store) InitBucket(ctx context.Context, origin string) (originSet bool, err error) {
 	if err := s.createBucket(ctx); err != nil {
-		return fmt.Errorf("create bucket: %w", err)
+		return false, fmt.Errorf("create bucket: %w", err)
 	}
 	if err := s.blockPublicAccess(ctx); err != nil {
-		return fmt.Errorf("block public access: %w", err)
+		return false, fmt.Errorf("block public access: %w", err)
 	}
-	if err := s.allowOrigin(ctx, origin); err != nil {
-		return fmt.Errorf("set cross-origin rule: %w", err)
+	err = s.allowOrigin(ctx, origin)
+	originSet = err == nil
+	if err != nil && statusOf(err) != http.StatusNotImplemented {
+		return false, fmt.Errorf("set cross-origin rule: %w", err)
 	}
 	if err := s.checkPrivate(ctx); err != nil {
-		return fmt.Errorf("check privacy: %w", err)
+		return false, fmt.Errorf("check privacy: %w", err)
 	}
-	return nil
+	return originSet, nil
 }
 
 func (s *Store) createBucket(ctx context.Context) error {

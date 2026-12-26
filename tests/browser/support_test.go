@@ -77,15 +77,7 @@ func setup(t *testing.T) *app {
 	imageBuilt := a.buildWebImage(t)
 
 	db := support.StartDatabase(t)
-	redis, err := tc.Run(a.ctx, support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
-	tc.CleanupContainer(t, redis)
-	if err != nil {
-		t.Fatal(err)
-	}
-	redisAddr, err := redis.Endpoint(a.ctx, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	redisAddr := a.startRedis(t)
 	mailpit, err := tc.Run(a.ctx, support.Image(t, "mailpit"), tc.WithExposedPorts("1025/tcp", "8025/tcp"),
 		tc.WithWaitStrategy(wait.ForHTTP("/livez").WithPort("8025/tcp")))
 	tc.CleanupContainer(t, mailpit)
@@ -127,6 +119,21 @@ func setup(t *testing.T) *app {
 	a.serveWeb(t, webPort)
 	imageBuilt()
 	return a
+}
+
+// startRedis runs an empty Redis until t ends and returns its address.
+func (a *app) startRedis(t *testing.T) string {
+	t.Helper()
+	redis, err := tc.Run(a.ctx, support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
+	tc.CleanupContainer(t, redis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr, err := redis.Endpoint(a.ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return addr
 }
 
 // serveWeb builds the web application for the address of the API and serves

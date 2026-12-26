@@ -1,7 +1,6 @@
 package deployment_test
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/ecdsa"
@@ -75,10 +74,10 @@ func checkOut(t *testing.T, i images) *deployment {
 			t.Fatal(err)
 		}
 	}
-	webPort := freePort(t)
+	webPort := support.FreePort(t)
 	d.webURL = "http://localhost:" + webPort
 	// Only what keeps this run apart from others on the machine.
-	d.env = []string{"DEPLOY_PROJECT=" + d.project, "WEB_PORT=" + webPort, "STORAGE_PORT=" + freePort(t), "IMAGE=" + i.backend, "WEB_IMAGE=" + i.web}
+	d.env = []string{"DEPLOY_PROJECT=" + d.project, "WEB_PORT=" + webPort, "STORAGE_PORT=" + support.FreePort(t), "IMAGE=" + i.backend, "WEB_IMAGE=" + i.web}
 	t.Cleanup(func() {
 		if _, err := os.Stat(filepath.Join(d.dir, ".env")); err != nil {
 			return // Nothing was started.
@@ -172,7 +171,7 @@ func (d *deployment) inspect(t *testing.T, service, format string) string {
 func (d *deployment) waitHealth(t *testing.T, service, want string) {
 	t.Helper()
 	var got string
-	poll(t, service+" "+want, func() bool {
+	support.Poll(t, waitLimit, service+" "+want, func() bool {
 		got = d.inspect(t, service, "{{.State.Health.Status}}")
 		return got == want
 	})
@@ -193,7 +192,7 @@ func (d *deployment) waitQueue(t *testing.T, want string) {
 			t.Logf("last queue status:\n%s", got)
 		}
 	}()
-	poll(t, "queue status with "+want, func() bool {
+	support.Poll(t, waitLimit, "queue status with "+want, func() bool {
 		got = d.make(t, "deploy-queue-status")
 		return strings.Contains(got, want)
 	})
@@ -300,67 +299,27 @@ func selfSigned(t *testing.T) (certificate, key string) {
 }
 
 // browser is a Chromium page that browser.mjs drives.
-type browser struct {
-	in     io.WriteCloser
-	out    *bufio.Reader
-	errors bytes.Buffer
-}
+type browser struct{ *support.Browser }
 
-// startBrowser needs the tools of web/ and fails without them.
-func startBrowser(t *testing.T) *browser {
+func startBrowser(t *testing.T) browser {
 	t.Helper()
-	run(t, "../..", nil, "sh", "scripts/web-tools.sh", "The deployment tests", "chromium")
-	b := &browser{}
-	cmd := exec.Command("node", "browser.mjs")
-	cmd.Stderr = &b.errors
-	in, err := cmd.StdinPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.in, b.out = in, bufio.NewReader(out)
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		in.Close() // The script ends with its input and closes Chromium.
-		if err := cmd.Wait(); err != nil {
-			t.Errorf("browser: %v\n%s", err, &b.errors)
-		}
-	})
-	return b
+	return browser{support.StartBrowser(t, "The deployment tests", "tests/deployment/browser.mjs")}
 }
 
 // view is what the page shows after a command.
 type view struct{ Error, Path, Text string }
 
-func (b *browser) do(t *testing.T, command map[string]string) view {
+func (b browser) do(t *testing.T, command map[string]any) view {
 	t.Helper()
-	line, err := json.Marshal(command)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.in.Write(append(line, '\n')); err != nil {
-		t.Fatalf("browser: %v", err)
-	}
-	reply, err := b.out.ReadBytes('\n')
-	if err != nil {
-		t.Fatalf("browser did not answer %s: %v", command["command"], err)
-	}
 	var v view
-	if err := json.Unmarshal(reply, &v); err != nil {
-		t.Fatal(err)
-	}
+	b.Do(t, command, &v)
 	return v
 }
 
 // signIn goes through the sign-in page to the dashboard of email.
-func (b *browser) signIn(t *testing.T, d *deployment, email, password string) {
+func (b browser) signIn(t *testing.T, d *deployment, email, password string) {
 	t.Helper()
-	v := b.do(t, map[string]string{"command": "signIn", "url": d.webURL, "email": email, "password": password})
+	v := b.do(t, map[string]any{"command": "signIn", "url": d.webURL, "email": email, "password": password})
 	if v.Error != "" || !strings.Contains(v.Text, email) {
 		t.Fatalf("no dashboard of %s after signing in, but %s: %s\n%s", email, v.Path, v.Error, v.Text)
 	}
@@ -368,7 +327,7 @@ func (b *browser) signIn(t *testing.T, d *deployment, email, password string) {
 
 // waitSession reloads until the page shows the dashboard of email again. A
 // reload keeps only the refresh cookie, so it proves that the session goes on.
-func (b *browser) waitSession(t *testing.T, email string) {
+func (b browser) waitSession(t *testing.T, email string) {
 	t.Helper()
 	var v view
 	defer func() {
@@ -376,8 +335,8 @@ func (b *browser) waitSession(t *testing.T, email string) {
 			t.Logf("last page: %+v", v)
 		}
 	}()
-	poll(t, "dashboard after a reload", func() bool {
-		v = b.do(t, map[string]string{"command": "reload"})
+	support.Poll(t, waitLimit, "dashboard after a reload", func() bool {
+		v = b.do(t, map[string]any{"command": "reload"})
 		return v.Path == "/dashboard" && strings.Contains(v.Text, email)
 	})
 }
@@ -394,27 +353,4 @@ func run(t *testing.T, dir string, env []string, name string, args ...string) st
 		t.Fatalf("%s %v: %v\n%s%s", name, args, err, &stdout, &stderr)
 	}
 	return stdout.String()
-}
-
-func poll(t *testing.T, what string, done func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(waitLimit); !done(); time.Sleep(200 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("no %s in time", what)
-		}
-	}
-}
-
-func freePort(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	_, port, err := net.SplitHostPort(l.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return port
 }

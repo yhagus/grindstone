@@ -11,6 +11,7 @@ import (
 
 	authv1 "grindstone/api/auth/v1"
 	healthv1 "grindstone/api/health/v1"
+	invitationv1 "grindstone/api/invitation/v1"
 	rolev1 "grindstone/api/role/v1"
 	settingsv1 "grindstone/api/settings/v1"
 	"grindstone/internal/biz"
@@ -33,6 +34,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	authv1.RegisterUserServiceHTTPServer(srv, services.Users)
 	authv1.RegisterSessionServiceHTTPServer(srv, &service.SessionService{Auth: auth.Auth})
 	settingsv1.RegisterSettingsServiceHTTPServer(srv, services.Settings)
+	invitationv1.RegisterInvitationServiceHTTPServer(srv, services.Invitations)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	if docsEnabled {
 		registerDocs(srv)
@@ -45,7 +47,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
-	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
+	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
 		w.WriteHeader(http.StatusNoContent)
 		_, err := w.Write(nil)
 		return err
@@ -70,7 +72,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView:
+	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse:
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}

@@ -90,11 +90,15 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	}}
 	users, roles := newUserServices(store, auth.Auth, audit)
 	auth.Users = users
-	outbox, err := newOutbox(cfg, logger)
+	if cfg.MailMode == conf.MailModeLocal {
+		logger.Warn("MAIL_MODE=local: no mail is sent and registration is closed")
+	}
+	outbox, err := newOutbox(cfg, logger, role)
 	if err != nil {
 		return err
 	}
-	auth.Accounts = biz.AccountUsecase{Repo: store, Outbox: outbox, Auth: auth.Auth, Audit: audit, VerifyOnRegister: cfg.EmailVerificationEnabled,
+	auth.Accounts = biz.AccountUsecase{Repo: store, Outbox: outbox, Auth: auth.Auth, Audit: audit,
+		AllowRegistration: cfg.MailMode == conf.MailModeSMTP, VerifyOnRegister: cfg.EmailVerificationEnabled,
 		VerificationTTL: time.Duration(cfg.EmailVerificationSeconds) * time.Second,
 		ResetTTL:        time.Duration(cfg.PasswordResetSeconds) * time.Second}
 	guard := server.NewGuard(cfg, cache)
@@ -129,12 +133,16 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	return app.Run()
 }
 
-// newOutbox uses the configured key. Development may run without one; it then
-// gets a key for this process only, so its pending mail is unreadable elsewhere.
-func newOutbox(cfg *conf.Config, logger *slog.Logger) (*biz.Outbox, error) {
+// newOutbox uses the configured key. A development process that runs both roles
+// may do without one; it then gets a key of its own, so its pending mail is
+// unreadable elsewhere. A single role needs the key it shares with the other.
+func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox, error) {
 	key, err := hex.DecodeString(cfg.OutboxEncryptionKey)
 	if err != nil {
 		return nil, errors.New("invalid OUTBOX_ENCRYPTION_KEY")
+	}
+	if len(key) == 0 && role != "" {
+		return nil, fmt.Errorf("the %s role needs the OUTBOX_ENCRYPTION_KEY of the other role: run make setup", role)
 	}
 	if len(key) == 0 {
 		logger.Warn("OUTBOX_ENCRYPTION_KEY unset: pending mail will not survive a restart")
@@ -149,8 +157,11 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger) (*biz.Outbox, error) {
 func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, jobs biz.JobRecorder) (*server.Worker, func()) {
 	logger = logger.With("component", "worker")
 	queue := data.NewQueue(cfg.RedisAddr)
-	sender := &mail.SMTPSender{Addr: cfg.SmtpAddr, Username: cfg.SmtpUsername, Password: cfg.SmtpPassword,
-		From: cfg.MailFrom, WebAppURL: cfg.WebAppUrl, Links: biz.TokenLinks{Store: store}}
+	var sender biz.Sender = mail.LocalSender{}
+	if cfg.MailMode == conf.MailModeSMTP {
+		sender = &mail.SMTPSender{Addr: cfg.SmtpAddr, Username: cfg.SmtpUsername, Password: cfg.SmtpPassword,
+			From: cfg.MailFrom, WebAppURL: cfg.WebAppUrl, Links: biz.TokenLinks{Store: store}}
+	}
 	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Sender: sender, Logger: logger, Jobs: jobs}
 	dispatcher := &biz.OutboxDispatcher{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.OutboxDispatchIntervalSeconds) * time.Second}

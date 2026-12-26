@@ -15,6 +15,7 @@ it survives any refactoring that keeps the behavior.
 | `tests/migration` | The API over HTTP, seeding, throttling and the HTTP contract |
 | `tests/mail` | Accounts, mailed links, background delivery and the audit trail |
 | `tests/schema` | Creating, applying and rolling back migrations |
+| `tests/setup` | `make setup`, local mail mode and the first sign-in of a new installation |
 | `tests/observability` | Logs, traces and metrics |
 | `web/tests` | The web application in Chromium, which `tests/browser` runs against the built server and a fresh static build |
 

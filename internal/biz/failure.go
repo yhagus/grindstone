@@ -20,6 +20,9 @@ const (
 	// EmailNotVerified rejects a sign-in before the account proved its email
 	// address, when verification is required.
 	EmailNotVerified Failure = "AUTH_EMAIL_NOT_VERIFIED"
+	// RegistrationClosed rejects a registration before the seed created the
+	// first administrator, and in an installation without a mail server.
+	RegistrationClosed Failure = "AUTH_REGISTRATION_CLOSED"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.

@@ -33,7 +33,7 @@ export async function startSlowApi() {
   if (typeof address !== "object" || !address) throw new Error("The slow API has no port.");
 
   return {
-    refreshUrl: `http://localhost:${address.port}/api/v1/auth/refresh`,
+    refreshUrl: `http://${new URL(REFRESH_URL).hostname}:${address.port}/api/v1/auth/refresh`,
     /** Resolves once the API has replaced the refresh cookie. The browser does not know yet. */
     refreshed: refreshed.promise,
     async [Symbol.asyncDispose]() {

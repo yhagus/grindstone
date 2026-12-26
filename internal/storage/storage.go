@@ -19,6 +19,11 @@ import (
 // access that was revoked ends soon after.
 const MaxDownloadLifetime = 60 * time.Second
 
+// MaxUploadLifetime is the longest a signed upload link may work. The store
+// checks a link when the request starts, so this has to cover the wait before a
+// transfer, not the transfer itself.
+const MaxUploadLifetime = 5 * time.Minute
+
 // Store is the configured bucket.
 type Store struct {
 	bucket string
@@ -56,10 +61,13 @@ func newClient(cfg *conf.Config, endpoint string, keys aws.CredentialsProvider) 
 }
 
 // SignUpload returns a link that stores the body of a PUT request as key for
-// lifetime. Anyone who has the link can use it.
+// lifetime, at most MaxUploadLifetime. Anyone who has the link can use it.
 func (s *Store) SignUpload(ctx context.Context, key string, lifetime time.Duration) (string, error) {
 	if err := checkLifetime(lifetime); err != nil {
 		return "", err
+	}
+	if lifetime > MaxUploadLifetime {
+		return "", fmt.Errorf("an upload link may last %s at most, not %s", MaxUploadLifetime, lifetime)
 	}
 	request, err := s.links.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: &s.bucket, Key: &key}, s3.WithPresignExpires(lifetime))
 	if err != nil {

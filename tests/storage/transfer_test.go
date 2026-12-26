@@ -84,6 +84,15 @@ func transfer(t *testing.T, location string) {
 			t.Errorf("a link for 61 seconds = %d %s, want 400", got.Status, got.Body)
 		}
 	})
+	t.Run("an upload link lasts five minutes at most", func(t *testing.T) {
+		query := parse(t, page.link(t, "PUT", "reports/known.bin", "5m")).Query()
+		if got := query.Get("X-Amz-Expires"); got != "300" {
+			t.Errorf("X-Amz-Expires = %q, want 300", got)
+		}
+		if got := page.requestLink(t, "PUT", "reports/known.bin", "301s"); got.Status != 400 {
+			t.Errorf("a link for 301 seconds = %d %s, want 400", got.Status, got.Body)
+		}
+	})
 	t.Run("an expired link is refused", func(t *testing.T) {
 		short := page.link(t, "GET", "reports/known.bin", "3s")
 		page.requireFile(t, short, file)

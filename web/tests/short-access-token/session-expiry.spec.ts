@@ -1,19 +1,11 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { ApiClient } from "../../app/utils/api";
 import { countSessions, createVerifiedAccount } from "../support/accounts";
-import { expectDashboardOf, PROFILE_URL, REFRESH_URL } from "../support/session";
+import { expectDashboardOf, openPublicPage, PROFILE_URL, REFRESH_URL } from "../support/session";
 import { signIn } from "../support/signIn";
 
 // These need an API with ACCESS_TOKEN_TTL=3s, so that access tokens really expire during a test.
-
-declare global {
-  interface Window {
-    /** Nuxt puts this on the page. */
-    useNuxtApp(): { $api: ApiClient };
-  }
-}
 
 const EXPIRY_LIMIT_MS = 15_000;
 
@@ -73,7 +65,7 @@ test("keeps both tabs signed in when their access tokens expire together", async
   const [first, second] = [await context.newPage(), await context.newPage()];
   const tokens = [watchAccessToken(first), watchAccessToken(second)];
   await signIn(first, account);
-  await second.goto("/dashboard");
+  await second.goto("/");
 
   for (let round = 0; round < 4; round++) {
     await Promise.all([expectDashboardOf(first, account), expectDashboardOf(second, account)]);
@@ -100,6 +92,6 @@ test("closes the session on the API with an expired access token", async ({ page
 
 /** Loads the profile again without loading the application again. */
 async function reopenDashboard(page: Page): Promise<void> {
-  await page.getByRole("link", { name: "Web application" }).click();
+  await openPublicPage(page);
   await page.getByRole("link", { name: "Dashboard" }).click();
 }

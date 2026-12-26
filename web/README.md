@@ -77,16 +77,37 @@ To refresh only the types from the current document, without Go, run `pnpm gener
 
 ## Sessions
 
-`$session`, in `app/utils/session.ts`, is the only code that knows the access token. Pages use `isSignedIn`, `endedBy`, `signIn()` and `signOut()`.
+`$session`, in `app/utils/session.ts`, is the only code that knows the access token. Pages use `isSignedIn`, `activeIdentity`, `endedBy`, `signIn()` and `signOut()`.
 
 - The access token lives in memory. A reload or a new tab gets a new one through the refresh cookie before the first page opens, so the user stays signed in.
 - The refresh token arrives as an HttpOnly cookie. The copy in the response body is ignored. Never put either token in `localStorage`, `sessionStorage` or a readable cookie.
-- A page is protected by `definePageMeta({ requiresSession: true })`. `app/plugins/route-guard.ts` sends signed-out visitors to `/login`, both when they open the page and when their session ends while they are on it, and returns them afterwards.
+- A page is protected by the `dashboard` it belongs to. See [Dashboards](#dashboards). `app/plugins/route-guard.ts` sends signed-out visitors to `/login`, both when they open the page and when their session ends while they are on it, and returns them afterwards.
 - When the access token expires, `$api` refreshes it and sends the request once more, in full. Requests in flight share one refresh.
 - Signing out always ends the session in the browser. When the API does not confirm it, the sign-in page says that the session may still be active. A reload does not bring it back, and the user can sign in again.
 - Only the API's refusal of the refresh cookie ends a session. When the API cannot be reached or answers with 429 or a server error, the page shows the problem and the user stays signed in.
 
 This only controls what the browser shows. The API checks every request itself.
+
+### Dashboards
+
+A session acts under one identity, and each identity has its own dashboard. `$session.activeIdentity` says which one, as the API last reported it at sign-in or refresh:
+
+| `activeIdentity`  | Start     | Layout          |
+| ----------------- | --------- | --------------- |
+| `"staff"`         | `/`       | `staff`         |
+| `"administrator"` | `/admin`  | `administrator` |
+| `"not-chosen"`    | `/choose` | `default`       |
+| `undefined`       | none      | none            |
+
+`"not-chosen"` is a user with both identities who has not picked one. `undefined` means that nobody is signed in, or that the API could not be asked yet.
+
+Give every page of a dashboard its layout and its identity:
+
+```ts
+definePageMeta({ layout: "administrator", dashboard: "administrator" });
+```
+
+The route guard sends every other session to its own start, also when the identity changes while the page is open. Link to `/` for "the dashboard" of whoever is signed in. `/dashboard` is the former address and redirects there.
 
 ### Several tabs
 
@@ -94,6 +115,7 @@ The tabs of a browser share one refresh cookie. Each refresh replaces it, and th
 
 - One tab at a time signs in, signs out or refreshes, under a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API). Each tab gets an access token of its own, so no token travels between tabs.
 - Local storage holds the key `session` with a made-up id for each sign-in and whether that session is open or how it ended. Every tab follows it. An answer that arrives after its session ended or was replaced is ignored.
+- The key `session-identity` holds what that session acts under, so that a tab opens the right dashboard before it has asked the API.
 - When another tab signs in while this one is signed in, this one reloads, so that nothing of the previous user stays on the screen.
 
 Some situations still cost a session or some time:
@@ -120,7 +142,40 @@ The API emails links to `/verify-email?token=...` and `/reset-password?token=...
 
 `/forgot-password` and the form for a new verification link show the same answer for every address, because the API does not say whether an account exists. Keep it that way when you change the text.
 
-Changing the password ends every session of the account, so `/reset-password` also ends the session in this browser and continues at `/login`. To confirm a finished step there, set `useSignInNotice()` before the navigation and add its text to `app/pages/login.vue`.
+Changing the password ends every session of the account, so `/reset-password` also ends the session in this browser and continues at `/login`. To confirm a finished step there, set `useSignInNotice()` before the navigation and add its text to `stepCompleted` in `app/messages/signIn.ts`.
+
+## Languages
+
+The interface is in English and Bahasa Indonesia. It starts in the language chosen before, else in the first language of the browser that has a translation, else in English. The choice is in local storage under `language`, and `<html lang>` follows it.
+
+Messages are in `app/messages`, one file for each part of the interface, with every language side by side. To add some, extend a file or write a new one:
+
+```ts
+// app/messages/invitations.ts
+export const invitationMessages = defineMessages({
+  en: { title: "Invitations", sentTo: (email: string) => `Sent to ${email}.` },
+  id: { title: "Undangan", sentTo: (email: string) => `Dikirim ke ${email}.` },
+});
+```
+
+```vue
+<script setup lang="ts">
+import { invitationMessages } from "~/messages/invitations";
+
+const messages = useMessages(invitationMessages);
+useHead({ title: () => messages.value.title });
+</script>
+
+<template>
+  <h1>{{ messages.title }}</h1>
+</template>
+```
+
+- English sets the shape. A message that another language lacks fails `pnpm typecheck`.
+- `messages` is a computed value. Read it in a template, a `computed` or a function, so that the text follows a change of language. Never copy it into a constant.
+- `useApiErrorMessages()` explains the failures that any request can have. Put the codes of one page in that page's own messages.
+- Pass `useLocale().locale` to `toLocaleDateString` and the like.
+- To add a language, add it to `LOCALE_NAMES` and to `defineMessages` in `app/utils/locale.ts`. The type check then lists every file to translate.
 
 ## Browser tests
 

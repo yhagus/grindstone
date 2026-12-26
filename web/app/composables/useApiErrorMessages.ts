@@ -1,0 +1,31 @@
+import { apiErrorMessages } from "~/messages/apiErrors";
+
+interface ApiErrorMessages {
+  /** Explains a failure that any request can have. Handle the codes specific to a page before this. */
+  describeApiError(error: unknown): string;
+  /** The message for an `email` field, or `undefined` when the API did not reject its format. */
+  describeEmailRejection(error: unknown): string | undefined;
+}
+
+/** Explains failed requests in the current language. */
+export function useApiErrorMessages(): ApiErrorMessages {
+  const messages = useMessages(apiErrorMessages);
+
+  return {
+    describeApiError(error) {
+      if (!(error instanceof ApiError)) return messages.value.unreachable;
+
+      switch (error.errorCode) {
+        case "RATE_LIMITED":
+          return messages.value.rateLimited;
+        case "AUTH_REGISTRATION_CLOSED":
+          return messages.value.registrationClosed;
+        default:
+          return messages.value.unexpected;
+      }
+    },
+    describeEmailRejection(error) {
+      return rejectedFields(error).includes("email") ? messages.value.invalidEmail : undefined;
+    },
+  };
+}

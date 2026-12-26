@@ -24,7 +24,8 @@ const (
 	OutboxFailed     OutboxState = "failed"  // delivery gave up
 )
 
-// OutboxMessage is a delivery request recorded with a business change.
+// OutboxMessage is an event recorded with a business change. Kind selects its
+// handler, see OutboxWorker.
 // Payload holds the sensitive content and is stored only encrypted.
 type OutboxMessage struct {
 	Kind    string

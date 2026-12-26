@@ -19,6 +19,7 @@ it survives any refactoring that keeps the behavior.
 | `tests/setup` | `make setup`, local mail mode and the first sign-in of a new installation |
 | `tests/observability` | Logs, traces and metrics |
 | `tests/toolchain` | The check that finds files disagreeing about a version |
+| `tests/queue` | Replacing the API, worker and Redis containers while work is pending |
 | `web/tests` | The web application in Chromium, which `tests/browser` runs against the built server and a fresh static build |
 
 `tests/support` starts the database, names the image of every other container with `Image`, and gives

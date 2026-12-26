@@ -97,6 +97,9 @@ func (s *Store) FinishOutboxEvent(ctx context.Context, id, token string, f biz.O
 	if f.Error != "" {
 		changes["last_error"] = f.Error
 	}
+	if f.ReturnAttempt {
+		changes["attempts"] = gorm.Expr("attempts - 1")
+	}
 	if f.State == biz.OutboxPending {
 		changes["available_at"] = f.RetryAt
 	} else {

@@ -85,8 +85,9 @@ func setIdentity(tx *gorm.DB, userID string, kind biz.IdentityType, enabled bool
 
 // replaceRoles makes roleIDs the user's only roles, each under the identities
 // it belongs to. Without an administrator role the user stops being an
-// Administrator. A user left without an identity becomes Staff. Call it with
-// the settings and the user row locked.
+// Administrator, but a disabled identity stays on record, so a later role
+// cannot bring it back enabled. A user left without an identity becomes Staff.
+// Call it with the settings and the user row locked.
 func replaceRoles(tx *gorm.DB, userID string, roleIDs []string) error {
 	assignments, err := assign(tx, userID, roleIDs)
 	if err != nil {
@@ -96,7 +97,7 @@ func replaceRoles(tx *gorm.DB, userID string, roleIDs []string) error {
 		return err
 	}
 	if !slices.ContainsFunc(assignments, func(a userRole) bool { return a.IdentityType == biz.AdministratorIdentity }) {
-		err := tx.Where("user_id = ? AND identity_type = ?", userID, biz.AdministratorIdentity).Delete(&userIdentity{}).Error
+		err := tx.Where("user_id = ? AND identity_type = ? AND enabled", userID, biz.AdministratorIdentity).Delete(&userIdentity{}).Error
 		if err != nil {
 			return err
 		}
@@ -123,7 +124,8 @@ func replaceRoles(tx *gorm.DB, userID string, roleIDs []string) error {
 
 // moveAssignments puts every assignment of a custom role under the identity
 // kind, which its holders receive when they lack it. A disabled one stays
-// disabled. Holders left without an administrator role stop being
+// disabled, and a holder with no enabled identity receives a disabled one, so
+// that editing a role reactivates no account. Holders left without an administrator role stop being
 // Administrators, as in replaceRoles. Call it with the settings locked for
 // update, so that nobody else gets or loses the role meanwhile.
 func moveAssignments(tx *gorm.DB, roleID string, kind biz.IdentityType) error {
@@ -133,7 +135,9 @@ func moveAssignments(tx *gorm.DB, roleID string, kind biz.IdentityType) error {
 	if err != nil || len(locked) == 0 {
 		return err
 	}
-	err = tx.Exec(`INSERT INTO user_identities(user_id, identity_type) SELECT user_id, ? FROM user_roles WHERE role_id = ?
+	err = tx.Exec(`INSERT INTO user_identities(user_id, identity_type, enabled)
+		SELECT user_id, ?, EXISTS (SELECT FROM user_identities AS held WHERE held.user_id = user_roles.user_id AND held.enabled)
+		FROM user_roles WHERE role_id = ?
 		ON CONFLICT DO NOTHING`, kind, roleID).Error
 	if err != nil {
 		return err
@@ -144,7 +148,7 @@ func moveAssignments(tx *gorm.DB, roleID string, kind biz.IdentityType) error {
 	if kind == biz.AdministratorIdentity {
 		return nil
 	}
-	return tx.Where("identity_type = ? AND user_id IN (?)", biz.AdministratorIdentity, holders()).
+	return tx.Where("identity_type = ? AND enabled AND user_id IN (?)", biz.AdministratorIdentity, holders()).
 		Where("NOT EXISTS (SELECT FROM user_roles WHERE user_roles.user_id = user_identities.user_id AND user_roles.identity_type = user_identities.identity_type)").
 		Delete(&userIdentity{}).Error
 }

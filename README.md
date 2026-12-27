@@ -347,8 +347,10 @@ Assigning roles through `roleIds` also sets the identities:
   would make every registered user an Administrator. They apply to users who
   are assigned the role afterwards through `roleIds`.
 - An assignment adds a missing identity but never enables a disabled one. A
-  user left without an administrator role loses that identity, and a user left
-  without any becomes Staff.
+  user left without an administrator role loses that identity, unless it is
+  disabled, and a user left without any becomes Staff.
+- Editing a role reactivates nobody: a holder whose identities are all disabled
+  receives the new one disabled too.
 
 `00008_user_identities.sql` applies the same rule to existing accounts. IDs,
 passwords, roles and sessions stay. Undoing it removes the roles of disabled

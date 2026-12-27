@@ -3,13 +3,15 @@ import { customFieldMessages } from "~/messages/customFields";
 
 /**
  * Enters a value for a custom field of any type. The model is the value as the API takes it, and `null`
- * for none. `label` replaces the name of the field. Fields for work items only say what they are for.
+ * for none. `label` replaces the name of the field. With `listId`, it offers the people who could be
+ * assigned in that list, otherwise every member. Fields for work items only say what they are for.
  */
 const props = defineProps<{
   field: CustomField;
   error?: string;
   isRequired?: boolean;
   label?: string;
+  listId?: string;
 }>();
 const model = defineModel<CustomFieldValue>({ required: true });
 
@@ -110,6 +112,7 @@ function findColor(optionId: string): string {
       v-if="workspace"
       v-model="model"
       :workspace-id="workspace.id"
+      :list-id="listId"
       :has-several="type === 'users'"
       :label="label"
       :error="error"

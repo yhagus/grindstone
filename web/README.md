@@ -288,6 +288,17 @@ A catalog is a short list that work items or workflows choose from: status categ
 - When the API answers that an entry or the order changed, the form or list loads the current state, and `useRebasedEdit()` or `useCatalogOrder()` puts the edit on top. A catalog whose entries hold a list, such as options, says with `rebase` how to do that part by part.
 - `<CatalogLabel>` shows an entry, wherever somebody chooses one.
 
+### Work items
+
+`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, and the page of a list its own. All three show `<WorkItemList>`, which keeps its search in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
+
+- `useOpenWorkItem(workspaceId, readKey)` owns the open work item: it finds it, sends its changes one after the other and loads the current state after a refusal. `<WorkItemDetails>` shows it. Both know nothing about the page, so a panel can use them too. Whoever holds them adds a `<LeaveConfirmation>` with `finishSaving`, which saves what the user was still typing and asks only about what cannot be saved.
+- `useWorkItemEdit(openItem, fields)` edits fields that belong together, and `<WorkItemProperty>` is the frame around their controls. It saves once the focus leaves, or at once with `commit()`. An edit that the API refused stays, with the reason and the choice to save or discard it. After somebody else changed the same field, nothing is saved before the user decides.
+- A field that is absent from the answer does not appear. One that is not in `editableFields` is text.
+- `<WorkItemForm>` creates a work item in a list, wherever it stands. Without a workflow it shows `<ListWithoutWorkflow>`. It offers no custom fields yet: the place for them is marked in `<WorkItemFormFields>`.
+- `useAssignablePeople()` has the people who could be assigned in a list, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
+- `<WorkItemHistory>` shows the history, with the names of the time of each change.
+
 ### Work item settings
 
 `/atlas/work-item-settings` holds the types and `/atlas/work-item-settings/priorities` the priorities of the workspace. Every member may read them, and those with `work_item.configure` change them and find the page in the navigation. The order of the priorities is their rank. `app/pages/[workspace]/work-item-settings.vue` is the frame: to add a page, put it into the directory beside it and give it a line in `screens`.
@@ -304,7 +315,7 @@ A project chooses its fields in its settings and a list at `/atlas/lists/<id>/fi
 - The configuration has a `revision` of its own, apart from the `updatedAt` of the project or list. When the API answers `FIELD_CONFIGURATION_CHANGED`, the edit moves on top of the current state, field by field.
 - `<FieldFormPreview>` shows the form for a new work item, with the edit that is not saved yet.
 
-Enter a value with `<CustomFieldInput>` wherever a work item has one. It takes the `field`, the value as the API writes it, with `null` for none, and an `error`. `describeInvalidValue()` of `useCustomFieldTexts()` has the text for a value that the API refused, and `useFieldValueTexts()` writes a value for reading. Read a value from the API with `readFieldValue()`. Write a day without a time with `formatCalendarDate()` of `useDates()`, because `formatDate()` can show the day before.
+Enter a value with `<CustomFieldInput>` wherever a work item has one. It takes the `field`, the value as the API writes it, with `null` for none, and an `error`. With `listId`, it offers the people who could be assigned in that list, otherwise every member. `describeInvalidValue()` of `useCustomFieldTexts()` has the text for a value that the API refused, and `useFieldValueTexts()` writes a value for reading. Read a value from the API with `readFieldValue()`. Write a day without a time with `formatCalendarDate()` of `useDates()`, because `formatDate()` can show the day before.
 
 ### Workflows
 
@@ -328,8 +339,9 @@ Enter a value with `<CustomFieldInput>` wherever a work item has one. It takes t
 A change that takes statuses away from work items first shows its impact and asks for replacements. That is the removal of statuses in the designer, another default workflow in the settings of a project, and another workflow for a list:
 
 - `useImpactPreview()` loads the impact, always anew. `<WorkflowImpactSummary>` shows it, and `<StatusReplacementFields>` chooses a replacement for each status with work items, one by one or the same for all. What the user cannot open is only a number.
+- Each status has `replacementIds`, the statuses that the user may choose. Without `workflow.manage`, these are the ones that reports count in the same way. `<StatusReplacementFields>` names the others and says who may choose them.
 - The replacements are stored as the user chose them. Read them with `readReplacement()` and `listReplacements()` in `app/utils/workflowImpact.ts`, which leave out what is no longer possible. The choices therefore survive every reload of the impact.
-- Send the `impactRevision` of the impact that the user saw. When the API answers `IMPACT_CHANGED` or `STATUS_REPLACEMENT_REQUIRED`, load the impact again, explain it with `useImpactRefusals()` and wait for a new confirmation.
+- Send the `impactRevision` of the impact that the user saw. When the API answers `IMPACT_CHANGED`, `STATUS_REPLACEMENT_REQUIRED` or `STATUS_EFFECT_MISMATCH`, load the impact again, explain it with `useImpactRefusals()` and wait for a new confirmation.
 - `<WorkflowStatusRetirement>` removes statuses. When the workflow changes while it is open, it loads the impact again. Unsaved edits elsewhere in the designer stay, except those of what was removed.
 - `useWorkflowSwitch()` does all of this for the choice of a workflow, with `<WorkflowSwitchImpact>` below the `<WorkflowField>`. That shows nothing when no list gets other statuses. A list with work items cannot end without a workflow, so `canSave` is false then. When the chosen workflow turns out to be deleted, it loads the offered ones again.
 

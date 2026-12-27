@@ -18,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [project: Project] }>();
 
 const { $api } = useNuxtApp();
+const { loadProjectImpact } = useWorkflowRequests(props.workspaceId);
 const messages = useMessages(projectMessages);
 const generalId = useId();
 const peopleId = useId();
@@ -44,6 +45,14 @@ const availableFeatures = computed(() =>
   props.project.features.filter(({ available }) => available).map(({ key }) => key),
 );
 
+const workflowSwitch = useWorkflowSwitch(props.workspaceId, {
+  readChoice: () => edits.value.workflowId,
+  readUpdatedAt: () => original.value.updatedAt,
+  loadImpact: (chosenId) => loadProjectImpact(props.project.id, chosenId),
+  findNextWorkflowId: async (chosenId) => chosenId,
+});
+const { canSave } = workflowSwitch;
+
 // The page loads the project again from time to time. An edit in progress keeps its own start, so that
 // the API can tell when it is out of date.
 watch(
@@ -63,14 +72,15 @@ function continueFrom(project: Project, before: ProjectSettings): void {
 }
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
-  if (!isEdited.value) return;
+  if (!isEdited.value || !canSave.value) return;
   isSaved.value = false;
   const params = { path: { workspaceId: props.workspaceId, projectId: props.project.id } };
   const sent = entered.value;
   const body = { ...edits.value, updatedAt: original.value.updatedAt };
   try {
-    const saved = await unwrap(
-      $api.PATCH("/api/v1/workspaces/{workspaceId}/projects/{projectId}", { params, body }),
+    const path = "/api/v1/workspaces/{workspaceId}/projects/{projectId}";
+    const saved = await workflowSwitch.send((fields) =>
+      unwrap($api.PATCH(path, { params, body: { ...body, ...fields } })),
     );
     // The user may have gone on while the request was on its way.
     continueFrom(saved, sent);
@@ -156,6 +166,7 @@ function discard(): void {
         :hint="messages.fields.workflowHint"
         :error="workflowError"
       />
+      <WorkflowSwitchImpact :workflow-switch="workflowSwitch" />
     </section>
 
     <section :aria-labelledby="accessId" class="space-y-5">
@@ -194,7 +205,7 @@ function discard(): void {
         <Button
           type="submit"
           class="touch-target aria-disabled:opacity-50"
-          :aria-disabled="isSubmitting || !isEdited"
+          :aria-disabled="isSubmitting || !isEdited || !canSave"
         >
           {{ isSubmitting ? messages.settings.submitting : messages.settings.submit }}
         </Button>

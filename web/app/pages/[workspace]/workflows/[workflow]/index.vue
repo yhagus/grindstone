@@ -11,6 +11,7 @@ const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
   workflow: Workflow;
   change: ChangeWorkflow;
+  reload: () => Promise<void>;
 }>();
 
 const messages = useMessages(workflowMessages);
@@ -59,6 +60,7 @@ const isRemoved = ref(false);
         :categories="categories"
         :can-manage="canManage"
         :change="change"
+        :reload="reload"
       />
       <WorkflowChildrenPolicy
         :workspace-id="workspace.id"

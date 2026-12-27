@@ -132,6 +132,32 @@ const (
 	IncompleteCategoryOrder Failure = "INCOMPLETE_CATEGORY_ORDER"
 	// StatusCategoryInUse stops deleting a category that a status is in.
 	StatusCategoryInUse Failure = "STATUS_CATEGORY_IN_USE"
+	// WorkItemTypeChanged rejects an edit that started from an earlier state of the
+	// type, and an order that started from another one.
+	WorkItemTypeChanged Failure = "WORK_ITEM_TYPE_CHANGED"
+	// WorkItemTypeNameTaken rejects a name that another type of the workspace has.
+	WorkItemTypeNameTaken Failure = "WORK_ITEM_TYPE_NAME_TAKEN"
+	// WorkItemTypeInUse stops deleting the only type that a restricted project offers,
+	// also one in the Trash.
+	WorkItemTypeInUse Failure = "WORK_ITEM_TYPE_IN_USE"
+	// PriorityChanged rejects a change of priorities as WorkItemTypeChanged does for
+	// types.
+	PriorityChanged Failure = "WORK_ITEM_PRIORITY_CHANGED"
+	// PriorityNameTaken rejects a name that another priority of the workspace has.
+	PriorityNameTaken Failure = "WORK_ITEM_PRIORITY_NAME_TAKEN"
+	// ChoiceLimit rejects one more type or priority than a workspace can have, and one
+	// more label than a project can.
+	ChoiceLimit Failure = "CHOICE_LIMIT"
+	// IncompleteChoiceOrder rejects an order that does not name every type or priority of
+	// the workspace once.
+	IncompleteChoiceOrder Failure = "INCOMPLETE_CHOICE_ORDER"
+	// InvalidTypeSelection rejects a restriction without a type or with one that the
+	// workspace does not have, and types without a restriction.
+	InvalidTypeSelection Failure = "INVALID_TYPE_SELECTION"
+	// LabelChanged rejects an edit that started from an earlier state of the label.
+	LabelChanged Failure = "LABEL_CHANGED"
+	// LabelNameTaken rejects a name that another label of the project has.
+	LabelNameTaken Failure = "LABEL_NAME_TAKEN"
 	// WorkflowChanged rejects a change that started from an earlier state of the
 	// workflow, its statuses, its transitions or their requirements.
 	WorkflowChanged Failure = "WORKFLOW_CHANGED"

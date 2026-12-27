@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
-import { commonMessages } from "~/messages/common";
+import { transitionMessages } from "~/messages/transitions";
 import { workflowMessages } from "~/messages/workflows";
 
 /**
- * One workflow. Each section is a component of its own, which reads `workflow` and changes it through
- * `change`, so that a new section needs nothing from the others.
+ * Finds the workflow at the address for every page in the directory [workflow]. Each receives it as the
+ * property `workflow`, beside `workspace`, with `change` to change it and `reload` to load it again.
  */
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
 const route = useRoute();
 const messages = useMessages(workflowMessages);
-const common = useMessages(commonMessages);
-const detailsTitleId = useId();
+const pageMessages = useMessages(transitionMessages);
 
 const {
   can,
@@ -22,18 +21,12 @@ const {
   reload: reloadPermissions,
 } = useWorkspacePermissions(() => props.workspace);
 const {
-  categories,
-  failure: categoriesFailure,
-  reload: reloadCategories,
-} = useStatusCategories(props.workspace.id);
-const {
   workflow,
   failure: workflowFailure,
-  reload: reloadWorkflow,
+  reload,
   change,
 } = useWorkflow(props.workspace.id, () => String(route.params.workflow));
 
-const canManage = computed(() => can("workflow.manage"));
 // The API answers BAD_REQUEST for an address that no workflow can have.
 const isMissing = computed(
   () =>
@@ -41,23 +34,31 @@ const isMissing = computed(
     isRefusal(workflowFailure.value, "BAD_REQUEST"),
 );
 const isForbidden = computed(() => isRefusal(workflowFailure.value, "AUTH_FORBIDDEN"));
-const failure = computed(
-  () => workflowFailure.value ?? categoriesFailure.value ?? permissionsFailure.value,
-);
+const failure = computed(() => workflowFailure.value ?? permissionsFailure.value);
 
-useHead({
-  title: () => (isMissing.value ? messages.value.workflow.missing : workflow.value?.name),
+useHead({ title: () => (isMissing.value ? messages.value.workflow.missing : undefined) });
+
+/** The pages of the workflow. `isOffered` only keeps the navigation short: each page explains itself. */
+const screens = computed(() => {
+  if (!workflow.value) return [];
+  const path = `/${props.workspace.slug}/workflows/${workflow.value.id}`;
+  return [
+    { path, label: pageMessages.value.pages.designer, isOffered: true },
+    {
+      path: `${path}/permissions`,
+      label: pageMessages.value.pages.permissions,
+      isOffered: can("workspace.manage_roles") || can("workflow.manage"),
+    },
+  ];
 });
-announceBreadcrumbs(() =>
-  workflow.value ? [{ label: workflow.value.name, path: route.path }] : [],
-);
+const offeredScreens = computed(() => screens.value.filter(({ isOffered }) => isOffered));
 
-const hasUnsavedEdits = collectUnsavedEdits();
-const isRemoved = ref(false);
-
-async function reload(): Promise<void> {
-  await Promise.all([reloadWorkflow(), reloadCategories()]);
-}
+announceBreadcrumbs(() => {
+  const [designer, ...others] = screens.value;
+  if (!workflow.value || !designer) return [];
+  const current = others.filter(({ path }) => path === route.path);
+  return [{ label: workflow.value.name, path: designer.path }, ...current];
+});
 
 async function retry(): Promise<void> {
   await Promise.all([reload(), reloadPermissions()]);
@@ -67,7 +68,7 @@ onScopeDispose(onTabReturn(() => void reload()));
 </script>
 
 <template>
-  <div class="space-y-10">
+  <div class="space-y-8">
     <WorkspaceAccessNotice :workspace="workspace" />
 
     <div v-if="isMissing" class="space-y-4">
@@ -82,45 +83,20 @@ onScopeDispose(onTabReturn(() => void reload()));
     </div>
     <p v-else-if="isForbidden">{{ messages.notPermitted }}</p>
     <LoadFailure v-else-if="failure" :error="failure" @retry="retry" />
-    <p
-      v-else-if="!workflow || !categories || !arePermissionsLoaded"
-      role="status"
-      class="text-muted-foreground"
-    >
+    <p v-else-if="!workflow || !arePermissionsLoaded" role="status" class="text-muted-foreground">
       {{ messages.workflow.loading }}
     </p>
 
-    <!-- Another workflow starts with new forms. -->
-    <div v-else :key="workflow.id" class="space-y-10">
-      <PageHeading
-        :title="workflow.name"
-        :detail="messages.workflow.detail(workspace.name)"
-        class="wrap-anywhere"
-      >
-        <template v-if="!canManage">
-          <p v-if="workflow.description" class="whitespace-pre-line">{{ workflow.description }}</p>
-          <p class="text-sm">{{ messages.workflow.readOnly }}</p>
-        </template>
-      </PageHeading>
-
-      <section v-if="canManage" :aria-labelledby="detailsTitleId" class="space-y-4">
-        <h2 :id="detailsTitleId" class="text-xl font-semibold">{{ messages.workflow.details }}</h2>
-        <WorkflowDetailsForm :workspace-id="workspace.id" :workflow="workflow" :change="change" />
-      </section>
-      <WorkflowStatuses
+    <template v-else>
+      <SectionNavigation :label="pageMessages.pages.navigation" :links="offeredScreens" />
+      <!-- Another workflow starts with new forms. -->
+      <NuxtPage
         :workspace="workspace"
         :workflow="workflow"
-        :categories="categories"
-        :can-manage="canManage"
         :change="change"
+        :reload="reload"
+        :page-key="(page) => `${workflow?.id}:${String(page.name)}`"
       />
-      <WorkflowRemoval
-        v-if="canManage"
-        :workspace="workspace"
-        :workflow="workflow"
-        @removed="isRemoved = true"
-      />
-    </div>
-    <LeaveConfirmation :is-edited="hasUnsavedEdits && !isRemoved" :detail="common.leave.unsaved" />
+    </template>
   </div>
 </template>

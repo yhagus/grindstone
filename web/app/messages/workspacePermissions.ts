@@ -8,7 +8,6 @@ interface PermissionMessages {
   /** For a permission that can be given for each field alone. */
   everyField: string;
   oneField: (key: string) => string;
-  oneTransition: (from: string, to: string) => string;
 }
 
 /** The permissions in a workspace. A permission that the API adds fails the type check until it is here. */
@@ -62,7 +61,6 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
     },
     everyField: "Every field",
     oneField: (key) => `Field ${key}`,
-    oneTransition: (from, to) => `From ${from} to ${to}`,
   },
   id: {
     names: {
@@ -113,6 +111,5 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
     },
     everyField: "Semua bidang",
     oneField: (key) => `Bidang ${key}`,
-    oneTransition: (from, to) => `Dari ${from} ke ${to}`,
   },
 });

@@ -68,7 +68,7 @@ watch(
 
 <template>
   <div v-if="project" class="space-y-8">
-    <ProjectNavigation :links="offeredScreens" />
+    <SectionNavigation :label="messages.navigation" :links="offeredScreens" />
     <ArchivedNotice
       v-if="project.archivedAt"
       :project-id="project.id"

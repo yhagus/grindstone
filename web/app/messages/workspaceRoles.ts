@@ -62,7 +62,8 @@ export const workspaceRoleMessages = defineMessages({
         "Your changes to this role are not saved. They are lost when you leave the page.",
       unavailable:
         "Nothing was saved. You added a permission that is not available yet. Remove it, then save again.",
-      grantsInvalid: "Nothing was saved. Check the fields that you limited a permission to.",
+      grantsInvalid:
+        "Nothing was saved. Check the fields and transitions that you limited a permission to. A transition may have been deleted in the meantime.",
     },
     editor: {
       search: "Search permissions",
@@ -74,7 +75,6 @@ export const workspaceRoleMessages = defineMessages({
       selectResults: "Select all results",
       clearResults: "Clear all results",
       unavailable: "Not available yet",
-      withWorkflows: "Arrives with workflows",
       condition: "Applies to",
       field: "Fields",
       oneField: "One field",
@@ -149,7 +149,8 @@ export const workspaceRoleMessages = defineMessages({
         "Perubahan Anda pada peran ini belum disimpan dan akan hilang jika Anda meninggalkan halaman ini.",
       unavailable:
         "Tidak ada yang disimpan. Anda menambahkan izin yang belum tersedia. Hapus izin itu, lalu simpan lagi.",
-      grantsInvalid: "Tidak ada yang disimpan. Periksa bidang yang membatasi sebuah izin.",
+      grantsInvalid:
+        "Tidak ada yang disimpan. Periksa bidang dan transisi yang membatasi sebuah izin. Sebuah transisi mungkin sudah dihapus sementara itu.",
     },
     editor: {
       search: "Cari izin",
@@ -161,7 +162,6 @@ export const workspaceRoleMessages = defineMessages({
       selectResults: "Pilih semua hasil",
       clearResults: "Kosongkan semua hasil",
       unavailable: "Belum tersedia",
-      withWorkflows: "Hadir bersama alur kerja",
       condition: "Berlaku untuk",
       field: "Bidang",
       oneField: "Satu bidang",

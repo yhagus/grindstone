@@ -12,7 +12,7 @@ interface WorkflowReading {
  * Who may not see them still sees the one of each list that they reach, with `<ListWorkflowSummary>`.
  */
 export function useWorkflowReading(
-  workspace: MaybeRefOrGetter<components["schemas"]["v1WorkspaceView"]>,
+  workspace: MaybeRefOrGetter<components["schemas"]["v1WorkspaceView"] | undefined>,
 ): WorkflowReading {
   const { can, isLoaded } = useWorkspacePermissions(workspace);
   const { tree, isLoading: isTreeLoading } = useWorkspaceTree();

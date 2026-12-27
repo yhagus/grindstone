@@ -28,7 +28,7 @@ func Seed(ctx context.Context, repo SeedRepo, email, password string) error {
 	}
 	admin := User{ID: id.String(), Email: NormalizeEmail(email), Name: "Administrator", PasswordDigest: digest, EmailVerified: true}
 	return repo.WithSeedTransaction(ctx, func(tx SeedWriter) error {
-		for _, name := range []string{"user", "admin"} {
+		for _, name := range []string{DefaultRole, AdminRole} {
 			roleID, err := uuid.NewV7()
 			if err != nil {
 				return err
@@ -37,7 +37,7 @@ func Seed(ctx context.Context, repo SeedRepo, email, password string) error {
 			if err != nil {
 				return err
 			}
-			if name == "admin" {
+			if name == AdminRole {
 				if err := tx.ReplaceGrants(existingID, Permissions()); err != nil {
 					return err
 				}

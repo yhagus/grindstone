@@ -171,7 +171,7 @@ func updateRole(ctx context.Context, repo RoleRepo, id string, patch RolePatch) 
 		}
 		if patch.Permissions != nil {
 			grants := *patch.Permissions
-			if r.IsSystem && r.Name == "admin" {
+			if r.IsSystem && r.Name == AdminRole {
 				grants = Permissions()
 			}
 			if err := tx.ReplaceGrants(id, grants); err != nil {

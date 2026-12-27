@@ -16,7 +16,7 @@ import (
 // deleted.
 func (s *Store) Initialized(ctx context.Context) (bool, error) {
 	var found int64
-	err := s.db.WithContext(ctx).Model(&role{}).Where("name = ? AND is_system", "admin").Count(&found).Error
+	err := s.db.WithContext(ctx).Model(&role{}).Where("name = ? AND is_system", biz.AdminRole).Count(&found).Error
 	return found > 0, err
 }
 

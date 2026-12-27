@@ -17,7 +17,7 @@ type WorkItemService struct {
 }
 
 func (s *WorkItemService) GetWorkItemForm(ctx context.Context, in *v1.GetWorkItemFormRequest) (*v1.WorkItemForm, error) {
-	form, err := s.Items.Form(ctx, CurrentActor(ctx), in.WorkspaceId, in.ListId)
+	form, err := s.Items.Form(ctx, CurrentActor(ctx), in.WorkspaceId, in.ListId, biz.FormStart{TemplateID: in.GetTemplateId(), DraftID: in.GetDraftId()})
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +35,21 @@ func (s *WorkItemService) GetWorkItemForm(ctx context.Context, in *v1.GetWorkIte
 	if out.Fields, err = configuredFieldViews(form.Fields); err != nil {
 		return nil, err
 	}
-	return out, nil
+	if form.Start == nil {
+		return out, nil
+	}
+	out.HasHiddenDropped = form.Start.HiddenDropped
+	for _, d := range form.Start.Dropped {
+		out.Dropped = append(out.Dropped, &v1.WorkItemForm_Dropped{Key: d.Key, Name: d.Name})
+	}
+	for _, p := range form.Start.People {
+		out.People = append(out.People, &v1.WorkItemView_Person{Id: p.ID, Name: p.Name})
+	}
+	for _, i := range form.Start.Items {
+		out.Items = append(out.Items, &v1.WorkItemForm_Item{Id: i.ID, Key: i.Key, Title: i.Title})
+	}
+	out.Values, err = savedValuesView(form.Start.Values)
+	return out, err
 }
 
 func (s *WorkItemService) ListAssignableMembers(ctx context.Context, in *v1.ListAssignableMembersRequest) (*v1.ListAssignableMembersResponse, error) {
@@ -72,7 +86,7 @@ func listedWorkItems(items []biz.ReachedWorkItem) []*v1.WorkItemView {
 }
 
 func (s *WorkItemService) CreateWorkItem(ctx context.Context, in *v1.CreateWorkItemRequest) (*v1.WorkItemView, error) {
-	created, err := s.Items.Create(ctx, CurrentActor(ctx), in.WorkspaceId, biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, ParentID: in.GetParentId(), WorkItemValues: biz.WorkItemValues{
+	created, err := s.Items.Create(ctx, CurrentActor(ctx), in.WorkspaceId, biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, ParentID: in.GetParentId(), DraftID: in.GetDraftId(), WorkItemValues: biz.WorkItemValues{
 		Title: &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
 		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}})
 	return workItemReply(created, err)

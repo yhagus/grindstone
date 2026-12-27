@@ -138,6 +138,8 @@ _Avoid_ Saved search
 
 **Work Item Draft** — An unfinished work item that a user can save during creation and return to later.
 
+**Work Item Template** — Values that new work items can start with, available in every list of a workspace or of one project.
+
 **Archive** — A place for work the team has set aside while keeping it available for reference.
 
 **Trash** — A holding area for deleted work that can be restored until its retention period expires or an authorized person permanently deletes it.

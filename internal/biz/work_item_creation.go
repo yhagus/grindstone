@@ -29,6 +29,8 @@ type WorkItemForm struct {
 	// Assignee is who gets it without a choice. It is empty for nobody and for a user who may
 	// not view the assignees.
 	Assignee NamedReference
+	// Start is what the draft or template offers with which the form starts, nil without one.
+	Start *StartedValues
 }
 
 // initialStatuses returns those in which work can start: those that count as not started
@@ -67,7 +69,12 @@ type newItemPlace struct {
 
 // resource returns what decides access to a work item that the actor is about to create.
 func (p newItemPlace) resource(actor Actor) Resource {
-	return Resource{Kind: WorkItemResource, ScopeID: p.list.ScopeID(), CreatorID: actor.UserID}
+	return newItemResource(actor, p.list)
+}
+
+// newItemResource is newItemPlace.resource for any list.
+func newItemResource(actor Actor, list Node) Resource {
+	return Resource{Kind: WorkItemResource, ScopeID: list.ScopeID(), CreatorID: actor.UserID}
 }
 
 // rights returns what the actor may do with a work item that they are about to create.
@@ -174,9 +181,10 @@ func findNewItemPlace(ctx context.Context, r newItemReader, actor Actor, workspa
 	return p, err
 }
 
-// Form returns what the actor can choose for a new work item in the list with id. It fails
-// as Create does before that looks at the values.
-func (uc WorkItemUsecase) Form(ctx context.Context, actor Actor, workspaceID, listID string) (form WorkItemForm, err error) {
+// Form returns what the actor can choose for a new work item in the list with id, and what
+// start offers them there. It fails as Create does before that looks at the values, and
+// then as FormStart.find does.
+func (uc WorkItemUsecase) Form(ctx context.Context, actor Actor, workspaceID, listID string, start FormStart) (form WorkItemForm, err error) {
 	err = uc.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
 		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
 		if err != nil {
@@ -189,7 +197,7 @@ func (uc WorkItemUsecase) Form(ctx context.Context, actor Actor, workspaceID, li
 		blank, rights := p.blank(), p.rights(actor)
 		views := p.access.fieldViewer(actor.UserID, p.resource(actor), ManageFields)
 		form = WorkItemForm{Statuses: p.workflow.initialStatuses(), Types: p.settings.offeredTypes(), Priorities: p.settings.Priorities, Labels: p.settings.Labels,
-			Fields:   slices.DeleteFunc(p.configured, func(f ConfiguredField) bool { return !f.Enabled || !views(f.Field.Key) }),
+			Fields:   slices.DeleteFunc(slices.Clone(p.configured), func(f ConfiguredField) bool { return !f.Enabled || !views(f.Field.Key) }),
 			StatusID: blank.Status.ID, TypeID: blank.Type.ID, PriorityID: blank.Priority.ID}
 		if rights.viewsItemField(AssigneesField) {
 			form.Assignee = p.assignee
@@ -204,7 +212,16 @@ func (uc WorkItemUsecase) Form(ctx context.Context, actor Actor, workspaceID, li
 				form.EditableFields = append(form.EditableFields, f.Field.Key)
 			}
 		}
-		return nil
+		if start == (FormStart{}) {
+			return nil
+		}
+		from, shows, err := start.find(ctx, r, actor, p)
+		if err != nil {
+			return err
+		}
+		started, err := startValues(ctx, r, actor, p, from, shows)
+		form.Start = &started
+		return err
 	})
 	if err != nil {
 		return WorkItemForm{}, err
@@ -222,6 +239,9 @@ type NewWorkItem struct {
 	StatusID *string
 	// ParentID is a work item of the same project, in any list, or empty for none.
 	ParentID string
+	// DraftID is a draft of the actor that ends with the creation, or empty. The work item
+	// gets nothing from it.
+	DraftID string
 	// WorkItemValues hold a title. Without a type the work item gets the first one that the
 	// project offers, without a priority the least urgent one, without assignees the default
 	// one of the project, and without a value in a custom field its default.
@@ -259,7 +279,7 @@ func (n NewWorkItem) editedFields(ctx context.Context, p newItemPlace, rights De
 // and the status, EditSubItems on the parent, which gets an entry in its history too, and
 // EditWorkItemField for any other value, with the actor as the creator.
 // It returns NotFound for a list that the actor does not reach, ProjectArchived,
-// ListWithoutWorkflow and, joined, InvalidInitialStatus, UnavailableParent, what WorkItemValues.valued does,
+// ListWithoutWorkflow, WorkItemDraftUsed and, joined, InvalidInitialStatus, UnavailableParent, what WorkItemValues.valued does,
 // and RefusedValues for the required custom fields that would stay without a value.
 func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID string, n NewWorkItem) (_ ReachedWorkItem, err error) {
 	n.ListID, n.ParentID = strings.ToLower(n.ListID), strings.ToLower(n.ParentID)
@@ -281,6 +301,10 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 		if err != nil {
 			return err
 		}
+		draft, err := submittedDraft(ctx, w, actor, workspace.ID, n.DraftID)
+		if err != nil {
+			return err
+		}
 		created, err := uc.compose(ctx, w, actor, p, n)
 		if err != nil {
 			return err
@@ -291,6 +315,11 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 		}
 		if err := w.SaveFieldValues(ctx, created, created.customKeys()); err != nil {
 			return err
+		}
+		if draft.ID != "" {
+			if err := w.DeleteWorkItemDraft(ctx, draft); err != nil {
+				return err
+			}
 		}
 		if err := uc.recordItemActivity(ctx, w, ItemCreated, created, actor, itemChanges(WorkItem{}, created)); err != nil {
 			return err
@@ -345,6 +374,6 @@ func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor A
 			blank = blank.withCustomValue(value)
 		}
 	}
-	created, err := n.valued(ctx, custom, p.itemPlace, p.settings, blank, slices.Sorted(maps.Keys(n.CustomFields)))
+	created, err := n.valued(ctx, custom, p.fields(), p.settings, blank, slices.Sorted(maps.Keys(n.CustomFields)))
 	return created, errors.Join(refused, err)
 }

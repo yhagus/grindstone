@@ -73,7 +73,7 @@ func TestWorkItemUpgrade(t *testing.T) {
 			}
 		}
 		for _, table := range []string{"work_item_types", "work_item_priorities", "project_work_item_types", "project_labels", "custom_fields", "field_activations", "work_items",
-			"work_item_assignees", "work_item_labels", "work_item_keys", "work_item_activities", "work_item_field_values", "work_item_displays", "relationship_kinds", "work_item_links"} {
+			"work_item_assignees", "work_item_labels", "work_item_keys", "work_item_activities", "work_item_field_values", "work_item_displays", "relationship_kinds", "work_item_links", "work_item_drafts", "work_item_templates"} {
 			if got := state.HasTable(t, table); got != migrated {
 				t.Errorf("%s the table %s exists = %t, want %t", when, table, got, migrated)
 			}
@@ -117,6 +117,8 @@ func TestWorkItemUpgrade(t *testing.T) {
 		s.enable(t, "projects/"+projectID, activation(s.field(t, "used", "Used", "text", ""), true, true, `"Used"`))
 		s.newItem(t, listID, "Filled", "")
 		s.display(t, s.owner, workspaceID, defaultDisplay, defaultDisplay)
+		s.newDraft(t, s.owner, listID, `"title":"Used"`)
+		s.template(t, s.owner, "Used", `"projectId":"`+projectID+`"`, 201, "")
 	}()
 	rollBack()
 	// The former release would not know the permissions in a custom role either.

@@ -351,7 +351,10 @@ Assigning roles through `roleIds` also sets the identities:
   without any becomes Staff.
 
 `00008_user_identities.sql` applies the same rule to existing accounts. IDs,
-passwords, roles and sessions stay.
+passwords, roles and sessions stay. Undoing it removes the roles of disabled
+identities, so a disabled Administrator does not regain them. The former schema
+cannot disable an account, so users with both identities disabled can sign in
+again, without those roles.
 
 #### Managing identities and sessions
 

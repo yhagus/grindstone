@@ -141,12 +141,9 @@ export const transitionRequirementMessages = defineMessages({
       field: "Field",
       relationship: "Relationship",
       choose: "Choose one",
-      key: "Field key",
-      keyHint:
-        "The key that permissions for this field use. Up to 64 letters, digits, dashes and underscores.",
-      keyInvalid: "Use up to 64 letters, digits, dashes and underscores.",
-      name: "Field name",
-      nameInvalid: "Enter a name of up to 100 characters.",
+      customField: "Custom field",
+      loadingCustomFields: "Loading the custom fields",
+      noCustomFields: "The workspace has no custom fields yet.",
       incomplete: "Choose one first.",
       exists: "This transition requires this already.",
       allUsed: "This transition requires every one of these already.",
@@ -163,7 +160,7 @@ export const transitionRequirementMessages = defineMessages({
       unsaved: "The requirements have unsaved changes.",
       discard: "Discard changes",
       invalid:
-        "Nothing was saved, because the workspace does not accept one of the requirements. Check the keys and names of the custom fields.",
+        "Nothing was saved, because the workspace does not accept one of the requirements. A custom field may have been deleted in the meantime. Remove its requirement, then save again.",
     },
     policy: {
       title: "Unfinished sub-items",
@@ -217,12 +214,9 @@ export const transitionRequirementMessages = defineMessages({
       field: "Bidang",
       relationship: "Hubungan",
       choose: "Pilih satu",
-      key: "Kunci bidang",
-      keyHint:
-        "Kunci yang dipakai izin untuk bidang ini. Paling banyak 64 huruf, angka, tanda hubung, dan garis bawah.",
-      keyInvalid: "Gunakan paling banyak 64 huruf, angka, tanda hubung, dan garis bawah.",
-      name: "Nama bidang",
-      nameInvalid: "Masukkan nama sepanjang paling banyak 100 karakter.",
+      customField: "Bidang khusus",
+      loadingCustomFields: "Memuat bidang khusus",
+      noCustomFields: "Ruang kerja ini belum memiliki bidang khusus.",
       incomplete: "Pilih satu terlebih dahulu.",
       exists: "Transisi ini sudah mensyaratkannya.",
       allUsed: "Transisi ini sudah mensyaratkan semuanya.",
@@ -240,7 +234,7 @@ export const transitionRequirementMessages = defineMessages({
       unsaved: "Ada perubahan persyaratan yang belum disimpan.",
       discard: "Buang perubahan",
       invalid:
-        "Tidak ada yang disimpan, karena ruang kerja tidak menerima salah satu persyaratan. Periksa kunci dan nama bidang khusus.",
+        "Tidak ada yang disimpan, karena ruang kerja tidak menerima salah satu persyaratan. Mungkin sebuah bidang khusus sudah dihapus sementara itu. Hapus persyaratannya, lalu simpan lagi.",
     },
     policy: {
       title: "Subitem yang belum selesai",

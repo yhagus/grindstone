@@ -1,18 +1,33 @@
-/** The fields of `edited` that differ from `original`. */
-export function findDifferences<Content extends Record<string, string>>(
+import { isSame } from "./storedValue";
+
+/** The fields of `edited` that differ from `original`. A field can hold anything that JSON can. */
+export function findDifferences<Content extends object>(
   original: Content,
   edited: Content,
 ): Partial<Content> {
   const differences: Partial<Content> = { ...edited };
   for (const field in differences) {
-    if (edited[field] === original[field]) delete differences[field];
+    if (isSame(edited[field], original[field])) delete differences[field];
   }
   return differences;
 }
 
-export function isSameContent<Content extends Record<string, string>>(
-  one: Content,
-  other: Content,
-): boolean {
+export function isSameContent<Content extends object>(one: Content, other: Content): boolean {
   return Object.keys(findDifferences(one, other)).length === 0;
+}
+
+/**
+ * Makes the changes that lead from `before` to `edited` in `stored`. A field that `stored` no longer has
+ * goes.
+ */
+export function rebaseContent<Content extends object>(
+  before: Content,
+  edited: Content,
+  stored: Content,
+): Content {
+  const changed = findDifferences(before, edited);
+  for (const field in changed) {
+    if (!(field in stored)) delete changed[field];
+  }
+  return { ...stored, ...changed };
 }

@@ -20,6 +20,7 @@ const messages = useMessages(transitionRequirementMessages);
 const workflowTexts = useMessages(workflowMessages);
 const { describeApiError } = useApiErrorMessages();
 const { describeRequirement } = useRequirementTexts();
+const { reload: reloadCustomFields } = useCustomFields(props.workspaceId);
 const { changeRequirements } = useWorkflowRequests(props.workspaceId);
 const titleId = useId();
 const heading = useTemplateRef("heading");
@@ -48,9 +49,15 @@ const notice = computed(() => {
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (!isEdited.value) return;
   outcome.value = undefined;
-  await props.change((current) =>
-    changeRequirements(current, props.transition.id, [...props.edits.read(props.transition)]),
-  );
+  try {
+    await props.change((current) =>
+      changeRequirements(current, props.transition.id, [...props.edits.read(props.transition)]),
+    );
+  } catch (failure) {
+    // Somebody may have deleted a custom field, which the form then no longer offers.
+    if (isRefusal(failure, "VALIDATION_FAILED")) await reloadCustomFields();
+    throw failure;
+  }
   outcome.value = { kind: "saved" };
 });
 const controlTexts = computed(() => {
@@ -119,7 +126,12 @@ function handleDiscard(): void {
         <p v-if="requirements.length >= MOST_REQUIREMENTS">
           {{ messages.edit.full(MOST_REQUIREMENTS) }}
         </p>
-        <TransitionRequirementCreation v-else :existing="requirements" @add="add" />
+        <TransitionRequirementCreation
+          v-else
+          :workspace-id="workspaceId"
+          :existing="requirements"
+          @add="add"
+        />
       </div>
 
       <p role="status" :class="notice ? 'wrap-anywhere' : 'sr-only'">{{ notice }}</p>

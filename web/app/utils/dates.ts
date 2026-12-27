@@ -64,3 +64,48 @@ function toKnownTimeZone(timeZone: string): string | undefined {
     return undefined;
   }
 }
+
+/**
+ * A timestamp of the API as a field for a date and a time takes it, such as "2026-12-31T18:05". Empty for
+ * a text that is no timestamp.
+ */
+export function toLocalDateTime(timestamp: string, timeZone: string): string {
+  const at = Date.parse(timestamp);
+  if (Number.isNaN(at)) return "";
+  return writeMinute(at + readOffset(at, timeZone));
+}
+
+/** The moment at which clocks in `timeZone` show `localDateTime`, or `undefined` when that is incomplete. */
+export function fromLocalDateTime(localDateTime: string, timeZone: string): string | undefined {
+  const [minute] = LOCAL_MINUTE.exec(localDateTime) ?? [];
+  const shown = minute ? Date.parse(`${minute}:00Z`) : Number.NaN;
+  if (Number.isNaN(shown)) return undefined;
+  // The offset of the first guess can be that before a change of the clocks. The second one is right.
+  const guess = shown - readOffset(shown, timeZone);
+  const at = new Date(shown - readOffset(guess, timeZone));
+  return at.toISOString().replace(".000Z", "Z");
+}
+
+const LOCAL_MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const MINUTE_LENGTH = "2026-12-31T18:05".length;
+
+function writeMinute(at: number): string {
+  return new Date(at).toISOString().slice(0, MINUTE_LENGTH);
+}
+
+/** How many milliseconds the clocks in `timeZone` are ahead of UTC at a moment. */
+function readOffset(at: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: toKnownTimeZone(timeZone),
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(at);
+  const read = (name: string) => parts.find(({ type }) => type === name)?.value ?? "";
+  const date = `${read("year").padStart(4, "0")}-${read("month")}-${read("day")}`;
+  const shown = Date.parse(`${date}T${read("hour")}:${read("minute")}:00Z`);
+  return shown - Date.parse(`${writeMinute(at)}:00Z`);
+}

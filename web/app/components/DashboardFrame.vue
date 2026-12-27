@@ -46,6 +46,7 @@ const { showDialog } = useFrameDialogs();
           :home-path="HOME_PATHS[identity]"
           class="md:hidden"
         >
+          <CreateSection :identity="identity" />
           <NavigationPanel :identity="identity" />
         </NavigationDrawer>
         <Button
@@ -88,6 +89,7 @@ const { showDialog } = useFrameDialogs();
             class="max-lg:hidden"
           />
         </Button>
+        <CreateMenu v-if="isOpen" :identity="identity" class="max-md:hidden" />
         <LanguageSwitcher class="hidden md:block" />
         <UserMenu :identity="identity" />
       </div>

@@ -125,6 +125,8 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 | `STAFF_SECTIONS`          | `app/utils/staffPages.ts`          | The Staff dashboard outside any workspace. |
 | `WORKSPACE_SECTIONS`      | `app/utils/staffPages.ts`          | A workspace, below its address.            |
 
+`STAFF_CREATIONS`, in the same file as the last two, holds what the menu "Create" in the top bar of Staff offers, also inside a workspace. On a narrow screen the drawer has the same entries. The menu is absent when `visibleTo` leaves none. To let users create something else, add an entry there, with the whole path of its page.
+
 - To add a screen, add its destination there. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
 - `visibleTo` names the permission that a destination needs, or `workspace-owner`. It only leaves the link out. The page still has to explain a refusal, because its address can be opened directly.
@@ -139,13 +141,15 @@ The links that the user may open are in `useNavigation(identity).sections`. `use
 - The section of the page that opens is always unfolded, without changing what is saved.
 - A destination that members can pin needs its `id` in `Favorite.openTo` in `../internal/biz/navigation.go` too. Without it, the API refuses the favorite.
 
+On a device that also has a touch screen, the star beside a link is always in sight. With a mouse alone it appears on the row.
+
 The menu of the user holds the switch to the other dashboard, the preferences, the help for the keyboard and sign-out, and on a narrow screen the language. Content that opens from a button in the header closes the same way everywhere with `useDropdown()`.
 
 The frame loads the profile again for every page. A page reads it with `useProfile()` and offers `refresh` when that failed.
 
 A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Give it `explain` for the codes of its page. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both. A list with `refresh-on-return` is loaded again when the user comes back to the tab, and stays as it is when that fails. Start a page of administration with `<PageHeading>`.
 
-`/choose` and the menu of the user in both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The menu offers it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
+`/choose`, the menu of the user and the commands change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. They share its `problem`, which the frame shows once. The last two offer it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
 
 ### Commands and shortcuts
 

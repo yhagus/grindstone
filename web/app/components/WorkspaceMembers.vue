@@ -4,6 +4,7 @@ import { workspaceMemberMessages } from "~/messages/workspaceMembers";
 
 type Member = components["schemas"]["v1MemberView"];
 type Workspace = components["schemas"]["v1WorkspaceView"];
+type Outcome = "removed" | "transferred" | "ineligible";
 
 /**
  * Everyone in the workspace. With `canManage`, each of them but the owner can be removed or become
@@ -19,7 +20,7 @@ const titleId = useId();
 const listKey = `workspace:${props.workspace.id}:members`;
 
 /** How the last action on a member ended, unless its row explains that. */
-const outcome = ref<{ kind: "removed" | "transferred" | "ineligible"; email: string }>();
+const outcome = ref<{ kind: Outcome; email: string }>();
 const notice = useTemplateRef("notice");
 const noticeText = computed(() => {
   if (!outcome.value) return undefined;
@@ -69,10 +70,7 @@ async function transfer({ user }: Member, reload: () => Promise<void>): Promise<
 }
 
 /** Moves the focus to the explanation, because the row that had it may be gone. */
-async function showOutcome(
-  kind: "removed" | "transferred" | "ineligible",
-  email: string,
-): Promise<void> {
+async function showOutcome(kind: Outcome, email: string): Promise<void> {
   outcome.value = { kind, email };
   await nextTick();
   notice.value?.focus();

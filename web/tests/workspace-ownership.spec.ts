@@ -225,6 +225,25 @@ test("takes the controls from a former owner who invites somebody", async ({ pag
   await expect(page.getByRole("button", { name: "Leave workspace" })).toBeVisible();
 });
 
+test("takes the form from a former owner who renames the workspace", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const successor = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await addMember(request, workspace, owner, successor);
+  await page.goto(`/${workspace.slug}`);
+  await submitSignInForm(page, owner);
+  const save = page.getByRole("button", { name: "Save changes" });
+  await page.getByLabel("Name", { exact: true }).fill("Borealis");
+  await transferOwnership(request, workspace, owner, successor);
+
+  await save.click();
+  const refusal = page.getByRole("alert");
+  await expect(refusal).toHaveText("Nothing was changed. You no longer own this workspace.");
+  await expect(refusal).toBeFocused();
+  await expect(save).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
+});
+
 test("transfers to a member on the second page", async ({ page, request }) => {
   test.slow();
   const owner = await createUser(request, ["user"]);

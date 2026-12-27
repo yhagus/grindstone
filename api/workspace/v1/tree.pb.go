@@ -1127,6 +1127,7 @@ type Tree_Project struct {
 	ListCount *int32 `protobuf:"varint,9,opt,name=list_count,json=listCount,proto3,oneof" json:"list_count,omitempty"`
 	// In the order of the project. Empty for a path.
 	Features      []*ProjectView_Feature `protobuf:"bytes,10,rep,name=features,proto3" json:"features,omitempty"`
+	Visibility    *string                `protobuf:"bytes,11,opt,name=visibility,proto3,oneof" json:"visibility,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1229,6 +1230,13 @@ func (x *Tree_Project) GetFeatures() []*ProjectView_Feature {
 		return x.Features
 	}
 	return nil
+}
+
+func (x *Tree_Project) GetVisibility() string {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return ""
 }
 
 type Tree_Node struct {
@@ -1390,10 +1398,10 @@ const file_api_workspace_v1_tree_proto_rawDesc = "" +
 	"identifier\x88\x01\x01B\a\n" +
 	"\x05_nameB\r\n" +
 	"\v_identifierB\r\n" +
-	"\v_restricted\"\x81\b\n" +
+	"\v_restricted\"\xb5\b\n" +
 	"\x04Tree\x12:\n" +
 	"\bprojects\x18\x01 \x03(\v2\x1e.api.workspace.v1.Tree.ProjectR\bprojects\x121\n" +
-	"\x05nodes\x18\x02 \x03(\v2\x1b.api.workspace.v1.Tree.NodeR\x05nodes\x1a\xe7\x03\n" +
+	"\x05nodes\x18\x02 \x03(\v2\x1b.api.workspace.v1.Tree.NodeR\x05nodes\x1a\x9b\x04\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tpath_only\x18\x02 \x01(\bR\bpathOnly\x12\x17\n" +
@@ -1410,13 +1418,17 @@ const file_api_workspace_v1_tree_proto_rawDesc = "" +
 	"\n" +
 	"list_count\x18\t \x01(\x05H\x05R\tlistCount\x88\x01\x01\x12A\n" +
 	"\bfeatures\x18\n" +
-	" \x03(\v2%.api.workspace.v1.ProjectView.FeatureR\bfeaturesB\a\n" +
+	" \x03(\v2%.api.workspace.v1.ProjectView.FeatureR\bfeatures\x12#\n" +
+	"\n" +
+	"visibility\x18\v \x01(\tH\x06R\n" +
+	"visibility\x88\x01\x01B\a\n" +
 	"\x05_nameB\r\n" +
 	"\v_identifierB\a\n" +
 	"\x05_iconB\x0e\n" +
 	"\f_archived_atB\r\n" +
 	"\v_updated_atB\r\n" +
-	"\v_list_count\x1a\x9f\x03\n" +
+	"\v_list_countB\r\n" +
+	"\v_visibility\x1a\x9f\x03\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1d\n" +

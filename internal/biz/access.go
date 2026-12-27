@@ -61,9 +61,9 @@ func NewAccessState(workspaceID, ownerID string) AccessState {
 // accessReader reads the state that decides what one actor may do.
 type accessReader interface {
 	// ActorAccess returns the scope with scopeID, those above it and what the
-	// actor holds there. It returns NotFound when the workspace has no such
-	// scope or has it in the Trash, and Forbidden unless the actor is a member who acts under an enabled
-	// Staff identity.
+	// actor holds there. It returns NotFound when the workspace has no such scope
+	// or has it in the Trash, and Forbidden unless the actor is a member who acts
+	// under an enabled Staff identity.
 	ActorAccess(ctx context.Context, actor Actor, workspaceID, scopeID string) (AccessState, error)
 }
 

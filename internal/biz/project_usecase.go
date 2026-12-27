@@ -230,11 +230,11 @@ func (patch ProjectPatch) details() map[string]any {
 
 // Update applies patch to the project with id. It needs UpdateProject in the
 // project, and AssignWorkspaceRoles there to change whether it is private, which
-// setRestricted describes. It returns ProjectArchived, and ProjectChanged when the project is no longer
-// as the patch started from, UnknownFeatures, and otherwise fails as Create does.
-// The lead and the default assignee are checked when they change and when the
-// visibility does, so that a project keeps those who lost access later. A former
-// identifier stays with the project, which can return to it.
+// setRestricted describes. It returns ProjectArchived, ProjectChanged when the
+// project is no longer as the patch started from, UnknownFeatures, and otherwise
+// fails as Create does. The lead and the default assignee are checked when they
+// change and when the visibility does, so that a project keeps those who lost
+// access later. A former identifier stays with the project, which can return to it.
 func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, id string, patch ProjectPatch) (_ ReachedProject, err error) {
 	id = strings.ToLower(id)
 	patch.LeadID, patch.DefaultAssigneeID = lowered(patch.LeadID), lowered(patch.DefaultAssigneeID)

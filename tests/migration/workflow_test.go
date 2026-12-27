@@ -42,6 +42,8 @@ func testWorkflows(t *testing.T) {
 	t.Run("who may read", func(t *testing.T) { testWorkflowReaders(t, a) })
 	t.Run("who may change", func(t *testing.T) { testWorkflowAuthority(t, a) })
 	t.Run("who may choose", func(t *testing.T) { testWorkflowChoosers(t, a) })
+	t.Run("unused statuses", func(t *testing.T) { testUnusedStatuses(t, a) })
+	t.Run("refused impacts", func(t *testing.T) { testRefusedImpacts(t, a) })
 	t.Run("races", func(t *testing.T) { testWorkflowRaces(t, a) })
 }
 

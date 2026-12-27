@@ -117,9 +117,14 @@ func (s AccessState) readRequirements(userID string, on Resource, requirements [
 
 // readWorkflow returns wf with its requirements as readRequirements does for the scope.
 func (s AccessState) readWorkflow(userID, scopeID string, wf Workflow) Workflow {
+	return s.readWorkflowOn(userID, Resource{ID: scopeID, ScopeID: scopeID}, wf)
+}
+
+// readWorkflowOn is readWorkflow for any resource.
+func (s AccessState) readWorkflowOn(userID string, on Resource, wf Workflow) Workflow {
 	wf.Transitions = slices.Clone(wf.Transitions)
 	for i, t := range wf.Transitions {
-		wf.Transitions[i].Requirements = s.readRequirements(userID, Resource{ID: scopeID, ScopeID: scopeID}, t.Requirements)
+		wf.Transitions[i].Requirements = s.readRequirements(userID, on, t.Requirements)
 	}
 	return wf
 }
@@ -165,7 +170,12 @@ func (i TransitionItem) unfinished() []string {
 	return titles
 }
 
+// meets reports whether the item has what r asks for. It cannot tell for a hidden r,
+// which it does not meet.
 func (i TransitionItem) meets(r Requirement) bool {
+	if r.Hidden {
+		return false
+	}
 	switch r.Kind {
 	case RequiredField:
 		return strings.TrimSpace(i.Fields[r.Key]) != ""

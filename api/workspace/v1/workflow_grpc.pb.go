@@ -27,6 +27,8 @@ const (
 	WorkflowService_AddWorkflowStatus_FullMethodName            = "/api.workspace.v1.WorkflowService/AddWorkflowStatus"
 	WorkflowService_UpdateWorkflowStatus_FullMethodName         = "/api.workspace.v1.WorkflowService/UpdateWorkflowStatus"
 	WorkflowService_ArrangeWorkflowStatuses_FullMethodName      = "/api.workspace.v1.WorkflowService/ArrangeWorkflowStatuses"
+	WorkflowService_PreviewStatusRetirement_FullMethodName      = "/api.workspace.v1.WorkflowService/PreviewStatusRetirement"
+	WorkflowService_RetireStatuses_FullMethodName               = "/api.workspace.v1.WorkflowService/RetireStatuses"
 	WorkflowService_AddWorkflowTransition_FullMethodName        = "/api.workspace.v1.WorkflowService/AddWorkflowTransition"
 	WorkflowService_DeleteWorkflowTransition_FullMethodName     = "/api.workspace.v1.WorkflowService/DeleteWorkflowTransition"
 	WorkflowService_UpdateTransitionRequirements_FullMethodName = "/api.workspace.v1.WorkflowService/UpdateTransitionRequirements"
@@ -50,6 +52,10 @@ type WorkflowServiceClient interface {
 	AddWorkflowStatus(ctx context.Context, in *AddWorkflowStatusRequest, opts ...grpc.CallOption) (*WorkflowView, error)
 	UpdateWorkflowStatus(ctx context.Context, in *UpdateWorkflowStatusRequest, opts ...grpc.CallOption) (*WorkflowView, error)
 	ArrangeWorkflowStatuses(ctx context.Context, in *ArrangeWorkflowStatusesRequest, opts ...grpc.CallOption) (*WorkflowView, error)
+	// PreviewStatusRetirement tells what retiring statuses would touch, and changes
+	// nothing.
+	PreviewStatusRetirement(ctx context.Context, in *PreviewStatusRetirementRequest, opts ...grpc.CallOption) (*WorkflowImpact, error)
+	RetireStatuses(ctx context.Context, in *RetireStatusesRequest, opts ...grpc.CallOption) (*WorkflowView, error)
 	AddWorkflowTransition(ctx context.Context, in *AddWorkflowTransitionRequest, opts ...grpc.CallOption) (*WorkflowView, error)
 	DeleteWorkflowTransition(ctx context.Context, in *DeleteWorkflowTransitionRequest, opts ...grpc.CallOption) (*DeleteWorkflowTransitionResponse, error)
 	UpdateTransitionRequirements(ctx context.Context, in *UpdateTransitionRequirementsRequest, opts ...grpc.CallOption) (*WorkflowView, error)
@@ -148,6 +154,26 @@ func (c *workflowServiceClient) ArrangeWorkflowStatuses(ctx context.Context, in 
 	return out, nil
 }
 
+func (c *workflowServiceClient) PreviewStatusRetirement(ctx context.Context, in *PreviewStatusRetirementRequest, opts ...grpc.CallOption) (*WorkflowImpact, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkflowImpact)
+	err := c.cc.Invoke(ctx, WorkflowService_PreviewStatusRetirement_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) RetireStatuses(ctx context.Context, in *RetireStatusesRequest, opts ...grpc.CallOption) (*WorkflowView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkflowView)
+	err := c.cc.Invoke(ctx, WorkflowService_RetireStatuses_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workflowServiceClient) AddWorkflowTransition(ctx context.Context, in *AddWorkflowTransitionRequest, opts ...grpc.CallOption) (*WorkflowView, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(WorkflowView)
@@ -223,6 +249,10 @@ type WorkflowServiceServer interface {
 	AddWorkflowStatus(context.Context, *AddWorkflowStatusRequest) (*WorkflowView, error)
 	UpdateWorkflowStatus(context.Context, *UpdateWorkflowStatusRequest) (*WorkflowView, error)
 	ArrangeWorkflowStatuses(context.Context, *ArrangeWorkflowStatusesRequest) (*WorkflowView, error)
+	// PreviewStatusRetirement tells what retiring statuses would touch, and changes
+	// nothing.
+	PreviewStatusRetirement(context.Context, *PreviewStatusRetirementRequest) (*WorkflowImpact, error)
+	RetireStatuses(context.Context, *RetireStatusesRequest) (*WorkflowView, error)
 	AddWorkflowTransition(context.Context, *AddWorkflowTransitionRequest) (*WorkflowView, error)
 	DeleteWorkflowTransition(context.Context, *DeleteWorkflowTransitionRequest) (*DeleteWorkflowTransitionResponse, error)
 	UpdateTransitionRequirements(context.Context, *UpdateTransitionRequirementsRequest) (*WorkflowView, error)
@@ -264,6 +294,12 @@ func (UnimplementedWorkflowServiceServer) UpdateWorkflowStatus(context.Context, 
 }
 func (UnimplementedWorkflowServiceServer) ArrangeWorkflowStatuses(context.Context, *ArrangeWorkflowStatusesRequest) (*WorkflowView, error) {
 	return nil, status.Error(codes.Unimplemented, "method ArrangeWorkflowStatuses not implemented")
+}
+func (UnimplementedWorkflowServiceServer) PreviewStatusRetirement(context.Context, *PreviewStatusRetirementRequest) (*WorkflowImpact, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewStatusRetirement not implemented")
+}
+func (UnimplementedWorkflowServiceServer) RetireStatuses(context.Context, *RetireStatusesRequest) (*WorkflowView, error) {
+	return nil, status.Error(codes.Unimplemented, "method RetireStatuses not implemented")
 }
 func (UnimplementedWorkflowServiceServer) AddWorkflowTransition(context.Context, *AddWorkflowTransitionRequest) (*WorkflowView, error) {
 	return nil, status.Error(codes.Unimplemented, "method AddWorkflowTransition not implemented")
@@ -448,6 +484,42 @@ func _WorkflowService_ArrangeWorkflowStatuses_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowService_PreviewStatusRetirement_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PreviewStatusRetirementRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).PreviewStatusRetirement(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_PreviewStatusRetirement_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).PreviewStatusRetirement(ctx, req.(*PreviewStatusRetirementRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_RetireStatuses_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RetireStatusesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).RetireStatuses(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_RetireStatuses_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).RetireStatuses(ctx, req.(*RetireStatusesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkflowService_AddWorkflowTransition_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AddWorkflowTransitionRequest)
 	if err := dec(in); err != nil {
@@ -594,6 +666,14 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ArrangeWorkflowStatuses",
 			Handler:    _WorkflowService_ArrangeWorkflowStatuses_Handler,
+		},
+		{
+			MethodName: "PreviewStatusRetirement",
+			Handler:    _WorkflowService_PreviewStatusRetirement_Handler,
+		},
+		{
+			MethodName: "RetireStatuses",
+			Handler:    _WorkflowService_RetireStatuses_Handler,
 		},
 		{
 			MethodName: "AddWorkflowTransition",

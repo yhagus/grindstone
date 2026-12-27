@@ -79,15 +79,15 @@ func (s *Store) WorkspaceAccess(ctx context.Context, workspaceID string) (biz.Ac
 }
 
 func (w workspaceWriter) ActorAccess(ctx context.Context, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
-	return (&Store{w.tx}).ActorAccess(ctx, actor, workspaceID, scopeID)
+	return (&Store{db: w.tx}).ActorAccess(ctx, actor, workspaceID, scopeID)
 }
 
 func (w workspaceWriter) ActorWorkspaceAccess(ctx context.Context, actor biz.Actor, workspaceID string) (biz.AccessState, error) {
-	return (&Store{w.tx}).ActorWorkspaceAccess(ctx, actor, workspaceID)
+	return (&Store{db: w.tx}).ActorWorkspaceAccess(ctx, actor, workspaceID)
 }
 
 func (w workspaceWriter) ActorTrashAccess(ctx context.Context, actor biz.Actor, workspaceID string) (biz.AccessState, error) {
-	return (&Store{w.tx}).ActorTrashAccess(ctx, actor, workspaceID)
+	return (&Store{db: w.tx}).ActorTrashAccess(ctx, actor, workspaceID)
 }
 
 // eligibleActor holds when the actor may have rights in the workspace: they act as

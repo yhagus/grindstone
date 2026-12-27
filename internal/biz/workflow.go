@@ -156,7 +156,7 @@ type WorkflowSnapshot interface {
 	memberWorkspaceReader
 	navigationReader
 	accessReader
-	transitionGrantReader
+	impactReader
 	// Workflows returns limit of the workflows of the workspace after offset, by
 	// name, and how many there are.
 	Workflows(ctx context.Context, workspaceID string, offset, limit int) ([]Workflow, int64, error)
@@ -172,7 +172,7 @@ type WorkflowRepo interface {
 // the workspace locked.
 type WorkflowWriter interface {
 	workspaceLocker
-	workflowReader
+	impactWriter
 	// StatusCategory returns the category with id of the workspace, or NotFound.
 	StatusCategory(ctx context.Context, workspaceID, id string) (StatusCategory, error)
 	// InsertWorkflow stores w with its statuses. It returns WorkflowNameTaken when
@@ -180,8 +180,8 @@ type WorkflowWriter interface {
 	// statuses share one.
 	InsertWorkflow(ctx context.Context, w Workflow) error
 	// UpdateWorkflow stores the name, the description and the ChildrenPolicy of w and
-	// its statuses in their order, new ones too, and makes UpdatedAt later. It removes
-	// no status, leaves the transitions to InsertTransition, SetRequirements and
+	// its statuses in their order, new ones too, and makes UpdatedAt later. It leaves
+	// the removal of a status to DeleteStatuses, the transitions to InsertTransition, SetRequirements and
 	// DeleteTransition, and fails as InsertWorkflow does. Call it once in a
 	// transaction: a second time PostgreSQL locks the author, whom a deletion can hold.
 	UpdateWorkflow(ctx context.Context, w Workflow) error
@@ -191,6 +191,9 @@ type WorkflowWriter interface {
 	SetRequirements(ctx context.Context, workspaceID string, t Transition) error
 	// DeleteTransition removes an edge. Call RevokeTransitions as well.
 	DeleteTransition(ctx context.Context, workspaceID, id string) error
+	// DeleteStatuses removes statuses that no work item is in, with their transitions.
+	// Call RevokeTransitions as well.
+	DeleteStatuses(ctx context.Context, workspaceID string, ids []string) error
 	// RevokeTransitions removes every grant for one of transitions from the roles of
 	// the workspace, whose UpdatedAt becomes later, and returns what it removed by
 	// role. Without it a role would keep a grant for an edge that is gone, and have

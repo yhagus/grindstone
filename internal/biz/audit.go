@@ -74,6 +74,7 @@ const (
 	AuditWorkflowStatusCreate        AuditAction = "workflow_status.create"
 	AuditWorkflowStatusUpdate        AuditAction = "workflow_status.update"
 	AuditWorkflowStatusReorder       AuditAction = "workflow_status.reorder"
+	AuditWorkflowStatusRetire        AuditAction = "workflow_status.retire"
 	AuditWorkflowTransitionCreate    AuditAction = "workflow_transition.create"
 	AuditWorkflowTransitionRequire   AuditAction = "workflow_transition.requirements_update"
 	AuditWorkflowTransitionDelete    AuditAction = "workflow_transition.delete"

@@ -927,6 +927,340 @@ func (x *ArrangeWorkflowStatusesRequest) GetIds() *WorkflowStatusIds {
 	return nil
 }
 
+// WorkflowImpact is what retiring statuses, or giving a project or list another workflow,
+// touches. What is in the Trash and what the caller may not see is only counted.
+type WorkflowImpact struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Another one as soon as anything here changes, also what is only counted.
+	ImpactRevision string `protobuf:"bytes,1,opt,name=impact_revision,json=impactRevision,proto3" json:"impact_revision,omitempty"`
+	// By name.
+	Projects       []*WorkflowImpact_Place `protobuf:"bytes,2,rep,name=projects,proto3" json:"projects,omitempty"`
+	HiddenProjects int32                   `protobuf:"varint,3,opt,name=hidden_projects,json=hiddenProjects,proto3" json:"hidden_projects,omitempty"`
+	// By name.
+	Lists       []*WorkflowImpact_Place `protobuf:"bytes,4,rep,name=lists,proto3" json:"lists,omitempty"`
+	HiddenLists int32                   `protobuf:"varint,5,opt,name=hidden_lists,json=hiddenLists,proto3" json:"hidden_lists,omitempty"`
+	// In the order of the workflow.
+	Statuses      []*WorkflowImpact_Status     `protobuf:"bytes,6,rep,name=statuses,proto3" json:"statuses,omitempty"`
+	Transitions   []*WorkflowImpact_Transition `protobuf:"bytes,7,rep,name=transitions,proto3" json:"transitions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkflowImpact) Reset() {
+	*x = WorkflowImpact{}
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowImpact) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowImpact) ProtoMessage() {}
+
+func (x *WorkflowImpact) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowImpact.ProtoReflect.Descriptor instead.
+func (*WorkflowImpact) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *WorkflowImpact) GetImpactRevision() string {
+	if x != nil {
+		return x.ImpactRevision
+	}
+	return ""
+}
+
+func (x *WorkflowImpact) GetProjects() []*WorkflowImpact_Place {
+	if x != nil {
+		return x.Projects
+	}
+	return nil
+}
+
+func (x *WorkflowImpact) GetHiddenProjects() int32 {
+	if x != nil {
+		return x.HiddenProjects
+	}
+	return 0
+}
+
+func (x *WorkflowImpact) GetLists() []*WorkflowImpact_Place {
+	if x != nil {
+		return x.Lists
+	}
+	return nil
+}
+
+func (x *WorkflowImpact) GetHiddenLists() int32 {
+	if x != nil {
+		return x.HiddenLists
+	}
+	return 0
+}
+
+func (x *WorkflowImpact) GetStatuses() []*WorkflowImpact_Status {
+	if x != nil {
+		return x.Statuses
+	}
+	return nil
+}
+
+func (x *WorkflowImpact) GetTransitions() []*WorkflowImpact_Transition {
+	if x != nil {
+		return x.Transitions
+	}
+	return nil
+}
+
+// StatusReplacements name each status once.
+type StatusReplacements struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []*StatusReplacement   `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatusReplacements) Reset() {
+	*x = StatusReplacements{}
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatusReplacements) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatusReplacements) ProtoMessage() {}
+
+func (x *StatusReplacements) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatusReplacements.ProtoReflect.Descriptor instead.
+func (*StatusReplacements) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *StatusReplacements) GetValues() []*StatusReplacement {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+// StatusReplacement moves the work items in one status to another.
+type StatusReplacement struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StatusId      string                 `protobuf:"bytes,1,opt,name=status_id,json=statusId,proto3" json:"status_id,omitempty"`
+	ReplacementId string                 `protobuf:"bytes,2,opt,name=replacement_id,json=replacementId,proto3" json:"replacement_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatusReplacement) Reset() {
+	*x = StatusReplacement{}
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatusReplacement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatusReplacement) ProtoMessage() {}
+
+func (x *StatusReplacement) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatusReplacement.ProtoReflect.Descriptor instead.
+func (*StatusReplacement) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *StatusReplacement) GetStatusId() string {
+	if x != nil {
+		return x.StatusId
+	}
+	return ""
+}
+
+func (x *StatusReplacement) GetReplacementId() string {
+	if x != nil {
+		return x.ReplacementId
+	}
+	return ""
+}
+
+type PreviewStatusRetirementRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	WorkflowId    string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	StatusIds     []string               `protobuf:"bytes,3,rep,name=status_ids,json=statusIds,proto3" json:"status_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewStatusRetirementRequest) Reset() {
+	*x = PreviewStatusRetirementRequest{}
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewStatusRetirementRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewStatusRetirementRequest) ProtoMessage() {}
+
+func (x *PreviewStatusRetirementRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewStatusRetirementRequest.ProtoReflect.Descriptor instead.
+func (*PreviewStatusRetirementRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PreviewStatusRetirementRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *PreviewStatusRetirementRequest) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *PreviewStatusRetirementRequest) GetStatusIds() []string {
+	if x != nil {
+		return x.StatusIds
+	}
+	return nil
+}
+
+type RetireStatusesRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	WorkflowId  string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	// updated_at of the WorkflowView that the change started from.
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// That of the WorkflowImpact that the caller saw.
+	ImpactRevision string                          `protobuf:"bytes,4,opt,name=impact_revision,json=impactRevision,proto3" json:"impact_revision,omitempty"`
+	Statuses       []*RetireStatusesRequest_Status `protobuf:"bytes,5,rep,name=statuses,proto3" json:"statuses,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RetireStatusesRequest) Reset() {
+	*x = RetireStatusesRequest{}
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetireStatusesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetireStatusesRequest) ProtoMessage() {}
+
+func (x *RetireStatusesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetireStatusesRequest.ProtoReflect.Descriptor instead.
+func (*RetireStatusesRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *RetireStatusesRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *RetireStatusesRequest) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *RetireStatusesRequest) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *RetireStatusesRequest) GetImpactRevision() string {
+	if x != nil {
+		return x.ImpactRevision
+	}
+	return ""
+}
+
+func (x *RetireStatusesRequest) GetStatuses() []*RetireStatusesRequest_Status {
+	if x != nil {
+		return x.Statuses
+	}
+	return nil
+}
+
 type AddWorkflowTransitionRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -941,7 +1275,7 @@ type AddWorkflowTransitionRequest struct {
 
 func (x *AddWorkflowTransitionRequest) Reset() {
 	*x = AddWorkflowTransitionRequest{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[13]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -953,7 +1287,7 @@ func (x *AddWorkflowTransitionRequest) String() string {
 func (*AddWorkflowTransitionRequest) ProtoMessage() {}
 
 func (x *AddWorkflowTransitionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[13]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -966,7 +1300,7 @@ func (x *AddWorkflowTransitionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddWorkflowTransitionRequest.ProtoReflect.Descriptor instead.
 func (*AddWorkflowTransitionRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{13}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AddWorkflowTransitionRequest) GetWorkspaceId() string {
@@ -1015,7 +1349,7 @@ type DeleteWorkflowTransitionRequest struct {
 
 func (x *DeleteWorkflowTransitionRequest) Reset() {
 	*x = DeleteWorkflowTransitionRequest{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1027,7 +1361,7 @@ func (x *DeleteWorkflowTransitionRequest) String() string {
 func (*DeleteWorkflowTransitionRequest) ProtoMessage() {}
 
 func (x *DeleteWorkflowTransitionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1040,7 +1374,7 @@ func (x *DeleteWorkflowTransitionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkflowTransitionRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWorkflowTransitionRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{14}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DeleteWorkflowTransitionRequest) GetWorkspaceId() string {
@@ -1072,7 +1406,7 @@ type DeleteWorkflowTransitionResponse struct {
 
 func (x *DeleteWorkflowTransitionResponse) Reset() {
 	*x = DeleteWorkflowTransitionResponse{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[15]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1084,7 +1418,7 @@ func (x *DeleteWorkflowTransitionResponse) String() string {
 func (*DeleteWorkflowTransitionResponse) ProtoMessage() {}
 
 func (x *DeleteWorkflowTransitionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[15]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1097,7 +1431,7 @@ func (x *DeleteWorkflowTransitionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkflowTransitionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWorkflowTransitionResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{15}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{20}
 }
 
 // TransitionRequirement is one requirement to store. The server checks key and name,
@@ -1113,7 +1447,7 @@ type TransitionRequirement struct {
 
 func (x *TransitionRequirement) Reset() {
 	*x = TransitionRequirement{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[16]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1125,7 +1459,7 @@ func (x *TransitionRequirement) String() string {
 func (*TransitionRequirement) ProtoMessage() {}
 
 func (x *TransitionRequirement) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[16]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1138,7 +1472,7 @@ func (x *TransitionRequirement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionRequirement.ProtoReflect.Descriptor instead.
 func (*TransitionRequirement) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{16}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *TransitionRequirement) GetKind() string {
@@ -1171,7 +1505,7 @@ type TransitionRequirements struct {
 
 func (x *TransitionRequirements) Reset() {
 	*x = TransitionRequirements{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[17]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1183,7 +1517,7 @@ func (x *TransitionRequirements) String() string {
 func (*TransitionRequirements) ProtoMessage() {}
 
 func (x *TransitionRequirements) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[17]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1196,7 +1530,7 @@ func (x *TransitionRequirements) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionRequirements.ProtoReflect.Descriptor instead.
 func (*TransitionRequirements) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{17}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *TransitionRequirements) GetValues() []*TransitionRequirement {
@@ -1221,7 +1555,7 @@ type UpdateTransitionRequirementsRequest struct {
 
 func (x *UpdateTransitionRequirementsRequest) Reset() {
 	*x = UpdateTransitionRequirementsRequest{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[18]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1233,7 +1567,7 @@ func (x *UpdateTransitionRequirementsRequest) String() string {
 func (*UpdateTransitionRequirementsRequest) ProtoMessage() {}
 
 func (x *UpdateTransitionRequirementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[18]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1246,7 +1580,7 @@ func (x *UpdateTransitionRequirementsRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use UpdateTransitionRequirementsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTransitionRequirementsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{18}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UpdateTransitionRequirementsRequest) GetWorkspaceId() string {
@@ -1302,7 +1636,7 @@ type CheckTransitionRequest struct {
 
 func (x *CheckTransitionRequest) Reset() {
 	*x = CheckTransitionRequest{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[19]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1314,7 +1648,7 @@ func (x *CheckTransitionRequest) String() string {
 func (*CheckTransitionRequest) ProtoMessage() {}
 
 func (x *CheckTransitionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[19]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1327,7 +1661,7 @@ func (x *CheckTransitionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckTransitionRequest.ProtoReflect.Descriptor instead.
 func (*CheckTransitionRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{19}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CheckTransitionRequest) GetWorkspaceId() string {
@@ -1401,7 +1735,7 @@ type TransitionCheckView struct {
 
 func (x *TransitionCheckView) Reset() {
 	*x = TransitionCheckView{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[20]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1413,7 +1747,7 @@ func (x *TransitionCheckView) String() string {
 func (*TransitionCheckView) ProtoMessage() {}
 
 func (x *TransitionCheckView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[20]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1426,7 +1760,7 @@ func (x *TransitionCheckView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionCheckView.ProtoReflect.Descriptor instead.
 func (*TransitionCheckView) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{20}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *TransitionCheckView) GetOutcome() string {
@@ -1485,7 +1819,7 @@ type TransitionGrantsView struct {
 
 func (x *TransitionGrantsView) Reset() {
 	*x = TransitionGrantsView{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[21]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1497,7 +1831,7 @@ func (x *TransitionGrantsView) String() string {
 func (*TransitionGrantsView) ProtoMessage() {}
 
 func (x *TransitionGrantsView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[21]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1510,7 +1844,7 @@ func (x *TransitionGrantsView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionGrantsView.ProtoReflect.Descriptor instead.
 func (*TransitionGrantsView) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{21}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *TransitionGrantsView) GetRoles() []*TransitionGrantsView_Role {
@@ -1537,7 +1871,7 @@ type GetTransitionGrantsRequest struct {
 
 func (x *GetTransitionGrantsRequest) Reset() {
 	*x = GetTransitionGrantsRequest{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[22]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1549,7 +1883,7 @@ func (x *GetTransitionGrantsRequest) String() string {
 func (*GetTransitionGrantsRequest) ProtoMessage() {}
 
 func (x *GetTransitionGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[22]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1562,7 +1896,7 @@ func (x *GetTransitionGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTransitionGrantsRequest.ProtoReflect.Descriptor instead.
 func (*GetTransitionGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{22}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetTransitionGrantsRequest) GetWorkspaceId() string {
@@ -1590,7 +1924,7 @@ type GrantConditions struct {
 
 func (x *GrantConditions) Reset() {
 	*x = GrantConditions{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[23]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1602,7 +1936,7 @@ func (x *GrantConditions) String() string {
 func (*GrantConditions) ProtoMessage() {}
 
 func (x *GrantConditions) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[23]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1615,7 +1949,7 @@ func (x *GrantConditions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantConditions.ProtoReflect.Descriptor instead.
 func (*GrantConditions) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{23}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GrantConditions) GetValues() []string {
@@ -1636,7 +1970,7 @@ type UpdateTransitionGrantsRequest struct {
 
 func (x *UpdateTransitionGrantsRequest) Reset() {
 	*x = UpdateTransitionGrantsRequest{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[24]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1648,7 +1982,7 @@ func (x *UpdateTransitionGrantsRequest) String() string {
 func (*UpdateTransitionGrantsRequest) ProtoMessage() {}
 
 func (x *UpdateTransitionGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[24]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1661,7 +1995,7 @@ func (x *UpdateTransitionGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTransitionGrantsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTransitionGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{24}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateTransitionGrantsRequest) GetWorkspaceId() string {
@@ -1700,7 +2034,7 @@ type WorkflowView_Status struct {
 
 func (x *WorkflowView_Status) Reset() {
 	*x = WorkflowView_Status{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[25]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1712,7 +2046,7 @@ func (x *WorkflowView_Status) String() string {
 func (*WorkflowView_Status) ProtoMessage() {}
 
 func (x *WorkflowView_Status) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[25]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1777,7 +2111,7 @@ type WorkflowView_Transition struct {
 
 func (x *WorkflowView_Transition) Reset() {
 	*x = WorkflowView_Transition{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[26]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1789,7 +2123,7 @@ func (x *WorkflowView_Transition) String() string {
 func (*WorkflowView_Transition) ProtoMessage() {}
 
 func (x *WorkflowView_Transition) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[26]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1844,7 +2178,7 @@ type CreateWorkflowRequest_Status struct {
 
 func (x *CreateWorkflowRequest_Status) Reset() {
 	*x = CreateWorkflowRequest_Status{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[27]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1856,7 +2190,7 @@ func (x *CreateWorkflowRequest_Status) String() string {
 func (*CreateWorkflowRequest_Status) ProtoMessage() {}
 
 func (x *CreateWorkflowRequest_Status) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[27]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1893,6 +2227,245 @@ func (x *CreateWorkflowRequest_Status) GetCategoryId() string {
 	return ""
 }
 
+// Place is a project or list.
+type WorkflowImpact_Place struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkflowImpact_Place) Reset() {
+	*x = WorkflowImpact_Place{}
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowImpact_Place) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowImpact_Place) ProtoMessage() {}
+
+func (x *WorkflowImpact_Place) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowImpact_Place.ProtoReflect.Descriptor instead.
+func (*WorkflowImpact_Place) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{13, 0}
+}
+
+func (x *WorkflowImpact_Place) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkflowImpact_Place) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// Status is one that the work in the lists loses.
+type WorkflowImpact_Status struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	StatusId string                 `protobuf:"bytes,1,opt,name=status_id,json=statusId,proto3" json:"status_id,omitempty"`
+	Name     string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The work items in it, wherever they are.
+	Items         int32 `protobuf:"varint,3,opt,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkflowImpact_Status) Reset() {
+	*x = WorkflowImpact_Status{}
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowImpact_Status) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowImpact_Status) ProtoMessage() {}
+
+func (x *WorkflowImpact_Status) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowImpact_Status.ProtoReflect.Descriptor instead.
+func (*WorkflowImpact_Status) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{13, 1}
+}
+
+func (x *WorkflowImpact_Status) GetStatusId() string {
+	if x != nil {
+		return x.StatusId
+	}
+	return ""
+}
+
+func (x *WorkflowImpact_Status) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *WorkflowImpact_Status) GetItems() int32 {
+	if x != nil {
+		return x.Items
+	}
+	return 0
+}
+
+// Transition is one that the work in the lists loses.
+type WorkflowImpact_Transition struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	FromStatusId string                 `protobuf:"bytes,2,opt,name=from_status_id,json=fromStatusId,proto3" json:"from_status_id,omitempty"`
+	ToStatusId   string                 `protobuf:"bytes,3,opt,name=to_status_id,json=toStatusId,proto3" json:"to_status_id,omitempty"`
+	// The names of the roles that grant it. Empty for a caller who may not see the
+	// grants of the workspace.
+	Roles         []string `protobuf:"bytes,4,rep,name=roles,proto3" json:"roles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkflowImpact_Transition) Reset() {
+	*x = WorkflowImpact_Transition{}
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowImpact_Transition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowImpact_Transition) ProtoMessage() {}
+
+func (x *WorkflowImpact_Transition) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowImpact_Transition.ProtoReflect.Descriptor instead.
+func (*WorkflowImpact_Transition) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{13, 2}
+}
+
+func (x *WorkflowImpact_Transition) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkflowImpact_Transition) GetFromStatusId() string {
+	if x != nil {
+		return x.FromStatusId
+	}
+	return ""
+}
+
+func (x *WorkflowImpact_Transition) GetToStatusId() string {
+	if x != nil {
+		return x.ToStatusId
+	}
+	return ""
+}
+
+func (x *WorkflowImpact_Transition) GetRoles() []string {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+type RetireStatusesRequest_Status struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	StatusId string                 `protobuf:"bytes,1,opt,name=status_id,json=statusId,proto3" json:"status_id,omitempty"`
+	// A status of the workflow that stays. Needed when work items are in the retired one.
+	ReplacementId *string `protobuf:"bytes,2,opt,name=replacement_id,json=replacementId,proto3,oneof" json:"replacement_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetireStatusesRequest_Status) Reset() {
+	*x = RetireStatusesRequest_Status{}
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetireStatusesRequest_Status) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetireStatusesRequest_Status) ProtoMessage() {}
+
+func (x *RetireStatusesRequest_Status) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetireStatusesRequest_Status.ProtoReflect.Descriptor instead.
+func (*RetireStatusesRequest_Status) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{17, 0}
+}
+
+func (x *RetireStatusesRequest_Status) GetStatusId() string {
+	if x != nil {
+		return x.StatusId
+	}
+	return ""
+}
+
+func (x *RetireStatusesRequest_Status) GetReplacementId() string {
+	if x != nil && x.ReplacementId != nil {
+		return *x.ReplacementId
+	}
+	return ""
+}
+
 type CheckTransitionRequest_SubItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Title string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
@@ -1904,7 +2477,7 @@ type CheckTransitionRequest_SubItem struct {
 
 func (x *CheckTransitionRequest_SubItem) Reset() {
 	*x = CheckTransitionRequest_SubItem{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[28]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1916,7 +2489,7 @@ func (x *CheckTransitionRequest_SubItem) String() string {
 func (*CheckTransitionRequest_SubItem) ProtoMessage() {}
 
 func (x *CheckTransitionRequest_SubItem) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[28]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +2502,7 @@ func (x *CheckTransitionRequest_SubItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckTransitionRequest_SubItem.ProtoReflect.Descriptor instead.
 func (*CheckTransitionRequest_SubItem) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{19, 0}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{24, 0}
 }
 
 func (x *CheckTransitionRequest_SubItem) GetTitle() string {
@@ -1967,7 +2540,7 @@ type CheckTransitionRequest_Item struct {
 
 func (x *CheckTransitionRequest_Item) Reset() {
 	*x = CheckTransitionRequest_Item{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[29]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1979,7 +2552,7 @@ func (x *CheckTransitionRequest_Item) String() string {
 func (*CheckTransitionRequest_Item) ProtoMessage() {}
 
 func (x *CheckTransitionRequest_Item) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[29]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1992,7 +2565,7 @@ func (x *CheckTransitionRequest_Item) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckTransitionRequest_Item.ProtoReflect.Descriptor instead.
 func (*CheckTransitionRequest_Item) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{19, 1}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{24, 1}
 }
 
 func (x *CheckTransitionRequest_Item) GetFields() map[string]string {
@@ -2059,7 +2632,7 @@ type TransitionCheckView_Requirement struct {
 
 func (x *TransitionCheckView_Requirement) Reset() {
 	*x = TransitionCheckView_Requirement{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[32]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2071,7 +2644,7 @@ func (x *TransitionCheckView_Requirement) String() string {
 func (*TransitionCheckView_Requirement) ProtoMessage() {}
 
 func (x *TransitionCheckView_Requirement) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[32]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2084,7 +2657,7 @@ func (x *TransitionCheckView_Requirement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionCheckView_Requirement.ProtoReflect.Descriptor instead.
 func (*TransitionCheckView_Requirement) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{20, 0}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{25, 0}
 }
 
 func (x *TransitionCheckView_Requirement) GetId() string {
@@ -2141,7 +2714,7 @@ type TransitionGrantsView_Role struct {
 
 func (x *TransitionGrantsView_Role) Reset() {
 	*x = TransitionGrantsView_Role{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[33]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2153,7 +2726,7 @@ func (x *TransitionGrantsView_Role) String() string {
 func (*TransitionGrantsView_Role) ProtoMessage() {}
 
 func (x *TransitionGrantsView_Role) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[33]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2166,7 +2739,7 @@ func (x *TransitionGrantsView_Role) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionGrantsView_Role.ProtoReflect.Descriptor instead.
 func (*TransitionGrantsView_Role) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{21, 0}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{26, 0}
 }
 
 func (x *TransitionGrantsView_Role) GetId() string {
@@ -2201,7 +2774,7 @@ type TransitionGrantsView_Grant struct {
 
 func (x *TransitionGrantsView_Grant) Reset() {
 	*x = TransitionGrantsView_Grant{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[34]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2213,7 +2786,7 @@ func (x *TransitionGrantsView_Grant) String() string {
 func (*TransitionGrantsView_Grant) ProtoMessage() {}
 
 func (x *TransitionGrantsView_Grant) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[34]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2226,7 +2799,7 @@ func (x *TransitionGrantsView_Grant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionGrantsView_Grant.ProtoReflect.Descriptor instead.
 func (*TransitionGrantsView_Grant) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{21, 1}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{26, 1}
 }
 
 func (x *TransitionGrantsView_Grant) GetRoleId() string {
@@ -2264,7 +2837,7 @@ type UpdateTransitionGrantsRequest_Change struct {
 
 func (x *UpdateTransitionGrantsRequest_Change) Reset() {
 	*x = UpdateTransitionGrantsRequest_Change{}
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[35]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2276,7 +2849,7 @@ func (x *UpdateTransitionGrantsRequest_Change) String() string {
 func (*UpdateTransitionGrantsRequest_Change) ProtoMessage() {}
 
 func (x *UpdateTransitionGrantsRequest_Change) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workflow_proto_msgTypes[35]
+	mi := &file_api_workspace_v1_workflow_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2289,7 +2862,7 @@ func (x *UpdateTransitionGrantsRequest_Change) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use UpdateTransitionGrantsRequest_Change.ProtoReflect.Descriptor instead.
 func (*UpdateTransitionGrantsRequest_Change) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{24, 0}
+	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{29, 0}
 }
 
 func (x *UpdateTransitionGrantsRequest_Change) GetRoleId() string {
@@ -2433,7 +3006,56 @@ const file_api_workspace_v1_workflow_proto_rawDesc = "" +
 	"workflowId\x12A\n" +
 	"\n" +
 	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12=\n" +
-	"\x03ids\x18\x04 \x01(\v2#.api.workspace.v1.WorkflowStatusIdsB\x06\xbaH\x03\xc8\x01\x01R\x03ids\"\x81\x02\n" +
+	"\x03ids\x18\x04 \x01(\v2#.api.workspace.v1.WorkflowStatusIdsB\x06\xbaH\x03\xc8\x01\x01R\x03ids\"\x95\x05\n" +
+	"\x0eWorkflowImpact\x12'\n" +
+	"\x0fimpact_revision\x18\x01 \x01(\tR\x0eimpactRevision\x12B\n" +
+	"\bprojects\x18\x02 \x03(\v2&.api.workspace.v1.WorkflowImpact.PlaceR\bprojects\x12'\n" +
+	"\x0fhidden_projects\x18\x03 \x01(\x05R\x0ehiddenProjects\x12<\n" +
+	"\x05lists\x18\x04 \x03(\v2&.api.workspace.v1.WorkflowImpact.PlaceR\x05lists\x12!\n" +
+	"\fhidden_lists\x18\x05 \x01(\x05R\vhiddenLists\x12C\n" +
+	"\bstatuses\x18\x06 \x03(\v2'.api.workspace.v1.WorkflowImpact.StatusR\bstatuses\x12M\n" +
+	"\vtransitions\x18\a \x03(\v2+.api.workspace.v1.WorkflowImpact.TransitionR\vtransitions\x1a+\n" +
+	"\x05Place\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x1aO\n" +
+	"\x06Status\x12\x1b\n" +
+	"\tstatus_id\x18\x01 \x01(\tR\bstatusId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05items\x18\x03 \x01(\x05R\x05items\x1az\n" +
+	"\n" +
+	"Transition\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12$\n" +
+	"\x0efrom_status_id\x18\x02 \x01(\tR\ffromStatusId\x12 \n" +
+	"\fto_status_id\x18\x03 \x01(\tR\n" +
+	"toStatusId\x12\x14\n" +
+	"\x05roles\x18\x04 \x03(\tR\x05roles\"\xc2\x01\n" +
+	"\x12StatusReplacements\x12\xab\x01\n" +
+	"\x06values\x18\x01 \x03(\v2#.api.workspace.v1.StatusReplacementBn\xbaHk\xba\x01c\n" +
+	"\x1astatus_replacements.unique\x12\x15Name each status once\x1a.this.map(r, r.status_id.lowerAscii()).unique()\x92\x01\x02\x10dR\x06values\"k\n" +
+	"\x11StatusReplacement\x12%\n" +
+	"\tstatus_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bstatusId\x12/\n" +
+	"\x0ereplacement_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\rreplacementId\"\xec\x01\n" +
+	"\x1ePreviewStatusRetirementRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1f\n" +
+	"\vworkflow_id\x18\x02 \x01(\tR\n" +
+	"workflowId\x12\x85\x01\n" +
+	"\n" +
+	"status_ids\x18\x03 \x03(\tBf\xbaHc\xba\x01R\n" +
+	"\x11status_ids.unique\x12\x15Name each status once\x1a&this.map(id, id.lowerAscii()).unique()\x92\x01\v\b\x01\x10d\"\x05r\x03\xb0\x01\x01R\tstatusIds\"\x81\x04\n" +
+	"\x15RetireStatusesRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1f\n" +
+	"\vworkflow_id\x18\x02 \x01(\tR\n" +
+	"workflowId\x12A\n" +
+	"\n" +
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x123\n" +
+	"\x0fimpact_revision\x18\x04 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\x0eimpactRevision\x12\xb1\x01\n" +
+	"\bstatuses\x18\x05 \x03(\v2..api.workspace.v1.RetireStatusesRequest.StatusBe\xbaHb\xba\x01X\n" +
+	"\x0fstatuses.unique\x12\x15Name each status once\x1a.this.map(s, s.status_id.lowerAscii()).unique()\x92\x01\x04\b\x01\x10dR\bstatuses\x1ax\n" +
+	"\x06Status\x12%\n" +
+	"\tstatus_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bstatusId\x124\n" +
+	"\x0ereplacement_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\rreplacementId\x88\x01\x01B\x11\n" +
+	"\x0f_replacement_id\"\x81\x02\n" +
 	"\x1cAddWorkflowTransitionRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -2557,7 +3179,7 @@ const file_api_workspace_v1_workflow_proto_rawDesc = "" +
 	"\n" +
 	"conditions\x18\x03 \x01(\v2!.api.workspace.v1.GrantConditionsB\x06\xbaH\x03\xc8\x01\x01R\n" +
 	"conditions\x12Z\n" +
-	"\x13expected_conditions\x18\x04 \x01(\v2!.api.workspace.v1.GrantConditionsB\x06\xbaH\x03\xc8\x01\x01R\x12expectedConditions2\xe6\x14\n" +
+	"\x13expected_conditions\x18\x04 \x01(\v2!.api.workspace.v1.GrantConditionsB\x06\xbaH\x03\xc8\x01\x01R\x12expectedConditions2\xe8\x17\n" +
 	"\x0fWorkflowService\x12\x9b\x01\n" +
 	"\rListWorkflows\x12&.api.workspace.v1.ListWorkflowsRequest\x1a'.api.workspace.v1.ListWorkflowsResponse\"9\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02-\x12+/api/v1/workspaces/{workspace_id}/workflows\x12\x97\x01\n" +
 	"\x0eCreateWorkflow\x12'.api.workspace.v1.CreateWorkflowRequest\x1a\x1e.api.workspace.v1.WorkflowView\"<\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x020:\x01*\"+/api/v1/workspaces/{workspace_id}/workflows\x12\x9c\x01\n" +
@@ -2566,7 +3188,9 @@ const file_api_workspace_v1_workflow_proto_rawDesc = "" +
 	"\x0eDeleteWorkflow\x12'.api.workspace.v1.DeleteWorkflowRequest\x1a(.api.workspace.v1.DeleteWorkflowResponse\"G\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02;*9/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}\x12\xb4\x01\n" +
 	"\x11AddWorkflowStatus\x12*.api.workspace.v1.AddWorkflowStatusRequest\x1a\x1e.api.workspace.v1.WorkflowView\"S\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02G:\x01*\"B/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/statuses\x12\xc6\x01\n" +
 	"\x14UpdateWorkflowStatus\x12-.api.workspace.v1.UpdateWorkflowStatusRequest\x1a\x1e.api.workspace.v1.WorkflowView\"_\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02S:\x01*2N/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/statuses/{status_id}\x12\xc4\x01\n" +
-	"\x17ArrangeWorkflowStatuses\x120.api.workspace.v1.ArrangeWorkflowStatusesRequest\x1a\x1e.api.workspace.v1.WorkflowView\"W\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02K:\x01*\x1aF/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/status-order\x12\xbf\x01\n" +
+	"\x17ArrangeWorkflowStatuses\x120.api.workspace.v1.ArrangeWorkflowStatusesRequest\x1a\x1e.api.workspace.v1.WorkflowView\"W\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02K:\x01*\x1aF/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/status-order\x12\xcc\x01\n" +
+	"\x17PreviewStatusRetirement\x120.api.workspace.v1.PreviewStatusRetirementRequest\x1a .api.workspace.v1.WorkflowImpact\"]\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02Q:\x01*\"L/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/retirement-preview\x12\xb0\x01\n" +
+	"\x0eRetireStatuses\x12'.api.workspace.v1.RetireStatusesRequest\x1a\x1e.api.workspace.v1.WorkflowView\"U\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02I:\x01*\"D/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/retirement\x12\xbf\x01\n" +
 	"\x15AddWorkflowTransition\x12..api.workspace.v1.AddWorkflowTransitionRequest\x1a\x1e.api.workspace.v1.WorkflowView\"V\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02J:\x01*\"E/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions\x12\xe6\x01\n" +
 	"\x18DeleteWorkflowTransition\x121.api.workspace.v1.DeleteWorkflowTransitionRequest\x1a2.api.workspace.v1.DeleteWorkflowTransitionResponse\"c\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02W*U/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}\x12\xea\x01\n" +
 	"\x1cUpdateTransitionRequirements\x125.api.workspace.v1.UpdateTransitionRequirementsRequest\x1a\x1e.api.workspace.v1.WorkflowView\"s\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02g:\x01*\x1ab/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}/requirements\x12\xc0\x01\n" +
@@ -2586,7 +3210,7 @@ func file_api_workspace_v1_workflow_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_workflow_proto_rawDescData
 }
 
-var file_api_workspace_v1_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_api_workspace_v1_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_api_workspace_v1_workflow_proto_goTypes = []any{
 	(*TransitionRequirementView)(nil),            // 0: api.workspace.v1.TransitionRequirementView
 	(*WorkflowView)(nil),                         // 1: api.workspace.v1.WorkflowView
@@ -2601,91 +3225,111 @@ var file_api_workspace_v1_workflow_proto_goTypes = []any{
 	(*UpdateWorkflowStatusRequest)(nil),          // 10: api.workspace.v1.UpdateWorkflowStatusRequest
 	(*WorkflowStatusIds)(nil),                    // 11: api.workspace.v1.WorkflowStatusIds
 	(*ArrangeWorkflowStatusesRequest)(nil),       // 12: api.workspace.v1.ArrangeWorkflowStatusesRequest
-	(*AddWorkflowTransitionRequest)(nil),         // 13: api.workspace.v1.AddWorkflowTransitionRequest
-	(*DeleteWorkflowTransitionRequest)(nil),      // 14: api.workspace.v1.DeleteWorkflowTransitionRequest
-	(*DeleteWorkflowTransitionResponse)(nil),     // 15: api.workspace.v1.DeleteWorkflowTransitionResponse
-	(*TransitionRequirement)(nil),                // 16: api.workspace.v1.TransitionRequirement
-	(*TransitionRequirements)(nil),               // 17: api.workspace.v1.TransitionRequirements
-	(*UpdateTransitionRequirementsRequest)(nil),  // 18: api.workspace.v1.UpdateTransitionRequirementsRequest
-	(*CheckTransitionRequest)(nil),               // 19: api.workspace.v1.CheckTransitionRequest
-	(*TransitionCheckView)(nil),                  // 20: api.workspace.v1.TransitionCheckView
-	(*TransitionGrantsView)(nil),                 // 21: api.workspace.v1.TransitionGrantsView
-	(*GetTransitionGrantsRequest)(nil),           // 22: api.workspace.v1.GetTransitionGrantsRequest
-	(*GrantConditions)(nil),                      // 23: api.workspace.v1.GrantConditions
-	(*UpdateTransitionGrantsRequest)(nil),        // 24: api.workspace.v1.UpdateTransitionGrantsRequest
-	(*WorkflowView_Status)(nil),                  // 25: api.workspace.v1.WorkflowView.Status
-	(*WorkflowView_Transition)(nil),              // 26: api.workspace.v1.WorkflowView.Transition
-	(*CreateWorkflowRequest_Status)(nil),         // 27: api.workspace.v1.CreateWorkflowRequest.Status
-	(*CheckTransitionRequest_SubItem)(nil),       // 28: api.workspace.v1.CheckTransitionRequest.SubItem
-	(*CheckTransitionRequest_Item)(nil),          // 29: api.workspace.v1.CheckTransitionRequest.Item
-	nil,                                          // 30: api.workspace.v1.CheckTransitionRequest.Item.FieldsEntry
-	nil,                                          // 31: api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntry
-	(*TransitionCheckView_Requirement)(nil),      // 32: api.workspace.v1.TransitionCheckView.Requirement
-	(*TransitionGrantsView_Role)(nil),            // 33: api.workspace.v1.TransitionGrantsView.Role
-	(*TransitionGrantsView_Grant)(nil),           // 34: api.workspace.v1.TransitionGrantsView.Grant
-	(*UpdateTransitionGrantsRequest_Change)(nil), // 35: api.workspace.v1.UpdateTransitionGrantsRequest.Change
-	(*timestamppb.Timestamp)(nil),                // 36: google.protobuf.Timestamp
+	(*WorkflowImpact)(nil),                       // 13: api.workspace.v1.WorkflowImpact
+	(*StatusReplacements)(nil),                   // 14: api.workspace.v1.StatusReplacements
+	(*StatusReplacement)(nil),                    // 15: api.workspace.v1.StatusReplacement
+	(*PreviewStatusRetirementRequest)(nil),       // 16: api.workspace.v1.PreviewStatusRetirementRequest
+	(*RetireStatusesRequest)(nil),                // 17: api.workspace.v1.RetireStatusesRequest
+	(*AddWorkflowTransitionRequest)(nil),         // 18: api.workspace.v1.AddWorkflowTransitionRequest
+	(*DeleteWorkflowTransitionRequest)(nil),      // 19: api.workspace.v1.DeleteWorkflowTransitionRequest
+	(*DeleteWorkflowTransitionResponse)(nil),     // 20: api.workspace.v1.DeleteWorkflowTransitionResponse
+	(*TransitionRequirement)(nil),                // 21: api.workspace.v1.TransitionRequirement
+	(*TransitionRequirements)(nil),               // 22: api.workspace.v1.TransitionRequirements
+	(*UpdateTransitionRequirementsRequest)(nil),  // 23: api.workspace.v1.UpdateTransitionRequirementsRequest
+	(*CheckTransitionRequest)(nil),               // 24: api.workspace.v1.CheckTransitionRequest
+	(*TransitionCheckView)(nil),                  // 25: api.workspace.v1.TransitionCheckView
+	(*TransitionGrantsView)(nil),                 // 26: api.workspace.v1.TransitionGrantsView
+	(*GetTransitionGrantsRequest)(nil),           // 27: api.workspace.v1.GetTransitionGrantsRequest
+	(*GrantConditions)(nil),                      // 28: api.workspace.v1.GrantConditions
+	(*UpdateTransitionGrantsRequest)(nil),        // 29: api.workspace.v1.UpdateTransitionGrantsRequest
+	(*WorkflowView_Status)(nil),                  // 30: api.workspace.v1.WorkflowView.Status
+	(*WorkflowView_Transition)(nil),              // 31: api.workspace.v1.WorkflowView.Transition
+	(*CreateWorkflowRequest_Status)(nil),         // 32: api.workspace.v1.CreateWorkflowRequest.Status
+	(*WorkflowImpact_Place)(nil),                 // 33: api.workspace.v1.WorkflowImpact.Place
+	(*WorkflowImpact_Status)(nil),                // 34: api.workspace.v1.WorkflowImpact.Status
+	(*WorkflowImpact_Transition)(nil),            // 35: api.workspace.v1.WorkflowImpact.Transition
+	(*RetireStatusesRequest_Status)(nil),         // 36: api.workspace.v1.RetireStatusesRequest.Status
+	(*CheckTransitionRequest_SubItem)(nil),       // 37: api.workspace.v1.CheckTransitionRequest.SubItem
+	(*CheckTransitionRequest_Item)(nil),          // 38: api.workspace.v1.CheckTransitionRequest.Item
+	nil,                                          // 39: api.workspace.v1.CheckTransitionRequest.Item.FieldsEntry
+	nil,                                          // 40: api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntry
+	(*TransitionCheckView_Requirement)(nil),      // 41: api.workspace.v1.TransitionCheckView.Requirement
+	(*TransitionGrantsView_Role)(nil),            // 42: api.workspace.v1.TransitionGrantsView.Role
+	(*TransitionGrantsView_Grant)(nil),           // 43: api.workspace.v1.TransitionGrantsView.Grant
+	(*UpdateTransitionGrantsRequest_Change)(nil), // 44: api.workspace.v1.UpdateTransitionGrantsRequest.Change
+	(*timestamppb.Timestamp)(nil),                // 45: google.protobuf.Timestamp
 }
 var file_api_workspace_v1_workflow_proto_depIdxs = []int32{
-	25, // 0: api.workspace.v1.WorkflowView.statuses:type_name -> api.workspace.v1.WorkflowView.Status
-	36, // 1: api.workspace.v1.WorkflowView.created_at:type_name -> google.protobuf.Timestamp
-	36, // 2: api.workspace.v1.WorkflowView.updated_at:type_name -> google.protobuf.Timestamp
-	26, // 3: api.workspace.v1.WorkflowView.transitions:type_name -> api.workspace.v1.WorkflowView.Transition
+	30, // 0: api.workspace.v1.WorkflowView.statuses:type_name -> api.workspace.v1.WorkflowView.Status
+	45, // 1: api.workspace.v1.WorkflowView.created_at:type_name -> google.protobuf.Timestamp
+	45, // 2: api.workspace.v1.WorkflowView.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 3: api.workspace.v1.WorkflowView.transitions:type_name -> api.workspace.v1.WorkflowView.Transition
 	1,  // 4: api.workspace.v1.ListWorkflowsResponse.items:type_name -> api.workspace.v1.WorkflowView
-	27, // 5: api.workspace.v1.CreateWorkflowRequest.statuses:type_name -> api.workspace.v1.CreateWorkflowRequest.Status
-	36, // 6: api.workspace.v1.UpdateWorkflowRequest.updated_at:type_name -> google.protobuf.Timestamp
-	36, // 7: api.workspace.v1.AddWorkflowStatusRequest.updated_at:type_name -> google.protobuf.Timestamp
-	36, // 8: api.workspace.v1.UpdateWorkflowStatusRequest.updated_at:type_name -> google.protobuf.Timestamp
-	36, // 9: api.workspace.v1.ArrangeWorkflowStatusesRequest.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 5: api.workspace.v1.CreateWorkflowRequest.statuses:type_name -> api.workspace.v1.CreateWorkflowRequest.Status
+	45, // 6: api.workspace.v1.UpdateWorkflowRequest.updated_at:type_name -> google.protobuf.Timestamp
+	45, // 7: api.workspace.v1.AddWorkflowStatusRequest.updated_at:type_name -> google.protobuf.Timestamp
+	45, // 8: api.workspace.v1.UpdateWorkflowStatusRequest.updated_at:type_name -> google.protobuf.Timestamp
+	45, // 9: api.workspace.v1.ArrangeWorkflowStatusesRequest.updated_at:type_name -> google.protobuf.Timestamp
 	11, // 10: api.workspace.v1.ArrangeWorkflowStatusesRequest.ids:type_name -> api.workspace.v1.WorkflowStatusIds
-	36, // 11: api.workspace.v1.AddWorkflowTransitionRequest.updated_at:type_name -> google.protobuf.Timestamp
-	16, // 12: api.workspace.v1.TransitionRequirements.values:type_name -> api.workspace.v1.TransitionRequirement
-	36, // 13: api.workspace.v1.UpdateTransitionRequirementsRequest.updated_at:type_name -> google.protobuf.Timestamp
-	17, // 14: api.workspace.v1.UpdateTransitionRequirementsRequest.requirements:type_name -> api.workspace.v1.TransitionRequirements
-	29, // 15: api.workspace.v1.CheckTransitionRequest.item:type_name -> api.workspace.v1.CheckTransitionRequest.Item
-	32, // 16: api.workspace.v1.TransitionCheckView.requirements:type_name -> api.workspace.v1.TransitionCheckView.Requirement
-	33, // 17: api.workspace.v1.TransitionGrantsView.roles:type_name -> api.workspace.v1.TransitionGrantsView.Role
-	34, // 18: api.workspace.v1.TransitionGrantsView.grants:type_name -> api.workspace.v1.TransitionGrantsView.Grant
-	35, // 19: api.workspace.v1.UpdateTransitionGrantsRequest.changes:type_name -> api.workspace.v1.UpdateTransitionGrantsRequest.Change
-	0,  // 20: api.workspace.v1.WorkflowView.Transition.requirements:type_name -> api.workspace.v1.TransitionRequirementView
-	30, // 21: api.workspace.v1.CheckTransitionRequest.Item.fields:type_name -> api.workspace.v1.CheckTransitionRequest.Item.FieldsEntry
-	31, // 22: api.workspace.v1.CheckTransitionRequest.Item.custom_fields:type_name -> api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntry
-	28, // 23: api.workspace.v1.CheckTransitionRequest.Item.children:type_name -> api.workspace.v1.CheckTransitionRequest.SubItem
-	23, // 24: api.workspace.v1.UpdateTransitionGrantsRequest.Change.conditions:type_name -> api.workspace.v1.GrantConditions
-	23, // 25: api.workspace.v1.UpdateTransitionGrantsRequest.Change.expected_conditions:type_name -> api.workspace.v1.GrantConditions
-	2,  // 26: api.workspace.v1.WorkflowService.ListWorkflows:input_type -> api.workspace.v1.ListWorkflowsRequest
-	4,  // 27: api.workspace.v1.WorkflowService.CreateWorkflow:input_type -> api.workspace.v1.CreateWorkflowRequest
-	5,  // 28: api.workspace.v1.WorkflowService.GetWorkflow:input_type -> api.workspace.v1.GetWorkflowRequest
-	6,  // 29: api.workspace.v1.WorkflowService.UpdateWorkflow:input_type -> api.workspace.v1.UpdateWorkflowRequest
-	7,  // 30: api.workspace.v1.WorkflowService.DeleteWorkflow:input_type -> api.workspace.v1.DeleteWorkflowRequest
-	9,  // 31: api.workspace.v1.WorkflowService.AddWorkflowStatus:input_type -> api.workspace.v1.AddWorkflowStatusRequest
-	10, // 32: api.workspace.v1.WorkflowService.UpdateWorkflowStatus:input_type -> api.workspace.v1.UpdateWorkflowStatusRequest
-	12, // 33: api.workspace.v1.WorkflowService.ArrangeWorkflowStatuses:input_type -> api.workspace.v1.ArrangeWorkflowStatusesRequest
-	13, // 34: api.workspace.v1.WorkflowService.AddWorkflowTransition:input_type -> api.workspace.v1.AddWorkflowTransitionRequest
-	14, // 35: api.workspace.v1.WorkflowService.DeleteWorkflowTransition:input_type -> api.workspace.v1.DeleteWorkflowTransitionRequest
-	18, // 36: api.workspace.v1.WorkflowService.UpdateTransitionRequirements:input_type -> api.workspace.v1.UpdateTransitionRequirementsRequest
-	19, // 37: api.workspace.v1.WorkflowService.CheckTransition:input_type -> api.workspace.v1.CheckTransitionRequest
-	22, // 38: api.workspace.v1.WorkflowService.GetTransitionGrants:input_type -> api.workspace.v1.GetTransitionGrantsRequest
-	24, // 39: api.workspace.v1.WorkflowService.UpdateTransitionGrants:input_type -> api.workspace.v1.UpdateTransitionGrantsRequest
-	3,  // 40: api.workspace.v1.WorkflowService.ListWorkflows:output_type -> api.workspace.v1.ListWorkflowsResponse
-	1,  // 41: api.workspace.v1.WorkflowService.CreateWorkflow:output_type -> api.workspace.v1.WorkflowView
-	1,  // 42: api.workspace.v1.WorkflowService.GetWorkflow:output_type -> api.workspace.v1.WorkflowView
-	1,  // 43: api.workspace.v1.WorkflowService.UpdateWorkflow:output_type -> api.workspace.v1.WorkflowView
-	8,  // 44: api.workspace.v1.WorkflowService.DeleteWorkflow:output_type -> api.workspace.v1.DeleteWorkflowResponse
-	1,  // 45: api.workspace.v1.WorkflowService.AddWorkflowStatus:output_type -> api.workspace.v1.WorkflowView
-	1,  // 46: api.workspace.v1.WorkflowService.UpdateWorkflowStatus:output_type -> api.workspace.v1.WorkflowView
-	1,  // 47: api.workspace.v1.WorkflowService.ArrangeWorkflowStatuses:output_type -> api.workspace.v1.WorkflowView
-	1,  // 48: api.workspace.v1.WorkflowService.AddWorkflowTransition:output_type -> api.workspace.v1.WorkflowView
-	15, // 49: api.workspace.v1.WorkflowService.DeleteWorkflowTransition:output_type -> api.workspace.v1.DeleteWorkflowTransitionResponse
-	1,  // 50: api.workspace.v1.WorkflowService.UpdateTransitionRequirements:output_type -> api.workspace.v1.WorkflowView
-	20, // 51: api.workspace.v1.WorkflowService.CheckTransition:output_type -> api.workspace.v1.TransitionCheckView
-	21, // 52: api.workspace.v1.WorkflowService.GetTransitionGrants:output_type -> api.workspace.v1.TransitionGrantsView
-	21, // 53: api.workspace.v1.WorkflowService.UpdateTransitionGrants:output_type -> api.workspace.v1.TransitionGrantsView
-	40, // [40:54] is the sub-list for method output_type
-	26, // [26:40] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	33, // 11: api.workspace.v1.WorkflowImpact.projects:type_name -> api.workspace.v1.WorkflowImpact.Place
+	33, // 12: api.workspace.v1.WorkflowImpact.lists:type_name -> api.workspace.v1.WorkflowImpact.Place
+	34, // 13: api.workspace.v1.WorkflowImpact.statuses:type_name -> api.workspace.v1.WorkflowImpact.Status
+	35, // 14: api.workspace.v1.WorkflowImpact.transitions:type_name -> api.workspace.v1.WorkflowImpact.Transition
+	15, // 15: api.workspace.v1.StatusReplacements.values:type_name -> api.workspace.v1.StatusReplacement
+	45, // 16: api.workspace.v1.RetireStatusesRequest.updated_at:type_name -> google.protobuf.Timestamp
+	36, // 17: api.workspace.v1.RetireStatusesRequest.statuses:type_name -> api.workspace.v1.RetireStatusesRequest.Status
+	45, // 18: api.workspace.v1.AddWorkflowTransitionRequest.updated_at:type_name -> google.protobuf.Timestamp
+	21, // 19: api.workspace.v1.TransitionRequirements.values:type_name -> api.workspace.v1.TransitionRequirement
+	45, // 20: api.workspace.v1.UpdateTransitionRequirementsRequest.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 21: api.workspace.v1.UpdateTransitionRequirementsRequest.requirements:type_name -> api.workspace.v1.TransitionRequirements
+	38, // 22: api.workspace.v1.CheckTransitionRequest.item:type_name -> api.workspace.v1.CheckTransitionRequest.Item
+	41, // 23: api.workspace.v1.TransitionCheckView.requirements:type_name -> api.workspace.v1.TransitionCheckView.Requirement
+	42, // 24: api.workspace.v1.TransitionGrantsView.roles:type_name -> api.workspace.v1.TransitionGrantsView.Role
+	43, // 25: api.workspace.v1.TransitionGrantsView.grants:type_name -> api.workspace.v1.TransitionGrantsView.Grant
+	44, // 26: api.workspace.v1.UpdateTransitionGrantsRequest.changes:type_name -> api.workspace.v1.UpdateTransitionGrantsRequest.Change
+	0,  // 27: api.workspace.v1.WorkflowView.Transition.requirements:type_name -> api.workspace.v1.TransitionRequirementView
+	39, // 28: api.workspace.v1.CheckTransitionRequest.Item.fields:type_name -> api.workspace.v1.CheckTransitionRequest.Item.FieldsEntry
+	40, // 29: api.workspace.v1.CheckTransitionRequest.Item.custom_fields:type_name -> api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntry
+	37, // 30: api.workspace.v1.CheckTransitionRequest.Item.children:type_name -> api.workspace.v1.CheckTransitionRequest.SubItem
+	28, // 31: api.workspace.v1.UpdateTransitionGrantsRequest.Change.conditions:type_name -> api.workspace.v1.GrantConditions
+	28, // 32: api.workspace.v1.UpdateTransitionGrantsRequest.Change.expected_conditions:type_name -> api.workspace.v1.GrantConditions
+	2,  // 33: api.workspace.v1.WorkflowService.ListWorkflows:input_type -> api.workspace.v1.ListWorkflowsRequest
+	4,  // 34: api.workspace.v1.WorkflowService.CreateWorkflow:input_type -> api.workspace.v1.CreateWorkflowRequest
+	5,  // 35: api.workspace.v1.WorkflowService.GetWorkflow:input_type -> api.workspace.v1.GetWorkflowRequest
+	6,  // 36: api.workspace.v1.WorkflowService.UpdateWorkflow:input_type -> api.workspace.v1.UpdateWorkflowRequest
+	7,  // 37: api.workspace.v1.WorkflowService.DeleteWorkflow:input_type -> api.workspace.v1.DeleteWorkflowRequest
+	9,  // 38: api.workspace.v1.WorkflowService.AddWorkflowStatus:input_type -> api.workspace.v1.AddWorkflowStatusRequest
+	10, // 39: api.workspace.v1.WorkflowService.UpdateWorkflowStatus:input_type -> api.workspace.v1.UpdateWorkflowStatusRequest
+	12, // 40: api.workspace.v1.WorkflowService.ArrangeWorkflowStatuses:input_type -> api.workspace.v1.ArrangeWorkflowStatusesRequest
+	16, // 41: api.workspace.v1.WorkflowService.PreviewStatusRetirement:input_type -> api.workspace.v1.PreviewStatusRetirementRequest
+	17, // 42: api.workspace.v1.WorkflowService.RetireStatuses:input_type -> api.workspace.v1.RetireStatusesRequest
+	18, // 43: api.workspace.v1.WorkflowService.AddWorkflowTransition:input_type -> api.workspace.v1.AddWorkflowTransitionRequest
+	19, // 44: api.workspace.v1.WorkflowService.DeleteWorkflowTransition:input_type -> api.workspace.v1.DeleteWorkflowTransitionRequest
+	23, // 45: api.workspace.v1.WorkflowService.UpdateTransitionRequirements:input_type -> api.workspace.v1.UpdateTransitionRequirementsRequest
+	24, // 46: api.workspace.v1.WorkflowService.CheckTransition:input_type -> api.workspace.v1.CheckTransitionRequest
+	27, // 47: api.workspace.v1.WorkflowService.GetTransitionGrants:input_type -> api.workspace.v1.GetTransitionGrantsRequest
+	29, // 48: api.workspace.v1.WorkflowService.UpdateTransitionGrants:input_type -> api.workspace.v1.UpdateTransitionGrantsRequest
+	3,  // 49: api.workspace.v1.WorkflowService.ListWorkflows:output_type -> api.workspace.v1.ListWorkflowsResponse
+	1,  // 50: api.workspace.v1.WorkflowService.CreateWorkflow:output_type -> api.workspace.v1.WorkflowView
+	1,  // 51: api.workspace.v1.WorkflowService.GetWorkflow:output_type -> api.workspace.v1.WorkflowView
+	1,  // 52: api.workspace.v1.WorkflowService.UpdateWorkflow:output_type -> api.workspace.v1.WorkflowView
+	8,  // 53: api.workspace.v1.WorkflowService.DeleteWorkflow:output_type -> api.workspace.v1.DeleteWorkflowResponse
+	1,  // 54: api.workspace.v1.WorkflowService.AddWorkflowStatus:output_type -> api.workspace.v1.WorkflowView
+	1,  // 55: api.workspace.v1.WorkflowService.UpdateWorkflowStatus:output_type -> api.workspace.v1.WorkflowView
+	1,  // 56: api.workspace.v1.WorkflowService.ArrangeWorkflowStatuses:output_type -> api.workspace.v1.WorkflowView
+	13, // 57: api.workspace.v1.WorkflowService.PreviewStatusRetirement:output_type -> api.workspace.v1.WorkflowImpact
+	1,  // 58: api.workspace.v1.WorkflowService.RetireStatuses:output_type -> api.workspace.v1.WorkflowView
+	1,  // 59: api.workspace.v1.WorkflowService.AddWorkflowTransition:output_type -> api.workspace.v1.WorkflowView
+	20, // 60: api.workspace.v1.WorkflowService.DeleteWorkflowTransition:output_type -> api.workspace.v1.DeleteWorkflowTransitionResponse
+	1,  // 61: api.workspace.v1.WorkflowService.UpdateTransitionRequirements:output_type -> api.workspace.v1.WorkflowView
+	25, // 62: api.workspace.v1.WorkflowService.CheckTransition:output_type -> api.workspace.v1.TransitionCheckView
+	26, // 63: api.workspace.v1.WorkflowService.GetTransitionGrants:output_type -> api.workspace.v1.TransitionGrantsView
+	26, // 64: api.workspace.v1.WorkflowService.UpdateTransitionGrants:output_type -> api.workspace.v1.TransitionGrantsView
+	49, // [49:65] is the sub-list for method output_type
+	33, // [33:49] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_workflow_proto_init() }
@@ -2698,18 +3342,19 @@ func file_api_workspace_v1_workflow_proto_init() {
 	file_api_workspace_v1_workflow_proto_msgTypes[4].OneofWrappers = []any{}
 	file_api_workspace_v1_workflow_proto_msgTypes[6].OneofWrappers = []any{}
 	file_api_workspace_v1_workflow_proto_msgTypes[10].OneofWrappers = []any{}
-	file_api_workspace_v1_workflow_proto_msgTypes[16].OneofWrappers = []any{}
-	file_api_workspace_v1_workflow_proto_msgTypes[19].OneofWrappers = []any{}
-	file_api_workspace_v1_workflow_proto_msgTypes[20].OneofWrappers = []any{}
-	file_api_workspace_v1_workflow_proto_msgTypes[29].OneofWrappers = []any{}
-	file_api_workspace_v1_workflow_proto_msgTypes[32].OneofWrappers = []any{}
+	file_api_workspace_v1_workflow_proto_msgTypes[21].OneofWrappers = []any{}
+	file_api_workspace_v1_workflow_proto_msgTypes[24].OneofWrappers = []any{}
+	file_api_workspace_v1_workflow_proto_msgTypes[25].OneofWrappers = []any{}
+	file_api_workspace_v1_workflow_proto_msgTypes[36].OneofWrappers = []any{}
+	file_api_workspace_v1_workflow_proto_msgTypes[38].OneofWrappers = []any{}
+	file_api_workspace_v1_workflow_proto_msgTypes[41].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_workflow_proto_rawDesc), len(file_api_workspace_v1_workflow_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   36,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

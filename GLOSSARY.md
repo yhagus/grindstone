@@ -80,6 +80,10 @@ _Avoid_ Issue, ticket, task
 
 **Status** — A configurable stage of a work item in its workflow, such as Pending or Ready to Test.
 
+**Retirement** — Removing a status from its workflow. Work items in it move to a replacement, while its transitions and their grants end.
+
+**Workflow Impact** — What retiring a status or choosing another workflow would touch: projects, lists, work items, transitions and the roles that grant them. A change based on an outdated impact is refused.
+
 **Status Category** — A workspace-wide grouping of statuses that determines how work counts toward progress and completion. For example, Developing and Testing can both count as work in progress.
 
 **Effect** — How the work in a status category counts in reports: not started, in progress, completed or cancelled. It follows from the settings of the category and never from its name.

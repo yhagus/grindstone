@@ -105,7 +105,8 @@ type ProposedTransition struct {
 	Confirmed                       bool
 }
 
-// CheckTransition judges p for the actor and stores nothing. A later submission is
+// CheckTransition judges p for the actor and stores nothing. A requirement about a field
+// that the actor may not view is hidden and not met. A later submission is
 // decided again, by RequireTransition. Without a list the actor needs to see the
 // workflows, as WorkflowUsecase describes, and otherwise only the list. CheckTransition
 // returns OtherWorkflow unless the list has the workflow, UnknownFromStatus,
@@ -144,10 +145,10 @@ func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspac
 		if p.AssignedToActor {
 			on.AssigneeIDs = []string{actor.UserID}
 		}
+		// What the actor may not view stays unmet whatever they send, or the answer would
+		// confirm a guessed key.
+		wf = access.readWorkflowOn(actor.UserID, on, wf)
 		check = wf.decideTransition(access.DecideOn(actor.UserID, on), p.FromStatusID, p.ToStatusID, p.Item, p.Confirmed)
-		for i, c := range check.Requirements {
-			check.Requirements[i].Requirement = access.readRequirements(actor.UserID, on, []Requirement{c.Requirement})[0]
-		}
 		return nil
 	})
 	if err != nil {

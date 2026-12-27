@@ -6,6 +6,7 @@ const props = defineProps<{ workspaceId: string; item: WorkItem }>();
 
 const messages = useMessages(workItemMessages);
 const titleId = useId();
+const { entries: customFields } = useCustomFields(props.workspaceId);
 const { entries, failure, isLoading, hasEarlier, loadEarlier, reload } = useWorkItemHistory(
   props.workspaceId,
   () => props.item,
@@ -24,7 +25,11 @@ const { entries, failure, isLoading, hasEarlier, loadEarlier, reload } = useWork
     </p>
     <ol v-else-if="entries" class="divide-y border-y">
       <li v-for="entry in entries" :key="entry.id" class="py-3">
-        <WorkItemActivityEntry :entry="entry" />
+        <WorkItemActivityEntry
+          :entry="entry"
+          :workspace-id="workspaceId"
+          :custom-fields="customFields ?? []"
+        />
       </li>
     </ol>
     <Button

@@ -42,10 +42,12 @@ const record = computed(() => {
 <template>
   <section :aria-labelledby="titleId" class="space-y-5">
     <h2 :id="titleId" class="text-xl font-semibold">{{ messages.details.properties }}</h2>
-    <div class="space-y-1 text-sm">
-      <p class="font-medium">{{ messages.fields.status }}</p>
-      <WorkItemStatus :status="item.status" has-effect />
-    </div>
+    <WorkItemStatusProperty
+      :key="item.listId"
+      :workspace-id="workspace.id"
+      :open-item="openItem"
+      :item="item"
+    />
     <WorkItemChoiceProperty
       v-if="item.typeId !== undefined"
       field="typeId"
@@ -84,6 +86,13 @@ const record = computed(() => {
       v-if="item.reviewLink !== undefined"
       field="reviewLink"
       :open-item="openItem"
+    />
+    <WorkItemCustomFields
+      v-if="item.customFields"
+      :key="item.listId"
+      :workspace="workspace"
+      :open-item="openItem"
+      :item="item"
     />
     <dl class="space-y-3 text-sm">
       <div v-if="place.length > 0" class="space-y-1">

@@ -281,7 +281,7 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 ### Workflows
 
-`/atlas/workflows` lists the workflows of the workspace, `/atlas/workflows/<id>` is the designer of one with its statuses and transitions, and `/atlas/workflows/<id>/permissions` the matrix of who may use the transitions. With `workflow.manage` they are also created, changed and deleted. `WORKFLOW_READING_PERMISSIONS` in `app/utils/workflows.ts` names who else may read them, and `useWorkflowReading()` tells whether the user may.
+`/atlas/workflows` lists the workflows of the workspace, `/atlas/workflows/<id>` is the designer of one with its statuses and transitions, `/atlas/workflows/<id>/permissions` the matrix of who may use the transitions, and `/atlas/workflows/<id>/check` checks one with a work item that nobody stores. With `workflow.manage` they are also created, changed and deleted. `WORKFLOW_READING_PERMISSIONS` in `app/utils/workflows.ts` names who else may read them, and `useWorkflowReading()` tells whether the user may.
 
 - `app/pages/[workspace]/workflows/[workflow].vue` finds the workflow for every page in the directory beside it. A page there receives `workspace`, `workflow`, `change` and `reload`. To add one, give it a line in `screens` there, which the links between the pages and the breadcrumbs follow.
 - One `updatedAt` covers a workflow with everything in it, and each change of a part answers the whole. `useWorkflow()` therefore holds the open workflow in one place. Every section of the designer is a component that receives `workflow` and `change`. It sends its requests with `change((current) => ...)`, one after the other, and never keeps an `updatedAt` itself.
@@ -294,8 +294,16 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 - `<WorkflowDiagram>` draws them. `layOutWorkflow()` in `app/utils/workflowDiagram.ts` places the statuses in their order, with transitions to a later status on the right and to an earlier one on the left. Nothing of the layout is stored. `useTransitionDrag()` draws a new one with a mouse, or with a finger from the handle of a status, because a finger scrolls elsewhere.
 - Readers of screens skip the drawing, so whatever it can do needs an equal beside it: `<WorkflowTransitionCreation>` adds a transition with two lists, and `<WorkflowTransitionList>` selects one.
-- `<WorkflowTransitionPanel>` shows the selected transition. More about a transition belongs there, as a section of its own.
+- `<WorkflowTransitionPanel>` shows the selected transition. More about a transition belongs in its slot, as a section of its own, like `<TransitionRequirements>`.
+- `useRequirementEdits()` holds the unsaved requirements of every transition, so that the user can select another one in between. The API replaces all requirements of a transition at once and gives them new IDs, so tell them apart with `toRequirementSubject()`.
 - A new transition belongs to no role, not even a preset. The panel says so and leads to the matrix.
+
+Requirements and decisions about a transition read the same for a temporary and a real work item:
+
+- `useRequirementTexts()` puts a requirement into words, and `<TransitionRequirementList>` shows several, with whether each is met. The texts are in `app/messages/transitionRequirements.ts`. Never show the `errors` of the API, which are in English only.
+- When the API refuses a change of a status with `TRANSITION_REQUIREMENTS_UNMET`, `readUnmetRequirements()` reads what is missing for that list.
+- `<TransitionOutcome>` explains a whole decision. A hidden requirement is "a field you may not view", without its key.
+- The page `check` offers only what the chosen transition asks for, and marks its result as outdated once something is different. A confirmation is a check of its own with `confirmed`. With a list, `useCheckedWorkflow()` asks what counts there. Whoever may not read the workflows opens the page from a list, as `check?list=<id>`.
 
 `<TransitionMatrix>` changes the grants of all roles and saves them together, up to `MOST_GRANT_CHANGES` at once. "Set several at once" applies to what the lists above the matrix leave in it, so to one role, one transition or everything. The designer, the matrix and the editor of a role change the same grants. `useTransitionGrants()` loads them for the first two. When the API answers `ROLE_CHANGED`, the page loads the current grants, and `useRebasedEdit()` puts the edits on top. `DELEGATION_EXCEEDED` also meets the owner, who has to give a transition to a role of their own first, and save that before passing it on.
 

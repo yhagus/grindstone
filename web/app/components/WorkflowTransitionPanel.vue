@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
 
+import { transitionCheckMessages } from "~/messages/transitionChecks";
 import { transitionMessages } from "~/messages/transitions";
 
 /**
- * The selected transition: who may use it, and its deletion. Each further part of a transition is a
- * `<section>` of its own between the two. Give it the ID of the transition as its `key`.
+ * The selected transition: who may use it, and its deletion. The slot holds each further part of a
+ * transition, as a `<section>` of its own between the two. Give it the ID of the transition as its `key`.
  */
 const props = defineProps<{
   transition: NamedTransition;
@@ -18,20 +19,24 @@ const props = defineProps<{
   canManage: boolean;
   /** The address of the matrix. */
   permissionsPath: string;
+  /** The address of the page that checks a transition. */
+  checkPath: string;
   remove: () => Promise<void>;
 }>();
 const emit = defineEmits<{ close: []; retry: [] }>();
 
+defineSlots<{ default?(): unknown }>();
+
 const messages = useMessages(transitionMessages);
+const checkTexts = useMessages(transitionCheckMessages);
 const { describeConditions } = useTransitionTexts();
 const titleId = useId();
 const heading = useTemplateRef("heading");
 
+const query = computed(() => ({ from: props.transition.from.id, to: props.transition.to.id }));
 /** The matrix with nothing but this transition. */
-const permissionsLink = computed(() => ({
-  path: props.permissionsPath,
-  query: { from: props.transition.from.id, to: props.transition.to.id },
-}));
+const permissionsLink = computed(() => ({ path: props.permissionsPath, query: query.value }));
+const checkLink = computed(() => ({ path: props.checkPath, query: query.value }));
 const question = computed(() => {
   const { name } = props.transition;
   const { question: ask, questionUnused, questionUnknown } = messages.value.remove;
@@ -100,6 +105,14 @@ defineExpose({
         </NuxtLink>
       </template>
     </section>
+
+    <slot />
+    <NuxtLink
+      :to="checkLink"
+      class="inline-flex touch-target items-center rounded-sm text-sm font-medium underline underline-offset-4"
+    >
+      {{ checkTexts.open }}
+    </NuxtLink>
 
     <RowAction
       v-if="canManage"

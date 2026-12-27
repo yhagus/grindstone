@@ -25,6 +25,9 @@ export interface NamedTransition<Transition extends WorkflowTransition = Workflo
   transition: Transition;
 }
 
+/** How many transitions a workflow can have. */
+export const MOST_TRANSITIONS = 1000;
+
 /** How many changes of grants the API takes at once. */
 export const MOST_GRANT_CHANGES = 500;
 
@@ -49,6 +52,17 @@ export function listTransitions<Transition extends WorkflowTransition>(workflow:
       (one, other) =>
         placeOf(one.from) - placeOf(other.from) || placeOf(one.to) - placeOf(other.to),
     );
+}
+
+/** The transition between two statuses, if the workflow has it. */
+export function findTransition(
+  { transitions }: Pick<Workflow, "transitions">,
+  { fromStatusId, toStatusId }: TransitionEnds,
+): WorkflowTransition | undefined {
+  return transitions.find(
+    (transition) =>
+      transition.fromStatusId === fromStatusId && transition.toStatusId === toStatusId,
+  );
 }
 
 /** How a grant names the transition. */

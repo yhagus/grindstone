@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
+import { transitionCheckMessages } from "~/messages/transitionChecks";
 import { workflowMessages } from "~/messages/workflows";
 
 /** The workflow that counts in a list, with its statuses, where it comes from and what the user may do. */
@@ -9,6 +10,7 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(workflowMessages);
+const checkMessages = useMessages(transitionCheckMessages);
 const titleId = useId();
 const { effective, failure, reload } = useListWorkflow(props.workspace.id, () => props.list);
 const { categories } = useStatusCategories(props.workspace.id);
@@ -39,6 +41,16 @@ const { canRead: canReadWorkflows } = useWorkflowReading(() => props.workspace);
       <template v-if="effective.workflow">
         <WorkflowStatusList :statuses="effective.workflow.statuses" :categories="categories" />
         <ListTransitions :workflow="effective.workflow" />
+        <NuxtLink
+          v-if="effective.workflow.transitions.length > 0"
+          :to="{
+            path: `/${workspace.slug}/workflows/${effective.workflow.id}/check`,
+            query: { list: list.id },
+          }"
+          class="inline-flex touch-target items-center rounded-sm text-sm font-medium underline underline-offset-4"
+        >
+          {{ checkMessages.openInList }}
+        </NuxtLink>
       </template>
     </template>
   </section>

@@ -240,8 +240,7 @@ defineExpose({ open });
             :for="`${idPrefix}-${status.id}`"
             class="touch-target min-w-0 font-normal wrap-anywhere"
           >
-            <ColorMark :color="status.color" />
-            {{ status.name }}
+            <WorkflowStatusLabel :status="status" />
           </Label>
         </div>
       </div>

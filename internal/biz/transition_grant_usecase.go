@@ -36,7 +36,7 @@ func (uc WorkspaceRoleUsecase) TransitionGrants(ctx context.Context, actor Actor
 
 // ChangeTransitionGrants makes all changes, which name each role and transition
 // together once, or none of them, and returns the result. It returns a
-// RefusedGrantChange for a role or transition that is not there and for more grants
+// RefusedEntry for a role or transition that is not there and for more grants
 // than a role can have, and RoleChanged when a role is no longer as a change expected.
 func (uc WorkspaceRoleUsecase) ChangeTransitionGrants(ctx context.Context, actor Actor, workspaceID, workflowID string, changes []TransitionGrantChange) (_ TransitionGrants, err error) {
 	workflowID = strings.ToLower(workflowID)
@@ -90,13 +90,13 @@ func (s AccessState) applyGrantChanges(wf Workflow, changes []TransitionGrantCha
 			role, known = s.Roles[c.RoleID]
 		}
 		if !known {
-			return nil, RefusedGrantChange{Index: i, Failure: UnknownGrantedRole}
+			return nil, RefusedEntry{GrantChangeEntry, i, UnknownGrantedRole}
 		}
-		edge := slices.IndexFunc(wf.Transitions, func(t Transition) bool { return t.ID == c.TransitionID })
-		if edge < 0 {
-			return nil, RefusedGrantChange{Index: i, Failure: UnknownTransition}
+		edge, found := wf.transitionByID(c.TransitionID)
+		if !found {
+			return nil, RefusedEntry{GrantChangeEntry, i, UnknownTransition}
 		}
-		target := wf.Transitions[edge].Target()
+		target := edge.Target()
 		held := newGrantSet(role.Grants).transitionConditions(target)
 		expected = expected && slices.Equal(held, c.Expected)
 		if slices.Equal(held, c.Conditions) {
@@ -115,7 +115,7 @@ func (s AccessState) applyGrantChanges(wf Workflow, changes []TransitionGrantCha
 		}
 		role := after[c.RoleID]
 		if n := len(role.Grants); n > maxRoleGrants && n > len(s.Roles[role.ID].Grants) {
-			return nil, RefusedGrantChange{Index: i, Failure: RoleGrantLimit}
+			return nil, RefusedEntry{GrantChangeEntry, i, RoleGrantLimit}
 		}
 		changed = append(changed, role)
 	}

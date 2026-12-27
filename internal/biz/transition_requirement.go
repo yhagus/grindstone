@@ -52,9 +52,9 @@ type Requirement struct {
 	Hidden bool
 }
 
-// newRequirement gives a requirement to store a new UUIDv7. It returns
-// InvalidRequirementKey or InvalidRequirementName when these do not fit the kind.
-func newRequirement(r Requirement) (Requirement, error) {
+// validate returns InvalidRequirementKey and InvalidRequirementName, joined when both
+// hold, unless the key and the name fit the kind.
+func (r Requirement) validate() error {
 	fits := r.Key == ""
 	switch r.Kind {
 	case RequiredField:
@@ -71,9 +71,11 @@ func newRequirement(r Requirement) (Requirement, error) {
 	if named := r.Name != ""; named != (r.Kind == RequiredCustomField) || utf8.RuneCountInString(r.Name) > maxRequirementName {
 		refused = errors.Join(refused, InvalidRequirementName)
 	}
-	if refused != nil {
-		return Requirement{}, refused
-	}
+	return refused
+}
+
+// newRequirement gives a requirement to store a new UUIDv7.
+func newRequirement(r Requirement) (Requirement, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Requirement{}, err

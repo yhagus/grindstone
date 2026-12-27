@@ -110,7 +110,7 @@ type ProposedTransition struct {
 // decided again, by RequireTransition. Without a list the actor needs to see the
 // workflows, as WorkflowUsecase describes, and otherwise only the list. CheckTransition
 // returns OtherWorkflow unless the list has the workflow, UnknownFromStatus,
-// UnknownToStatus, TransitionToItself, and a RefusedSubItem for the first sub-item in a
+// UnknownToStatus, TransitionToItself, and a RefusedEntry for the first sub-item in a
 // status that the workflow does not have.
 func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspaceID string, p ProposedTransition) (check TransitionCheck, err error) {
 	p.WorkflowID, p.ListID = strings.ToLower(p.WorkflowID), strings.ToLower(p.ListID)
@@ -134,7 +134,7 @@ func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspac
 		for i, child := range p.Item.SubItems {
 			status, found := wf.status(strings.ToLower(child.StatusID))
 			if !found {
-				return RefusedSubItem{Index: i, Failure: UnknownSubItemStatus}
+				return RefusedEntry{SubItemEntry, i, UnknownSubItemStatus}
 			}
 			p.Item.SubItems[i].Effect = status.Effect
 		}

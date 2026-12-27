@@ -70,6 +70,7 @@ func testPreferences(t *testing.T) {
 	t.Run("visibility of favorites", func(t *testing.T) { testFavoriteVisibility(t, a) })
 	t.Run("the end of a membership", func(t *testing.T) { testNavigationEnds(t, a) })
 	t.Run("simultaneous saves of navigation", func(t *testing.T) { testSimultaneousNavigation(t, a) })
+	t.Run("a transfer while the owner arranges the sidebar", func(t *testing.T) { testNavigationDuringTransfer(t, a) })
 }
 
 func testAccountPreferences(t *testing.T, a identityAdmin) {
@@ -142,27 +143,37 @@ func testRefusedPreferences(t *testing.T, a identityAdmin) {
 type call struct {
 	method, path, body, token string
 	want                      int
+	// answer is the JSON it must get, empty when that does not matter.
+	answer string
 }
 
 // together starts the calls in their order. release ends a lock that each of
 // them needs, so all have begun before the first one ends.
 func (a identityAdmin) together(t *testing.T, release func(), calls ...call) {
 	t.Helper()
-	results := make(chan error, len(calls))
+	type result struct {
+		call
+		status int
+		got    []byte
+		err    error
+	}
+	results := make(chan result, len(calls))
 	for i, c := range calls {
 		go func() {
-			status, _, err := tryHTTP(t.Context(), a.base, c.method, c.path, c.body, c.token)
-			if err == nil && status != c.want {
-				err = fmt.Errorf("%s %s %s = %d, want %d", c.method, c.path, c.body, status, c.want)
-			}
-			results <- err
+			status, got, err := sendHTTP(t.Context(), a.base, c.method, c.path, c.body, c.token)
+			results <- result{c, status, got, err}
 		}()
 		a.state.AwaitBlocked(t, i+1)
 	}
 	release()
 	for range calls {
-		if err := <-results; err != nil {
-			t.Error(err)
+		switch r := <-results; {
+		case r.err != nil:
+			t.Error(r.err)
+		case r.status != r.want:
+			t.Errorf("%s %s %s = %d, want %d", r.method, r.path, r.body, r.status, r.want)
+		case r.answer != "" && !sameJSON(t, r.got, r.answer):
+			t.Errorf("%s %s %s answers %s, want %s", r.method, r.path, r.body, r.got, r.answer)
 		}
 	}
 }
@@ -413,4 +424,40 @@ func testSimultaneousNavigation(t *testing.T, a identityAdmin) {
 
 	a.together(t, a.state.HoldNavigation(t, w.ID, u.ID), save(`{"sectionOrder":["people"]}`), save(`{"hiddenSections":["work"]}`))
 	a.requireNavigation(t, token, w.ID, with(t, want, `{"sectionOrder":["people"],"hiddenSections":["work"]}`))
+}
+
+// testNavigationDuringTransfer lets a transfer meet a save of the owner. Who
+// comes first decides what the save may pin and what its answer shows.
+func testNavigationDuringTransfer(t *testing.T, a identityAdmin) {
+	const (
+		pins    = `{"favorites":[{"type":"destination","id":"home"},{"type":"destination","id":"settings"}]}`
+		allowed = `{"favorites":[{"type":"destination","id":"home"}]}`
+	)
+	a.create(t, "nav-heir")
+	heir, _ := a.state.User(t, "nav-heir@people.test")
+	// owned returns a workspace whose owner pinned the settings.
+	owned := func(t *testing.T, name string) (w workspace, token string, transfer call) {
+		t.Helper()
+		a.create(t, name)
+		w = a.newWorkspace(t, name, name)
+		a.state.AddMember(t, w.ID, heir.ID)
+		token = a.signIn(t, name).AccessToken
+		a.arrange(t, token, w.ID, pins, with(t, defaultNavigation, pins))
+		return w, token, call{method: "POST", path: "workspaces/" + w.ID + "/transfer-ownership", body: successorBody(heir.ID), token: token, want: 200}
+	}
+
+	t.Run("the transfer first", func(t *testing.T) {
+		w, token, transfer := owned(t, "nav-abdicating")
+		narrow := with(t, with(t, defaultNavigation, allowed), `{"sidebarWidth":200}`)
+		a.together(t, a.state.HoldRow(t, "workspaces", w.ID), transfer,
+			call{method: "PATCH", path: navigationPath(w.ID), body: pins, token: token, want: 400},
+			call{method: "PATCH", path: navigationPath(w.ID), body: `{"sidebarWidth":200}`, token: token, want: 200, answer: narrow})
+		a.requireNavigation(t, token, w.ID, narrow)
+	})
+	t.Run("the save first", func(t *testing.T) {
+		w, token, transfer := owned(t, "nav-reigning")
+		a.together(t, a.state.HoldNavigation(t, w.ID, w.OwnerID),
+			call{method: "PATCH", path: navigationPath(w.ID), body: pins, token: token, want: 200, answer: with(t, defaultNavigation, pins)}, transfer)
+		a.requireNavigation(t, token, w.ID, with(t, defaultNavigation, allowed))
+	})
 }

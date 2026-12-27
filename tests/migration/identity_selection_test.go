@@ -3,6 +3,7 @@ package migration_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -278,9 +279,19 @@ func raceSelection(t *testing.T, base string, login signedIn) {
 // tryHTTP sends a request like apiHTTP but returns failures, so goroutines
 // can call it. The reply is empty unless the status is 200.
 func tryHTTP(ctx context.Context, base, method, path, body, token string) (int, signedIn, error) {
+	status, answer, err := sendHTTP(ctx, base, method, path, body, token)
+	var reply signedIn
+	if err == nil && status == http.StatusOK {
+		err = json.Unmarshal(answer, &reply)
+	}
+	return status, reply, err
+}
+
+// sendHTTP is tryHTTP for any answer, which it returns as it came.
+func sendHTTP(ctx context.Context, base, method, path, body, token string) (status int, answer []byte, err error) {
 	req, err := http.NewRequestWithContext(ctx, method, base+"/api/v1/"+path, strings.NewReader(body))
 	if err != nil {
-		return 0, signedIn{}, err
+		return 0, nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
@@ -288,12 +299,9 @@ func tryHTTP(ctx context.Context, base, method, path, body, token string) (int, 
 	}
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return 0, signedIn{}, err
+		return 0, nil, err
 	}
 	defer res.Body.Close()
-	var reply signedIn
-	if res.StatusCode == http.StatusOK {
-		err = json.NewDecoder(res.Body).Decode(&reply)
-	}
-	return res.StatusCode, reply, err
+	answer, err = io.ReadAll(res.Body)
+	return res.StatusCode, answer, err
 }

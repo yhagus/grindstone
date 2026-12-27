@@ -210,7 +210,7 @@ func (uc AccountUsecase) ForgotPassword(ctx context.Context, email string, langu
 		if err != nil {
 			return err
 		}
-		return uc.recordMail(ctx, w, u, language, MailResetPassword, token, expiresAt)
+		return uc.recordMail(ctx, w, u, language, accountMail{kind: MailResetPassword, token: token, expiresAt: expiresAt})
 	})
 }
 
@@ -290,7 +290,7 @@ func (uc AccountUsecase) ChangePassword(ctx context.Context, id Identity, curren
 			return err
 		}
 		event.Details = map[string]any{"revoked_sessions": len(revoked)}
-		return uc.recordMail(ctx, w, u, language, MailPasswordChanged, "", time.Time{})
+		return uc.recordMail(ctx, w, u, language, accountMail{kind: MailPasswordChanged})
 	})
 	if err != nil {
 		return err
@@ -314,13 +314,21 @@ func (uc AccountUsecase) mailVerification(ctx context.Context, w AccountWriter, 
 	if err != nil {
 		return err
 	}
-	return uc.recordMail(ctx, w, u, language, MailVerifyEmail, token, expiresAt)
+	return uc.recordMail(ctx, w, u, language, accountMail{kind: MailVerifyEmail, token: token, expiresAt: expiresAt})
+}
+
+// accountMail is a mail to the owner of an account. One without a link has
+// neither token nor expiresAt.
+type accountMail struct {
+	kind, token string
+	// expiresAt is when the token stops working.
+	expiresAt time.Time
 }
 
 // recordMail records one mail to u within w's transaction. It is the only
 // place that decides the language of a mail: the one u chose or, without a
 // choice, the requested one.
-func (uc AccountUsecase) recordMail(ctx context.Context, w AccountWriter, u User, requested Language, kind, token string, expiresAt time.Time) error {
+func (uc AccountUsecase) recordMail(ctx context.Context, w AccountWriter, u User, requested Language, mail accountMail) error {
 	language, err := w.ChosenLanguage(ctx, u.ID)
 	if err != nil {
 		return err
@@ -328,7 +336,7 @@ func (uc AccountUsecase) recordMail(ctx context.Context, w AccountWriter, u User
 	if language == "" {
 		language = requested
 	}
-	payload := MailPayload{To: u.Email, Name: u.Name, Token: token, Language: language}
-	_, err = uc.Outbox.Record(ctx, w, NewMail(kind, payload, expiresAt))
+	payload := MailPayload{To: u.Email, Name: u.Name, Token: mail.token, Language: language}
+	_, err = uc.Outbox.Record(ctx, w, NewMail(mail.kind, payload, mail.expiresAt))
 	return err
 }

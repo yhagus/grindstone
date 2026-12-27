@@ -8,7 +8,6 @@ import {
   SlidersHorizontal,
   SunMoon,
 } from "@lucide/vue";
-import { useMediaQuery } from "@vueuse/core";
 
 import type { components } from "~/generated/api";
 import { commandMessages } from "~/messages/commands";
@@ -33,8 +32,6 @@ interface Commands {
   /** Drops them, together with an answer that is still on its way. */
   forgetWorkspaces(): void;
   workspacesStatus: ComputedRef<"loading" | "failed" | "ready">;
-  /** Why the other dashboard did not open, in the current language. */
-  identityProblem: ComputedRef<string | undefined>;
 }
 
 /**
@@ -52,11 +49,11 @@ export function useCommands(identity: DashboardIdentity): Commands {
   const { sections, outerSections } = useNavigation(identity);
   const { toggleSidebar, isPersonal } = useSidebar(identity);
   const { preferences, setPreferences } = usePreferences();
-  const { problem: identityProblem, selectIdentity } = useIdentitySelection();
+  const { selectIdentity } = useIdentitySelection();
   const { refresh: refreshProfile } = useProfile();
   const { signOut } = useSignOut();
   const { showDialog } = useFrameDialogs();
-  const hasSidebar = useMediaQuery("(min-width: 48rem)");
+  const hasSidebar = useHasSidebar();
 
   const {
     data: workspaces,
@@ -227,6 +224,5 @@ export function useCommands(identity: DashboardIdentity): Commands {
       if (identity !== "staff" || workspaces.value) return "ready";
       return workspacesError.value ? "failed" : "loading";
     }),
-    identityProblem,
   };
 }

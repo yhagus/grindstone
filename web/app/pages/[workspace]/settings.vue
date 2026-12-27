@@ -1,17 +1,14 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
-import { dashboardMessages } from "~/messages/dashboards";
 import { workspaceMessages } from "~/messages/workspaces";
 
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
 const messages = useMessages(workspaceMessages);
-const dashboards = useMessages(dashboardMessages);
 useHead({ title: () => messages.value.settings.title });
 
 const { replaceWorkspace } = useWorkspaceAddress();
-const { data: profile, error, refresh } = useProfile();
-const isOwner = computed(() => profile.value?.id === props.workspace.ownerId);
+const { can, isLoaded, failure, reload } = useWorkspacePermissions(() => props.workspace);
 </script>
 
 <template>
@@ -20,13 +17,17 @@ const isOwner = computed(() => profile.value?.id === props.workspace.ownerId);
       :title="messages.settings.title"
       :detail="messages.settings.purpose(workspace.name)"
     />
-    <OwnershipNotice :workspace-id="workspace.id" :is-owner="isOwner" />
+    <WorkspaceAccessNotice :workspace="workspace" />
 
-    <LoadFailure v-if="error" :error="error.cause" @retry="refresh()" />
-    <p v-else-if="!profile" role="status" class="text-muted-foreground">
-      {{ dashboards.profile.loading }}
+    <LoadFailure v-if="failure" :error="failure" @retry="reload" />
+    <p v-else-if="!isLoaded" role="status" class="text-muted-foreground">
+      {{ messages.permissionsLoading }}
     </p>
-    <WorkspaceSettingsForm v-else-if="isOwner" :workspace="workspace" @changed="replaceWorkspace" />
-    <p v-else>{{ messages.settings.ownerOnly }}</p>
+    <WorkspaceSettingsForm
+      v-else-if="can('workspace.update')"
+      :workspace="workspace"
+      @changed="replaceWorkspace"
+    />
+    <p v-else>{{ messages.settings.notPermitted }}</p>
   </div>
 </template>

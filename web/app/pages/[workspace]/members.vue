@@ -8,26 +8,21 @@ const messages = useMessages(workspaceMemberMessages);
 useHead({ title: () => messages.value.title });
 
 const { replaceWorkspace } = useWorkspaceAddress();
-const { data: profile, error, refresh } = useProfile();
-const isOwner = computed(() => profile.value?.id === props.workspace.ownerId);
+const { can, isOwner, isLoaded, failure, reload } = useWorkspacePermissions(() => props.workspace);
 </script>
 
 <template>
   <div class="space-y-10">
     <div class="space-y-4">
       <PageHeading :title="messages.title" :detail="messages.detail(workspace.name)" />
-      <OwnershipNotice :workspace-id="workspace.id" :is-owner="isOwner" />
+      <WorkspaceAccessNotice :workspace="workspace" />
     </div>
 
-    <WorkspaceMembers
-      :workspace="workspace"
-      :can-manage="isOwner"
-      @transferred="replaceWorkspace"
-    />
+    <WorkspaceMembers :workspace="workspace" @transferred="replaceWorkspace" />
 
-    <LoadFailure v-if="error" :error="error.cause" @retry="refresh()" />
-    <template v-else-if="profile">
-      <WorkspaceInvitations v-if="isOwner" :workspace-id="workspace.id" />
+    <LoadFailure v-if="failure" :error="failure" @retry="reload" />
+    <template v-else-if="isLoaded">
+      <WorkspaceInvitations v-if="can('membership.invite')" :workspace-id="workspace.id" />
       <LeaveWorkspace :workspace="workspace" :is-owner="isOwner" />
     </template>
   </div>

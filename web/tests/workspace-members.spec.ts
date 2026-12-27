@@ -74,7 +74,7 @@ for (const text of MEMBER_LANGUAGES) {
       expect(managerRequests).toEqual([]);
 
       await page.goto(`/${workspace.slug}/settings`);
-      await expect(page.getByText(text.settingsForOwner)).toBeVisible();
+      await expect(page.getByText(text.settingsNotPermitted)).toBeVisible();
       await expect(page.getByRole("textbox", { name: text.address })).toHaveCount(0);
     });
 

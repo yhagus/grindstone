@@ -44,6 +44,15 @@ service WorkItemService {
     option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // ChangeWorkItemParent nests a work item below another one of its project, or below none.
+  rpc ChangeWorkItemParent(ChangeWorkItemParentRequest) returns (WorkItemView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/parent" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListSubItems(ListSubItemsRequest) returns (ListSubItemsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/sub-items"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc ListWorkItemActivities(ListWorkItemActivitiesRequest) returns (ListWorkItemActivitiesResponse) {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/activities"};
     option (api.policy.v1.access) = {staff: true};
@@ -79,6 +88,13 @@ message WorkItemView {
     string to_status_id = 2;
   }
   message Transitions { repeated Transition values = 1; }
+  // Parent says only that it is there when the caller may not view it.
+  message Parent {
+    optional string id = 1;
+    optional string key = 2;
+    optional string title = 3;
+    bool is_hidden = 4;
+  }
 
   string id = 1;
   optional string key = 2;
@@ -116,6 +132,8 @@ message WorkItemView {
   optional google.protobuf.Struct custom_fields = 21;
   // In the order of the statuses that they lead to.
   optional Transitions transitions = 22;
+  // Absent for none, and while the parent is in the Trash.
+  optional Parent parent = 23;
 }
 
 message GetWorkItemFormRequest {
@@ -238,6 +256,8 @@ message CreateWorkItemRequest {
       string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
     }
   }];
+  // A work item of the same project, in any list. Empty for none.
+  optional string parent_id = 15 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }
 
 message GetWorkItemRequest {
@@ -282,6 +302,38 @@ message UpdateWorkItemRequest {
   optional string expected_status_id = 16 [(buf.validate.field).string.uuid = true];
   // Whether the caller accepts unfinished sub-items.
   optional bool confirmed = 17;
+}
+
+message ChangeWorkItemParentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // updated_at of the WorkItemView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // A work item of the same project, in any list. Empty for none.
+  optional string parent_id = 4 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"
+  ];
+}
+
+message ListSubItemsRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+// ListSubItemsResponse holds the direct sub-items, the archived ones too.
+message ListSubItemsResponse {
+  // Those that the caller may view, as a list of work items shows them, the oldest first.
+  repeated WorkItemView items = 1;
+  // How many the caller may view.
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+  // How many more there are.
+  int32 hidden_count = 5;
+  // How many of all, hidden ones included, are completed or cancelled.
+  int32 finished_count = 6;
 }
 
 message ListWorkItemActivitiesRequest {

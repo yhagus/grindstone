@@ -25,6 +25,8 @@ const (
 	// history has an entry too.
 	ItemLinked   ActivityKind = "linked"
 	ItemUnlinked ActivityKind = "unlinked"
+	// ItemParentChanged is another parent, or a sub-item that came or went.
+	ItemParentChanged ActivityKind = "parent_changed"
 )
 
 // WorkItemActivity is an entry in the history of a work item. Nothing changes it later
@@ -40,12 +42,12 @@ type WorkItemActivity struct {
 
 // FieldChange is one field of a WorkItemActivity.
 type FieldChange struct {
-	// Field is the key that ViewWorkItemField names, that of the title or the status, or
+	// Field is the key that ViewWorkItemField names, one of shownItemFields, or
 	// RelationshipField.
 	Field string
 	// Before and After are nil for no value, a string, a bool, a NamedReference, a
-	// []NamedReference, a []ItemReference or a LinkReference. A stored one is what encoding/json reads of
-	// these. They hold the names of the time of the change.
+	// []NamedReference, an ItemReference, a []ItemReference or a LinkReference. A stored one is
+	// what encoding/json reads of these. They hold the names of the time of the change.
 	Before, After any
 }
 
@@ -76,6 +78,12 @@ var itemFieldValues = []struct {
 	{StartDateField, func(i WorkItem) any { return textValue(i.StartDate) }},
 	{DueDateField, func(i WorkItem) any { return textValue(i.DueDate) }},
 	{ReviewLinkItemField, func(i WorkItem) any { return textValue(i.ReviewLink) }},
+	{ParentField, func(i WorkItem) any {
+		if i.Parent.ID == "" {
+			return nil
+		}
+		return i.Parent.ItemReference
+	}},
 }
 
 func textValue(text string) any {
@@ -137,7 +145,7 @@ func (d Decision) activityView() ActivityView {
 	if d.Permits(Action{Permission: ViewWorkItemField}) {
 		return ActivityView{AllFields: true}
 	}
-	visible := []string{titleField, StatusItemField}
+	visible := slices.Clone(shownItemFields)
 	for g := range d.grants {
 		if g.Permission == ViewWorkItemField && g.Target != "" && d.viewsItemField(g.Target) {
 			visible = append(visible, g.Target)

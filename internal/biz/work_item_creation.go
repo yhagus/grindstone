@@ -60,6 +60,9 @@ type newItemPlace struct {
 	// assignee is the default one of the project, or empty without one who could view a
 	// work item here.
 	assignee NamedReference
+	// parent is the work item below which the new one goes, empty for none and for one that is
+	// not available.
+	parent WorkItem
 }
 
 // resource returns what decides access to a work item that the actor is about to create.
@@ -113,11 +116,12 @@ func findDefaultAssignee(ctx context.Context, r itemValuesReader, p itemPlace) (
 type newItemReader interface {
 	itemPlaceReader
 	itemValuesReader
+	parentReader
 }
 
 // findNewItemPlace returns the list with id. It returns NotFound unless the actor reaches
 // it, Forbidden without CreateWorkItem or, there, the right to edit one of the fields that n
-// needs, ProjectArchived, and ListWithoutWorkflow.
+// needs or the sub-items of its parent, ProjectArchived, and ListWithoutWorkflow.
 func findNewItemPlace(ctx context.Context, r newItemReader, actor Actor, workspaceID, id string, n NewWorkItem) (newItemPlace, error) {
 	place, err := findItemPlace(ctx, r, workspaceID, id)
 	if err != nil {
@@ -149,6 +153,12 @@ func findNewItemPlace(ctx context.Context, r newItemReader, actor Actor, workspa
 	}
 	if err := p.rights(actor).requireAll(WorkItemChange{Fields: edited}.Actions()); err != nil {
 		return newItemPlace{}, err
+	}
+	if n.ParentID != "" {
+		p.parent, err = findParent(ctx, r, actor, workspaceID, p.project.ID, n.ParentID)
+		if err != nil && !errors.Is(err, UnavailableParent) {
+			return newItemPlace{}, err
+		}
 	}
 	if err := p.project.requireActive(); err != nil {
 		return newItemPlace{}, err
@@ -210,6 +220,8 @@ type NewWorkItem struct {
 	ListID string
 	// StatusID is nil for the first status in which work can start.
 	StatusID *string
+	// ParentID is a work item of the same project, in any list, or empty for none.
+	ParentID string
 	// WorkItemValues hold a title. Without a type the work item gets the first one that the
 	// project offers, without a priority the least urgent one, without assignees the default
 	// one of the project, and without a value in a custom field its default.
@@ -244,12 +256,14 @@ func (n NewWorkItem) editedFields(ctx context.Context, p newItemPlace, rights De
 
 // Create stores a work item in a list, in a status in which work can start, under the next
 // key of the project. It needs CreateWorkItem at the list, which covers the title, the type
-// and the status, and EditWorkItemField for any other value, with the actor as the creator.
+// and the status, EditSubItems on the parent, which gets an entry in its history too, and
+// EditWorkItemField for any other value, with the actor as the creator.
 // It returns NotFound for a list that the actor does not reach, ProjectArchived,
-// ListWithoutWorkflow and, joined, InvalidInitialStatus, what WorkItemValues.valued does,
+// ListWithoutWorkflow and, joined, InvalidInitialStatus, UnavailableParent, what WorkItemValues.valued does,
 // and RefusedValues for the required custom fields that would stay without a value.
 func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID string, n NewWorkItem) (_ ReachedWorkItem, err error) {
-	n.ListID, n.StatusID, n.WorkItemValues = strings.ToLower(n.ListID), lowered(n.StatusID), n.canonical()
+	n.ListID, n.ParentID = strings.ToLower(n.ListID), strings.ToLower(n.ParentID)
+	n.StatusID, n.WorkItemValues = lowered(n.StatusID), n.canonical()
 	event := AuditEvent{Action: AuditWorkItemCreate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"list_id": n.ListID}}
 	defer func() { uc.auditRefusal(ctx, event, err) }()
 	id, err := uuid.NewV7()
@@ -285,6 +299,14 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 		if err != nil {
 			return err
 		}
+		if p.parent.ID != "" {
+			if err := w.TouchWorkItems(ctx, workspace.ID, p.parent.ID); err != nil {
+				return err
+			}
+			if err := uc.recordSubItem(ctx, w, actor, p.parent, FieldChange{Field: SubItemsField, After: stored.reference()}); err != nil {
+				return err
+			}
+		}
 		saved, err = ReachedWorkItem{WorkItem: stored, rights: p.access.DecideOn(actor.UserID, stored.resource())}.detailed(ctx, w, actor)
 		return err
 	})
@@ -306,6 +328,10 @@ func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor A
 	}
 	if blank.Type.ID == "" && n.TypeID == nil {
 		refused = errors.Join(refused, UnavailableType)
+	}
+	blank.Parent.ItemReference = p.parent.reference()
+	if n.ParentID != p.parent.ID {
+		refused = errors.Join(refused, UnavailableParent)
 	}
 	custom := itemFieldEditor{reader: w, actor: actor, fields: p.configured, views: p.rights(actor).viewsItemField, isNew: true,
 		// Nobody hid anything there yet.

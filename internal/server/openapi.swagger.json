@@ -5267,7 +5267,7 @@
         ]
       },
       "post": {
-        "description": "Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it.",
+        "description": "Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it.",
         "operationId": "WorkItemService_CreateWorkItem",
         "responses": {
           "201": {
@@ -5429,6 +5429,107 @@
             "required": false,
             "type": "string",
             "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent": {
+      "put": {
+        "summary": "ChangeWorkItemParent nests a work item below another one of its project, or below none.",
+        "description": "Nests a work item below another one of its project, in any list, or below none. Its own sub-items come along. Needs work_item.edit_sub_items on the work item, its present parent and the next one. The history of all three gets an entry and all get a later updatedAt. The present parent again is no change and needs no right. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right there. They get only its id and updatedAt then. Fails with 409 WORK_ITEM_CHANGED when the work item changed after the edit started, with 409 PROJECT_ARCHIVED, with 400 VALIDATION_FAILED on parentId for a work item of another project or one that the caller may not view, like an unknown one, and with 409 WORK_ITEM_CYCLE for the work item itself and those below it.",
+        "operationId": "WorkItemService_ChangeWorkItemParent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemServiceChangeWorkItemParentBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/sub-items": {
+      "get": {
+        "description": "Lists the direct sub-items of a work item that the caller may view, the oldest first, without their descriptions. Archived ones are among them, and those in the Trash are not. The total counts no hidden ones, which hiddenCount does. finishedCount is about all of them. Answers 404 NOT_FOUND for a work item that the caller may not view.",
+        "operationId": "WorkItemService_ListSubItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSubItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "limit",
@@ -7987,6 +8088,24 @@
         "updatedAt"
       ]
     },
+    "WorkItemServiceChangeWorkItemParentBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the WorkItemView that the change started from."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "A work item of the same project, in any list. Empty for none."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "parentId"
+      ]
+    },
     "WorkItemServiceCreateWorkItemBody": {
       "type": "object",
       "properties": {
@@ -8044,6 +8163,10 @@
             "x-nullable": true
           },
           "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "A work item of the same project, in any list. Empty for none."
         }
       },
       "required": [
@@ -8242,6 +8365,28 @@
         "type": "string",
         "format": "uuid"
       }
+    },
+    "WorkItemViewParent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "isHidden": {
+          "type": "boolean"
+        }
+      },
+      "description": "Parent says only that it is there when the caller may not view it.",
+      "required": [
+        "isHidden"
+      ]
     },
     "WorkItemViewPerson": {
       "type": "object",
@@ -9850,6 +9995,51 @@
         "total",
         "page",
         "limit"
+      ]
+    },
+    "v1ListSubItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemView"
+          },
+          "description": "Those that the caller may view, as a list of work items shows them, the oldest first."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many the caller may view."
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "hiddenCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many more there are."
+        },
+        "finishedCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many of all, hidden ones included, are completed or cancelled."
+        }
+      },
+      "description": "ListSubItemsResponse holds the direct sub-items, the archived ones too.",
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit",
+        "hiddenCount",
+        "finishedCount"
       ]
     },
     "v1ListTrashResponse": {
@@ -11941,7 +12131,8 @@
             "transitioned",
             "status_replaced",
             "linked",
-            "unlinked"
+            "unlinked",
+            "parent_changed"
           ],
           "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship."
         },
@@ -12408,6 +12599,10 @@
         "transitions": {
           "$ref": "#/definitions/WorkItemViewTransitions",
           "description": "Those from the present status that the caller holds a grant for. The work item can still lack what one requires."
+        },
+        "parent": {
+          "$ref": "#/definitions/WorkItemViewParent",
+          "description": "Absent for none, and while the parent is in the Trash."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
@@ -13093,6 +13288,7 @@
             "RELATIONSHIP_KIND_NAME_TAKEN",
             "RELATIONSHIP_KIND_IN_USE",
             "RELATIONSHIP_EXISTS",
+            "WORK_ITEM_CYCLE",
             "CUSTOM_FIELD_CHANGED",
             "CUSTOM_FIELD_KEY_TAKEN",
             "CUSTOM_FIELD_IN_USE",
@@ -13125,13 +13321,13 @@
         },
         "details": {
           "type": "array",
-          "description": "One entry per failing field for VALIDATION_FAILED, and one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET. Absent otherwise.",
+          "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, and one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED. Absent otherwise.",
           "items": {
             "type": "object",
             "properties": {
               "field": {
                 "type": "string",
-                "description": "Dotted path of the property. Always statusId for an unmet requirement."
+                "description": "Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept."
               },
               "errors": {
                 "type": "array",
@@ -13175,6 +13371,45 @@
                 "required": [
                   "kind",
                   "isHidden"
+                ]
+              },
+              "unfinishedSubItems": {
+                "type": "object",
+                "description": "The direct sub-items that are neither completed nor cancelled. Present for a requirement of the kind children_finished and for TRANSITION_CONFIRMATION_REQUIRED.",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "description": "Those that the caller may view, the oldest first.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "key",
+                        "title"
+                      ]
+                    }
+                  },
+                  "hiddenCount": {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "How many more there are."
+                  }
+                },
+                "required": [
+                  "items",
+                  "hiddenCount"
                 ]
               }
             },

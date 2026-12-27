@@ -323,7 +323,7 @@ func itemIDsIn(value any) []string {
 	var ids []string
 	entries, several := value.([]any)
 	if !several {
-		entries = []any{linkedItem(value)}
+		entries = []any{value, linkedItem(value)}
 	}
 	for _, entry := range entries {
 		if id := referredItem(entry); id != "" {
@@ -354,6 +354,9 @@ func referredItem(entry any) string {
 // withoutItems returns a stored value of a FieldChange that tells of each work item that
 // hides names only that it is there.
 func withoutItems(value any, hides func(id string) bool) any {
+	if id := referredItem(value); id != "" && hides(id) {
+		return map[string]any{"isHidden": true}
+	}
 	if id := referredItem(linkedItem(value)); id != "" && hides(id) {
 		shown := maps.Clone(value.(map[string]any))
 		shown["item"] = map[string]any{"isHidden": true}

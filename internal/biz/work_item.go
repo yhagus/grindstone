@@ -35,6 +35,8 @@ type WorkItem struct {
 	// CustomFields are the values in custom fields, in any order. They are missing in a list
 	// of work items.
 	CustomFields []ItemFieldValue
+	// Parent is one of the same project, whatever list has it.
+	Parent ParentReference
 	// CreatedBy is empty once the user is deleted.
 	CreatedBy NamedReference
 	// ArchivedAt is nil unless the work item is set aside.
@@ -53,6 +55,11 @@ type Assignee struct {
 // resource returns what decides access to i as it is now.
 func (i WorkItem) resource() Resource {
 	return Resource{Kind: WorkItemResource, ID: i.ID, ScopeID: i.ScopeID, CreatorID: i.CreatedBy.ID, AssigneeIDs: referenceIDs(i.assigned())}
+}
+
+// reference names i as it is called now.
+func (i WorkItem) reference() ItemReference {
+	return ItemReference{ID: i.ID, Key: i.Key, Title: i.Title}
 }
 
 func (i WorkItem) assigned() []NamedReference {
@@ -111,7 +118,7 @@ type ReachedWorkItem struct {
 	// transitions are those of the workflow that lead from the present status.
 	transitions []Transition
 	// hides reports whether the user may not view the work item with an ID, which has to be
-	// one to which this one refers. It is missing in a list of work items.
+	// one to which this one refers. In a list of work items that is only the parent.
 	hides func(id string) bool
 }
 
@@ -123,6 +130,19 @@ func (i ReachedWorkItem) Viewable() bool { return i.rights.Allows(ViewWorkItem) 
 // item sees its title, key, status, place, creator and dates without asking. Leave out any
 // other field of which Views says no, without a trace.
 func (i ReachedWorkItem) Views(key string) bool { return i.Viewable() && i.rights.viewsItemField(key) }
+
+// VisibleParent returns the parent, nil for none. Of one that the user may not view it only
+// tells that it is there.
+func (i ReachedWorkItem) VisibleParent() (parent *ItemReference, hidden bool) {
+	switch {
+	case i.Parent.ID == "" || i.Parent.Trashed:
+		return nil, false
+	case i.hides(i.Parent.ID):
+		return nil, true
+	default:
+		return &i.Parent.ItemReference, false
+	}
+}
 
 // VisibleValues returns the value of each custom field that the user may view, by key: of
 // those that the list enables, nil for none, and of every other one with a value. A work
@@ -182,9 +202,12 @@ func (i ReachedWorkItem) EditableFields() []string {
 	return editable
 }
 
+// shownItemFields are the keys in a history that need no grant of ViewWorkItemField.
+var shownItemFields = []string{titleField, StatusItemField, ParentField, SubItemsField}
+
 // viewsItemField is ReachedWorkItem.Views for the decision on a work item.
 func (d Decision) viewsItemField(key string) bool {
-	return key == titleField || key == StatusItemField || d.Permits(Action{Permission: ViewWorkItemField, Target: key})
+	return slices.Contains(shownItemFields, key) || d.Permits(Action{Permission: ViewWorkItemField, Target: key})
 }
 
 // WorkItemFilter chooses among the work items that somebody may view. Empty members
@@ -233,6 +256,7 @@ type WorkItemSnapshot interface {
 	itemDetailReader
 	workItemReader
 	relationshipReader
+	hierarchyReader
 	// WorkItemAt returns the work item with a current or former key, whose identifier is
 	// written in capitals, or NotFound.
 	WorkItemAt(ctx context.Context, workspaceID, identifier string, number int) (WorkItem, error)
@@ -261,6 +285,7 @@ type WorkItemWriter interface {
 	itemDetailReader
 	workItemReader
 	relationshipWriter
+	hierarchyWriter
 	// InsertWorkItem stores i under the next key of its project, which nobody had before.
 	// It ignores the key of i and its custom fields.
 	InsertWorkItem(ctx context.Context, i WorkItem) error
@@ -360,7 +385,7 @@ func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor
 	if i.fields, err = placedFields(ctx, r, i.place(), fields); err != nil {
 		return ReachedWorkItem{}, err
 	}
-	var referred []string
+	referred := named(i.Parent.ID)
 	for _, v := range i.CustomFields {
 		for _, item := range v.Items {
 			referred = append(referred, item.ID)
@@ -381,38 +406,48 @@ func (uc WorkItemUsecase) WorkItems(ctx context.Context, actor Actor, workspaceI
 		if err != nil {
 			return err
 		}
-		state, err := r.ActorWorkspaceAccess(ctx, actor, workspace.ID)
-		if err != nil {
-			return err
-		}
 		items, count, err := r.VisibleWorkItems(ctx, actor, workspace.ID, matching, offset, limit)
 		if err != nil {
 			return err
 		}
 		total = count
-		var statuses []string
-		for _, i := range items {
-			statuses = append(statuses, i.Status.ID)
-		}
-		transitions, err := r.TransitionsFrom(ctx, workspace.ID, statuses)
-		if err != nil {
-			return err
-		}
-		for _, i := range items {
-			reached := ReachedWorkItem{WorkItem: i, rights: state.DecideOn(actor.UserID, i.resource())}
-			for _, t := range transitions {
-				if t.FromStatusID == i.Status.ID {
-					reached.transitions = append(reached.transitions, t)
-				}
-			}
-			page = append(page, reached)
-		}
-		return nil
+		page, err = listWorkItems(ctx, r, actor, workspace.ID, items)
+		return err
 	})
 	if err != nil {
 		return nil, 0, err
 	}
 	return page, total, nil
+}
+
+// listWorkItems returns items with what a list of them tells the actor.
+func listWorkItems(ctx context.Context, r WorkItemSnapshot, actor Actor, workspaceID string, items []WorkItem) ([]ReachedWorkItem, error) {
+	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	var statuses, parents []string
+	for _, i := range items {
+		statuses, parents = append(statuses, i.Status.ID), append(parents, named(i.Parent.ID)...)
+	}
+	transitions, err := r.TransitionsFrom(ctx, workspaceID, statuses)
+	if err != nil {
+		return nil, err
+	}
+	hides, err := hiddenItems(ctx, r, actor, workspaceID, parents)
+	if err != nil {
+		return nil, err
+	}
+	listed := make([]ReachedWorkItem, len(items))
+	for n, i := range items {
+		listed[n] = ReachedWorkItem{WorkItem: i, rights: state.DecideOn(actor.UserID, i.resource()), hides: hides}
+		for _, t := range transitions {
+			if t.FromStatusID == i.Status.ID {
+				listed[n].transitions = append(listed[n].transitions, t)
+			}
+		}
+	}
+	return listed, nil
 }
 
 // itemNumberDigits is how long the number of a key can be, so that it fits an integer.

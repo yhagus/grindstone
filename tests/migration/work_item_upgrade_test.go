@@ -35,7 +35,7 @@ func TestWorkItemUpgrade(t *testing.T) {
 		workspaceID string
 		after       []string
 	}
-	working := []string{"list.create", "project.create", "project.delete", "trash.purge", "work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.view", "workflow.manage"}
+	working := []string{"list.create", "project.create", "project.delete", "trash.purge", "work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.view", "workflow.manage"}
 	roles := []upgraded{
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e1", Name: "Boss", Preset: "owner", Permissions: []string{"folder.view", "project.update", "workspace.update"}},
 			workspaceID, []string{"field.manage", "folder.view", "project.update", "work_item.configure", "workspace.update"}},
@@ -107,7 +107,8 @@ func TestWorkItemUpgrade(t *testing.T) {
 			t.Errorf("the key is %s, want LEGACY-1", first.Key)
 		}
 		similar, _ := s.kind(t, s.owner, `{"name":"Similar to"}`, 201, "")
-		s.link(t, s.owner, s.newItem(t, listID, "Linked", "").ID, similar, "outward", s.foundItems(t, s.owner, "query=LEGACY-1")[0].ID, 201, "")
+		legacyItem := s.foundItems(t, s.owner, "query=LEGACY-1")[0]
+		s.link(t, s.owner, s.newItem(t, listID, "Linked", childOf(legacyItem.ID)).ID, similar, "outward", legacyItem.ID, 201, "")
 		// The former release knows no identifier without a project.
 		purged, _ := s.project(t, s.owner, "PURGED", selects(w.ID), 201, "")
 		s.newItem(t, s.list(t, purged, "List", "").ID, "Purged", "")

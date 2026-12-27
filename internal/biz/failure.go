@@ -176,7 +176,7 @@ const (
 	UnknownCustomField Failure = "UNKNOWN_CUSTOM_FIELD"
 	// InvalidFieldValue rejects what a custom field cannot hold.
 	InvalidFieldValue Failure = "INVALID_FIELD_VALUE"
-	// StandardFieldKey rejects a key that grants use for a field of every work item.
+	// StandardFieldKey rejects a key under which every work item shows something.
 	StandardFieldKey Failure = "STANDARD_FIELD_KEY"
 	// InvalidFieldOptions rejects a select without options, and options of another type.
 	InvalidFieldOptions Failure = "INVALID_FIELD_OPTIONS"
@@ -221,6 +221,11 @@ const (
 	RelationshipExists Failure = "RELATIONSHIP_EXISTS"
 	// RelationshipLimit rejects one more relationship of a work item that has as many as it can.
 	RelationshipLimit Failure = "RELATIONSHIP_LIMIT"
+	// UnavailableParent rejects a parent that does not exist in the project of the work item or
+	// that the actor may not view. It does not say which.
+	UnavailableParent Failure = "UNAVAILABLE_PARENT"
+	// ParentCycle rejects a parent that is the work item itself or below it.
+	ParentCycle Failure = "WORK_ITEM_CYCLE"
 	// UnknownRelationshipKey rejects a key that no kind of relationship of the workspace has.
 	UnknownRelationshipKey Failure = "UNKNOWN_RELATIONSHIP_KEY"
 	// ListWithoutWorkflow rejects a work item in a list without an effective workflow, so
@@ -305,7 +310,7 @@ const (
 	// something. UnmetRequirements says what.
 	TransitionRequirementsUnmet Failure = "TRANSITION_REQUIREMENTS_UNMET"
 	// ConfirmationRequired rejects a transition until the actor accepts that some
-	// sub-items are not finished.
+	// sub-items are not finished. UnconfirmedSubItems says which.
 	ConfirmationRequired Failure = "TRANSITION_CONFIRMATION_REQUIRED"
 	// OtherWorkflow rejects a check at a list that has another effective workflow.
 	OtherWorkflow Failure = "OTHER_WORKFLOW"
@@ -386,9 +391,22 @@ func (e RefusedEntry) Unwrap() error { return e.Err }
 
 // UnmetRequirements is TransitionRequirementsUnmet with what the work item lacks, as
 // the actor may read it.
-type UnmetRequirements struct{ Requirements []Requirement }
+type UnmetRequirements struct {
+	Requirements []Requirement
+	// Unfinished are what a requirement of the kind ChildrenFinished is about, if there is one.
+	Unfinished UnfinishedSubItems
+}
 
 func (e UnmetRequirements) Error() string {
 	return fmt.Sprintf("%s: %v", TransitionRequirementsUnmet, e.Requirements)
 }
 func (e UnmetRequirements) Unwrap() error { return TransitionRequirementsUnmet }
+
+// UnconfirmedSubItems is ConfirmationRequired with the sub-items that are not finished, as the
+// actor may know them.
+type UnconfirmedSubItems struct{ Unfinished UnfinishedSubItems }
+
+func (e UnconfirmedSubItems) Error() string {
+	return fmt.Sprintf("%s: %d unfinished", ConfirmationRequired, len(e.Unfinished.Visible)+e.Unfinished.Hidden)
+}
+func (e UnconfirmedSubItems) Unwrap() error { return ConfirmationRequired }

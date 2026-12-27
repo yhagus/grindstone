@@ -22,7 +22,7 @@
         "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
         "WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
         "LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW",
-        "RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS",
+        "RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE",
         "CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
         "WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH",
         "STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED",
@@ -33,11 +33,11 @@
     "message": {"type": "string"},
     "details": {
       "type": "array",
-      "description": "One entry per failing field for VALIDATION_FAILED, and one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET. Absent otherwise.",
+      "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, and one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED. Absent otherwise.",
       "items": {
         "type": "object",
         "properties": {
-          "field": {"type": "string", "description": "Dotted path of the property. Always statusId for an unmet requirement."},
+          "field": {"type": "string", "description": "Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept."},
           "errors": {"type": "array", "items": {"type": "string"}},
           "requirement": {
             "type": "object",
@@ -50,6 +50,23 @@
               "isHidden": {"type": "boolean", "description": "Whether the caller may not view the field."}
             },
             "required": ["kind", "isHidden"]
+          },
+          "unfinishedSubItems": {
+            "type": "object",
+            "description": "The direct sub-items that are neither completed nor cancelled. Present for a requirement of the kind children_finished and for TRANSITION_CONFIRMATION_REQUIRED.",
+            "properties": {
+              "items": {
+                "type": "array",
+                "description": "Those that the caller may view, the oldest first.",
+                "items": {
+                  "type": "object",
+                  "properties": {"id": {"type": "string", "format": "uuid"}, "key": {"type": "string"}, "title": {"type": "string"}},
+                  "required": ["id", "key", "title"]
+                }
+              },
+              "hiddenCount": {"type": "integer", "format": "int32", "description": "How many more there are."}
+            },
+            "required": ["items", "hiddenCount"]
           }
         },
         "required": ["field", "errors"]

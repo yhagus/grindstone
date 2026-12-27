@@ -119,7 +119,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
 	projects := &service.ProjectService{Projects: biz.ProjectUsecase{Repo: store, Catalog: catalog, Outbox: outbox, Audit: audit}}
 	trees := &service.TreeService{Tree: biz.TreeUsecase{Repo: store, Catalog: catalog, Outbox: outbox, Audit: audit}}
-	trash := biz.TrashUsecase{Repo: store, Audit: audit}
+	trash := biz.TrashUsecase{Repo: store, Outbox: outbox, Audit: audit}
 	categories := &service.StatusCategoryService{Categories: biz.StatusCategoryUsecase{Repo: store, Audit: audit}}
 	types := &service.WorkItemTypeService{Types: biz.WorkItemChoiceUsecase{Kind: biz.TypeChoice, Repo: store, Audit: audit}}
 	priorities := &service.WorkItemPriorityService{Priorities: biz.WorkItemChoiceUsecase{Kind: biz.PriorityChoice, Repo: store, Audit: audit}}

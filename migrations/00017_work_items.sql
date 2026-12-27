@@ -103,7 +103,8 @@ ALTER TABLE projects ADD COLUMN next_item_number integer NOT NULL DEFAULT 1;
 ALTER TABLE workflow_statuses ADD CONSTRAINT workflow_statuses_id_key UNIQUE (workspace_id, id);
 
 -- The status is one of the effective workflow of the list. deletion_id marks what went to
--- the Trash with the list, as it does for the list itself.
+-- the Trash with the list, as it does for the list itself. parent_id leads to a work item of
+-- any list of the project and never in a circle, which the application checks.
 CREATE TABLE work_items (
     id uuid PRIMARY KEY,
     workspace_id uuid NOT NULL,
@@ -117,6 +118,7 @@ CREATE TABLE work_items (
     start_date date,
     due_date date,
     review_link text NOT NULL DEFAULT '',
+    parent_id uuid,
     created_by uuid REFERENCES users(id) ON DELETE SET NULL,
     archived_at timestamptz,
     deletion_id uuid,
@@ -125,8 +127,10 @@ CREATE TABLE work_items (
     UNIQUE (workspace_id, id),
     UNIQUE (workspace_id, project_id, id),
     CONSTRAINT work_items_dates_check CHECK (due_date >= start_date),
+    CONSTRAINT work_items_parent_check CHECK (parent_id <> id),
     FOREIGN KEY (workspace_id, project_id) REFERENCES projects (workspace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (project_id, list_id) REFERENCES project_nodes (project_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, project_id, parent_id) REFERENCES work_items (workspace_id, project_id, id) ON DELETE SET NULL (parent_id),
     FOREIGN KEY (workspace_id, status_id) REFERENCES workflow_statuses (workspace_id, id),
     FOREIGN KEY (workspace_id, type_id) REFERENCES work_item_types (workspace_id, id),
     FOREIGN KEY (workspace_id, priority_id) REFERENCES work_item_priorities (workspace_id, id),
@@ -137,6 +141,7 @@ CREATE INDEX work_items_status_idx ON work_items (workspace_id, status_id);
 CREATE INDEX work_items_type_idx ON work_items (workspace_id, type_id);
 CREATE INDEX work_items_priority_idx ON work_items (workspace_id, priority_id);
 CREATE INDEX work_items_created_by_idx ON work_items (created_by);
+CREATE INDEX work_items_parent_idx ON work_items (workspace_id, project_id, parent_id) WHERE parent_id IS NOT NULL;
 CREATE INDEX work_items_deletion_idx ON work_items (deletion_id);
 
 -- An assignment ends with the membership, not with the access to the work item.

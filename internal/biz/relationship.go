@@ -78,7 +78,7 @@ type LinkReference struct {
 // other one.
 func (r Relationship) reference(itemID string, i WorkItem) LinkReference {
 	_, name := r.Kind.reading(r.direction(itemID))
-	return LinkReference{Kind: NamedReference{r.Kind.ID, name}, Item: ItemReference{ID: i.ID, Key: i.Key, Title: i.Title}}
+	return LinkReference{Kind: NamedReference{r.Kind.ID, name}, Item: i.reference()}
 }
 
 // RelationshipField is the only field in an entry of the kinds ItemLinked and ItemUnlinked.
@@ -105,9 +105,9 @@ type relationshipWriter interface {
 	// InsertRelationship stores r, which is not there yet.
 	InsertRelationship(ctx context.Context, workspaceID string, r Relationship) error
 	DeleteRelationship(ctx context.Context, workspaceID, id string) error
-	// TouchWorkItems makes UpdatedAt of both ends of a relationship later. Call it with the
-	// users locked whom PeopleAround returns for one of them: the deletion of a user can only
-	// block it when it changes both.
+	// TouchWorkItems makes UpdatedAt of the work items later. Call it with the users locked
+	// whom PeopleAround returns for all but one of them: the deletion of a user can only block
+	// it when it changes two.
 	TouchWorkItems(ctx context.Context, workspaceID string, ids ...string) error
 }
 

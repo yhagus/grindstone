@@ -18,6 +18,7 @@ type workItem struct {
 	// The dates are written as YYYY-MM-DD.
 	StartDate, DueDate *string
 	ReviewLink         string
+	ParentID           *string
 	CreatedBy          *string
 	ArchivedAt         *time.Time
 	CreatedAt          time.Time
@@ -44,6 +45,8 @@ type currentWorkItem struct {
 	ScopeID, Key, StatusName, StatusColor, TypeName string
 	PriorityName, CreatorName                       *string
 	Category                                        statusCategory `gorm:"embedded;embeddedPrefix:category_"`
+	ParentKey, ParentTitle                          *string
+	ParentTrashed                                   bool
 }
 
 func (row currentWorkItem) entity() biz.WorkItem {
@@ -52,6 +55,7 @@ func (row currentWorkItem) entity() biz.WorkItem {
 		Status: biz.WorkflowStatus{ID: i.StatusID, Name: row.StatusName, Color: row.StatusColor, Effect: row.Category.entity().Effect()},
 		Type:   biz.NamedReference{ID: i.TypeID, Name: row.TypeName}, Priority: biz.NamedReference{ID: valueOf(i.PriorityID), Name: valueOf(row.PriorityName)},
 		Description: i.Description, StartDate: valueOf(i.StartDate), DueDate: valueOf(i.DueDate), ReviewLink: i.ReviewLink,
+		Parent:     biz.ParentReference{ItemReference: biz.ItemReference{ID: valueOf(i.ParentID), Key: valueOf(row.ParentKey), Title: valueOf(row.ParentTitle)}, Trashed: row.ParentTrashed},
 		CreatedBy:  biz.NamedReference{ID: valueOf(i.CreatedBy), Name: valueOf(row.CreatorName)},
 		ArchivedAt: i.ArchivedAt, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
@@ -74,12 +78,13 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 	var rows []currentWorkItem
 	err := db.Table(storedWorkItems+" AS record").
 		Select(`record.id, record.workspace_id, record.project_id, record.list_id, record.scope_id, record.status_id, record.type_id, record.priority_id,
-			record.title, record.description, record.review_link, record.created_by, record.archived_at, record.created_at, record.updated_at,
+			record.title, record.description, record.review_link, record.parent_id, record.created_by, record.archived_at, record.created_at, record.updated_at,
 			to_char(record.start_date, 'YYYY-MM-DD') AS start_date, to_char(record.due_date, 'YYYY-MM-DD') AS due_date,
 			project_identifiers.identifier || '-' || work_item_keys.number AS key,
 			workflow_statuses.name AS status_name, workflow_statuses.color AS status_color,
 			status_categories.is_started AS category_is_started, status_categories.is_completed AS category_is_completed, status_categories.is_cancelled AS category_is_cancelled,
-			work_item_types.name AS type_name, work_item_priorities.name AS priority_name, users.name AS creator_name`).
+			work_item_types.name AS type_name, work_item_priorities.name AS priority_name, users.name AS creator_name,
+			parent.key AS parent_key, parent.title AS parent_title, COALESCE(parent.trashed, false) AS parent_trashed`).
 		Joins("JOIN work_item_keys ON work_item_keys.item_id = record.id AND work_item_keys.is_current").
 		Joins("JOIN project_identifiers ON project_identifiers.project_id = record.project_id AND project_identifiers.is_current").
 		Joins("JOIN workflow_statuses ON workflow_statuses.id = record.status_id").
@@ -87,6 +92,7 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 		Joins("JOIN work_item_types ON work_item_types.id = record.type_id").
 		Joins("LEFT JOIN work_item_priorities ON work_item_priorities.id = record.priority_id").
 		Joins("LEFT JOIN users ON users.id = record.created_by").
+		Joins("LEFT JOIN (?) AS parent ON parent.id = record.parent_id", keyedWorkItems(db)).
 		Where(condition, args...).Order("record.id DESC").Scan(&rows).Error
 	if err != nil || len(rows) == 0 {
 		return nil, err
@@ -238,7 +244,7 @@ func (s *Store) MemberNames(ctx context.Context, workspaceID string, ids []strin
 // newWorkItemRow returns what is stored of i itself.
 func newWorkItemRow(i biz.WorkItem) workItem {
 	return workItem{ID: i.ID, WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, ListID: i.ListID, StatusID: i.Status.ID, TypeID: i.Type.ID, PriorityID: nullable(i.Priority.ID),
-		Title: i.Title, Description: i.Description, StartDate: nullable(i.StartDate), DueDate: nullable(i.DueDate), ReviewLink: i.ReviewLink, CreatedBy: nullable(i.CreatedBy.ID)}
+		Title: i.Title, Description: i.Description, StartDate: nullable(i.StartDate), DueDate: nullable(i.DueDate), ReviewLink: i.ReviewLink, ParentID: nullable(i.Parent.ID), CreatedBy: nullable(i.CreatedBy.ID)}
 }
 
 func (w workspaceWriter) InsertWorkItem(ctx context.Context, i biz.WorkItem) error {

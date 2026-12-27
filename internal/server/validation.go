@@ -27,6 +27,19 @@ type detail struct {
 	Errors []string `json:"errors"`
 	// Requirement is only set for TRANSITION_REQUIREMENTS_UNMET.
 	Requirement *unmetRequirement `json:"requirement,omitempty"`
+	// UnfinishedSubItems are set when these need to be finished or accepted.
+	UnfinishedSubItems *unfinishedSubItems `json:"unfinishedSubItems,omitempty"`
+}
+
+type unfinishedSubItems struct {
+	Items       []unfinishedSubItem `json:"items"`
+	HiddenCount int                 `json:"hiddenCount"`
+}
+
+type unfinishedSubItem struct {
+	ID    string `json:"id"`
+	Key   string `json:"key"`
+	Title string `json:"title"`
 }
 
 type unmetRequirement struct {

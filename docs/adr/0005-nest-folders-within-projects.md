@@ -14,4 +14,4 @@ The [Staff interface](0016-use-one-responsive-interface-for-project-work.md#list
 
 The project allocates work item numbers across all its lists. Moving `VLD-42` from Backend to QA within Velodiva preserves the key and [activity history](0008-configure-work-items-and-preserve-activity.md#activity-history), even when the move requires a [destination status](0007-reuse-workflows-and-configure-status-categories.md#changes-and-moves). A saved view selects existing items, so the same item can appear in several views without being copied.
 
-Parent and child work items form a separate hierarchy with no fixed depth. Every sub-item has its own project-wide key, assignees, status, priority and dates.
+Parent and child work items form a separate hierarchy within the project, across its lists and with no fixed depth. Every sub-item has its own project-wide key, assignees, status, priority and dates.

@@ -225,6 +225,35 @@ func (w workspaceWriter) Untrash(ctx context.Context, d biz.Deletion) error {
 	return tx.Where("id = ?", d.ID).Delete(&deletion{}).Error
 }
 
+// EndParents implements biz.TrashWriter. One statement frees the work items and tells their
+// history, so nothing can be in between.
+func (w workspaceWriter) EndParents(ctx context.Context, d biz.Deletion, actorID string, at time.Time) ([]biz.RecordedActivity, error) {
+	tx := w.tx.WithContext(ctx)
+	nodes, err := contents(tx, d, true)
+	if err != nil {
+		return nil, err
+	}
+	var recorded []biz.RecordedActivity
+	err = tx.Raw(`WITH freed AS (
+			SELECT child.id, gone.id AS parent_id, gone.key, gone.title FROM work_items AS child
+			JOIN work_items AS parent ON parent.id = child.parent_id
+			JOIN (@keyed) AS gone ON gone.id = parent.id
+			WHERE child.workspace_id = @workspace AND child.project_id = @project
+				AND parent.list_id = ANY(CAST(@lists AS uuid[])) AND child.list_id <> ALL(CAST(@lists AS uuid[]))
+		), changed AS (
+			UPDATE work_items SET parent_id = NULL, updated_at = GREATEST(CAST(@at AS timestamptz), updated_at + interval '1 microsecond')
+			FROM freed WHERE work_items.id = freed.id
+			RETURNING freed.*
+		)
+		INSERT INTO work_item_activities(id, workspace_id, item_id, kind, actor_id, at, fields, changes)
+		SELECT gen_random_uuid(), CAST(@workspace AS uuid), id, @kind, CAST(@actor AS uuid), CAST(@at AS timestamptz), ARRAY[CAST(@field AS text)], jsonb_build_array(jsonb_build_object('field', CAST(@field AS text),
+			'before', jsonb_build_object('id', parent_id, 'key', key, 'title', title), 'after', NULL))
+		FROM changed
+		RETURNING id, item_id`, map[string]any{"keyed": keyedWorkItems(tx), "workspace": d.WorkspaceID, "project": d.ProjectID, "lists": anyOf(nodes), "at": at,
+		"kind": biz.ItemParentChanged, "actor": nullable(actorID), "field": biz.ParentField}).Scan(&recorded).Error
+	return recorded, err
+}
+
 // Purge deletes in the order in which the records refer to each other. The lists take
 // their work items with them, and the scopes the project, the assignments and what
 // invitations confer there. The keys of the work items stay, and so do the identifiers of a

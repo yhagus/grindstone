@@ -348,6 +348,19 @@ func testLockOrder(t *testing.T) {
 				}
 			}
 		})
+		// The user is the author of both parents and has nothing to do with the work item.
+		t.Run("another parent, then the end of the author of both", func(t *testing.T) {
+			s := a.newWorkplace(t, fmt.Sprintf("parent-host-%d", round), "NEST")
+			authorID, author := s.member(t, fmt.Sprintf("parent-author-%d", round), s.roles(t)["Admin"])
+			former, _ := s.addItem(t, author, s.list.ID, "Former", "", 201, "")
+			next, _ := s.addItem(t, author, s.list.ID, "Next", "", 201, "")
+			item := s.newItem(t, s.list.ID, "Nested", childOf(former.ID))
+			// PostgreSQL stores Former after Next now, so the end of the account meets them in the
+			// opposite order.
+			a.state.PlaceWorkItem(t, former.ID, s.team.list(t, s.project, "Other", "").ID, former.StatusID)
+			meet(t, "work_items", former.ID, request("PUT", s.path("work-items/"+item.ID+"/parent"), nesting(item, next.ID), s.owner, 200), request("DELETE", "users/"+authorID, "", a.token, 204))
+			s.requireParent(t, s.owner, item.ID, shownParent(next))
+		})
 		// New work items name the user because of the project and the list.
 		t.Run("the end of an account and a creation with its defaults", func(t *testing.T) {
 			s := a.newTeam(t, fmt.Sprintf("default-host-%d", round))

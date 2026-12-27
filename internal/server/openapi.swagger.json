@@ -2011,13 +2011,13 @@
           "type": "integer",
           "format": "int32",
           "description": "In CSS pixels.",
-          "maximum": 640,
-          "minimum": 160
+          "maximum": 480,
+          "minimum": 200
         },
         "collapsed": {
           "type": "boolean"
         },
-        "expandedGroups": {
+        "collapsedGroups": {
           "$ref": "#/definitions/v1NavigationNames"
         },
         "hiddenSections": {
@@ -2910,13 +2910,13 @@
           "type": "integer",
           "format": "int32",
           "description": "In CSS pixels.",
-          "maximum": 640,
-          "minimum": 160
+          "maximum": 480,
+          "minimum": 200
         },
         "collapsed": {
           "type": "boolean"
         },
-        "expandedGroups": {
+        "collapsedGroups": {
           "type": "array",
           "items": {
             "type": "string"
@@ -2946,7 +2946,7 @@
       "required": [
         "sidebarWidth",
         "collapsed",
-        "expandedGroups",
+        "collapsedGroups",
         "hiddenSections",
         "sectionOrder",
         "favorites"

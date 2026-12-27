@@ -6,16 +6,16 @@ import "context"
 // of groups and sections belong to the web application.
 type Navigation struct {
 	// SidebarWidth is in CSS pixels.
-	SidebarWidth                                 int
-	Collapsed                                    bool
-	ExpandedGroups, HiddenSections, SectionOrder []string
+	SidebarWidth                                  int
+	Collapsed                                     bool
+	CollapsedGroups, HiddenSections, SectionOrder []string
 	// Favorites are in the order of the member.
 	Favorites []Favorite
 }
 
 // DefaultNavigation returns the navigation of a member who never saved any.
 func DefaultNavigation() Navigation {
-	return Navigation{SidebarWidth: 256, ExpandedGroups: []string{}, HiddenSections: []string{}, SectionOrder: []string{}, Favorites: []Favorite{}}
+	return Navigation{SidebarWidth: 240, CollapsedGroups: []string{}, HiddenSections: []string{}, SectionOrder: []string{}, Favorites: []Favorite{}}
 }
 
 // FavoriteType says what a favorite points to.
@@ -64,16 +64,16 @@ func (n Navigation) visibleTo(userID string, workspace Workspace) Navigation {
 // NavigationPatch holds the changes of a navigation. Nil leaves a field as it
 // is, and a list replaces the former one.
 type NavigationPatch struct {
-	SidebarWidth                                 *int
-	Collapsed                                    *bool
-	ExpandedGroups, HiddenSections, SectionOrder *[]string
-	Favorites                                    *[]Favorite
+	SidebarWidth                                  *int
+	Collapsed                                     *bool
+	CollapsedGroups, HiddenSections, SectionOrder *[]string
+	Favorites                                     *[]Favorite
 }
 
 func (patch NavigationPatch) apply(n *Navigation) {
 	replace(&n.SidebarWidth, patch.SidebarWidth)
 	replace(&n.Collapsed, patch.Collapsed)
-	replace(&n.ExpandedGroups, patch.ExpandedGroups)
+	replace(&n.CollapsedGroups, patch.CollapsedGroups)
 	replace(&n.HiddenSections, patch.HiddenSections)
 	replace(&n.SectionOrder, patch.SectionOrder)
 	replace(&n.Favorites, patch.Favorites)

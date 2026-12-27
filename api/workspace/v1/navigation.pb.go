@@ -27,14 +27,14 @@ const (
 type Navigation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// In CSS pixels.
-	SidebarWidth   int32       `protobuf:"varint,1,opt,name=sidebar_width,json=sidebarWidth,proto3" json:"sidebar_width,omitempty"`
-	Collapsed      bool        `protobuf:"varint,2,opt,name=collapsed,proto3" json:"collapsed,omitempty"`
-	ExpandedGroups []string    `protobuf:"bytes,3,rep,name=expanded_groups,json=expandedGroups,proto3" json:"expanded_groups,omitempty"`
-	HiddenSections []string    `protobuf:"bytes,4,rep,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
-	SectionOrder   []string    `protobuf:"bytes,5,rep,name=section_order,json=sectionOrder,proto3" json:"section_order,omitempty"`
-	Favorites      []*Favorite `protobuf:"bytes,6,rep,name=favorites,proto3" json:"favorites,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	SidebarWidth    int32       `protobuf:"varint,1,opt,name=sidebar_width,json=sidebarWidth,proto3" json:"sidebar_width,omitempty"`
+	Collapsed       bool        `protobuf:"varint,2,opt,name=collapsed,proto3" json:"collapsed,omitempty"`
+	CollapsedGroups []string    `protobuf:"bytes,3,rep,name=collapsed_groups,json=collapsedGroups,proto3" json:"collapsed_groups,omitempty"`
+	HiddenSections  []string    `protobuf:"bytes,4,rep,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
+	SectionOrder    []string    `protobuf:"bytes,5,rep,name=section_order,json=sectionOrder,proto3" json:"section_order,omitempty"`
+	Favorites       []*Favorite `protobuf:"bytes,6,rep,name=favorites,proto3" json:"favorites,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Navigation) Reset() {
@@ -81,9 +81,9 @@ func (x *Navigation) GetCollapsed() bool {
 	return false
 }
 
-func (x *Navigation) GetExpandedGroups() []string {
+func (x *Navigation) GetCollapsedGroups() []string {
 	if x != nil {
-		return x.ExpandedGroups
+		return x.CollapsedGroups
 	}
 	return nil
 }
@@ -298,16 +298,16 @@ func (x *GetNavigationRequest) GetWorkspaceId() string {
 }
 
 type UpdateNavigationRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId    string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	SidebarWidth   *int32                 `protobuf:"varint,2,opt,name=sidebar_width,json=sidebarWidth,proto3,oneof" json:"sidebar_width,omitempty"`
-	Collapsed      *bool                  `protobuf:"varint,3,opt,name=collapsed,proto3,oneof" json:"collapsed,omitempty"`
-	ExpandedGroups *NavigationNames       `protobuf:"bytes,4,opt,name=expanded_groups,json=expandedGroups,proto3" json:"expanded_groups,omitempty"`
-	HiddenSections *NavigationNames       `protobuf:"bytes,5,opt,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
-	SectionOrder   *NavigationNames       `protobuf:"bytes,6,opt,name=section_order,json=sectionOrder,proto3" json:"section_order,omitempty"`
-	Favorites      *Favorites             `protobuf:"bytes,7,opt,name=favorites,proto3" json:"favorites,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId     string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	SidebarWidth    *int32                 `protobuf:"varint,2,opt,name=sidebar_width,json=sidebarWidth,proto3,oneof" json:"sidebar_width,omitempty"`
+	Collapsed       *bool                  `protobuf:"varint,3,opt,name=collapsed,proto3,oneof" json:"collapsed,omitempty"`
+	CollapsedGroups *NavigationNames       `protobuf:"bytes,4,opt,name=collapsed_groups,json=collapsedGroups,proto3" json:"collapsed_groups,omitempty"`
+	HiddenSections  *NavigationNames       `protobuf:"bytes,5,opt,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
+	SectionOrder    *NavigationNames       `protobuf:"bytes,6,opt,name=section_order,json=sectionOrder,proto3" json:"section_order,omitempty"`
+	Favorites       *Favorites             `protobuf:"bytes,7,opt,name=favorites,proto3" json:"favorites,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *UpdateNavigationRequest) Reset() {
@@ -361,9 +361,9 @@ func (x *UpdateNavigationRequest) GetCollapsed() bool {
 	return false
 }
 
-func (x *UpdateNavigationRequest) GetExpandedGroups() *NavigationNames {
+func (x *UpdateNavigationRequest) GetCollapsedGroups() *NavigationNames {
 	if x != nil {
-		return x.ExpandedGroups
+		return x.CollapsedGroups
 	}
 	return nil
 }
@@ -393,12 +393,12 @@ var File_api_workspace_v1_navigation_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_navigation_proto_rawDesc = "" +
 	"\n" +
-	"!api/workspace/v1/navigation.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\x80\x02\n" +
+	"!api/workspace/v1/navigation.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\x82\x02\n" +
 	"\n" +
 	"Navigation\x12#\n" +
 	"\rsidebar_width\x18\x01 \x01(\x05R\fsidebarWidth\x12\x1c\n" +
-	"\tcollapsed\x18\x02 \x01(\bR\tcollapsed\x12'\n" +
-	"\x0fexpanded_groups\x18\x03 \x03(\tR\x0eexpandedGroups\x12'\n" +
+	"\tcollapsed\x18\x02 \x01(\bR\tcollapsed\x12)\n" +
+	"\x10collapsed_groups\x18\x03 \x03(\tR\x0fcollapsedGroups\x12'\n" +
 	"\x0fhidden_sections\x18\x04 \x03(\tR\x0ehiddenSections\x12#\n" +
 	"\rsection_order\x18\x05 \x03(\tR\fsectionOrder\x128\n" +
 	"\tfavorites\x18\x06 \x03(\v2\x1a.api.workspace.v1.FavoriteR\tfavorites\"@\n" +
@@ -411,12 +411,12 @@ const file_api_workspace_v1_navigation_proto_rawDesc = "" +
 	"\x06values\x18\x01 \x03(\v2\x1a.api.workspace.v1.FavoriteB}\xbaHz\xba\x01r\n" +
 	"\x10favorites.unique\x12\x1emust not name a favorite twice\x1a>this.map(favorite, favorite.type + '/' + favorite.id).unique()\x92\x01\x02\x102R\x06values\"9\n" +
 	"\x14GetNavigationRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\xd1\x03\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\xd3\x03\n" +
 	"\x17UpdateNavigationRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x125\n" +
-	"\rsidebar_width\x18\x02 \x01(\x05B\v\xbaH\b\x1a\x06\x18\x80\x05(\xa0\x01H\x00R\fsidebarWidth\x88\x01\x01\x12!\n" +
-	"\tcollapsed\x18\x03 \x01(\bH\x01R\tcollapsed\x88\x01\x01\x12J\n" +
-	"\x0fexpanded_groups\x18\x04 \x01(\v2!.api.workspace.v1.NavigationNamesR\x0eexpandedGroups\x12J\n" +
+	"\rsidebar_width\x18\x02 \x01(\x05B\v\xbaH\b\x1a\x06\x18\xe0\x03(\xc8\x01H\x00R\fsidebarWidth\x88\x01\x01\x12!\n" +
+	"\tcollapsed\x18\x03 \x01(\bH\x01R\tcollapsed\x88\x01\x01\x12L\n" +
+	"\x10collapsed_groups\x18\x04 \x01(\v2!.api.workspace.v1.NavigationNamesR\x0fcollapsedGroups\x12J\n" +
 	"\x0fhidden_sections\x18\x05 \x01(\v2!.api.workspace.v1.NavigationNamesR\x0ehiddenSections\x12F\n" +
 	"\rsection_order\x18\x06 \x01(\v2!.api.workspace.v1.NavigationNamesR\fsectionOrder\x129\n" +
 	"\tfavorites\x18\a \x01(\v2\x1b.api.workspace.v1.FavoritesR\tfavoritesB\x10\n" +
@@ -451,7 +451,7 @@ var file_api_workspace_v1_navigation_proto_goTypes = []any{
 var file_api_workspace_v1_navigation_proto_depIdxs = []int32{
 	1, // 0: api.workspace.v1.Navigation.favorites:type_name -> api.workspace.v1.Favorite
 	1, // 1: api.workspace.v1.Favorites.values:type_name -> api.workspace.v1.Favorite
-	2, // 2: api.workspace.v1.UpdateNavigationRequest.expanded_groups:type_name -> api.workspace.v1.NavigationNames
+	2, // 2: api.workspace.v1.UpdateNavigationRequest.collapsed_groups:type_name -> api.workspace.v1.NavigationNames
 	2, // 3: api.workspace.v1.UpdateNavigationRequest.hidden_sections:type_name -> api.workspace.v1.NavigationNames
 	2, // 4: api.workspace.v1.UpdateNavigationRequest.section_order:type_name -> api.workspace.v1.NavigationNames
 	3, // 5: api.workspace.v1.UpdateNavigationRequest.favorites:type_name -> api.workspace.v1.Favorites

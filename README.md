@@ -519,9 +519,9 @@ navigation of their own in each workspace, which ends with the membership.
 
 | Field | Default | Rules |
 | --- | --- | --- |
-| `sidebarWidth` | `256` | 160 to 640 CSS pixels |
+| `sidebarWidth` | `240` | 200 to 480 CSS pixels |
 | `collapsed` | `false` | |
-| `expandedGroups`, `hiddenSections`, `sectionOrder` | `[]` | Up to 100 different names each, which the web application chooses: up to 64 letters, digits, `.`, `_`, `:` and `-` |
+| `collapsedGroups`, `hiddenSections`, `sectionOrder` | `[]` | Up to 100 different names each, which the web application chooses: up to 64 letters, digits, `.`, `_`, `:` and `-` |
 | `favorites` | `[]` | Up to 50 different `{"type": "destination", "id": "home"}`, in the order of the member |
 
 - A list replaces the former one, and `[]` clears it.

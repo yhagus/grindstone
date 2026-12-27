@@ -24,7 +24,7 @@ message Navigation {
   // In CSS pixels.
   int32 sidebar_width = 1;
   bool collapsed = 2;
-  repeated string expanded_groups = 3;
+  repeated string collapsed_groups = 3;
   repeated string hidden_sections = 4;
   repeated string section_order = 5;
   repeated Favorite favorites = 6;
@@ -66,9 +66,9 @@ message Favorites {
 message GetNavigationRequest { string workspace_id = 1; }
 message UpdateNavigationRequest {
   string workspace_id = 1;
-  optional int32 sidebar_width = 2 [(buf.validate.field).int32 = {gte: 160 lte: 640}];
+  optional int32 sidebar_width = 2 [(buf.validate.field).int32 = {gte: 200 lte: 480}];
   optional bool collapsed = 3;
-  NavigationNames expanded_groups = 4;
+  NavigationNames collapsed_groups = 4;
   NavigationNames hidden_sections = 5;
   NavigationNames section_order = 6;
   Favorites favorites = 7;

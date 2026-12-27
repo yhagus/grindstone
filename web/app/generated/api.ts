@@ -766,7 +766,7 @@ export interface components {
              */
             sidebarWidth?: number;
             collapsed?: boolean;
-            expandedGroups?: components["schemas"]["v1NavigationNames"];
+            collapsedGroups?: components["schemas"]["v1NavigationNames"];
             hiddenSections?: components["schemas"]["v1NavigationNames"];
             sectionOrder?: components["schemas"]["v1NavigationNames"];
             favorites?: components["schemas"]["v1Favorites"];
@@ -1044,7 +1044,7 @@ export interface components {
              */
             sidebarWidth: number;
             collapsed: boolean;
-            expandedGroups: string[];
+            collapsedGroups: string[];
             hiddenSections: string[];
             sectionOrder: string[];
             /** @description What the caller pinned, in their order. Destinations are home, members and, for the owner, settings. */

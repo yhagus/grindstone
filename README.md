@@ -339,8 +339,13 @@ Assigning roles through `roleIds` also sets the identities:
 
 - `admin` and roles with grants belong to `administrator`, other roles to `staff`.
   The `user` role always belongs to `staff`, and to both while it has grants.
-- The rule applies when a role is assigned. After giving a role its first grant,
-  assign it again to its users.
+- A custom role that gets its first grant or loses its last one takes its users
+  along: their assignments move to `administrator` or to `staff`, by the rules below.
+  Who loses `administrator` gets 401 on the next request and continues as Staff
+  after a refresh. Who gains it can switch to it.
+- Editing the grants of the `user` role changes no existing assignment, because it
+  would make every registered user an Administrator. They apply to users who
+  are assigned the role afterwards through `roleIds`.
 - An assignment adds a missing identity but never enables a disabled one. A
   user left without an administrator role loses that identity, and a user left
   without any becomes Staff.

@@ -42,7 +42,11 @@ const { name: nameError, problem } = useWorkspaceRoleErrors(error);
       :error="nameError"
     />
     <div class="flex flex-wrap gap-2">
-      <Button type="submit" class="aria-disabled:opacity-50" :aria-disabled="isSubmitting">
+      <Button
+        type="submit"
+        class="touch-target aria-disabled:opacity-50"
+        :aria-disabled="isSubmitting"
+      >
         {{ isSubmitting ? submittingLabel : submitLabel }}
       </Button>
       <slot />

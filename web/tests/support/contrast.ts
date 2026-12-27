@@ -69,7 +69,9 @@ export function findFaintParts(page: Page, region = "body"): Promise<FaintPart[]
         ), leastText);
       }
 
-      for (const control of root.querySelectorAll("input, select, textarea, [role=radio]")) {
+      for (const control of root.querySelectorAll(
+        "input, select, textarea, [role=radio], [role=checkbox]",
+      )) {
         const { borderTopColor, borderTopWidth } = getComputedStyle(control);
         const name = `border of ${control.getAttribute("name") ?? control.id}`;
         const measured = contrast(borderTopColor, backgroundsOf(control.parentElement));

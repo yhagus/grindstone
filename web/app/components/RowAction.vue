@@ -80,7 +80,7 @@ async function closeConfirmation(): Promise<void> {
         <Button
           variant="destructive"
           size="sm"
-          class="aria-disabled:opacity-50"
+          class="touch-target aria-disabled:opacity-50"
           :aria-disabled="isRunning"
           @click="runAction"
         >
@@ -89,7 +89,7 @@ async function closeConfirmation(): Promise<void> {
         <Button
           variant="outline"
           size="sm"
-          class="aria-disabled:opacity-50"
+          class="touch-target aria-disabled:opacity-50"
           :aria-disabled="isRunning"
           @click="closeConfirmation"
         >
@@ -103,7 +103,13 @@ async function closeConfirmation(): Promise<void> {
       type="button"
       :aria-label="`${label}: ${subject}`"
       :aria-disabled="isRunning"
-      :class="buttonVariants({ variant: 'outline', size: 'sm', class: 'aria-disabled:opacity-50' })"
+      :class="
+        buttonVariants({
+          variant: 'outline',
+          size: 'sm',
+          class: 'touch-target aria-disabled:opacity-50',
+        })
+      "
       @click="handleTrigger"
     >
       {{ label }}

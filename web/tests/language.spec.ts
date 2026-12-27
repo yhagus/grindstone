@@ -103,7 +103,8 @@ test.describe("in Bahasa Indonesia", () => {
   });
 
   test("says that a page does not exist", async ({ page }) => {
-    await page.goto("/no-such-page");
+    // An address of one part could be a workspace, which only its members may learn.
+    await page.goto("/no-such-page/at-all");
 
     await expect(page.getByRole("heading", { name: "Halaman tidak ditemukan" })).toBeVisible();
   });

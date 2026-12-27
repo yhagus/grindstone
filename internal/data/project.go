@@ -101,15 +101,18 @@ func (s *Store) WithProjectTransaction(ctx context.Context, fn func(biz.ProjectW
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
 }
 
+// Project implements biz.ProjectReader.
 func (s *Store) Project(ctx context.Context, workspaceID, id string) (biz.Project, error) {
 	return takeProject(currentProjects(s.db.WithContext(ctx), workspaceID).Where("projects.id = ?", id))
 }
 
+// ProjectAt implements biz.ProjectSnapshot.
 func (s *Store) ProjectAt(ctx context.Context, workspaceID, identifier string) (biz.Project, error) {
 	return takeProject(currentProjects(s.db.WithContext(ctx), workspaceID).
 		Where("projects.id = (SELECT project_id FROM project_identifiers WHERE workspace_id = ? AND identifier = ?)", workspaceID, identifier))
 }
 
+// Projects implements biz.ProjectSnapshot.
 func (s *Store) Projects(ctx context.Context, workspaceID string, ids []string, archived bool, offset, limit int) ([]biz.Project, int64, error) {
 	matching := currentProjects(s.db.WithContext(ctx), workspaceID).
 		Where("projects.id IN ? AND (projects.archived_at IS NOT NULL) = ?", ids, archived).Session(&gorm.Session{})

@@ -3,7 +3,6 @@ package data
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -43,6 +42,7 @@ func (s *Store) WithTreeTransaction(ctx context.Context, fn func(biz.TreeWriter)
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
 }
 
+// Node implements the reading of one node in biz.TreeSnapshot.
 func (s *Store) Node(ctx context.Context, workspaceID string, kind biz.NodeKind, id string) (biz.Node, error) {
 	var row projectNode
 	err := projectNodes(s.db.WithContext(ctx), workspaceID).Where("kind = ? AND id = ?", kind, id).Take(&row).Error
@@ -52,6 +52,7 @@ func (s *Store) Node(ctx context.Context, workspaceID string, kind biz.NodeKind,
 	return row.entity(), err
 }
 
+// Nodes implements the reading of whole trees in biz.TreeSnapshot.
 func (s *Store) Nodes(ctx context.Context, workspaceID, projectID string) ([]biz.Node, error) {
 	query := projectNodes(s.db.WithContext(ctx), workspaceID)
 	if projectID != "" {
@@ -159,7 +160,7 @@ func (w workspaceWriter) PlaceNode(ctx context.Context, n biz.Node, siblings []s
 	}
 	// The neighbors did not change themselves, so they keep updated_at.
 	return tx.Exec(`UPDATE project_nodes SET position = place.number - 1
-		FROM unnest(string_to_array(?, ',')::uuid[]) WITH ORDINALITY AS place (id, number)
+		FROM unnest(?::uuid[]) WITH ORDINALITY AS place (id, number)
 		WHERE project_nodes.workspace_id = ? AND project_nodes.id = place.id AND position <> place.number - 1`,
-		strings.Join(withTrashed(neighbors, siblings, n.ID), ","), n.WorkspaceID).Error
+		anyOf(withTrashed(neighbors, siblings, n.ID)), n.WorkspaceID).Error
 }

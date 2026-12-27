@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { CircleAlert } from "@lucide/vue";
-
 import { statusCategoryMessages } from "~/messages/statusCategories";
 
 /** The status categories for those who manage them: each can be edited, deleted and moved. */
@@ -13,6 +11,7 @@ const { arranged, isEdited, isSaved, move, save, discard } = useStatusCategoryOr
   props.workspaceId,
 );
 const { isSubmitting, error, submit } = useFormSubmission(save);
+reportUnsavedEdits(isEdited);
 
 /** What happened to a category last, which is read out. */
 const outcome = shallowRef<{ kind: "saved" | "removed" | "gone"; name: string }>();
@@ -73,31 +72,14 @@ function handleDiscard(): void {
       </template>
     </ArrangeableList>
 
-    <form v-if="items.length > 1" class="space-y-4" @submit.prevent="submit">
-      <Alert v-if="problem" variant="destructive">
-        <CircleAlert aria-hidden="true" />
-        <AlertDescription>{{ problem }}</AlertDescription>
-      </Alert>
-      <div class="flex flex-wrap items-center gap-3">
-        <Button
-          type="submit"
-          class="touch-target aria-disabled:opacity-50"
-          :aria-disabled="isSubmitting || !isEdited"
-        >
-          {{ isSubmitting ? messages.list.saving : messages.list.save }}
-        </Button>
-        <Button
-          v-if="isEdited"
-          type="button"
-          variant="outline"
-          class="touch-target"
-          @click="handleDiscard"
-        >
-          {{ messages.list.discard }}
-        </Button>
-        <p v-if="isEdited" class="text-sm">{{ messages.list.unsaved }}</p>
-        <p v-else-if="isSaved" role="status" class="text-sm">{{ messages.list.saved }}</p>
-      </div>
-    </form>
+    <OrderControls
+      v-if="items.length > 1"
+      :is-edited="isEdited"
+      :is-saved="isSaved"
+      :is-submitting="isSubmitting"
+      :problem="problem"
+      @submit="submit"
+      @discard="handleDiscard"
+    />
   </div>
 </template>

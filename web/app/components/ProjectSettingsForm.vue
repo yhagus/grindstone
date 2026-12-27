@@ -12,6 +12,7 @@ const props = defineProps<{
   workspaceId: string;
   project: Project;
   members: readonly WorkspaceMember[];
+  workflows: readonly Workflow[];
 }>();
 /** The API reported a state of the project that the page may not show yet. */
 const emit = defineEmits<{ changed: [project: Project] }>();
@@ -20,6 +21,7 @@ const { $api } = useNuxtApp();
 const messages = useMessages(projectMessages);
 const generalId = useId();
 const peopleId = useId();
+const workflowId = useId();
 const accessId = useId();
 const featuresId = useId();
 
@@ -91,6 +93,7 @@ const {
   timeZone: timeZoneError,
   lead: leadError,
   defaultAssignee: defaultAssigneeError,
+  workflow: workflowError,
   problem,
 } = useProjectFormErrors(error, () => settings.value.visibility);
 
@@ -140,6 +143,18 @@ function discard(): void {
         :members="members"
         :hint="messages.fields.defaultAssigneeHint"
         :error="defaultAssigneeError"
+      />
+    </section>
+
+    <section :aria-labelledby="workflowId" class="space-y-5">
+      <h2 :id="workflowId" class="text-xl font-semibold">{{ messages.settings.workflow }}</h2>
+      <WorkflowField
+        v-model="settings.workflowId"
+        :name="messages.fields.workflow"
+        :none="messages.fields.noWorkflow"
+        :workflows="workflows"
+        :hint="messages.fields.workflowHint"
+        :error="workflowError"
       />
     </section>
 

@@ -23,6 +23,7 @@ export const treeMessages = defineMessages({
       createList: "New list",
       rename: "Rename",
       changeIcon: "Change icon",
+      chooseWorkflow: "Choose workflow",
       move: "Move",
       moveUp: "Move up",
       moveDown: "Move down",
@@ -80,6 +81,22 @@ export const treeMessages = defineMessages({
       done: (name: string) => `The icon of ${name} is changed.`,
       changedMeanwhile:
         "Nothing is saved yet, because somebody changed this in the meantime. Check your choice, then save again.",
+    },
+    workflow: {
+      field: "Workflow",
+      title: (name: string) => `Choose the workflow of ${name}`,
+      detail:
+        "The workflow decides which statuses the work in this list can have. A workflow of its own stays when the default of the project changes.",
+      /** `workflow` is the default of the project. */
+      follow: (workflow: string) => `Follow the project, now ${workflow}`,
+      followNone: "Follow the project, now without a workflow",
+      followUnknown: "Follow the project",
+      gone: "This workflow no longer exists. Choose another one.",
+      submit: "Save",
+      submitting: "Saving",
+      done: (name: string) => `The choice of a workflow for ${name} is saved.`,
+      changedMeanwhile:
+        "Nothing is saved yet, because somebody changed this list in the meantime. Check your choice, then save again.",
     },
     move: {
       title: (name: string) => `Move ${name}`,
@@ -252,6 +269,7 @@ export const treeMessages = defineMessages({
       createList: "Daftar baru",
       rename: "Ganti nama",
       changeIcon: "Ganti ikon",
+      chooseWorkflow: "Pilih alur kerja",
       move: "Pindahkan",
       moveUp: "Naikkan",
       moveDown: "Turunkan",
@@ -309,6 +327,21 @@ export const treeMessages = defineMessages({
       done: (name: string) => `Ikon ${name} sudah diganti.`,
       changedMeanwhile:
         "Belum ada yang disimpan, karena seseorang sudah mengubahnya sementara itu. Periksa pilihan Anda, lalu simpan lagi.",
+    },
+    workflow: {
+      field: "Alur kerja",
+      title: (name: string) => `Pilih alur kerja ${name}`,
+      detail:
+        "Alur kerja menentukan status yang dapat dimiliki pekerjaan di daftar ini. Alur kerja milik daftar sendiri tetap berlaku ketika bawaan proyek berubah.",
+      follow: (workflow: string) => `Ikuti proyek, sekarang ${workflow}`,
+      followNone: "Ikuti proyek, sekarang tanpa alur kerja",
+      followUnknown: "Ikuti proyek",
+      gone: "Alur kerja ini sudah tidak ada. Pilih yang lain.",
+      submit: "Simpan",
+      submitting: "Menyimpan",
+      done: (name: string) => `Pilihan alur kerja untuk ${name} sudah disimpan.`,
+      changedMeanwhile:
+        "Belum ada yang disimpan, karena seseorang sudah mengubah daftar ini sementara itu. Periksa pilihan Anda, lalu simpan lagi.",
     },
     move: {
       title: (name: string) => `Pindahkan ${name}`,

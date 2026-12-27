@@ -31,6 +31,10 @@ async function remove(): Promise<void> {
   emit("removed");
   await reload();
 }
+
+function explainRemoval(error: unknown): string | undefined {
+  return isRefusal(error, "STATUS_CATEGORY_IN_USE") ? messages.value.remove.inUse : undefined;
+}
 </script>
 
 <template>
@@ -64,6 +68,7 @@ async function remove(): Promise<void> {
       :subject="category.name"
       :question="messages.remove.question(category.name)"
       :run="remove"
+      :explain="explainRemoval"
     />
   </div>
 </template>

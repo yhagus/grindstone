@@ -32,6 +32,14 @@ export function rebaseContent<Content extends object>(
   return { ...stored, ...changed };
 }
 
+/** `content` with the changes in `edits`. */
+export function applyEdits<Content extends object>(
+  content: Content,
+  edits: Partial<Content>,
+): Content {
+  return { ...content, ...edits };
+}
+
 /** `content` with only the fields that `isKept` names. */
 export function keepFields<Content extends object>(
   content: Content,

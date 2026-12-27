@@ -19,12 +19,14 @@ const details = computed(() => {
   const { typeId = "", priorityId = "", assignees = [], dueDate } = props.item;
   const { list } = messages.value;
   const priority = props.names.get(priorityId);
+  const parent = nameParent(props.item);
   return [
     props.names.get(typeId),
     priority && list.priority(priority),
     assignees.length > 0 && list.assignees(assignees.map(({ name }) => name).join(", ")),
     dueDate && list.due(formatCalendarDate(dueDate)),
     props.listName,
+    parent ? list.parent(parent) : props.item.parent && list.hiddenParent,
   ].filter(Boolean);
 });
 </script>

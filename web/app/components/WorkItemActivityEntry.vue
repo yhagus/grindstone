@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { customFieldMessages } from "~/messages/customFields";
+import { subItemMessages } from "~/messages/subItems";
 import { workItemMessages } from "~/messages/workItems";
 
 /** One entry in the history of a work item: who changed what, when, with the values before and after. */
@@ -10,8 +11,12 @@ const props = defineProps<{
   customFields: readonly CustomField[];
 }>();
 
+/** The key under which the history of a parent names a sub-item that it got or lost. */
+const SUB_ITEMS_FIELD = "sub_items";
+
 const messages = useMessages(workItemMessages);
 const customTexts = useMessages(customFieldMessages);
+const subItemTexts = useMessages(subItemMessages);
 const { formatCalendarDate, formatDateTime } = useDates();
 const describeFieldValue = useFieldValueTexts(props.workspaceId);
 
@@ -40,7 +45,11 @@ const changes = computed(() =>
 /** The names of the fields under the keys that the history uses. */
 const fieldNames = computed(() => {
   const { fields } = messages.value;
-  const names = new Map<string, string>([["status", fields.status]]);
+  const names = new Map<string, string>([
+    ["status", fields.status],
+    ["parent", subItemTexts.value.parent.title],
+    [SUB_ITEMS_FIELD, subItemTexts.value.title],
+  ]);
   for (const field in WORK_ITEM_FIELD_KEYS) {
     if (isStandardWorkItemField(field)) names.set(WORK_ITEM_FIELD_KEYS[field], fields[field]);
   }
@@ -79,8 +88,9 @@ function isLongText(key: string): boolean {
   return key === "description" || findCustomField(key)?.type === "long_text";
 }
 
-function describeChange(before: string, after: string): string {
-  const { set, replaced, cleared } = messages.value.history;
+function describeChange(field: string, before: string, after: string): string {
+  const { set, replaced, cleared, subItemAdded, subItemRemoved } = messages.value.history;
+  if (field === SUB_ITEMS_FIELD) return after ? subItemAdded(after) : subItemRemoved(before);
   if (!before) return set(after);
   return after ? replaced(before, after) : cleared(before);
 }
@@ -113,7 +123,7 @@ function describeChange(before: string, after: string): string {
             <dd class="whitespace-pre-line">{{ after || messages.none }}</dd>
           </dl>
         </details>
-        <template v-else> {{ describeChange(before, after) }}</template>
+        <template v-else> {{ describeChange(field, before, after) }}</template>
       </li>
     </ul>
   </div>

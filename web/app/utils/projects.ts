@@ -7,16 +7,24 @@ export type ProjectVisibility = Project["visibility"];
 /** What the settings of a project edit. */
 export type ProjectSettings = Pick<
   Project,
-  "name" | "identifier" | "description" | "leadId" | "defaultAssigneeId" | "timeZone" | "visibility"
+  | "name"
+  | "identifier"
+  | "description"
+  | "icon"
+  | "leadId"
+  | "defaultAssigneeId"
+  | "timeZone"
+  | "visibility"
 > & { features: components["schemas"]["v1FeatureSetting"][] };
 
 export function readProjectSettings(project: Project): ProjectSettings {
-  const { name, identifier, description, leadId, defaultAssigneeId, timeZone, visibility } =
+  const { name, identifier, description, icon, leadId, defaultAssigneeId, timeZone, visibility } =
     project;
   return {
     name,
     identifier,
     description,
+    icon,
     leadId,
     defaultAssigneeId,
     timeZone,
@@ -40,6 +48,7 @@ export function findProjectEdits(
     name: changed("name"),
     identifier: changed("identifier"),
     description: changed("description"),
+    icon: changed("icon"),
     leadId: changed("leadId"),
     defaultAssigneeId: changed("defaultAssigneeId"),
     timeZone: changed("timeZone"),

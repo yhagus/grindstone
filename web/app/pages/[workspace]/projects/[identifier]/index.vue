@@ -52,7 +52,14 @@ function describePerson(userId: string): string {
 <template>
   <div class="space-y-10">
     <div class="space-y-2">
-      <h1 class="text-3xl font-semibold tracking-tight wrap-anywhere">{{ project.name }}</h1>
+      <h1 class="flex items-start gap-3 text-3xl font-semibold tracking-tight">
+        <component
+          :is="findTreeIcon('project', project.icon)"
+          aria-hidden="true"
+          class="mt-1 size-7 shrink-0 text-muted-foreground"
+        />
+        <span class="min-w-0 wrap-anywhere">{{ project.name }}</span>
+      </h1>
       <p v-if="project.archivedAt" class="text-sm font-medium">
         {{ messages.archived(formatDate(project.archivedAt)) }}
       </p>
@@ -67,7 +74,7 @@ function describePerson(userId: string): string {
     <section :aria-labelledby="contentsId" class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h2 :id="contentsId" class="text-xl font-semibold">{{ treeTexts.contents.title }}</h2>
-        <TreeActions v-if="treeEntry" :entry="treeEntry" />
+        <TreeActions v-if="treeEntry?.isPathOnly === false" :entry="treeEntry" />
       </div>
       <LoadFailure v-if="treeFailure" :error="treeFailure" @retry="reloadTree" />
       <TreeContents

@@ -5,7 +5,7 @@ import type { DashboardIdentity } from "./dashboards";
 export type SidebarScope = string;
 
 /**
- * How the user arranged a sidebar. Sections and favorites have the IDs of the registries. In a
+ * How the user arranged a sidebar. Sections and favorite destinations have the IDs of the registries. In a
  * workspace this follows the account. The sidebar of a dashboard stays on the device, and nothing in it
  * can be hidden, ordered or pinned.
  */
@@ -13,7 +13,11 @@ export type SidebarState = components["schemas"]["v1Navigation"];
 
 export const SIDEBAR_WIDTH = { least: 200, most: 480, step: 20, initial: 240 } as const;
 
-/** The same as in internal/biz/navigation.go. */
+/** The most that the API takes. */
+export const MOST_FAVORITES = 50;
+export const MOST_EXPANDED_BRANCHES = 500;
+
+/** The same as in internal/biz/workspace_navigation.go. */
 export const DEFAULT_SIDEBAR: SidebarState = {
   sidebarWidth: SIDEBAR_WIDTH.initial,
   collapsed: false,
@@ -24,6 +28,10 @@ export const DEFAULT_SIDEBAR: SidebarState = {
   expandedBranches: [],
 };
 
+type Favorite = SidebarState["favorites"][number];
+
+const FAVORITE_TYPES: readonly Favorite["type"][] = ["destination", "project", "folder", "list"];
+
 export const SIDEBAR_FIELDS = [
   "sidebarWidth",
   "collapsed",
@@ -31,6 +39,7 @@ export const SIDEBAR_FIELDS = [
   "hiddenSections",
   "sectionOrder",
   "favorites",
+  "expandedBranches",
 ] as const satisfies (keyof SidebarState)[];
 
 /** Local storage holds the scope of the last open page here. */
@@ -57,6 +66,7 @@ export function readSidebar(stored: unknown): Partial<SidebarState> {
     hiddenSections: readNames(lists.hiddenSections),
     sectionOrder: readNames(lists.sectionOrder),
     favorites: Array.isArray(lists.favorites) ? lists.favorites.filter(isFavorite) : undefined,
+    expandedBranches: readNames(lists.expandedBranches),
   });
 }
 
@@ -98,7 +108,7 @@ function readNames(value: unknown): string[] | undefined {
   return Array.isArray(value) ? value.filter((name) => typeof name === "string") : undefined;
 }
 
-function isFavorite(value: unknown): value is SidebarState["favorites"][number] {
+function isFavorite(value: unknown): value is Favorite {
   const { type, id } = toRecord(value);
-  return type === "destination" && typeof id === "string";
+  return FAVORITE_TYPES.some((known) => known === type) && typeof id === "string";
 }

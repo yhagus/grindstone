@@ -5,7 +5,7 @@ import { treeMessages } from "~/messages/tree";
 
 /** Adds a folder or list to `container`, which is a project or folder. */
 const props = defineProps<{ workspaceId: string; kind: NodeKind; container: ReachedEntry }>();
-const emit = defineEmits<{ created: [node: { kind: NodeKind; id: string; name: string }] }>();
+const emit = defineEmits<{ created: [node: { name: string }] }>();
 
 const messages = useMessages(treeMessages);
 const { createNode } = useTreeRequests(props.workspaceId);

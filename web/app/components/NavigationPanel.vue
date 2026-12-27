@@ -3,7 +3,8 @@ import { navigationMessages } from "~/messages/navigation";
 
 /**
  * What the sidebar and the drawer of `identity` hold: a search, the favorites, the sections and, in a
- * workspace, the tree of its projects. The search covers everything that the user can open, so it also finds what they have hidden.
+ * workspace, the tree of its projects. The search covers everything that the user can open: the screens,
+ * also in hidden sections, and the projects, folders and lists.
  */
 const props = defineProps<{ identity: DashboardIdentity }>();
 
@@ -19,9 +20,12 @@ const { shown, favorites, toggleFavorite } = useSidebarSections(props.identity);
 const searchId = useId();
 const query = ref("");
 const search = computed(() => query.value.trim().toLocaleLowerCase());
+const { links: treeLinks } = useTreeLinks();
 const links = computed(() => sections.value.flatMap((section) => section.links));
 const results = computed(() =>
-  links.value.filter(({ label }) => label.toLocaleLowerCase().includes(search.value)),
+  [...links.value, ...treeLinks.value].filter(({ label }) =>
+    label.toLocaleLowerCase().includes(search.value),
+  ),
 );
 
 const favoriteIds = computed(() =>
@@ -115,7 +119,8 @@ watch(
         @toggle-favorite="handleToggleFavorite"
       />
     </template>
-    <template v-else>
+    <!-- Hidden and not removed, so that the tree is as it was after a search. -->
+    <div v-show="!search" class="space-y-4">
       <NavigationSections
         :sections="sectionsBeforeTree"
         :collapsed-groups="collapsedGroups"
@@ -131,7 +136,7 @@ watch(
         @toggle="toggleSection"
         @toggle-favorite="handleToggleFavorite"
       />
-    </template>
+    </div>
 
     <SidebarSettings v-if="isPersonal" :identity="identity" />
   </div>

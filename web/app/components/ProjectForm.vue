@@ -13,6 +13,7 @@ const openFromHere = useNavigationFromHere();
 const name = ref("");
 const identifier = ref("");
 const description = ref("");
+const icon = ref("");
 const timeZone = ref(readDeviceTimeZone());
 const visibility = ref<ProjectVisibility>("workspace");
 
@@ -31,6 +32,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
         name: name.value,
         identifier: identifier.value.toUpperCase(),
         description: description.value,
+        icon: icon.value,
         timeZone: timeZone.value,
         visibility: visibility.value,
         listName: messages.value.create.firstList,
@@ -66,6 +68,7 @@ const problem = computed(() =>
         v-model:name="name"
         v-model:identifier="identifier"
         v-model:description="description"
+        v-model:icon="icon"
         :identifier-hint="messages.fields.identifierHint"
         :name-error="nameError"
         :identifier-error="identifierError"

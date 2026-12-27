@@ -30,17 +30,6 @@ export const STANDARD_FIELDS = [
 ] as const;
 export type StandardField = (typeof STANDARD_FIELDS)[number];
 
-export const RELATIONSHIP_KINDS = [
-  "blocks",
-  "blocked_by",
-  "relates_to",
-  "duplicates",
-  "duplicated_by",
-  "depends_on",
-  "required_by",
-] as const;
-export type RelationshipKind = (typeof RELATIONSHIP_KINDS)[number];
-
 /** How many requirements a transition can have. */
 export const MOST_REQUIREMENTS = 50;
 

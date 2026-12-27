@@ -34,6 +34,11 @@ export interface Catalog<Entry extends CatalogEntry, Content extends CatalogCont
   refusals: { changed: ApiErrorCode; nameTaken?: ApiErrorCode; inUse?: ApiErrorCode };
 }
 
+/** The slot `fields` of `<CatalogSection>`, for a new entry as for an existing one. */
+export interface CatalogSectionFieldsSlot<Content> extends CatalogFieldsSlot<Content> {
+  isExisting: boolean;
+}
+
 /** What a form of a catalog gives to its slot `fields`. */
 export interface CatalogFieldsSlot<Content> {
   content: Content;

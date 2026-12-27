@@ -145,6 +145,11 @@ func testRefusedRequirements(t *testing.T, a identityAdmin) {
 	}
 	_, b := s.demand(t, s.owner, w, edge, many, 400, "VALIDATION_FAILED")
 	requireFields(t, b, "requirements")
+	// What is too long for a requirement does not reach the audit trail either.
+	seen := a.audited(t)
+	_, b = s.demand(t, s.owner, w, edge, []string{`{"kind":"custom_field","key":"` + strings.Repeat("k", 65) + `","name":"` + strings.Repeat("n", 101) + `"}`}, 400, "VALIDATION_FAILED")
+	requireFields(t, b, "requirements.0.key", "requirements.0.name")
+	requireAudit(t, a, seen, "workflow_transition.requirements_update")
 	// Leaving them out must not remove those that are there.
 	_, b = s.alter(t, s.owner, "PUT", "/transitions/"+edge.ID+"/requirements", w, "", 400, "VALIDATION_FAILED")
 	requireFields(t, b, "requirements")

@@ -129,8 +129,9 @@ func call(t *testing.T, method, url, body string, want int, code string, out any
 	do(t, method, url, body, "", want, code, out)
 }
 
-// do is call with an optional bearer token.
-func do(t *testing.T, method, url, body, bearer string, want int, code string, out any) {
+// do is call with an optional bearer token and headers, given as names each
+// followed by its value.
+func do(t *testing.T, method, url, body, bearer string, want int, code string, out any, headers ...string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), method, url, strings.NewReader(body))
 	if err != nil {
@@ -141,6 +142,9 @@ func do(t *testing.T, method, url, body, bearer string, want int, code string, o
 	}
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	for i := 0; i < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
 	}
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {

@@ -788,7 +788,17 @@ upgrades with STARTTLS when the server offers it, and credentials are
 sent only over TLS or to localhost. MAIL_FROM sets the sender and
 WEB_APP_URL the frontend that mailed links open
 (`/verify-email?token=...`, `/reset-password?token=...`).
-Templates live in internal/mail/templates as plain-text and HTML pairs.
+
+Mail is in English or Bahasa Indonesia. The language is the one that the
+`Accept-Language` header of the request that causes the mail prefers, such as
+`id-ID,id;q=0.9,en;q=0.8`, and English when the header is missing or names
+neither. Regions do not matter. The outbox keeps the language with the mail, and
+the name of the user stays as they wrote it. API messages are always in English.
+
+Templates live in `internal/mail/templates/<language>` as plain-text and HTML
+pairs around one `layout.html`, and the subjects in `internal/mail/smtp.go`. The
+server does not start when a mail lacks a subject or a template in one of the
+languages of `internal/biz/language.go`.
 
 Each mail gets five attempts, 10s apart and doubling. A rejected
 recipient fails at once, and links that expired or were replaced are

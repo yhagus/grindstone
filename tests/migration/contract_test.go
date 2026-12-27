@@ -196,10 +196,11 @@ var (
 	})
 	projectVisibility = oneOf("workspace", "private")
 	featureKey        = oneOf("work_items", "cycles", "modules", "intake", "views", "analytics")
+	projectFeatures   = arrayOf(*object(map[string]shape{"key": featureKey, "enabled": boolean, "available": boolean}))
 	projectView       = object(map[string]shape{
 		"id": id, "name": text, "identifier": text, "description": text, "icon": text, "visibility": projectVisibility,
 		"leadId": text, "defaultAssigneeId": text, "timeZone": text,
-		"features":    arrayOf(*object(map[string]shape{"key": featureKey, "enabled": boolean, "available": boolean})),
+		"features":    projectFeatures,
 		"permissions": arrayOf(workspacePermission), "archivedAt?": instant, "createdAt": instant, "updatedAt": instant,
 	})
 	projectPage = object(map[string]shape{
@@ -217,18 +218,28 @@ var (
 	treeView = object(map[string]shape{
 		"projects": arrayOf(*object(map[string]shape{
 			"id": id, "pathOnly": boolean, "name?": text, "identifier?": text, "icon?": text, "archivedAt?": instant, "updatedAt?": instant,
-			"permissions": arrayOf(workspacePermission), "listCount?": integer,
+			"permissions": arrayOf(workspacePermission), "listCount?": integer, "features": projectFeatures,
 		})),
 		"nodes": arrayOf(*object(map[string]shape{
 			"id": id, "kind": nodeKind, "projectId": id, "parentId": text, "pathOnly": boolean, "name?": text, "icon?": text, "restricted?": boolean,
 			"updatedAt?": instant, "permissions": arrayOf(workspacePermission), "listCount?": integer,
 		})),
 	})
-	newNode     = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})
-	nodePatch   = object(map[string]shape{"updatedAt": instant, "name?": text, "icon?": text})
-	nodePlace   = object(map[string]shape{"updatedAt": instant, "parentId": text, "beforeId?": id})
-	restriction = object(map[string]shape{"updatedAt": instant, "restricted": boolean})
-	healthy     = object(map[string]shape{"status": oneOf("ok")})
+	trashPage = object(map[string]shape{
+		"items": arrayOf(*object(map[string]shape{
+			"id": id, "kind": oneOf("project", "folder", "list"), "resourceId": id, "name": text, "projectId": id, "projectName?": text,
+			"deletedAt": instant, "purgeAt": instant, "canRestore": boolean, "canPurge": boolean,
+			"deletedBy?": *object(map[string]shape{"id": id, "name": text}),
+		})),
+		"total": integer, "page": integer, "limit": integer,
+	})
+	trashSettings = object(map[string]shape{"retentionDays": integer})
+	revision      = object(map[string]shape{"updatedAt": instant})
+	newNode       = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})
+	nodePatch     = object(map[string]shape{"updatedAt": instant, "name?": text, "icon?": text})
+	nodePlace     = object(map[string]shape{"updatedAt": instant, "parentId": text, "beforeId?": id})
+	restriction   = object(map[string]shape{"updatedAt": instant, "restricted": boolean})
+	healthy       = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
 		"statusCode": integer,
@@ -242,7 +253,7 @@ var (
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
-			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -373,6 +384,19 @@ var operations = map[string]operation{
 	"TreeService_RestrictFolder": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}/restriction", status: 200, reply: nodeView, request: restriction},
 	"TreeService_MoveList":       {method: "POST", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/move", status: 200, reply: nodeView, request: nodePlace},
 
+	"TrashService_DeleteProject": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}", status: 204},
+	"TrashService_DeleteFolder":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 204},
+	"TrashService_DeleteList":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 204},
+	"TrashService_ListTrash": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/trash", status: 200, reply: trashPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"TrashService_RestoreDeletion": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/trash/{deletionId}/restore", status: 204,
+		request: object(map[string]shape{"parentId?": text})},
+	"TrashService_PurgeDeletion":       {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/trash/{deletionId}", status: 204},
+	"TrashService_GetTrashSettings":    {method: "GET", path: "/api/v1/workspaces/{workspaceId}/trash-settings", status: 200, reply: trashSettings},
+	"TrashService_UpdateTrashSettings": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/trash-settings", status: 200, reply: trashSettings, request: trashSettings},
+
+	"ProjectService_ArchiveProject":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/archive", status: 200, reply: projectView, request: revision},
+	"ProjectService_UnarchiveProject": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/unarchive", status: 200, reply: projectView, request: revision},
 	"ProjectService_ListProjects": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects", status: 200, reply: projectPage,
 		query: map[string]shape{"archived": boolean, "page": integer, "limit": integer}},
 	"ProjectService_CreateProject": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects", status: 201, reply: projectView,
@@ -854,6 +878,37 @@ func testResponses(t *testing.T, base, inbox string) {
 	near, _ = c.ok(t, "TreeService_CreateFolder", request{token: owner, params: []string{workspaceID[0], field(t, near, "id")}, body: `{"name":"Near"}`})
 	list, _ = c.ok(t, "TreeService_GetList", request{token: owner, params: listID})
 	c.fail(t, "TreeService_MoveList", request{token: owner, params: listID, body: changing(list, `"parentId":"`+field(t, near, "id")+`"`)}, 409, "MOVE_OUTSIDE_PROJECT")
+
+	// The archive and the Trash.
+	set, _ := c.ok(t, "ProjectService_GetProject", request{token: owner, params: projectID})
+	archiving := request{token: owner, params: projectID, body: `{"updatedAt":"` + field(t, set, "updatedAt") + `"}`}
+	set, _ = c.ok(t, "ProjectService_ArchiveProject", archiving)
+	c.fail(t, "ProjectService_ArchiveProject", archiving, 409, "PROJECT_ARCHIVED")
+	c.fail(t, "ProjectService_ArchiveProject", request{token: owner, params: projectID, body: "{}"}, 400, "VALIDATION_FAILED", "updatedAt")
+	c.fail(t, "TreeService_CreateList", request{token: owner, params: projectID, body: `{"name":"Late"}`}, 409, "PROJECT_ARCHIVED")
+	c.fail(t, "ProjectService_UnarchiveProject", archiving, 409, "PROJECT_CHANGED")
+	c.ok(t, "ProjectService_UnarchiveProject", request{token: owner, params: projectID, body: `{"updatedAt":"` + field(t, set, "updatedAt") + `"}`})
+	inside, _ := c.ok(t, "TreeService_CreateList", request{token: owner, params: projectID, body: `{"name":"Inside","parentId":"` + folderID[1] + `"}`})
+	newest := func() []string {
+		t.Helper()
+		page, _ := c.ok(t, "TrashService_ListTrash", request{token: owner, params: workspaceID, query: "?page=1&limit=1"})
+		return []string{workspaceID[0], field(t, page.(map[string]any)["items"].([]any)[0], "id")}
+	}
+	c.ok(t, "TrashService_DeleteList", request{token: owner, params: []string{workspaceID[0], field(t, inside, "id")}})
+	insideID := newest()
+	c.ok(t, "TrashService_DeleteFolder", request{token: owner, params: folderID})
+	c.fail(t, "TrashService_DeleteFolder", request{token: owner, params: folderID}, 404, "NOT_FOUND")
+	c.fail(t, "TrashService_RestoreDeletion", request{token: owner, params: insideID}, 409, "RESTORE_PARENT_UNAVAILABLE")
+	c.fail(t, "TrashService_RestoreDeletion", request{token: owner, params: insideID, body: `{"parentId":"` + unknown + `"}`}, 400, "VALIDATION_FAILED", "parentId")
+	c.fail(t, "TrashService_RestoreDeletion", request{token: owner, params: []string{workspaceID[0], "newest"}}, 400, "BAD_REQUEST")
+	c.ok(t, "TrashService_RestoreDeletion", request{token: owner, params: insideID, body: `{"parentId":""}`})
+	c.ok(t, "TrashService_DeleteProject", request{token: owner, params: projectID})
+	purging := request{token: owner, params: newest()}
+	c.ok(t, "TrashService_PurgeDeletion", purging)
+	c.fail(t, "TrashService_PurgeDeletion", purging, 404, "NOT_FOUND")
+	c.ok(t, "TrashService_GetTrashSettings", request{token: owner, params: workspaceID})
+	c.ok(t, "TrashService_UpdateTrashSettings", request{token: owner, params: workspaceID, body: `{"retentionDays":14}`})
+	c.fail(t, "TrashService_UpdateTrashSettings", request{token: owner, params: workspaceID, body: `{"retentionDays":0}`}, 400, "VALIDATION_FAILED", "retentionDays")
 
 	// Members, invited by the owner.
 	guest, _ := c.ok(t, "UserService_CreateUser", request{token: admin,

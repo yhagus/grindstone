@@ -2051,15 +2051,20 @@ export interface components {
         };
         /** @description TrashItem is one deletion, with everything that went to the Trash in it. */
         v1TrashItem: {
-            /** @description The ID of the deletion. */
+            /**
+             * Format: uuid
+             * @description The ID of the deletion.
+             */
             id: string;
             /**
              * @description What was deleted.
              * @enum {string}
              */
             kind: "project" | "folder" | "list";
+            /** Format: uuid */
             resourceId: string;
             name: string;
+            /** Format: uuid */
             projectId: string;
             /** @description Absent when the caller may not see the project. */
             projectName?: string;
@@ -2076,6 +2081,7 @@ export interface components {
             canPurge: boolean;
         };
         v1TrashItemUser: {
+            /** Format: uuid */
             id: string;
             name: string;
         };

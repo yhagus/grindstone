@@ -76,15 +76,36 @@ func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProject
 	return projectView(p), nil
 }
 
+func (s *ProjectService) ArchiveProject(ctx context.Context, in *v1.ArchiveProjectRequest) (*v1.ProjectView, error) {
+	p, err := s.Projects.Archive(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.UpdatedAt.AsTime())
+	if err != nil {
+		return nil, err
+	}
+	return projectView(p), nil
+}
+
+func (s *ProjectService) UnarchiveProject(ctx context.Context, in *v1.UnarchiveProjectRequest) (*v1.ProjectView, error) {
+	p, err := s.Projects.Unarchive(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.UpdatedAt.AsTime())
+	if err != nil {
+		return nil, err
+	}
+	return projectView(p), nil
+}
+
 func projectView(p biz.ReachedProject) *v1.ProjectView {
 	out := &v1.ProjectView{Id: p.ID, Name: p.Name, Identifier: p.Identifier, Description: p.Description, Icon: p.Icon,
 		Visibility: p.Visibility(), LeadId: p.LeadID, DefaultAssigneeId: p.DefaultAssigneeID, TimeZone: p.TimeZone,
-		Permissions: p.Permissions, CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
+		Features: featureViews(p.Project), Permissions: p.Permissions, CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
 	if p.ArchivedAt != nil {
 		out.ArchivedAt = timestamppb.New(*p.ArchivedAt)
 	}
+	return out
+}
+
+func featureViews(p biz.Project) []*v1.ProjectView_Feature {
+	var out []*v1.ProjectView_Feature
 	for _, f := range p.Features() {
-		out.Features = append(out.Features, &v1.ProjectView_Feature{Key: f.Key, Enabled: f.Enabled, Available: f.Available})
+		out = append(out, &v1.ProjectView_Feature{Key: f.Key, Enabled: f.Enabled, Available: f.Available})
 	}
 	return out
 }

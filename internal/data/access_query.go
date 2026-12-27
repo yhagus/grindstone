@@ -63,17 +63,21 @@ func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAc
 	if a.Assignees != "" {
 		met += ", CASE WHEN @user IN (" + a.Assignees + ") THEN 'ASSIGNED_TO_ME' END"
 	}
+	// scopes leaves out what is in the Trash, and with it the records there.
 	// decided leads from each scope to the nearest one with an assignment. It walks
 	// down from the assignments and stops where another one or a restriction does.
-	return tx.Raw(`WITH RECURSIVE held AS (
+	return tx.Raw(`WITH RECURSIVE scopes AS (
+			SELECT id, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace AND NOT trashed
+		), held AS (
 			SELECT scope_id, role_id FROM user_roles
+			JOIN scopes ON scopes.id = user_roles.scope_id
 			WHERE workspace_id = @workspace AND user_id = @user AND identity_type = 'staff' AND `+eligibleActor+`
 		), decided AS (
 			SELECT scope_id, scope_id AS by_scope_id FROM held
 			UNION
-			SELECT below.id, decided.by_scope_id FROM access_scopes AS below
+			SELECT below.id, decided.by_scope_id FROM scopes AS below
 			JOIN decided ON below.parent_id = decided.scope_id
-			WHERE below.workspace_id = @workspace AND NOT below.restricted AND NOT EXISTS (SELECT FROM held WHERE held.scope_id = below.id)
+			WHERE NOT below.restricted AND NOT EXISTS (SELECT FROM held WHERE held.scope_id = below.id)
 		), rights AS (
 			SELECT decided.scope_id, `+strings.Join(rights, ", ")+`
 			FROM decided

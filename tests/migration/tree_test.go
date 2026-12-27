@@ -227,6 +227,8 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "tree-permitting")
 	b, _ := apiHTTP(t, a.base, "POST", s.path("projects"), `{"name":"Atlas","identifier":"ATL","icon":"map"}`, s.owner, 201, "")
 	p := decoded[project](t, b)
+	const features = `"features":[{"key":"intake","enabled":true},{"key":"work_items","enabled":true},{"key":"cycles","enabled":false},{"key":"modules","enabled":true},{"key":"views","enabled":true},{"key":"analytics","enabled":true}]`
+	p, _ = s.patch(t, s.owner, p, features, 200, "")
 	seen := a.audited(t)
 	b, _ = apiHTTP(t, a.base, "POST", s.path("projects/"+p.ID+"/folders"), `{"name":"Design","icon":"palette"}`, s.owner, 201, "")
 	f := decoded[node](t, b)
@@ -238,7 +240,9 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 	b, _ = apiHTTP(t, a.base, "GET", s.path("projects/"+p.ID+"/lists"), "", guest, 200, "")
 	general := decoded[pageOf[node]](t, b).Items[0]
 	b, _ = apiHTTP(t, a.base, "GET", s.path("tree"), "", guest, 200, "")
-	want := `{"projects":[{"id":"` + p.ID + `","pathOnly":false,"name":"Atlas","identifier":"ATL","icon":"map","updatedAt":"` + written(p.UpdatedAt) + `","permissions":` + may + `,"listCount":2}],
+	want := `{"projects":[{"id":"` + p.ID + `","pathOnly":false,"name":"Atlas","identifier":"ATL","icon":"map","updatedAt":"` + written(p.UpdatedAt) + `","permissions":` + may + `,"listCount":2,
+		"features":[{"key":"intake","enabled":true,"available":false},{"key":"work_items","enabled":true,"available":false},{"key":"cycles","enabled":false,"available":false},
+			{"key":"modules","enabled":true,"available":false},{"key":"views","enabled":true,"available":false},{"key":"analytics","enabled":true,"available":false}]}],
 		"nodes":[{"id":"` + general.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"","pathOnly":false,"name":"General","icon":"","updatedAt":"` + written(general.UpdatedAt) + `","permissions":` + may + `},
 		{"id":"` + f.ID + `","kind":"folder","projectId":"` + p.ID + `","parentId":"","pathOnly":false,"name":"Design","icon":"palette","restricted":false,"updatedAt":"` + written(f.UpdatedAt) + `","permissions":` + may + `,"listCount":1},
 		{"id":"` + l.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"` + f.ID + `","pathOnly":false,"name":"Sketches","icon":"","updatedAt":"` + written(l.UpdatedAt) + `","permissions":` + may + `}]}`
@@ -253,7 +257,7 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 		t.Errorf("the list is %s, want %s", b, want)
 	}
 	// An archived project stays in the tree and says so.
-	a.state.ArchiveProject(t, p.ID)
+	s.archive(t, s.owner, p, true, 200, "")
 	b, _ = apiHTTP(t, a.base, "GET", s.path("tree"), "", guest, 200, "")
 	if !strings.Contains(string(b), `"archivedAt":"`) {
 		t.Errorf("the tree is %s, want the archived project with its date", b)
@@ -557,7 +561,7 @@ func testTreePaths(t *testing.T, a identityAdmin) {
 	s.requireTree(t, client, "ZOO 1", "  General", "(project)", "  (folder)", "    Shared 1", "      Tasks")
 	b, _ = apiHTTP(t, a.base, "GET", s.path("tree"), "", client, 200, "")
 	for _, path := range []string{
-		`{"id":"` + p.ID + `","pathOnly":true,"permissions":[]}`,
+		`{"id":"` + p.ID + `","pathOnly":true,"permissions":[],"features":[]}`,
 		`{"id":"` + hush.ID + `","kind":"folder","projectId":"` + p.ID + `","parentId":"","pathOnly":true,"permissions":[]}`,
 	} {
 		if !slices.ContainsFunc(objects(t, b), func(got json.RawMessage) bool { return sameJSON(t, got, path) }) {

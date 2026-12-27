@@ -138,7 +138,7 @@ type NewNode struct {
 // parent. It needs the permission to create the kind at the parent. A role at a
 // folder is enough there, even when the actor finds the project only as a path.
 // Create returns UnknownParent unless the parent is a folder of the project that
-// the actor reaches.
+// the actor reaches, and ProjectArchived.
 func (uc TreeUsecase) Create(ctx context.Context, actor Actor, workspaceID, projectID string, n NewNode) (_ ReachedNode, err error) {
 	does := n.Kind.operations()
 	details := map[string]any{"project_id": strings.ToLower(projectID), "name": n.Name, "parent_id": strings.ToLower(n.ParentID)}
@@ -171,8 +171,8 @@ func (uc TreeUsecase) Create(ctx context.Context, actor Actor, workspaceID, proj
 		if !tree.allows(created.HolderID(), does.create) {
 			return Forbidden
 		}
-		if siblings := tree.held[created.HolderID()]; len(siblings) > 0 {
-			created.Position = siblings[len(siblings)-1].Position + 1
+		if err := project.requireActive(); err != nil {
+			return err
 		}
 		if err := w.InsertNode(ctx, created); err != nil {
 			return err
@@ -238,7 +238,8 @@ type nodeChange struct {
 	permit, apply func(TreeWriter, actorTree, Node) error
 }
 
-// change makes c on the node of that kind with id and records it.
+// change makes c on the node of that kind with id and records it. It returns
+// ProjectArchived when the project is set aside.
 func (uc TreeUsecase) change(ctx context.Context, actor Actor, workspaceID string, kind NodeKind, id string, c nodeChange) (_ ReachedNode, err error) {
 	id = strings.ToLower(id)
 	c.details[string(kind)+"_id"] = id
@@ -254,11 +255,18 @@ func (uc TreeUsecase) change(ctx context.Context, actor Actor, workspaceID strin
 		if err != nil {
 			return err
 		}
+		project, err := w.Project(ctx, workspace.ID, n.ProjectID)
+		if err != nil {
+			return err
+		}
 		c.details["project_id"] = n.ProjectID
 		if !tree.allows(n.ScopeID(), c.permission) {
 			return Forbidden
 		}
 		if err := c.permit(w, tree, n); err != nil {
+			return err
+		}
+		if err := project.requireActive(); err != nil {
 			return err
 		}
 		// PostgreSQL keeps microseconds, and a client may send more digits.

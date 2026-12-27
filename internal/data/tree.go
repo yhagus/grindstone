@@ -23,13 +23,13 @@ type projectNode struct {
 
 func (row projectNode) entity() biz.Node {
 	return biz.Node{ID: row.ID, WorkspaceID: row.WorkspaceID, ProjectID: row.ProjectID, Kind: row.Kind, ParentID: valueOf(row.ParentID),
-		Position: row.Position, Name: row.Name, Icon: row.Icon, CreatedBy: valueOf(row.CreatedBy), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+		Name: row.Name, Icon: row.Icon, CreatedBy: valueOf(row.CreatedBy), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 }
 
-// projectNodes selects the folders and lists of the workspace. Everything that
-// reads them starts here.
+// projectNodes selects the folders and lists of the workspace, except those in the
+// Trash. Everything that reads them starts here.
 func projectNodes(db *gorm.DB, workspaceID string) *gorm.DB {
-	return db.Model(&projectNode{}).Where("project_nodes.workspace_id = ?", workspaceID)
+	return db.Model(&projectNode{}).Where("project_nodes.workspace_id = ? AND project_nodes.deletion_id IS NULL", workspaceID)
 }
 
 // WithTreeSnapshot implements biz.TreeRepo.
@@ -84,8 +84,55 @@ func (w workspaceWriter) InsertNode(ctx context.Context, n biz.Node) error {
 			return err
 		}
 	}
+	neighbors, err := w.neighbors(ctx, n)
+	if err != nil {
+		return err
+	}
+	position := 0
+	if len(neighbors) > 0 {
+		position = neighbors[len(neighbors)-1].Position + 1
+	}
 	return w.tx.WithContext(ctx).Create(&projectNode{ID: n.ID, WorkspaceID: n.WorkspaceID, ProjectID: n.ProjectID, Kind: n.Kind,
-		ParentID: nullable(n.ParentID), Position: n.Position, Name: n.Name, Icon: n.Icon, CreatedBy: nullable(n.CreatedBy)}).Error
+		ParentID: nullable(n.ParentID), Position: position, Name: n.Name, Icon: n.Icon, CreatedBy: nullable(n.CreatedBy)}).Error
+}
+
+// neighbor is a node that shares its parent with another.
+type neighbor struct {
+	ID       string
+	Position int
+	Trashed  bool
+}
+
+// neighbors returns the nodes with the parent of n in their order, also n itself
+// and those in the Trash. Each keeps a position of its own there. A restore only
+// has to end the deletion then, and the node is back between its former neighbors.
+func (w workspaceWriter) neighbors(ctx context.Context, n biz.Node) ([]neighbor, error) {
+	var found []neighbor
+	err := w.tx.WithContext(ctx).Raw(`SELECT id, position, deletion_id IS NOT NULL AS trashed FROM project_nodes
+		WHERE workspace_id = ? AND project_id = ? AND parent_id IS NOT DISTINCT FROM ?::uuid
+		ORDER BY position, id`, n.WorkspaceID, n.ProjectID, nullable(n.ParentID)).Scan(&found).Error
+	return found, err
+}
+
+// withTrashed adds the neighbors in the Trash to siblings, which are the others in
+// their new order. Each stays behind the one that it followed, and leading ones stay
+// first. The node with movedID leaves alone and takes none along.
+func withTrashed(neighbors []neighbor, siblings []string, movedID string) []string {
+	followers := map[string][]string{}
+	leader := ""
+	for _, n := range neighbors {
+		switch {
+		case n.Trashed:
+			followers[leader] = append(followers[leader], n.ID)
+		case n.ID != movedID:
+			leader = n.ID
+		}
+	}
+	ordered := followers[""]
+	for _, id := range siblings {
+		ordered = append(append(ordered, id), followers[id]...)
+	}
+	return ordered
 }
 
 func (w workspaceWriter) UpdateNode(ctx context.Context, n biz.Node) error {
@@ -94,6 +141,10 @@ func (w workspaceWriter) UpdateNode(ctx context.Context, n biz.Node) error {
 }
 
 func (w workspaceWriter) PlaceNode(ctx context.Context, n biz.Node, siblings []string) error {
+	neighbors, err := w.neighbors(ctx, n)
+	if err != nil {
+		return err
+	}
 	tx := w.tx.WithContext(ctx)
 	if n.Kind == biz.FolderNode {
 		err := tx.Model(&accessScope{}).Where("workspace_id = ? AND id = ?", n.WorkspaceID, n.ID).Update("parent_id", n.HolderID()).Error
@@ -101,7 +152,7 @@ func (w workspaceWriter) PlaceNode(ctx context.Context, n biz.Node, siblings []s
 			return err
 		}
 	}
-	err := projectNodes(tx, n.WorkspaceID).Where("id = ?", n.ID).
+	err = projectNodes(tx, n.WorkspaceID).Where("id = ?", n.ID).
 		UpdateColumns(map[string]any{"parent_id": nullable(n.ParentID), "updated_at": nextUpdate()}).Error
 	if err != nil {
 		return err
@@ -110,5 +161,5 @@ func (w workspaceWriter) PlaceNode(ctx context.Context, n biz.Node, siblings []s
 	return tx.Exec(`UPDATE project_nodes SET position = place.number - 1
 		FROM unnest(string_to_array(?, ',')::uuid[]) WITH ORDINALITY AS place (id, number)
 		WHERE project_nodes.workspace_id = ? AND project_nodes.id = place.id AND position <> place.number - 1`,
-		strings.Join(siblings, ","), n.WorkspaceID).Error
+		strings.Join(withTrashed(neighbors, siblings, n.ID), ","), n.WorkspaceID).Error
 }

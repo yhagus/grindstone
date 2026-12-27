@@ -17,17 +17,21 @@ var _ = new(context.Context)
 
 const _ = http.SupportPackageIsVersion3
 
+const OperationProjectServiceArchiveProject = "/api.workspace.v1.ProjectService/ArchiveProject"
 const OperationProjectServiceCreateProject = "/api.workspace.v1.ProjectService/CreateProject"
 const OperationProjectServiceFindProject = "/api.workspace.v1.ProjectService/FindProject"
 const OperationProjectServiceGetProject = "/api.workspace.v1.ProjectService/GetProject"
 const OperationProjectServiceListProjects = "/api.workspace.v1.ProjectService/ListProjects"
+const OperationProjectServiceUnarchiveProject = "/api.workspace.v1.ProjectService/UnarchiveProject"
 const OperationProjectServiceUpdateProject = "/api.workspace.v1.ProjectService/UpdateProject"
 
 type ProjectServiceHTTPServer interface {
+	ArchiveProject(context.Context, *ArchiveProjectRequest) (*ProjectView, error)
 	CreateProject(context.Context, *CreateProjectRequest) (*ProjectView, error)
 	FindProject(context.Context, *FindProjectRequest) (*ProjectView, error)
 	GetProject(context.Context, *GetProjectRequest) (*ProjectView, error)
 	ListProjects(context.Context, *ListProjectsRequest) (*ListProjectsResponse, error)
+	UnarchiveProject(context.Context, *UnarchiveProjectRequest) (*ProjectView, error)
 	UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error)
 }
 
@@ -38,6 +42,8 @@ func RegisterProjectServiceHTTPServer(s *http.Server, srv ProjectServiceHTTPServ
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/projects/{project_id}", _ProjectService_GetProject0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/project-addresses/{identifier}", _ProjectService_FindProject0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/projects/{project_id}", _ProjectService_UpdateProject0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/archive", _ProjectService_ArchiveProject0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/unarchive", _ProjectService_UnarchiveProject0_HTTP_Handler(srv))
 }
 
 func _ProjectService_ListProjects0_HTTP_Handler(srv ProjectServiceHTTPServer) func(ctx http.Context) error {
@@ -150,11 +156,57 @@ func _ProjectService_UpdateProject0_HTTP_Handler(srv ProjectServiceHTTPServer) f
 	}
 }
 
+func _ProjectService_ArchiveProject0_HTTP_Handler(srv ProjectServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ArchiveProjectRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProjectServiceArchiveProject)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ArchiveProject(ctx, req.(*ArchiveProjectRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ProjectView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProjectService_UnarchiveProject0_HTTP_Handler(srv ProjectServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in UnarchiveProjectRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProjectServiceUnarchiveProject)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.UnarchiveProject(ctx, req.(*UnarchiveProjectRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ProjectView)
+		return ctx.Result(200, reply)
+	}
+}
+
 type ProjectServiceHTTPClient interface {
+	ArchiveProject(ctx context.Context, req *ArchiveProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 	CreateProject(ctx context.Context, req *CreateProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 	FindProject(ctx context.Context, req *FindProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 	GetProject(ctx context.Context, req *GetProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 	ListProjects(ctx context.Context, req *ListProjectsRequest, opts ...http.CallOption) (rsp *ListProjectsResponse, err error)
+	UnarchiveProject(ctx context.Context, req *UnarchiveProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 	UpdateProject(ctx context.Context, req *UpdateProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 }
 
@@ -164,6 +216,23 @@ type ProjectServiceHTTPClientImpl struct {
 
 func NewProjectServiceHTTPClient(client *http.Client) ProjectServiceHTTPClient {
 	return &ProjectServiceHTTPClientImpl{client}
+}
+
+func (c *ProjectServiceHTTPClientImpl) ArchiveProject(ctx context.Context, in *ArchiveProjectRequest, opts ...http.CallOption) (*ProjectView, error) {
+	var out ProjectView
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/archive"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationProjectServiceArchiveProject),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 func (c *ProjectServiceHTTPClientImpl) CreateProject(ctx context.Context, in *CreateProjectRequest, opts ...http.CallOption) (*ProjectView, error) {
@@ -225,6 +294,23 @@ func (c *ProjectServiceHTTPClientImpl) ListProjects(ctx context.Context, in *Lis
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *ProjectServiceHTTPClientImpl) UnarchiveProject(ctx context.Context, in *UnarchiveProjectRequest, opts ...http.CallOption) (*ProjectView, error) {
+	var out ProjectView
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/unarchive"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationProjectServiceUnarchiveProject),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

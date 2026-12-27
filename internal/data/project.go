@@ -72,12 +72,12 @@ func nullable(id string) *string {
 }
 
 // currentProjects selects the projects of the workspace as currentProject holds
-// them. Everything that reads projects starts here.
+// them, except those in the Trash. Everything that reads projects starts here.
 func currentProjects(db *gorm.DB, workspaceID string) *gorm.DB {
 	return db.Table("projects").Select("projects.*, project_identifiers.identifier, access_scopes.restricted").
 		Joins("JOIN project_identifiers ON project_identifiers.project_id = projects.id AND project_identifiers.is_current").
 		Joins("JOIN access_scopes ON access_scopes.id = projects.id").
-		Where("projects.workspace_id = ?", workspaceID)
+		Where("projects.workspace_id = ? AND projects.deletion_id IS NULL", workspaceID)
 }
 
 // takeProject returns the project that query finds, or biz.NotFound.
@@ -166,10 +166,10 @@ func (w workspaceWriter) UpdateProject(ctx context.Context, p biz.Project) error
 		return err
 	}
 	row := project{Name: p.Name, Description: p.Description, Icon: p.Icon, TimeZone: p.TimeZone,
-		LeadID: nullable(p.LeadID), DefaultAssigneeID: nullable(p.DefaultAssigneeID), Features: featureDocuments(p.FeatureSettings)}
+		LeadID: nullable(p.LeadID), DefaultAssigneeID: nullable(p.DefaultAssigneeID), Features: featureDocuments(p.FeatureSettings), ArchivedAt: p.ArchivedAt}
 	stored := tx.Model(&project{}).Where("workspace_id = ? AND id = ?", p.WorkspaceID, p.ID)
 	if err := stored.Session(&gorm.Session{}).
-		Select("name", "description", "icon", "time_zone", "lead_id", "default_assignee_id", "features").UpdateColumns(&row).Error; err != nil {
+		Select("name", "description", "icon", "time_zone", "lead_id", "default_assignee_id", "features", "archived_at").UpdateColumns(&row).Error; err != nil {
 		return err
 	}
 	return stored.Session(&gorm.Session{}).UpdateColumn("updated_at", nextUpdate()).Error

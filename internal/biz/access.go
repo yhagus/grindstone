@@ -30,6 +30,10 @@ type Scope struct {
 	ParentID string
 	// Restricted ends inheritance: assignments above it do not reach it.
 	Restricted bool
+	// Trashed is set for a project or folder in the Trash and for every scope below
+	// it. It decides nothing itself: the readers of an AccessState leave such scopes
+	// out, unless they say otherwise.
+	Trashed bool
 }
 
 // RoleHolder is a user at one scope, where they can hold roles. The ID of an open
@@ -58,7 +62,7 @@ func NewAccessState(workspaceID, ownerID string) AccessState {
 type accessReader interface {
 	// ActorAccess returns the scope with scopeID, those above it and what the
 	// actor holds there. It returns NotFound when the workspace has no such
-	// scope, and Forbidden unless the actor is a member who acts under an enabled
+	// scope or has it in the Trash, and Forbidden unless the actor is a member who acts under an enabled
 	// Staff identity.
 	ActorAccess(ctx context.Context, actor Actor, workspaceID, scopeID string) (AccessState, error)
 }
@@ -66,7 +70,9 @@ type accessReader interface {
 // workspaceAccessReader reads the state that decides what anyone may do.
 type workspaceAccessReader interface {
 	// WorkspaceAccess returns every scope, role and assignment of the workspace,
-	// also those of users whose Staff identity is disabled. Its assignments
+	// also those of users whose Staff identity is disabled. The scopes in the Trash
+	// are among them, because they return with their assignments: a change of roles
+	// must not hand out there what it could not elsewhere. Its assignments
 	// include what the open invitations confer. All of it comes from one moment,
 	// inside a transaction only with the workspace locked.
 	WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error)

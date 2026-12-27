@@ -3,6 +3,7 @@ syntax = "proto3";
 package api.workspace.v1;
 
 import "api/policy/v1/policy.proto";
+import "api/workspace/v1/project.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
@@ -105,6 +106,8 @@ message Tree {
     repeated string permissions = 8;
     // The lists that the caller sees at any depth.
     optional int32 list_count = 9;
+    // In the order of the project. Empty for a path.
+    repeated ProjectView.Feature features = 10;
   }
   message Node {
     string id = 1;

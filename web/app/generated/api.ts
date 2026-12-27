@@ -586,7 +586,8 @@ export interface paths {
         get: operations["TreeService_GetFolder"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** @description Moves the folder to the Trash with everything in it, also what the caller may not see. What was in the Trash before stays a deletion of its own. Needs folder.delete at the folder. */
+        delete: operations["TrashService_DeleteFolder"];
         options?: never;
         head?: never;
         /** @description Changes the given fields. Needs folder.update at the folder. Fails with 409 TREE_CHANGED when the folder changed after the edit started. */
@@ -690,7 +691,8 @@ export interface paths {
         get: operations["TreeService_GetList"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** @description Moves the list to the Trash. Needs list.delete at the folder or project that holds it. */
+        delete: operations["TrashService_DeleteList"];
         options?: never;
         head?: never;
         /** @description Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with 409 TREE_CHANGED when the list changed after the edit started. */
@@ -847,11 +849,29 @@ export interface paths {
         get: operations["ProjectService_GetProject"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** @description Moves the project to the Trash with everything in it. It is in no list and answers 404 NOT_FOUND until it is restored, and keeps its identifiers and roles. Needs project.delete in the project. */
+        delete: operations["TrashService_DeleteProject"];
         options?: never;
         head?: never;
         /** @description Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does. */
         patch: operations["ProjectService_UpdateProject"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sets the project aside. It stays readable, and never expires. Every change of it, its folders and its lists fails with 409 PROJECT_ARCHIVED until it is unarchived, except a deletion and an assignment of roles. Needs project.update in the project. Fails with 409 PROJECT_CHANGED when the project changed after the edit started. */
+        post: operations["ProjectService_ArchiveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/folders": {
@@ -883,6 +903,23 @@ export interface paths {
         put?: never;
         /** @description Creates a list as a folder is created. Needs list.create at the parent. */
         post: operations["TreeService_CreateList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ends the archiving of the project. Needs project.update in the project. Fails with 409 PROJECT_CHANGED when the project changed after the edit started. */
+        post: operations["ProjectService_UnarchiveProject"];
         delete?: never;
         options?: never;
         head?: never;
@@ -988,6 +1025,75 @@ export interface paths {
         put?: never;
         /** @description Makes another member the owner, as the owner, who stays a member. While the workspace has its owner preset, the successor receives it and the former owner the member preset instead. Fails with 409 WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and 404 NOT_FOUND for anyone who is not a member. */
         post: operations["WorkspaceService_TransferOwnership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the deletions of a workspace, the latest first. The caller finds what they could see before and may delete or purge, and the total counts no others. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["TrashService_ListTrash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/trash-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How many days the workspace keeps what was deleted. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["TrashService_GetTrashSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes how many days the workspace keeps what was deleted. It counts for everything in the Trash at once. Needs trash.purge in the whole workspace. */
+        patch: operations["TrashService_UpdateTrashSettings"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/trash/{deletionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Removes what was deleted for good, with everything that is still in it, also deletions of their own. Needs trash.purge there. Answers 404 NOT_FOUND for what the caller may not see. */
+        delete: operations["TrashService_PurgeDeletion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/trash/{deletionId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. */
+        post: operations["TrashService_RestoreDeletion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1120,6 +1226,13 @@ export interface components {
             scopeId: string;
             roleIds: components["schemas"]["v1AssignedRoleIds"];
         };
+        ProjectServiceArchiveProjectBody: {
+            /**
+             * Format: date-time
+             * @description updated_at of the ProjectView that the change started from.
+             */
+            updatedAt: string;
+        };
         ProjectServiceCreateProjectBody: {
             name: string;
             /** @description Two to ten capital letters and digits that start with a letter, such as ATL. */
@@ -1140,6 +1253,13 @@ export interface components {
             timeZone?: string;
             /** @description The name of the first list. Defaults to General. */
             listName?: string;
+        };
+        ProjectServiceUnarchiveProjectBody: {
+            /**
+             * Format: date-time
+             * @description updated_at of the ProjectView that the change started from.
+             */
+            updatedAt: string;
         };
         ProjectServiceUpdateProjectBody: {
             /**
@@ -1185,6 +1305,17 @@ export interface components {
             description?: string;
             permissions?: components["schemas"]["v1Permissions"];
         };
+        TrashServiceRestoreDeletionBody: {
+            /**
+             * @description Another folder of the same project, or empty for its root. Without it a folder
+             *     or list returns to where it was. A project has no parent.
+             */
+            parentId?: string;
+        };
+        TrashServiceUpdateTrashSettingsBody: {
+            /** Format: int32 */
+            retentionDays: number;
+        };
         TreeNode: {
             /** Format: uuid */
             id: string;
@@ -1227,6 +1358,8 @@ export interface components {
              * @description The lists that the caller sees at any depth.
              */
             listCount?: number;
+            /** @description In the order of the project. Empty for a path. */
+            features: components["schemas"]["ProjectViewFeature"][];
         };
         TreeServiceCreateFolderBody: {
             name: string;
@@ -1600,6 +1733,15 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        v1ListTrashResponse: {
+            items: components["schemas"]["v1TrashItem"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListUserSessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListUsersResponse: {
             items: components["schemas"]["v1UserView"][];
@@ -1907,6 +2049,40 @@ export interface components {
             /** @description Identities the session can act under. */
             availableIdentities: ("administrator" | "staff")[];
         };
+        /** @description TrashItem is one deletion, with everything that went to the Trash in it. */
+        v1TrashItem: {
+            /** @description The ID of the deletion. */
+            id: string;
+            /**
+             * @description What was deleted.
+             * @enum {string}
+             */
+            kind: "project" | "folder" | "list";
+            resourceId: string;
+            name: string;
+            projectId: string;
+            /** @description Absent when the caller may not see the project. */
+            projectName?: string;
+            /** Format: date-time */
+            deletedAt: string;
+            deletedBy?: components["schemas"]["v1TrashItemUser"];
+            /**
+             * Format: date-time
+             * @description When the cleanup removes it for good, by the current retention.
+             */
+            purgeAt: string;
+            /** @description Whether the caller has the rights to restore it, to some place at least. */
+            canRestore: boolean;
+            canPurge: boolean;
+        };
+        v1TrashItemUser: {
+            id: string;
+            name: string;
+        };
+        v1TrashSettings: {
+            /** Format: int32 */
+            retentionDays: number;
+        };
         /**
          * @description Tree holds what the caller finds in a workspace. A project or folder that only
          *     leads to something they may see is a path, without the optional fields.
@@ -2120,7 +2296,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
             details?: {
@@ -3666,6 +3842,36 @@ export interface operations {
             };
         };
     };
+    TrashService_DeleteFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                folderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is in the Trash. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     TreeService_UpdateFolder: {
         parameters: {
             query?: never;
@@ -3924,6 +4130,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1NodeView"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TrashService_DeleteList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                listId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is in the Trash. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {
@@ -4379,6 +4615,36 @@ export interface operations {
             };
         };
     };
+    TrashService_DeleteProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is in the Trash. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     ProjectService_UpdateProject: {
         parameters: {
             query?: never;
@@ -4392,6 +4658,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ProjectServiceUpdateProjectBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ProjectView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProjectService_ArchiveProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectServiceArchiveProjectBody"];
             };
         };
         responses: {
@@ -4511,6 +4813,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1NodeView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProjectService_UnarchiveProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectServiceUnarchiveProjectBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ProjectView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -4826,6 +5164,170 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1WorkspaceView"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TrashService_ListTrash: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListTrashResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TrashService_GetTrashSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TrashSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TrashService_UpdateTrashSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrashServiceUpdateTrashSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TrashSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TrashService_PurgeDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                deletionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TrashService_RestoreDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                deletionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TrashServiceRestoreDeletionBody"];
+            };
+        };
+        responses: {
+            /** @description It is back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

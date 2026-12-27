@@ -47,6 +47,16 @@ func visibility(private bool) string {
 	return VisibleToWorkspace
 }
 
+// requireActive returns ProjectArchived when p is set aside. Every change of the
+// project or in it asks this after the rights, except a deletion and an assignment
+// of roles.
+func (p Project) requireActive() error {
+	if p.ArchivedAt != nil {
+		return ProjectArchived
+	}
+	return nil
+}
+
 // Features returns every feature in the order of the project.
 func (p Project) Features() []ProjectFeature { return arrangeFeatures(p.FeatureSettings) }
 
@@ -58,7 +68,8 @@ type ReachedProject struct {
 	Permissions []string
 }
 
-// ProjectReader reads the projects of a workspace. It does not ask whether the
+// ProjectReader reads the projects of a workspace. One in the Trash does not exist
+// for it. It does not ask whether the
 // caller may see them.
 type ProjectReader interface {
 	accessReader

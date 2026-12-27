@@ -1,0 +1,224 @@
+package data
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"grindstone/internal/biz"
+)
+
+type deletion struct {
+	ID, WorkspaceID, ProjectID string
+	ResourceKind               biz.TrashKind
+	ResourceID                 string
+	DeletedBy                  *string
+	DeletedAt                  time.Time
+}
+
+// trashedResource is a deletion with what it deleted.
+type trashedResource struct {
+	Deletion                deletion `gorm:"embedded"`
+	Name, ProjectName       string
+	ParentID, DeletedByName *string
+}
+
+func (row trashedResource) entity() biz.TrashedResource {
+	d := row.Deletion
+	return biz.TrashedResource{Deletion: biz.Deletion{ID: d.ID, WorkspaceID: d.WorkspaceID, ProjectID: d.ProjectID, Kind: d.ResourceKind,
+		ResourceID: d.ResourceID, DeletedBy: valueOf(d.DeletedBy), DeletedAt: d.DeletedAt},
+		Name: row.Name, ParentID: valueOf(row.ParentID), ProjectName: row.ProjectName, DeletedByName: valueOf(row.DeletedByName)}
+}
+
+// trashedResources selects the deletions of the workspace as trashedResource holds
+// them.
+func trashedResources(db *gorm.DB, workspaceID string) *gorm.DB {
+	return db.Table("deletions").
+		Select("deletions.*, projects.name AS project_name, COALESCE(project_nodes.name, projects.name) AS name, project_nodes.parent_id, users.name AS deleted_by_name").
+		Joins("JOIN projects ON projects.id = deletions.project_id").
+		Joins("LEFT JOIN project_nodes ON project_nodes.id = deletions.resource_id").
+		Joins("LEFT JOIN users ON users.id = deletions.deleted_by").
+		Where("deletions.workspace_id = ?", workspaceID)
+}
+
+// WithTrashSnapshot implements biz.TrashRepo.
+func (s *Store) WithTrashSnapshot(ctx context.Context, fn func(biz.TrashSnapshot) error) error {
+	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
+}
+
+// WithTrashTransaction runs fn in a transaction covering the projects of a
+// workspace, their trees, the Trash and the access to them.
+func (s *Store) WithTrashTransaction(ctx context.Context, fn func(biz.TrashWriter) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
+}
+
+func (s *Store) TrashedResources(ctx context.Context, workspaceID string) ([]biz.TrashedResource, error) {
+	var rows []trashedResource
+	if err := trashedResources(s.db.WithContext(ctx), workspaceID).Order("deletions.deleted_at DESC, deletions.id DESC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	resources := make([]biz.TrashedResource, len(rows))
+	for i, row := range rows {
+		resources[i] = row.entity()
+	}
+	return resources, nil
+}
+
+func (s *Store) TrashRetention(ctx context.Context, workspaceID string) (int, error) {
+	var days int
+	err := s.db.WithContext(ctx).Table("workspaces").Select("trash_retention_days").Where("id = ?", workspaceID).Take(&days).Error
+	return days, err
+}
+
+// ExpiredDeletions implements biz.ExpiredDeletionReader. A day has 24 hours here, as
+// in biz, whatever the time zone of the database does.
+func (s *Store) ExpiredDeletions(ctx context.Context, now time.Time, after string, limit int) ([]string, error) {
+	query := s.db.WithContext(ctx).Table("deletions").Joins("JOIN workspaces ON workspaces.id = deletions.workspace_id").
+		Where("deletions.deleted_at <= ?::timestamptz - make_interval(hours => workspaces.trash_retention_days * 24)", now)
+	if after != "" {
+		query = query.Where("deletions.id > ?", after)
+	}
+	var ids []string
+	err := query.Order("deletions.id").Limit(limit).Pluck("deletions.id", &ids).Error
+	return ids, err
+}
+
+func (w workspaceWriter) TrashRetention(ctx context.Context, workspaceID string) (int, error) {
+	return (&Store{w.tx}).TrashRetention(ctx, workspaceID)
+}
+
+func (w workspaceWriter) SetTrashRetention(ctx context.Context, workspaceID string, days int) error {
+	return w.tx.WithContext(ctx).Table("workspaces").Where("id = ?", workspaceID).UpdateColumn("trash_retention_days", days).Error
+}
+
+func (w workspaceWriter) TrashedResource(ctx context.Context, workspaceID, id string) (biz.TrashedResource, error) {
+	var row trashedResource
+	err := trashedResources(w.tx.WithContext(ctx), workspaceID).Where("deletions.id = ?", id).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return biz.TrashedResource{}, biz.NotFound
+	}
+	return row.entity(), err
+}
+
+func (w workspaceWriter) DeletionWorkspace(ctx context.Context, id string) (string, error) {
+	var row deletion
+	err := w.tx.WithContext(ctx).Select("workspace_id").Where("id = ?", id).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", biz.NotFound
+	}
+	return row.WorkspaceID, err
+}
+
+func (w workspaceWriter) LockWorkspaceForCleanup(ctx context.Context, id string) error {
+	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&workspace{}).Error
+}
+
+func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id string) ([]string, error) {
+	var ids []string
+	err := w.tx.WithContext(ctx).Raw(`WITH project AS (
+			SELECT id FROM projects WHERE workspace_id = @workspace AND id = @id
+			UNION SELECT project_id FROM project_nodes WHERE workspace_id = @workspace AND id = @id
+			UNION SELECT project_id FROM deletions WHERE workspace_id = @workspace AND id = @id
+		), people AS (
+			SELECT unnest(ARRAY[lead_id, default_assignee_id, created_by]) AS id FROM projects WHERE id IN (SELECT id FROM project)
+			UNION SELECT created_by FROM project_nodes WHERE project_id IN (SELECT id FROM project)
+			UNION SELECT deleted_by FROM deletions WHERE project_id IN (SELECT id FROM project)
+			UNION SELECT user_id FROM user_roles WHERE scope_id IN (
+				SELECT id FROM project UNION SELECT id FROM project_nodes WHERE project_id IN (SELECT id FROM project))
+		)
+		SELECT id FROM people WHERE id IS NOT NULL`, map[string]any{"workspace": workspaceID, "id": id}).Scan(&ids).Error
+	return ids, err
+}
+
+// contents returns the IDs of the folders and lists that d deletes, the resource
+// itself included unless it is a project. With all it includes what is in the Trash
+// because of another deletion.
+func contents(tx *gorm.DB, d biz.Deletion, all bool) ([]string, error) {
+	args := map[string]any{"project": d.ProjectID, "resource": d.ResourceID, "all": all}
+	var ids []string
+	if d.Kind == biz.TrashedProject {
+		err := tx.Raw("SELECT id FROM project_nodes WHERE project_id = @project AND (@all OR deletion_id IS NULL)", args).Scan(&ids).Error
+		return ids, err
+	}
+	err := tx.Raw(`WITH RECURSIVE branch AS (
+			SELECT id FROM project_nodes WHERE project_id = @project AND id = @resource
+			UNION
+			SELECT below.id FROM project_nodes AS below JOIN branch ON below.parent_id = branch.id
+			WHERE below.project_id = @project AND (@all OR below.deletion_id IS NULL)
+		)
+		SELECT id FROM branch`, args).Scan(&ids).Error
+	return ids, err
+}
+
+// anyOf writes ids as one parameter for ANY(?::uuid[]). A branch can have more
+// nodes than a statement may have parameters.
+func anyOf(ids []string) string { return "{" + strings.Join(ids, ",") + "}" }
+
+func (w workspaceWriter) Trash(ctx context.Context, d biz.Deletion) error {
+	tx := w.tx.WithContext(ctx)
+	nodes, err := contents(tx, d, false)
+	if err != nil {
+		return err
+	}
+	row := deletion{ID: d.ID, WorkspaceID: d.WorkspaceID, ProjectID: d.ProjectID, ResourceKind: d.Kind, ResourceID: d.ResourceID,
+		DeletedBy: nullable(d.DeletedBy), DeletedAt: d.DeletedAt}
+	if err := tx.Create(&row).Error; err != nil {
+		return err
+	}
+	if d.Kind == biz.TrashedProject {
+		if err := tx.Exec("UPDATE projects SET deletion_id = ? WHERE id = ?", d.ID, d.ProjectID).Error; err != nil {
+			return err
+		}
+	}
+	if err := tx.Exec("UPDATE project_nodes SET deletion_id = ? WHERE id = ANY(?::uuid[])", d.ID, anyOf(nodes)).Error; err != nil {
+		return err
+	}
+	return tx.Exec("UPDATE access_scopes SET trashed = true WHERE workspace_id = ? AND id = ANY(?::uuid[])", d.WorkspaceID, anyOf(append(nodes, d.ResourceID))).Error
+}
+
+func (w workspaceWriter) Untrash(ctx context.Context, d biz.Deletion) error {
+	tx := w.tx.WithContext(ctx)
+	err := tx.Exec(`UPDATE access_scopes SET trashed = false WHERE workspace_id = ? AND id IN (
+		SELECT id FROM projects WHERE deletion_id = ? UNION ALL SELECT id FROM project_nodes WHERE deletion_id = ?)`, d.WorkspaceID, d.ID, d.ID).Error
+	if err != nil {
+		return err
+	}
+	// What was deleted has a new revision, and what is in it did not change itself.
+	for _, table := range []string{"projects", "project_nodes"} {
+		if err := tx.Table(table).Where("deletion_id = ? AND id = ?", d.ID, d.ResourceID).UpdateColumn("updated_at", nextUpdate()).Error; err != nil {
+			return err
+		}
+		if err := tx.Table(table).Where("deletion_id = ?", d.ID).UpdateColumn("deletion_id", nil).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Where("id = ?", d.ID).Delete(&deletion{}).Error
+}
+
+// Purge deletes in the order in which the records refer to each other. The scopes
+// take the project, its identifiers, the assignments and what invitations confer
+// there with them.
+func (w workspaceWriter) Purge(ctx context.Context, d biz.Deletion) error {
+	tx := w.tx.WithContext(ctx)
+	nodes, err := contents(tx, d, true)
+	if err != nil {
+		return err
+	}
+	resources := anyOf(append(nodes, d.ResourceID))
+	if err := tx.Exec("DELETE FROM project_nodes WHERE id = ANY(?::uuid[])", resources).Error; err != nil {
+		return err
+	}
+	if d.Kind == biz.TrashedProject {
+		if err := tx.Exec("UPDATE projects SET deletion_id = NULL WHERE id = ?", d.ProjectID).Error; err != nil {
+			return err
+		}
+	}
+	if err := tx.Exec("DELETE FROM deletions WHERE project_id = ? AND resource_id = ANY(?::uuid[])", d.ProjectID, resources).Error; err != nil {
+		return err
+	}
+	return tx.Exec("DELETE FROM access_scopes WHERE workspace_id = ? AND id = ANY(?::uuid[])", d.WorkspaceID, resources).Error
+}

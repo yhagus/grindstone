@@ -3,6 +3,7 @@ package support
 import (
 	"database/sql"
 	"testing"
+	"time"
 )
 
 // ProjectRows counts the stored records of all projects.
@@ -47,10 +48,18 @@ func (s *State) ProjectNodes(t *testing.T, projectID string) []string {
 	return nodes
 }
 
-// ArchiveProject sets the project aside. No operation archives projects yet.
-func (s *State) ArchiveProject(t *testing.T, id string) {
+// BackdateDeletion makes something in the Trash as old as if it had been deleted
+// that long ago.
+func (s *State) BackdateDeletion(t *testing.T, id string, age time.Duration) {
 	t.Helper()
-	s.exec(t, "UPDATE projects SET archived_at = now() WHERE id = $1", id)
+	s.exec(t, "UPDATE deletions SET deleted_at = $1 WHERE id = $2", time.Now().UTC().Add(-age), id)
+}
+
+// BackdateArchive makes the archiving of a project as old as if it had happened
+// that long ago.
+func (s *State) BackdateArchive(t *testing.T, projectID string, age time.Duration) {
+	t.Helper()
+	s.exec(t, "UPDATE projects SET archived_at = $1 WHERE id = $2", time.Now().UTC().Add(-age), projectID)
 }
 
 // InsertWorkspaceScope stores the scope of a whole workspace, which

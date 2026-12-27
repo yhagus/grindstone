@@ -781,7 +781,8 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - One `updatedAt` covers a workflow with its statuses and transitions, and every change of them makes it later. The
   conflict is 409 `WORKFLOW_CHANGED`. Grants belong to the role and change its `updatedAt` instead.
 - A transition leads in one direction between two different statuses of the workflow. The way back is another one. A
-  second one between the same statuses answers 409 `TRANSITION_EXISTS`.
+  second one between the same statuses answers 409 `TRANSITION_EXISTS`. A workflow has up to 1000 transitions, and one
+  more answers 400 `VALIDATION_FAILED` on `toStatusId`.
 - Drawing a transition gives nobody the right to take it, and no preset receives it. A role gets it as the grant
   `work_item.transition` with the target `<from status ID>:<to status ID>`. The operations on `grants` and those on
   [roles](#roles-of-a-workspace) edit this same grant, under the same rules: nobody hands out more than they hold.

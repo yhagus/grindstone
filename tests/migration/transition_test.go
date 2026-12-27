@@ -20,6 +20,7 @@ func testTransitions(t *testing.T) {
 	a := newRoleAdmin(t, addr)
 	t.Run("drawing", func(t *testing.T) { testTransitionDrawing(t, a) })
 	t.Run("refused edges", func(t *testing.T) { testRefusedTransitions(t, a) })
+	t.Run("the most edges", func(t *testing.T) { testTransitionLimit(t, a) })
 	t.Run("grants of a Developer", func(t *testing.T) { testDeveloperGrants(t, a) })
 	t.Run("conditions", func(t *testing.T) { testGrantConditions(t, a) })
 	t.Run("many roles and edges", func(t *testing.T) { testManyGrants(t, a) })
@@ -163,6 +164,27 @@ func testRefusedTransitions(t *testing.T, a identityAdmin) {
 	s.erase(t, other.owner, w, edge.ID, 404, "NOT_FOUND")
 	s.requireWorkflow(t, w)
 	s.requireWorkflow(t, neighbor)
+}
+
+// testTransitionLimit fills a workflow with all the edges that it can have.
+func testTransitionLimit(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "transition-limiting")
+	category, statuses := s.categories(t)[0].ID, make([]string, 100)
+	for i := range statuses {
+		statuses[i] = newStatus(fmt.Sprintf("Status %d", i), "#0091ff", category)
+	}
+	w, _ := s.design(t, s.owner, `{"name":"Full","statuses":[`+strings.Join(statuses, ",")+`]}`, 201, "")
+	// They lead from the first eleven statuses.
+	a.state.DrawTransitions(t, w.ID, 999)
+	full, last := s.draw(t, s.reread(t, w), "Status 99", "Status 0")
+	if len(full.Transitions) != 1000 {
+		t.Fatalf("the workflow has %d edges, want 1000", len(full.Transitions))
+	}
+	_, b := s.connect(t, s.owner, full, w.status(t, "Status 99"), w.status(t, "Status 1"), 400, "VALIDATION_FAILED")
+	requireFields(t, b, "toStatusId")
+	s.requireWorkflow(t, full)
+	s.erase(t, s.owner, full, last.ID, 204, "")
+	s.draw(t, s.reread(t, w), "Status 99", "Status 1")
 }
 
 // matrix is who may take which transitions of a workflow.

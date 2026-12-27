@@ -46,6 +46,7 @@ var fieldFailures = []struct {
 	{biz.UnknownFromStatus, "fromStatusId", "Name a status of the workflow"},
 	{biz.UnknownToStatus, "toStatusId", "Name a status of the workflow"},
 	{biz.TransitionToItself, "toStatusId", "Name another status than the first"},
+	{biz.WorkflowTransitionLimit, "toStatusId", "The workflow has as many transitions as it can"},
 	{biz.UnknownTransition, "transitionId", "Name a transition of the workflow"},
 	{biz.UnknownGrantedRole, "roleId", "Name a role of the workspace"},
 	{biz.RoleGrantLimit, "conditions", "The role has as many grants as it can"},

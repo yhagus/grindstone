@@ -1302,7 +1302,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Adds a transition from one status of the workflow to another and returns the workflow. No role grants it yet, and the way back is a transition of its own. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 TRANSITION_EXISTS, and with 400 VALIDATION_FAILED on fromStatusId and toStatusId unless they are two different statuses of the workflow. */
+        /** @description Adds a transition from one status of the workflow to another and returns the workflow. No role grants it yet, and the way back is a transition of its own. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 TRANSITION_EXISTS, and with 400 VALIDATION_FAILED on fromStatusId and toStatusId unless they are two different statuses of the workflow, and on toStatusId when the workflow has 1000 transitions. */
         post: operations["WorkflowService_AddWorkflowTransition"];
         delete?: never;
         options?: never;

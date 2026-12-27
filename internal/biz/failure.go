@@ -161,6 +161,8 @@ const (
 	UnknownToStatus Failure = "UNKNOWN_TO_STATUS"
 	// TransitionToItself rejects an edge from a status to the same one.
 	TransitionToItself Failure = "TRANSITION_TO_ITSELF"
+	// WorkflowTransitionLimit rejects one more transition than a workflow can have.
+	WorkflowTransitionLimit Failure = "WORKFLOW_TRANSITION_LIMIT"
 	// UnknownTransition rejects a grant for an edge that the workflow does not have.
 	UnknownTransition Failure = "UNKNOWN_TRANSITION"
 	// UnknownGrantedRole rejects a grant for a role that the workspace does not have.

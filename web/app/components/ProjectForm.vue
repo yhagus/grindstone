@@ -1,0 +1,95 @@
+<script setup lang="ts">
+import { CircleAlert } from "@lucide/vue";
+
+import { projectMessages } from "~/messages/projects";
+
+/** Creates a project with its first list and opens it. The user becomes its lead. */
+const props = defineProps<{ workspace: { id: string; slug: string } }>();
+
+const { $api } = useNuxtApp();
+const messages = useMessages(projectMessages);
+const openFromHere = useNavigationFromHere();
+
+const name = ref("");
+const identifier = ref("");
+const description = ref("");
+const timeZone = ref(readDeviceTimeZone());
+const visibility = ref<ProjectVisibility>("workspace");
+
+// The identifier follows the name until the user writes their own.
+watch(name, (current, previous) => {
+  if (identifier.value === suggestIdentifier(previous)) {
+    identifier.value = suggestIdentifier(current);
+  }
+});
+
+const { isSubmitting, error, submit } = useFormSubmission(async () => {
+  const project = await unwrap(
+    $api.POST("/api/v1/workspaces/{workspaceId}/projects", {
+      params: { path: { workspaceId: props.workspace.id } },
+      body: {
+        name: name.value,
+        identifier: identifier.value.toUpperCase(),
+        description: description.value,
+        timeZone: timeZone.value,
+        visibility: visibility.value,
+        listName: messages.value.create.firstList,
+      },
+    }),
+  );
+  await openFromHere(`/${props.workspace.slug}/projects/${project.identifier}`);
+});
+const {
+  name: nameError,
+  identifier: identifierError,
+  description: descriptionError,
+  timeZone: timeZoneError,
+  lead: leadError,
+  problem: otherProblem,
+} = useProjectFormErrors(error, () => visibility.value);
+// The form has no field for the lead, who is the user.
+const problem = computed(() =>
+  leadError.value ? messages.value.create.withoutAccess : otherProblem.value,
+);
+</script>
+
+<template>
+  <div class="space-y-5">
+    <Alert v-if="problem" variant="destructive">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription>{{ problem }}</AlertDescription>
+    </Alert>
+
+    <!-- The API validates the fields, so the browser's own messages are turned off. -->
+    <form class="max-w-sm space-y-5" novalidate @submit.prevent="submit">
+      <ProjectFields
+        v-model:name="name"
+        v-model:identifier="identifier"
+        v-model:description="description"
+        :identifier-hint="messages.fields.identifierHint"
+        :name-error="nameError"
+        :identifier-error="identifierError"
+        :description-error="descriptionError"
+      />
+      <SelectField
+        v-model="timeZone"
+        :name="messages.fields.timeZone"
+        :options="nameTimeZones(timeZone)"
+        :error="timeZoneError"
+      />
+      <ChoiceGroup
+        v-model="visibility"
+        :name="messages.fields.visibility"
+        :options="messages.visibilities"
+        :hint="messages.fields.visibilityHint"
+      />
+      <Button
+        type="submit"
+        class="touch-target aria-disabled:opacity-50"
+        :aria-disabled="isSubmitting"
+      >
+        {{ isSubmitting ? messages.create.submitting : messages.create.submit }}
+      </Button>
+    </form>
+  </div>
+</template>

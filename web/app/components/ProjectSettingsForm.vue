@@ -1,0 +1,199 @@
+<script setup lang="ts">
+import { CircleAlert } from "@lucide/vue";
+
+import { projectMessages } from "~/messages/projects";
+
+/**
+ * Changes a project. The API asks for `project.update` there, and for `membership.assign_roles` to change
+ * who can see it. It refuses an edit that started before somebody else's change. The form then shows the
+ * current settings with the edit on top, and the user decides whether to save that.
+ */
+const props = defineProps<{
+  workspaceId: string;
+  project: Project;
+  members: { user: { id: string; name: string; email: string } }[];
+}>();
+/** The API reported a state of the project that the page may not show yet. */
+const emit = defineEmits<{ changed: [project: Project] }>();
+
+const { $api } = useNuxtApp();
+const messages = useMessages(projectMessages);
+const generalId = useId();
+const peopleId = useId();
+const accessId = useId();
+const featuresId = useId();
+
+/** The state that the edit started from, which can be older than `props.project`. */
+const original = shallowRef(props.project);
+const settings = ref(readProjectSettings(props.project));
+const isSaved = ref(false);
+
+/** What the form would save now. The identifier is typed in any case. */
+const entered = computed(() => ({
+  ...settings.value,
+  identifier: settings.value.identifier.toUpperCase(),
+}));
+const edits = computed(() => findProjectEdits(readProjectSettings(original.value), entered.value));
+const isEdited = computed(() => Object.keys(edits.value).length > 0);
+const canChangeVisibility = computed(() =>
+  props.project.permissions.includes("membership.assign_roles"),
+);
+const availableFeatures = computed(() =>
+  props.project.features.filter(({ available }) => available).map(({ key }) => key),
+);
+
+// The page loads the project again from time to time. An edit in progress keeps its own start, so that
+// the API can tell when it is out of date.
+watch(
+  () => props.project,
+  (project) => {
+    if (isEdited.value || project.updatedAt === original.value.updatedAt) return;
+    isSaved.value = false;
+    continueFrom(project, entered.value);
+  },
+);
+
+/** Shows `project`, with what the user changed since `before` on top. */
+function continueFrom(project: Project, before: ProjectSettings): void {
+  const later = findProjectEdits(before, entered.value);
+  original.value = project;
+  settings.value = { ...readProjectSettings(project), ...later };
+}
+
+const { isSubmitting, error, submit } = useFormSubmission(async () => {
+  if (!isEdited.value) return;
+  isSaved.value = false;
+  const params = { path: { workspaceId: props.workspaceId, projectId: props.project.id } };
+  const sent = entered.value;
+  const body = { ...edits.value, updatedAt: original.value.updatedAt };
+  try {
+    const saved = await unwrap(
+      $api.PATCH("/api/v1/workspaces/{workspaceId}/projects/{projectId}", { params, body }),
+    );
+    // The user may have gone on while the request was on its way.
+    continueFrom(saved, sent);
+    isSaved.value = true;
+    emit("changed", saved);
+  } catch (failure) {
+    if (!isRefusal(failure, "PROJECT_CHANGED")) throw failure;
+    const current = await unwrap(
+      $api.GET("/api/v1/workspaces/{workspaceId}/projects/{projectId}", { params }),
+    );
+    continueFrom(current, readProjectSettings(original.value));
+    emit("changed", current);
+    throw failure;
+  }
+});
+const {
+  name: nameError,
+  identifier: identifierError,
+  description: descriptionError,
+  timeZone: timeZoneError,
+  lead: leadError,
+  defaultAssignee: defaultAssigneeError,
+  problem,
+} = useProjectFormErrors(error, () => settings.value.visibility);
+
+function discard(): void {
+  settings.value = readProjectSettings(original.value);
+  error.value = undefined;
+}
+</script>
+
+<template>
+  <!-- The API validates the fields, so the browser's own messages are turned off. -->
+  <form class="max-w-xl space-y-10" novalidate @submit.prevent="submit">
+    <section :aria-labelledby="generalId" class="space-y-5">
+      <h2 :id="generalId" class="text-xl font-semibold">{{ messages.settings.general }}</h2>
+      <ProjectFields
+        v-model:name="settings.name"
+        v-model:identifier="settings.identifier"
+        v-model:description="settings.description"
+        :identifier-hint="messages.settings.identifierHint"
+        :name-error="nameError"
+        :identifier-error="identifierError"
+        :description-error="descriptionError"
+      />
+      <SelectField
+        v-model="settings.timeZone"
+        :name="messages.fields.timeZone"
+        :options="nameTimeZones(settings.timeZone)"
+        :error="timeZoneError"
+      />
+    </section>
+
+    <section :aria-labelledby="peopleId" class="space-y-5">
+      <div class="space-y-1">
+        <h2 :id="peopleId" class="text-xl font-semibold">{{ messages.settings.people }}</h2>
+        <p class="text-sm text-muted-foreground">{{ messages.settings.peopleDetail }}</p>
+      </div>
+      <ProjectPersonField
+        v-model="settings.leadId"
+        :name="messages.fields.lead"
+        :members="members"
+        :error="leadError"
+      />
+      <ProjectPersonField
+        v-model="settings.defaultAssigneeId"
+        :name="messages.fields.defaultAssignee"
+        :members="members"
+        :hint="messages.fields.defaultAssigneeHint"
+        :error="defaultAssigneeError"
+      />
+    </section>
+
+    <section :aria-labelledby="accessId" class="space-y-5">
+      <h2 :id="accessId" class="text-xl font-semibold">{{ messages.settings.access }}</h2>
+      <ChoiceGroup
+        v-if="canChangeVisibility"
+        v-model="settings.visibility"
+        :name="messages.fields.visibility"
+        :options="messages.visibilities"
+        :hint="messages.fields.visibilityHint"
+      />
+      <div v-else class="space-y-2 text-sm">
+        <p>{{ messages.visibilities[project.visibility] }}</p>
+        <p class="text-muted-foreground">{{ messages.fields.visibilityHint }}</p>
+        <p class="text-muted-foreground">{{ messages.settings.visibilityNotPermitted }}</p>
+      </div>
+      <p v-if="edits.visibility === 'private'" role="status" class="text-sm">
+        {{ messages.settings.closing }}
+      </p>
+    </section>
+
+    <section :aria-labelledby="featuresId" class="space-y-5">
+      <div class="space-y-1">
+        <h2 :id="featuresId" class="text-xl font-semibold">{{ messages.settings.features }}</h2>
+        <p class="text-sm text-muted-foreground">{{ messages.settings.featuresDetail }}</p>
+      </div>
+      <ProjectFeatureSettings v-model="settings.features" :available="availableFeatures" />
+    </section>
+
+    <div class="space-y-4">
+      <Alert v-if="problem" variant="destructive">
+        <CircleAlert aria-hidden="true" />
+        <AlertDescription>{{ problem }}</AlertDescription>
+      </Alert>
+      <div class="flex flex-wrap items-center gap-3">
+        <Button
+          type="submit"
+          class="touch-target aria-disabled:opacity-50"
+          :aria-disabled="isSubmitting || !isEdited"
+        >
+          {{ isSubmitting ? messages.settings.submitting : messages.settings.submit }}
+        </Button>
+        <Button
+          v-if="isEdited"
+          type="button"
+          variant="outline"
+          class="touch-target"
+          @click="discard"
+        >
+          {{ messages.settings.discard }}
+        </Button>
+        <p v-if="isEdited" class="text-sm">{{ messages.settings.unsaved }}</p>
+        <p v-else-if="isSaved" role="status" class="text-sm">{{ messages.settings.saved }}</p>
+      </div>
+    </div>
+  </form>
+</template>

@@ -1,4 +1,5 @@
 import {
+  FolderKanban,
   FolderPlus,
   House,
   KeyRound,
@@ -32,7 +33,7 @@ export const STAFF_SECTIONS: DestinationSection[] = [
   },
 ];
 
-/** What the menu "Create" offers in the Staff dashboard, also in a workspace. Later specs add theirs here. */
+/** What the menu "Create" offers in the Staff dashboard, also in a workspace. */
 export const STAFF_CREATIONS: Destination[] = [
   {
     id: "workspace",
@@ -40,6 +41,20 @@ export const STAFF_CREATIONS: Destination[] = [
     label: defineMessages({ en: "Workspace", id: "Ruang kerja" }),
     icon: FolderPlus,
     visibleTo: "workspaces:create",
+  },
+];
+
+/**
+ * What the menu "Create" offers first while a workspace is open. The paths continue its address. Later
+ * specs add theirs here.
+ */
+export const WORKSPACE_CREATIONS: Destination[] = [
+  {
+    id: "project",
+    path: "/projects/new",
+    label: defineMessages({ en: "Project", id: "Proyek" }),
+    icon: FolderKanban,
+    visibleTo: ["project.create"],
   },
 ];
 
@@ -53,6 +68,13 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         path: "",
         label: defineMessages({ en: "Home", id: "Beranda" }),
         icon: House,
+        isFrequent: true,
+      },
+      {
+        id: "projects",
+        path: "/projects",
+        label: defineMessages({ en: "Projects", id: "Proyek" }),
+        icon: FolderKanban,
         isFrequent: true,
       },
     ],

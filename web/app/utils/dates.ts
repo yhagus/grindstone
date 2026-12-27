@@ -43,6 +43,18 @@ export function readDeviceTimeZone(): string {
   return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+/** The text of every time zone that a list offers, also of `selected` when this browser lacks it. */
+export function nameTimeZones(selected: string): Record<string, string> {
+  // Browsers leave UTC out of their list. Another device may know a zone that this one does not.
+  const zones = new Set(["UTC", ...Intl.supportedValuesOf("timeZone"), selected]);
+  zones.delete("");
+  return Object.fromEntries([...zones].map((zone) => [zone, nameTimeZone(zone)]));
+}
+
+export function nameTimeZone(zone: string): string {
+  return zone.replaceAll("_", " ");
+}
+
 /** `undefined`, which means the time zone of the device, for "" and for a name this browser lacks. */
 function toKnownTimeZone(timeZone: string): string | undefined {
   if (!timeZone) return undefined;

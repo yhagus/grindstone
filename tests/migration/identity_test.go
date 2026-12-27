@@ -82,6 +82,21 @@ func requireIdentity(t *testing.T, active string, available []string, wantActive
 	}
 }
 
+// createDual creates a verified Staff user, named after the local part of
+// email, and makes them an Administrator too. token belongs to an administrator.
+func createDual(t *testing.T, base, token string, state *support.State, email, password string) account {
+	t.Helper()
+	admin, _ := state.Role(t, "admin")
+	name, _, _ := strings.Cut(email, "@")
+	b, _ := apiHTTP(t, base, "POST", "users", `{"email":"`+email+`","name":"`+name+`","password":"`+password+`","emailVerified":true}`, token, 201, "")
+	b, _ = apiHTTP(t, base, "PATCH", "users/"+decoded[account](t, b).ID, `{"roleIds":["`+admin.ID+`"]}`, token, 200, "")
+	u := decoded[account](t, b)
+	if u.held() != "administrator[admin] staff[]" {
+		t.Fatalf("promoted Staff user holds %s, want both identities", u.held())
+	}
+	return u
+}
+
 // testIdentities follows accounts with no, one and two identities through
 // sign-in, refresh and protected calls. token belongs to the administrator.
 func testIdentities(t *testing.T, base, token string) {
@@ -112,14 +127,9 @@ func testIdentities(t *testing.T, base, token string) {
 		b, _ := apiHTTP(t, base, "PATCH", "users/"+id, `{"roleIds":`+string(list)+`}`, token, 200, "")
 		return decoded[account](t, b)
 	}
-	// dual creates an account with both identities.
 	dual := func(t *testing.T, name string) account {
 		t.Helper()
-		u := create(t, name)
-		if got := assign(t, u.ID, adminRole.ID); got.held() != "administrator[admin] staff[]" {
-			t.Fatalf("promoted Staff user holds %s, want both identities", got.held())
-		}
-		return u
+		return createDual(t, base, token, state, name+"@identity.test", password)
 	}
 
 	t.Run("an administrator has no Staff identity", func(t *testing.T) {

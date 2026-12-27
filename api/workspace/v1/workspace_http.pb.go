@@ -22,6 +22,7 @@ const OperationWorkspaceServiceFindWorkspace = "/api.workspace.v1.WorkspaceServi
 const OperationWorkspaceServiceGetWorkspace = "/api.workspace.v1.WorkspaceService/GetWorkspace"
 const OperationWorkspaceServiceListInstallationWorkspaces = "/api.workspace.v1.WorkspaceService/ListInstallationWorkspaces"
 const OperationWorkspaceServiceListWorkspaces = "/api.workspace.v1.WorkspaceService/ListWorkspaces"
+const OperationWorkspaceServiceTransferOwnership = "/api.workspace.v1.WorkspaceService/TransferOwnership"
 const OperationWorkspaceServiceUpdateWorkspace = "/api.workspace.v1.WorkspaceService/UpdateWorkspace"
 
 type WorkspaceServiceHTTPServer interface {
@@ -30,6 +31,7 @@ type WorkspaceServiceHTTPServer interface {
 	GetWorkspace(context.Context, *GetWorkspaceRequest) (*WorkspaceView, error)
 	ListInstallationWorkspaces(context.Context, *ListInstallationWorkspacesRequest) (*ListInstallationWorkspacesResponse, error)
 	ListWorkspaces(context.Context, *ListWorkspacesRequest) (*ListWorkspacesResponse, error)
+	TransferOwnership(context.Context, *TransferOwnershipRequest) (*WorkspaceView, error)
 	UpdateWorkspace(context.Context, *UpdateWorkspaceRequest) (*WorkspaceView, error)
 }
 
@@ -39,6 +41,7 @@ func RegisterWorkspaceServiceHTTPServer(s *http.Server, srv WorkspaceServiceHTTP
 	r.Handle("GET", "/api/v1/workspaces", _WorkspaceService_ListWorkspaces0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}", _WorkspaceService_GetWorkspace0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}", _WorkspaceService_UpdateWorkspace0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/transfer-ownership", _WorkspaceService_TransferOwnership0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspace-addresses/{slug}", _WorkspaceService_FindWorkspace0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/admin/workspaces", _WorkspaceService_ListInstallationWorkspaces0_HTTP_Handler(srv))
 }
@@ -125,6 +128,28 @@ func _WorkspaceService_UpdateWorkspace0_HTTP_Handler(srv WorkspaceServiceHTTPSer
 	}
 }
 
+func _WorkspaceService_TransferOwnership0_HTTP_Handler(srv WorkspaceServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in TransferOwnershipRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkspaceServiceTransferOwnership)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.TransferOwnership(ctx, req.(*TransferOwnershipRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkspaceView)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _WorkspaceService_FindWorkspace0_HTTP_Handler(srv WorkspaceServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in FindWorkspaceRequest
@@ -172,6 +197,7 @@ type WorkspaceServiceHTTPClient interface {
 	GetWorkspace(ctx context.Context, req *GetWorkspaceRequest, opts ...http.CallOption) (rsp *WorkspaceView, err error)
 	ListInstallationWorkspaces(ctx context.Context, req *ListInstallationWorkspacesRequest, opts ...http.CallOption) (rsp *ListInstallationWorkspacesResponse, err error)
 	ListWorkspaces(ctx context.Context, req *ListWorkspacesRequest, opts ...http.CallOption) (rsp *ListWorkspacesResponse, err error)
+	TransferOwnership(ctx context.Context, req *TransferOwnershipRequest, opts ...http.CallOption) (rsp *WorkspaceView, err error)
 	UpdateWorkspace(ctx context.Context, req *UpdateWorkspaceRequest, opts ...http.CallOption) (rsp *WorkspaceView, err error)
 }
 
@@ -258,6 +284,23 @@ func (c *WorkspaceServiceHTTPClientImpl) ListWorkspaces(ctx context.Context, in 
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *WorkspaceServiceHTTPClientImpl) TransferOwnership(ctx context.Context, in *TransferOwnershipRequest, opts ...http.CallOption) (*WorkspaceView, error) {
+	var out WorkspaceView
+	pattern := "/api/v1/workspaces/{workspace_id}/transfer-ownership"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkspaceServiceTransferOwnership),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

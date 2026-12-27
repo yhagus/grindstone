@@ -27,6 +27,10 @@ service WorkspaceService {
     option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc TransferOwnership(TransferOwnershipRequest) returns (WorkspaceView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/transfer-ownership" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc FindWorkspace(FindWorkspaceRequest) returns (WorkspaceView) {
     option (google.api.http) = {get: "/api/v1/workspace-addresses/{slug}"};
     option (api.policy.v1.access) = {staff: true};
@@ -66,6 +70,11 @@ message UpdateWorkspaceRequest {
   string workspace_id = 1;
   optional string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
   optional string slug = 3 [(buf.validate.field).string = {min_len: 2 max_len: 40 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
+}
+message TransferOwnershipRequest {
+  string workspace_id = 1;
+  // The user, not the membership, that becomes the owner.
+  string successor_id = 2 [(buf.validate.field).string.uuid = true];
 }
 message FindWorkspaceRequest {
   string slug = 1 [(buf.validate.field).string = {min_len: 2 max_len: 40 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];

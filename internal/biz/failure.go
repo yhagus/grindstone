@@ -58,9 +58,12 @@ const (
 	WorkspaceSlugReserved Failure = "WORKSPACE_SLUG_RESERVED"
 	// WorkspaceSlugTaken rejects an address another workspace has or had.
 	WorkspaceSlugTaken Failure = "WORKSPACE_SLUG_TAKEN"
-	// WorkspaceOwnerProtected stops the owner of a workspace from being removed
-	// and from leaving.
+	// WorkspaceOwnerProtected stops the owner of a workspace from being removed,
+	// leaving, being deleted and losing the Staff identity.
 	WorkspaceOwnerProtected Failure = "WORKSPACE_OWNER_PROTECTED"
+	// WorkspaceSuccessorIneligible rejects a new owner who is not another member
+	// with an enabled Staff identity.
+	WorkspaceSuccessorIneligible Failure = "WORKSPACE_SUCCESSOR_INELIGIBLE"
 	// WorkspaceMemberExists rejects an invitation for the address of a member.
 	WorkspaceMemberExists Failure = "WORKSPACE_MEMBER_EXISTS"
 	// WorkspaceInvitationClosed tells the invited user that the invitation was

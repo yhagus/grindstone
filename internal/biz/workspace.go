@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -85,6 +86,11 @@ type WorkspaceWriter interface {
 	// membershipID, and returns it as saved. It returns WorkspaceSlugTaken when
 	// another workspace has or had the address.
 	InsertWorkspace(ctx context.Context, w Workspace, membershipID string) (Workspace, error)
+	// IsMember reports whether the user is a member of the workspace.
+	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
+	// SetOwner makes the member with ownerID the owner of the workspace. Call it
+	// with the workspace locked.
+	SetOwner(ctx context.Context, id, ownerID string) (Workspace, error)
 	// UpdateWorkspace stores the name of w and makes its slug the current
 	// address, keeping the former one. It fails as InsertWorkspace does. Call it
 	// with the workspace locked.
@@ -203,6 +209,47 @@ func (uc WorkspaceUsecase) Update(ctx context.Context, userID, id string, patch 
 		return Workspace{}, err
 	}
 	return saved, nil
+}
+
+// Transfer makes the member with successorID the owner of the workspace with id,
+// in the name of its owner with userID, who stays a member. It returns NotFound
+// to anyone who is not a member and Forbidden to a member who is not the owner,
+// also when they were until a transfer that came first. It returns
+// WorkspaceSuccessorIneligible unless the successor is another member with an
+// enabled Staff identity.
+func (uc WorkspaceUsecase) Transfer(ctx context.Context, userID, id, successorID string) (_ Workspace, err error) {
+	event := AuditEvent{Action: AuditWorkspaceTransferOwnership, TargetType: TargetWorkspace, TargetID: id, Details: map[string]any{"new_owner_id": successorID}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	var before, after Workspace
+	err = uc.Repo.WithWorkspaceTransaction(ctx, func(w WorkspaceWriter) error {
+		// Users are locked before workspaces. What this finds counts only once
+		// the caller turns out to be the owner.
+		eligible, err := w.LockStaff(ctx, successorID)
+		if err != nil {
+			return err
+		}
+		if before, err = w.LockWorkspace(ctx, id, userID); err != nil {
+			return err
+		}
+		if err := before.requireManager(userID); err != nil {
+			return err
+		}
+		member, err := w.IsMember(ctx, id, successorID)
+		if err != nil {
+			return err
+		}
+		// The ID comes from a client, which can write it in capitals.
+		if !eligible || !member || strings.EqualFold(successorID, before.OwnerID) {
+			return WorkspaceSuccessorIneligible
+		}
+		after, err = w.SetOwner(ctx, id, successorID)
+		return err
+	})
+	if err != nil {
+		return Workspace{}, err
+	}
+	event.Details = map[string]any{"previous_owner_id": before.OwnerID, "new_owner_id": after.OwnerID}
+	return after, nil
 }
 
 // details lists the changes p requests for the audit trail.

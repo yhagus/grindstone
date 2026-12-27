@@ -55,6 +55,14 @@ func (s *WorkspaceService) UpdateWorkspace(ctx context.Context, in *v1.UpdateWor
 	return workspaceView(w), nil
 }
 
+func (s *WorkspaceService) TransferOwnership(ctx context.Context, in *v1.TransferOwnershipRequest) (*v1.WorkspaceView, error) {
+	w, err := s.Workspaces.Transfer(ctx, Current(ctx).Profile.ID, in.WorkspaceId, in.SuccessorId)
+	if err != nil {
+		return nil, err
+	}
+	return workspaceView(w), nil
+}
+
 func (s *WorkspaceService) FindWorkspace(ctx context.Context, in *v1.FindWorkspaceRequest) (*v1.WorkspaceView, error) {
 	w, err := s.Workspaces.Repo.MemberWorkspaceAt(ctx, in.Slug, Current(ctx).Profile.ID)
 	if err != nil {

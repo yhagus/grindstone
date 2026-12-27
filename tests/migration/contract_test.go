@@ -146,7 +146,7 @@ var (
 			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
 			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE",
 			"WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
-			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -246,6 +246,8 @@ var operations = map[string]operation{
 	"WorkspaceService_GetWorkspace": {method: "GET", path: "/api/v1/workspaces/{workspaceId}", status: 200, reply: workspaceView},
 	"WorkspaceService_UpdateWorkspace": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}", status: 200, reply: workspaceView,
 		request: object(map[string]shape{"name?": text, "slug?": text})},
+	"WorkspaceService_TransferOwnership": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/transfer-ownership", status: 200, reply: workspaceView,
+		request: object(map[string]shape{"successorId": id})},
 	"WorkspaceService_FindWorkspace": {method: "GET", path: "/api/v1/workspace-addresses/{slug}", status: 200, reply: workspaceView},
 	"WorkspaceService_ListInstallationWorkspaces": {method: "GET", path: "/api/v1/admin/workspaces", status: 200, reply: installedWorkspacePage,
 		query: map[string]shape{"page": integer, "limit": integer}},
@@ -650,6 +652,14 @@ func testResponses(t *testing.T, base, inbox string) {
 	open, _ = c.ok(t, "MembershipService_IssueWorkspaceInvitation", invite)
 	c.ok(t, "MembershipService_AcceptWorkspaceInvitation", request{token: guestToken, params: []string{field(t, open, "id")}})
 	c.ok(t, "MembershipService_RemoveMember", request{token: owner, params: []string{workspaceID[0], field(t, guest, "id")}})
+	succession := request{token: owner, params: workspaceID, body: `{"successorId":"` + field(t, guest, "id") + `"}`}
+	c.fail(t, "WorkspaceService_TransferOwnership", succession, 409, "WORKSPACE_SUCCESSOR_INELIGIBLE")
+	c.fail(t, "WorkspaceService_TransferOwnership", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "successorId")
+	open, _ = c.ok(t, "MembershipService_IssueWorkspaceInvitation", invite)
+	c.ok(t, "MembershipService_AcceptWorkspaceInvitation", request{token: guestToken, params: []string{field(t, open, "id")}})
+	c.ok(t, "WorkspaceService_TransferOwnership", succession)
+	c.fail(t, "WorkspaceService_TransferOwnership", succession, 403, "AUTH_FORBIDDEN")
+	c.fail(t, "UserService_DeleteUser", request{token: admin, params: []string{field(t, guest, "id")}}, 409, "WORKSPACE_OWNER_PROTECTED")
 	c.ok(t, "RoleService_DeleteRole", request{token: admin, params: roleID})
 
 	for name := range operations {

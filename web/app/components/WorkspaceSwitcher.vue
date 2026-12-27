@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Check, ChevronsUpDown } from "@lucide/vue";
-import { onClickOutside } from "@vueuse/core";
 
 import { buttonVariants } from "~/components/ui/button";
 import { workspaceMessages } from "~/messages/workspaces";
@@ -8,36 +7,16 @@ import { workspaceMessages } from "~/messages/workspaces";
 /** Names the open workspace and leads to every other workspace of the Staff user. */
 const { $api } = useNuxtApp();
 const messages = useMessages(workspaceMessages);
-const route = useRoute();
 const openWorkspace = useOpenWorkspace();
 
-const isExpanded = ref(false);
 const listId = useId();
 const switcher = useTemplateRef("switcher");
 const toggle = useTemplateRef("toggle");
+const { isExpanded, close, handleFocusOut } = useDropdown(switcher, toggle);
 
 function load(page: number) {
   return unwrap($api.GET("/api/v1/workspaces", { params: { query: { page } } }));
 }
-
-/** The list may hold the focus while it disappears, so the button takes it. */
-function close(): void {
-  if (!isExpanded.value) return;
-  isExpanded.value = false;
-  toggle.value?.focus();
-}
-
-/** The list covers what follows it, so it closes once the focus or the pointer goes on from here. */
-function handleFocusOut({ relatedTarget }: FocusEvent): void {
-  if (relatedTarget instanceof Node && !switcher.value?.contains(relatedTarget)) {
-    isExpanded.value = false;
-  }
-}
-
-onClickOutside(switcher, () => {
-  isExpanded.value = false;
-});
-watch(() => route.path, close);
 </script>
 
 <template>
@@ -53,7 +32,7 @@ watch(() => route.path, close);
       type="button"
       :aria-expanded="isExpanded"
       :aria-controls="listId"
-      :class="buttonVariants({ variant: 'outline', size: 'sm', class: 'max-w-full' })"
+      :class="buttonVariants({ variant: 'outline', size: 'sm', class: 'touch-target max-w-full' })"
       @click="isExpanded = !isExpanded"
     >
       <span v-if="openWorkspace" class="max-w-48 truncate">
@@ -81,7 +60,7 @@ watch(() => route.path, close);
         <NuxtLink
           :to="`/${workspace.slug}`"
           :aria-current="workspace.id === openWorkspace?.id"
-          class="flex items-center justify-between gap-3 rounded-sm font-medium underline-offset-4 hover:underline aria-[current=true]:text-primary"
+          class="flex touch-target items-center justify-between gap-3 rounded-sm font-medium underline-offset-4 hover:underline aria-[current=true]:text-primary"
           @click="close"
         >
           <span class="min-w-0 wrap-anywhere">{{ workspace.name }}</span>

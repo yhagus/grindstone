@@ -72,7 +72,7 @@ const { name: nameError, address: addressError, problem } = useWorkspaceFormErro
 <template>
   <section :aria-labelledby="titleId" class="space-y-4">
     <div class="space-y-1">
-      <h2 :id="titleId" class="text-xl font-semibold">{{ messages.settings.title }}</h2>
+      <h2 :id="titleId" class="text-xl font-semibold">{{ messages.settings.formTitle }}</h2>
       <p class="text-sm text-muted-foreground">{{ messages.settings.detail }}</p>
     </div>
 

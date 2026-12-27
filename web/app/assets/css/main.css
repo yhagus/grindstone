@@ -24,6 +24,14 @@
   }
 }
 
+/* Large enough for a finger, in pixels because density and font size must not shrink it. */
+@utility touch-target {
+  @media (width < 48rem), (pointer: coarse) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 /* Color tokens used by the shadcn-vue components, each as light-dark(<light>, <dark>). */
 :root {
   color-scheme: light dark;
@@ -109,8 +117,15 @@
     @apply border-border;
   }
 
+  /* The bars of a dashboard cover the top and bottom, so what has the focus scrolls clear of them. */
+  html {
+    scroll-padding-block: calc(var(--spacing) * 16) calc(var(--spacing) * 20);
+  }
+
+  /* The page reaches into the corners of the screen, see viewport-fit in nuxt.config.ts. */
   body {
     @apply bg-background text-foreground antialiased;
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
 
   /* The one way in which the focus shows, for controls and links alike. */

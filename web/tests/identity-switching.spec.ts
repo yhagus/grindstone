@@ -8,6 +8,7 @@ import {
   IDENTITY_URL,
   LANGUAGES,
   listUsers,
+  openUserMenu,
   recordRequests,
   refuseOnce,
   selectIdentity,
@@ -50,11 +51,13 @@ for (const text of LANGUAGES) {
       await expect(page).toHaveURL("/admin");
       await expect(roles).toHaveText("admin");
 
+      await openUserMenu(page);
       await page.getByRole("button", { name: text.switchToStaff }).click();
       await expect(page.getByRole("heading", { name: text.staff })).toBeVisible();
       await expect(page).toHaveURL("/");
       await expect(roles).toHaveText("user");
 
+      await openUserMenu(page);
       await page.getByRole("button", { name: text.switchToAdministrator }).click();
       await expect(page.getByRole("heading", { name: text.administrator })).toBeVisible();
       await page.reload();
@@ -70,6 +73,7 @@ for (const text of LANGUAGES) {
 
       await expect(page.getByRole("heading", { name: text.staff })).toBeVisible();
       await expect(page.getByRole("region", { name: text.profile })).toContainText(account.email);
+      await openUserMenu(page);
       await expect(page.getByRole("button", { name: text.switchToAdministrator })).toBeHidden();
     });
 
@@ -81,6 +85,7 @@ for (const text of LANGUAGES) {
       await expect(page.getByRole("region", { name: text.profile })).toContainText(
         administrator.email,
       );
+      await openUserMenu(page);
       await expect(page.getByRole("button", { name: text.switchToStaff })).toBeHidden();
     });
 
@@ -104,6 +109,7 @@ for (const text of LANGUAGES) {
       await expect(page.getByRole("heading", { name: text.staff })).toBeVisible();
       await replaceRoles(request, account, ["user"]);
 
+      await openUserMenu(page);
       await page.getByRole("button", { name: text.switchToAdministrator }).click();
 
       await expect(page.getByRole("main").getByRole("alert")).toHaveText(text.unavailable);
@@ -130,6 +136,7 @@ test("withdraws administration on a switch to Staff", async ({ page, request }) 
   await expectAdministratorDashboard(page);
   expect((await request.get(USERS_URL, { headers })).status()).toBe(200);
 
+  await openUserMenu(page);
   await page.getByRole("button", { name: ENGLISH.switchToStaff }).click();
   await expectStaffDashboard(page);
 
@@ -151,6 +158,7 @@ test("keeps the access tokens of both identities out of storage", async ({ page,
   await signInWithBothIdentities(page, request);
   const administratorToken = await selectIdentity(page, ENGLISH.administrator);
   await expectAdministratorDashboard(page);
+  await openUserMenu(page);
   const staffToken = await selectIdentity(page, ENGLISH.switchToStaff);
   await expectStaffDashboard(page);
 
@@ -178,6 +186,7 @@ test("shows nothing of the earlier dashboard while the next one loads", async ({
     await route.continue();
   });
 
+  await openUserMenu(page);
   await page.getByRole("button", { name: ENGLISH.switchToStaff }).click();
 
   await expectStaffDashboard(page);
@@ -208,6 +217,7 @@ for (const { browser, hasLocks } of [
     await refresh.answered;
 
     const selections = recordRequests(page, "POST", IDENTITY_URL);
+    await openUserMenu(page);
     const switchButton = page.getByRole("button", { name: ENGLISH.switchToStaff });
     await switchButton.click();
     await expect(switchButton).toHaveAttribute("aria-disabled", "true");
@@ -241,6 +251,7 @@ test("does not repeat a request of one identity under the other", async ({ page,
   });
   await expect.poll(() => requests.length).toBe(1);
 
+  await openUserMenu(page);
   await page.getByRole("button", { name: ENGLISH.switchToAdministrator }).click();
   await expectAdministratorDashboard(page);
   released.resolve();
@@ -291,11 +302,13 @@ test("does not repeat a choice that is no longer available", async ({ page, requ
   await refuseOnce(page, IDENTITY_URL, 401, "AUTH_UNAUTHENTICATED");
   const selections = recordRequests(page, "POST", IDENTITY_URL);
 
+  await openUserMenu(page);
   await page.getByRole("button", { name: ENGLISH.switchToAdministrator }).click();
 
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(ENGLISH.unavailable);
   await expectStaffDashboard(page);
   expect(selections).toHaveLength(1);
+  await openUserMenu(page);
   await expect(page.getByRole("button", { name: ENGLISH.switchToAdministrator })).toBeHidden();
 });
 

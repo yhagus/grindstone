@@ -106,13 +106,19 @@ func (w workspaceWriter) LockStaffByEmail(ctx context.Context, email string) (st
 func lockStaff(tx *gorm.DB, condition, arg string) (id string, eligible bool, err error) {
 	var row user
 	found := tx.Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id").Where(condition, arg).Limit(1).Find(&row)
-	if found.Error != nil || found.RowsAffected == 0 {
+	if found.Error != nil {
 		return "", false, found.Error
+	}
+	if found.RowsAffected == 0 {
+		return "", false, nil
 	}
 	// A query of its own sees what the lock waited for.
 	var enabled int64
 	err = tx.Model(&userIdentity{}).Where("user_id = ? AND identity_type = ? AND enabled", row.ID, biz.StaffIdentity).Count(&enabled).Error
-	return row.ID, enabled > 0, err
+	if err != nil {
+		return "", false, err
+	}
+	return row.ID, enabled > 0, nil
 }
 
 // protectOwner returns biz.WorkspaceOwnerProtected when the user owns a

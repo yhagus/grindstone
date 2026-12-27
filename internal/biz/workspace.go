@@ -29,12 +29,30 @@ type InstalledWorkspace struct {
 
 // requireManager returns Forbidden unless the member with userID may change
 // the workspace and who takes part in it. Only the owner may, whatever roles
-// anyone holds.
+// anyone holds. This is interim: once workspaces have roles, Spec 04 lets
+// permissions decide, as the glossary says under "Workspace Owner".
 func (w Workspace) requireManager(userID string) error {
 	if w.OwnerID != userID {
 		return Forbidden
 	}
 	return nil
+}
+
+// workspaceLocker is what WorkspaceWriter and MembershipWriter share to begin a
+// change of a workspace.
+type workspaceLocker interface {
+	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+}
+
+// lockManagedWorkspace returns the workspace with id, locked until the
+// transaction ends, to its manager with userID. It returns NotFound to anyone
+// who is not a member and Forbidden to other members.
+func lockManagedWorkspace(ctx context.Context, w workspaceLocker, id, userID string) (Workspace, error) {
+	workspace, err := w.LockWorkspace(ctx, id, userID)
+	if err != nil {
+		return Workspace{}, err
+	}
+	return workspace, workspace.requireManager(userID)
 }
 
 // reservedSlugs are the first path segments of the pages of web/ and of the
@@ -190,11 +208,8 @@ func (uc WorkspaceUsecase) Update(ctx context.Context, userID, id string, patch 
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var saved Workspace
 	err = uc.Repo.WithWorkspaceTransaction(ctx, func(w WorkspaceWriter) error {
-		workspace, err := w.LockWorkspace(ctx, id, userID)
+		workspace, err := lockManagedWorkspace(ctx, w, id, userID)
 		if err != nil {
-			return err
-		}
-		if err := workspace.requireManager(userID); err != nil {
 			return err
 		}
 		// PostgreSQL keeps microseconds, and a client may send more digits.
@@ -237,10 +252,7 @@ func (uc WorkspaceUsecase) Transfer(ctx context.Context, userID, id, successorID
 		if err != nil {
 			return err
 		}
-		if before, err = w.LockWorkspace(ctx, id, userID); err != nil {
-			return err
-		}
-		if err := before.requireManager(userID); err != nil {
+		if before, err = lockManagedWorkspace(ctx, w, id, userID); err != nil {
 			return err
 		}
 		member, err := w.IsMember(ctx, id, successorID)

@@ -65,7 +65,9 @@ type MembershipWriter interface {
 	// Neither the user nor the identity can go before the transaction ends.
 	LockStaff(ctx context.Context, id string) (eligible bool, err error)
 	// LockUser keeps the user with id, if there is one, from being deleted or
-	// getting another email address before the transaction ends.
+	// getting another email address before the transaction ends. Deleting a user
+	// changes their memberships and invitations in an order that PostgreSQL
+	// chooses, so ending a membership starts here.
 	LockUser(ctx context.Context, id string) error
 	// LockInvitee is LockUser for both the issuer of an invitation and the user
 	// with the address email, whose ID it returns, empty when there is none.
@@ -149,11 +151,7 @@ func (uc MembershipUsecase) Invite(ctx context.Context, userID, workspaceID, ema
 		if invitation.InviteeID, err = w.LockInvitee(ctx, userID, invitation.Email); err != nil {
 			return err
 		}
-		workspace, err := w.LockWorkspace(ctx, workspaceID, userID)
-		if err != nil {
-			return err
-		}
-		if err := workspace.requireManager(userID); err != nil {
+		if _, err := lockManagedWorkspace(ctx, w, workspaceID, userID); err != nil {
 			return err
 		}
 		if invitation.InviteeID != "" {
@@ -181,11 +179,7 @@ func (uc MembershipUsecase) Withdraw(ctx context.Context, userID, workspaceID, i
 	event := AuditEvent{Action: AuditWorkspaceInvitationWithdraw, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"invitation_id": invitationID}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {
-		workspace, err := w.LockWorkspace(ctx, workspaceID, userID)
-		if err != nil {
-			return err
-		}
-		if err := workspace.requireManager(userID); err != nil {
+		if _, err := lockManagedWorkspace(ctx, w, workspaceID, userID); err != nil {
 			return err
 		}
 		return w.RevokeWorkspaceInvitation(ctx, workspaceID, invitationID)
@@ -243,36 +237,40 @@ func (uc MembershipUsecase) Accept(ctx context.Context, userID, invitationID str
 func (uc MembershipUsecase) Remove(ctx context.Context, userID, workspaceID, memberID string) (err error) {
 	event := AuditEvent{Action: AuditWorkspaceMemberRemove, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"user_id": memberID}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	return uc.endMembership(ctx, userID, workspaceID, memberID, Workspace.requireManager)
+	return uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {
+		if err := w.LockUser(ctx, memberID); err != nil {
+			return err
+		}
+		workspace, err := lockManagedWorkspace(ctx, w, workspaceID, userID)
+		if err != nil {
+			return err
+		}
+		return endMembership(ctx, w, workspace, memberID)
+	})
 }
 
 // Leave ends the membership of the user with userID as Remove does.
 func (uc MembershipUsecase) Leave(ctx context.Context, userID, workspaceID string) (err error) {
 	event := AuditEvent{Action: AuditWorkspaceLeave, TargetType: TargetWorkspace, TargetID: workspaceID}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	anyMember := func(Workspace, string) error { return nil }
-	return uc.endMembership(ctx, userID, workspaceID, userID, anyMember)
-}
-
-// endMembership removes memberID when authorize lets the member with userID.
-func (uc MembershipUsecase) endMembership(ctx context.Context, userID, workspaceID, memberID string, authorize func(w Workspace, userID string) error) error {
 	return uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {
-		// Deleting the user changes the same membership and invitations, in an
-		// order that PostgreSQL chooses.
-		if err := w.LockUser(ctx, memberID); err != nil {
+		if err := w.LockUser(ctx, userID); err != nil {
 			return err
 		}
 		workspace, err := w.LockWorkspace(ctx, workspaceID, userID)
 		if err != nil {
 			return err
 		}
-		if err := authorize(workspace, userID); err != nil {
-			return err
-		}
-		// The ID may come from a client, which can write it in capitals.
-		if strings.EqualFold(workspace.OwnerID, memberID) {
-			return WorkspaceOwnerProtected
-		}
-		return w.RemoveMember(ctx, workspaceID, memberID)
+		return endMembership(ctx, w, workspace, userID)
 	})
+}
+
+// endMembership removes the user with memberID from the workspace, unless they
+// own it. Call it with the user and the workspace locked.
+func endMembership(ctx context.Context, w MembershipWriter, workspace Workspace, memberID string) error {
+	// The ID may come from a client, which can write it in capitals.
+	if strings.EqualFold(workspace.OwnerID, memberID) {
+		return WorkspaceOwnerProtected
+	}
+	return w.RemoveMember(ctx, workspace.ID, memberID)
 }

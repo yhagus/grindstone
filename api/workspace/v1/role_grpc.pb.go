@@ -28,6 +28,7 @@ const (
 	WorkspaceRoleService_DeleteWorkspaceRole_FullMethodName      = "/api.workspace.v1.WorkspaceRoleService/DeleteWorkspaceRole"
 	WorkspaceRoleService_ListScopeAssignments_FullMethodName     = "/api.workspace.v1.WorkspaceRoleService/ListScopeAssignments"
 	WorkspaceRoleService_ReplaceScopeAssignment_FullMethodName   = "/api.workspace.v1.WorkspaceRoleService/ReplaceScopeAssignment"
+	WorkspaceRoleService_GetEffectivePermissions_FullMethodName  = "/api.workspace.v1.WorkspaceRoleService/GetEffectivePermissions"
 )
 
 // WorkspaceRoleServiceClient is the client API for WorkspaceRoleService service.
@@ -46,6 +47,7 @@ type WorkspaceRoleServiceClient interface {
 	DeleteWorkspaceRole(ctx context.Context, in *DeleteWorkspaceRoleRequest, opts ...grpc.CallOption) (*DeleteWorkspaceRoleResponse, error)
 	ListScopeAssignments(ctx context.Context, in *ListScopeAssignmentsRequest, opts ...grpc.CallOption) (*ListScopeAssignmentsResponse, error)
 	ReplaceScopeAssignment(ctx context.Context, in *ReplaceScopeAssignmentRequest, opts ...grpc.CallOption) (*ScopeAssignmentView, error)
+	GetEffectivePermissions(ctx context.Context, in *GetEffectivePermissionsRequest, opts ...grpc.CallOption) (*EffectivePermissionsView, error)
 }
 
 type workspaceRoleServiceClient struct {
@@ -146,6 +148,16 @@ func (c *workspaceRoleServiceClient) ReplaceScopeAssignment(ctx context.Context,
 	return out, nil
 }
 
+func (c *workspaceRoleServiceClient) GetEffectivePermissions(ctx context.Context, in *GetEffectivePermissionsRequest, opts ...grpc.CallOption) (*EffectivePermissionsView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EffectivePermissionsView)
+	err := c.cc.Invoke(ctx, WorkspaceRoleService_GetEffectivePermissions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkspaceRoleServiceServer is the server API for WorkspaceRoleService service.
 // All implementations must embed UnimplementedWorkspaceRoleServiceServer
 // for forward compatibility.
@@ -162,6 +174,7 @@ type WorkspaceRoleServiceServer interface {
 	DeleteWorkspaceRole(context.Context, *DeleteWorkspaceRoleRequest) (*DeleteWorkspaceRoleResponse, error)
 	ListScopeAssignments(context.Context, *ListScopeAssignmentsRequest) (*ListScopeAssignmentsResponse, error)
 	ReplaceScopeAssignment(context.Context, *ReplaceScopeAssignmentRequest) (*ScopeAssignmentView, error)
+	GetEffectivePermissions(context.Context, *GetEffectivePermissionsRequest) (*EffectivePermissionsView, error)
 	mustEmbedUnimplementedWorkspaceRoleServiceServer()
 }
 
@@ -198,6 +211,9 @@ func (UnimplementedWorkspaceRoleServiceServer) ListScopeAssignments(context.Cont
 }
 func (UnimplementedWorkspaceRoleServiceServer) ReplaceScopeAssignment(context.Context, *ReplaceScopeAssignmentRequest) (*ScopeAssignmentView, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReplaceScopeAssignment not implemented")
+}
+func (UnimplementedWorkspaceRoleServiceServer) GetEffectivePermissions(context.Context, *GetEffectivePermissionsRequest) (*EffectivePermissionsView, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetEffectivePermissions not implemented")
 }
 func (UnimplementedWorkspaceRoleServiceServer) mustEmbedUnimplementedWorkspaceRoleServiceServer() {}
 func (UnimplementedWorkspaceRoleServiceServer) testEmbeddedByValue()                              {}
@@ -382,6 +398,24 @@ func _WorkspaceRoleService_ReplaceScopeAssignment_Handler(srv interface{}, ctx c
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkspaceRoleService_GetEffectivePermissions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetEffectivePermissionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceRoleServiceServer).GetEffectivePermissions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceRoleService_GetEffectivePermissions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceRoleServiceServer).GetEffectivePermissions(ctx, req.(*GetEffectivePermissionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkspaceRoleService_ServiceDesc is the grpc.ServiceDesc for WorkspaceRoleService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -424,6 +458,10 @@ var WorkspaceRoleService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReplaceScopeAssignment",
 			Handler:    _WorkspaceRoleService_ReplaceScopeAssignment_Handler,
+		},
+		{
+			MethodName: "GetEffectivePermissions",
+			Handler:    _WorkspaceRoleService_GetEffectivePermissions_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

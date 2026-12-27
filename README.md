@@ -669,9 +669,12 @@ the behavior is wrong. For example, after creating a user, compare the
 response with the email you sent, not with what the server's own mapping
 function returns.
 
-One entry point is still missing: no operation issues storage links yet, so
+Two entry points are still missing. No operation issues storage links yet, so
 `tests/storage` requests them from a fixture that calls `internal/storage`.
 When the attachment operations exist, test the links through those instead.
+Work items are missing too, so `tests/migration` checks conditional grants
+against a server built with the tag `resourcefixture`. Its operations are in
+`cmd/server/internal/resourcefixture`, and the test creates their tables.
 
 `make tests-check` finds only mistakes visible in the source, such as
 `got != got`. It cannot tell where an expected value came from, so a green
@@ -1170,7 +1173,7 @@ To add an event, record it with `biz.Outbox.Record` inside the transaction of
 the change, and register a `biz.OutboxHandler` for its kind in `newWorker` in
 `cmd/server/main.go`. The same event can arrive twice, so a handler stores its
 effect under the event ID. `cmd/server/fixture.go` is an example that only
-`tests/queue` builds. An external system can deduplicate only if it accepts that
+`tests/queue` builds, with the tag `eventfixture`. An external system can deduplicate only if it accepts that
 ID: SMTP does not, so a crash at the wrong moment sends a mail twice.
 
 ### Redis and queued work

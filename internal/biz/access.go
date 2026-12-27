@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"maps"
+	"slices"
 )
 
 // Actor is the user for whom an operation runs, under one of their identities.
@@ -54,7 +55,66 @@ type accessReader interface {
 	ActorAccess(ctx context.Context, actor Actor, workspaceID, scopeID string) (AccessState, error)
 }
 
-// Decision is what a user may do in a scope.
+// AccessWriter is what every change of something in a workspace starts with,
+// inside its transaction.
+type AccessWriter interface {
+	accessReader
+	// LockWorkspace returns the workspace with id to a member, locked until the
+	// transaction ends. It returns NotFound to anyone else. Nobody else changes
+	// roles, scopes and assignments of the workspace meanwhile.
+	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+}
+
+// ResourceKind tells what a resource is. Every ScopeKind is one too.
+type ResourceKind string
+
+const (
+	WorkspaceResource = ResourceKind(WorkspaceScope)
+	ProjectResource   = ResourceKind(ProjectScope)
+	FolderResource    = ResourceKind(FolderScope)
+	WorkItemResource  = ResourceKind("work_item")
+)
+
+// Resource is something in a workspace that actions are checked against. IDs are
+// written as PostgreSQL returns them.
+type Resource struct {
+	Kind ResourceKind
+	ID   string
+	// ScopeID is the nearest scope that contains the resource, and its own ID
+	// when the resource is a scope.
+	ScopeID string
+	// CreatorID and AssigneeIDs are empty for a scope, where no narrow condition
+	// holds. Take them from the state before a change, so that a change cannot
+	// make itself allowed.
+	CreatorID   string
+	AssigneeIDs []string
+}
+
+func scopeResource(scope Scope) Resource {
+	return Resource{Kind: ResourceKind(scope.Kind), ID: scope.ID, ScopeID: scope.ID}
+}
+
+func (r Resource) isScope() bool { return r.ID == r.ScopeID }
+
+// conditions returns those that r meets for the user.
+func (r Resource) conditions(userID string) []GrantCondition {
+	met := []GrantCondition{ConditionAll}
+	if r.CreatorID == userID {
+		met = append(met, ConditionCreatedByMe)
+	}
+	if slices.Contains(r.AssigneeIDs, userID) {
+		met = append(met, ConditionAssignedToMe)
+	}
+	return met
+}
+
+// Action is one thing to do with a resource. Target names the field or the
+// transition, as TargetRule describes. Without it the action needs a grant for
+// every target.
+type Action struct{ Permission, Target string }
+
+// Decision is what a user may do with one resource. The zero Decision permits
+// nothing.
 type Decision struct {
 	// Scope is the one whose assignment decides. It is empty when none does.
 	Scope Scope
@@ -63,15 +123,24 @@ type Decision struct {
 	// Recovery is set for the owner in the scope of the whole workspace, where
 	// they can manage and assign roles whatever they hold.
 	Recovery bool
+	// grants are those of all Roles together, and met the conditions that the
+	// resource meets for the user.
+	grants grantSet
+	met    []GrantCondition
 }
 
-// Allows reports whether d permits the action on everything in the scope.
-func (d Decision) Allows(permission string) bool {
-	if d.Recovery && (permission == ManageWorkspaceRoles || permission == AssignWorkspaceRoles) {
+// Permits reports whether one of the grants allows the action on the resource.
+func (d Decision) Permits(a Action) bool {
+	if d.Recovery && (a.Permission == ManageWorkspaceRoles || a.Permission == AssignWorkspaceRoles) {
 		return true
 	}
-	return rolesGrant(d.Roles).covers(Grant{Permission: permission, Condition: ConditionAll})
+	return slices.ContainsFunc(d.met, func(c GrantCondition) bool {
+		return d.grants.covers(Grant{Permission: a.Permission, Condition: c, Target: a.Target})
+	})
 }
+
+// Allows is Permits for a permission without a target.
+func (d Decision) Allows(permission string) bool { return d.Permits(Action{Permission: permission}) }
 
 func rolesGrant(roles []WorkspaceRole) grantSet {
 	set := grantSet{}
@@ -81,12 +150,19 @@ func rolesGrant(roles []WorkspaceRole) grantSet {
 	return set
 }
 
-// Decide resolves the access of the user in the scope with scopeID. The nearest
-// scope with an assignment decides alone, and a restricted one ends the search.
+// Decide resolves the access of the user to everything in the scope with
+// scopeID, as DecideOn does.
 func (s AccessState) Decide(userID, scopeID string) Decision {
-	scope := s.decidingScope(userID, scopeID)
-	return Decision{Scope: scope, Roles: s.assigned(userID, scope.ID),
-		Recovery: userID == s.OwnerID && scopeID == s.WorkspaceID}
+	return s.DecideOn(userID, Resource{ID: scopeID, ScopeID: scopeID})
+}
+
+// DecideOn resolves the access of the user to the resource. The nearest scope
+// with an assignment decides alone, and a restricted one ends the search.
+func (s AccessState) DecideOn(userID string, r Resource) Decision {
+	scope := s.decidingScope(userID, r.ScopeID)
+	roles := s.assigned(userID, scope.ID)
+	return Decision{Scope: scope, Roles: roles, grants: rolesGrant(roles), met: r.conditions(userID),
+		Recovery: userID == s.OwnerID && r.isScope() && r.ID == s.WorkspaceID}
 }
 
 // decidingScope returns the empty scope when no assignment reaches scopeID.
@@ -147,6 +223,27 @@ func requirePermission(ctx context.Context, r accessReader, actor Actor, workspa
 		}
 	}
 	return Forbidden
+}
+
+// RequireActions returns Forbidden unless the actor may take every one of actions
+// on the resource, so a change made of several parts happens as a whole or not at
+// all. Naming no action is Forbidden too. It fails as accessReader.ActorAccess
+// does. Check a change with the workspace locked and inside its transaction.
+func RequireActions(ctx context.Context, r accessReader, actor Actor, workspaceID string, on Resource, actions ...Action) error {
+	state, err := r.ActorAccess(ctx, actor, workspaceID, on.ScopeID)
+	if err != nil {
+		return err
+	}
+	decision := state.DecideOn(actor.UserID, on)
+	if len(actions) == 0 {
+		return Forbidden
+	}
+	for _, action := range actions {
+		if !decision.Permits(action) {
+			return Forbidden
+		}
+	}
+	return nil
 }
 
 // requireDelegable returns DelegationExceeded when the change from before to

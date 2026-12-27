@@ -2,7 +2,7 @@
 set -eu
 generated=$1
 {
-    find api internal -type f \( -name '*.pb.go' -o -name '*.swagger.json' \)
+    find api cmd internal -type f \( -name '*.pb.go' -o -name '*.swagger.json' \)
     (cd "$generated" && find . -type f | sed 's|^\./||')
 } | sort -u | (
     failed=0

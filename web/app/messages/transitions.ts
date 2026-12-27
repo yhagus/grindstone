@@ -34,6 +34,7 @@ export const transitionMessages = defineMessages({
         "Nothing was added, because this transition exists already. Look for it in the list of transitions.",
       statusGone:
         "Nothing was added. One of the two statuses no longer exists. Choose another one.",
+      full: "Nothing was added. This workflow has 1,000 transitions, which is the most it can have. Delete one first.",
       changedMeanwhile:
         "Somebody changed this workflow in the meantime, so the transition is not added yet. The page now shows the current workflow, and the form still has your choice. Check it, then add the transition again.",
     },
@@ -43,6 +44,7 @@ export const transitionMessages = defineMessages({
       nobody: "Nobody may use it yet",
       roles: (roles: string) => `Roles: ${roles}`,
       selected: "Selected",
+      unsaved: "Unsaved requirements",
     },
     selected: {
       close: "Close",
@@ -178,6 +180,7 @@ export const transitionMessages = defineMessages({
         "Tidak ada yang ditambahkan, karena transisi ini sudah ada. Cari transisi itu di daftar transisi.",
       statusGone:
         "Tidak ada yang ditambahkan. Salah satu dari kedua status sudah tidak ada. Pilih yang lain.",
+      full: "Tidak ada yang ditambahkan. Alur kerja ini memiliki 1.000 transisi, yaitu jumlah terbanyak yang dimungkinkan. Hapus salah satu terlebih dahulu.",
       changedMeanwhile:
         "Seseorang sudah mengubah alur kerja ini sementara itu, jadi transisi belum ditambahkan. Halaman sekarang menampilkan alur kerja terbaru, dan pilihan Anda masih ada di formulir. Periksa dahulu, lalu tambahkan lagi.",
     },
@@ -188,6 +191,7 @@ export const transitionMessages = defineMessages({
       nobody: "Belum ada yang boleh memakainya",
       roles: (roles: string) => `Peran: ${roles}`,
       selected: "Dipilih",
+      unsaved: "Persyaratan belum disimpan",
     },
     selected: {
       close: "Tutup",

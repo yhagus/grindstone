@@ -78,6 +78,8 @@ func testWorkspaceRoles(t *testing.T) {
 	t.Run("delegation", func(t *testing.T) { testDelegation(t, a) })
 	t.Run("the owner", func(t *testing.T) { testOwnerRecovery(t, a) })
 	t.Run("a transfer", func(t *testing.T) { testTransferredPresets(t, a) })
+	t.Run("who may read roles", func(t *testing.T) { testReadableRoles(t, a) })
+	t.Run("unreachable resources", func(t *testing.T) { testUnreachableResources(t, a) })
 	t.Run("the end of a membership", func(t *testing.T) { testEndedAssignments(t, a) })
 	t.Run("who may use the operations", func(t *testing.T) { testRoleAuthority(t, a) })
 	t.Run("failures midway", func(t *testing.T) { testFailedRoleChanges(t, a) })
@@ -230,14 +232,22 @@ func (s team) requireRole(t *testing.T, want workspaceRole) {
 }
 
 // requireManages requires whether the owner of token may assign roles at the
-// scope, which an operation on projects and folders can already show.
+// scope, which an operation on projects and folders can already show. A caller
+// without it must have no other permission there, which hides a project or folder.
 func (s team) requireManages(t *testing.T, token, scopeID string, want bool) {
 	t.Helper()
 	status, _, err := tryHTTP(t.Context(), s.base, "GET", s.path("scopes/"+scopeID+"/assignments"), "", token)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if wanted := map[bool]int{true: 200, false: 403}[want]; status != wanted {
+	wanted := 200
+	if !want {
+		wanted = 404
+		if scopeID == s.w.ID {
+			wanted = 403
+		}
+	}
+	if status != wanted {
 		t.Errorf("reading the assignments at %s = %d, want %d", scopeID, status, wanted)
 	}
 }

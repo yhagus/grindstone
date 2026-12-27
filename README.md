@@ -453,8 +453,8 @@ account. One person can be a member of several workspaces.
 | `GET /api/v1/workspaces/{workspaceId}/members` | Member | Lists the members by name |
 | `DELETE /api/v1/workspaces/{workspaceId}/members/{userId}` | `membership.remove` | Removes a member |
 | `POST /api/v1/workspaces/{workspaceId}/leave` | Member | Ends the caller's own membership |
-| `GET /api/v1/workspaces/{workspaceId}/invitations` | `membership.invite` | Lists the invitations, the newest first, as `open`, `expired`, `accepted` or `revoked` |
-| `POST /api/v1/workspaces/{workspaceId}/invitations` with `{"email": "colleague@example.com"}` | `membership.invite` | Invites a person |
+| `GET /api/v1/workspaces/{workspaceId}/invitations` | `membership.invite` | Lists the invitations, the newest first, as `open`, `expired`, `accepted` or `revoked`, with the roles they confer |
+| `POST /api/v1/workspaces/{workspaceId}/invitations` with `{"email": "colleague@example.com", "assignments": [{"scopeId": "<scope ID>", "roleIds": ["<role ID>"]}]}` | `membership.invite`, and `membership.assign_roles` at each scope | Invites a person, without `assignments` as a member without roles |
 | `DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId}` | `membership.invite` | Withdraws an open invitation |
 | `GET /api/v1/workspace-invitations` | Staff | Lists the open invitations the caller can accept |
 | `POST /api/v1/workspace-invitations/{invitationId}/accept` | The invited user | Joins the workspace and returns it |
@@ -472,6 +472,9 @@ account. One person can be a member of several workspaces.
   the same workspace and address revokes the earlier one. The invited user gets
   409 `WORKSPACE_INVITATION_CLOSED` for one that no longer works.
 - Inviting a member answers 409 `WORKSPACE_MEMBER_EXISTS`.
+- Accepting confers exactly the [roles](#roles-of-a-workspace) the invitation names, as
+  they are by then. Somebody who became a member in the meantime keeps the roles
+  they have and receives none. The issuer may have lost their own rights since.
 - Removing a member and leaving take effect on the next request, end every role
   of that person in the workspace and revoke the open invitations into it for them.
   Other memberships stay. Somebody who joins again starts without roles.
@@ -508,13 +511,15 @@ Neither kind can be assigned as the other, and equal names mean nothing.
 | Operation | Permission | Does |
 | --- | --- | --- |
 | `GET /api/v1/workspaces/{workspaceId}/permissions` | Member | Lists what roles can grant |
-| `GET /api/v1/workspaces/{workspaceId}/roles`, `GET …/roles/{roleId}` | `workspace.manage_roles`, `membership.assign_roles` or `membership.invite` | Shows the roles by name |
+| `GET /api/v1/workspaces/{workspaceId}/roles`, `GET …/roles/{roleId}` | `workspace.manage_roles` or `membership.invite` in the whole workspace, or `membership.assign_roles` at any scope | Shows the roles by name |
 | `POST …/roles` with `{"name": "Developer", "grants": [{"permission": "membership.invite", "condition": "ALL", "target": ""}]}` | `workspace.manage_roles` | Adds a role |
 | `POST …/roles/{roleId}/duplicate` with `{"name": "QA"}` | `workspace.manage_roles` | Copies a role |
 | `PATCH …/roles/{roleId}` with `{"updatedAt": "<updatedAt>", "name": "Engineer"}` | `workspace.manage_roles` | Changes the given fields for everyone who holds the role |
-| `DELETE …/roles/{roleId}` | `workspace.manage_roles` | Deletes a role nobody holds, otherwise 409 `ROLE_IN_USE` |
+| `DELETE …/roles/{roleId}` | `workspace.manage_roles` | Deletes a role that nobody holds and no open invitation names, otherwise 409 `ROLE_IN_USE` |
 | `GET …/scopes/{scopeId}/assignments` | `membership.assign_roles` at the scope | Lists who holds roles there |
 | `PUT …/scopes/{scopeId}/assignments/{userId}` with `{"roleIds": ["<role ID>"], "expectedRoleIds": []}` | `membership.assign_roles` at the scope | Replaces the roles of a member there |
+| `GET …/members/{userId}/effective-permissions?resourceKind=project&resourceId=<ID>` | `membership.assign_roles` at the resource, or oneself | Shows what a member may do with a resource, and which roles decide |
+| `POST …/members/{userId}/effective-permissions` with `{"resourceKind": "project", "resourceId": "<ID>", "proposed": {"scopeId": "<scope ID>", "roleIds": []}}` | The same, and `membership.assign_roles` at the proposed scope | Shows it for roles that a member does not hold yet. It stores nothing and fails as the change itself would |
 
 - A new workspace starts with the presets Owner, Admin, Member and Guest and
   assigns Owner to its owner. They are ordinary roles that can be edited, renamed
@@ -531,7 +536,10 @@ Neither kind can be assigned as the other, and equal names mean nothing.
 - Nobody hands out more than they hold. When a change would give anyone, in any
   scope, a grant that neither they nor the caller hold there, it answers 403
   `DELEGATION_EXCEEDED` and changes nothing. That includes editing a role that others
-  hold and removing roles that kept a member from inheriting more.
+  hold, removing roles that kept a member from inheriting more, and inviting. An open
+  invitation counts as somebody who holds its roles already.
+- A project or folder where the caller has no permission at all answers 404
+  `NOT_FOUND`, like an unknown one.
 - `updatedAt` and `expectedRoleIds` say what a change started from. When somebody else
   was faster, the answer is 409 `ROLE_CHANGED` or `ASSIGNMENTS_CHANGED`.
 

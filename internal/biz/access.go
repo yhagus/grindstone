@@ -32,7 +32,8 @@ type Scope struct {
 	Restricted bool
 }
 
-// Assignee is a user at one scope.
+// Assignee is a user at one scope. The ID of an open invitation stands for the
+// user who will accept it.
 type Assignee struct{ UserID, ScopeID string }
 
 // AccessState is what decides access in a workspace at one moment. It may cover

@@ -52,6 +52,10 @@ service WorkspaceRoleService {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissions"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc PreviewAssignment(PreviewAssignmentRequest) returns (EffectivePermissionsView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissions" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
 }
 
 // WorkspacePermissionView is an action that roles of a workspace can grant.
@@ -180,6 +184,20 @@ message GetEffectivePermissionsRequest {
   string user_id = 2;
   string resource_kind = 3 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
   string resource_id = 4 [(buf.validate.field).string.uuid = true];
+}
+
+message PreviewAssignmentRequest {
+  // Proposed is an assignment as ReplaceScopeAssignment would make it.
+  message Proposed {
+    string scope_id = 1 [(buf.validate.field).string.uuid = true];
+    // An empty list removes the assignment.
+    AssignedRoleIds role_ids = 2 [(buf.validate.field).required = true];
+  }
+  string workspace_id = 1;
+  string user_id = 2;
+  string resource_kind = 3 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+  string resource_id = 4 [(buf.validate.field).string.uuid = true];
+  Proposed proposed = 5 [(buf.validate.field).required = true];
 }
 
 // EffectivePermissionsView explains what a member may do with one resource under

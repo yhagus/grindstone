@@ -132,3 +132,21 @@ func (s *State) ScopedRoles(t *testing.T, workspaceID string) []string {
 	}
 	return strings.Split(list.String, "|")
 }
+
+// InsertWorkspaceInvitation stores an open invitation into the workspace for an
+// address, as it was before invitations conferred roles.
+func (s *State) InsertWorkspaceInvitation(t *testing.T, id, workspaceID, email string) {
+	t.Helper()
+	s.exec(t, `INSERT INTO workspace_invitations(id, workspace_id, email, created_at, expires_at)
+		VALUES ($1, $2, $3, now(), now() + interval '1 day')`, id, workspaceID, email)
+}
+
+// InsertInvitationRole lets an invitation confer the role of that name in its
+// whole workspace.
+func (s *State) InsertInvitationRole(t *testing.T, invitationID, role string) {
+	t.Helper()
+	s.exec(t, `INSERT INTO workspace_invitation_roles(invitation_id, workspace_id, scope_id, role_id)
+		SELECT workspace_invitations.id, workspace_invitations.workspace_id, workspace_invitations.workspace_id, roles.id
+		FROM workspace_invitations JOIN roles ON roles.workspace_id = workspace_invitations.workspace_id
+		WHERE workspace_invitations.id = $1 AND roles.name = $2`, invitationID, role)
+}

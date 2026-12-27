@@ -419,8 +419,13 @@ func testItemPreviewAuthority(t *testing.T, a identityAdmin) {
 		apiHTTP(t, a.base, "GET", s.path(previewPath(userID, kind, resource)), "", token, status, code)
 	}
 	ask(managing, id, "work_item", item, 200, "")
-	ask(managing, id, "work_item", above, 403, "AUTH_FORBIDDEN")
+	ask(managing, id, "work_item", above, 404, "NOT_FOUND")
+	ask(managing, manager, "work_item", above, 404, "NOT_FOUND")
 	ask(token, id, "work_item", above, 200, "")
+	// A role that shows the project does not show its items.
+	folderViewer, viewing := s.member(t, "asking-item-viewer", s.role(t, "Folder viewer", all("folder.view")...))
+	ask(viewing, folderViewer, "project", project, 200, "")
+	ask(viewing, folderViewer, "work_item", above, 404, "NOT_FOUND")
 	ask(token, manager, "work_item", item, 403, "AUTH_FORBIDDEN")
 	ask(token, id, "work_item", unknownID, 404, "NOT_FOUND")
 	ask(token, id, "work_item", folder, 404, "NOT_FOUND")

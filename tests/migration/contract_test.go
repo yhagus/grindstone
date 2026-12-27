@@ -127,6 +127,17 @@ var (
 		})),
 		"total": integer, "page": integer, "limit": integer,
 	})
+	workspaceInvitationView = object(map[string]shape{
+		"id": id, "email": email, "status": oneOf("open", "expired", "accepted", "revoked"),
+		"createdAt": instant, "expiresAt": instant, "acceptedAt": nullableInstant, "revokedAt": nullableInstant,
+		"assignments": arrayOf(*object(map[string]shape{
+			"scope": *object(map[string]shape{"id": id, "kind": oneOf("workspace", "project", "folder")}),
+			"roles": arrayOf(*object(map[string]shape{"id": id, "name": text})),
+		})),
+	})
+	workspaceInvitationPage = object(map[string]shape{
+		"items": arrayOf(*workspaceInvitationView), "total": integer, "page": integer, "limit": integer,
+	})
 	receivedInvitationPage = object(map[string]shape{
 		"items": arrayOf(*object(map[string]shape{
 			"id": id, "createdAt": instant, "expiresAt": instant,
@@ -294,10 +305,10 @@ var operations = map[string]operation{
 		query: map[string]shape{"page": integer, "limit": integer}},
 	"MembershipService_RemoveMember":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/members/{userId}", status: 204},
 	"MembershipService_LeaveWorkspace": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/leave", status: 204},
-	"MembershipService_ListWorkspaceInvitations": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/invitations", status: 200, reply: invitationPage,
+	"MembershipService_ListWorkspaceInvitations": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/invitations", status: 200, reply: workspaceInvitationPage,
 		query: map[string]shape{"page": integer, "limit": integer}},
-	"MembershipService_IssueWorkspaceInvitation": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/invitations", status: 201, reply: invitationView,
-		request: object(map[string]shape{"email": email})},
+	"MembershipService_IssueWorkspaceInvitation": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/invitations", status: 201, reply: workspaceInvitationView,
+		request: object(map[string]shape{"email": email, "assignments?": arrayOf(*object(map[string]shape{"scopeId": id, "roleIds": arrayOf(id)}))})},
 	"MembershipService_WithdrawWorkspaceInvitation": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}", status: 204},
 	"MembershipService_ListReceivedInvitations": {method: "GET", path: "/api/v1/workspace-invitations", status: 200, reply: receivedInvitationPage,
 		query: map[string]shape{"page": integer, "limit": integer}},
@@ -320,6 +331,8 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"roleIds": arrayOf(id), "expectedRoleIds": arrayOf(id)})},
 	"WorkspaceRoleService_GetEffectivePermissions": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions", status: 200, reply: effectivePermissions,
 		query: map[string]shape{"resourceKind": scopeKind, "resourceId": id}, queryRequired: true},
+	"WorkspaceRoleService_PreviewAssignment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions", status: 200, reply: effectivePermissions,
+		request: object(map[string]shape{"resourceKind": scopeKind, "resourceId": id, "proposed": *object(map[string]shape{"scopeId": id, "roleIds": arrayOf(id)})})},
 }
 
 // testContract compares the running API and its published description with
@@ -746,6 +759,15 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkspaceRoleService_GetEffectivePermissions", previewed, 404, "NOT_FOUND")
 	previewed.query = ""
 	c.fail(t, "WorkspaceRoleService_GetEffectivePermissions", previewed, 400, "VALIDATION_FAILED", "resourceId", "resourceKind")
+	proposal := request{token: owner, params: previewed.params, body: `{"resourceKind":"workspace","resourceId":"` + workspaceID[0] +
+		`","proposed":{"scopeId":"` + workspaceID[0] + `","roleIds":["` + inviterID[1] + `"]}}`}
+	c.ok(t, "WorkspaceRoleService_PreviewAssignment", proposal)
+	proposal.body = ""
+	c.fail(t, "WorkspaceRoleService_PreviewAssignment", proposal, 400, "VALIDATION_FAILED", "proposed", "resourceId", "resourceKind")
+	conferring := request{token: owner, params: workspaceID,
+		body: `{"email":"conferred@example.test","assignments":[{"scopeId":"` + workspaceID[0] + `","roleIds":["` + inviterID[1] + `"]}]}`}
+	c.ok(t, "MembershipService_IssueWorkspaceInvitation", conferring)
+	c.ok(t, "MembershipService_ListWorkspaceInvitations", request{token: owner, params: workspaceID, query: "?page=1&limit=1"})
 	c.fail(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: inviterID}, 409, "ROLE_IN_USE")
 	c.ok(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: []string{workspaceID[0], field(t, duplicate, "id")}})
 

@@ -38,6 +38,8 @@ People managing roles can delegate only permissions they hold within the relevan
 
 A change may give nobody, in any scope, a grant they did not have there unless the person making it holds that grant in the same scope. This covers everyone who holds or inherits a changed role. It also covers removing an assignment, because the member may inherit more without it. A change that exceeds the limit is refused as a whole.
 
+An open invitation counts as a person who holds the roles it names. Their grants are checked when it is issued and whenever one of the roles changes, and the roles cannot be deleted. Accepting it therefore needs no further check, even when the issuer has lost their rights. It confers those roles on a new member only.
+
 ## Central authorization
 
 Keep the Protobuf operation policy as the entry check. A shared Go authorization component evaluates the active identity, operation, membership, resource scope, applicable role grants and field conditions. The use case also enforces [workflow requirements](0007-reuse-workflows-and-configure-status-categories.md#transition-requirements) before changing state.
@@ -48,6 +50,6 @@ For example, a Developer allowed to move assigned items from Pending to Ready to
 
 Roles of the installation and of workspaces share the tables `roles`, `role_permissions` and `user_roles`, where a missing workspace marks those of the installation. Every query on them has to say which kind it means. The [API permission check](../../internal/server/access.go) covers the installation and the active identity. Operations on a workspace add the [scoped decision](../../internal/biz/access.go) themselves. A change made of several parts is allowed only when every part is, judged by the creator and the assignees that the item had before it.
 
-The [preview of effective permissions](../../internal/biz/access_preview.go) asks the same decision, so it cannot disagree with the operations. It lists only actions that can be taken on that kind of resource. A project does not show a grant to invite members, for example, because only the assignment at the whole workspace counts for that. Any member may preview their own permissions. Previewing those of somebody else needs the right to assign roles in the scope of the resource.
+The [preview of effective permissions](../../internal/biz/access_preview.go) asks the same decision, so it cannot disagree with the operations. It lists only actions that can be taken on that kind of resource. A project does not show a grant to invite members, for example, because only the assignment at the whole workspace counts for that. Any member may preview their own permissions. Previewing those of somebody else needs the right to assign roles in the scope of the resource. A preview can also show the result of an assignment before anyone makes it. It takes the same authority as the assignment, so it reveals nothing to people who could not make the change. Previews and assignments treat a project, folder or work item where the caller has no permission as unknown.
 
 [Navigation](../../internal/biz/navigation.go) contains the scopes where a user may view all folders, pages or work items, and the ancestors of these with no more than their ID, kind and place. A view limited to created or assigned items does not reveal a scope.

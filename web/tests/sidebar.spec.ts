@@ -3,7 +3,7 @@ import type { Locator } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
 import { findFaintParts } from "./support/contrast";
-import { refuseOnce } from "./support/dashboards";
+import { openUserMenu, refuseOnce } from "./support/dashboards";
 import { expectSidebarWidth, PHONE, sidebarEdge } from "./support/navigation";
 import {
   chooseLanguage,
@@ -43,6 +43,7 @@ const LANGUAGES = [
     hidden: "1 hidden",
     hideTeam: "Hide Team",
     showTeam: "Show Team",
+    teamUp: "Move Team up",
     managementUp: "Move Management up",
     managementMoved: "Management is now 1 of 2.",
     settingsUp: "Move Settings up",
@@ -74,6 +75,7 @@ const LANGUAGES = [
     hidden: "1 disembunyikan",
     hideTeam: "Sembunyikan Tim",
     showTeam: "Tampilkan Tim",
+    teamUp: "Naikkan Tim",
     managementUp: "Naikkan Pengelolaan",
     managementMoved: "Pengelolaan sekarang ke-1 dari 2.",
     settingsUp: "Naikkan Pengaturan",
@@ -122,6 +124,11 @@ for (const text of LANGUAGES) {
 
       await navigation.getByRole("button", { name: text.customize }).press("Enter");
       const dialog = page.getByRole("dialog", { name: text.customize });
+      // The first section has no place above it.
+      const teamUp = dialog.getByRole("button", { name: text.teamUp });
+      await teamUp.press("Enter");
+      await expect(teamUp).toBeFocused();
+      await expect(dialog.getByRole("status").first()).toBeEmpty();
       const settingsUp = dialog.getByRole("button", { name: text.settingsUp });
       await settingsUp.press("Enter");
       await expect(settingsUp).toBeFocused();
@@ -301,6 +308,50 @@ test("keeps the sidebars of two workspaces apart on every device", async ({
     "false",
   );
   await other.close();
+});
+
+test("shows where the focus goes when the last favorite is removed", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await saveNavigation(request, owner, workspace.id, { favorites: [favorite("members")] });
+  await page.goto(`/${workspace.slug}`);
+  await submitSignInForm(page, owner);
+  await page.getByRole("button", { name: "Customize sidebar" }).press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Remove Members from favorites" }).press("Enter");
+
+  const title = dialog.getByRole("heading", { name: "Favorites" });
+  await expect(title).toBeFocused();
+  await expect(title).toHaveCSS("outline-style", "solid");
+});
+
+test("keeps the sidebar of a dashboard from the next user of the device", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/login");
+  await submitSignInForm(page, await createUser(request, ["user"]));
+  await sidebarEdge(page).press("End");
+  await expectSidebarWidth(page, 480);
+  await page.reload();
+  await expectSidebarWidth(page, 480);
+  await openUserMenu(page);
+  await page.getByRole("banner").getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).join())).not.toContain("sidebar:");
+
+  await submitSignInForm(page, await createUser(request, ["user"]));
+  await expectSidebarWidth(page, 240);
+  await openUserMenu(page);
+  await page.getByRole("banner").getByRole("button", { name: "Sign out" }).click();
+
+  await submitSignInForm(page, await createUser(request, ["admin"]));
+  await sidebarEdge(page).press("End");
+  await expectSidebarWidth(page, 480);
+  await openUserMenu(page);
+  await page.getByRole("banner").getByRole("button", { name: "Sign out" }).click();
+  await submitSignInForm(page, await createUser(request, ["admin"]));
+  await expectSidebarWidth(page, 240);
 });
 
 test("saves a drag once and keeps its end when the user leaves at once", async ({

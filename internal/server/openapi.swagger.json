@@ -6326,68 +6326,6 @@
         "email"
       ]
     },
-    "ListWorkItemActivitiesResponseActivity": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "kind": {
-          "type": "string",
-          "enum": [
-            "created",
-            "updated",
-            "status_replaced"
-          ],
-          "description": "status_replaced is a change of the status that came with one of the workflow."
-        },
-        "actor": {
-          "$ref": "#/definitions/ListWorkItemActivitiesResponseActor"
-        },
-        "at": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "changes": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1ListWorkItemActivitiesResponseChange"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "kind",
-        "actor",
-        "at",
-        "changes"
-      ]
-    },
-    "ListWorkItemActivitiesResponseActor": {
-      "type": "object",
-      "properties": {
-        "kind": {
-          "type": "string",
-          "enum": [
-            "user"
-          ]
-        },
-        "id": {
-          "type": "string",
-          "format": "uuid",
-          "description": "Absent, like the name, once the account is deleted."
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "description": "Actor is who made a change.",
-      "required": [
-        "kind"
-      ]
-    },
     "ListWorkflowViewWorkflow": {
       "type": "object",
       "properties": {
@@ -7398,6 +7336,33 @@
         "updatedAt"
       ]
     },
+    "UpdateTransitionGrantsRequestChange": {
+      "type": "object",
+      "properties": {
+        "roleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "transitionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conditions": {
+          "$ref": "#/definitions/v1GrantConditions"
+        },
+        "expectedConditions": {
+          "$ref": "#/definitions/v1GrantConditions",
+          "description": "The conditions that the role had when the change started."
+        }
+      },
+      "description": "Change makes conditions the only ones of the role for the transition.",
+      "required": [
+        "roleId",
+        "transitionId",
+        "conditions",
+        "expectedConditions"
+      ]
+    },
     "UserServiceSetUserIdentityBody": {
       "type": "object",
       "properties": {
@@ -7459,6 +7424,52 @@
         "identityType",
         "enabled",
         "roles"
+      ]
+    },
+    "WorkItemActivityActor": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "user"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent, like the name, once the account is deleted."
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Actor is who made a change.",
+      "required": [
+        "kind"
+      ]
+    },
+    "WorkItemActivityFieldChange": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "status, or a key as in editableFields."
+        },
+        "before": {
+          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change.",
+          "x-nullable": true
+        },
+        "after": {
+          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change.",
+          "x-nullable": true
+        }
+      },
+      "description": "FieldChange is one field with its values as they were called then.",
+      "required": [
+        "field",
+        "before",
+        "after"
       ]
     },
     "WorkItemPriorityServiceArrangeWorkItemPrioritiesBody": {
@@ -7959,7 +7970,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1UpdateTransitionGrantsRequestChange"
+            "$ref": "#/definitions/UpdateTransitionGrantsRequestChange"
           }
         }
       },
@@ -9383,7 +9394,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/ListWorkItemActivitiesResponseActivity"
+            "$ref": "#/definitions/v1WorkItemActivity"
           },
           "description": "The newest first. What the caller may not view now is left out."
         },
@@ -9395,29 +9406,6 @@
       },
       "required": [
         "items"
-      ]
-    },
-    "v1ListWorkItemActivitiesResponseChange": {
-      "type": "object",
-      "properties": {
-        "field": {
-          "type": "string",
-          "description": "status, or a key as in editableFields."
-        },
-        "before": {
-          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change.",
-          "x-nullable": true
-        },
-        "after": {
-          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change.",
-          "x-nullable": true
-        }
-      },
-      "description": "Change is one field with its values as they were called then.",
-      "required": [
-        "field",
-        "before",
-        "after"
       ]
     },
     "v1ListWorkItemsResponse": {
@@ -11054,33 +11042,6 @@
         "name"
       ]
     },
-    "v1UpdateTransitionGrantsRequestChange": {
-      "type": "object",
-      "properties": {
-        "roleId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "transitionId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "conditions": {
-          "$ref": "#/definitions/v1GrantConditions"
-        },
-        "expectedConditions": {
-          "$ref": "#/definitions/v1GrantConditions",
-          "description": "The conditions that the role had when the change started."
-        }
-      },
-      "description": "Change makes conditions the only ones of the role for the transition.",
-      "required": [
-        "roleId",
-        "transitionId",
-        "conditions",
-        "expectedConditions"
-      ]
-    },
     "v1UserSessionView": {
       "type": "object",
       "properties": {
@@ -11288,6 +11249,46 @@
       },
       "required": [
         "token"
+      ]
+    },
+    "v1WorkItemActivity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "created",
+            "updated",
+            "status_replaced"
+          ],
+          "description": "status_replaced is a change of the status that came with one of the workflow."
+        },
+        "actor": {
+          "$ref": "#/definitions/WorkItemActivityActor"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkItemActivityFieldChange"
+          }
+        }
+      },
+      "description": "WorkItemActivity is an entry in the history of a work item.",
+      "required": [
+        "id",
+        "kind",
+        "actor",
+        "at",
+        "changes"
       ]
     },
     "v1WorkItemAssigneeIds": {

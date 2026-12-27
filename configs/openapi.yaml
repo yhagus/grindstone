@@ -1003,11 +1003,11 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.ListWorkItemActivitiesResponse
       option: {jsonSchema: {required: [items]}}
-    - message: api.workspace.v1.ListWorkItemActivitiesResponse.Activity
+    - message: api.workspace.v1.WorkItemActivity
       option: {jsonSchema: {required: [id, kind, actor, at, changes]}}
-    - message: api.workspace.v1.ListWorkItemActivitiesResponse.Actor
+    - message: api.workspace.v1.WorkItemActivity.Actor
       option: {jsonSchema: {required: [kind]}}
-    - message: api.workspace.v1.ListWorkItemActivitiesResponse.Change
+    - message: api.workspace.v1.WorkItemActivity.FieldChange
       option: {jsonSchema: {required: [field, before, after]}}
     - message: api.workspace.v1.WorkflowView
       option: {jsonSchema: {required: [id, name, description, childrenPolicy, statuses, transitions, createdAt, updatedAt]}}
@@ -1310,21 +1310,21 @@ openapiOptions:
       option: *itemAssignees
     - field: api.workspace.v1.UpdateWorkItemRequest.updated_at
       option: {description: The updatedAt of the work item that the edit started from. Send it exactly as received.}
-    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Actor.kind
+    - field: api.workspace.v1.WorkItemActivity.Actor.kind
       option: {enum: [user]}
-    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Activity.kind
+    - field: api.workspace.v1.WorkItemActivity.kind
       option:
         description: "status_replaced is a change of the status that came with one of the workflow."
         enum: [created, updated, status_replaced]
-    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Change.field
+    - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or a key as in editableFields."}
-    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Change.before
+    - field: api.workspace.v1.WorkItemActivity.FieldChange.before
       option: &itemValue
         description: >-
           null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type,
           priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change.
         extensions: {x-nullable: true}
-    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Change.after
+    - field: api.workspace.v1.WorkItemActivity.FieldChange.after
       option: *itemValue
     - field: api.workspace.v1.WorkflowImpact.Status.replacement_ids
       option:
@@ -2089,9 +2089,9 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.ListAssignableMembersResponse.Member.id
       option: *uuid
-    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Activity.id
+    - field: api.workspace.v1.WorkItemActivity.id
       option: *uuid
-    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Actor.id
+    - field: api.workspace.v1.WorkItemActivity.Actor.id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemActivitiesResponse.next_cursor
       option: *uuid

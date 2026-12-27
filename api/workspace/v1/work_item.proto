@@ -252,7 +252,8 @@ message ListWorkItemActivitiesRequest {
   optional string cursor = 3 [(buf.validate.field).string.uuid = true];
   optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
 }
-message ListWorkItemActivitiesResponse {
+// WorkItemActivity is an entry in the history of a work item.
+message WorkItemActivity {
   // Actor is who made a change.
   message Actor {
     string kind = 1;
@@ -260,21 +261,21 @@ message ListWorkItemActivitiesResponse {
     optional string id = 2;
     optional string name = 3;
   }
-  // Change is one field with its values as they were called then.
-  message Change {
+  // FieldChange is one field with its values as they were called then.
+  message FieldChange {
     string field = 1;
     google.protobuf.Value before = 2;
     google.protobuf.Value after = 3;
   }
-  message Activity {
-    string id = 1;
-    string kind = 2;
-    Actor actor = 3;
-    google.protobuf.Timestamp at = 4;
-    repeated Change changes = 5;
-  }
+  string id = 1;
+  string kind = 2;
+  Actor actor = 3;
+  google.protobuf.Timestamp at = 4;
+  repeated FieldChange changes = 5;
+}
+message ListWorkItemActivitiesResponse {
   // The newest first. What the caller may not view now is left out.
-  repeated Activity items = 1;
+  repeated WorkItemActivity items = 1;
   // Absent on the last page.
   optional string next_cursor = 2;
 }

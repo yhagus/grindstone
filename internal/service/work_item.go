@@ -92,8 +92,8 @@ func (s *WorkItemService) ListWorkItemActivities(ctx context.Context, in *v1.Lis
 	out := &v1.ListWorkItemActivitiesResponse{}
 	for _, e := range entries {
 		// Every actor is a user until automations exist.
-		view := &v1.ListWorkItemActivitiesResponse_Activity{Id: e.ID, Kind: string(e.Kind), At: timestamppb.New(e.At),
-			Actor: &v1.ListWorkItemActivitiesResponse_Actor{Kind: "user", Id: optional(e.Actor.ID), Name: optional(e.Actor.Name)}}
+		view := &v1.WorkItemActivity{Id: e.ID, Kind: string(e.Kind), At: timestamppb.New(e.At),
+			Actor: &v1.WorkItemActivity_Actor{Kind: "user", Id: optional(e.Actor.ID), Name: optional(e.Actor.Name)}}
 		for _, c := range e.Changes {
 			before, err := structpb.NewValue(c.Before)
 			if err != nil {
@@ -103,7 +103,7 @@ func (s *WorkItemService) ListWorkItemActivities(ctx context.Context, in *v1.Lis
 			if err != nil {
 				return nil, err
 			}
-			view.Changes = append(view.Changes, &v1.ListWorkItemActivitiesResponse_Change{Field: c.Field, Before: before, After: after})
+			view.Changes = append(view.Changes, &v1.WorkItemActivity_FieldChange{Field: c.Field, Before: before, After: after})
 		}
 		out.Items = append(out.Items, view)
 	}

@@ -366,8 +366,9 @@ func (uc WorkflowUsecase) PreviewRetirement(ctx context.Context, actor Actor, wo
 //
 // from is as for AddStatus, and revision that of the impact that the actor saw. Retire
 // returns WorkflowChanged as Update does, InvalidRetirement for a status or replacement
-// that the workflow does not have or that is retired itself, ImpactChanged, and
-// StatusReplacementRequired for a status with work items and no replacement.
+// that the workflow does not have or that is retired itself, ImpactChanged,
+// StatusReplacementRequired for a status with work items and no replacement, and
+// StatusEffectMismatch as AccessState.mayReplaceStatus decides.
 func (uc WorkflowUsecase) Retire(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, revision string, retired []StatusReplacement) (Workflow, error) {
 	move := statusMove{replacements: loweredReplacements(retired), refused: InvalidRetirement, revision: &revision}
 	statusIDs := make([]string, len(retired))

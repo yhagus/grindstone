@@ -20,7 +20,7 @@ const {
   failure,
   reload,
   nameOptions,
-} = useAssignablePeople(props.workspaceId, props.listId);
+} = useAssignablePeople(props.workspaceId, () => props.listId);
 
 const person = computed({
   get: () => (typeof model.value === "string" ? model.value : ""),

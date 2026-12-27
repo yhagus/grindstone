@@ -23,12 +23,17 @@ interface AssignablePeople extends LoadedPeople {
 }
 
 /**
- * The people who could be assigned to a work item in the list. Without a list, as in the settings of a
- * project, every member of the workspace.
+ * The people who could be assigned to a work item in the list, also after that became another one. Without a
+ * list from the start, as in the settings of a project, every member of the workspace.
  */
-export function useAssignablePeople(workspaceId: string, listId?: string): AssignablePeople {
+export function useAssignablePeople(
+  workspaceId: string,
+  readListId: () => string | undefined,
+): AssignablePeople {
   const messages = useMessages(customFieldMessages);
-  const loaded = listId ? useAssignableMembers(workspaceId, listId) : useEveryMember(workspaceId);
+  const loaded = readListId()
+    ? useAssignableMembers(workspaceId, () => readListId() ?? "")
+    : useEveryMember(workspaceId);
 
   return {
     ...loaded,
@@ -45,18 +50,18 @@ export function useAssignablePeople(workspaceId: string, listId?: string): Assig
   };
 }
 
-function useAssignableMembers(workspaceId: string, listId: string): LoadedPeople {
+function useAssignableMembers(workspaceId: string, readListId: () => string): LoadedPeople {
   const { $api } = useNuxtApp();
 
   function loadPage(query: { page: number; limit: number }) {
-    const params = { path: { workspaceId, listId }, query };
+    const params = { path: { workspaceId, listId: readListId() }, query };
     return unwrap(
       $api.GET("/api/v1/workspaces/{workspaceId}/lists/{listId}/assignable-members", { params }),
     );
   }
 
   const { answer, failure, reload } = useSharedAnswer(
-    `workspace:${workspaceId}:list:${listId}:assignable-members`,
+    () => `workspace:${workspaceId}:list:${readListId()}:assignable-members`,
     () => loadEveryPage(loadPage),
   );
   return { people: answer, failure, reload };

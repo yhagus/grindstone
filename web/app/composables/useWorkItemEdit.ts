@@ -74,7 +74,7 @@ export function useWorkItemEdit(
   }
 
   const commit = (): Promise<void> => save(false);
-  openItem.registerEdit(commit);
+  openItem.registerEdit(commit, edit.isEdited);
   reportUnsavedEdits(edit.isEdited);
 
   return {

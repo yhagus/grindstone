@@ -20,7 +20,7 @@ const primaryId = defineModel<string>("primaryId", { required: true });
 const messages = useMessages(workItemMessages);
 const { people, failure, reload, nameOptions } = useAssignablePeople(
   props.workspaceId,
-  props.listId,
+  () => props.listId,
 );
 
 const options = computed(() => nameOptions(assignees.value, props.known));

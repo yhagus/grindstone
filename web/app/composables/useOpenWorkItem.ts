@@ -39,8 +39,13 @@ export interface OpenWorkItem {
   move(toStatusId: string, isConfirmed: boolean): Promise<void>;
   /** What the last changes came to. */
   progress: ComputedRef<"idle" | "saving" | "saved">;
-  /** `commit` saves what somebody is still editing. It counts until the calling component is gone. */
-  registerEdit(commit: () => Promise<void>): void;
+  /**
+   * `commit` saves what somebody is still editing, and `isEdited` tells whether anything is left. Both count
+   * until the calling component is gone.
+   */
+  registerEdit(commit: () => Promise<void>, isEdited: Readonly<Ref<boolean>>): void;
+  /** Whether a registered edit is not saved. After `finishSaving()`, only the user can decide about it. */
+  hasUnsavedEdits: ComputedRef<boolean>;
   /** Saves every edit that can be saved, and waits for that. Never throws. */
   finishSaving(): Promise<void>;
   /** `focus` leads to the controls of `fields`. It counts until the calling component is gone. */
@@ -76,7 +81,7 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     );
     // A change can end while an older state is on its way.
     const shown = item.value;
-    return { address: key, item: shown && isLater(shown, found) ? shown : found };
+    return { address: key, item: shown && isLaterState(shown, found) ? shown : found };
   }
 
   const { data, error, refresh } = useAsyncData(
@@ -159,7 +164,7 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
 
   /** Two changes at once would refuse each other, so each waits for the one before it. */
   let lastChange: Promise<unknown> = Promise.resolve();
-  const commits = new Set<() => Promise<void>>();
+  const registeredEdits = shallowReactive(new Map<() => Promise<void>, Readonly<Ref<boolean>>>());
   const controls = shallowReactive(new Map<WorkItemFieldKey, () => void>());
   const sectionControls = shallowReactive(new Map<WorkItemSectionName, () => void>());
 
@@ -174,7 +179,7 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   }
 
   async function finishSaving(): Promise<void> {
-    await Promise.all([...commits].map((commit) => commit()));
+    await Promise.all([...registeredEdits.keys()].map((commit) => commit()));
   }
 
   function isEditable(key: WorkItemFieldKey): boolean {
@@ -223,10 +228,13 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
       if (pendingChanges.value > 0) return "saving";
       return wasSaved.value ? "saved" : "idle";
     }),
-    registerEdit(commit) {
-      commits.add(commit);
-      onScopeDispose(() => commits.delete(commit));
+    registerEdit(commit, isEdited) {
+      registeredEdits.set(commit, isEdited);
+      onScopeDispose(() => registeredEdits.delete(commit));
     },
+    hasUnsavedEdits: computed(() =>
+      [...registeredEdits.values()].some((isEdited) => isEdited.value),
+    ),
     finishSaving,
     registerControls(fields, focus) {
       const own = fields.map((field) => [toWorkItemFieldKey(field), () => focus(field)] as const);
@@ -255,8 +263,4 @@ function readFields(item: WorkItem, edits: WorkItemEdits): WorkItemEdits {
 
 function isAnswerFor(key: string, answer: AddressAnswer | undefined): answer is AddressAnswer {
   return key === answer?.address || key === answer?.item.key;
-}
-
-function isLater(one: WorkItem, other: WorkItem): boolean {
-  return one.id === other.id && Date.parse(one.updatedAt) > Date.parse(other.updatedAt);
 }

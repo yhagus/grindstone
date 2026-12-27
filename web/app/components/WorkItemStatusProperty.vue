@@ -96,7 +96,10 @@ const problem = computed(() => {
 });
 
 // A choice that nobody submitted looks like a move that happened.
-reportUnsavedEdits(computed(() => target.value !== undefined));
+const isChoicePending = computed(() => target.value !== undefined);
+reportUnsavedEdits(isChoicePending);
+// Only the user can submit it.
+props.openItem.registerEdit(async () => {}, isChoicePending);
 
 // The workflow can have got another status since it was loaded.
 watch(transitions, () => {

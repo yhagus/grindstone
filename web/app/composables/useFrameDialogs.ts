@@ -1,8 +1,16 @@
 /**
  * The dialogs that a command can open, wherever their buttons are. "leave" asks about unsaved edits.
- * Open "tree" with `openTreeDialog()` of `useTreeDialog()`, which says what it is about.
+ * "move-item" moves the open work item, and "move-items" those chosen in a list. Open "tree" with `openTreeDialog()` of `useTreeDialog()`, which says what it is about.
  */
-export type FrameDialog = "commands" | "shortcuts" | "preferences" | "sidebar" | "leave" | "tree";
+export type FrameDialog =
+  | "commands"
+  | "shortcuts"
+  | "preferences"
+  | "sidebar"
+  | "leave"
+  | "tree"
+  | "move-item"
+  | "move-items";
 
 interface FrameDialogs {
   /** At most one is open, so that none covers another. */

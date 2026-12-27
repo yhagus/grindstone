@@ -128,6 +128,7 @@ export const workItemMessages = defineMessages({
         linked: "linked a work item",
         unlinked: "removed a link",
         parent_changed: "changed the hierarchy",
+        moved: "moved the work item to another list",
       },
       set: (value: string) => `set to ${value}`,
       replaced: (before: string, after: string) => `from ${before} to ${after}`,
@@ -140,6 +141,9 @@ export const workItemMessages = defineMessages({
         count === 1
           ? "a work item that you may not view"
           : `${count} work items that you may not view`,
+      /** The fields of a move, and a list or project that the user may not view. */
+      places: { list: "List", project: "Project", key: "Key" },
+      hiddenPlace: "a place that you may not view",
       before: "Before",
       after: "After",
       /** Opens a long text. */
@@ -274,6 +278,7 @@ export const workItemMessages = defineMessages({
         linked: "menautkan item kerja",
         unlinked: "menghapus tautan",
         parent_changed: "mengubah hierarki",
+        moved: "memindahkan item kerja ke daftar lain",
       },
       set: (value: string) => `diisi dengan ${value}`,
       replaced: (before: string, after: string) => `dari ${before} menjadi ${after}`,
@@ -281,6 +286,8 @@ export const workItemMessages = defineMessages({
       subItemAdded: (item: string) => `ditambah ${item}`,
       subItemRemoved: (item: string) => `dikeluarkan ${item}`,
       hiddenItems: (count: number) => `${count} item kerja yang tidak dapat Anda lihat`,
+      places: { list: "Daftar", project: "Proyek", key: "Kunci" },
+      hiddenPlace: "tempat yang tidak dapat Anda lihat",
       before: "Sebelum",
       after: "Sesudah",
       showText: "Tampilkan teks",

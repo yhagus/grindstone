@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 
 	"gorm.io/gorm"
@@ -50,9 +51,25 @@ func (s *Store) WithAccessTransaction(ctx context.Context, fn func(tx *gorm.DB, 
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(tx, workspaceWriter{tx}) })
 }
 
+// WithAccessSnapshot runs fn on one snapshot of the database, which nothing that
+// happens meanwhile changes. tx only reads. snapshot is s within it. Whatever
+// belongs to one answer, such as rows, their count and the rights that chose
+// them, has to be read in one snapshot.
+func (s *Store) WithAccessSnapshot(ctx context.Context, fn func(tx *gorm.DB, snapshot *Store) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(tx, &Store{db: tx}) },
+		&sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+}
+
 func (w workspaceWriter) ActorAccess(ctx context.Context, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
 	return actorAccess(w.tx.WithContext(ctx), actor, workspaceID, scopeID)
 }
+
+// eligibleActor holds when the actor may have rights in the workspace: they act as
+// Staff, the identity is enabled and they are a member. Rows of user_roles alone
+// do not say so.
+const eligibleActor = `(@identity = 'staff'
+	AND EXISTS (SELECT FROM workspace_memberships WHERE workspace_id = @workspace AND user_id = @user)
+	AND EXISTS (SELECT FROM user_identities WHERE user_id = @user AND identity_type = 'staff' AND enabled))`
 
 // actorAccess reads the scope with scopeID and those above it, or with an empty
 // scopeID every scope of the workspace. It reads everything in one statement.
@@ -76,9 +93,7 @@ func actorAccess(db *gorm.DB, actor biz.Actor, workspaceID, scopeID string) (biz
 			SELECT above.id, above.workspace_id, above.kind, above.parent_id, above.restricted FROM access_scopes AS above
 			JOIN path ON above.workspace_id = path.workspace_id AND above.id = path.parent_id
 		), actor AS (
-			SELECT @identity = 'staff'
-				AND EXISTS (SELECT FROM workspace_memberships WHERE workspace_id = @workspace AND user_id = @user)
-				AND EXISTS (SELECT FROM user_identities WHERE user_id = @user AND identity_type = 'staff' AND enabled) AS eligible
+			SELECT `+eligibleActor+` AS eligible
 		)
 		SELECT path.*, workspaces.owner_id, actor.eligible, roles.id AS role_id, roles.name AS role_name,
 			role_permissions.permission, role_permissions.condition, role_permissions.target

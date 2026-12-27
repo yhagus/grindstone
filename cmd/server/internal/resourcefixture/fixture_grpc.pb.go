@@ -20,7 +20,9 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	FixtureService_GetItem_FullMethodName       = "/cmd.server.internal.resourcefixture.FixtureService/GetItem"
+	FixtureService_ListItems_FullMethodName     = "/cmd.server.internal.resourcefixture.FixtureService/ListItems"
 	FixtureService_ChangeItem_FullMethodName    = "/cmd.server.internal.resourcefixture.FixtureService/ChangeItem"
+	FixtureService_QueueChange_FullMethodName   = "/cmd.server.internal.resourcefixture.FixtureService/QueueChange"
 	FixtureService_DeleteItem_FullMethodName    = "/cmd.server.internal.resourcefixture.FixtureService/DeleteItem"
 	FixtureService_GetNavigation_FullMethodName = "/cmd.server.internal.resourcefixture.FixtureService/GetNavigation"
 )
@@ -33,7 +35,12 @@ const (
 // has them. Only tests build a server with it.
 type FixtureServiceClient interface {
 	GetItem(ctx context.Context, in *GetItemRequest, opts ...grpc.CallOption) (*ItemView, error)
+	// ListItems filters, sorts and groups by what the caller may view of each item.
+	ListItems(ctx context.Context, in *ListItemsRequest, opts ...grpc.CallOption) (*ListItemsResponse, error)
 	ChangeItem(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*ChangeItemResponse, error)
+	// QueueChange lets a worker make the change for the caller. It checks nothing
+	// itself, because their rights count when the worker runs.
+	QueueChange(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*QueueChangeResponse, error)
 	// DeleteItem declares no access, so nobody may call it.
 	DeleteItem(ctx context.Context, in *DeleteItemRequest, opts ...grpc.CallOption) (*DeleteItemResponse, error)
 	GetNavigation(ctx context.Context, in *GetNavigationRequest, opts ...grpc.CallOption) (*GetNavigationResponse, error)
@@ -57,10 +64,30 @@ func (c *fixtureServiceClient) GetItem(ctx context.Context, in *GetItemRequest, 
 	return out, nil
 }
 
+func (c *fixtureServiceClient) ListItems(ctx context.Context, in *ListItemsRequest, opts ...grpc.CallOption) (*ListItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListItemsResponse)
+	err := c.cc.Invoke(ctx, FixtureService_ListItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *fixtureServiceClient) ChangeItem(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*ChangeItemResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ChangeItemResponse)
 	err := c.cc.Invoke(ctx, FixtureService_ChangeItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *fixtureServiceClient) QueueChange(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*QueueChangeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueueChangeResponse)
+	err := c.cc.Invoke(ctx, FixtureService_QueueChange_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +122,12 @@ func (c *fixtureServiceClient) GetNavigation(ctx context.Context, in *GetNavigat
 // has them. Only tests build a server with it.
 type FixtureServiceServer interface {
 	GetItem(context.Context, *GetItemRequest) (*ItemView, error)
+	// ListItems filters, sorts and groups by what the caller may view of each item.
+	ListItems(context.Context, *ListItemsRequest) (*ListItemsResponse, error)
 	ChangeItem(context.Context, *ChangeItemRequest) (*ChangeItemResponse, error)
+	// QueueChange lets a worker make the change for the caller. It checks nothing
+	// itself, because their rights count when the worker runs.
+	QueueChange(context.Context, *ChangeItemRequest) (*QueueChangeResponse, error)
 	// DeleteItem declares no access, so nobody may call it.
 	DeleteItem(context.Context, *DeleteItemRequest) (*DeleteItemResponse, error)
 	GetNavigation(context.Context, *GetNavigationRequest) (*GetNavigationResponse, error)
@@ -112,8 +144,14 @@ type UnimplementedFixtureServiceServer struct{}
 func (UnimplementedFixtureServiceServer) GetItem(context.Context, *GetItemRequest) (*ItemView, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetItem not implemented")
 }
+func (UnimplementedFixtureServiceServer) ListItems(context.Context, *ListItemsRequest) (*ListItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListItems not implemented")
+}
 func (UnimplementedFixtureServiceServer) ChangeItem(context.Context, *ChangeItemRequest) (*ChangeItemResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ChangeItem not implemented")
+}
+func (UnimplementedFixtureServiceServer) QueueChange(context.Context, *ChangeItemRequest) (*QueueChangeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method QueueChange not implemented")
 }
 func (UnimplementedFixtureServiceServer) DeleteItem(context.Context, *DeleteItemRequest) (*DeleteItemResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteItem not implemented")
@@ -160,6 +198,24 @@ func _FixtureService_GetItem_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FixtureService_ListItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FixtureServiceServer).ListItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FixtureService_ListItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FixtureServiceServer).ListItems(ctx, req.(*ListItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _FixtureService_ChangeItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ChangeItemRequest)
 	if err := dec(in); err != nil {
@@ -174,6 +230,24 @@ func _FixtureService_ChangeItem_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(FixtureServiceServer).ChangeItem(ctx, req.(*ChangeItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _FixtureService_QueueChange_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChangeItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FixtureServiceServer).QueueChange(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FixtureService_QueueChange_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FixtureServiceServer).QueueChange(ctx, req.(*ChangeItemRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -226,8 +300,16 @@ var FixtureService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _FixtureService_GetItem_Handler,
 		},
 		{
+			MethodName: "ListItems",
+			Handler:    _FixtureService_ListItems_Handler,
+		},
+		{
 			MethodName: "ChangeItem",
 			Handler:    _FixtureService_ChangeItem_Handler,
+		},
+		{
+			MethodName: "QueueChange",
+			Handler:    _FixtureService_QueueChange_Handler,
 		},
 		{
 			MethodName: "DeleteItem",

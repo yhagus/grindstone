@@ -19,4 +19,8 @@ func resourceKinds(*data.Store) map[biz.ResourceKind]biz.FindResource { return n
 
 // registerResourceFixture does nothing. Only a build with the tag resourcefixture
 // has operations on fixture items.
-func registerResourceFixture([]transport.Server, *data.Store) {}
+func registerResourceFixture([]transport.Server, *data.Store, *biz.Outbox) {}
+
+// resourceFixtureHandlers returns no handlers. Only a build with the tag
+// resourcefixture changes fixture items in the background.
+func resourceFixtureHandlers(*data.Store, *biz.Outbox) map[string]biz.OutboxHandler { return nil }

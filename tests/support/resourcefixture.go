@@ -12,7 +12,7 @@ func (s *State) CreateFixtureItems(t *testing.T) {
 	t.Helper()
 	t.Cleanup(func() {
 		// t's context has ended.
-		if _, err := s.db.Exec("DROP TABLE IF EXISTS fixture_item_links, fixture_item_assignees, fixture_items"); err != nil {
+		if _, err := s.db.Exec("DROP TABLE IF EXISTS fixture_item_jobs, fixture_item_links, fixture_item_assignees, fixture_items"); err != nil {
 			t.Error(err)
 		}
 	})
@@ -34,6 +34,7 @@ func (s *State) CreateFixtureItems(t *testing.T) {
 		kind text NOT NULL,
 		other_id uuid NOT NULL,
 		PRIMARY KEY (item_id, kind, other_id))`)
+	s.exec(t, "CREATE TABLE fixture_item_jobs (id uuid PRIMARY KEY)")
 }
 
 // InsertFixtureItem stores an item in the scope and returns its ID. It is
@@ -77,4 +78,61 @@ func (s *State) FixtureItem(t *testing.T, id string) string {
 		t.Fatal(err)
 	}
 	return content
+}
+
+// FillFixtureItem replaces the content of an item.
+func (s *State) FillFixtureItem(t *testing.T, id, title string, estimate int, status string) {
+	t.Helper()
+	s.exec(t, "UPDATE fixture_items SET title = $2, estimate = $3, status = $4 WHERE id = $1", id, title, estimate, status)
+}
+
+// LinkFixtureItems makes other a related item or, as kind says, a sub-item of the
+// item. kind is "relationship" or "sub_item".
+func (s *State) LinkFixtureItems(t *testing.T, id, kind, other string) {
+	t.Helper()
+	s.exec(t, "INSERT INTO fixture_item_links(item_id, kind, other_id) VALUES ($1, $2, $3)", id, kind, other)
+}
+
+// HoldFixtureLinks keeps everybody from reading links until release is called.
+func (s *State) HoldFixtureLinks(t *testing.T) (release func()) {
+	t.Helper()
+	tx, err := s.db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback() }) // Does nothing after release.
+	if _, err := tx.ExecContext(t.Context(), "LOCK TABLE fixture_item_links"); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		t.Helper()
+		if err := tx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// CountEvents counts the outbox events of the kind, finished ones too.
+func (s *State) CountEvents(t *testing.T, kind string) int {
+	t.Helper()
+	var n int
+	if err := s.db.QueryRowContext(t.Context(), "SELECT count(*) FROM outbox_events WHERE kind = $1", kind).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// DelayEvents makes new outbox events of the kind wait, each until MakeOutboxDue,
+// and stops when t ends.
+func (s *State) DelayEvents(t *testing.T, kind string) {
+	t.Helper()
+	s.exec(t, `CREATE FUNCTION delay_event() RETURNS trigger LANGUAGE plpgsql AS
+		$$ BEGIN NEW.available_at = now() + interval '1 hour'; RETURN NEW; END $$`)
+	t.Cleanup(func() {
+		// t's context has ended.
+		if _, err := s.db.Exec("DROP FUNCTION delay_event CASCADE"); err != nil {
+			t.Error(err)
+		}
+	})
+	s.exec(t, "CREATE TRIGGER delay_event BEFORE INSERT ON outbox_events FOR EACH ROW WHEN (NEW.kind = '"+kind+"') EXECUTE FUNCTION delay_event()")
 }

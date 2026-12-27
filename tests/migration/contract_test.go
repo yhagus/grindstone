@@ -134,6 +134,18 @@ var (
 		})),
 		"total": integer, "page": integer, "limit": integer,
 	})
+	preferencesView = object(map[string]shape{
+		"theme": oneOf("system", "light", "dark"), "accent": oneOf("indigo", "violet", "blue", "teal", "green", "orange", "rose"),
+		"density": oneOf("compact", "standard", "comfortable"), "fontSize": oneOf("small", "medium", "large"),
+		"motion": oneOf("system", "reduced"), "sidebarAppearance": oneOf("neutral", "accent"),
+		"language": oneOf("", "en", "id"), "timeZone": text, "dateFormat": oneOf("medium", "dmy", "mdy", "iso"),
+		"timeFormat": oneOf("24h", "12h"), "firstWeekday": oneOf("monday", "saturday", "sunday"), "singleKeyShortcuts": boolean,
+	})
+	favorites      = arrayOf(*object(map[string]shape{"type": oneOf("destination"), "id": text}))
+	navigationView = object(map[string]shape{
+		"sidebarWidth": integer, "collapsed": boolean, "collapsedGroups": arrayOf(text),
+		"hiddenSections": arrayOf(text), "sectionOrder": arrayOf(text), "favorites": favorites,
+	})
 	healthy = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
@@ -199,6 +211,16 @@ var operations = map[string]operation{
 	"AuthService_UpdateProfile": {method: "PATCH", path: "/api/v1/auth/me", status: 200, reply: userView,
 		request: object(map[string]shape{"name": text})},
 
+	"PreferencesService_GetPreferences": {method: "GET", path: "/api/v1/auth/me/preferences", status: 200, reply: preferencesView},
+	"PreferencesService_UpdatePreferences": {method: "PATCH", path: "/api/v1/auth/me/preferences", status: 200, reply: preferencesView,
+		request: object(map[string]shape{
+			"theme?": oneOf("system", "light", "dark"), "accent?": oneOf("indigo", "violet", "blue", "teal", "green", "orange", "rose"),
+			"density?": oneOf("compact", "standard", "comfortable"), "fontSize?": oneOf("small", "medium", "large"),
+			"motion?": oneOf("system", "reduced"), "sidebarAppearance?": oneOf("neutral", "accent"),
+			"language?": oneOf("", "en", "id"), "timeZone?": text, "dateFormat?": oneOf("medium", "dmy", "mdy", "iso"),
+			"timeFormat?": oneOf("24h", "12h"), "firstWeekday?": oneOf("monday", "saturday", "sunday"), "singleKeyShortcuts?": boolean,
+		})},
+
 	"SessionService_ListMySessions":      {method: "GET", path: "/api/v1/auth/sessions", status: 200, reply: &sessionViews},
 	"SessionService_RevokeMySession":     {method: "DELETE", path: "/api/v1/auth/sessions/{id}", status: 204},
 	"SessionService_RevokeOtherSessions": {method: "DELETE", path: "/api/v1/auth/sessions", status: 204},
@@ -251,6 +273,11 @@ var operations = map[string]operation{
 	"WorkspaceService_FindWorkspace": {method: "GET", path: "/api/v1/workspace-addresses/{slug}", status: 200, reply: workspaceView},
 	"WorkspaceService_ListInstallationWorkspaces": {method: "GET", path: "/api/v1/admin/workspaces", status: 200, reply: installedWorkspacePage,
 		query: map[string]shape{"page": integer, "limit": integer}},
+
+	"NavigationService_GetNavigation": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/navigation", status: 200, reply: navigationView},
+	"NavigationService_UpdateNavigation": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/navigation", status: 200, reply: navigationView,
+		request: object(map[string]shape{"sidebarWidth?": integer, "collapsed?": boolean, "collapsedGroups?": arrayOf(text),
+			"hiddenSections?": arrayOf(text), "sectionOrder?": arrayOf(text), "favorites?": favorites})},
 
 	"MembershipService_ListMembers": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/members", status: 200, reply: memberPage,
 		query: map[string]shape{"page": integer, "limit": integer}},
@@ -544,6 +571,9 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "AuthService_GetProfile", request{token: first})
 	c.fail(t, "AuthService_GetProfile", request{}, 401, "AUTH_UNAUTHENTICATED")
 	c.ok(t, "AuthService_UpdateProfile", request{token: first, body: `{"name":"Renamed"}`})
+	c.ok(t, "PreferencesService_GetPreferences", request{token: first})
+	c.ok(t, "PreferencesService_UpdatePreferences", request{token: first, body: `{"theme":"dark","timeZone":"Asia/Jakarta"}`})
+	c.fail(t, "PreferencesService_UpdatePreferences", request{token: first, body: `{"theme":"sepia","timeZone":"nowhere"}`}, 400, "VALIDATION_FAILED", "theme", "timeZone")
 	c.ok(t, "AuthService_SelectIdentity", request{token: first, body: `{"identityType":"staff"}`})
 	c.fail(t, "AuthService_SelectIdentity", request{token: first, body: `{"identityType":"administrator"}`}, 403, "AUTH_IDENTITY_UNAVAILABLE")
 	c.fail(t, "AuthService_SelectIdentity", request{token: first, body: `{"identityType":"owner"}`}, 400, "VALIDATION_FAILED", "identityType")
@@ -631,6 +661,12 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkspaceService_UpdateWorkspace", update, 409, "WORKSPACE_CHANGED")
 	c.fail(t, "WorkspaceService_UpdateWorkspace", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "updatedAt")
 	c.ok(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"contract"}})
+	c.ok(t, "NavigationService_GetNavigation", request{token: owner, params: workspaceID})
+	c.ok(t, "NavigationService_UpdateNavigation", request{token: owner, params: workspaceID,
+		body: `{"collapsedGroups":["work"],"favorites":[{"type":"destination","id":"settings"}]}`})
+	c.fail(t, "NavigationService_UpdateNavigation", request{token: owner, params: workspaceID, body: `{"favorites":[{"type":"destination","id":"nowhere"}]}`},
+		400, "VALIDATION_FAILED", "favorites")
+	c.fail(t, "NavigationService_GetNavigation", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
 	c.fail(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"Contract"}}, 400, "VALIDATION_FAILED", "slug")
 
 	// Members, invited by the owner.

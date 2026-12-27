@@ -153,6 +153,24 @@ export interface paths {
         patch: operations["AuthService_UpdateProfile"];
         trace?: never;
     };
+    "/api/v1/auth/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How the caller likes the application to look and to write dates. Needs no choice of an identity. */
+        get: operations["PreferencesService_GetPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields and leaves the others as they are, so devices can save different fields at the same time. An empty language or time zone leaves the choice to the device. */
+        patch: operations["PreferencesService_UpdatePreferences"];
+        trace?: never;
+    };
     "/api/v1/auth/password/change": {
         parameters: {
             query?: never;
@@ -643,6 +661,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/navigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How the caller arranged the sidebar of the workspace. Leaves out favorites that the caller may not open now. Needs the Staff identity, and fails with 404 for anyone who is not a member. */
+        get: operations["NavigationService_GetNavigation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields and leaves the others as they are, so devices can save different fields at the same time. A list replaces the former one. Fails with 400 VALIDATION_FAILED on favorites for one that does not exist or that the caller may not open. */
+        patch: operations["NavigationService_UpdateNavigation"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/transfer-ownership": {
         parameters: {
             query?: never;
@@ -722,6 +758,18 @@ export interface components {
         MembershipServiceIssueWorkspaceInvitationBody: {
             /** Format: email */
             email: string;
+        };
+        NavigationServiceUpdateNavigationBody: {
+            /**
+             * Format: int32
+             * @description In CSS pixels.
+             */
+            sidebarWidth?: number;
+            collapsed?: boolean;
+            collapsedGroups?: components["schemas"]["v1NavigationNames"];
+            hiddenSections?: components["schemas"]["v1NavigationNames"];
+            sectionOrder?: components["schemas"]["v1NavigationNames"];
+            favorites?: components["schemas"]["v1Favorites"];
         };
         ReceivedInvitationViewWorkspace: {
             /** Format: uuid */
@@ -815,6 +863,16 @@ export interface components {
             ownerEmail?: string;
         };
         v1EmailDomains: string[];
+        /**
+         * @description Favorite points to something the member pinned. The server decides which
+         *     types and IDs exist and whether the member may open them.
+         */
+        v1Favorite: {
+            /** @enum {string} */
+            type: "destination";
+            id: string;
+        };
+        v1Favorites: components["schemas"]["v1Favorite"][];
         v1ForgotPasswordRequest: {
             /** Format: email */
             email: string;
@@ -979,7 +1037,65 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        v1Navigation: {
+            /**
+             * Format: int32
+             * @description In CSS pixels.
+             */
+            sidebarWidth: number;
+            collapsed: boolean;
+            collapsedGroups: string[];
+            hiddenSections: string[];
+            sectionOrder: string[];
+            /** @description What the caller pinned, in their order. Destinations are home, members and, for the owner, settings. */
+            favorites: components["schemas"]["v1Favorite"][];
+        };
+        v1NavigationNames: string[];
         v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
+        v1Preferences: {
+            /**
+             * @description The colors of the interface. system follows the device.
+             * @enum {string}
+             */
+            theme: "system" | "light" | "dark";
+            /**
+             * @description The color of primary controls.
+             * @enum {string}
+             */
+            accent: "indigo" | "violet" | "blue" | "teal" | "green" | "orange" | "rose";
+            /**
+             * @description The space between and inside controls.
+             * @enum {string}
+             */
+            density: "compact" | "standard" | "comfortable";
+            /** @enum {string} */
+            fontSize: "small" | "medium" | "large";
+            /**
+             * @description reduced leaves out transitions. system follows the device.
+             * @enum {string}
+             */
+            motion: "system" | "reduced";
+            /** @enum {string} */
+            sidebarAppearance: "neutral" | "accent";
+            /**
+             * @description The language of the interface and of mail to the user. Empty while the device decides.
+             * @enum {string}
+             */
+            language: "" | "en" | "id";
+            /** @description An IANA time zone such as Asia/Jakarta. Empty while the device decides. */
+            timeZone: string;
+            /**
+             * @description medium names the month, as in 31 Dec 2026. dmy is 31/12/2026, mdy 12/31/2026 and iso 2026-12-31.
+             * @enum {string}
+             */
+            dateFormat: "medium" | "dmy" | "mdy" | "iso";
+            /** @enum {string} */
+            timeFormat: "24h" | "12h";
+            /** @enum {string} */
+            firstWeekday: "monday" | "saturday" | "sunday";
+            /** @description Whether a single key without a modifier runs a command. */
+            singleKeyShortcuts: boolean;
+        };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
             /** Format: uuid */
@@ -1078,6 +1194,50 @@ export interface components {
             registrationMode: "invitation_only" | "open" | "approved_domains";
             approvedDomains: components["schemas"]["v1EmailDomains"];
             localSignInEnabled: boolean;
+        };
+        v1UpdatePreferencesRequest: {
+            /**
+             * @description The colors of the interface. system follows the device.
+             * @enum {string}
+             */
+            theme?: "system" | "light" | "dark";
+            /**
+             * @description The color of primary controls.
+             * @enum {string}
+             */
+            accent?: "indigo" | "violet" | "blue" | "teal" | "green" | "orange" | "rose";
+            /**
+             * @description The space between and inside controls.
+             * @enum {string}
+             */
+            density?: "compact" | "standard" | "comfortable";
+            /** @enum {string} */
+            fontSize?: "small" | "medium" | "large";
+            /**
+             * @description reduced leaves out transitions. system follows the device.
+             * @enum {string}
+             */
+            motion?: "system" | "reduced";
+            /** @enum {string} */
+            sidebarAppearance?: "neutral" | "accent";
+            /**
+             * @description The language of the interface and of mail to the user. Empty while the device decides.
+             * @enum {string}
+             */
+            language?: "" | "en" | "id";
+            /** @description An IANA time zone such as Asia/Jakarta. Empty while the device decides. */
+            timeZone?: string;
+            /**
+             * @description medium names the month, as in 31 Dec 2026. dmy is 31/12/2026, mdy 12/31/2026 and iso 2026-12-31.
+             * @enum {string}
+             */
+            dateFormat?: "medium" | "dmy" | "mdy" | "iso";
+            /** @enum {string} */
+            timeFormat?: "24h" | "12h";
+            /** @enum {string} */
+            firstWeekday?: "monday" | "saturday" | "sunday";
+            /** @description Whether a single key without a modifier runs a command. */
+            singleKeyShortcuts?: boolean;
         };
         v1UpdateProfileRequest: {
             name: string;
@@ -1499,6 +1659,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1UserView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PreferencesService_GetPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Preferences"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PreferencesService_UpdatePreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["v1UpdatePreferencesRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Preferences"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -2813,6 +3035,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NavigationService_GetNavigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Navigation"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NavigationService_UpdateNavigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NavigationServiceUpdateNavigationBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Navigation"];
+                };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

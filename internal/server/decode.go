@@ -75,17 +75,24 @@ func checkKeys(obj map[string]any, desc protoreflect.MessageDescriptor, prefix s
 				continue
 			}
 			obj[key] = map[string]any{"values": items}
+			if item := fd.Message().Fields().Get(0).Message(); item != nil {
+				checkItems(items, item, path, failures)
+			}
 			continue
 		}
 		if fd.IsList() {
 			items, _ := value.([]any)
-			for i, item := range items {
-				child, _ := item.(map[string]any)
-				checkKeys(child, fd.Message(), path+"."+strconv.Itoa(i)+".", failures)
-			}
+			checkItems(items, fd.Message(), path, failures)
 		} else if child, ok := value.(map[string]any); ok {
 			checkKeys(child, fd.Message(), path+".", failures)
 		}
+	}
+}
+
+func checkItems(items []any, desc protoreflect.MessageDescriptor, path string, failures violations) {
+	for i, item := range items {
+		child, _ := item.(map[string]any)
+		checkKeys(child, desc, path+"."+strconv.Itoa(i)+".", failures)
 	}
 }
 

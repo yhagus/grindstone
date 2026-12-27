@@ -15,7 +15,7 @@ const route = useRoute();
     <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <li
         v-for="({ label, path }, index) in breadcrumbs"
-        :key="label"
+        :key="index"
         class="flex min-w-0 items-center gap-1.5 text-muted-foreground"
       >
         <ChevronRight v-if="index > 0" aria-hidden="true" class="size-3.5 shrink-0" />

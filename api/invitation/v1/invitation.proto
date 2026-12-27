@@ -60,7 +60,7 @@ message IssueInvitationResponse {
 message RevokeInvitationRequest { string id = 1; }
 message RevokeInvitationResponse {}
 message AcceptInvitationRequest {
-  string token = 1 [(buf.validate.field).string.min_len = 1];
-  string name = 2 [(buf.validate.field).string.min_len = 1];
+  string token = 1 [(buf.validate.field).string = {min_len: 1 max_len: 128}];
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
   string password = 3 [(buf.validate.field).string = {min_len: 8 max_len: 128}];
 }

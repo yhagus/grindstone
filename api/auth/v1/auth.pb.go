@@ -2167,12 +2167,13 @@ const file_api_auth_v1_auth_proto_rawDesc = "" +
 	"\x13GetAdmissionRequest\"v\n" +
 	"\x14GetAdmissionResponse\x12+\n" +
 	"\x11registration_mode\x18\x01 \x01(\tR\x10registrationMode\x121\n" +
-	"\x15local_sign_in_enabled\x18\x02 \x01(\bR\x12localSignInEnabled\"u\n" +
+	"\x15local_sign_in_enabled\x18\x02 \x01(\bR\x12localSignInEnabled\"x\n" +
 	"\x0fRegisterRequest\x12\x1d\n" +
 	"\x05email\x18\x01 \x01(\tB\a\xbaH\x04r\x02`\x01R\x05email\x12&\n" +
 	"\bpassword\x18\x02 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\b\x18\x80\x01R\bpassword\x12\x1b\n" +
-	"\x04name\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"3\n" +
+	"\xbaH\ar\x05\x10\b\x18\x80\x01R\bpassword\x12\x1e\n" +
+	"\x04name\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\x04name\"3\n" +
 	"\x12VerifyEmailRequest\x12\x1d\n" +
 	"\x05token\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x05token\"\x15\n" +
 	"\x13VerifyEmailResponse\":\n" +
@@ -2252,9 +2253,10 @@ const file_api_auth_v1_auth_proto_rawDesc = "" +
 	"expires_in\x18\x02 \x01(\x05R\texpiresIn\x12\x1d\n" +
 	"\n" +
 	"token_type\x18\x03 \x01(\tR\ttokenType\x12)\n" +
-	"\x04user\x18\x04 \x01(\v2\x15.api.auth.v1.UserViewR\x04user\"3\n" +
-	"\x14UpdateProfileRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\x17\n" +
+	"\x04user\x18\x04 \x01(\v2\x15.api.auth.v1.UserViewR\x04user\"6\n" +
+	"\x14UpdateProfileRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\x04name\"\x17\n" +
 	"\x15ListMySessionsRequest\"H\n" +
 	"\x16ListMySessionsResponse\x12.\n" +
 	"\x05items\x18\x01 \x03(\v2\x18.api.auth.v1.SessionViewR\x05items\"\x9b\x03\n" +

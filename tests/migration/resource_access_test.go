@@ -66,6 +66,7 @@ func testResourceAccess(t *testing.T) {
 	t.Run("hidden fields", func(t *testing.T) { testHiddenFields(t, a) })
 	t.Run("a collection and the preview", func(t *testing.T) { testCollectionAgrees(t, a) })
 	t.Run("one moment", func(t *testing.T) { testCollectionMoment(t, a) })
+	t.Run("items in the Trash", func(t *testing.T) { testTrashedItems(t, a) })
 	t.Run("events of a change", func(t *testing.T) { testChangeEvents(t, a) })
 	t.Run("reductions", func(t *testing.T) { testReductions(t, a) })
 	t.Run("a change against a revocation", func(t *testing.T) { testRevocationRaces(t, a) })

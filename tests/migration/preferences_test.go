@@ -69,6 +69,10 @@ func testPreferences(t *testing.T) {
 	t.Run("refused navigation", func(t *testing.T) { testRefusedNavigation(t, a) })
 	t.Run("visibility of favorites", func(t *testing.T) { testFavoriteVisibility(t, a) })
 	t.Run("favorites follow the permissions", func(t *testing.T) { testFavoritePermissions(t, a) })
+	t.Run("favorite projects, folders and lists", func(t *testing.T) { testFavoriteResources(t, a) })
+	t.Run("refused projects, folders and lists", func(t *testing.T) { testRefusedResources(t, a) })
+	t.Run("favorites follow the access to a place", func(t *testing.T) { testFavoriteReach(t, a) })
+	t.Run("expanded branches", func(t *testing.T) { testExpandedBranches(t, a) })
 	t.Run("the end of a membership", func(t *testing.T) { testNavigationEnds(t, a) })
 	t.Run("simultaneous saves of navigation", func(t *testing.T) { testSimultaneousNavigation(t, a) })
 	t.Run("a transfer while the owner arranges the sidebar", func(t *testing.T) { testNavigationDuringTransfer(t, a) })
@@ -204,7 +208,7 @@ func testSimultaneousPreferences(t *testing.T, a identityAdmin) {
 }
 
 // defaultNavigation is what a member has who never arranged the sidebar.
-const defaultNavigation = `{"sidebarWidth":240,"collapsed":false,"collapsedGroups":[],"hiddenSections":[],"sectionOrder":[],"favorites":[]}`
+const defaultNavigation = `{"sidebarWidth":240,"collapsed":false,"collapsedGroups":[],"hiddenSections":[],"sectionOrder":[],"favorites":[],"expandedBranches":[]}`
 
 func navigationPath(workspaceID string) string { return "workspaces/" + workspaceID + "/navigation" }
 
@@ -238,7 +242,8 @@ func testSavedNavigation(t *testing.T, a identityAdmin) {
 	a.arrange(t, owner, first.ID, `{"collapsed":true}`, want)
 	const all = `{"sidebarWidth":320,"collapsed":false,"collapsedGroups":["work","folder:01930000-0000-7000-8000-00000000dead"],
 		"hiddenSections":["reports"],"sectionOrder":["work","people","reports"],
-		"favorites":[{"type":"destination","id":"settings"},{"type":"destination","id":"home"}]}`
+		"favorites":[{"type":"destination","id":"settings"},{"type":"destination","id":"home"}],
+		"expandedBranches":["01930000-0000-7000-8000-00000000dead"]}`
 	a.arrange(t, owner, first.ID, all, all)
 	// A list is replaced as a whole, and an empty one clears it.
 	const changes = `{"sidebarWidth":200,"collapsedGroups":[],"sectionOrder":["people","work"],"favorites":[{"type":"destination","id":"home"},{"type":"destination","id":"members"}]}`
@@ -325,7 +330,7 @@ func testRefusedNavigation(t *testing.T, a identityAdmin) {
 		{"too many favorites", "favorites", pinned(51)},
 		{"a repeated favorite", "favorites", `[{"type":"destination","id":"home"},{"type":"destination","id":"home"}]`},
 		{"an unknown destination", "favorites", `[{"type":"destination","id":"billing"}]`},
-		{"an unknown type", "favorites", `[{"type":"project","id":"home"}]`},
+		{"an unknown type", "favorites", `[{"type":"board","id":"home"}]`},
 		{"a favorite without an ID", "favorites", `[{"type":"destination"}]`},
 		{"an unknown field", "colour", `"red"`},
 	} {
@@ -387,6 +392,12 @@ func testFavoriteVisibility(t *testing.T, a identityAdmin) {
 func testFavoritePermissions(t *testing.T, a identityAdmin) {
 	pinned := func(ids ...string) string { return with(t, defaultNavigation, destinations(ids...)) }
 
+	t.Run("the pages of every member", func(t *testing.T) {
+		s := a.newTeam(t, "nav-open")
+		_, token := s.member(t, "nav-open-member")
+		a.arrange(t, token, s.w.ID, destinations("trash", "projects", "members", "access", "home"), pinned("trash", "projects", "members", "access", "home"))
+		a.requireNavigation(t, token, s.w.ID, pinned("trash", "projects", "members", "access", "home"))
+	})
 	t.Run("a role edit", func(t *testing.T) {
 		s := a.newTeam(t, "nav-edited")
 		settling := s.role(t, "Settling", all("workspace.update")...)
@@ -453,7 +464,7 @@ func testFavoritePermissions(t *testing.T, a identityAdmin) {
 			t.Run(tt.permission+" in "+where, func(t *testing.T) {
 				id, token := s.member(t, fmt.Sprintf("nav-opener-%d", i))
 				s.assign(t, tt.scope, id, s.role(t, fmt.Sprintf("Opening %d", i), all(tt.permission)...))
-				a.arrange(t, token, s.w.ID, destinations("home", "members", "access"), pinned("home", "members", "access"))
+				a.arrange(t, token, s.w.ID, destinations("home", "projects", "members", "access"), pinned("home", "projects", "members", "access"))
 				for destination, open := range map[string]bool{"roles": tt.roles, "settings": tt.settings} {
 					if open {
 						a.arrange(t, token, s.w.ID, destinations(destination), pinned(destination))
@@ -464,6 +475,203 @@ func testFavoritePermissions(t *testing.T, a identityAdmin) {
 			})
 		}
 	})
+}
+
+// pin is a favorite as the API writes it.
+func pin(kind, id string) string { return `{"type":"` + kind + `","id":"` + id + `"}` }
+
+// pinAll returns the change that saves these favorites in this order.
+func pinAll(favorites ...string) string {
+	return `{"favorites":[` + strings.Join(favorites, ",") + `]}`
+}
+
+func testFavoriteResources(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "nav-pinning")
+	p, _ := s.project(t, s.owner, "PIN", "", 201, "")
+	plans := s.folder(t, p, "Plans", "")
+	drafts := s.folder(t, p, "Drafts", plans.ID)
+	nested, top := s.list(t, p, "Nested", drafts.ID), s.list(t, p, "Top", "")
+	_, member := s.member(t, "nav-pinning-member", s.roles(t)["Guest"])
+
+	mixed := pinAll(pin("list", nested.ID), pin("destination", "projects"), pin("project", p.ID), pin("list", top.ID), pin("folder", drafts.ID))
+	a.arrange(t, member, s.w.ID, mixed, with(t, defaultNavigation, mixed))
+	turned := pinAll(pin("folder", drafts.ID), pin("project", p.ID), pin("list", nested.ID))
+	a.arrange(t, member, s.w.ID, turned, with(t, defaultNavigation, turned))
+	a.requireNavigation(t, s.owner, s.w.ID, defaultNavigation)
+
+	capitals := pinAll(pin("folder", strings.ToUpper(drafts.ID)), pin("project", strings.ToUpper(p.ID)), pin("list", strings.ToUpper(nested.ID)))
+	a.arrange(t, member, s.w.ID, capitals, with(t, defaultNavigation, turned))
+	for kind, id := range map[string]string{"project": p.ID, "folder": drafts.ID, "list": nested.ID} {
+		b, _ := apiHTTP(t, a.base, "PATCH", navigationPath(s.w.ID), pinAll(pin(kind, id), pin(kind, strings.ToUpper(id))), member, 400, "VALIDATION_FAILED")
+		requireField(t, b, "favorites")
+	}
+	a.requireNavigation(t, member, s.w.ID, with(t, defaultNavigation, turned))
+}
+
+func testRefusedResources(t *testing.T, a identityAdmin) {
+	s, other := a.newTeam(t, "nav-refusing"), a.newTeam(t, "nav-refusing-elsewhere")
+	p, _ := s.project(t, s.owner, "SHUT", "", 201, "")
+	outer := s.folder(t, p, "Outer", "")
+	shared := s.folder(t, p, "Shared", outer.ID)
+	beside, inside, root := s.list(t, p, "Beside", outer.ID), s.list(t, p, "Inside", shared.ID), s.list(t, p, "Root", "")
+	sibling := s.folder(t, p, "Sibling", outer.ID)
+	foreign, _ := other.project(t, other.owner, "FAR", "", 201, "")
+	abroad := other.folder(t, foreign, "Abroad", "")
+	afar := other.list(t, foreign, "Afar", abroad.ID)
+	// The client reaches Shared alone, and what leads there is only a path.
+	id, client := s.member(t, "nav-refusing-client")
+	s.assign(t, shared.ID, id, s.roles(t)["Guest"])
+	saved := pinAll(pin("list", inside.ID), pin("folder", shared.ID))
+	a.arrange(t, client, s.w.ID, saved, with(t, defaultNavigation, saved))
+
+	compact := strings.ReplaceAll(shared.ID, "-", "")
+	for _, tt := range []struct{ name, token, kind, id string }{
+		{"a project that is only a path", client, "project", p.ID},
+		{"a folder that is only a path", client, "folder", outer.ID},
+		{"a hidden folder", client, "folder", sibling.ID},
+		{"a list in a folder that is only a path", client, "list", beside.ID},
+		{"a list in a project that is only a path", client, "list", root.ID},
+		{"an unknown project", s.owner, "project", unknownID},
+		{"an unknown folder", s.owner, "folder", unknownID},
+		{"an unknown list", s.owner, "list", unknownID},
+		{"a project of another workspace", s.owner, "project", foreign.ID},
+		{"a folder of another workspace", s.owner, "folder", abroad.ID},
+		{"a list of another workspace", s.owner, "list", afar.ID},
+		{"a project as a folder", s.owner, "folder", p.ID},
+		{"a project as a list", s.owner, "list", p.ID},
+		{"a folder as a project", s.owner, "project", shared.ID},
+		{"a folder as a list", s.owner, "list", shared.ID},
+		{"a list as a folder", s.owner, "folder", inside.ID},
+		{"a list as a project", s.owner, "project", inside.ID},
+		{"the workspace as a project", s.owner, "project", s.w.ID},
+		{"a folder as a destination", s.owner, "destination", shared.ID},
+		{"a page as a project", s.owner, "project", "home"},
+		{"text as a folder", s.owner, "folder", "Shared"},
+		{"a list without an ID", s.owner, "list", ""},
+		{"an ID without hyphens", s.owner, "folder", compact},
+		{"an ID in braces", s.owner, "folder", "{" + shared.ID + "}"},
+		{"an ID as a URN", s.owner, "folder", "urn:uuid:" + shared.ID},
+		{"an ID with a null character", s.owner, "list", `\u0000`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a.refuse(t, tt.token, s.w.ID, pinAll(pin("destination", "home"), pin(tt.kind, tt.id)))
+		})
+	}
+	a.requireNavigation(t, client, s.w.ID, with(t, defaultNavigation, saved))
+	a.requireNavigation(t, s.owner, s.w.ID, defaultNavigation)
+}
+
+// testFavoriteReach takes access to pinned resources away and gives it back, by a
+// change of roles and by a move.
+func testFavoriteReach(t *testing.T, a identityAdmin) {
+	t.Run("a role", func(t *testing.T) {
+		s := a.newTeam(t, "nav-reaching")
+		guest := []workspaceRole{s.roles(t)["Guest"]}
+		p, _ := s.project(t, s.owner, "REACH", "", 201, "")
+		folder := s.folder(t, p, "Folder", "")
+		list := s.list(t, p, "List", folder.ID)
+		id, token := s.member(t, "nav-reaching-member")
+		s.assign(t, p.ID, id, guest...)
+		all := pinAll(pin("list", list.ID), pin("destination", "home"), pin("folder", folder.ID), pin("project", p.ID))
+		a.arrange(t, token, s.w.ID, all, with(t, defaultNavigation, all))
+
+		s.replace(t, s.owner, p.ID, id, nil, guest, 200, "")
+		home := with(t, defaultNavigation, destinations("home"))
+		a.requireNavigation(t, token, s.w.ID, home)
+		a.refuse(t, token, s.w.ID, all)
+		a.arrange(t, token, s.w.ID, `{"collapsed":true}`, with(t, home, `{"collapsed":true}`))
+
+		s.replace(t, s.owner, p.ID, id, guest, nil, 200, "")
+		a.requireNavigation(t, token, s.w.ID, with(t, with(t, defaultNavigation, all), `{"collapsed":true}`))
+	})
+	t.Run("a move", func(t *testing.T) {
+		s := a.newTeam(t, "nav-moving")
+		p, _ := s.project(t, s.owner, "MOVE", "", 201, "")
+		open, closed := s.folder(t, p, "Open", ""), s.folder(t, p, "Closed", "")
+		parcel, letter := s.folder(t, p, "Parcel", open.ID), s.list(t, p, "Letter", open.ID)
+		stamps := s.list(t, p, "Stamps", parcel.ID)
+		id, token := s.member(t, "nav-moving-reader")
+		s.assign(t, open.ID, id, s.roles(t)["Guest"])
+		all := pinAll(pin("folder", parcel.ID), pin("list", letter.ID), pin("list", stamps.ID), pin("folder", open.ID))
+		a.arrange(t, token, s.w.ID, all, with(t, defaultNavigation, all))
+
+		letter, _ = s.move(t, s.owner, letter, closed.ID, "", 200, "")
+		a.requireNavigation(t, token, s.w.ID, with(t, defaultNavigation, pinAll(pin("folder", parcel.ID), pin("list", stamps.ID), pin("folder", open.ID))))
+		parcel, _ = s.move(t, s.owner, parcel, closed.ID, "", 200, "")
+		a.requireNavigation(t, token, s.w.ID, with(t, defaultNavigation, pinAll(pin("folder", open.ID))))
+		a.refuse(t, token, s.w.ID, pinAll(pin("list", letter.ID)))
+
+		s.move(t, s.owner, parcel, open.ID, "", 200, "")
+		letter, _ = s.move(t, s.owner, letter, open.ID, "", 200, "")
+		a.requireNavigation(t, token, s.w.ID, with(t, defaultNavigation, all))
+
+		// A save that waits for the move sees where the list went.
+		a.together(t, a.state.HoldRow(t, "workspaces", s.w.ID),
+			call{method: "POST", path: s.path("lists/" + letter.ID + "/move"), body: moveBody(letter, closed.ID, ""), token: s.owner, want: 200},
+			call{method: "PATCH", path: navigationPath(s.w.ID), body: all, token: token, want: 400})
+	})
+}
+
+// branches returns the change that leaves these projects and folders open.
+func branches(ids ...string) string { return `{"expandedBranches":` + jsonList(ids) + `}` }
+
+// uuids returns n different UUIDs.
+func uuids(n int) []string {
+	ids := make([]string, n)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("01930000-0000-7000-8000-%012x", i)
+	}
+	return ids
+}
+
+func testExpandedBranches(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "nav-branching")
+	p, _ := s.project(t, s.owner, "BRANCH", "", 201, "")
+	outer := s.folder(t, p, "Outer", "")
+	inner := s.folder(t, p, "Inner", outer.ID)
+	id, member := s.member(t, "nav-branching-member", s.roles(t)["Guest"])
+	other := a.newWorkspace(t, "nav-branching-other", "nav-branching")
+	a.state.AddMember(t, other.ID, id)
+
+	pinned := pinAll(pin("folder", inner.ID))
+	a.arrange(t, member, s.w.ID, pinned, with(t, defaultNavigation, pinned))
+	want := with(t, with(t, defaultNavigation, pinned), branches(inner.ID, p.ID, outer.ID))
+	a.arrange(t, member, s.w.ID, branches(inner.ID, strings.ToUpper(p.ID), outer.ID), want)
+	want = with(t, want, `{"sidebarWidth":300}`)
+	a.arrange(t, member, s.w.ID, `{"sidebarWidth":300}`, want)
+	a.requireNavigation(t, s.owner, s.w.ID, defaultNavigation)
+	a.requireNavigation(t, member, other.ID, defaultNavigation)
+	a.arrange(t, member, other.ID, branches(unknownID), with(t, defaultNavigation, branches(unknownID)))
+	want = with(t, want, branches(outer.ID))
+	a.arrange(t, member, s.w.ID, branches(outer.ID), want)
+
+	// The member loses the folder, and what they left open stays as it was.
+	guest := []workspaceRole{s.roles(t)["Guest"]}
+	s.replace(t, s.owner, s.w.ID, id, nil, guest, 200, "")
+	a.requireNavigation(t, member, s.w.ID, with(t, want, `{"favorites":[]}`))
+	s.replace(t, s.owner, s.w.ID, id, guest, nil, 200, "")
+	a.requireNavigation(t, member, s.w.ID, want)
+
+	most := branches(uuids(500)...)
+	want = with(t, want, most)
+	a.arrange(t, member, s.w.ID, most, want)
+	for name, ids := range map[string]string{
+		"too many":                   jsonList(uuids(501)),
+		"a repeated one":             jsonList([]string{outer.ID, outer.ID}),
+		"a repeated one in capitals": jsonList([]string{outer.ID, strings.ToUpper(outer.ID)}),
+		"a name":                     `["Outer"]`,
+		"an empty one":               `[""]`,
+		"an ID without hyphens":      `["` + strings.ReplaceAll(outer.ID, "-", "") + `"]`,
+		"an ID in braces":            `["{` + outer.ID + `}"]`,
+		"no list":                    `"` + outer.ID + `"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, _ := apiHTTP(t, a.base, "PATCH", navigationPath(s.w.ID), `{"collapsed":true,"expandedBranches":`+ids+`}`, member, 400, "VALIDATION_FAILED")
+			requireField(t, b, "expandedBranches")
+		})
+	}
+	a.requireNavigation(t, member, s.w.ID, want)
+	a.arrange(t, member, s.w.ID, branches(), with(t, want, `{"expandedBranches":[]}`))
 }
 
 func testNavigationEnds(t *testing.T, a identityAdmin) {

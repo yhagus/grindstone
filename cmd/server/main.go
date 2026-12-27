@@ -117,6 +117,9 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		Access: biz.EffectiveAccessUsecase{Repo: store, Catalog: catalog, Resources: resourceKinds(store)}}
 	memberships := &service.MembershipService{Memberships: biz.MembershipUsecase{Repo: store, Catalog: catalog, Audit: audit,
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
+	projects := &service.ProjectService{Projects: biz.ProjectUsecase{Repo: store, Catalog: catalog, Audit: audit}}
+	trees := &service.TreeService{Tree: biz.TreeUsecase{Repo: store, Catalog: catalog, Audit: audit}}
+	trash := biz.TrashUsecase{Repo: store, Audit: audit}
 	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
 	preferences := &service.PreferencesService{Preferences: biz.PreferencesUsecase{Repo: store}}
 	guard := server.NewGuard(cfg, cache)
@@ -132,7 +135,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Navigations: navigations, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, Navigations: navigations, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		transports := server.NewTransports(cfg, services, guard, observer)
@@ -140,7 +143,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		servers = append(servers, transports...)
 	}
 	if role != roleAPI {
-		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics)
+		worker, cleanup := newWorker(cfg, logger, store, outbox, trash, tel.Metrics)
 		defer cleanup()
 		servers = append(servers, worker)
 	}
@@ -172,9 +175,9 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox,
 	return biz.NewOutbox(key)
 }
 
-// newWorker wires the outbox dispatcher and queue processor. The returned
-// cleanup closes the queue client after the worker stops.
-func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, jobs biz.JobRecorder) (*server.Worker, func()) {
+// newWorker wires the dispatchers of the outbox and the Trash and the queue
+// processor. The returned cleanup closes the queue client after the worker stops.
+func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, jobs biz.JobRecorder) (*server.Worker, func()) {
 	logger = logger.With("component", "worker")
 	queue := data.NewQueue(cfg.RedisAddr)
 	send := mail.LocalSender{}.Send
@@ -191,8 +194,12 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Handlers: handlers, Logger: logger, Jobs: jobs}
 	dispatcher := &biz.OutboxDispatcher{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.OutboxDispatchIntervalSeconds) * time.Second}
-	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger, deliveries.Deliver)
-	return server.NewWorker(dispatcher, processor), func() { queue.Close() }
+	expiry := &biz.TrashExpiry{Trash: trash, Logger: logger, Jobs: jobs}
+	cleaner := &biz.TrashCleaner{Repo: store, Queue: queue, Logger: logger,
+		Interval: time.Duration(cfg.TrashCleanupIntervalSeconds) * time.Second}
+	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger,
+		data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge})
+	return server.NewWorker(processor, dispatcher, cleaner), func() { queue.Close() }
 }
 
 func newLogger(mode string, level slog.Level) *slog.Logger {

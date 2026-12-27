@@ -21,7 +21,29 @@ export interface AccessResource {
   name: string;
 }
 
-/** Each of them lets a member read the roles of the workspace. */
+/** Where somebody assigns roles, with what they may do there themselves. */
+export interface AssignmentScope {
+  kind: ScopeKind;
+  /** The scope of the whole workspace has the ID of the workspace. */
+  id: string;
+  ownPermissions: readonly WorkspacePermission[];
+}
+
+/** A project or folder in which members hold roles. */
+export interface MemberScope extends AssignmentScope {
+  kind: "project" | "folder";
+}
+
+/** The roles that somebody receives in a project or folder. */
+export interface ScopeRoles {
+  scope: Pick<MemberScope, "kind" | "id">;
+  roleIds: string[];
+}
+
+/**
+ * Each of them lets a member read the roles of the workspace, when they have it there as a whole. To assign
+ * roles in a single project or folder is enough too: see `canAssignSomewhere()`.
+ */
 export const ROLE_READING_PERMISSIONS: readonly WorkspacePermission[] = [
   "workspace.manage_roles",
   "membership.assign_roles",

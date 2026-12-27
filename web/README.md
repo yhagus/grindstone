@@ -125,9 +125,9 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 | `STAFF_SECTIONS`          | `app/utils/staffPages.ts`          | The Staff dashboard outside any workspace. |
 | `WORKSPACE_SECTIONS`      | `app/utils/staffPages.ts`          | A workspace, below its address.            |
 
-`STAFF_CREATIONS`, in the same file as the last two, holds what the menu "Create" in the top bar of Staff offers, also inside a workspace. On a narrow screen the drawer has the same entries. The menu is absent when `visibleTo` leaves none. To let users create something else, add an entry there, with the whole path of its page.
+`STAFF_CREATIONS`, in the same file as the last two, holds what the menu "Create" in the top bar of Staff offers, also inside a workspace. On a narrow screen the drawer has the same entries. The menu is absent when `visibleTo` leaves none. To let users create something else, add an entry there, with the whole path of its page. `WORKSPACE_CREATIONS` holds what the menu offers first while a workspace is open, such as a project. Its paths continue the address of the workspace, and its `visibleTo` lists permissions there.
 
-- To add a screen, add its destination there. A screen for one item of a list, such as a role, needs none: its address continues that of the list, which the breadcrumbs then link to. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
+- To add a screen, add its destination there. A screen for one item of a list, such as a role, needs none: its address continues that of the list, which the breadcrumbs then link to. The page adds its own steps after that with `announceBreadcrumbs()`. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
 - `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. It only leaves the link out. The page still has to explain a refusal, because its address can be opened directly.
 - `isFrequent` puts it into the bottom navigation, which has room for four.
@@ -135,8 +135,8 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 
 The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay on the device, below `account:` like the copies in [Preferences](#preferences), so the next user of the device starts with the defaults.
 
-- In a workspace, a section with a title can be hidden and moved. `<SidebarSettings>` does that with buttons, which work with a mouse, a finger and the keyboard. The star beside a link makes it a favorite.
-- Hiding a section takes it out of the sidebar, the drawer and the bottom navigation, never out of reach: its screens stay open at their address, and the search of the sidebar still finds them. It changes no permission.
+- In a workspace, a section with a title can be hidden and moved. `<SidebarSettings>` does that with buttons, which work with a mouse, a finger and the keyboard. The star beside a link makes it a favorite. Projects, folders and lists become one through their menu, and all favorites share one order.
+- Hiding a section takes it out of the sidebar, the drawer and the bottom navigation, never out of reach: its screens stay open at their address, and the search of the sidebar still finds them. It also finds projects, folders and lists by name. It changes no permission.
 - The API leaves out favorites that the user may not open now, and they return with the permission. When it refuses a list with such a favorite, the application loads the list and the permissions again and keeps the rest of the change.
 - While the permissions load, the sidebar leaves out what needs one. A change then still sends the whole arrangement, with the favorites and sections that are not in sight.
 - The section of the page that opens is always unfolded, without changing what is saved.
@@ -154,7 +154,7 @@ A list of administration that comes in pages is a `<PagedList>`, which loads, pa
 
 ### Commands and shortcuts
 
-Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both dashboards, and so does the button "Commands" in the header. `useCommands(identity)` in `app/composables/useCommands.ts` holds every command. Screens in the registries above and the workspaces of the user are commands already. To add another one, put an entry into `actions` there:
+Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both dashboards, and so does the button "Commands" in the header. `useCommands(identity)` in `app/composables/useCommands.ts` holds every command. Screens in the registries above, the workspaces of the user, the projects, folders and lists of the open workspace and what the user can do with the open one are commands already. To add another one, put an entry into `actions` there:
 
 ```ts
 {
@@ -168,6 +168,7 @@ Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both 
 },
 ```
 
+- A group with `isSearchOnly` appears only once the user types, for a group that can be long.
 - The list, its search, the help and the keys follow. Bind a key only once its command exists.
 - `scope` says what the command is about: the `identity`, the open `workspace` or the `selection`. It is offered only while that is there. No screen has a selection yet. The first one reports it in `scopes`, in the same file.
 - A command with a `scope` asks the API again before it runs, also for the permissions in the open workspace. When the user lost it since the list was shown, nothing opens and the list explains why. When they went elsewhere meanwhile, nothing happens. Leave `scope` out only for what changes the interface alone, such as the theme.
@@ -243,7 +244,7 @@ The address of a workspace is its first path segment, such as `/atlas`. `app/pag
 - An address without a workspace and one that the user may not open look the same, because the API does not tell them apart. A visitor who is not signed in goes to `/login` first, also for an address where nothing is.
 - `useWorkspaceAccess()` asks for the open workspace again when the user goes to another page of it or comes back to the tab, and when the API answers `NOT_FOUND` to a request with its `workspaceId`. It never polls. Without a verdict of the API, for example after a network failure, the page stays. If the user is no longer a member, the page and everything it loaded give way to the same "not available" state. A page there needs no code for this. Start the keys of its data with `workspace:<id>:`.
 
-The layout `staff` names the open workspace in the header, in `<WorkspaceSwitcher>`, which lists all workspaces of the user. The list loads each time it opens, so it needs no news of a change. Switching opens another address, and Nuxt then drops what the pages of the previous workspace loaded and the answers still on their way. That relies on `useAsyncData` with the default `getCachedData`, so keep workspace data nowhere else.
+The layout `staff` names the open workspace in the header, in `<WorkspaceSwitcher>`, which lists all workspaces of the user. The list loads each time it opens, so it needs no news of a change. Switching opens another address, and Nuxt then drops what the pages of the previous workspace loaded and the answers still on their way. That relies on `useAsyncData` with the default `getCachedData`, so keep workspace data nowhere else. The one exception is what the tree has in memory: see `useTreeMemory()` below.
 
 `useWorkspacePermissions(workspace)` says what the user may do in the open workspace: `can("membership.invite")`, and separately `isOwner`. Everyone on the page shares one answer, which is loaded once for each workspace, and again when the user returns to the tab, opens the commands or runs one, after a refusal and when the owner changes. It only decides what a page offers. A page never compares names of roles.
 
@@ -257,17 +258,67 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 ### Roles
 
-`/atlas/roles` lists the roles of the workspace for those who manage roles, assign them or invite. With `workspace.manage_roles` they are also created, duplicated, edited and deleted. An owner can always do that, even without a role.
+`/atlas/roles` lists the roles of the workspace for those who manage roles or invite, and for those who assign roles anywhere, also in a single folder. With `workspace.manage_roles` they are also created, duplicated, edited and deleted. An owner can always do that, even without a role.
 
 - `<RoleGrantEditor>` edits the grants of a role from the catalog that `useWorkspaceCatalog()` loads. A permission with `available: false` is shown but cannot be added. One that the role has already can be removed. `<RoleGrantSummary>` shows grants without controls.
 - Names of permissions, groups and conditions are in `app/messages/workspacePermissions.ts`. After the API adds a permission, `pnpm typecheck` fails until it has a text in every language.
 - The API answers `ROLE_CHANGED` when somebody changed the role since the edit started. `<WorkspaceRoleForm>` then loads the current role, puts the edit on top and leaves the decision to save to the user.
 - `<RoleLeaveConfirmation>` asks before the user leaves a role with unsaved edits, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended.
 - Those with `membership.assign_roles` see the roles of each member at `/atlas/members` and change them there. `<MemberRolesForm>` can show the effect first, which the API works out without storing anything. It sends the roles that the edit started from as `expectedRoleIds`. When the API answers `ASSIGNMENTS_CHANGED`, the form loads the current roles and puts the edit on top, like `<WorkspaceRoleForm>`.
-- The same people choose which roles an invitation confers. The preset Member is selected until they choose otherwise. The other inviters confer none.
-- `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it.
-- `/atlas/access` explains what a member may do with a resource and which roles decide that. Without `membership.assign_roles`, members see only their own access. The chosen member is in the address as `?member=<id>`, so that a reload and Back show the same person. The one resource so far is the workspace. To add projects and folders, extend `resources` in `app/pages/[workspace]/access.vue`.
+- The same people choose which roles an invitation confers. The preset Member is selected until they choose otherwise. The other inviters confer none. Projects and folders where the inviter assigns roles can be added, and `?scope=<id>` names one to start with. The preset Member is then no longer selected by default, because it would show the person more than that place.
+- `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it. For roles in a project or folder, pass an `AssignmentScope`, which names it and what the user may do there. `<MemberRolesEditor>` and `<MemberRolesForm>` take the same. `<ScopeMembers>` puts them together for a project or folder: who holds roles in it, changing and removing these, and a first role for somebody else.
+- `/atlas/access` explains what a member may do with a resource and which roles decide that. Without `membership.assign_roles`, members see only their own access. The chosen member is in the address as `?member=<id>`, so that a reload and Back show the same person. The resource is the workspace or a project or folder from the tree, in the address as `?resource=<id>`. Those who assign roles in only some places see the access of others there. `useAccessPlaces()` lists the places, says where the user assigns roles and gives `useAssignerList()` what it needs for them.
 - A grant for one field without a key yet has the target `UNNAMED_FIELD`, which the API refuses, because an empty target means every field.
+
+### Projects
+
+`/atlas/projects` lists the projects that the user can open, and with `?show=archived` the archived ones. Those with `project.create` create one at `/atlas/projects/new`, also from the menu "Create". It gets the time zone of the device and a first list, named in the language of the user. The form offers a private project only to those who also have `membership.assign_roles` in the workspace, and tells the others why not.
+
+`app/pages/[workspace]/projects/[identifier].vue` finds the project for every page in the directory beside it:
+
+- A page there receives the properties `workspace` and `project`. Use the ID of the project in requests and in the keys of loaded data, because the identifier can change. Start the keys with `workspace:<id>:`.
+- `useProjectAddress(workspaceId)` gives the same project to a component elsewhere on the page. After a change, call its `replaceProject()` with the answer of the API.
+- A former identifier and one in small letters are replaced by the current one, with the rest of the link.
+- `useProjectAccess()` asks for the project again when the user goes to another page of it or comes back to the tab, when the API answers `NOT_FOUND` to a request about it, and when the tree shows a change of it. A page whose project was gone finds it as soon as that is back.
+- `<ArchivedNotice>` stands on every page of an archived project, and of its folders and lists. The pages then offer no change except unarchiving, deleting and who has access. `<ProjectLifecycle>` archives and deletes in the settings.
+- `project.permissions` says what the user may do in the project, which can be more or less than in the workspace. A page with controls holds a `<ProjectAccessNotice>` for the case that the user loses one of them.
+- `app/router.options.ts` makes the address `projects/new` match only in small letters, so that a project can have the identifier `NEW`.
+
+`PROJECT_FEATURES` in `app/utils/projectFeatures.ts` names every feature of a project, with its icon. The API decides which are available. To give a feature a screen, add its `path` there, after the address of the project. The overview and the sidebar link to the features that are available and enabled, in the order of the project. The settings list all of them.
+
+A change of the settings sends only the edited fields and the `updatedAt` that the edit started from. When the API answers `PROJECT_CHANGED`, `<ProjectSettingsForm>` loads the current project and puts the edit on top, like `<WorkspaceRoleForm>`.
+
+### Folders and lists
+
+A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both addresses stay the same when it is renamed or moved. `<TreeNodePage>` is the frame of both pages.
+
+`useWorkspaceTree()` holds the projects, folders and lists of the open workspace that the user finds there, in one shared answer. The sidebar, the drawer, the breadcrumbs, the pages and the dialogs all read it:
+
+- `tree.find(id)`, `childrenOf(id)` and `ancestorsOf(id)` look things up. Keep the ID, never an entry, because each answer replaces the whole tree and with it drops what is gone.
+- An entry with `isPathOnly` only leads to something that the user may see. It has no name and no address. `nameEntry()` of `useTreeNames()` calls it "Project" or "Folder" in the language of the user.
+- `useTreeUpdates()` loads the tree again when the user goes to another page of the workspace or comes back to the tab, after each change of a project, folder, list, role or assignment and of the Trash, and when the API refuses something as hidden or forbidden. The request of such a change ends only after that. A component therefore needs no code to refresh the tree or to restore it after a refusal. When a change below another path matters to the tree, add the path to `TREE_CHANGE_PATHS` there. When the tree could not be loaded after a change, `isOutdated` says so and `<TreeNotice>` offers to try again.
+- `useTreeRequests()` creates, changes and moves, and `useTreeErrors()` explains the refusals. A form that changes an entry sends itself with `useTreeSubmission()`, which keeps the `updatedAt` that the edit started from. Where no form is open for that, `<TreeNotice>` shows what `useTreeNotice()` was told, and reads out what worked. A notice belongs to one workspace and never shows in another. For something that can end after the user has left, pass the ID of its workspace.
+- `useTreeMemory()` holds what no answer of the API has: moves on their way, notices and the branches that a page opened. `app/plugins/identity-data.ts` drops it when the session ends or changes its identity, and what the user has seen of a workspace when they leave that.
+- `useTreeActions()` lists what the user can do with an entry. The menu in the tree, the buttons and the menu on its page, and the commands for the open page all show this one list. To offer something new, add it there. `isFrequent` gives it a button of its own on the page. `<TreeDialog>`, which `openTreeDialog()` opens, holds the forms. The open page stays after each of them, except when it goes to the Trash with an entry: `moveToTrash()` of `useTreeTrash()` then returns the address of the nearest thing above it that is still there.
+- `isRestricted` of an entry says that only roles in it count there: a private project or a restricted folder. `<RestrictedMark>` shows it. "Share" in the list of actions opens `<FolderSharing>`, and "Restrict access" and "Lift restriction" open `<TreeRestrictForm>`. Sharing stays possible in an archived project.
+- The API names places where roles count only by their ID. `nameScope()` of `useTreeNames()` finds the name in the tree, or says "a folder you cannot open".
+- `isOpenPlace()` and the functions beside it in `app/utils/treeMoves.ts` say where something can go. The API refuses a place directly before a sibling that is path only, so none is offered.
+- `useTreeMoves()` sends every move, whether it comes from the dialog, "Move up" and "Move down" or from dragging. The last two show the result at once: the tree has it on top of the saved one until the API has answered, so a failure brings back the saved order, and nothing that is gone from the tree meanwhile. A move during another one waits for its end. When one fails, those that wait are dropped and named in the notice. When the user leaves the workspace, the move on its way still ends, and the notice names the others once they come back. When the move turns out to have cost the user the project, it says so and leaves a page that is gone.
+- `useTreeLinks()` gives a link to everything in the tree with the way to it. The search of the sidebar, the favorites and the commands use it.
+
+`<NavigationTree>` shows the tree in the sidebar and the drawer, one line for each row of `useTreeRows()`. Tab leads to one row and its buttons, and the keys of a tree move between the rows. A right click, the menu key, Shift+F10 and the button after the name open the menu. "Rename" there edits the name on its line. `useTreeDrag()` drags a row with a mouse, or with a finger that holds it for a moment. An archived project is left out unless it is open.
+
+`useTreeBranches()` alone knows which branches are open. The account remembers what the user opened and closed, up to 500 branches for each workspace, also those that are not in the tree at the moment. What a page or a move opens stays in memory, so opening a page sends nothing.
+
+`TREE_ICONS` in `app/utils/treeIcons.ts` holds the icons that a project, folder or list can have, with their names in both languages. The API stores only the name. Show an entry with `findEntryIcon()`, which has the default icon for a name that is not in the list. `<TreeIconField>` chooses one.
+
+### Trash
+
+`/atlas/trash` lists what was deleted in the workspace, as far as the user may restore it or delete it for good. `useTrashRequests()` reads and changes it.
+
+- `<TrashItem>` first restores to the former place. When the API answers `RESTORE_PARENT_UNAVAILABLE`, refuses that place with `AUTH_FORBIDDEN` or rejects `parentId`, because the user no longer reaches it, `<TrashRestoreForm>` offers the other places in the project, from `listRestorePlaces()` in `app/utils/trash.ts`.
+- The page follows the tree, so it shows what is deleted from the sidebar meanwhile, and links to what was restored once the tree has it.
+- `useTrashSettings()` says how long the workspace keeps what was deleted. `<TreeTrashForm>` names the date before a deletion, and `<TrashRetention>` lets those with `trash.purge` in the whole workspace change the period.
 
 A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 
@@ -319,6 +370,7 @@ setPreferences({ theme: "dark" });
 - The API takes changes to a workspace sidebar only while Staff is active. In the Administrator dashboard they wait on the device, without a notice, and are saved when the user is back in Staff.
 - Local storage has a copy below `account:`, for the first paint and the other tabs. It names its sign-in, counts for no other one and is removed when that ends. It also holds changes that are not saved yet.
 - When saving fails, the choice stays and `<UnsavedNotice>` offers to try again. It floats over the page, so a dialog that changes settings needs one of its own, with `is-inline`. The next change, a return to the tab and a reload try again too.
+- When the API refuses the favorites, only what the user added to them is given up. The order, removed favorites and all other changes are saved, and `<TreeNotice>` says so.
 - When a page finds an unsaved change from before a reload, and the account got another value for it meanwhile, the choice stays on the screen but is not sent. `<UnsavedNotice>` then lets the user try again, so that their choice wins, or go back to the saved setting.
 
 ### Appearance
@@ -389,7 +441,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

@@ -85,6 +85,36 @@ const (
 	// DelegationExceeded rejects a change that would give somebody a grant that
 	// the actor may not hand out in the same scope.
 	DelegationExceeded Failure = "DELEGATION_EXCEEDED"
+	// ProjectIdentifierTaken rejects an identifier that another project of the
+	// workspace has or had.
+	ProjectIdentifierTaken Failure = "PROJECT_IDENTIFIER_TAKEN"
+	// ProjectChanged rejects an edit that started from an earlier state of the
+	// project.
+	ProjectChanged Failure = "PROJECT_CHANGED"
+	// ProjectArchived rejects a change in a project that is set aside.
+	ProjectArchived Failure = "PROJECT_ARCHIVED"
+	// TreeChanged rejects a change that started from an earlier state of a folder
+	// or list, and a place before something that the actor does not see there.
+	TreeChanged Failure = "TREE_CHANGED"
+	// MoveIntoDescendant stops moving a folder into itself or below.
+	MoveIntoDescendant Failure = "MOVE_INTO_DESCENDANT"
+	// MoveOutsideProject stops moving a folder or list to another project.
+	MoveOutsideProject Failure = "MOVE_OUTSIDE_PROJECT"
+	// RestoreParentUnavailable stops restoring something whose parent is in the
+	// Trash too. The actor can name another parent.
+	RestoreParentUnavailable Failure = "RESTORE_PARENT_UNAVAILABLE"
+	// UnknownParent rejects a parent that is no folder the actor reaches in the
+	// workspace. It does not say why.
+	UnknownParent Failure = "UNKNOWN_PARENT"
+	// ProjectLeadIneligible rejects a lead who is not a member with an enabled
+	// Staff identity or who does not reach the project. It does not say which.
+	ProjectLeadIneligible Failure = "PROJECT_LEAD_INELIGIBLE"
+	// ProjectAssigneeIneligible rejects a default assignee as
+	// ProjectLeadIneligible does a lead.
+	ProjectAssigneeIneligible Failure = "PROJECT_ASSIGNEE_INELIGIBLE"
+	// UnknownFeatures rejects settings that do not name every feature of a project
+	// once.
+	UnknownFeatures Failure = "UNKNOWN_FEATURES"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.

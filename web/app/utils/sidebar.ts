@@ -5,7 +5,7 @@ import type { DashboardIdentity } from "./dashboards";
 export type SidebarScope = string;
 
 /**
- * How the user arranged a sidebar. Sections and favorites have the IDs of the registries. In a
+ * How the user arranged a sidebar. Sections and favorite destinations have the IDs of the registries. In a
  * workspace this follows the account. The sidebar of a dashboard stays on the device, and nothing in it
  * can be hidden, ordered or pinned.
  */
@@ -13,7 +13,11 @@ export type SidebarState = components["schemas"]["v1Navigation"];
 
 export const SIDEBAR_WIDTH = { least: 200, most: 480, step: 20, initial: 240 } as const;
 
-/** The same as in internal/biz/navigation.go. */
+/** The most that the API takes. */
+export const MOST_FAVORITES = 50;
+export const MOST_EXPANDED_BRANCHES = 500;
+
+/** The same as in internal/biz/workspace_navigation.go. */
 export const DEFAULT_SIDEBAR: SidebarState = {
   sidebarWidth: SIDEBAR_WIDTH.initial,
   collapsed: false,
@@ -21,7 +25,12 @@ export const DEFAULT_SIDEBAR: SidebarState = {
   hiddenSections: [],
   sectionOrder: [],
   favorites: [],
+  expandedBranches: [],
 };
+
+type Favorite = SidebarState["favorites"][number];
+
+const FAVORITE_TYPES: readonly Favorite["type"][] = ["destination", "project", "folder", "list"];
 
 export const SIDEBAR_FIELDS = [
   "sidebarWidth",
@@ -30,6 +39,7 @@ export const SIDEBAR_FIELDS = [
   "hiddenSections",
   "sectionOrder",
   "favorites",
+  "expandedBranches",
 ] as const satisfies (keyof SidebarState)[];
 
 /** Local storage holds the scope of the last open page here. */
@@ -56,25 +66,37 @@ export function readSidebar(stored: unknown): Partial<SidebarState> {
     hiddenSections: readNames(lists.hiddenSections),
     sectionOrder: readNames(lists.sectionOrder),
     favorites: Array.isArray(lists.favorites) ? lists.favorites.filter(isFavorite) : undefined,
+    expandedBranches: readNames(lists.expandedBranches),
   });
 }
 
+/** What to save instead of favorites that the API refused. */
+interface AdaptedFavorites {
+  favorites: Favorite[];
+  /** Whether favorites that the user added are not in it. */
+  lacksNewPins: boolean;
+}
+
 /**
- * The favorites to save instead of `refused`, which holds one that the user may no longer open. The
- * API leaves that one out of `current`, although it was in `known`.
+ * Adapts `refused`, which holds a favorite that the user may not open. When that was in `known`, the API
+ * leaves it out of `current`, and everything else stays. Otherwise it is among the new ones. The API does not
+ * say which, so none of them stays, but the order and what the user removed do.
  */
 export function adaptFavorites(
-  refused: Partial<SidebarState>,
+  refused: readonly Favorite[],
   known: SidebarState,
   current: SidebarState,
-): Partial<SidebarState> {
-  const includes = (list: SidebarState["favorites"], id: string) =>
+): AdaptedFavorites {
+  const includes = (list: readonly Favorite[], id: string) =>
     list.some((favorite) => favorite.id === id);
-  return {
-    favorites: refused.favorites?.filter(
-      ({ id }) => !includes(known.favorites, id) || includes(current.favorites, id),
-    ),
-  };
+
+  const stillOpen = refused.filter(
+    ({ id }) => !includes(known.favorites, id) || includes(current.favorites, id),
+  );
+  if (stillOpen.length < refused.length) return { favorites: stillOpen, lacksNewPins: false };
+
+  const favorites = refused.filter(({ id }) => includes(current.favorites, id));
+  return { favorites, lacksNewPins: favorites.length < refused.length };
 }
 
 export function readLastSidebarScope(): SidebarScope | undefined {
@@ -97,7 +119,7 @@ function readNames(value: unknown): string[] | undefined {
   return Array.isArray(value) ? value.filter((name) => typeof name === "string") : undefined;
 }
 
-function isFavorite(value: unknown): value is SidebarState["favorites"][number] {
+function isFavorite(value: unknown): value is Favorite {
   const { type, id } = toRecord(value);
-  return type === "destination" && typeof id === "string";
+  return FAVORITE_TYPES.some((known) => known === type) && typeof id === "string";
 }

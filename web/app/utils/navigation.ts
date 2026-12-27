@@ -22,6 +22,8 @@ export interface Destination {
    * permissions in that workspace, and one of them is enough.
    */
   visibleTo?: Permission | readonly WorkspacePermission[];
+  /** Whether those who assign roles in only one project or folder of the workspace see it too. */
+  isForEveryAssigner?: boolean;
 }
 
 export interface DestinationSection {
@@ -35,6 +37,8 @@ export interface DestinationSection {
 /** A destination as the user sees it: in their language, with its whole path. */
 export type NavigationLink = Pick<Destination, "id" | "path" | "icon" | "isFrequent"> & {
   label: string;
+  /** Tells it apart from others with the same label, for example the way to a list. */
+  detail?: string;
 };
 
 export interface NavigationSection {
@@ -47,4 +51,5 @@ export interface NavigationSection {
 export interface Breadcrumb {
   label: string;
   path?: string;
+  icon?: Component;
 }

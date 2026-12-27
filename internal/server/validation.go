@@ -137,7 +137,7 @@ func normalize(msg protoreflect.Message) {
 			switch fd.Name() {
 			case "email", "owner_email":
 				msg.Set(fd, protoreflect.ValueOfString(strings.ToLower(strings.TrimSpace(value.String()))))
-			case "name", "description", "search":
+			case "name", "list_name", "description", "search":
 				msg.Set(fd, protoreflect.ValueOfString(strings.TrimSpace(value.String())))
 			}
 		}
@@ -148,7 +148,7 @@ func normalize(msg protoreflect.Message) {
 // Apply defaults only to absent fields. Explicit zeroes must reach Protovalidate.
 func prepare(msg protoreflect.Message) error {
 	fields := msg.Descriptor().Fields()
-	for _, name := range []protoreflect.Name{"id", "session_id", "workspace_id", "user_id", "invitation_id", "role_id", "scope_id"} {
+	for _, name := range []protoreflect.Name{"id", "session_id", "workspace_id", "user_id", "invitation_id", "role_id", "scope_id", "project_id", "folder_id", "list_id", "deletion_id"} {
 		if fd := fields.ByName(name); fd != nil && fd.Kind() == protoreflect.StringKind {
 			value := msg.Get(fd).String()
 			if len(value) != 36 || uuid.Validate(value) != nil {

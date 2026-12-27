@@ -56,6 +56,7 @@ watch(hasSidebar, (isWide) => {
       </NuxtLink>
       <DialogTitle class="sr-only">{{ title }}</DialogTitle>
       <UnsavedNotice is-inline />
+      <TreeNotice is-inline />
       <nav :aria-label="title"><slot /></nav>
     </DialogContent>
   </Dialog>

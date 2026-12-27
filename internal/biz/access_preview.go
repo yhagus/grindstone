@@ -71,6 +71,18 @@ func (c WorkspaceCatalog) effective(d Decision, r Resource) []EffectivePermissio
 	return permitted
 }
 
+// unconditional names what d permits on r without a condition or a target, in the
+// order of the catalog.
+func (c WorkspaceCatalog) unconditional(d Decision, r Resource) []string {
+	names := []string{}
+	for _, p := range c.effective(d, r) {
+		if p.State == PermissionAllowed && p.Target == "" {
+			names = append(names, p.Permission)
+		}
+	}
+	return names
+}
+
 // requireAssign returns nil when the user may assign roles in the scope that
 // contains r, and Forbidden otherwise. When they have no permission at all on r,
 // it returns NotFound, because nothing tells them that r exists. Every member
@@ -104,7 +116,8 @@ type EffectiveAccessRepo interface {
 	accessReader
 	memberWorkspaceReader
 	workspaceAccessReader
-	// Scope returns the scope with id of the workspace, or NotFound.
+	// Scope returns the scope with id of the workspace, or NotFound, also for one in
+	// the Trash.
 	Scope(ctx context.Context, workspaceID, id string) (Scope, error)
 }
 

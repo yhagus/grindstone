@@ -3,20 +3,22 @@ package data
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	"grindstone/internal/biz"
 )
 
 type workspaceNavigation struct {
-	WorkspaceID     string `gorm:"primaryKey"`
-	UserID          string `gorm:"primaryKey"`
-	SidebarWidth    int
-	Collapsed       bool
-	CollapsedGroups []string           `gorm:"serializer:json"`
-	HiddenSections  []string           `gorm:"serializer:json"`
-	SectionOrder    []string           `gorm:"serializer:json"`
-	Favorites       []favoriteDocument `gorm:"serializer:json"`
+	WorkspaceID      string `gorm:"primaryKey"`
+	UserID           string `gorm:"primaryKey"`
+	SidebarWidth     int
+	Collapsed        bool
+	CollapsedGroups  []string           `gorm:"serializer:json"`
+	HiddenSections   []string           `gorm:"serializer:json"`
+	SectionOrder     []string           `gorm:"serializer:json"`
+	Favorites        []favoriteDocument `gorm:"serializer:json"`
+	ExpandedBranches []string           `gorm:"serializer:json"`
 }
 
 // favoriteDocument is a favorite as the database stores it.
@@ -27,7 +29,8 @@ type favoriteDocument struct {
 
 func navigationRow(workspaceID, userID string, n biz.WorkspaceNavigation) workspaceNavigation {
 	row := workspaceNavigation{WorkspaceID: workspaceID, UserID: userID, SidebarWidth: n.SidebarWidth, Collapsed: n.Collapsed,
-		CollapsedGroups: n.CollapsedGroups, HiddenSections: n.HiddenSections, SectionOrder: n.SectionOrder, Favorites: []favoriteDocument{}}
+		CollapsedGroups: n.CollapsedGroups, HiddenSections: n.HiddenSections, SectionOrder: n.SectionOrder, Favorites: []favoriteDocument{},
+		ExpandedBranches: n.ExpandedBranches}
 	for _, f := range n.Favorites {
 		row.Favorites = append(row.Favorites, favoriteDocument(f))
 	}
@@ -36,7 +39,7 @@ func navigationRow(workspaceID, userID string, n biz.WorkspaceNavigation) worksp
 
 func (row workspaceNavigation) entity() biz.WorkspaceNavigation {
 	n := biz.WorkspaceNavigation{SidebarWidth: row.SidebarWidth, Collapsed: row.Collapsed,
-		CollapsedGroups: row.CollapsedGroups, HiddenSections: row.HiddenSections, SectionOrder: row.SectionOrder}
+		CollapsedGroups: row.CollapsedGroups, HiddenSections: row.HiddenSections, SectionOrder: row.SectionOrder, ExpandedBranches: row.ExpandedBranches}
 	for _, f := range row.Favorites {
 		n.Favorites = append(n.Favorites, biz.Favorite(f))
 	}
@@ -47,6 +50,35 @@ func (s *Store) Navigation(ctx context.Context, workspaceID, userID string) (biz
 	row := navigationRow(workspaceID, userID, biz.DefaultNavigation())
 	err := s.db.WithContext(ctx).Limit(1).Find(&row).Error
 	return row.entity(), err
+}
+
+// NodesByID implements the reading of favorites in biz.NavigationSnapshot.
+func (s *Store) NodesByID(ctx context.Context, workspaceID string, ids []string) ([]biz.Node, error) {
+	// PostgreSQL fails on a value that is no UUID, and reads some other notations.
+	known := []string{}
+	for _, id := range ids {
+		if len(id) == 36 && uuid.Validate(id) == nil {
+			known = append(known, id)
+		}
+	}
+	var rows []projectNode
+	if err := projectNodes(s.db.WithContext(ctx), workspaceID).Where("id IN ?", known).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	nodes := make([]biz.Node, len(rows))
+	for i, row := range rows {
+		nodes[i] = row.entity()
+	}
+	return nodes, nil
+}
+
+func (w workspaceWriter) NodesByID(ctx context.Context, workspaceID string, ids []string) ([]biz.Node, error) {
+	return (&Store{w.tx}).NodesByID(ctx, workspaceID, ids)
+}
+
+// WithNavigationSnapshot implements biz.NavigationRepo.
+func (s *Store) WithNavigationSnapshot(ctx context.Context, fn func(biz.NavigationSnapshot) error) error {
+	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
 }
 
 // WithNavigationTransaction runs fn in a transaction covering the navigation of a

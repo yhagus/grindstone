@@ -74,13 +74,21 @@ type PreferencesUsecase struct {
 	Repo PreferencesRepo
 }
 
+// requireTimeZone returns UnknownTimeZone unless the time zone database has name.
+func requireTimeZone(name string) error {
+	if _, err := time.LoadLocation(name); err != nil {
+		return UnknownTimeZone
+	}
+	return nil
+}
+
 // Update applies patch to the preferences of the user and returns them all. It
 // returns UnknownTimeZone for a time zone that does not exist.
 func (uc PreferencesUsecase) Update(ctx context.Context, userID string, patch PreferencesPatch) (Preferences, error) {
 	if patch.TimeZone != nil {
-		// It also finds the empty name, which leaves the choice to the device.
-		if _, err := time.LoadLocation(*patch.TimeZone); err != nil {
-			return Preferences{}, UnknownTimeZone
+		// It accepts the empty name too, which leaves the choice to the device.
+		if err := requireTimeZone(*patch.TimeZone); err != nil {
+			return Preferences{}, err
 		}
 	}
 	return uc.Repo.ChangePreferences(ctx, userID, patch.apply)

@@ -19,9 +19,17 @@ const (
 
 // The permissions of what a workspace contains.
 const (
+	CreateProject         = "project.create"
+	UpdateProject         = "project.update"
+	DeleteProject         = "project.delete"
 	ViewFolder            = "folder.view"
 	CreateFolder          = "folder.create"
+	UpdateFolder          = "folder.update"
 	DeleteFolder          = "folder.delete"
+	CreateList            = "list.create"
+	UpdateList            = "list.update"
+	DeleteList            = "list.delete"
+	PurgeTrash            = "trash.purge"
 	ViewPage              = "page.view"
 	CreatePage            = "page.create"
 	CreateComment         = "comment.create"
@@ -136,6 +144,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 	always := []GrantCondition{ConditionAll}
 	conditional := []GrantCondition{ConditionAll, ConditionCreatedByMe, ConditionAssignedToMe}
 	whole := []ResourceKind{WorkspaceResource}
+	projects := []ResourceKind{WorkspaceResource, ProjectResource}
 	scopes := []ResourceKind{WorkspaceResource, ProjectResource, FolderResource}
 	items := append(slices.Clone(scopes), WorkItemResource)
 	return WorkspaceCatalog{
@@ -144,9 +153,17 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: InviteMembers, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: RemoveMembers, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: AssignWorkspaceRoles, Conditions: always, Target: NoTarget, On: scopes, Available: true},
-		{Name: ViewFolder, Conditions: always, Target: NoTarget, On: scopes},
-		{Name: CreateFolder, Conditions: always, Target: NoTarget, On: scopes},
-		{Name: DeleteFolder, Conditions: always, Target: NoTarget, On: scopes},
+		{Name: CreateProject, Conditions: always, Target: NoTarget, On: whole, Available: true},
+		{Name: UpdateProject, Conditions: always, Target: NoTarget, On: projects, Available: true},
+		{Name: DeleteProject, Conditions: always, Target: NoTarget, On: projects, Available: true},
+		{Name: ViewFolder, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: CreateFolder, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: UpdateFolder, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: DeleteFolder, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: CreateList, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: UpdateList, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: DeleteList, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: PurgeTrash, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items},
@@ -168,6 +185,14 @@ func (c WorkspaceCatalog) permission(g Grant) (p WorkspacePermission, known bool
 		return WorkspacePermission{}, false
 	}
 	return c[i], slices.Contains(c[i].Conditions, g.Condition) && c[i].Target.permits(g.Target)
+}
+
+// countsIn reports whether g allows anything on a scope of that kind or in it. A
+// grant to manage roles, for example, only counts in the whole workspace.
+func (c WorkspaceCatalog) countsIn(kind ScopeKind, g Grant) bool {
+	return slices.ContainsFunc(c, func(p WorkspacePermission) bool {
+		return p.Name == g.Permission && slices.Contains(p.On, ResourceKind(kind))
+	})
 }
 
 // requireAddable returns UnknownGrant when one of grants is not in the catalog

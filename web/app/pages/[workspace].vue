@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { RouteLocationNormalizedLoaded } from "vue-router";
+
 import { buttonVariants } from "~/components/ui/button";
 import { commonMessages } from "~/messages/common";
 import { workspaceMessages } from "~/messages/workspaces";
@@ -21,6 +23,8 @@ const messages = useMessages(workspaceMessages);
 const { workspace, isUnavailable, failure, reload } = useWorkspaceAddress();
 const { reload: reloadPermissions } = useWorkspacePermissions(workspace);
 useWorkspaceAccess(workspace, reload, reloadPermissions);
+useTreeUpdates();
+revealOpenEntry();
 announceOpenWorkspace(
   workspace,
   computed(() => isUnavailable.value || Boolean(failure.value)),
@@ -32,6 +36,11 @@ announceOpenWorkspace(
 useHead({
   title: () => (isUnavailable.value ? messages.value.unavailable.title : undefined),
 });
+
+function toPageKey({ matched, params }: RouteLocationNormalizedLoaded): string {
+  const { folder = "", list = "" } = params;
+  return [workspace.value?.id, matched[1]?.path, folder, list].join(":");
+}
 
 /** Puts the current address in place of a former one. The rest of the link stays. */
 async function showCurrentAddress(slug: string): Promise<void> {
@@ -51,12 +60,10 @@ watch(
 </script>
 
 <template>
-  <!-- Another workspace starts its pages afresh, so that nothing of the previous one stays. -->
-  <NuxtPage
-    v-if="workspace"
-    :workspace="workspace"
-    :page-key="(route) => `${workspace?.id}:${String(route.name)}`"
-  />
+  <!-- Another workspace starts its pages afresh, so that nothing of the previous one stays, and so does
+       another folder or list. A page with pages of its own, which is the second record of the route,
+       stays while these change. -->
+  <NuxtPage v-if="workspace" :workspace="workspace" :page-key="toPageKey" />
 
   <div v-else-if="isUnavailable" class="space-y-4">
     <h1 class="text-3xl font-semibold tracking-tight">{{ messages.unavailable.title }}</h1>

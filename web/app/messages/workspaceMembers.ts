@@ -17,6 +17,7 @@ export const workspaceMemberMessages = defineMessages({
       change: "Change roles",
       title: (email: string) => `Roles of ${email}`,
       loading: "Loading the roles",
+      previewIn: "See the effect in",
       preview: "See the effect",
       previewing: "Working out the effect",
       effect: "With these roles",
@@ -51,6 +52,19 @@ export const workspaceMemberMessages = defineMessages({
       hint: "The address of the account they sign in with.",
       alreadyMember: "This person is already a member.",
       roles: "Roles they get when they accept",
+      wholeWorkspace: "Roles in the whole workspace, from when they accept",
+      scopes: {
+        title: "Roles in projects and folders",
+        detail:
+          "A role there replaces what the person has in the whole workspace. Without any role in the workspace, they see only what you add here.",
+        add: "Add a project or folder",
+        choose: "Choose a project or folder",
+        submit: "Add",
+        rolesIn: (place: string) => `Roles in ${place}`,
+        remove: "Leave out",
+        noRoles: "Choose at least one role here, or leave this place out.",
+        gone: "Nobody was invited. A project or folder that you chose is gone or closed to you. Leave it out, then invite again.",
+      },
       submit: "Invite",
       submitting: "Inviting",
       issued: (email: string) =>
@@ -61,11 +75,8 @@ export const workspaceMemberMessages = defineMessages({
     invitations: {
       title: "Invitations",
       empty: "Nobody has been invited yet.",
-      rolesIn: {
-        workspace: (roles: string) => `Roles: ${roles}`,
-        project: (roles: string) => `Roles in a project: ${roles}`,
-        folder: (roles: string) => `Roles in a folder: ${roles}`,
-      },
+      roles: (roles: string) => `Roles: ${roles}`,
+      rolesIn: (place: string, roles: string) => `Roles in ${place}: ${roles}`,
       noRoles: "No roles",
       revokeQuestion: (email: string) =>
         `Revoke the invitation for ${email}? They can then no longer accept it.`,
@@ -103,6 +114,7 @@ export const workspaceMemberMessages = defineMessages({
       change: "Ubah peran",
       title: (email: string) => `Peran ${email}`,
       loading: "Memuat peran",
+      previewIn: "Lihat dampak di",
       preview: "Lihat dampaknya",
       previewing: "Menghitung dampaknya",
       effect: "Dengan peran ini",
@@ -137,6 +149,19 @@ export const workspaceMemberMessages = defineMessages({
       hint: "Alamat akun yang dipakai orang itu untuk masuk.",
       alreadyMember: "Orang ini sudah menjadi anggota.",
       roles: "Peran yang diterima saat undangan disetujui",
+      wholeWorkspace: "Peran di seluruh ruang kerja sejak undangan disetujui",
+      scopes: {
+        title: "Peran di proyek dan folder",
+        detail:
+          "Peran di sana menggantikan yang dimiliki orang itu di seluruh ruang kerja. Tanpa peran di ruang kerja, orang itu hanya melihat yang Anda tambahkan di sini.",
+        add: "Tambahkan proyek atau folder",
+        choose: "Pilih proyek atau folder",
+        submit: "Tambahkan",
+        rolesIn: (place: string) => `Peran di ${place}`,
+        remove: "Jangan sertakan",
+        noRoles: "Pilih setidaknya satu peran di sini, atau jangan sertakan tempat ini.",
+        gone: "Tidak ada yang diundang. Proyek atau folder yang Anda pilih sudah tidak ada atau tertutup bagi Anda. Jangan sertakan tempat itu, lalu undang lagi.",
+      },
       submit: "Undang",
       submitting: "Mengundang",
       issued: (email: string) =>
@@ -147,11 +172,8 @@ export const workspaceMemberMessages = defineMessages({
     invitations: {
       title: "Undangan",
       empty: "Belum ada yang diundang.",
-      rolesIn: {
-        workspace: (roles: string) => `Peran: ${roles}`,
-        project: (roles: string) => `Peran di sebuah proyek: ${roles}`,
-        folder: (roles: string) => `Peran di sebuah folder: ${roles}`,
-      },
+      roles: (roles: string) => `Peran: ${roles}`,
+      rolesIn: (place: string, roles: string) => `Peran di ${place}: ${roles}`,
       noRoles: "Tanpa peran",
       revokeQuestion: (email: string) =>
         `Cabut undangan untuk ${email}? Undangan itu lalu tidak dapat diterima lagi.`,

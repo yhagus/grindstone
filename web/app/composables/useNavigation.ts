@@ -7,7 +7,10 @@ interface Navigation {
   outerSections: ComputedRef<NavigationSection[]>;
   /** What the user can create, wherever they are in the dashboard. */
   creations: ComputedRef<NavigationLink[]>;
-  /** The way from the start of the dashboard or workspace to the open screen, or to the list it is in. */
+  /**
+   * The way from the start of the dashboard or workspace to the open screen. For a screen below a
+   * destination, the page adds the last steps with `announceBreadcrumbs()`.
+   */
   breadcrumbs: ComputedRef<Breadcrumb[]>;
   /** The section of the open screen. */
   currentSectionId: ComputedRef<string | undefined>;
@@ -15,8 +18,8 @@ interface Navigation {
 
 /**
  * The navigation of the dashboard of `identity`, from the registries `ADMINISTRATION_SECTIONS`,
- * `STAFF_SECTIONS`, `WORKSPACE_SECTIONS` and `STAFF_CREATIONS`. The frame of the dashboard loads the
- * profile that decides what is visible.
+ * `STAFF_SECTIONS`, `WORKSPACE_SECTIONS`, `STAFF_CREATIONS` and `WORKSPACE_CREATIONS`. The frame of the
+ * dashboard loads the profile that decides what is visible.
  */
 export function useNavigation(identity: DashboardIdentity): Navigation {
   const route = useRoute();
@@ -26,6 +29,7 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
   const workspace = useOpenWorkspace();
   const isOpeningWorkspace = useIsOpeningWorkspace();
   const { can } = useWorkspacePermissions(workspace);
+  const { tree } = useWorkspaceTree();
 
   const registry = computed<DestinationSection[]>(() => {
     if (identity === "administrator") return ADMINISTRATION_SECTIONS;
@@ -33,8 +37,9 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
     return isOpeningWorkspace.value ? [] : STAFF_SECTIONS;
   });
 
-  function isVisible({ visibleTo }: Destination): boolean {
+  function isVisible({ visibleTo, isForEveryAssigner }: Destination): boolean {
     if (!visibleTo) return true;
+    if (isForEveryAssigner && tree.value && canAssignSomewhere(tree.value)) return true;
     if (typeof visibleTo !== "string") return visibleTo.some(can);
     return profile.value?.permissions.includes(visibleTo) ?? false;
   }
@@ -76,9 +81,11 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
     workspace.value ? toSections(STAFF_SECTIONS, ({ path }) => path) : [],
   );
 
-  const creations = computed(() =>
-    identity === "staff" ? toLinks(STAFF_CREATIONS, ({ path }) => path) : [],
-  );
+  const creations = computed(() => {
+    if (identity !== "staff") return [];
+    const inWorkspace = workspace.value ? toLinks(WORKSPACE_CREATIONS, toPath) : [];
+    return [...inWorkspace, ...toLinks(STAFF_CREATIONS, ({ path }) => path)];
+  });
 
   const currentPath = computed(() => route.path.replace(/(?<=.)\/$/, ""));
   const start = computed<Breadcrumb>(() =>
@@ -99,8 +106,8 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
     registry.value.find(({ destinations }) => destinations.some(isAt)),
   );
 
-  const breadcrumbs = computed<Breadcrumb[]>(() => {
-    if (registry.value.length === 0) return [];
+  /** The way to the destination that the open screen is, or that it is below. */
+  const wayToDestination = computed<Breadcrumb[]>(() => {
     const section = currentSection.value;
     const destination = section?.destinations.find(isAt);
     if (!section || !destination || currentPath.value === start.value.path) return [start.value];
@@ -109,6 +116,10 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
     const screen = { label: destination.label[locale.value], path: toPath(destination) };
     return [start.value, ...title, screen];
   });
+  const announcedBreadcrumbs = useAnnouncedBreadcrumbs();
+  const breadcrumbs = computed(() =>
+    registry.value.length > 0 ? [...wayToDestination.value, ...announcedBreadcrumbs.value] : [],
+  );
 
   return {
     sections,

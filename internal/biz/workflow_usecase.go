@@ -267,8 +267,8 @@ func (uc WorkflowUsecase) AddTransition(ctx context.Context, actor Actor, worksp
 // SetRequirements makes requirements the only ones of the edge with transitionID. from
 // is as for AddStatus. SetRequirements returns WorkflowChanged as Update does, NotFound
 // for an edge of another workflow, and a RefusedEntry for the first one whose key
-// or name does not fit its kind, or whose custom field the workspace does not have. A
-// custom field gives its requirement the name.
+// or name does not fit its kind, or whose custom field or kind of relationship the
+// workspace does not have. A custom field gives its requirement the name.
 func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, workspaceID, id, transitionID string, from time.Time, requirements []Requirement) (Workflow, error) {
 	transitionID = strings.ToLower(transitionID)
 	named := make([]string, len(requirements))
@@ -291,10 +291,14 @@ func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, work
 			if err != nil {
 				return err
 			}
+			kinds, err := w.RelationshipKinds(ctx, wf.WorkspaceID)
+			if err != nil {
+				return err
+			}
 			before := edge.Requirements
 			edge.Requirements = make([]Requirement, len(requirements))
 			for i, r := range requirements {
-				if r, err = r.ofField(fields, before); err != nil {
+				if r, err = r.defined(fields, kinds, before); err != nil {
 					return RefusedEntry{RequirementEntry, i, err}
 				}
 				if edge.Requirements[i], err = newRequirement(r); err != nil {

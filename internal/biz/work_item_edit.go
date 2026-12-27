@@ -126,8 +126,12 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		kind := ItemUpdated
 		if moves {
 			kind = ItemTransitioned
+			relationships, err := w.Relationships(ctx, workspace.ID, before.ID)
+			if err != nil {
+				return err
+			}
 			after.Status, err = RequireTransition(ctx, w, actor, workspace.ID, SubmittedTransition{Resource: before.resource(), ListID: before.ListID,
-				StatusID: before.Status.ID, ExpectedStatusID: patch.ExpectedStatusID, ToStatusID: *patch.StatusID, Item: after.transitionItem(), Confirmed: patch.Confirmed})
+				StatusID: before.Status.ID, ExpectedStatusID: patch.ExpectedStatusID, ToStatusID: *patch.StatusID, Item: after.transitionItem(relationships), Confirmed: patch.Confirmed})
 			if err != nil {
 				return err
 			}
@@ -188,10 +192,11 @@ func (uc WorkItemUsecase) edited(ctx context.Context, w WorkItemWriter, actor Ac
 	return patch.valued(ctx, custom, place, settings, before.WorkItem, keys)
 }
 
-// transitionItem returns what counts of i when it takes a transition. This is the one place
-// to add relationships and sub-items once work items have them.
-func (i WorkItem) transitionItem() TransitionItem {
-	item := TransitionItem{Fields: map[string]string{}, CustomFields: map[string]string{}, ReviewLink: i.ReviewLink}
+// transitionItem returns what counts of i when it takes a transition. relationships are all
+// of i, whoever may view the other work items. This is the one place to add sub-items once
+// work items have them.
+func (i WorkItem) transitionItem(relationships []Relationship) TransitionItem {
+	item := TransitionItem{Fields: map[string]string{}, CustomFields: map[string]string{}, Relationships: readKeys(relationships, i.ID), ReviewLink: i.ReviewLink}
 	for _, f := range itemFieldValues {
 		if value := f.value(i); value != nil {
 			item.Fields[f.key] = fmt.Sprint(value)

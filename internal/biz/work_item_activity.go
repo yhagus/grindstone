@@ -21,6 +21,10 @@ const (
 	ItemTransitioned ActivityKind = "transitioned"
 	// StatusReplaced is a change of the status that came with one of the workflow.
 	StatusReplaced ActivityKind = "status_replaced"
+	// ItemLinked and ItemUnlinked are about one relationship with another work item, whose
+	// history has an entry too.
+	ItemLinked   ActivityKind = "linked"
+	ItemUnlinked ActivityKind = "unlinked"
 )
 
 // WorkItemActivity is an entry in the history of a work item. Nothing changes it later
@@ -36,10 +40,11 @@ type WorkItemActivity struct {
 
 // FieldChange is one field of a WorkItemActivity.
 type FieldChange struct {
-	// Field is the key that ViewWorkItemField names, or that of the title or the status.
+	// Field is the key that ViewWorkItemField names, that of the title or the status, or
+	// RelationshipField.
 	Field string
 	// Before and After are nil for no value, a string, a bool, a NamedReference, a
-	// []NamedReference or a []ItemReference. A stored one is what encoding/json reads of
+	// []NamedReference, a []ItemReference or a LinkReference. A stored one is what encoding/json reads of
 	// these. They hold the names of the time of the change.
 	Before, After any
 }
@@ -166,7 +171,11 @@ func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspace
 		if more = len(page) > limit; more {
 			page = page[:limit]
 		}
-		for n := range page {
+		for n, e := range page {
+			// Everybody may know that something was linked. What it was comes below.
+			if e.Kind == ItemLinked || e.Kind == ItemUnlinked {
+				continue
+			}
 			page[n].Changes = slices.DeleteFunc(page[n].Changes, func(c FieldChange) bool { return !reached.Views(c.Field) })
 		}
 		return hideActivityItems(ctx, r, actor, workspace.ID, page)

@@ -1161,6 +1161,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/relationship-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists all kinds of relationships of a workspace, the oldest first, at most 50. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["RelationshipKindService_ListRelationshipKinds"];
+        put?: never;
+        /** @description Adds a kind, whose keys the server chooses. A directional one needs an inverseName, and another kind has none, otherwise 400 VALIDATION_FAILED on inverseName. Needs work_item.configure. Fails with 400 VALIDATION_FAILED on name when the workspace has 50 kinds, and with 409 RELATIONSHIP_KIND_NAME_TAKEN when another kind has one of the names in either direction. */
+        post: operations["RelationshipKindService_CreateRelationshipKind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/relationship-kinds/{kindId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a kind. Needs work_item.configure. Fails with 409 RELATIONSHIP_KIND_IN_USE while a relationship has it, also of a work item in the Trash, or a transition requires it. */
+        delete: operations["RelationshipKindService_DeleteRelationshipKind"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given names. The keys and isDirectional stay. Needs work_item.configure. Fails with 409 RELATIONSHIP_KIND_CHANGED when the kind changed after the edit started, and on the names as the creation does. */
+        patch: operations["RelationshipKindService_UpdateRelationshipKind"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/roles": {
         parameters: {
             query?: never;
@@ -1602,6 +1638,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows the relationships of a work item as it reads them, grouped by kind and direction. Of work items that the caller may not view there is only a number, and those in the Trash are left out. Answers 404 NOT_FOUND for a work item that the caller may not view. */
+        get: operations["RelationshipService_ListRelationships"];
+        put?: never;
+        /** @description Links two work items of the workspace, also of different projects. Needs work_item.view and work_item.edit_relationships on both. The history of both gets an entry and both get a later updatedAt. Answers 404 NOT_FOUND for a work item in the path that the caller may not view. Fails with 400 VALIDATION_FAILED on kindId for an unknown kind, and on itemId for a work item that the caller may not view, like an unknown one, for the work item itself and when one of the two has 200 relationships. Fails with 409 PROJECT_ARCHIVED, and with 409 RELATIONSHIP_EXISTS when they are linked like that already, for a kind that is not directional from either side. */
+        post: operations["RelationshipService_CreateRelationship"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships/{relationshipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Ends a relationship of a work item. Needs what the creation needs, and tells the history of both. Answers 404 NOT_FOUND when the caller may not view one of the two, like for an unknown relationship. Fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["RelationshipService_DeleteRelationship"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/workflows": {
         parameters: {
             query?: never;
@@ -1870,25 +1941,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Item describes a work item. A value that is absent or blank does not count. */
-        CheckTransitionRequestItem: {
-            /** @description Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date. */
-            fields?: {
-                [key: string]: string;
-            };
-            customFields?: {
-                [key: string]: string;
-            };
-            /** @description The kinds of relationships that the item has. */
-            relationships?: ("blocks" | "blocked_by" | "relates_to" | "duplicates" | "duplicated_by" | "depends_on" | "required_by")[];
-            /** @description Counts as an absolute http or https URL. The server does not open it. */
-            reviewLink?: string;
-            children?: components["schemas"]["CheckTransitionRequestSubItem"][];
-            /** @description Whether the caller created the item, for grants with CREATED_BY_ME. */
-            isCreatedByMe?: boolean;
-            /** @description Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME. */
-            isAssignedToMe?: boolean;
-        };
         CheckTransitionRequestSubItem: {
             title: string;
             /**
@@ -2140,6 +2192,58 @@ export interface components {
             id: string;
             name: string;
         };
+        RelationshipKindServiceCreateRelationshipKindBody: {
+            name: string;
+            /** @description Needed with is_directional, and only then. */
+            inverseName?: string;
+            /** @description For good. */
+            isDirectional?: boolean;
+        };
+        RelationshipKindServiceUpdateRelationshipKindBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the kind that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            inverseName?: string;
+        };
+        RelationshipServiceCreateRelationshipBody: {
+            /** Format: uuid */
+            kindId: string;
+            /**
+             * @description outward when the work item in the path reads the name of the kind, and inward when it
+             *     reads the inverse one. Both are the same for a kind that is not directional.
+             * @enum {string}
+             */
+            direction: "outward" | "inward";
+            /**
+             * Format: uuid
+             * @description The work item at the other end.
+             */
+            itemId: string;
+        };
+        /** @description Group holds the links of one kind in one direction. */
+        RelationshipsGroup: {
+            /** @description The outward_key or inward_key of the kind. */
+            key: string;
+            /** Format: uuid */
+            kindId: string;
+            /**
+             * @description Always outward for a kind that is not directional.
+             * @enum {string}
+             */
+            direction: "outward" | "inward";
+            /** @description The name or inverse_name of the kind. */
+            name: string;
+            /** @description The oldest first. */
+            relationships: components["schemas"]["v1RelationshipView"][];
+            /**
+             * Format: int32
+             * @description How many more there are with work items that the caller may not view.
+             */
+            hiddenCount: number;
+        };
         RoleServiceUpdateRoleBody: {
             name?: string;
             description?: string;
@@ -2371,11 +2475,11 @@ export interface components {
         };
         /** @description FieldChange is one field with its values as they were called then. */
         WorkItemActivityFieldChange: {
-            /** @description status, or the key of a field. */
+            /** @description status, or the key of a field. relationship in an entry that is linked or unlinked. */
             field: string;
-            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. The names are those of the time of the change. */
+            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change. */
             before: unknown;
-            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. The names are those of the time of the change. */
+            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change. */
             after: unknown;
         };
         /** @description ReplaceWorkItemDisplayRequest replaces everything that the member saved. */
@@ -2568,7 +2672,7 @@ export interface components {
             listId?: string;
             /** @description Whether the caller accepts unfinished sub-items. */
             confirmed?: boolean;
-            item: components["schemas"]["CheckTransitionRequestItem"];
+            item: components["schemas"]["v1CheckTransitionRequestItem"];
         };
         WorkflowServiceCreateWorkflowBody: {
             name: string;
@@ -2703,6 +2807,25 @@ export interface components {
         v1CheckResponse: {
             /** @enum {string} */
             status: "ok";
+        };
+        /** @description Item describes a work item. A value that is absent or blank does not count. */
+        v1CheckTransitionRequestItem: {
+            /** @description Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date. */
+            fields?: {
+                [key: string]: string;
+            };
+            customFields?: {
+                [key: string]: string;
+            };
+            /** @description The outwardKey or inwardKey of kinds of the workspace. */
+            relationships?: string[];
+            /** @description Counts as an absolute http or https URL. The server does not open it. */
+            reviewLink?: string;
+            children?: components["schemas"]["CheckTransitionRequestSubItem"][];
+            /** @description Whether the caller created the item, for grants with CREATED_BY_ME. */
+            isCreatedByMe?: boolean;
+            /** @description Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME. */
+            isAssignedToMe?: boolean;
         };
         v1CreateRoleRequest: {
             name: string;
@@ -3290,6 +3413,59 @@ export interface components {
             password: string;
             name: string;
         };
+        v1RelationshipKindView: {
+            /** Format: uuid */
+            id: string;
+            /** @description What the work item where a link starts reads. */
+            name: string;
+            /**
+             * @description What the one where it ends reads. Empty unless is_directional is set: both read the
+             *     name then.
+             */
+            inverseName: string;
+            isDirectional: boolean;
+            /**
+             * @description Name the two readings in requirements of transitions, and never change. inward_key is
+             *     empty like inverse_name.
+             */
+            outwardKey: string;
+            inwardKey: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        v1RelationshipKinds: components["schemas"]["v1RelationshipKindView"][];
+        /** @description RelationshipView is a link as the work item that was asked for reads it. */
+        v1RelationshipView: {
+            /** Format: uuid */
+            id: string;
+            /** @description The outward_key or inward_key of its kind. */
+            key: string;
+            item: components["schemas"]["v1RelationshipViewItem"];
+            /** @description Whether the caller may edit the relationships of both work items. */
+            canDelete: boolean;
+        };
+        /** @description Item is the work item at the other end. */
+        v1RelationshipViewItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+            /** Format: uuid */
+            projectId: string;
+            status: components["schemas"]["v1WorkItemViewStatus"];
+        };
+        /** @description Relationships are the links of a work item. Those with one in the Trash are left out. */
+        v1Relationships: {
+            /**
+             * @description Whether the caller may edit the relationships of this work item. A link needs the right
+             *     at its other end too.
+             */
+            canEdit: boolean;
+            /** @description In the order of the kinds, outward before inward, without empty ones. */
+            groups: components["schemas"]["RelationshipsGroup"][];
+        };
         v1ResendVerificationRequest: {
             /** Format: email */
             email: string;
@@ -3476,7 +3652,7 @@ export interface components {
         v1TransitionRequirement: {
             /** @enum {string} */
             kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
-            /** @description For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship one of blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds. */
+            /** @description For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds. */
             key?: string;
             /** @description Ignored for a custom field, which has a name already. Absent for the other kinds. */
             name?: string;
@@ -3669,10 +3845,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow.
+             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship.
              * @enum {string}
              */
-            kind: "created" | "updated" | "transitioned" | "status_replaced";
+            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked";
             actor: components["schemas"]["WorkItemActivityActor"];
             /** Format: date-time */
             at: string;
@@ -4032,7 +4208,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, and one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET. Absent otherwise. */
             details?: {
@@ -7260,6 +7436,138 @@ export interface operations {
             };
         };
     };
+    RelationshipKindService_ListRelationshipKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RelationshipKinds"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RelationshipKindService_CreateRelationshipKind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelationshipKindServiceCreateRelationshipKindBody"];
+            };
+        };
+        responses: {
+            /** @description The kind was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RelationshipKindView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RelationshipKindService_DeleteRelationshipKind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                kindId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RelationshipKindService_UpdateRelationshipKind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                kindId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelationshipKindServiceUpdateRelationshipKindBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RelationshipKindView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkspaceRoleService_ListWorkspaceRoles: {
         parameters: {
             query?: {
@@ -8535,6 +8843,105 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1ListWorkItemActivitiesResponse"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RelationshipService_ListRelationships: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Relationships"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RelationshipService_CreateRelationship: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelationshipServiceCreateRelationshipBody"];
+            };
+        };
+        responses: {
+            /** @description The work items were linked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RelationshipView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RelationshipService_DeleteRelationship: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workItemId: string;
+                relationshipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

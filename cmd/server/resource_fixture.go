@@ -12,7 +12,7 @@ import (
 )
 
 // This file gives tests/migration items for what the work items of the product do not
-// have yet, such as relationships and sub-items. The operations are in the
+// have yet, such as sub-items, and for a change of several parts. The operations are in the
 // package resourcefixture. They pass the same
 // authentication, access policy and validation as every other operation.
 

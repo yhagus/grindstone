@@ -76,6 +76,18 @@
       "description": "ProjectWorkItemService shows and changes what the work items of a project can be."
     },
     {
+      "name": "WorkItemService",
+      "description": "WorkItemService creates, finds and changes the work items of a workspace."
+    },
+    {
+      "name": "RelationshipKindService",
+      "description": "RelationshipKindService manages what links between the work items of a workspace mean."
+    },
+    {
+      "name": "RelationshipService",
+      "description": "RelationshipService links the work items of a workspace."
+    },
+    {
       "name": "WorkspaceRoleService",
       "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     },
@@ -90,10 +102,6 @@
     {
       "name": "TreeService",
       "description": "TreeService arranges the projects of a workspace into folders and lists, and\nshows each to those who may see its content."
-    },
-    {
-      "name": "WorkItemService",
-      "description": "WorkItemService creates, finds and changes the work items of a workspace."
     },
     {
       "name": "WorkItemDisplayService",
@@ -3729,6 +3737,157 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/relationship-kinds": {
+      "get": {
+        "description": "Lists all kinds of relationships of a workspace, the oldest first, at most 50. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "RelationshipKindService_ListRelationshipKinds",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RelationshipKinds"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RelationshipKindService"
+        ]
+      },
+      "post": {
+        "description": "Adds a kind, whose keys the server chooses. A directional one needs an inverseName, and another kind has none, otherwise 400 VALIDATION_FAILED on inverseName. Needs work_item.configure. Fails with 400 VALIDATION_FAILED on name when the workspace has 50 kinds, and with 409 RELATIONSHIP_KIND_NAME_TAKEN when another kind has one of the names in either direction.",
+        "operationId": "RelationshipKindService_CreateRelationshipKind",
+        "responses": {
+          "201": {
+            "description": "The kind was created.",
+            "schema": {
+              "$ref": "#/definitions/v1RelationshipKindView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RelationshipKindServiceCreateRelationshipKindBody"
+            }
+          }
+        ],
+        "tags": [
+          "RelationshipKindService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/relationship-kinds/{kindId}": {
+      "delete": {
+        "description": "Deletes a kind. Needs work_item.configure. Fails with 409 RELATIONSHIP_KIND_IN_USE while a relationship has it, also of a work item in the Trash, or a transition requires it.",
+        "operationId": "RelationshipKindService_DeleteRelationshipKind",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "kindId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RelationshipKindService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given names. The keys and isDirectional stay. Needs work_item.configure. Fails with 409 RELATIONSHIP_KIND_CHANGED when the kind changed after the edit started, and on the names as the creation does.",
+        "operationId": "RelationshipKindService_UpdateRelationshipKind",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RelationshipKindView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "kindId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RelationshipKindServiceUpdateRelationshipKindBody"
+            }
+          }
+        ],
+        "tags": [
+          "RelationshipKindService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/roles": {
       "get": {
         "description": "Lists the roles of a workspace by name. Needs workspace.manage_roles or membership.invite in the whole workspace, or membership.assign_roles in any scope of it.",
@@ -5284,6 +5443,133 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships": {
+      "get": {
+        "description": "Shows the relationships of a work item as it reads them, grouped by kind and direction. Of work items that the caller may not view there is only a number, and those in the Trash are left out. Answers 404 NOT_FOUND for a work item that the caller may not view.",
+        "operationId": "RelationshipService_ListRelationships",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Relationships"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RelationshipService"
+        ]
+      },
+      "post": {
+        "description": "Links two work items of the workspace, also of different projects. Needs work_item.view and work_item.edit_relationships on both. The history of both gets an entry and both get a later updatedAt. Answers 404 NOT_FOUND for a work item in the path that the caller may not view. Fails with 400 VALIDATION_FAILED on kindId for an unknown kind, and on itemId for a work item that the caller may not view, like an unknown one, for the work item itself and when one of the two has 200 relationships. Fails with 409 PROJECT_ARCHIVED, and with 409 RELATIONSHIP_EXISTS when they are linked like that already, for a kind that is not directional from either side.",
+        "operationId": "RelationshipService_CreateRelationship",
+        "responses": {
+          "201": {
+            "description": "The work items were linked.",
+            "schema": {
+              "$ref": "#/definitions/v1RelationshipView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RelationshipServiceCreateRelationshipBody"
+            }
+          }
+        ],
+        "tags": [
+          "RelationshipService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships/{relationshipId}": {
+      "delete": {
+        "description": "Ends a relationship of a work item. Needs what the creation needs, and tells the history of both. Answers 404 NOT_FOUND when the caller may not view one of the two, like for an unknown relationship. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "RelationshipService_DeleteRelationship",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "relationshipId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RelationshipService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/workflows": {
       "get": {
         "description": "Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list.",
@@ -6078,60 +6364,6 @@
     }
   },
   "definitions": {
-    "CheckTransitionRequestItem": {
-      "type": "object",
-      "properties": {
-        "fields": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date."
-        },
-        "customFields": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
-        },
-        "relationships": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "blocks",
-              "blocked_by",
-              "relates_to",
-              "duplicates",
-              "duplicated_by",
-              "depends_on",
-              "required_by"
-            ]
-          },
-          "description": "The kinds of relationships that the item has."
-        },
-        "reviewLink": {
-          "type": "string",
-          "description": "Counts as an absolute http or https URL. The server does not open it."
-        },
-        "children": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/CheckTransitionRequestSubItem"
-          }
-        },
-        "isCreatedByMe": {
-          "type": "boolean",
-          "description": "Whether the caller created the item, for grants with CREATED_BY_ME."
-        },
-        "isAssignedToMe": {
-          "type": "boolean",
-          "description": "Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME."
-        }
-      },
-      "description": "Item describes a work item. A value that is absent or blank does not count."
-    },
     "CheckTransitionRequestSubItem": {
       "type": "object",
       "properties": {
@@ -6872,6 +7104,118 @@
         "name"
       ]
     },
+    "RelationshipKindServiceCreateRelationshipKindBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "inverseName": {
+          "type": "string",
+          "description": "Needed with is_directional, and only then."
+        },
+        "isDirectional": {
+          "type": "boolean",
+          "description": "For good."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "RelationshipKindServiceUpdateRelationshipKindBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the kind that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "inverseName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "RelationshipServiceCreateRelationshipBody": {
+      "type": "object",
+      "properties": {
+        "kindId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "outward",
+            "inward"
+          ],
+          "description": "outward when the work item in the path reads the name of the kind, and inward when it\nreads the inverse one. Both are the same for a kind that is not directional."
+        },
+        "itemId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The work item at the other end."
+        }
+      },
+      "required": [
+        "kindId",
+        "direction",
+        "itemId"
+      ]
+    },
+    "RelationshipsGroup": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The outward_key or inward_key of the kind."
+        },
+        "kindId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "outward",
+            "inward"
+          ],
+          "description": "Always outward for a kind that is not directional."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name or inverse_name of the kind."
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RelationshipView"
+          },
+          "description": "The oldest first."
+        },
+        "hiddenCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many more there are with work items that the caller may not view."
+        }
+      },
+      "description": "Group holds the links of one kind in one direction.",
+      "required": [
+        "key",
+        "kindId",
+        "direction",
+        "name",
+        "relationships",
+        "hiddenCount"
+      ]
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -7528,14 +7872,14 @@
       "properties": {
         "field": {
           "type": "string",
-          "description": "status, or the key of a field."
+          "description": "status, or the key of a field. relationship in an entry that is linked or unlinked."
         },
         "before": {
-          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. The names are those of the time of the change.",
+          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         },
         "after": {
-          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. The names are those of the time of the change.",
+          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         }
       },
@@ -8031,7 +8375,7 @@
           "description": "Whether the caller accepts unfinished sub-items."
         },
         "item": {
-          "$ref": "#/definitions/CheckTransitionRequestItem"
+          "$ref": "#/definitions/v1CheckTransitionRequestItem"
         }
       },
       "required": [
@@ -8461,6 +8805,51 @@
       "required": [
         "status"
       ]
+    },
+    "v1CheckTransitionRequestItem": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The outwardKey or inwardKey of kinds of the workspace."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "Counts as an absolute http or https URL. The server does not open it."
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/CheckTransitionRequestSubItem"
+          }
+        },
+        "isCreatedByMe": {
+          "type": "boolean",
+          "description": "Whether the caller created the item, for grants with CREATED_BY_ME."
+        },
+        "isAssignedToMe": {
+          "type": "boolean",
+          "description": "Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME."
+        }
+      },
+      "description": "Item describes a work item. A value that is absent or blank does not count."
     },
     "v1CreateRoleRequest": {
       "type": "object",
@@ -10340,6 +10729,137 @@
         "name"
       ]
     },
+    "v1RelationshipKindView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "description": "What the work item where a link starts reads."
+        },
+        "inverseName": {
+          "type": "string",
+          "description": "What the one where it ends reads. Empty unless is_directional is set: both read the\nname then."
+        },
+        "isDirectional": {
+          "type": "boolean"
+        },
+        "outwardKey": {
+          "type": "string",
+          "description": "Name the two readings in requirements of transitions, and never change. inward_key is\nempty like inverse_name."
+        },
+        "inwardKey": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "inverseName",
+        "isDirectional",
+        "outwardKey",
+        "inwardKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1RelationshipKinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1RelationshipKindView"
+      }
+    },
+    "v1RelationshipView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string",
+          "description": "The outward_key or inward_key of its kind."
+        },
+        "item": {
+          "$ref": "#/definitions/v1RelationshipViewItem"
+        },
+        "canDelete": {
+          "type": "boolean",
+          "description": "Whether the caller may edit the relationships of both work items."
+        }
+      },
+      "description": "RelationshipView is a link as the work item that was asked for reads it.",
+      "required": [
+        "id",
+        "key",
+        "item",
+        "canDelete"
+      ]
+    },
+    "v1RelationshipViewItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "$ref": "#/definitions/v1WorkItemViewStatus"
+        }
+      },
+      "description": "Item is the work item at the other end.",
+      "required": [
+        "id",
+        "key",
+        "title",
+        "projectId",
+        "status"
+      ]
+    },
+    "v1Relationships": {
+      "type": "object",
+      "properties": {
+        "canEdit": {
+          "type": "boolean",
+          "description": "Whether the caller may edit the relationships of this work item. A link needs the right\nat its other end too."
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/RelationshipsGroup"
+          },
+          "description": "In the order of the kinds, outward before inward, without empty ones."
+        }
+      },
+      "description": "Relationships are the links of a work item. Those with one in the Trash are left out.",
+      "required": [
+        "canEdit",
+        "groups"
+      ]
+    },
     "v1ResendVerificationRequest": {
       "type": "object",
       "properties": {
@@ -10880,7 +11400,7 @@
         },
         "key": {
           "type": "string",
-          "description": "For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship one of blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds."
+          "description": "For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds."
         },
         "name": {
           "type": "string",
@@ -11419,9 +11939,11 @@
             "created",
             "updated",
             "transitioned",
-            "status_replaced"
+            "status_replaced",
+            "linked",
+            "unlinked"
           ],
-          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -12567,6 +13089,10 @@
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",
             "LIST_WITHOUT_WORKFLOW",
+            "RELATIONSHIP_KIND_CHANGED",
+            "RELATIONSHIP_KIND_NAME_TAKEN",
+            "RELATIONSHIP_KIND_IN_USE",
+            "RELATIONSHIP_EXISTS",
             "CUSTOM_FIELD_CHANGED",
             "CUSTOM_FIELD_KEY_TAKEN",
             "CUSTOM_FIELD_IN_USE",

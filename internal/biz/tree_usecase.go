@@ -85,6 +85,32 @@ func (uc TreeUsecase) Node(ctx context.Context, actor Actor, workspaceID string,
 	return found, err
 }
 
+// Workflow returns the effective workflow of the list with id. Whoever reaches the
+// list may see it, because the work there depends on it.
+func (uc TreeUsecase) Workflow(ctx context.Context, actor Actor, workspaceID, id string) (effective EffectiveWorkflow, err error) {
+	err = uc.Repo.WithTreeSnapshot(ctx, func(r TreeSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		_, project, list, err := uc.node(ctx, r, actor, workspace.ID, ListNode, id)
+		if err != nil {
+			return err
+		}
+		workflowID, source := project.effectiveWorkflowID(list)
+		effective.Source = source
+		if source == NoWorkflow {
+			return nil
+		}
+		effective.Workflow, err = r.Workflow(ctx, workspace.ID, workflowID)
+		return err
+	})
+	if err != nil {
+		return EffectiveWorkflow{}, err
+	}
+	return effective, nil
+}
+
 // load returns what the actor may see of the nodes of projects. projectID is empty
 // for those of the whole workspace.
 func (uc TreeUsecase) load(ctx context.Context, r treeReader, actor Actor, workspaceID, projectID string, projects []Project) (actorTree, error) {
@@ -132,16 +158,24 @@ type NewNode struct {
 	Name, Icon string
 	// ParentID is a folder of the project, or empty for its root.
 	ParentID string
+	// WorkflowID gives a list a workflow of its own. It is empty for none.
+	WorkflowID string
 }
 
 // Create adds a folder or list to the project, last among those with the same
 // parent. It needs the permission to create the kind at the parent. A role at a
 // folder is enough there, even when the actor finds the project only as a path.
 // Create returns UnknownParent unless the parent is a folder of the project that
-// the actor reaches, and ProjectArchived.
+// the actor reaches, and ProjectArchived. A workflow of its own also needs the
+// permission to update the list there, and has to be one of the workspace, or Create
+// returns UnknownWorkflow.
 func (uc TreeUsecase) Create(ctx context.Context, actor Actor, workspaceID, projectID string, n NewNode) (_ ReachedNode, err error) {
 	does := n.Kind.operations()
 	details := map[string]any{"project_id": strings.ToLower(projectID), "name": n.Name, "parent_id": strings.ToLower(n.ParentID)}
+	n.WorkflowID = strings.ToLower(n.WorkflowID)
+	if n.WorkflowID != "" {
+		details["workflow_id"] = n.WorkflowID
+	}
 	event := AuditEvent{Action: does.auditCreate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: details}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	id, err := uuid.NewV7()
@@ -159,7 +193,7 @@ func (uc TreeUsecase) Create(ctx context.Context, actor Actor, workspaceID, proj
 			return err
 		}
 		created := Node{ID: id.String(), WorkspaceID: workspace.ID, ProjectID: project.ID, Kind: n.Kind,
-			ParentID: strings.ToLower(n.ParentID), Name: n.Name, Icon: n.Icon, CreatedBy: actor.UserID}
+			ParentID: strings.ToLower(n.ParentID), Name: n.Name, Icon: n.Icon, WorkflowID: n.WorkflowID, CreatedBy: actor.UserID}
 		if _, found := tree.folder(created.ParentID); !found {
 			if !tree.reaches(project.ID) {
 				return NotFound
@@ -168,10 +202,13 @@ func (uc TreeUsecase) Create(ctx context.Context, actor Actor, workspaceID, proj
 				return UnknownParent
 			}
 		}
-		if !tree.allows(created.HolderID(), does.create) {
+		if !tree.allows(created.HolderID(), does.create) || n.WorkflowID != "" && !tree.allows(created.HolderID(), does.update) {
 			return Forbidden
 		}
 		if err := project.requireActive(); err != nil {
+			return err
+		}
+		if err := requireWorkflow(ctx, w, workspace.ID, created.WorkflowID); err != nil {
 			return err
 		}
 		if err := w.InsertNode(ctx, created); err != nil {
@@ -201,14 +238,18 @@ type NodePatch struct {
 	// From is the UpdatedAt of the state that the changes started from.
 	From       time.Time
 	Name, Icon *string
+	// WorkflowID is only for a list. Empty makes it follow its project.
+	WorkflowID *string
 }
 
 // Update applies patch to the node of that kind with id. It needs the permission
 // to update the kind at Node.ScopeID, and returns TreeChanged when the node is no
-// longer as the patch started from.
+// longer as the patch started from, and UnknownWorkflow for a workflow that the
+// workspace does not have.
 func (uc TreeUsecase) Update(ctx context.Context, actor Actor, workspaceID string, kind NodeKind, id string, patch NodePatch) (ReachedNode, error) {
+	patch.WorkflowID = lowered(patch.WorkflowID)
 	details := map[string]any{}
-	for key, value := range map[string]*string{"name": patch.Name, "icon": patch.Icon} {
+	for key, value := range map[string]*string{"name": patch.Name, "icon": patch.Icon, "workflow_id": patch.WorkflowID} {
 		if value != nil {
 			details[key] = *value
 		}
@@ -218,6 +259,12 @@ func (uc TreeUsecase) Update(ctx context.Context, actor Actor, workspaceID strin
 		apply: func(w TreeWriter, _ actorTree, n Node) error {
 			replace(&n.Name, patch.Name)
 			replace(&n.Icon, patch.Icon)
+			if patch.WorkflowID != nil && *patch.WorkflowID != n.WorkflowID {
+				if err := requireWorkflow(ctx, w, n.WorkspaceID, *patch.WorkflowID); err != nil {
+					return err
+				}
+				n.WorkflowID = *patch.WorkflowID
+			}
 			return w.UpdateNode(ctx, n)
 		},
 	})

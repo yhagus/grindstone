@@ -1,0 +1,314 @@
+package biz
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// WorkflowUsecase shows the workflows of a workspace to those whom
+// AccessState.readsWorkflows names, and lets those who hold ManageWorkflows there
+// change them. To anyone who is not a member, its operations return NotFound, and
+// to a member without the permission Forbidden.
+type WorkflowUsecase struct {
+	Repo  WorkflowRepo
+	Audit *Auditor
+}
+
+// Workflows returns limit of the workflows of the workspace after offset, by name,
+// and how many there are.
+func (uc WorkflowUsecase) Workflows(ctx context.Context, actor Actor, workspaceID string, offset, limit int) (page []Workflow, total int64, err error) {
+	err = uc.read(ctx, actor, workspaceID, func(r WorkflowSnapshot, workspaceID string) error {
+		page, total, err = r.Workflows(ctx, workspaceID, offset, limit)
+		return err
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	return page, total, nil
+}
+
+// Workflow returns the workflow with id.
+func (uc WorkflowUsecase) Workflow(ctx context.Context, actor Actor, workspaceID, id string) (found Workflow, err error) {
+	err = uc.read(ctx, actor, workspaceID, func(r WorkflowSnapshot, workspaceID string) error {
+		found, err = r.Workflow(ctx, workspaceID, id)
+		return err
+	})
+	if err != nil {
+		return Workflow{}, err
+	}
+	return found, nil
+}
+
+// read runs find on one snapshot, if the actor may see the workflows.
+func (uc WorkflowUsecase) read(ctx context.Context, actor Actor, workspaceID string, find func(r WorkflowSnapshot, workspaceID string) error) error {
+	return uc.Repo.WithWorkflowSnapshot(ctx, func(r WorkflowSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		state, err := r.ActorWorkspaceAccess(ctx, actor, workspace.ID)
+		if err != nil {
+			return err
+		}
+		if !state.readsWorkflows(actor.UserID) {
+			return Forbidden
+		}
+		return find(r, workspace.ID)
+	})
+}
+
+// Create adds wf with its statuses, which have a name, a color and a category. It
+// returns WorkflowNameTaken, StatusNameTaken when two statuses share a name, and a
+// RefusedStatus with UnknownStatusCategory for the first status whose category the
+// workspace does not have.
+func (uc WorkflowUsecase) Create(ctx context.Context, actor Actor, workspaceID string, wf Workflow) (_ Workflow, err error) {
+	event := AuditEvent{Action: AuditWorkflowCreate, TargetType: TargetWorkspace, TargetID: workspaceID,
+		Details: map[string]any{"name": wf.Name, "statuses": len(wf.Statuses)}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	id, err := uuid.NewV7()
+	if err != nil {
+		return Workflow{}, err
+	}
+	wf.ID, wf.CreatedBy = id.String(), actor.UserID
+	wf.Statuses = slices.Clone(wf.Statuses)
+	for i, s := range wf.Statuses {
+		if wf.Statuses[i], err = newWorkflowStatus(s); err != nil {
+			return Workflow{}, err
+		}
+	}
+	var saved Workflow
+	err = uc.manage(ctx, actor, workspaceID, func(w WorkflowWriter, workspaceID string) error {
+		wf.WorkspaceID = workspaceID
+		for i, s := range wf.Statuses {
+			err := requireCategory(ctx, w, workspaceID, s.CategoryID)
+			if errors.Is(err, UnknownStatusCategory) {
+				return RefusedStatus{Index: i, Failure: UnknownStatusCategory}
+			}
+			if err != nil {
+				return err
+			}
+		}
+		if err := w.InsertWorkflow(ctx, wf); err != nil {
+			return err
+		}
+		saved, err = w.Workflow(ctx, workspaceID, wf.ID)
+		return err
+	})
+	if err != nil {
+		return Workflow{}, err
+	}
+	event.Details["workflow_id"] = saved.ID
+	return saved, nil
+}
+
+// WorkflowPatch holds the changes of a workflow. Nil leaves a field as it is.
+type WorkflowPatch struct {
+	// From is the UpdatedAt of the state that the changes started from.
+	From              time.Time
+	Name, Description *string
+}
+
+// Update applies patch to the workflow with id. It returns WorkflowChanged when the
+// workflow is no longer as the patch started from, and WorkflowNameTaken.
+func (uc WorkflowUsecase) Update(ctx context.Context, actor Actor, workspaceID, id string, patch WorkflowPatch) (Workflow, error) {
+	details := map[string]any{}
+	if patch.Name != nil {
+		details["name"] = *patch.Name
+	}
+	if patch.Description != nil {
+		details["description_changed"] = true
+	}
+	return uc.change(ctx, actor, workspaceID, id, workflowChange{
+		from: patch.From, action: AuditWorkflowUpdate, details: details,
+		apply: func(_ WorkflowWriter, wf *Workflow) error {
+			replace(&wf.Name, patch.Name)
+			replace(&wf.Description, patch.Description)
+			return nil
+		},
+	})
+}
+
+// AddStatus adds s to the workflow with id as its last status. from is the UpdatedAt
+// of the state that the change started from. AddStatus returns WorkflowChanged as
+// Update does, UnknownStatusCategory, StatusNameTaken and WorkflowStatusLimit.
+func (uc WorkflowUsecase) AddStatus(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, s WorkflowStatus) (Workflow, error) {
+	details := map[string]any{"name": s.Name, "color": s.Color, "category_id": strings.ToLower(s.CategoryID)}
+	return uc.change(ctx, actor, workspaceID, id, workflowChange{
+		from: from, action: AuditWorkflowStatusCreate, details: details,
+		apply: func(w WorkflowWriter, wf *Workflow) error {
+			if len(wf.Statuses) >= maxWorkflowStatuses {
+				return WorkflowStatusLimit
+			}
+			if err := requireCategory(ctx, w, wf.WorkspaceID, s.CategoryID); err != nil {
+				return err
+			}
+			added, err := newWorkflowStatus(s)
+			if err != nil {
+				return err
+			}
+			details["status_id"] = added.ID
+			wf.Statuses = append(wf.Statuses, added)
+			return nil
+		},
+	})
+}
+
+// StatusPatch holds the changes of a status. Nil leaves a field as it is.
+type StatusPatch struct {
+	// From is the UpdatedAt of the workflow that the changes started from.
+	From                    time.Time
+	Name, Color, CategoryID *string
+}
+
+// UpdateStatus applies patch to the status with statusID of the workflow with id. It
+// returns NotFound for a status of another workflow, and otherwise fails as
+// AddStatus does.
+func (uc WorkflowUsecase) UpdateStatus(ctx context.Context, actor Actor, workspaceID, id, statusID string, patch StatusPatch) (Workflow, error) {
+	statusID, patch.CategoryID = strings.ToLower(statusID), lowered(patch.CategoryID)
+	details := map[string]any{"status_id": statusID}
+	for key, value := range map[string]*string{"name": patch.Name, "color": patch.Color, "category_id": patch.CategoryID} {
+		if value != nil {
+			details[key] = *value
+		}
+	}
+	return uc.change(ctx, actor, workspaceID, id, workflowChange{
+		from: patch.From, action: AuditWorkflowStatusUpdate, details: details,
+		apply: func(w WorkflowWriter, wf *Workflow) error {
+			i := slices.IndexFunc(wf.Statuses, func(s WorkflowStatus) bool { return s.ID == statusID })
+			if i < 0 {
+				return NotFound
+			}
+			if patch.CategoryID != nil {
+				if err := requireCategory(ctx, w, wf.WorkspaceID, *patch.CategoryID); err != nil {
+					return err
+				}
+			}
+			replace(&wf.Statuses[i].Name, patch.Name)
+			replace(&wf.Statuses[i].Color, patch.Color)
+			replace(&wf.Statuses[i].CategoryID, patch.CategoryID)
+			return nil
+		},
+	})
+}
+
+// ArrangeStatuses gives the statuses of the workflow with id the order of ids. from
+// is as for AddStatus. ArrangeStatuses returns WorkflowChanged as Update does, and
+// IncompleteStatusOrder unless ids name every status of the workflow once.
+func (uc WorkflowUsecase) ArrangeStatuses(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, ids []string) (Workflow, error) {
+	ids = loweredIDs(ids)
+	return uc.change(ctx, actor, workspaceID, id, workflowChange{
+		from: from, action: AuditWorkflowStatusReorder, details: map[string]any{"status_ids": ids},
+		apply: func(_ WorkflowWriter, wf *Workflow) error {
+			byID := map[string]WorkflowStatus{}
+			for _, s := range wf.Statuses {
+				byID[s.ID] = s
+			}
+			if len(ids) != len(byID) {
+				return IncompleteStatusOrder
+			}
+			arranged := make([]WorkflowStatus, len(ids))
+			for i, statusID := range ids {
+				s, found := byID[statusID]
+				if !found {
+					return IncompleteStatusOrder
+				}
+				arranged[i] = s
+				// So that a repeated ID is not found again.
+				delete(byID, statusID)
+			}
+			wf.Statuses = arranged
+			return nil
+		},
+	})
+}
+
+// Delete removes the workflow with id and its statuses. It returns WorkflowInUse
+// while a project or list names it, also one in the Trash, because that can return.
+func (uc WorkflowUsecase) Delete(ctx context.Context, actor Actor, workspaceID, id string) (err error) {
+	id = strings.ToLower(id)
+	event := AuditEvent{Action: AuditWorkflowDelete, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"workflow_id": id}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	return uc.manage(ctx, actor, workspaceID, func(w WorkflowWriter, workspaceID string) error {
+		wf, err := w.Workflow(ctx, workspaceID, id)
+		if err != nil {
+			return err
+		}
+		event.Details["name"] = wf.Name
+		used, err := w.WorkflowInUse(ctx, workspaceID, id)
+		if err != nil {
+			return err
+		}
+		if used {
+			return WorkflowInUse
+		}
+		return w.DeleteWorkflow(ctx, workspaceID, id)
+	})
+}
+
+// workflowChange is a change of one workflow or of what it contains.
+type workflowChange struct {
+	// from is the UpdatedAt of the state that the change started from.
+	from   time.Time
+	action AuditAction
+	// details go to the audit trail, with the ID of the workflow.
+	details map[string]any
+	// apply changes the workflow, which change stores then. It runs after the state
+	// was compared with from.
+	apply func(WorkflowWriter, *Workflow) error
+}
+
+// change makes c on the workflow with id, records it and returns the result.
+func (uc WorkflowUsecase) change(ctx context.Context, actor Actor, workspaceID, id string, c workflowChange) (_ Workflow, err error) {
+	id = strings.ToLower(id)
+	c.details["workflow_id"] = id
+	event := AuditEvent{Action: c.action, TargetType: TargetWorkspace, TargetID: workspaceID, Details: c.details}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	var saved Workflow
+	err = uc.manage(ctx, actor, workspaceID, func(w WorkflowWriter, workspaceID string) error {
+		wf, err := w.Workflow(ctx, workspaceID, id)
+		if err != nil {
+			return err
+		}
+		if !sameRevision(c.from, wf.UpdatedAt) {
+			return WorkflowChanged
+		}
+		if err := c.apply(w, &wf); err != nil {
+			return err
+		}
+		if err := w.UpdateWorkflow(ctx, wf); err != nil {
+			return err
+		}
+		saved, err = w.Workflow(ctx, workspaceID, id)
+		return err
+	})
+	if err != nil {
+		return Workflow{}, err
+	}
+	return saved, nil
+}
+
+// manage runs change with the workspace locked, if the actor may manage workflows.
+func (uc WorkflowUsecase) manage(ctx context.Context, actor Actor, workspaceID string, change func(w WorkflowWriter, workspaceID string) error) error {
+	return uc.Repo.WithWorkflowTransaction(ctx, func(w WorkflowWriter) error {
+		workspace, err := lockWorkspaceFor(ctx, w, actor, workspaceID, ManageWorkflows)
+		if err != nil {
+			return err
+		}
+		return change(w, workspace.ID)
+	})
+}
+
+// requireCategory returns UnknownStatusCategory unless the workspace has the category
+// with id.
+func requireCategory(ctx context.Context, w WorkflowWriter, workspaceID, id string) error {
+	_, err := w.StatusCategory(ctx, workspaceID, id)
+	if errors.Is(err, NotFound) {
+		return UnknownStatusCategory
+	}
+	return err
+}

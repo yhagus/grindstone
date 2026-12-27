@@ -673,6 +673,7 @@ func testWorkspacePermissions(t *testing.T, a identityAdmin) {
 		{"workspace.manage_roles", "POST", "/roles", roleBody("Permitted", nil)},
 		{"project.create", "POST", "/projects", `{"name":"Permitted","identifier":"PERMIT","leadId":""}`},
 		{"workflow.manage", "POST", "/status-categories", `{"name":"Permitted","color":"#0091ff"}`},
+		{"workflow.manage", "POST", "/workflows", `{"name":"Permitted"}`},
 		{"nothing", "POST", "/transfer-ownership", successorBody(target)},
 	}
 	for _, permission := range []string{"workspace.update", "membership.invite", "membership.remove", "membership.assign_roles", "workspace.manage_roles", "project.create", "workflow.manage"} {

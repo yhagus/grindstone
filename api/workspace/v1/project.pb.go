@@ -44,9 +44,11 @@ type ProjectView struct {
 	// What the caller may do in the project without a condition.
 	Permissions []string `protobuf:"bytes,11,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	// Absent unless the project is archived.
-	ArchivedAt    *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=archived_at,json=archivedAt,proto3,oneof" json:"archived_at,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	ArchivedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=archived_at,json=archivedAt,proto3,oneof" json:"archived_at,omitempty"`
+	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// What lists without a workflow of their own have. Empty for none.
+	WorkflowId    string `protobuf:"bytes,15,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -177,6 +179,13 @@ func (x *ProjectView) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *ProjectView) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
 }
 
 type ListProjectsRequest struct {
@@ -328,8 +337,10 @@ type CreateProjectRequest struct {
 	DefaultAssigneeId *string `protobuf:"bytes,8,opt,name=default_assignee_id,json=defaultAssigneeId,proto3,oneof" json:"default_assignee_id,omitempty"`
 	TimeZone          *string `protobuf:"bytes,9,opt,name=time_zone,json=timeZone,proto3,oneof" json:"time_zone,omitempty"`
 	ListName          *string `protobuf:"bytes,10,opt,name=list_name,json=listName,proto3,oneof" json:"list_name,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// A workflow of the workspace. Empty for none.
+	WorkflowId    *string `protobuf:"bytes,11,opt,name=workflow_id,json=workflowId,proto3,oneof" json:"workflow_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateProjectRequest) Reset() {
@@ -428,6 +439,13 @@ func (x *CreateProjectRequest) GetTimeZone() string {
 func (x *CreateProjectRequest) GetListName() string {
 	if x != nil && x.ListName != nil {
 		return *x.ListName
+	}
+	return ""
+}
+
+func (x *CreateProjectRequest) GetWorkflowId() string {
+	if x != nil && x.WorkflowId != nil {
+		return *x.WorkflowId
 	}
 	return ""
 }
@@ -550,8 +568,10 @@ type UpdateProjectRequest struct {
 	LeadId            *string                `protobuf:"bytes,9,opt,name=lead_id,json=leadId,proto3,oneof" json:"lead_id,omitempty"`
 	DefaultAssigneeId *string                `protobuf:"bytes,10,opt,name=default_assignee_id,json=defaultAssigneeId,proto3,oneof" json:"default_assignee_id,omitempty"`
 	// The pattern and the exceptions are those of UpdatePreferencesRequest.
-	TimeZone      *string          `protobuf:"bytes,11,opt,name=time_zone,json=timeZone,proto3,oneof" json:"time_zone,omitempty"`
-	Features      *FeatureSettings `protobuf:"bytes,12,opt,name=features,proto3" json:"features,omitempty"`
+	TimeZone *string          `protobuf:"bytes,11,opt,name=time_zone,json=timeZone,proto3,oneof" json:"time_zone,omitempty"`
+	Features *FeatureSettings `protobuf:"bytes,12,opt,name=features,proto3" json:"features,omitempty"`
+	// A workflow of the workspace. Empty for none.
+	WorkflowId    *string `protobuf:"bytes,13,opt,name=workflow_id,json=workflowId,proto3,oneof" json:"workflow_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -668,6 +688,13 @@ func (x *UpdateProjectRequest) GetFeatures() *FeatureSettings {
 		return x.Features
 	}
 	return nil
+}
+
+func (x *UpdateProjectRequest) GetWorkflowId() string {
+	if x != nil && x.WorkflowId != nil {
+		return *x.WorkflowId
+	}
+	return ""
 }
 
 type ArchiveProjectRequest struct {
@@ -957,7 +984,7 @@ var File_api_workspace_v1_project_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
-	"\x1eapi/workspace/v1/project.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8f\x05\n" +
+	"\x1eapi/workspace/v1/project.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb0\x05\n" +
 	"\vProjectView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
@@ -980,7 +1007,9 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x1aS\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
+	"\vworkflow_id\x18\x0f \x01(\tR\n" +
+	"workflowId\x1aS\n" +
 	"\aFeature\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1c\n" +
@@ -998,7 +1027,7 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x1d.api.workspace.v1.ProjectViewR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\x8e\x06\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\x84\a\n" +
 	"\x14CreateProjectRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1e\n" +
 	"\x04name\x18\x02 \x01(\tB\n" +
@@ -1016,7 +1045,9 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\ttime_zone\x18\t \x01(\tBG\xbaHDrB\x18@2.^[A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*$Z\x05LocalZ\aFactoryH\x05R\btimeZone\x88\x01\x01\x12,\n" +
 	"\tlist_name\x18\n" +
 	" \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xc8\x01H\x06R\blistName\x88\x01\x01B\x0e\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xc8\x01H\x06R\blistName\x88\x01\x01\x12d\n" +
+	"\vworkflow_id\x18\v \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\aR\n" +
+	"workflowId\x88\x01\x01B\x0e\n" +
 	"\f_descriptionB\a\n" +
 	"\x05_iconB\r\n" +
 	"\v_visibilityB\n" +
@@ -1026,7 +1057,8 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
 	"_time_zoneB\f\n" +
 	"\n" +
-	"_list_name\"U\n" +
+	"_list_nameB\x0e\n" +
+	"\f_workflow_id\"U\n" +
 	"\x11GetProjectRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -1035,7 +1067,7 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12A\n" +
 	"\n" +
 	"identifier\x18\x02 \x01(\tB!\xbaH\x1er\x1c2\x1a^[A-Za-z][A-Za-z0-9]{1,9}$R\n" +
-	"identifier\"\x95\a\n" +
+	"identifier\"\x8b\b\n" +
 	"\x14UpdateProjectRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -1056,7 +1088,9 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\x13default_assignee_id\x18\n" +
 	" \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\x06R\x11defaultAssigneeId\x88\x01\x01\x12i\n" +
 	"\ttime_zone\x18\v \x01(\tBG\xbaHDrB\x18@2.^[A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*$Z\x05LocalZ\aFactoryH\aR\btimeZone\x88\x01\x01\x12=\n" +
-	"\bfeatures\x18\f \x01(\v2!.api.workspace.v1.FeatureSettingsR\bfeaturesB\a\n" +
+	"\bfeatures\x18\f \x01(\v2!.api.workspace.v1.FeatureSettingsR\bfeatures\x12d\n" +
+	"\vworkflow_id\x18\r \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\bR\n" +
+	"workflowId\x88\x01\x01B\a\n" +
 	"\x05_nameB\r\n" +
 	"\v_identifierB\x0e\n" +
 	"\f_descriptionB\a\n" +
@@ -1066,7 +1100,8 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\b_lead_idB\x16\n" +
 	"\x14_default_assignee_idB\f\n" +
 	"\n" +
-	"_time_zone\"\x9c\x01\n" +
+	"_time_zoneB\x0e\n" +
+	"\f_workflow_id\"\x9c\x01\n" +
 	"\x15ArchiveProjectRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +

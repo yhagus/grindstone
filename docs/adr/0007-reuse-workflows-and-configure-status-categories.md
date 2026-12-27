@@ -2,9 +2,11 @@
 
 Teams can share a workflow across projects while using a different process for a particular list. Define workflows in the workspace, choose a default for each project and let a list override that default with another workflow from the same workspace.
 
+A list without an override follows its project, also after the default changes. An override stays until somebody clears it. Whoever can open a list can see its effective workflow. A workflow cannot be deleted while a project or list uses it, including those in the Trash.
+
 ## Statuses and categories
 
-Each workspace maintains one catalog of editable [status categories](../../GLOSSARY.md) shared across its workflows. Each status belongs to one category. Teams can create and rename categories, choose names and colors for statuses and control their display order.
+Each workspace maintains one catalog of editable [status categories](../../GLOSSARY.md) shared across its workflows. Each status belongs to one category. Teams can create and rename categories, choose names and colors for statuses and control their display order. A status keeps its identity when any of these change, so permissions and history that refer to it stay valid. A category cannot be deleted while a status belongs to it.
 
 Reports use category behavior independently of the display name. At most one of `is_started`, `is_completed` and `is_cancelled` can be true. All three can be false for work that has yet to start.
 

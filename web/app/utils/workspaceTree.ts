@@ -1,8 +1,8 @@
-import { Folder, FolderKanban, List } from "@lucide/vue";
 import type { Component } from "vue";
 
 import type { components } from "../generated/api";
 import type { ProjectFeature } from "./projectFeatures";
+import { findTreeIcon } from "./treeIcons";
 import type { WorkspacePermission } from "./workspaceRoles";
 
 type TreeAnswer = components["schemas"]["v1Tree"];
@@ -32,6 +32,8 @@ export interface PathEntry extends EntryPlace {
 export interface ReachedEntry extends EntryPlace {
   isPathOnly: false;
   name: string;
+  /** The name of an icon, for `findTreeIcon()`. Empty for the default one. */
+  icon: string;
   /** Send it with a change, exactly as received. */
   updatedAt: string;
   /** Only of a project. */
@@ -61,12 +63,6 @@ export interface WorkspaceTree {
   featuresOf(projectId: string): readonly ProjectFeature[];
 }
 
-export const TREE_ICONS: Record<TreeEntryKind, Component> = {
-  project: FolderKanban,
-  folder: Folder,
-  list: List,
-};
-
 /** Prepares an answer of the API for quick lookups. `features` holds those of each project by its ID. */
 export function buildWorkspaceTree(
   workspaceId: string,
@@ -86,46 +82,57 @@ export function buildWorkspaceTree(
     else children.set(entry.containerId, [entry]);
   }
 
-  function findContainer({ containerId }: TreeEntry): TreeEntry | undefined {
-    return containerId ? entries.get(containerId) : undefined;
-  }
-
+  const find = (id: string) => entries.get(id);
   return {
     workspaceId,
     projects,
-    find: (id) => entries.get(id),
+    find,
     childrenOf: (id) => children.get(id) ?? [],
-    ancestorsOf(id) {
-      const ancestors: TreeEntry[] = [];
-      const entry = entries.get(id);
-      let container = entry && findContainer(entry);
-      while (container) {
-        ancestors.push(container);
-        container = findContainer(container);
-      }
-      return ancestors.toReversed();
-    },
+    ancestorsOf: (id) => listAncestors(find, id),
     featuresOf: (projectId) => features.get(projectId) ?? [],
   };
 }
 
+/** The way to the entry `id`, from its project down to what directly holds it. */
+export function listAncestors(find: WorkspaceTree["find"], id: string): TreeEntry[] {
+  const ancestors: TreeEntry[] = [];
+  let containerId = find(id)?.containerId;
+  while (containerId) {
+    const container = find(containerId);
+    if (!container) break;
+    ancestors.push(container);
+    containerId = container.containerId;
+  }
+  return ancestors.toReversed();
+}
+
 function readProject(project: AnsweredProject): TreeEntry {
-  const { id, permissions, pathOnly, name, updatedAt, identifier, archivedAt } = project;
+  const { id, permissions, pathOnly, name, icon = "", updatedAt, identifier, archivedAt } = project;
   const place = { id, kind: "project", projectId: id, permissions } as const;
   // A path comes without a name and a revision.
   if (pathOnly || name === undefined || updatedAt === undefined) {
     return { ...place, isPathOnly: true };
   }
-  return { ...place, isPathOnly: false, name, updatedAt, identifier, archivedAt };
+  return { ...place, isPathOnly: false, name, icon, updatedAt, identifier, archivedAt };
 }
 
 function readNode(node: AnsweredNode): TreeEntry {
-  const { id, kind, projectId, parentId, permissions, pathOnly, name, updatedAt } = node;
+  const { id, kind, projectId, parentId, permissions, pathOnly, name, icon = "", updatedAt } = node;
   const place = { id, kind, projectId, containerId: parentId || projectId, permissions };
   if (pathOnly || name === undefined || updatedAt === undefined) {
     return { ...place, isPathOnly: true };
   }
-  return { ...place, isPathOnly: false, name, updatedAt };
+  return { ...place, isPathOnly: false, name, icon, updatedAt };
+}
+
+/** The icon of an entry. What is path only shows the default one of its kind. */
+export function findEntryIcon(entry: TreeEntry): Component {
+  return findTreeIcon(entry.kind, entry.isPathOnly ? undefined : entry.icon);
+}
+
+/** Archived projects are left out of the navigation, except for the one of the open page. */
+export function isShownProject(project: TreeEntry, openProjectId: string | undefined): boolean {
+  return project.isPathOnly || !project.archivedAt || project.id === openProjectId;
 }
 
 export function isReachedNode(entry: TreeEntry): entry is ReachedNode {
@@ -142,6 +149,12 @@ export function findEntryPath(slug: string, entry: TreeEntry): string | undefine
 /** The address of a folder or list. It stays the same wherever that moves. */
 export function toNodePath(slug: string, kind: NodeKind, id: string): string {
   return kind === "folder" ? `/${slug}/folders/${id}` : `/${slug}/lists/${id}`;
+}
+
+/** Whether the user can put a new folder or list into `entry`. */
+export function canCreateIn(tree: WorkspaceTree, entry: TreeEntry): boolean {
+  if (entry.isPathOnly || entry.kind === "list") return false;
+  return isPermitted(tree, entry, "folder.create") || isPermitted(tree, entry, "list.create");
 }
 
 /**

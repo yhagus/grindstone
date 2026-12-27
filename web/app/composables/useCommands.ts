@@ -14,6 +14,7 @@ import { commandMessages } from "~/messages/commands";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
 import { preferenceMessages } from "~/messages/preferences";
+import { treeMessages } from "~/messages/tree";
 
 type Workspace = components["schemas"]["v1WorkspaceView"];
 
@@ -54,6 +55,12 @@ export function useCommands(identity: DashboardIdentity): Commands {
   const { signOut } = useSignOut();
   const { showDialog } = useFrameDialogs();
   const hasSidebar = useHasSidebar();
+  const treeTexts = useMessages(treeMessages);
+  const { reload: reloadTree } = useWorkspaceTree();
+  const { links: treeLinks } = useTreeLinks();
+  const { nameEntry } = useTreeNames();
+  const openEntry = useOpenTreeEntry();
+  const { listActions } = useTreeActions();
 
   const {
     data: workspaces,
@@ -168,6 +175,30 @@ export function useCommands(identity: DashboardIdentity): Commands {
     { id: "sign-out", label: dashboards.value.signOut, icon: LogOut, run: signOut },
   ]);
 
+  /** What the user can do with the project, folder or list of the open page. */
+  const entryActions = computed<Command[]>(() => {
+    const entry = openEntry.value;
+    if (!entry) return [];
+    return listActions(entry).map(({ id, label, icon, run }) => ({
+      id: `entry:${entry.id}:${id}`,
+      label,
+      icon,
+      scope: "workspace",
+      run,
+    }));
+  });
+
+  const treeEntries = computed<Command[]>(() =>
+    treeLinks.value.map(({ id, label, icon, path, detail }) => ({
+      id: `open:${id}`,
+      label,
+      icon,
+      hint: detail,
+      scope: "workspace",
+      run: () => navigateTo(path),
+    })),
+  );
+
   const workspaceSwitches = computed<Command[]>(() =>
     (workspaces.value ?? []).map(({ id, name, slug }) => ({
       id: `workspace:${id}`,
@@ -189,9 +220,17 @@ export function useCommands(identity: DashboardIdentity): Commands {
   }
 
   const groups = computed<CommandGroup[]>(() => {
+    const entryTitle = openEntry.value ? nameEntry(openEntry.value) : "";
     const { goTo, actions: actionsTitle, workspaces: workspacesTitle } = messages.value.groups;
     return [
       { id: "go-to", title: goTo, commands: destinations.value },
+      {
+        id: "tree",
+        title: treeTexts.value.navigation.title,
+        isSearchOnly: true,
+        commands: treeEntries.value,
+      },
+      { id: "entry", title: entryTitle, commands: entryActions.value },
       { id: "actions", title: actionsTitle, commands: actions.value },
       { id: "workspaces", title: workspacesTitle, commands: workspaceSwitches.value },
     ]
@@ -211,6 +250,7 @@ export function useCommands(identity: DashboardIdentity): Commands {
         $session.check(),
         refreshProfile(),
         reloadOpenWorkspace(),
+        openWorkspace.value && reloadTree(),
         workspaces.value && loadWorkspaces(),
       ]);
       // The page hands its workspace to the frame a moment after the answer.

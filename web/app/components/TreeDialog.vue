@@ -2,20 +2,20 @@
 import { treeMessages } from "~/messages/tree";
 
 /**
- * Creates, renames or moves something in the tree of the open workspace. Open it with `openTreeDialog()`.
+ * Changes something in the tree of the open workspace. Open it with `openTreeDialog()`.
  * When what it is about is gone, it says so in place of the form.
  */
 const messages = useMessages(treeMessages);
-const workspace = useOpenWorkspace();
 const { tree } = useWorkspaceTree();
 const { subject } = useTreeDialog();
 const { nameEntry } = useTreeNames();
+const { revealBranches } = useTreeBranches();
+const { announce } = useTreeNotice();
 const { useDialogModel, closeDialog, returnFocus } = useFrameDialogs();
 
 const isOpen = useDialogModel("tree");
 /** What the last dialog did, read out once it is closed. */
 const outcome = ref("");
-const announcedOutcome = ref("");
 
 const entry = computed(() => {
   const found = subject.value && tree.value?.find(subject.value.entryId);
@@ -28,12 +28,15 @@ const createdKind = computed<NodeKind | undefined>(() => {
 });
 
 const texts = computed(() => {
-  const { create, rename, move, errors } = messages.value;
+  const { create, rename, icon, move, errors } = messages.value;
   if (createdKind.value && entry.value) {
     return { title: create[createdKind.value], detail: create.detail(nameEntry(entry.value)) };
   }
-  if (subject.value?.task === "rename" && node.value) {
-    return { title: rename.title(node.value.name), detail: rename.detail };
+  if (subject.value?.task === "rename" && entry.value) {
+    return { title: rename.title(entry.value.name), detail: rename.detail };
+  }
+  if (subject.value?.task === "change-icon" && entry.value) {
+    return { title: icon.title(entry.value.name), detail: icon.detail };
   }
   if (subject.value?.task === "move" && node.value) {
     return { title: move.title(node.value.name), detail: move.access[node.value.kind] };
@@ -46,9 +49,11 @@ function finish(text: string): void {
   closeDialog();
 }
 
-async function handleCreated(created: { kind: NodeKind; id: string; name: string }): Promise<void> {
-  finish(messages.value.create.done(created.name));
-  if (workspace.value) await navigateTo(toNodePath(workspace.value.slug, created.kind, created.id));
+/** The open page stays. The tree shows what is new. */
+function handleCreated(container: ReachedEntry, name: string): void {
+  const ancestors = tree.value?.ancestorsOf(container.id) ?? [];
+  revealBranches([...ancestors, container].map(({ id }) => id));
+  finish(messages.value.create.done(name));
 }
 
 function handleMoved(name: string, destination?: string): void {
@@ -57,19 +62,16 @@ function handleMoved(name: string, destination?: string): void {
 }
 
 function handleCloseFocus(event: Event): void {
-  announcedOutcome.value = outcome.value;
+  if (outcome.value) announce(outcome.value);
   returnFocus(event);
 }
 
 watch(isOpen, (isOpening) => {
-  if (!isOpening) return;
-  outcome.value = "";
-  announcedOutcome.value = "";
+  if (isOpening) outcome.value = "";
 });
 </script>
 
 <template>
-  <p role="status" class="sr-only">{{ announcedOutcome }}</p>
   <Dialog v-model:open="isOpen">
     <DialogContent @close-auto-focus="handleCloseFocus">
       <div class="space-y-2">
@@ -82,13 +84,19 @@ watch(isOpen, (isOpening) => {
           :workspace-id="tree.workspaceId"
           :kind="createdKind"
           :container="entry"
-          @created="handleCreated"
+          @created="handleCreated(entry, $event.name)"
         />
         <TreeRenameForm
-          v-else-if="node && subject?.task === 'rename'"
+          v-else-if="subject?.task === 'rename'"
           :workspace-id="tree.workspaceId"
-          :node="node"
+          :entry="entry"
           @renamed="finish(messages.rename.done($event))"
+        />
+        <TreeIconForm
+          v-else-if="subject?.task === 'change-icon'"
+          :workspace-id="tree.workspaceId"
+          :entry="entry"
+          @changed="finish(messages.icon.done(entry.name))"
         />
         <TreeMoveForm
           v-else-if="node && subject?.task === 'move'"

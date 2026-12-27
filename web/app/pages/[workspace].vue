@@ -24,6 +24,7 @@ const { workspace, isUnavailable, failure, reload } = useWorkspaceAddress();
 const { reload: reloadPermissions } = useWorkspacePermissions(workspace);
 useWorkspaceAccess(workspace, reload, reloadPermissions);
 useTreeUpdates();
+revealOpenEntry();
 announceOpenWorkspace(
   workspace,
   computed(() => isUnavailable.value || Boolean(failure.value)),

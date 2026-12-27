@@ -48,7 +48,8 @@ func (s *WorkspaceService) GetWorkspace(ctx context.Context, in *v1.GetWorkspace
 }
 
 func (s *WorkspaceService) UpdateWorkspace(ctx context.Context, in *v1.UpdateWorkspaceRequest) (*v1.WorkspaceView, error) {
-	w, err := s.Workspaces.Update(ctx, Current(ctx).Profile.ID, in.WorkspaceId, biz.WorkspacePatch{Name: in.Name, Slug: in.Slug})
+	patch := biz.WorkspacePatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Slug: in.Slug}
+	w, err := s.Workspaces.Update(ctx, Current(ctx).Profile.ID, in.WorkspaceId, patch)
 	if err != nil {
 		return nil, err
 	}

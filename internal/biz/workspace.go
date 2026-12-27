@@ -15,8 +15,10 @@ type Workspace struct {
 	// Slug is the current address. Former ones lead to the workspace too.
 	Slug string
 	// OwnerID is the user accountable for the workspace, always a member.
-	OwnerID              string
-	CreatedAt, UpdatedAt time.Time
+	OwnerID   string
+	CreatedAt time.Time
+	// UpdatedAt is later after every change, so it tells two states apart.
+	UpdatedAt time.Time
 }
 
 // InstalledWorkspace is a workspace with the owner an Administrator can turn to.
@@ -172,13 +174,16 @@ func lockOwner(ctx context.Context, w WorkspaceWriter, creatorID, email string) 
 
 // WorkspacePatch holds the changes of a workspace. Nil leaves a field as it is.
 type WorkspacePatch struct {
+	// From is the UpdatedAt of the state that the changes started from.
+	From       time.Time
 	Name, Slug *string
 }
 
 // Update applies patch to the workspace with id in the name of the user with
 // userID. It returns NotFound to anyone who is not a member, Forbidden to a
-// member who is not the owner, and WorkspaceSlugReserved or WorkspaceSlugTaken
-// for an address that is not free. The former address stays with the workspace,
+// member who is not the owner, WorkspaceChanged when the workspace is no longer
+// as the patch started from, and WorkspaceSlugReserved or WorkspaceSlugTaken for
+// an address that is not free. The former address stays with the workspace,
 // which can return to it.
 func (uc WorkspaceUsecase) Update(ctx context.Context, userID, id string, patch WorkspacePatch) (_ Workspace, err error) {
 	event := AuditEvent{Action: AuditWorkspaceUpdate, TargetType: TargetWorkspace, TargetID: id, Details: patch.details()}
@@ -191,6 +196,10 @@ func (uc WorkspaceUsecase) Update(ctx context.Context, userID, id string, patch 
 		}
 		if err := workspace.requireManager(userID); err != nil {
 			return err
+		}
+		// PostgreSQL keeps microseconds, and a client may send more digits.
+		if !patch.From.Truncate(time.Microsecond).Equal(workspace.UpdatedAt) {
+			return WorkspaceChanged
 		}
 		if patch.Name != nil {
 			workspace.Name = *patch.Name

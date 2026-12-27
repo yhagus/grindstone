@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -32,6 +33,12 @@ func (s *State) InsertWorkspace(t *testing.T, id, slug, ownerID string) {
 	s.exec(t, `WITH created AS (INSERT INTO workspaces(id, name, owner_id) VALUES ($1, $2, $3)),
 		joined AS (INSERT INTO workspace_memberships(id, workspace_id, user_id) VALUES (gen_random_uuid(), $1, $3))
 		INSERT INTO workspace_slugs(slug, workspace_id, is_current) VALUES ($2, $1, true)`, id, slug, ownerID)
+}
+
+// SetWorkspaceUpdated dates the last change of the workspace.
+func (s *State) SetWorkspaceUpdated(t *testing.T, id string, at time.Time) {
+	t.Helper()
+	s.exec(t, "UPDATE workspaces SET updated_at = $1 WHERE id = $2", at, id)
 }
 
 // ExpireWorkspaceInvitation ends the lifetime of an invitation to a workspace.

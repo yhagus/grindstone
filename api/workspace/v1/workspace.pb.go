@@ -334,8 +334,10 @@ func (x *GetWorkspaceRequest) GetWorkspaceId() string {
 }
 
 type UpdateWorkspaceRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	// updated_at of the WorkspaceView that the edit started from.
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	Name          *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	Slug          *string                `protobuf:"bytes,3,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -377,6 +379,13 @@ func (x *UpdateWorkspaceRequest) GetWorkspaceId() string {
 		return x.WorkspaceId
 	}
 	return ""
+}
+
+func (x *UpdateWorkspaceRequest) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
 }
 
 func (x *UpdateWorkspaceRequest) GetName() string {
@@ -780,9 +789,11 @@ const file_api_workspace_v1_workspace_proto_rawDesc = "" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
 	"\x05limit\x18\x04 \x01(\x05R\x05limit\"8\n" +
 	"\x13GetWorkspaceRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\xb0\x01\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\xf3\x01\n" +
 	"\x16UpdateWorkspaceRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12#\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12A\n" +
+	"\n" +
+	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12#\n" +
 	"\x04name\x18\x02 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xc8\x01H\x00R\x04name\x88\x01\x01\x12<\n" +
 	"\x04slug\x18\x03 \x01(\tB#\xbaH r\x1e\x10\x02\x18(2\x18^[a-z0-9]+(-[a-z0-9]+)*$H\x01R\x04slug\x88\x01\x01B\a\n" +
@@ -855,28 +866,29 @@ var file_api_workspace_v1_workspace_proto_depIdxs = []int32{
 	12, // 0: api.workspace.v1.WorkspaceView.created_at:type_name -> google.protobuf.Timestamp
 	12, // 1: api.workspace.v1.WorkspaceView.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: api.workspace.v1.ListWorkspacesResponse.items:type_name -> api.workspace.v1.WorkspaceView
-	11, // 3: api.workspace.v1.InstallationWorkspaceView.owner:type_name -> api.workspace.v1.InstallationWorkspaceView.Owner
-	12, // 4: api.workspace.v1.InstallationWorkspaceView.created_at:type_name -> google.protobuf.Timestamp
-	8,  // 5: api.workspace.v1.ListInstallationWorkspacesResponse.items:type_name -> api.workspace.v1.InstallationWorkspaceView
-	1,  // 6: api.workspace.v1.WorkspaceService.CreateWorkspace:input_type -> api.workspace.v1.CreateWorkspaceRequest
-	2,  // 7: api.workspace.v1.WorkspaceService.ListWorkspaces:input_type -> api.workspace.v1.ListWorkspacesRequest
-	4,  // 8: api.workspace.v1.WorkspaceService.GetWorkspace:input_type -> api.workspace.v1.GetWorkspaceRequest
-	5,  // 9: api.workspace.v1.WorkspaceService.UpdateWorkspace:input_type -> api.workspace.v1.UpdateWorkspaceRequest
-	6,  // 10: api.workspace.v1.WorkspaceService.TransferOwnership:input_type -> api.workspace.v1.TransferOwnershipRequest
-	7,  // 11: api.workspace.v1.WorkspaceService.FindWorkspace:input_type -> api.workspace.v1.FindWorkspaceRequest
-	9,  // 12: api.workspace.v1.WorkspaceService.ListInstallationWorkspaces:input_type -> api.workspace.v1.ListInstallationWorkspacesRequest
-	0,  // 13: api.workspace.v1.WorkspaceService.CreateWorkspace:output_type -> api.workspace.v1.WorkspaceView
-	3,  // 14: api.workspace.v1.WorkspaceService.ListWorkspaces:output_type -> api.workspace.v1.ListWorkspacesResponse
-	0,  // 15: api.workspace.v1.WorkspaceService.GetWorkspace:output_type -> api.workspace.v1.WorkspaceView
-	0,  // 16: api.workspace.v1.WorkspaceService.UpdateWorkspace:output_type -> api.workspace.v1.WorkspaceView
-	0,  // 17: api.workspace.v1.WorkspaceService.TransferOwnership:output_type -> api.workspace.v1.WorkspaceView
-	0,  // 18: api.workspace.v1.WorkspaceService.FindWorkspace:output_type -> api.workspace.v1.WorkspaceView
-	10, // 19: api.workspace.v1.WorkspaceService.ListInstallationWorkspaces:output_type -> api.workspace.v1.ListInstallationWorkspacesResponse
-	13, // [13:20] is the sub-list for method output_type
-	6,  // [6:13] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	12, // 3: api.workspace.v1.UpdateWorkspaceRequest.updated_at:type_name -> google.protobuf.Timestamp
+	11, // 4: api.workspace.v1.InstallationWorkspaceView.owner:type_name -> api.workspace.v1.InstallationWorkspaceView.Owner
+	12, // 5: api.workspace.v1.InstallationWorkspaceView.created_at:type_name -> google.protobuf.Timestamp
+	8,  // 6: api.workspace.v1.ListInstallationWorkspacesResponse.items:type_name -> api.workspace.v1.InstallationWorkspaceView
+	1,  // 7: api.workspace.v1.WorkspaceService.CreateWorkspace:input_type -> api.workspace.v1.CreateWorkspaceRequest
+	2,  // 8: api.workspace.v1.WorkspaceService.ListWorkspaces:input_type -> api.workspace.v1.ListWorkspacesRequest
+	4,  // 9: api.workspace.v1.WorkspaceService.GetWorkspace:input_type -> api.workspace.v1.GetWorkspaceRequest
+	5,  // 10: api.workspace.v1.WorkspaceService.UpdateWorkspace:input_type -> api.workspace.v1.UpdateWorkspaceRequest
+	6,  // 11: api.workspace.v1.WorkspaceService.TransferOwnership:input_type -> api.workspace.v1.TransferOwnershipRequest
+	7,  // 12: api.workspace.v1.WorkspaceService.FindWorkspace:input_type -> api.workspace.v1.FindWorkspaceRequest
+	9,  // 13: api.workspace.v1.WorkspaceService.ListInstallationWorkspaces:input_type -> api.workspace.v1.ListInstallationWorkspacesRequest
+	0,  // 14: api.workspace.v1.WorkspaceService.CreateWorkspace:output_type -> api.workspace.v1.WorkspaceView
+	3,  // 15: api.workspace.v1.WorkspaceService.ListWorkspaces:output_type -> api.workspace.v1.ListWorkspacesResponse
+	0,  // 16: api.workspace.v1.WorkspaceService.GetWorkspace:output_type -> api.workspace.v1.WorkspaceView
+	0,  // 17: api.workspace.v1.WorkspaceService.UpdateWorkspace:output_type -> api.workspace.v1.WorkspaceView
+	0,  // 18: api.workspace.v1.WorkspaceService.TransferOwnership:output_type -> api.workspace.v1.WorkspaceView
+	0,  // 19: api.workspace.v1.WorkspaceService.FindWorkspace:output_type -> api.workspace.v1.WorkspaceView
+	10, // 20: api.workspace.v1.WorkspaceService.ListInstallationWorkspaces:output_type -> api.workspace.v1.ListInstallationWorkspacesResponse
+	14, // [14:21] is the sub-list for method output_type
+	7,  // [7:14] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_workspace_proto_init() }

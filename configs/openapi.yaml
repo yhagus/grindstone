@@ -165,8 +165,9 @@ openapiOptions:
       option:
         description: >-
           Changes the given fields, as the owner. A former address keeps leading to the workspace. Fails with
-          403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409
-          WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN.
+          403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409 WORKSPACE_CHANGED
+          when the workspace changed after the edit started, 409 WORKSPACE_SLUG_RESERVED and 409
+          WORKSPACE_SLUG_TAKEN.
     - method: api.workspace.v1.WorkspaceService.TransferOwnership
       option:
         description: >-
@@ -301,6 +302,8 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name, slug, ownerId, createdAt, updatedAt]}}
     - message: api.workspace.v1.CreateWorkspaceRequest
       option: {jsonSchema: {required: [name, slug]}}
+    - message: api.workspace.v1.UpdateWorkspaceRequest
+      option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.TransferOwnershipRequest
       option: {jsonSchema: {required: [successorId]}}
     - message: api.workspace.v1.ListWorkspacesResponse
@@ -508,6 +511,8 @@ openapiOptions:
         pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
     - field: api.workspace.v1.UpdateWorkspaceRequest.slug
       option: *slug
+    - field: api.workspace.v1.UpdateWorkspaceRequest.updated_at
+      option: {description: The updatedAt of the workspace that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.WorkspaceView.slug
       option: {description: The current address of the workspace.}
     - field: api.invitation.v1.AcceptInvitationRequest.token

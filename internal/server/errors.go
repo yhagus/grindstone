@@ -59,6 +59,14 @@ var fieldFailures = []struct {
 	{biz.RoleGrantLimit, "conditions", "The role has as many grants as it can"},
 }
 
+// entryLists are the paths of the lists in a request that a biz.RefusedEntry is about.
+var entryLists = map[biz.EntryKind]string{
+	biz.StatusEntry:      "statuses",
+	biz.GrantChangeEntry: "changes",
+	biz.RequirementEntry: "requirements",
+	biz.SubItemEntry:     "item.children",
+}
+
 // asViolations returns err, or what it says about fields of the request.
 func asViolations(err error) error {
 	// It wraps UnknownPermission, which concerns another field.
@@ -66,17 +74,8 @@ func asViolations(err error) error {
 		return violations{"grants": {"Unknown permission, condition or target"}}
 	}
 	prefix := ""
-	if refused, ok := errors.AsType[biz.RefusedStatus](err); ok {
-		prefix = fmt.Sprintf("statuses.%d.", refused.Index)
-	}
-	if refused, ok := errors.AsType[biz.RefusedGrantChange](err); ok {
-		prefix = fmt.Sprintf("changes.%d.", refused.Index)
-	}
-	if refused, ok := errors.AsType[biz.RefusedRequirement](err); ok {
-		prefix = fmt.Sprintf("requirements.%d.", refused.Index)
-	}
-	if refused, ok := errors.AsType[biz.RefusedSubItem](err); ok {
-		prefix = fmt.Sprintf("item.children.%d.", refused.Index)
+	if refused, ok := errors.AsType[biz.RefusedEntry](err); ok {
+		prefix = fmt.Sprintf("%s.%d.", entryLists[refused.Kind], refused.Index)
 	}
 	found := violations{}
 	for _, f := range fieldFailures {

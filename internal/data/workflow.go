@@ -209,12 +209,24 @@ func (w workspaceWriter) RevokeTransitions(ctx context.Context, workspaceID stri
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	revoked, roleIDs := make([]biz.RoleGrant, len(rows)), make([]string, len(rows))
+	revoked := make([]biz.RoleGrant, len(rows))
 	for i, g := range rows {
 		revoked[i] = biz.RoleGrant{RoleID: g.RoleID, Grant: biz.Grant{Permission: g.Permission, Condition: g.Condition, Target: g.Target}}
+	}
+	return revoked, touchRoles(tx, revoked)
+}
+
+// touchRoles makes the UpdatedAt of every role with one of the changed grants later,
+// once for each role.
+func touchRoles(tx *gorm.DB, changed []biz.RoleGrant) error {
+	if len(changed) == 0 {
+		return nil
+	}
+	roleIDs := make([]string, len(changed))
+	for i, g := range changed {
 		roleIDs[i] = g.RoleID
 	}
-	return revoked, tx.Model(&workspaceRole{}).Where("id = ANY(?::uuid[])", anyOf(roleIDs)).UpdateColumn("updated_at", nextUpdate()).Error
+	return tx.Model(&workspaceRole{}).Where("id = ANY(?::uuid[])", anyOf(roleIDs)).UpdateColumn("updated_at", nextUpdate()).Error
 }
 
 func (w workspaceWriter) ExistingTransitions(ctx context.Context, workspaceID string, targets []string) ([]string, error) {
@@ -234,8 +246,8 @@ func (w workspaceWriter) DeleteStatuses(ctx context.Context, workspaceID string,
 // not start at currentProjects and projectNodes.
 func (s *Store) WorkflowPlaces(ctx context.Context, workspaceID, projectID string) (biz.WorkflowPlaces, error) {
 	places := biz.WorkflowPlaces{Trashed: map[string]bool{}}
-	matching := func(table, project string) *gorm.DB {
-		query := s.db.WithContext(ctx).Table(table).Select("*, deletion_id IS NOT NULL AS trashed").Where("workspace_id = ?", workspaceID)
+	matching := func(table, columns, project string) *gorm.DB {
+		query := s.db.WithContext(ctx).Table(table).Select(columns+", deletion_id IS NOT NULL AS trashed").Where("workspace_id = ?", workspaceID)
 		if projectID != "" {
 			query = query.Where(project+" = ?", projectID)
 		}
@@ -245,7 +257,7 @@ func (s *Store) WorkflowPlaces(ctx context.Context, workspaceID, projectID strin
 		Project project `gorm:"embedded"`
 		Trashed bool
 	}
-	if err := matching("projects", "id").Find(&projects).Error; err != nil {
+	if err := matching("projects", "id, workspace_id, name, workflow_id", "id").Find(&projects).Error; err != nil {
 		return biz.WorkflowPlaces{}, err
 	}
 	for _, row := range projects {
@@ -257,7 +269,7 @@ func (s *Store) WorkflowPlaces(ctx context.Context, workspaceID, projectID strin
 		Node    projectNode `gorm:"embedded"`
 		Trashed bool
 	}
-	if err := matching("project_nodes", "project_id").Where("kind = ?", biz.ListNode).Find(&lists).Error; err != nil {
+	if err := matching("project_nodes", "id, workspace_id, project_id, kind, parent_id, name, workflow_id", "project_id").Where("kind = ?", biz.ListNode).Find(&lists).Error; err != nil {
 		return biz.WorkflowPlaces{}, err
 	}
 	for _, row := range lists {

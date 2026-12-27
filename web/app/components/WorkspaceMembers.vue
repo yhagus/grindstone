@@ -3,26 +3,45 @@ import type { components } from "~/generated/api";
 import { workspaceMemberMessages } from "~/messages/workspaceMembers";
 
 type Member = components["schemas"]["v1MemberView"];
+type Workspace = components["schemas"]["v1WorkspaceView"];
 
-/** Everyone in the workspace. With `canRemove`, each of them but the owner can be removed. */
-const props = defineProps<{ workspaceId: string; canRemove: boolean }>();
+/**
+ * Everyone in the workspace. With `canManage`, each of them but the owner can be removed or become
+ * the owner.
+ */
+const props = defineProps<{ workspace: Workspace; canManage: boolean }>();
+/** Somebody else owns the workspace now. */
+const emit = defineEmits<{ transferred: [workspace: Workspace] }>();
 
 const { $api } = useNuxtApp();
 const messages = useMessages(workspaceMemberMessages);
 const titleId = useId();
+const listKey = `workspace:${props.workspace.id}:members`;
 
-/** Who was removed last. */
-const removedEmail = ref<string>();
+/** How the last action on a member ended, unless its row explains that. */
+const outcome = ref<{ kind: "removed" | "transferred" | "ineligible"; email: string }>();
 const notice = useTemplateRef("notice");
+const noticeText = computed(() => {
+  if (!outcome.value) return undefined;
+  const { kind, email } = outcome.value;
+  if (kind === "removed") return messages.value.remove.removed(email);
+  return messages.value.transfer[kind](email);
+});
+
+// The list says who the owner is, and the ownership can also change in another tab.
+watch(
+  () => props.workspace.ownerId,
+  () => refreshNuxtData(listKey),
+);
 
 function load(page: number) {
-  const params = { path: { workspaceId: props.workspaceId }, query: { page } };
+  const params = { path: { workspaceId: props.workspace.id }, query: { page } };
   return unwrap($api.GET("/api/v1/workspaces/{workspaceId}/members", { params }));
 }
 
 async function remove({ user }: Member, reload: () => Promise<void>): Promise<void> {
-  removedEmail.value = undefined;
-  const params = { path: { workspaceId: props.workspaceId, userId: user.id } };
+  outcome.value = undefined;
+  const params = { path: { workspaceId: props.workspace.id, userId: user.id } };
   try {
     await unwrap($api.DELETE("/api/v1/workspaces/{workspaceId}/members/{userId}", { params }));
   } catch (error) {
@@ -30,8 +49,31 @@ async function remove({ user }: Member, reload: () => Promise<void>): Promise<vo
     if (!isRefusal(error, "NOT_FOUND")) throw error;
   }
   await reload();
-  removedEmail.value = user.email;
-  // The row had the focus and is gone.
+  await showOutcome("removed", user.email);
+}
+
+async function transfer({ user }: Member, reload: () => Promise<void>): Promise<void> {
+  outcome.value = undefined;
+  const request = $api.POST("/api/v1/workspaces/{workspaceId}/transfer-ownership", {
+    params: { path: { workspaceId: props.workspace.id } },
+    body: { successorId: user.id },
+  });
+  try {
+    emit("transferred", await unwrap(request));
+  } catch (error) {
+    if (!isRefusal(error, "WORKSPACE_SUCCESSOR_INELIGIBLE")) throw error;
+    await reload();
+    return showOutcome("ineligible", user.email);
+  }
+  await showOutcome("transferred", user.email);
+}
+
+/** Moves the focus to the explanation, because the row that had it may be gone. */
+async function showOutcome(
+  kind: "removed" | "transferred" | "ineligible",
+  email: string,
+): Promise<void> {
+  outcome.value = { kind, email };
   await nextTick();
   notice.value?.focus();
 }
@@ -41,17 +83,19 @@ async function remove({ user }: Member, reload: () => Promise<void>): Promise<vo
   <section :aria-labelledby="titleId" class="space-y-4">
     <h2 :id="titleId" class="text-xl font-semibold">{{ messages.list.title }}</h2>
     <p
-      v-if="removedEmail"
+      v-if="outcome"
       ref="notice"
-      role="status"
+      :role="outcome.kind === 'ineligible' ? 'alert' : 'status'"
       tabindex="-1"
       class="text-sm wrap-anywhere outline-none"
+      :class="{ 'text-destructive': outcome.kind === 'ineligible' }"
     >
-      {{ messages.remove.removed(removedEmail) }}
+      {{ noticeText }}
     </p>
-    <PagedList :name="`workspace:${workspaceId}:members`" :load="load" :empty="messages.list.empty">
+    <PagedList :name="listKey" :load="load" :empty="messages.list.empty">
       <template #summary="{ total }">
         <p class="text-sm text-muted-foreground">{{ messages.list.count(total) }}</p>
+        <p v-if="canManage && total === 1" class="text-sm">{{ messages.transfer.onlyMember }}</p>
       </template>
       <template #default="{ item: member, reload }">
         <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -60,13 +104,20 @@ async function remove({ user }: Member, reload: () => Promise<void>): Promise<vo
             {{ messages.list.owner }}
           </p>
         </div>
-        <RowAction
-          v-if="canRemove && !member.isOwner"
-          :label="messages.remove.submit"
-          :subject="member.user.email"
-          :question="messages.remove.question(member.user.email)"
-          :run="() => remove(member, reload)"
-        />
+        <div v-if="canManage && !member.isOwner" class="flex flex-wrap items-start gap-2">
+          <RowAction
+            :label="messages.transfer.submit"
+            :subject="member.user.email"
+            :question="messages.transfer.question(member.user.name, member.user.email)"
+            :run="() => transfer(member, reload)"
+          />
+          <RowAction
+            :label="messages.remove.submit"
+            :subject="member.user.email"
+            :question="messages.remove.question(member.user.email)"
+            :run="() => remove(member, reload)"
+          />
+        </div>
       </template>
     </PagedList>
   </section>

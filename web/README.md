@@ -115,7 +115,7 @@ After each change of page, `app/plugins/page-focus.ts` moves the focus to the `m
 
 The navigation of the Administrator dashboard is the list in `app/utils/administrationPages.ts`. Add a page there with one line, in both languages. A section shows once it has a page. On a narrow screen the list is behind a button.
 
-A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both.
+A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both. Start a page of administration with `<PageHeading>`.
 
 `/choose` and the header of both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The header offers it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
 

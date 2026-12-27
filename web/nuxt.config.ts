@@ -1,5 +1,8 @@
 import tailwindcss from "@tailwindcss/vite";
 
+import { startupMessages } from "./app/messages/startup";
+import { buildStartupScript } from "./app/utils/startupScript";
+
 // Shown in the header and in every page title.
 const appName = "Web application";
 
@@ -40,9 +43,12 @@ export default defineNuxtConfig({
       // referrer, so this comes before the first file that the page loads.
       meta: [{ name: "referrer", content: "strict-origin", tagPriority: 0 }],
       link: [{ rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }],
-      noscript: [
-        { innerHTML: "This application needs JavaScript to run.", tagPosition: "bodyOpen" },
-      ],
+      script: [{ innerHTML: buildStartupScript(), tagPriority: "critical" }],
+      // Without JavaScript nothing knows the language, so this is in all of them.
+      noscript: Object.entries(startupMessages).map(([lang, { needsJavaScript }]) => ({
+        innerHTML: `<p lang="${lang}">${needsJavaScript}</p>`,
+        tagPosition: "bodyOpen",
+      })),
     },
   },
 

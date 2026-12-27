@@ -6,9 +6,12 @@ export default defineNuxtPlugin({
   name: "api",
   async setup() {
     const { apiBaseUrl } = useRuntimeConfig().public;
-    const { session, restore, fetchWithSession } = createSession(createApiClient(apiBaseUrl));
+    const { locale } = useLocale();
+    const options = { baseUrl: apiBaseUrl, locale };
+    const { session, restore, fetchWithSession } = createSession(createApiClient(options));
     await restore();
 
-    return { provide: { api: createApiClient(apiBaseUrl, fetchWithSession), session } };
+    const api = createApiClient({ ...options, customFetch: fetchWithSession });
+    return { provide: { api, session } };
   },
 });

@@ -60,7 +60,7 @@ func testInvitations(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := support.OpenState(t, cfg)
-	started := state.Now(t)
+	started := support.AuditStart()
 	spans := &spanBodies{}
 	collector := httptest.NewServer(spans)
 	t.Cleanup(collector.Close)
@@ -377,7 +377,7 @@ func testInvitations(t *testing.T) {
 	t.Run("invitations are audited", func(t *testing.T) {
 		b, _ := authHTTP(t, local, "GET", "me", "", token, 200, "")
 		administrator := decoded[account](t, b).ID
-		since := state.Now(t)
+		since := support.AuditStart()
 		first := issue(t, "audited@invited.test").Invitation.ID
 		second := issue(t, "audited@invited.test")
 		member := decoded[account](t, accept(t, local, second.Token, 201, "")).ID

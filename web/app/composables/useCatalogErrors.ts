@@ -23,7 +23,9 @@ export function useCatalogErrors(
 
   const fields = computed(() => {
     const texts = readTexts().fields;
-    if (isRefusal(error.value, refusals.nameTaken)) return { name: texts.nameTaken };
+    if (refusals.nameTaken && isRefusal(error.value, refusals.nameTaken)) {
+      return { name: texts.nameTaken };
+    }
     const rejected = rejectedFields(error.value);
     return dropMissing<Record<string, string>>({
       name: rejected.includes("name") ? texts.nameInvalid : undefined,

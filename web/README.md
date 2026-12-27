@@ -280,12 +280,12 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 ### Catalogs
 
-A catalog is a short list that work items or workflows choose from: status categories, work item types, priorities and the labels of a project. They share their components, their texts and how they handle a conflict:
+A catalog is a short list that work items or workflows choose from: status categories, work item types, priorities, custom fields and the labels of a project. They share their components, their texts and how they handle a conflict:
 
 - A composable such as `useWorkItemTypes()` returns a `Catalog`, described in `app/composables/useCatalog.ts`: the entries in one shared answer, the requests that change them, the limit and the codes of the API. Without `arrange`, users cannot order the entries. Pass the state after a change to `show()`, which also takes care of an older answer that is still on its way.
 - `<CatalogSection>` shows all of it, and without `can-manage` only the entries. `<CatalogList>` and `<CatalogCreation>` are its parts. Their slots `label` and `fields` take what a catalog has beyond a name, a color, an icon and a description.
 - `describeCatalogInEnglish()` and `describeCatalogInIndonesian()` in `app/messages/catalogs.ts` write the texts from the name of an entry. Replace single ones where a catalog has more to say.
-- When the API answers that an entry or the order changed, the form or list loads the current state, and `useRebasedEdit()` or `useCatalogOrder()` puts the edit on top.
+- When the API answers that an entry or the order changed, the form or list loads the current state, and `useRebasedEdit()` or `useCatalogOrder()` puts the edit on top. A catalog whose entries hold a list, such as options, says with `rebase` how to do that part by part.
 - `<CatalogLabel>` shows an entry, wherever somebody chooses one.
 
 ### Work item settings
@@ -293,6 +293,18 @@ A catalog is a short list that work items or workflows choose from: status categ
 `/atlas/work-item-settings` holds the types and `/atlas/work-item-settings/priorities` the priorities of the workspace. Every member may read them, and those with `work_item.configure` change them and find the page in the navigation. The order of the priorities is their rank. `app/pages/[workspace]/work-item-settings.vue` is the frame: to add a page, put it into the directory beside it and give it a line in `screens`.
 
 The settings of a project choose which types it offers, hold its labels and preview the choices. `useProjectWorkItemSettings()` loads all of that in one answer, `useTypeSelection()` edits the selection and `useProjectLabels()` is the catalog of the labels. The selection shares the `updatedAt` of the project with the other settings, so `<ProjectWorkItemSettings>` loads the one again after a change of the other.
+
+### Custom fields
+
+`/atlas/custom-fields` holds the fields that the workspace defines. Every member may read them, and those with `field.manage` change them and find the page in the navigation. It is a [catalog](#catalogs), `useCustomFields(workspaceId)`. The form suggests the key from the name. The key and the type are fixed once the field exists.
+
+A project chooses its fields in its settings and a list at `/atlas/lists/<id>/fields`. Both show `<FieldSettings>`:
+
+- `useFieldConfiguration()` loads what counts in the place, and `useFieldActivations()` edits what the place itself decides. A list follows its project for every field that it does not decide about.
+- The configuration has a `revision` of its own, apart from the `updatedAt` of the project or list. When the API answers `FIELD_CONFIGURATION_CHANGED`, the edit moves on top of the current state, field by field.
+- `<FieldFormPreview>` shows the form for a new work item, with the edit that is not saved yet.
+
+Enter a value with `<CustomFieldInput>` wherever a work item has one. It takes the `field`, the value as the API writes it, with `null` for none, and an `error`. `describeInvalidValue()` of `useCustomFieldTexts()` has the text for a value that the API refused, and `useFieldValueTexts()` writes a value for reading. Read a value from the API with `readFieldValue()`. Write a day without a time with `formatCalendarDate()` of `useDates()`, because `formatDate()` can show the day before.
 
 ### Workflows
 
@@ -310,7 +322,7 @@ The settings of a project choose which types it offers, hold its labels and prev
 - `<WorkflowDiagram>` draws them. `layOutWorkflow()` in `app/utils/workflowDiagram.ts` places the statuses in their order, with transitions to a later status on the right and to an earlier one on the left. Nothing of the layout is stored. `useTransitionDrag()` draws a new one with a mouse, or with a finger from the handle of a status, because a finger scrolls elsewhere.
 - Readers of screens skip the drawing, so whatever it can do needs an equal beside it: `<WorkflowTransitionCreation>` adds a transition with two lists, and `<WorkflowTransitionList>` selects one.
 - `<WorkflowTransitionPanel>` shows the selected transition. More about a transition belongs in its slot, as a section of its own, like `<TransitionRequirements>`.
-- `useRequirementEdits()` holds the unsaved requirements of every transition, so that the user can select another one in between. The API replaces all requirements of a transition at once and gives them new IDs, so tell them apart with `toRequirementSubject()`.
+- `useRequirementEdits()` holds the unsaved requirements of every transition, so that the user can select another one in between. The API replaces all requirements of a transition at once and gives them new IDs, so tell them apart with `toRequirementSubject()`. A requirement for a custom field names one that the workspace defines.
 - A new transition belongs to no role, not even a preset. The panel says so and leads to the matrix.
 
 A change that takes statuses away from work items first shows its impact and asks for replacements. That is the removal of statuses in the designer, another default workflow in the settings of a project, and another workflow for a list:

@@ -5,9 +5,15 @@ import { treeMessages } from "~/messages/tree";
 
 /**
  * The page of the folder or list `nodeId`: its name, the breadcrumbs, what the user can do with it, and in
- * the slot what it holds. It gives way at once when the tree no longer contains it.
+ * the slot what it holds. It gives way at once when the tree no longer contains it. `subpage` names a
+ * further page about it, whose address continues with `path`.
  */
-const props = defineProps<{ workspaceSlug: string; kind: NodeKind; nodeId: string }>();
+const props = defineProps<{
+  workspaceSlug: string;
+  kind: NodeKind;
+  nodeId: string;
+  subpage?: { label: string; path: string };
+}>();
 defineSlots<{ default(props: { tree: WorkspaceTree; node: ReachedNode }): unknown }>();
 
 const messages = useMessages(treeMessages);
@@ -26,13 +32,25 @@ const archivedProject = computed(() =>
 const isUnavailable = computed(() => tree.value !== undefined && !node.value && !isLoading.value);
 
 useHead({
-  title: () =>
-    isUnavailable.value ? messages.value.unavailable[props.kind] : node.value && node.value.name,
+  title: () => {
+    if (isUnavailable.value) return messages.value.unavailable[props.kind];
+    if (!node.value) return undefined;
+    return props.subpage ? `${props.subpage.label}: ${node.value.name}` : node.value.name;
+  },
 });
 
 announceBreadcrumbs(() => {
   if (!tree.value || !node.value) return [];
-  const way = [...tree.value.ancestorsOf(node.value.id), node.value];
+  const { id, kind } = node.value;
+  const way = [...tree.value.ancestorsOf(id), node.value];
+  const further = props.subpage
+    ? [
+        {
+          label: props.subpage.label,
+          path: `${toNodePath(props.workspaceSlug, kind, id)}${props.subpage.path}`,
+        },
+      ]
+    : [];
   return [
     { label: projects.value.list.title, path: `/${props.workspaceSlug}/projects` },
     ...way.map((entry) => ({
@@ -40,6 +58,7 @@ announceBreadcrumbs(() => {
       path: findEntryPath(props.workspaceSlug, entry),
       icon: findEntryIcon(entry),
     })),
+    ...further,
   ];
 });
 </script>

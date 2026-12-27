@@ -46,6 +46,7 @@ function describeStored(value: string | undefined): string | undefined {
       @update:model-value="emit('change', { name: $event })"
     />
     <ColorField
+      v-if="content.color !== undefined"
       :model-value="content.color"
       :label="texts.fields.color"
       name="entry-color"

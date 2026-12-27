@@ -55,7 +55,7 @@ function change(edits: Partial<Content> | Partial<CatalogContent>): void {
       <CircleAlert aria-hidden="true" />
       <AlertDescription>{{ problem }}</AlertDescription>
     </Alert>
-    <slot name="fields" :content="content" :errors="errors" :change="change">
+    <slot name="fields" :content="content" :errors="errors" :refusal="error" :change="change">
       <CatalogFields
         :content="content"
         :texts="texts"

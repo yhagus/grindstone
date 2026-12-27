@@ -28,8 +28,10 @@ export interface Catalog<Entry extends CatalogEntry, Content extends CatalogCont
   most: number;
   /** Which default icon the entries have. Absent when they have no icons. */
   iconKind?: IconKind;
-  /** The codes with which the API refuses a change. */
-  refusals: { changed: ApiErrorCode; nameTaken: ApiErrorCode; inUse?: ApiErrorCode };
+  /** Puts an edit on top of another state, where that takes more than one field at a time. */
+  rebase?: Rebase<Content>;
+  /** The codes with which the API refuses a change. `nameTaken` is absent where names can repeat. */
+  refusals: { changed: ApiErrorCode; nameTaken?: ApiErrorCode; inUse?: ApiErrorCode };
 }
 
 /** What a form of a catalog gives to its slot `fields`. */
@@ -37,6 +39,8 @@ export interface CatalogFieldsSlot<Content> {
   content: Content;
   /** What is wrong with each field, by its name. */
   errors: Partial<Record<string, string>>;
+  /** Why the API refused the form last, for the fields that only this catalog has. */
+  refusal: unknown;
   /** What the API has now for each edited field that somebody else changed too. */
   stored?: Partial<Content>;
   change(edits: Partial<Content>): void;

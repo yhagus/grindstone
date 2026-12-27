@@ -545,7 +545,7 @@ navigation of their own in each workspace, which ends with the membership.
 | `expandedBranches` | `[]` | The IDs of up to 500 different projects and folders that are open in the sidebar |
 
 - A list replaces the former one, and `[]` clears it.
-- The destinations are `home`, `projects`, `members` and `access` for every member, `roles` for
+- The destinations are `home`, `projects`, `members`, `access` and `trash` for every member, `roles` for
   whoever may [read the roles](#roles-of-a-workspace), and `settings` for whoever holds
   `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
 - A project, folder or list can be a favorite of whoever can open it. A list follows the

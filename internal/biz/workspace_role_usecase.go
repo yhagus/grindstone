@@ -83,14 +83,14 @@ func (s AccessState) readsRoles(userID string) bool {
 }
 
 // Create adds a custom role to the workspace. It returns UnknownGrant for a grant
-// outside the catalog, PermissionUnavailable for one that nothing enforces yet
-// and RoleNameTaken.
+// outside the catalog and for a transition that no workflow of the workspace has,
+// PermissionUnavailable for one that nothing enforces yet and RoleNameTaken.
 func (uc WorkspaceRoleUsecase) Create(ctx context.Context, actor Actor, workspaceID, name, description string, grants []Grant) (_ WorkspaceRole, err error) {
 	event := AuditEvent{Action: AuditWorkspaceRoleCreate, TargetType: TargetWorkspace, TargetID: workspaceID,
 		Details: map[string]any{"name": name, "grants": grantDetails(grants)}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	return uc.add(ctx, actor, workspaceID, &event, func(AccessState) (WorkspaceRole, error) {
-		if err := uc.Catalog.requireAddable(nil, grants); err != nil {
+	return uc.add(ctx, actor, workspaceID, &event, func(w WorkspaceRoleWriter, _ AccessState) (WorkspaceRole, error) {
+		if err := uc.requireAddable(ctx, w, workspaceID, nil, grants); err != nil {
 			return WorkspaceRole{}, err
 		}
 		return newWorkspaceRole(workspaceID, name, description, grants)
@@ -104,7 +104,7 @@ func (uc WorkspaceRoleUsecase) Duplicate(ctx context.Context, actor Actor, works
 	event := AuditEvent{Action: AuditWorkspaceRoleDuplicate, TargetType: TargetWorkspace, TargetID: workspaceID,
 		Details: map[string]any{"source_role_id": id, "name": name}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	return uc.add(ctx, actor, workspaceID, &event, func(state AccessState) (WorkspaceRole, error) {
+	return uc.add(ctx, actor, workspaceID, &event, func(_ WorkspaceRoleWriter, state AccessState) (WorkspaceRole, error) {
 		source, err := state.role(id)
 		if err != nil {
 			return WorkspaceRole{}, err
@@ -114,10 +114,10 @@ func (uc WorkspaceRoleUsecase) Duplicate(ctx context.Context, actor Actor, works
 }
 
 // add stores the role that build returns and notes its ID in event.
-func (uc WorkspaceRoleUsecase) add(ctx context.Context, actor Actor, workspaceID string, event *AuditEvent, build func(AccessState) (WorkspaceRole, error)) (WorkspaceRole, error) {
+func (uc WorkspaceRoleUsecase) add(ctx context.Context, actor Actor, workspaceID string, event *AuditEvent, build func(WorkspaceRoleWriter, AccessState) (WorkspaceRole, error)) (WorkspaceRole, error) {
 	var saved WorkspaceRole
 	err := uc.manage(ctx, actor, workspaceID, func(w WorkspaceRoleWriter, state AccessState) error {
-		role, err := build(state)
+		role, err := build(w, state)
 		if err != nil {
 			return err
 		}
@@ -162,8 +162,8 @@ func (p WorkspaceRolePatch) details() map[string]any {
 
 // Update applies patch to the role with id, for everyone who holds it. It
 // returns RoleChanged when the role is no longer as the patch started from and
-// fails for new grants and the name as Create does. A grant that is not
-// available yet can stay in a role that has it.
+// fails for new grants and the name as Create does. A role keeps a grant that it
+// could not get now.
 func (uc WorkspaceRoleUsecase) Update(ctx context.Context, actor Actor, workspaceID, id string, patch WorkspaceRolePatch) (_ WorkspaceRole, err error) {
 	details := patch.details()
 	details["role_id"] = id
@@ -187,10 +187,10 @@ func (uc WorkspaceRoleUsecase) Update(ctx context.Context, actor Actor, workspac
 		if patch.Grants != nil {
 			before := role.Grants
 			role.Grants = distinctGrants(*patch.Grants)
-			if err := uc.Catalog.requireAddable(before, role.Grants); err != nil {
+			if err := uc.requireAddable(ctx, w, workspaceID, before, role.Grants); err != nil {
 				return err
 			}
-			if err := requireRoleChange(state, actor, before, role); err != nil {
+			if err := requireRoleChange(state, actor, role); err != nil {
 				return err
 			}
 		}
@@ -305,6 +305,35 @@ func (uc WorkspaceRoleUsecase) manage(ctx context.Context, actor Actor, workspac
 	})
 }
 
+// requireAddable returns UnknownGrant or PermissionUnavailable unless a role that
+// granted before may get grants, as Create describes.
+func (uc WorkspaceRoleUsecase) requireAddable(ctx context.Context, w WorkspaceRoleWriter, workspaceID string, before, grants []Grant) error {
+	if err := uc.Catalog.requireAddable(before, grants); err != nil {
+		return err
+	}
+	held := newGrantSet(before)
+	var added []Grant
+	var targets []string
+	for _, g := range grants {
+		if g.Permission == TransitionWorkItem && !held[g] {
+			added, targets = append(added, g), append(targets, g.Target)
+		}
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	existing, err := w.ExistingTransitions(ctx, workspaceID, targets)
+	if err != nil {
+		return err
+	}
+	for _, g := range added {
+		if !slices.Contains(existing, g.Target) {
+			return UnknownGrant{g}
+		}
+	}
+	return nil
+}
+
 // role returns the role with id, which a client can write in capitals, or
 // NotFound.
 func (s AccessState) role(id string) (WorkspaceRole, error) {
@@ -338,11 +367,20 @@ func requireOwnGrants(state AccessState, actor Actor, before, after []Grant) err
 	return requireCovered(newGrantSet(after), newGrantSet(before), decision.grants)
 }
 
-// requireRoleChange returns DelegationExceeded unless the actor may change a role
-// that granted before to changed, given everyone who holds it and where.
-func requireRoleChange(state AccessState, actor Actor, before []Grant, changed WorkspaceRole) error {
-	if err := requireOwnGrants(state, actor, before, changed.Grants); err != nil {
-		return err
+// requireRoleChange returns DelegationExceeded unless the actor may change the roles
+// of state to changed, given everyone who holds one of them and where. Changes that
+// belong together are judged together: what one of them gives the actor does not count
+// for the others.
+func requireRoleChange(state AccessState, actor Actor, changed ...WorkspaceRole) error {
+	after := state
+	var holders []string
+	for _, r := range changed {
+		if err := requireOwnGrants(state, actor, state.Roles[r.ID].Grants, r.Grants); err != nil {
+			return err
+		}
+		after = after.withRole(r)
+		holders = append(holders, state.holders(r.ID)...)
 	}
-	return requireDelegable(state, state.withRole(changed), actor.UserID, state.holders(changed.ID))
+	slices.Sort(holders)
+	return requireDelegable(state, after, actor.UserID, slices.Compact(holders))
 }

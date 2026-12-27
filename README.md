@@ -588,7 +588,8 @@ Neither kind can be assigned as the other, and equal names mean nothing.
 - A grant has a condition, `ALL`, `CREATED_BY_ME` or `ASSIGNED_TO_ME`, and may name one
   target, such as a field. A permission with `"available": false` belongs to an action
   that does not exist yet: a role that has it keeps it, and adding it answers 409
-  `PERMISSION_UNAVAILABLE`.
+  `PERMISSION_UNAVAILABLE`. `work_item.transition` names a [transition](#workflows), and adding
+  one that no workflow of the workspace has answers 400 `VALIDATION_FAILED` on `grants`.
 - Nobody hands out more than they hold. When a change would give anyone, in any
   scope, a grant that neither they nor the caller hold there, it answers 403
   `DELEGATION_EXCEEDED` and changes nothing. The owner is exempt only
@@ -761,7 +762,11 @@ follow `/api/v1/workspaces/{workspaceId}`.
 | `POST …/workflows/{workflowId}/statuses` with `{"updatedAt": "<updatedAt>", "name": "Testing", "color": "#0091ff", "categoryId": "<category ID>"}` | `workflow.manage` | Adds a status as the last one |
 | `PATCH …/workflows/{workflowId}/statuses/{statusId}` with `{"updatedAt": "<updatedAt>", "name": "Verifying"}` | `workflow.manage` | Changes the given fields of a status |
 | `PUT …/workflows/{workflowId}/status-order` with `{"updatedAt": "<updatedAt>", "ids": ["<status ID>"]}` | `workflow.manage` | Orders the statuses. The list names every one once |
-| `GET …/lists/{listId}/workflow` | Reaching the list | Shows the effective workflow of a list |
+| `POST …/workflows/{workflowId}/transitions` with `{"updatedAt": "<updatedAt>", "fromStatusId": "<status ID>", "toStatusId": "<status ID>"}` | `workflow.manage` | Draws a transition from one status to another |
+| `DELETE …/workflows/{workflowId}/transitions/{transitionId}` | `workflow.manage` | Deletes a transition with its grants |
+| `GET …/workflows/{workflowId}/grants` | `workspace.manage_roles` or `workflow.manage` | Shows all roles, and which of them grant which transitions |
+| `PUT …/workflows/{workflowId}/grants` with `{"changes": [{"roleId": "<role ID>", "transitionId": "<transition ID>", "conditions": ["ALL"], "expectedConditions": []}]}` | `workspace.manage_roles` | Changes up to 500 grants, all or none |
+| `GET …/lists/{listId}/workflow` | Reaching the list | Shows the effective workflow of a list, with the `conditions` under which the caller holds each transition there |
 
 - The effective workflow of a list is its own `workflowId`, otherwise that of its project, otherwise none. `source`
   says which: `list`, `project` or `none`. Another default therefore moves only the lists without a workflow of
@@ -773,8 +778,17 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - A status keeps its ID when its name, color, category or place changes. `effect` is that of its
   [category](#status-categories). A workflow has up to 100 statuses, and one more answers 400 `VALIDATION_FAILED` on
   `name`. No operation deletes a status yet.
-- One `updatedAt` covers a workflow with its statuses, and every change of them makes it later. The conflict is 409
-  `WORKFLOW_CHANGED`.
+- One `updatedAt` covers a workflow with its statuses and transitions, and every change of them makes it later. The
+  conflict is 409 `WORKFLOW_CHANGED`. Grants belong to the role and change its `updatedAt` instead.
+- A transition leads in one direction between two different statuses of the workflow. The way back is another one. A
+  second one between the same statuses answers 409 `TRANSITION_EXISTS`.
+- Drawing a transition gives nobody the right to take it, and no preset receives it. A role gets it as the grant
+  `work_item.transition` with the target `<from status ID>:<to status ID>`. The operations on `grants` and those on
+  [roles](#roles-of-a-workspace) edit this same grant, under the same rules: nobody hands out more than they hold.
+  Renaming a status keeps it. Deleting the transition or the workflow removes it from every role, and drawing the
+  transition again starts without grants.
+- `conditions` replace those that the role has for the transition, and `[]` ends the grant. When the role does not have
+  `expectedConditions`, the answer is 409 `ROLE_CHANGED`.
 - A name that another workflow of the workspace has answers 409 `WORKFLOW_NAME_TAKEN`, and one that another
   status of the workflow has 409 `STATUS_NAME_TAKEN`.
 - A workflow that a project or list names cannot be deleted, also when that is in the [Trash](#trash), because it can

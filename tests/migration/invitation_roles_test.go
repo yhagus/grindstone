@@ -385,7 +385,7 @@ func testProposedAssignment(t *testing.T, a identityAdmin) {
 	restricted := a.state.InsertScope(t, s.w.ID, folder, "folder", true)
 	a.state.AssignRole(t, s.w.ID, restricted, s.w.OwnerID, s.roles(t)["Owner"].ID)
 	editor := s.role(t, "Editor", grant("view", "ALL", ""), grant("edit_field", "ALL", "title"))
-	mover := s.role(t, "Mover", grant("transition", "ASSIGNED_TO_ME", "pending:ready"))
+	mover := s.itemRole(t, "Mover", grant("transition", "ASSIGNED_TO_ME", "pending:ready"))
 	viewer := s.role(t, "Viewer", grant("view", "ALL", ""))
 	id, token := s.member(t, "proposed", viewer)
 	item := a.state.InsertFixtureItem(t, s.w.ID, folder, s.w.OwnerID, id)

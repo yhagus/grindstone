@@ -186,10 +186,28 @@ message GetListWorkflowRequest {
 }
 // ListWorkflowView is the workflow that counts for the work in a list.
 message ListWorkflowView {
+  // Workflow is a WorkflowView with what the caller may do in the list.
+  message Workflow {
+    // Transition is one of WorkflowView with the conditions of the grants that the
+    // caller has for it at the list, none when they have no grant.
+    message Transition {
+      string id = 1;
+      string from_status_id = 2;
+      string to_status_id = 3;
+      repeated string conditions = 4;
+    }
+    string id = 1;
+    string name = 2;
+    string description = 3;
+    repeated WorkflowView.Status statuses = 4;
+    google.protobuf.Timestamp created_at = 5;
+    google.protobuf.Timestamp updated_at = 6;
+    repeated Transition transitions = 7;
+  }
   // list for its own, project for the default of its project, or none.
   string source = 1;
   // Absent for none.
-  optional WorkflowView workflow = 2;
+  optional Workflow workflow = 2;
 }
 message UpdateFolderRequest {
   string workspace_id = 1;

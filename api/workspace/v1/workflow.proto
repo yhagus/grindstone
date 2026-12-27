@@ -44,6 +44,22 @@ service WorkflowService {
     option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/status-order" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc AddWorkflowTransition(AddWorkflowTransitionRequest) returns (WorkflowView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteWorkflowTransition(DeleteWorkflowTransitionRequest) returns (DeleteWorkflowTransitionResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetTransitionGrants(GetTransitionGrantsRequest) returns (TransitionGrantsView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/grants"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateTransitionGrants(UpdateTransitionGrantsRequest) returns (TransitionGrantsView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/grants" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
 }
 
 message WorkflowView {
@@ -56,14 +72,23 @@ message WorkflowView {
     // That of the category.
     string effect = 5;
   }
+  // Transition leads from one status to another. The way back is a transition of its
+  // own. Its ID stays when anything about the statuses changes.
+  message Transition {
+    string id = 1;
+    string from_status_id = 2;
+    string to_status_id = 3;
+  }
   string id = 1;
   string name = 2;
   string description = 3;
   // In their order.
   repeated Status statuses = 4;
   google.protobuf.Timestamp created_at = 5;
-  // Later after every change of the workflow, its statuses included.
+  // Later after every change of the workflow, its statuses and transitions included.
   google.protobuf.Timestamp updated_at = 6;
+  // From the oldest to the newest.
+  repeated Transition transitions = 7;
 }
 
 message ListWorkflowsRequest {
@@ -136,4 +161,67 @@ message ArrangeWorkflowStatusesRequest {
   google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
   // Every status once, in the new order.
   WorkflowStatusIds ids = 4 [(buf.validate.field).required = true];
+}
+message AddWorkflowTransitionRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  // updated_at of the WorkflowView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  string from_status_id = 4 [(buf.validate.field).string.uuid = true];
+  string to_status_id = 5 [(buf.validate.field).string.uuid = true];
+}
+message DeleteWorkflowTransitionRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  string transition_id = 3;
+}
+message DeleteWorkflowTransitionResponse {}
+
+// TransitionGrantsView tells which roles grant which transitions of a workflow. The
+// roles themselves hold the grants, see WorkspaceRoleView.
+message TransitionGrantsView {
+  message Role {
+    string id = 1;
+    string name = 2;
+    // As in WorkspaceRoleView.
+    string preset = 3;
+  }
+  message Grant {
+    string role_id = 1;
+    string transition_id = 2;
+    repeated string conditions = 3;
+  }
+  // Every role of the workspace, by name.
+  repeated Role roles = 1;
+  // One entry for each role and transition with at least one condition.
+  repeated Grant grants = 2;
+}
+message GetTransitionGrantsRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+}
+// GrantConditions are those under which a role grants one transition, none when it
+// does not.
+message GrantConditions {
+  repeated string values = 1 [(buf.validate.field).repeated = {unique: true max_items: 3 items: {string: {in: ["ALL", "CREATED_BY_ME", "ASSIGNED_TO_ME"]}}}];
+}
+message UpdateTransitionGrantsRequest {
+  // Change makes conditions the only ones of the role for the transition.
+  message Change {
+    string role_id = 1 [(buf.validate.field).string.uuid = true];
+    string transition_id = 2 [(buf.validate.field).string.uuid = true];
+    GrantConditions conditions = 3 [(buf.validate.field).required = true];
+    // The conditions that the role had when the change started.
+    GrantConditions expected_conditions = 4 [(buf.validate.field).required = true];
+  }
+  string workspace_id = 1;
+  string workflow_id = 2;
+  repeated Change changes = 3 [
+    (buf.validate.field).repeated = {min_items: 1 max_items: 500},
+    (buf.validate.field).cel = {
+      id: "changes.unique"
+      message: "Name each role and transition together once"
+      expression: "this.map(c, (c.role_id + c.transition_id).lowerAscii()).unique()"
+    }
+  ];
 }

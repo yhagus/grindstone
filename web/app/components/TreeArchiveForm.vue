@@ -15,21 +15,14 @@ const messages = useMessages(treeMessages);
 const { setArchived } = useTreeRequests(props.workspaceId);
 
 const texts = computed(() => messages.value[props.task]);
-/** The state that the user decided about. The tree can load a newer one meanwhile. */
-const revision = ref(props.project.updatedAt);
 
-const { isSubmitting, error, submit } = useFormSubmission(async () => {
-  try {
-    await setArchived(props.project, revision.value, props.task === "archive");
+const { isSubmitting, error, submit } = useTreeSubmission(
+  () => props.project,
+  async (updatedAt) => {
+    await setArchived(props.project, updatedAt, props.task === "archive");
     emit("changed");
-  } catch (failure) {
-    if (isTreeConflict(failure)) {
-      await nextTick();
-      revision.value = props.project.updatedAt;
-    }
-    throw failure;
-  }
-});
+  },
+);
 const { problem } = useTreeErrors(error, () => texts.value.changedMeanwhile);
 </script>
 

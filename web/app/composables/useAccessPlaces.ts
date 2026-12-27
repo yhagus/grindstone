@@ -33,13 +33,11 @@ export function useAccessPlaces(
   }
 
   function listInTree(known: WorkspaceTree): AccessPlace[] {
-    return known.projects
-      .flatMap((project) => listBranch(known, project))
-      .flatMap((entry) => {
-        const { kind, id } = entry;
-        if (entry.isPathOnly || kind === "list") return [];
-        return [toPlace({ kind, id, name: namePlace(known, entry) }, canAssignIn(entry))];
-      });
+    return listEntries(known).flatMap((entry) => {
+      const { kind, id } = entry;
+      if (entry.isPathOnly || kind === "list") return [];
+      return [toPlace({ kind, id, name: namePlace(known, entry) }, canAssignIn(entry))];
+    });
   }
 
   const places = computed<[AccessPlace, ...AccessPlace[]]>(() => {

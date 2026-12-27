@@ -15,11 +15,6 @@ const messages = useMessages(treeMessages);
 const { announcement, problem, clearNotice } = useTreeNotice();
 const { reload } = useWorkspaceTree();
 
-// The session has left the dashboard. The next user learns nothing of it.
-onScopeDispose(() => {
-  if (!isInline) clearNotice();
-});
-
 const error = computed(() =>
   problem.value && "error" in problem.value ? problem.value.error : undefined,
 );
@@ -38,6 +33,13 @@ const texts = computed(() => {
   switch (problem.value.kind) {
     case "favorites-full":
       return { title: notice.favoritesFull, detail: notice.favoritesFullDetail(MOST_FAVORITES) };
+    case "pins-refused":
+      return { title: notice.pinsRefused, detail: notice.pinsRefusedDetail };
+    case "not-sent":
+      return {
+        title: notice.notSent,
+        detail: notice.notSentDetail(problem.value.names.join(", ")),
+      };
     case "project-lost":
       return { title: notice.projectLost(problem.value.name), detail: notice.projectLostDetail };
     case "not-refreshed":

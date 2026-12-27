@@ -29,10 +29,10 @@ export function useTreeLinks(): TreeLinks {
     links: computed(() => {
       const known = tree.value;
       if (!known) return [];
-      return known.projects
-        .filter((project) => isShownProject(project, openEntry.value?.projectId))
-        .flatMap((project) => listBranch(known, project))
-        .flatMap((entry) => toLink(known, entry) ?? []);
+      const shown = known.projects.filter((project) =>
+        isShownProject(project, openEntry.value?.projectId),
+      );
+      return listEntries(known, shown).flatMap((entry) => toLink(known, entry) ?? []);
     }),
     findLink(id) {
       const entry = tree.value?.find(id);

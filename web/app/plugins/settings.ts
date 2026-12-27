@@ -7,7 +7,11 @@ export default defineNuxtPlugin({
   name: "settings",
   enforce: "pre",
   setup(nuxtApp) {
-    const settings: Settings = createSettings(() => nuxtApp.$api);
+    const { reportProblem } = useTreeNotice();
+    const settings: Settings = createSettings(
+      () => nuxtApp.$api,
+      (workspaceId) => reportProblem({ kind: "pins-refused" }, workspaceId),
+    );
     return { provide: { settings } };
   },
 });

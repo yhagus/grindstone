@@ -18,8 +18,14 @@ export interface Settings {
   accountSettings: ComputedRef<AccountSettings<object>[]>;
 }
 
-/** Starts from what this device knows. The client may be missing until the first request. */
-export function createSettings(getApi: () => ApiClient): Settings {
+/**
+ * Starts from what this device knows. The client may be missing until the first request. `onPinsRefused` is
+ * called when the API did not take what the user added to the favorites of a workspace.
+ */
+export function createSettings(
+  getApi: () => ApiClient,
+  onPinsRefused: (workspaceId: string) => void,
+): Settings {
   const sessionId = shallowRef(readOpenSessionId());
   const activeIdentity = shallowRef<SessionIdentity>();
 
@@ -57,7 +63,12 @@ export function createSettings(getApi: () => ApiClient): Settings {
       fallback: () => DEFAULT_SIDEBAR,
       requestValues: () => unwrap(getApi().GET(path, { params })),
       requestChange: (body) => unwrap(getApi().PATCH(path, { params, body, keepalive: true })),
-      adaptRefused: adaptFavorites,
+      adaptRefused(refused, before, current) {
+        if (!refused.favorites) return {};
+        const { favorites, lacksNewPins } = adaptFavorites(refused.favorites, before, current);
+        if (lacksNewPins) onPinsRefused(workspaceId);
+        return { favorites };
+      },
     });
     workspaceSidebars.set(workspaceId, sidebar);
     return sidebar;

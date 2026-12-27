@@ -5,10 +5,11 @@ interface TreeState {
 }
 
 interface LoadedTree {
-  /** What the user finds in the open workspace, or `undefined` until the API says so. */
+  /**
+   * What the user finds in the open workspace, or `undefined` until the API says so. It shows the result of
+   * the moves that the API has not answered yet.
+   */
   tree: ComputedRef<WorkspaceTree | undefined>;
-  /** The moves that the API has not answered yet, the first one sent. The tree shows their result already. */
-  pendingMoves: Ref<readonly TreeMove[]>;
   /** Whether an answer is on its way, also while the tree from the previous one is there. */
   isLoading: ComputedRef<boolean>;
   /** Whether the API could not be asked the last time, so that the tree may miss a change. */
@@ -50,14 +51,14 @@ export function useWorkspaceTree(): LoadedTree {
   const saved = computed(() =>
     data.value?.tree.workspaceId === workspaceId.value ? data.value : undefined,
   );
-  const pendingMoves = useState<readonly TreeMove[]>("pending-tree-moves", () => []);
-  const tree = computed(
-    () => saved.value && pendingMoves.value.reduce(previewMove, saved.value.tree),
+  const { pendingMoves } = useTreeMemory();
+  const ownMoves = computed(() =>
+    pendingMoves.value.filter((move) => move.workspaceId === workspaceId.value),
   );
+  const tree = computed(() => saved.value && ownMoves.value.reduce(previewMove, saved.value.tree));
 
   return {
     tree,
-    pendingMoves,
     isLoading: computed(() => status.value === "pending"),
     isOutdated: computed(() => saved.value?.isOutdated ?? false),
     failure: computed(() => (tree.value ? undefined : error.value?.cause)),

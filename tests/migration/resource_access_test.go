@@ -58,6 +58,7 @@ func testResourceAccess(t *testing.T) {
 	t.Run("a change of several parts", func(t *testing.T) { testCombinedChange(t, a) })
 	t.Run("a drawn transition", func(t *testing.T) { testDrawnTransition(t, a) })
 	t.Run("submitted transitions", func(t *testing.T) { testSubmittedTransitions(t, a) })
+	t.Run("a submission after a retirement", func(t *testing.T) { testSubmissionAfterRetirement(t, a) })
 	t.Run("a change after the check", func(t *testing.T) { testOutdatedChecks(t, a) })
 	t.Run("unmet requirements", func(t *testing.T) { testUnmetRequirements(t, a) })
 	t.Run("undeclared actions", func(t *testing.T) { testUndeclaredActions(t, a) })

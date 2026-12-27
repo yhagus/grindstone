@@ -32,6 +32,9 @@ type ImpactedPlace struct{ ID, Name string }
 type ImpactedStatus struct {
 	StatusID, Name string
 	Items          int
+	// ReplacementIDs are the statuses to which the reader may move these work items, in the
+	// order of the next workflow, as AccessState.mayReplaceStatus decides.
+	ReplacementIDs []string
 }
 
 // ImpactedTransition is an edge with the names of the roles that grant it. Roles is empty
@@ -83,6 +86,7 @@ type impactReader interface {
 type impactWriter interface {
 	impactReader
 	WorkItems
+	OutboxWriter
 }
 
 // affectedWork is what a change takes from the work in some lists, and what it leaves.
@@ -231,6 +235,11 @@ func (a affectedWork) impact(ctx context.Context, r impactReader, actor Actor, c
 	}
 	for _, s := range a.workflow.Statuses {
 		impacted := ImpactedStatus{StatusID: s.ID, Name: s.Name}
+		for _, to := range a.statuses {
+			if access.mayReplaceStatus(actor.UserID, s, to) {
+				impacted.ReplacementIDs = append(impacted.ReplacementIDs, to.ID)
+			}
+		}
 		for _, c := range counts {
 			if c.StatusID == s.ID {
 				impacted.Items += c.Items
@@ -260,6 +269,28 @@ func (a affectedWork) impact(ctx context.Context, r impactReader, actor Actor, c
 	digest := sha256.Sum256(facts)
 	found.Revision = hex.EncodeToString(digest[:])
 	return found, nil
+}
+
+// mayReplaceStatus reports whether the user may move work items from one status to another
+// because their list no longer offers the first: after a retirement, with another workflow
+// or in another list. Both have to count the same in reports, so that nobody completes work
+// without its transition. Only those who hold ManageWorkflows in the whole workspace, whose
+// scope s has to hold, decide otherwise. It is the one place that knows this rule.
+func (s AccessState) mayReplaceStatus(userID string, from, to WorkflowStatus) bool {
+	return from.Effect == to.Effect || s.Decide(userID, s.WorkspaceID).Allows(ManageWorkflows)
+}
+
+// requirePermitted returns StatusEffectMismatch when mapped moves work items to a status
+// that is none of their ReplacementIDs. A status without work items is no matter.
+func (i WorkflowImpact) requirePermitted(mapped []MappedStatus) error {
+	for _, s := range i.Statuses {
+		for _, m := range mapped {
+			if s.StatusID == m.From.ID && s.Items > 0 && !slices.Contains(s.ReplacementIDs, m.To.ID) {
+				return StatusEffectMismatch
+			}
+		}
+	}
+	return nil
 }
 
 // preview describes a to the actor and changes nothing.
@@ -337,9 +368,10 @@ func (m statusMove) details(lost []ImpactedStatus, offered []WorkflowStatus) []m
 
 // carryOut moves the work items of a, in the transaction that takes the statuses or the
 // workflow away. It returns m.refused, ImpactChanged when the impact is no longer the one
-// that the actor saw, and StatusReplacementRequired when a work item would stay in a
-// status that is gone. record receives the details of m once the names are known.
-func (a affectedWork) carryOut(ctx context.Context, w impactWriter, actor Actor, m statusMove, record func([]map[string]any)) error {
+// that the actor saw, StatusReplacementRequired when a work item would stay in a status
+// that is gone, and StatusEffectMismatch as mayReplaceStatus decides. The history of each work item gets an entry, which outbox announces.
+// record receives the details of m once the names are known.
+func (a affectedWork) carryOut(ctx context.Context, w impactWriter, outbox *Outbox, actor Actor, m statusMove, record func([]map[string]any)) error {
 	mapped, err := a.mapping(m)
 	if err != nil {
 		return err
@@ -361,17 +393,25 @@ func (a affectedWork) carryOut(ctx context.Context, w impactWriter, actor Actor,
 			return StatusReplacementRequired
 		}
 	}
+	if err := now.requirePermitted(mapped); err != nil {
+		return err
+	}
 	if len(counts) == 0 {
 		return nil
 	}
-	return w.ReplaceStatuses(ctx, StatusMapping{WorkspaceID: a.workspaceID, ListIDs: a.listIDs(), Statuses: mapped, ActorID: actor.UserID, At: time.Now().UTC()})
+	replaced, err := w.ReplaceStatuses(ctx, StatusMapping{WorkspaceID: a.workspaceID, ListIDs: a.listIDs(), Statuses: mapped, ActorID: actor.UserID, At: time.Now().UTC()})
+	if err != nil {
+		return err
+	}
+	return announceActivities(ctx, w, outbox, a.workspaceID, replaced)
 }
 
 // WorkflowSwitch says how the work items follow when a project or list gets another
 // workflow. The change returns ImpactChanged when ImpactRevision is no longer that of the
 // impact, InvalidStatusReplacement unless each replacement leads from a status of the
-// former workflow to one of the next, and StatusReplacementRequired when a work item is in
-// a status that has none.
+// former workflow to one of the next, StatusReplacementRequired when a work item is in a
+// status that has none, and StatusEffectMismatch for a replacement with another effect
+// unless the actor holds ManageWorkflows.
 type WorkflowSwitch struct {
 	// ImpactRevision is the WorkflowImpact.Revision that the actor saw, nil when they did
 	// not look.
@@ -393,8 +433,8 @@ func (s WorkflowSwitch) describe(details map[string]any) {
 }
 
 // follow moves the work items as s says and completes details.
-func (s WorkflowSwitch) follow(ctx context.Context, w impactWriter, actor Actor, affected affectedWork, details map[string]any) error {
-	return affected.carryOut(ctx, w, actor, s.move(), func(named []map[string]any) {
+func (s WorkflowSwitch) follow(ctx context.Context, w impactWriter, outbox *Outbox, actor Actor, affected affectedWork, details map[string]any) error {
+	return affected.carryOut(ctx, w, outbox, actor, s.move(), func(named []map[string]any) {
 		if len(named) > 0 {
 			details["status_replacements"] = named
 		}

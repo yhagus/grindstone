@@ -236,7 +236,8 @@ openapiOptions:
           changed after the edit started, and otherwise as the creation does. The lead and the default assignee are
           checked when they change and when the visibility does. With another workflowId, work items in a status that
           the new workflow does not have move as statusReplacements says. Fails with 409 STATUS_REPLACEMENT_REQUIRED
-          when one is missing, with 409 IMPACT_CHANGED when the impact is no longer the one of impactRevision, and with
+          when one is missing, with 409 STATUS_EFFECT_MISMATCH for one that is not among the replacementIds of the impact, with 409
+          IMPACT_CHANGED when the impact is no longer the one of impactRevision, and with
           400 VALIDATION_FAILED on statusReplacements unless each leads from a status of the former workflow to one of the next.
     - method: api.workspace.v1.ProjectService.GetProjectWorkflowImpact
       option:
@@ -468,6 +469,54 @@ openapiOptions:
     - method: api.workspace.v1.FieldActivationService.ReplaceListFields
       option:
         description: *replacedFields
+    - method: api.workspace.v1.WorkItemService.GetWorkItemForm
+      option:
+        description: >-
+          Shows what the caller can choose for a new work item in a list, and what it gets without a choice. Statuses are those
+          that count as not started, or the first of a workflow without one. Needs work_item.create at the list. Answers 404
+          NOT_FOUND to anyone who does not reach the list, and fails with 409 PROJECT_ARCHIVED and 409 LIST_WITHOUT_WORKFLOW.
+    - method: api.workspace.v1.WorkItemService.ListAssignableMembers
+      option:
+        description: >-
+          Lists the members who could be assigned to a work item in the list, by name: those with an enabled Staff identity who
+          could view it then. Answers 404 NOT_FOUND to anyone who does not reach the list.
+    - method: api.workspace.v1.WorkItemService.ListWorkItems
+      option:
+        description: >-
+          Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others.
+          Leaves out archived ones. A project or list that the caller does not reach holds nothing for them.
+    - method: api.workspace.v1.WorkItemService.CreateWorkItem
+      option:
+        description: >-
+          Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the
+          title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator,
+          or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent
+          one, and without a status the first in which work can start. Answers 404 NOT_FOUND for a list that the caller does not
+          reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that
+          the list or its project does not offer, on assignees also for a primary assignee who is none of them, and on
+          customFields for a required custom field without a default.
+        responses:
+          "201": {description: The work item was created., schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
+    - method: api.workspace.v1.WorkItemService.GetWorkItem
+      option: {description: "Answers 404 NOT_FOUND for a work item that the caller may not view, like an unknown one."}
+    - method: api.workspace.v1.WorkItemService.FindWorkItem
+      option:
+        description: >-
+          Returns the work item with a key such as ATL-142, in any case. A former key, and one with a former identifier of the
+          project, lead to it too. Compare its key to recognize them. Answers 404 NOT_FOUND as the work item itself does.
+    - method: api.workspace.v1.WorkItemService.UpdateWorkItem
+      option:
+        description: >-
+          Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item
+          before the change, unless it has the value already. Fails with 409 WORK_ITEM_CHANGED when the work item changed after
+          the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does. Assignees who are
+          there already may stay without access.
+    - method: api.workspace.v1.WorkItemService.ListWorkItemActivities
+      option:
+        description: >-
+          Shows the history of a work item, the newest entry first. Send nextCursor as cursor for the next page. A change of a
+          field that the caller may not view now is left out, and so is an entry about nothing else. Fails with 400
+          VALIDATION_FAILED on cursor unless it belongs to this history.
     - method: api.workspace.v1.WorkflowService.ListWorkflows
       option:
         description: >-
@@ -930,6 +979,36 @@ openapiOptions:
       option: {jsonSchema: {required: [revision, fields]}}
     - message: api.workspace.v1.ReplaceListFieldsRequest
       option: {jsonSchema: {required: [revision, fields]}}
+    - message: api.workspace.v1.WorkItemView
+      option: {jsonSchema: {required: [id, key, title, listId, projectId, statusId, status, createdAt, updatedAt, editableFields]}}
+    - message: api.workspace.v1.WorkItemView.Status
+      option: {jsonSchema: {required: [name, color, effect]}}
+    - message: api.workspace.v1.WorkItemView.Person
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.WorkItemView.Assignee
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.WorkItemForm
+      option: {jsonSchema: {required: [statuses, statusId, types, typeId, priorities, priorityId, labels, fields, editableFields]}}
+    - message: api.workspace.v1.WorkItemForm.Status
+      option: {jsonSchema: {required: [id, name, color, effect]}}
+    - message: api.workspace.v1.ListAssignableMembersResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.ListAssignableMembersResponse.Member
+      option: {jsonSchema: {required: [id, name, email]}}
+    - message: api.workspace.v1.ListWorkItemsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreateWorkItemRequest
+      option: {jsonSchema: {required: [listId, title]}}
+    - message: api.workspace.v1.UpdateWorkItemRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ListWorkItemActivitiesResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.ListWorkItemActivitiesResponse.Activity
+      option: {jsonSchema: {required: [id, kind, actor, at, changes]}}
+    - message: api.workspace.v1.ListWorkItemActivitiesResponse.Actor
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.ListWorkItemActivitiesResponse.Change
+      option: {jsonSchema: {required: [field, before, after]}}
     - message: api.workspace.v1.WorkflowView
       option: {jsonSchema: {required: [id, name, description, childrenPolicy, statuses, transitions, createdAt, updatedAt]}}
     - message: api.workspace.v1.WorkflowView.Status
@@ -955,7 +1034,7 @@ openapiOptions:
     - message: api.workspace.v1.WorkflowImpact.Place
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.WorkflowImpact.Status
-      option: {jsonSchema: {required: [statusId, name, items]}}
+      option: {jsonSchema: {required: [statusId, name, items, replacementIds]}}
     - message: api.workspace.v1.WorkflowImpact.Transition
       option: {jsonSchema: {required: [id, fromStatusId, toStatusId, roles]}}
     - message: api.workspace.v1.StatusReplacement
@@ -1205,6 +1284,54 @@ openapiOptions:
         extensions: {x-nullable: true}
     - field: api.workspace.v1.FieldActivation.default_value
       option: *fieldValue
+    - field: api.workspace.v1.WorkItemView.Status.effect
+      option: *categoryEffect
+    - field: api.workspace.v1.WorkItemForm.Status.effect
+      option: *categoryEffect
+    - field: api.workspace.v1.WorkItemView.editable_fields
+      option: &itemFields
+        description: "The keys of the fields that the caller may set, as grants of work_item.edit_field name them."
+        enum: [title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link]
+    - field: api.workspace.v1.WorkItemForm.editable_fields
+      option: *itemFields
+    - field: api.workspace.v1.ProjectView.work_item_count
+      option: {description: "The work items in the project that the caller may view, without the archived ones. Absent in lists of projects and after a change."}
+    - field: api.workspace.v1.CreateWorkItemRequest.title
+      option: &itemTitle {minLength: 1, maxLength: 500}
+    - field: api.workspace.v1.UpdateWorkItemRequest.title
+      option: *itemTitle
+    - field: api.workspace.v1.CreateWorkItemRequest.description
+      option: &itemDescription {maxLength: 50000}
+    - field: api.workspace.v1.UpdateWorkItemRequest.description
+      option: *itemDescription
+    - field: api.workspace.v1.CreateWorkItemRequest.assignees
+      option: &itemAssignees {description: "User IDs, up to 50."}
+    - field: api.workspace.v1.UpdateWorkItemRequest.assignees
+      option: *itemAssignees
+    - field: api.workspace.v1.UpdateWorkItemRequest.updated_at
+      option: {description: The updatedAt of the work item that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Actor.kind
+      option: {enum: [user]}
+    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Activity.kind
+      option:
+        description: "status_replaced is a change of the status that came with one of the workflow."
+        enum: [created, updated, status_replaced]
+    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Change.field
+      option: {description: "status, or a key as in editableFields."}
+    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Change.before
+      option: &itemValue
+        description: >-
+          null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type,
+          priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change.
+        extensions: {x-nullable: true}
+    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Change.after
+      option: *itemValue
+    - field: api.workspace.v1.WorkflowImpact.Status.replacement_ids
+      option:
+        format: uuid
+        description: >-
+          The statuses of the next workflow to which the caller may move these work items: those with the same effect, and every
+          one with workflow.manage in the whole workspace.
     - field: api.workspace.v1.TransitionCheckView.outcome
       option: {enum: [allowed, confirmation_required, refused]}
     - field: api.workspace.v1.CheckTransitionRequest.Item.relationships
@@ -1305,7 +1432,7 @@ openapiOptions:
     - field: api.workspace.v1.UpdateNavigationRequest.sidebar_width
       option: *sidebarWidth
     - field: api.workspace.v1.Navigation.favorites
-      option: &favorites {description: "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."}
+      option: &favorites {description: "What the caller pinned, in their order. Destinations are home, work-items, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."}
     - field: api.workspace.v1.UpdateNavigationRequest.favorites
       option: *favorites
     - field: api.workspace.v1.Favorite.type
@@ -1941,6 +2068,76 @@ openapiOptions:
     - field: api.workspace.v1.ReplaceListFieldsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ReplaceListFieldsRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.list_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.project_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.status_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.type_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.Person.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.Assignee.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.LabelIds.values
+      option: *uuid
+    - field: api.workspace.v1.WorkItemForm.Status.id
+      option: *uuid
+    - field: api.workspace.v1.ListAssignableMembersResponse.Member.id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Activity.id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemActivitiesResponse.Actor.id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemActivitiesResponse.next_cursor
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemFormRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemFormRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ListAssignableMembersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAssignableMembersRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemsRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemLabelIds.values
+      option: *uuid
+    - field: api.workspace.v1.WorkItemAssigneeIds.values
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.FindWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemActivitiesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemActivitiesRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemActivitiesRequest.cursor
       option: *uuid
     - field: api.workspace.v1.WorkflowView.id
       option: *uuid

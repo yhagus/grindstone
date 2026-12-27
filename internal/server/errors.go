@@ -52,6 +52,16 @@ var fieldFailures = []struct {
 	{biz.InvalidFieldDecimals, "config.decimals", "Only number, currency and percentage have decimals"},
 	{biz.InvalidFieldMinimum, "config.min", "Name a decimal number that the field can hold. Other types have no limits"},
 	{biz.InvalidFieldMaximum, "config.max", "Name a decimal number that the field can hold, not below the smallest. Other types have no limits"},
+	{biz.InvalidInitialStatus, "statusId", "Name a status of the list in which work can start"},
+	{biz.UnavailableType, "typeId", "Name a type that the project offers"},
+	{biz.UnknownPriority, "priorityId", "Name a priority of the workspace, or nothing for none"},
+	{biz.UnknownLabel, "labelIds", "Name labels of the project"},
+	{biz.AssigneeIneligible, "assignees", "Name members who can see the work item"},
+	{biz.UnassignedPrimary, "assignees", "The primary assignee has to be one of them"},
+	{biz.InvalidStartDate, "startDate", "Write a date as YYYY-MM-DD"},
+	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
+	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
+	{biz.UnknownCursor, "cursor", "Name the nextCursor of a page"},
 	{biz.WorkflowStatusLimit, "name", "The workflow has as many statuses as it can"},
 	{biz.IncompleteStatusOrder, "ids", "Name every status once"},
 	{biz.UnknownStatus, "statusIds", "Name statuses of the workflow"},
@@ -93,6 +103,9 @@ func asViolations(err error) error {
 		prefix = fmt.Sprintf("%s.%d.", entryLists[refused.Kind], refused.Index)
 	}
 	found := violations{}
+	if refused, ok := errors.AsType[biz.RefusedValues](err); ok {
+		addRefusedValues(found, refused)
+	}
 	for _, f := range fieldFailures {
 		if errors.Is(err, f.failure) {
 			found.add(prefix+f.field, f.message)
@@ -102,6 +115,23 @@ func asViolations(err error) error {
 		return found
 	}
 	return err
+}
+
+// valueFailures are what the client is told about a value of a custom field.
+var valueFailures = map[biz.Failure]string{
+	biz.FieldValueRequired: "Fill in this field",
+	biz.InvalidFieldValue:  "Name a value that the field can hold here",
+}
+
+// addRefusedValues names each custom field, except those that the caller may not view.
+func addRefusedValues(found violations, refused biz.RefusedValues) {
+	for key, failure := range refused {
+		if key == "" {
+			found.add("customFields", "Fill in a field that you may not view")
+		} else {
+			found.add("customFields."+key, valueFailures[failure])
+		}
+	}
 }
 
 func describe(err error) problem {
@@ -134,8 +164,8 @@ func describe(err error) problem {
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
 		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
-		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityChanged, biz.PriorityNameTaken,
-		biz.LabelChanged, biz.LabelNameTaken,
+		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
+		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired,
 		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:

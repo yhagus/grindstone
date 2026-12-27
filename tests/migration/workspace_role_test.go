@@ -320,10 +320,10 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"page.view", "page", always, "NONE", false},
 		{"page.create", "page", always, "NONE", false},
 		{"comment.create", "comment", always, "NONE", false},
-		{"work_item.view", "work_item", conditional, "NONE", false},
-		{"work_item.view_field", "work_item", conditional, "OPTIONAL", false},
-		{"work_item.edit_field", "work_item", conditional, "OPTIONAL", false},
-		{"work_item.create", "work_item", always, "NONE", false},
+		{"work_item.view", "work_item", conditional, "NONE", true},
+		{"work_item.view_field", "work_item", conditional, "OPTIONAL", true},
+		{"work_item.edit_field", "work_item", conditional, "OPTIONAL", true},
+		{"work_item.create", "work_item", always, "NONE", true},
 		{"work_item.edit_relationships", "work_item", conditional, "NONE", false},
 		{"work_item.edit_sub_items", "work_item", conditional, "NONE", false},
 		{"work_item.transition", "work_item", conditional, "REQUIRED", true},
@@ -439,8 +439,8 @@ func testRefusedGrants(t *testing.T, a identityAdmin) {
 	// Even the owner cannot add what nothing enforces yet.
 	for _, early := range []roleGrant{
 		{"page.create", "ALL", ""},
-		{"work_item.view", "CREATED_BY_ME", ""},
-		{"work_item.edit_field", "ASSIGNED_TO_ME", "title"},
+		{"work_item.edit_relationships", "CREATED_BY_ME", ""},
+		{"work_item.edit_sub_items", "ALL", ""},
 	} {
 		apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Early", []roleGrant{early}), s.owner, 409, "PERMISSION_UNAVAILABLE")
 		s.edit(t, s.owner, guest, `"name":"Early","grants":`+jsonOf(append(all("workspace.update"), early)), 409, "PERMISSION_UNAVAILABLE")

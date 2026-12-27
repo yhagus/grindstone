@@ -23,7 +23,6 @@ const (
 	FixtureService_ListItems_FullMethodName        = "/cmd.server.internal.resourcefixture.FixtureService/ListItems"
 	FixtureService_ChangeItem_FullMethodName       = "/cmd.server.internal.resourcefixture.FixtureService/ChangeItem"
 	FixtureService_SubmitTransition_FullMethodName = "/cmd.server.internal.resourcefixture.FixtureService/SubmitTransition"
-	FixtureService_GetItemHistory_FullMethodName   = "/cmd.server.internal.resourcefixture.FixtureService/GetItemHistory"
 	FixtureService_QueueChange_FullMethodName      = "/cmd.server.internal.resourcefixture.FixtureService/QueueChange"
 	FixtureService_DeleteItem_FullMethodName       = "/cmd.server.internal.resourcefixture.FixtureService/DeleteItem"
 	FixtureService_GetNavigation_FullMethodName    = "/cmd.server.internal.resourcefixture.FixtureService/GetNavigation"
@@ -33,8 +32,9 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// FixtureService stands in for the operations on work items until the product
-// has them. Only tests build a server with it.
+// FixtureService stands in for the operations on work items that the product does not have
+// yet, and lets tests ask about access without the rest of a work item. Only tests build a
+// server with it.
 type FixtureServiceClient interface {
 	GetItem(ctx context.Context, in *GetItemRequest, opts ...grpc.CallOption) (*ItemView, error)
 	// ListItems filters, sorts and groups by what the caller may view of each item.
@@ -42,8 +42,6 @@ type FixtureServiceClient interface {
 	ChangeItem(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*ChangeItemResponse, error)
 	// SubmitTransition moves an item to another status of the workflow of its list.
 	SubmitTransition(ctx context.Context, in *SubmitTransitionRequest, opts ...grpc.CallOption) (*SubmitTransitionResponse, error)
-	// GetItemHistory lists the changes of the status of an item, the oldest first.
-	GetItemHistory(ctx context.Context, in *GetItemHistoryRequest, opts ...grpc.CallOption) (*GetItemHistoryResponse, error)
 	// QueueChange lets a worker make the change for the caller. It checks nothing
 	// itself, because their rights count when the worker runs.
 	QueueChange(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*QueueChangeResponse, error)
@@ -100,16 +98,6 @@ func (c *fixtureServiceClient) SubmitTransition(ctx context.Context, in *SubmitT
 	return out, nil
 }
 
-func (c *fixtureServiceClient) GetItemHistory(ctx context.Context, in *GetItemHistoryRequest, opts ...grpc.CallOption) (*GetItemHistoryResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetItemHistoryResponse)
-	err := c.cc.Invoke(ctx, FixtureService_GetItemHistory_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *fixtureServiceClient) QueueChange(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*QueueChangeResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(QueueChangeResponse)
@@ -144,8 +132,9 @@ func (c *fixtureServiceClient) GetNavigation(ctx context.Context, in *GetNavigat
 // All implementations must embed UnimplementedFixtureServiceServer
 // for forward compatibility.
 //
-// FixtureService stands in for the operations on work items until the product
-// has them. Only tests build a server with it.
+// FixtureService stands in for the operations on work items that the product does not have
+// yet, and lets tests ask about access without the rest of a work item. Only tests build a
+// server with it.
 type FixtureServiceServer interface {
 	GetItem(context.Context, *GetItemRequest) (*ItemView, error)
 	// ListItems filters, sorts and groups by what the caller may view of each item.
@@ -153,8 +142,6 @@ type FixtureServiceServer interface {
 	ChangeItem(context.Context, *ChangeItemRequest) (*ChangeItemResponse, error)
 	// SubmitTransition moves an item to another status of the workflow of its list.
 	SubmitTransition(context.Context, *SubmitTransitionRequest) (*SubmitTransitionResponse, error)
-	// GetItemHistory lists the changes of the status of an item, the oldest first.
-	GetItemHistory(context.Context, *GetItemHistoryRequest) (*GetItemHistoryResponse, error)
 	// QueueChange lets a worker make the change for the caller. It checks nothing
 	// itself, because their rights count when the worker runs.
 	QueueChange(context.Context, *ChangeItemRequest) (*QueueChangeResponse, error)
@@ -182,9 +169,6 @@ func (UnimplementedFixtureServiceServer) ChangeItem(context.Context, *ChangeItem
 }
 func (UnimplementedFixtureServiceServer) SubmitTransition(context.Context, *SubmitTransitionRequest) (*SubmitTransitionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SubmitTransition not implemented")
-}
-func (UnimplementedFixtureServiceServer) GetItemHistory(context.Context, *GetItemHistoryRequest) (*GetItemHistoryResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetItemHistory not implemented")
 }
 func (UnimplementedFixtureServiceServer) QueueChange(context.Context, *ChangeItemRequest) (*QueueChangeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method QueueChange not implemented")
@@ -288,24 +272,6 @@ func _FixtureService_SubmitTransition_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
-func _FixtureService_GetItemHistory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetItemHistoryRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(FixtureServiceServer).GetItemHistory(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: FixtureService_GetItemHistory_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(FixtureServiceServer).GetItemHistory(ctx, req.(*GetItemHistoryRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _FixtureService_QueueChange_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ChangeItemRequest)
 	if err := dec(in); err != nil {
@@ -382,10 +348,6 @@ var FixtureService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SubmitTransition",
 			Handler:    _FixtureService_SubmitTransition_Handler,
-		},
-		{
-			MethodName: "GetItemHistory",
-			Handler:    _FixtureService_GetItemHistory_Handler,
 		},
 		{
 			MethodName: "QueueChange",

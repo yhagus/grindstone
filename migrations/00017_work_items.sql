@@ -96,6 +96,107 @@ CREATE TABLE field_activations (
 );
 CREATE INDEX field_activations_field_idx ON field_activations (workspace_id, field_id);
 
+-- The key of a work item is the identifier of its project with a number that is given
+-- once, here the next one.
+ALTER TABLE projects ADD COLUMN next_item_number integer NOT NULL DEFAULT 1;
+-- For the references of work items, which name no workflow.
+ALTER TABLE workflow_statuses ADD CONSTRAINT workflow_statuses_id_key UNIQUE (workspace_id, id);
+
+-- The status is one of the effective workflow of the list. deletion_id marks what went to
+-- the Trash with the list, as it does for the list itself.
+CREATE TABLE work_items (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    list_id uuid NOT NULL,
+    status_id uuid NOT NULL,
+    type_id uuid NOT NULL,
+    priority_id uuid,
+    title text NOT NULL,
+    description text NOT NULL DEFAULT '',
+    start_date date,
+    due_date date,
+    review_link text NOT NULL DEFAULT '',
+    created_by uuid REFERENCES users(id) ON DELETE SET NULL,
+    archived_at timestamptz,
+    deletion_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (workspace_id, id),
+    UNIQUE (workspace_id, project_id, id),
+    CONSTRAINT work_items_dates_check CHECK (due_date >= start_date),
+    FOREIGN KEY (workspace_id, project_id) REFERENCES projects (workspace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (project_id, list_id) REFERENCES project_nodes (project_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, status_id) REFERENCES workflow_statuses (workspace_id, id),
+    FOREIGN KEY (workspace_id, type_id) REFERENCES work_item_types (workspace_id, id),
+    FOREIGN KEY (workspace_id, priority_id) REFERENCES work_item_priorities (workspace_id, id),
+    FOREIGN KEY (workspace_id, deletion_id) REFERENCES deletions (workspace_id, id)
+);
+CREATE INDEX work_items_list_idx ON work_items (project_id, list_id, status_id);
+CREATE INDEX work_items_status_idx ON work_items (workspace_id, status_id);
+CREATE INDEX work_items_type_idx ON work_items (workspace_id, type_id);
+CREATE INDEX work_items_priority_idx ON work_items (workspace_id, priority_id);
+CREATE INDEX work_items_created_by_idx ON work_items (created_by);
+CREATE INDEX work_items_deletion_idx ON work_items (deletion_id);
+
+-- An assignment ends with the membership, not with the access to the work item.
+CREATE TABLE work_item_assignees (
+    workspace_id uuid NOT NULL,
+    item_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    is_primary boolean NOT NULL,
+    PRIMARY KEY (item_id, user_id),
+    FOREIGN KEY (workspace_id, item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_memberships (workspace_id, user_id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX work_item_assignees_primary_idx ON work_item_assignees (item_id) WHERE is_primary;
+CREATE INDEX work_item_assignees_user_idx ON work_item_assignees (workspace_id, user_id);
+
+CREATE TABLE work_item_labels (
+    workspace_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    item_id uuid NOT NULL,
+    label_id uuid NOT NULL,
+    PRIMARY KEY (item_id, label_id),
+    FOREIGN KEY (workspace_id, project_id, item_id) REFERENCES work_items (workspace_id, project_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, project_id, label_id) REFERENCES project_labels (workspace_id, project_id, id) ON DELETE CASCADE
+);
+CREATE INDEX work_item_labels_label_idx ON work_item_labels (workspace_id, project_id, label_id);
+
+-- Every key that was ever given. It outlives its work item and its project, so that nobody
+-- gets it again. That is why project_id refers to nothing.
+CREATE TABLE work_item_keys (
+    workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id uuid NOT NULL,
+    number integer NOT NULL,
+    item_id uuid,
+    is_current boolean NOT NULL,
+    PRIMARY KEY (project_id, number),
+    FOREIGN KEY (workspace_id, item_id) REFERENCES work_items (workspace_id, id) ON DELETE SET NULL (item_id)
+);
+CREATE UNIQUE INDEX work_item_keys_current_idx ON work_item_keys (item_id) WHERE is_current;
+CREATE INDEX work_item_keys_item_idx ON work_item_keys (workspace_id, item_id);
+-- The identifiers of a purged project that gave a key stay too.
+ALTER TABLE project_identifiers DROP CONSTRAINT project_identifiers_workspace_id_project_id_fkey;
+ALTER TABLE project_identifiers ADD CONSTRAINT project_identifiers_workspace_id_fkey
+    FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE;
+
+-- The history of the work items. changes lists {field, before, after} with the names of
+-- that time, and fields has their keys, which decide who may read them.
+CREATE TABLE work_item_activities (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL,
+    item_id uuid NOT NULL,
+    kind text NOT NULL,
+    actor_id uuid REFERENCES users(id) ON DELETE SET NULL,
+    at timestamptz NOT NULL,
+    fields text[] NOT NULL,
+    changes jsonb NOT NULL,
+    FOREIGN KEY (workspace_id, item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX work_item_activities_item_idx ON work_item_activities (workspace_id, item_id, at DESC, id DESC);
+CREATE INDEX work_item_activities_actor_idx ON work_item_activities (actor_id);
+
 -- A preset that lost workspace.update was customized and stays as it is.
 INSERT INTO role_permissions (role_id, permission)
 SELECT roles.id, added.permission
@@ -109,6 +210,18 @@ ON CONFLICT DO NOTHING;
 -- The former code does not know them, in whatever role they are.
 DELETE FROM role_permissions WHERE permission IN ('work_item.configure', 'field.manage');
 
+DROP TABLE work_item_activities;
+-- The former code knows the identifiers of existing projects alone.
+DELETE FROM project_identifiers WHERE project_id NOT IN (SELECT id FROM projects);
+ALTER TABLE project_identifiers DROP CONSTRAINT project_identifiers_workspace_id_fkey;
+ALTER TABLE project_identifiers ADD CONSTRAINT project_identifiers_workspace_id_project_id_fkey
+    FOREIGN KEY (workspace_id, project_id) REFERENCES projects (workspace_id, id) ON DELETE CASCADE;
+DROP TABLE work_item_keys;
+DROP TABLE work_item_labels;
+DROP TABLE work_item_assignees;
+DROP TABLE work_items;
+ALTER TABLE workflow_statuses DROP CONSTRAINT workflow_statuses_id_key;
+ALTER TABLE projects DROP COLUMN next_item_number;
 DROP TABLE field_activations;
 DROP TABLE custom_fields;
 DROP TABLE project_labels;

@@ -107,7 +107,7 @@ func impactReply(impact biz.WorkflowImpact, err error) (*v1.WorkflowImpact, erro
 		out.Lists = append(out.Lists, &v1.WorkflowImpact_Place{Id: list.ID, Name: list.Name})
 	}
 	for _, s := range impact.Statuses {
-		out.Statuses = append(out.Statuses, &v1.WorkflowImpact_Status{StatusId: s.StatusID, Name: s.Name, Items: int32(s.Items)})
+		out.Statuses = append(out.Statuses, &v1.WorkflowImpact_Status{StatusId: s.StatusID, Name: s.Name, Items: int32(s.Items), ReplacementIds: s.ReplacementIDs})
 	}
 	for _, t := range impact.Transitions {
 		out.Transitions = append(out.Transitions, &v1.WorkflowImpact_Transition{Id: t.ID, FromStatusId: t.FromStatusID, ToStatusId: t.ToStatusID, Roles: t.Roles})

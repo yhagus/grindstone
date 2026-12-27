@@ -23,8 +23,8 @@ func (s team) itemsIn(t *testing.T, identifier string, w workflow) stockedList {
 	return stockedList{s, p, s.list(t, p, "List", "")}
 }
 
-// item stores an item of the owner in the list, in the status with that name.
-func (l stockedList) item(t *testing.T, w workflow, status string) string {
+// fixture stores a fixture item of the owner in the list, in the status with that name.
+func (l stockedList) fixture(t *testing.T, w workflow, status string) string {
 	t.Helper()
 	id := l.state.InsertFixtureItem(t, l.w.ID, l.project.ID, l.w.OwnerID)
 	l.state.PlaceFixtureItem(t, id, l.list.ID, w.status(t, status))
@@ -70,7 +70,7 @@ func testSubmittedTransitions(t *testing.T, a identityAdmin) {
 	w, back := s.draw(t, w, "Ready to Test", "Pending")
 	l := s.itemsIn(t, "SUBMIT", w)
 	_, token := s.worker(t, "submitting-developer", w, edge)
-	item, events := l.item(t, w, "Pending"), a.state.CountEvents(t, "fixture_item_changed")
+	item, events := l.fixture(t, w, "Pending"), a.state.CountEvents(t, "fixture_item_changed")
 	// IDs count in either case.
 	s.submit(t, token, item, transition{FromStatusID: strings.ToUpper(edge.FromStatusID), ToStatusID: strings.ToUpper(edge.ToStatusID)}, "", 200, "")
 	if got := a.state.FixtureItem(t, item); got != "Untouched 1 "+edge.ToStatusID {
@@ -80,7 +80,7 @@ func testSubmittedTransitions(t *testing.T, a identityAdmin) {
 		t.Errorf("the change left %d events, want one", n-events)
 	}
 	s.refuseSubmission(t, token, item, back, "", 403, "AUTH_FORBIDDEN")
-	other := l.item(t, w, "Pending")
+	other := l.fixture(t, w, "Pending")
 	s.refuseSubmission(t, token, other, transition{FromStatusID: edge.FromStatusID, ToStatusID: w.status(t, "Done")}, "", 403, "AUTH_FORBIDDEN")
 	s.refuseSubmission(t, token, other, transition{FromStatusID: edge.FromStatusID, ToStatusID: edge.FromStatusID}, "", 403, "AUTH_FORBIDDEN")
 
@@ -105,6 +105,26 @@ func testSubmittedTransitions(t *testing.T, a identityAdmin) {
 	s.refuseSubmission(t, token, other, edge, "", 409, "PROJECT_ARCHIVED")
 }
 
+// testSubmissionAfterRetirement requires that a replacement gives nobody a transition.
+func testSubmissionAfterRetirement(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "submitting-retired")
+	w, start := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
+	w, finish := s.draw(t, w, "Ready to Test", "Done")
+	w, back := s.draw(t, w, "Done", "Pending")
+	_, token := s.worker(t, "submitting-retired-developer", w, start, finish)
+	_, own := s.worker(t, "submitting-retired-reviewer", w, start, back)
+	l := s.itemsIn(t, "RETIRED", w)
+	seen := s.foresee(t, s.owner, w, "Pending")
+	s.retire(t, s.owner, w, seen.ImpactRevision, []string{replacing(start.FromStatusID, start.ToStatusID)}, 200, "")
+	moved, other := l.fixture(t, w, "Ready to Test"), l.fixture(t, w, "Done")
+	// What the reviewer could do from Pending they cannot do from its replacement, while the
+	// grant that was there before still counts.
+	s.refuseSubmission(t, own, moved, finish, "", 403, "AUTH_FORBIDDEN")
+	s.refuseSubmission(t, own, other, transition{FromStatusID: back.FromStatusID, ToStatusID: start.ToStatusID}, "", 403, "AUTH_FORBIDDEN")
+	s.refuseSubmission(t, own, moved, start, "", 409, "STATUS_CHANGED")
+	s.submit(t, token, moved, finish, "", 200, "")
+}
+
 // testOutdatedChecks changes what allowed a transition after a check of it.
 func testOutdatedChecks(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "submitting-late")
@@ -112,7 +132,7 @@ func testOutdatedChecks(t *testing.T, a identityAdmin) {
 	l := s.itemsIn(t, "LATE", w)
 	developer, token := s.worker(t, "submitting-late-developer", w, edge)
 	at := `"listId":"` + l.list.ID + `"`
-	parent, child := l.item(t, w, "Ready to Test"), l.item(t, w, "Pending")
+	parent, child := l.fixture(t, w, "Ready to Test"), l.fixture(t, w, "Pending")
 	a.state.LinkFixtureItems(t, parent, "sub_item", child)
 	const confirmed = `"confirmed":true`
 	policy := func(name string) {
@@ -204,7 +224,7 @@ func testUnmetRequirements(t *testing.T, a identityAdmin) {
 	w = s.require(t, w, edge, needsQA, needsCriteria, needsPriority, needsBlocking, needsReview)
 	l := s.itemsIn(t, "INCOMPLETE", w)
 	_, token := s.worker(t, "submitting-incomplete-developer", w, edge)
-	item := l.item(t, w, "Pending")
+	item := l.fixture(t, w, "Pending")
 	needs := w.Transitions[0].Requirements
 	missing := []unmetDetail{
 		{"statusId", []string{"Fill in QA engineer"}, needs[0]},

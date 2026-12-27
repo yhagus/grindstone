@@ -60,7 +60,8 @@ func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, rule b
 //  2. users
 //  3. sessions
 //  4. roles
-//  5. invitations
+//  5. workspaces, before their memberships and addresses
+//  6. invitations
 //
 // Everything that assigns, changes or deletes a role locks the settings, so
 // its locks on roles never wait. An acceptance may therefore lock its

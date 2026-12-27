@@ -67,7 +67,10 @@ export function isFieldKey(target: string): boolean {
   return FIELD_KEY.test(target);
 }
 
-/** Whether roles can get the permission here. Transitions need a workflow to choose them from. */
+/**
+ * Whether selecting the permission is enough to give it to a role. Transitions are added one by one in
+ * `<RoleTransitionOption>`.
+ */
 export function canBeAdded({ available, target }: CatalogPermission): boolean {
   return available && target !== "REQUIRED";
 }

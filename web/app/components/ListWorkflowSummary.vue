@@ -2,7 +2,7 @@
 import type { components } from "~/generated/api";
 import { workflowMessages } from "~/messages/workflows";
 
-/** The workflow that counts in a list, with its statuses and where it comes from. */
+/** The workflow that counts in a list, with its statuses, where it comes from and what the user may do. */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
   list: ReachedNode;
@@ -36,11 +36,10 @@ const { canRead: canReadWorkflows } = useWorkflowReading(() => props.workspace);
         </template>
         <p class="text-sm text-muted-foreground">{{ messages.ofList.sources[effective.source] }}</p>
       </div>
-      <WorkflowStatusList
-        v-if="effective.workflow"
-        :statuses="effective.workflow.statuses"
-        :categories="categories"
-      />
+      <template v-if="effective.workflow">
+        <WorkflowStatusList :statuses="effective.workflow.statuses" :categories="categories" />
+        <ListTransitions :workflow="effective.workflow" />
+      </template>
     </template>
   </section>
 </template>

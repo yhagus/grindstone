@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import { projectMessages } from "~/messages/projects";
-
-/** Links between the pages of one project. Absent when there is only one. */
-defineProps<{ links: { path: string; label: string }[] }>();
-
-const messages = useMessages(projectMessages);
+/** Links between the pages of one thing, such as a project. Absent when there is only one. */
+defineProps<{ label: string; links: { path: string; label: string }[] }>();
 </script>
 
 <template>
-  <nav v-if="links.length > 1" :aria-label="messages.navigation" class="border-b text-sm">
+  <nav v-if="links.length > 1" :aria-label="label" class="border-b text-sm">
     <ul class="flex flex-wrap gap-x-5">
       <li v-for="{ path, label } in links" :key="path">
         <NuxtLink

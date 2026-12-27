@@ -36,10 +36,14 @@ export function useRebasedEdit<Content extends Record<string, string>>(
     return stored;
   });
 
-  /** Shows the stored state, with what the user changed since `before` on top. */
+  /** Shows the stored state, with what the user changed since `before` on top. A field that is gone goes. */
   function continueFrom(before: Content): void {
     const stored = readStored();
-    content.value = { ...stored, ...findDifferences(before, content.value) };
+    const changed = findDifferences(before, content.value);
+    for (const field in changed) {
+      if (!(field in stored)) delete changed[field];
+    }
+    content.value = { ...stored, ...changed };
     original.value = stored;
   }
 

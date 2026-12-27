@@ -24,6 +24,22 @@ func (s *State) WorkspaceRows(t *testing.T) WorkspaceRows {
 	return n
 }
 
+// InsertWorkspace stores a workspace named slug, at that address, with its
+// owner as the only member.
+func (s *State) InsertWorkspace(t *testing.T, id, slug, ownerID string) {
+	t.Helper()
+	// One statement, because the workspace and the membership refer to each other.
+	s.exec(t, `WITH created AS (INSERT INTO workspaces(id, name, owner_id) VALUES ($1, $2, $3)),
+		joined AS (INSERT INTO workspace_memberships(id, workspace_id, user_id) VALUES (gen_random_uuid(), $1, $3))
+		INSERT INTO workspace_slugs(slug, workspace_id, is_current) VALUES ($2, $1, true)`, id, slug, ownerID)
+}
+
+// ExpireWorkspaceInvitation ends the lifetime of an invitation to a workspace.
+func (s *State) ExpireWorkspaceInvitation(t *testing.T, id string) {
+	t.Helper()
+	s.exec(t, "UPDATE workspace_invitations SET expires_at = now() - interval '1 minute' WHERE id = $1", id)
+}
+
 // AddMember makes the user a member of the workspace without an invitation.
 func (s *State) AddMember(t *testing.T, workspaceID, userID string) {
 	t.Helper()

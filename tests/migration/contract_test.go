@@ -120,6 +120,20 @@ var (
 		})),
 		"total": integer, "page": integer, "limit": integer,
 	})
+	memberPage = object(map[string]shape{
+		"items": arrayOf(*object(map[string]shape{
+			"id": id, "isOwner": boolean, "joinedAt": instant,
+			"user": *object(map[string]shape{"id": id, "name": text, "email": email}),
+		})),
+		"total": integer, "page": integer, "limit": integer,
+	})
+	receivedInvitationPage = object(map[string]shape{
+		"items": arrayOf(*object(map[string]shape{
+			"id": id, "createdAt": instant, "expiresAt": instant,
+			"workspace": *object(map[string]shape{"id": id, "name": text}),
+		})),
+		"total": integer, "page": integer, "limit": integer,
+	})
 	healthy = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
@@ -131,7 +145,8 @@ var (
 			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE",
 			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
 			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE",
-			"WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
+			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -234,6 +249,19 @@ var operations = map[string]operation{
 	"WorkspaceService_FindWorkspace": {method: "GET", path: "/api/v1/workspace-addresses/{slug}", status: 200, reply: workspaceView},
 	"WorkspaceService_ListInstallationWorkspaces": {method: "GET", path: "/api/v1/admin/workspaces", status: 200, reply: installedWorkspacePage,
 		query: map[string]shape{"page": integer, "limit": integer}},
+
+	"MembershipService_ListMembers": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/members", status: 200, reply: memberPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"MembershipService_RemoveMember":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/members/{userId}", status: 204},
+	"MembershipService_LeaveWorkspace": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/leave", status: 204},
+	"MembershipService_ListWorkspaceInvitations": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/invitations", status: 200, reply: invitationPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"MembershipService_IssueWorkspaceInvitation": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/invitations", status: 201, reply: invitationView,
+		request: object(map[string]shape{"email": email})},
+	"MembershipService_WithdrawWorkspaceInvitation": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}", status: 204},
+	"MembershipService_ListReceivedInvitations": {method: "GET", path: "/api/v1/workspace-invitations", status: 200, reply: receivedInvitationPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"MembershipService_AcceptWorkspaceInvitation": {method: "POST", path: "/api/v1/workspace-invitations/{invitationId}/accept", status: 200, reply: workspaceView},
 }
 
 // testContract compares the running API and its published description with
@@ -599,6 +627,29 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkspaceService_UpdateWorkspace", request{token: owner, params: workspaceID, body: `{"slug":"contract-renamed"}`})
 	c.ok(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"contract"}})
 	c.fail(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"Contract"}}, 400, "VALIDATION_FAILED", "slug")
+
+	// Members, invited by the owner.
+	guest, _ := c.ok(t, "UserService_CreateUser", request{token: admin,
+		body: `{"email":"guest@example.test","name":"Guest","password":"` + password + `","emailVerified":true}`})
+	guestToken, _ := login("guest@example.test", password)
+	invite := request{token: owner, params: workspaceID, body: `{"email":"guest@example.test"}`}
+	open, _ := c.ok(t, "MembershipService_IssueWorkspaceInvitation", invite)
+	withdrawal := request{token: owner, params: []string{workspaceID[0], field(t, open, "id")}}
+	c.ok(t, "MembershipService_WithdrawWorkspaceInvitation", withdrawal)
+	c.fail(t, "MembershipService_WithdrawWorkspaceInvitation", withdrawal, 404, "NOT_FOUND")
+	c.fail(t, "MembershipService_AcceptWorkspaceInvitation", request{token: guestToken, params: withdrawal.params[1:]}, 409, "WORKSPACE_INVITATION_CLOSED")
+	open, _ = c.ok(t, "MembershipService_IssueWorkspaceInvitation", invite)
+	c.ok(t, "MembershipService_ListReceivedInvitations", request{token: guestToken, query: "?page=1&limit=1"})
+	c.ok(t, "MembershipService_AcceptWorkspaceInvitation", request{token: guestToken, params: []string{field(t, open, "id")}})
+	c.ok(t, "MembershipService_ListWorkspaceInvitations", request{token: owner, params: workspaceID, query: "?page=1&limit=2"})
+	c.ok(t, "MembershipService_ListMembers", request{token: guestToken, params: workspaceID, query: "?page=1&limit=2"})
+	c.fail(t, "MembershipService_IssueWorkspaceInvitation", invite, 409, "WORKSPACE_MEMBER_EXISTS")
+	c.fail(t, "MembershipService_IssueWorkspaceInvitation", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "email")
+	c.ok(t, "MembershipService_LeaveWorkspace", request{token: guestToken, params: workspaceID})
+	c.fail(t, "MembershipService_LeaveWorkspace", request{token: owner, params: workspaceID}, 409, "WORKSPACE_OWNER_PROTECTED")
+	open, _ = c.ok(t, "MembershipService_IssueWorkspaceInvitation", invite)
+	c.ok(t, "MembershipService_AcceptWorkspaceInvitation", request{token: guestToken, params: []string{field(t, open, "id")}})
+	c.ok(t, "MembershipService_RemoveMember", request{token: owner, params: []string{workspaceID[0], field(t, guest, "id")}})
 	c.ok(t, "RoleService_DeleteRole", request{token: admin, params: roleID})
 
 	for name := range operations {

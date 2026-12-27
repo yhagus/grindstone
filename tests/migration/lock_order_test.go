@@ -3,6 +3,7 @@ package migration_test
 import (
 	"fmt"
 	"os/exec"
+	"strings"
 	"testing"
 
 	"grindstone/internal/conf"
@@ -107,6 +108,61 @@ func testLockOrder(t *testing.T) {
 				u := a.create(t, name)
 				meet(t, "users", u.ID, end(u.ID), request("POST", "workspaces", workspaceBody(name, name), a.token, 409))
 			}
+		})
+		// Each invitation is a row that the change and the deletion both need.
+		t.Run("the end of an account and a change of its participation", func(t *testing.T) {
+			host := fmt.Sprintf("host-%d", round)
+			a.create(t, host)
+			w := a.newWorkspace(t, host, host)
+			hostToken := a.signIn(t, host).AccessToken
+			path := "workspaces/" + w.ID
+			for name, c := range map[string]struct {
+				member             bool
+				first, afterwards  int // the status before and after the deletion
+				method, path, body string
+				byInvitee          bool
+			}{
+				"accept": {first: 200, afterwards: 403, method: "POST", path: "workspace-invitations/{invitation}/accept", byInvitee: true},
+				"leave":  {member: true, first: 204, afterwards: 404, method: "POST", path: path + "/leave", byInvitee: true},
+				"remove": {member: true, first: 204, afterwards: 404, method: "DELETE", path: path + "/members/{user}"},
+				"invite": {first: 201, afterwards: 201, method: "POST", path: path + "/invitations", body: `{"email":"{name}@people.test"}`},
+			} {
+				for _, deletionFirst := range []bool{false, true} {
+					guest := fmt.Sprintf("%s-%t-%d", name, deletionFirst, round)
+					u := a.create(t, guest)
+					i := a.invite(t, hostToken, w.ID, guest)
+					token := hostToken
+					if c.byInvitee {
+						token = a.signIn(t, guest).AccessToken
+					}
+					if c.member {
+						a.state.AddMember(t, w.ID, u.ID)
+					}
+					fill := strings.NewReplacer("{invitation}", i.ID, "{user}", u.ID, "{name}", guest)
+					change := func(want int) func() error {
+						return request(c.method, fill.Replace(c.path), fill.Replace(c.body), token, want)
+					}
+					end := request("DELETE", "users/"+u.ID, "", a.token, 204)
+					if deletionFirst {
+						meet(t, "workspace_invitations", i.ID, end, change(c.afterwards))
+					} else {
+						meet(t, "workspace_invitations", i.ID, change(c.first), end)
+					}
+				}
+			}
+			a.requireMembers(t, hostToken, w.ID, host)
+		})
+		t.Run("a first grant, then an invitation between two holders", func(t *testing.T) {
+			b, _ := apiHTTP(t, a.base, "POST", "roles", fmt.Sprintf(`{"name":"holding%d","permissions":[]}`, round), a.token, 201, "")
+			role := decoded[account](t, b).ID
+			// The invited user is the older one, whom the grant locks first.
+			guest, host := fmt.Sprintf("holding-guest-%d", round), fmt.Sprintf("holding-host-%d", round)
+			invited := a.create(t, guest, role)
+			a.create(t, host, role)
+			w := a.newWorkspace(t, host, host)
+			meet(t, "users", invited.ID,
+				request("PATCH", "roles/"+role, `{"permissions":["users:read"]}`, a.token, 200),
+				request("POST", "workspaces/"+w.ID+"/invitations", `{"email":"`+guest+`@people.test"}`, a.signIn(t, host).AccessToken, 201))
 		})
 		t.Run("a new holder, then a first grant", func(t *testing.T) {
 			name := fmt.Sprintf("joining%d", round)

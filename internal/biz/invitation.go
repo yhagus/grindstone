@@ -31,12 +31,16 @@ type Invitation struct {
 
 // Status returns what became of i by now.
 func (i Invitation) Status(now time.Time) InvitationStatus {
+	return invitationStatus(i.AcceptedAt, i.RevokedAt, i.ExpiresAt, now)
+}
+
+func invitationStatus(acceptedAt, revokedAt *time.Time, expiresAt, now time.Time) InvitationStatus {
 	switch {
-	case i.AcceptedAt != nil:
+	case acceptedAt != nil:
 		return InvitationAccepted
-	case i.RevokedAt != nil:
+	case revokedAt != nil:
 		return InvitationRevoked
-	case !now.Before(i.ExpiresAt):
+	case !now.Before(expiresAt):
 		return InvitationExpired
 	default:
 		return InvitationOpen

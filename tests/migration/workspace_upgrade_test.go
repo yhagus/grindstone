@@ -9,8 +9,9 @@ import (
 	"grindstone/tests/support"
 )
 
-// TestWorkspaceUpgrade takes the migration that adds workspaces forward, back
-// and forward again, on an empty installation and on one with accounts.
+// TestWorkspaceUpgrade takes the migrations that add workspaces and their
+// invitations forward, back and forward again. The first runs on an empty
+// installation and on one with accounts, the second on one with a workspace.
 func TestWorkspaceUpgrade(t *testing.T) {
 	db := support.StartDatabase(t)
 	for key, value := range db.Env {
@@ -77,5 +78,24 @@ func TestWorkspaceUpgrade(t *testing.T) {
 	}
 	if got := state.Identities(t, account.ID); !slices.Equal(got, []string{"staff"}) {
 		t.Errorf("identities = %v, want staff", got)
+	}
+
+	const workspaceID = "01930000-0000-7000-8000-0000000000c1"
+	state.InsertWorkspace(t, workspaceID, "legacy", account.ID)
+	migrate = olderMigrations(t, "00012_workspace_invitations.sql")
+	for _, step := range []struct {
+		command string
+		want    bool
+	}{{"up", true}, {"down", false}, {"up", true}} {
+		migrate(step.command)
+		if got := state.HasTable(t, "workspace_invitations"); got != step.want {
+			t.Errorf("after %s: table workspace_invitations exists = %t, want %t", step.command, got, step.want)
+		}
+		if got := state.WorkspaceRows(t); got != (support.WorkspaceRows{Workspaces: 1, Memberships: 1, Slugs: 1}) {
+			t.Errorf("after %s: records = %+v, want the workspace with its owner and address", step.command, got)
+		}
+	}
+	if state.MembershipID(t, workspaceID, account.ID) == "" {
+		t.Error("the owner lost the membership")
 	}
 }

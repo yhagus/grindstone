@@ -32,7 +32,7 @@ const messages = useMessages(commonMessages);
         <Button
           variant="ghost"
           size="icon-sm"
-          class="absolute top-4 right-4 bg-inherit"
+          class="absolute top-4 right-4 touch-target bg-inherit"
           :aria-label="messages.close"
         >
           <X aria-hidden="true" />

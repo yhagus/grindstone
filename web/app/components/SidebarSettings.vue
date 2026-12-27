@@ -17,7 +17,7 @@ const hiddenCount = computed(() => arrangeable.value.filter(({ id }) => isHidden
   <Button
     variant="ghost"
     size="sm"
-    class="h-auto touch-target min-h-8 w-full justify-start px-2 py-1 text-muted-foreground has-[>svg]:px-2"
+    class="h-auto touch-target w-full justify-start px-2 py-1.5 text-muted-foreground has-[>svg]:px-2"
     aria-haspopup="dialog"
     @click="showDialog('sidebar')"
   >

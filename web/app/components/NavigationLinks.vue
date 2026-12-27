@@ -28,11 +28,11 @@ const messages = useMessages(navigationMessages);
         />
         <span class="min-w-0 wrap-anywhere">{{ link.label }}</span>
       </NuxtLink>
-      <!-- A mouse finds the star on the row. A finger and the keyboard always do. -->
+      <!-- Hidden only until a mouse is on the row, and never where a finger may be used too. -->
       <button
         v-if="favoriteIds"
         type="button"
-        class="grid size-8 touch-target shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground data-[pinned=true]:text-primary md:pointer-fine:data-[pinned=false]:not-focus-visible:not-group-hover/link:opacity-0"
+        class="grid size-8 touch-target shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground data-[pinned=true]:text-primary md:pointer-fine:not-any-pointer-coarse:data-[pinned=false]:not-focus-visible:not-group-hover/link:opacity-0"
         :aria-label="
           favoriteIds.includes(link.id)
             ? messages.favorites.remove(link.label)

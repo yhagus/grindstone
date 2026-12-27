@@ -18,7 +18,7 @@ const id = useId();
       v-model="model"
       :aria-labelledby="id"
       :aria-describedby="hint && `${id}-hint`"
-      class="flex flex-wrap gap-x-6 gap-y-3"
+      class="flex flex-wrap gap-x-6 gap-y-3 max-md:gap-y-0 pointer-coarse:gap-y-0"
     >
       <div
         v-for="[value, text] in Object.entries(options)"
@@ -26,7 +26,9 @@ const id = useId();
         class="flex items-center gap-2"
       >
         <RadioGroupItem :id="`${id}-${value}`" :value="value" />
-        <Label :for="`${id}-${value}`" class="font-normal"><slot :value="value" />{{ text }}</Label>
+        <Label :for="`${id}-${value}`" class="touch-target font-normal"
+          ><slot :value="value" />{{ text }}</Label
+        >
       </div>
     </RadioGroup>
   </div>

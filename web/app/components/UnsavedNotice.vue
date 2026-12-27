@@ -55,7 +55,7 @@ function handleRevert(): void {
         <Button
           variant="outline"
           size="sm"
-          class="touch-target aria-disabled:opacity-50"
+          class="h-auto touch-target py-1.5 whitespace-normal aria-disabled:opacity-50"
           :aria-disabled="isSaving"
           @click="handleRetry"
         >
@@ -65,7 +65,7 @@ function handleRevert(): void {
           v-if="isContested"
           variant="outline"
           size="sm"
-          class="touch-target aria-disabled:opacity-50"
+          class="h-auto touch-target py-1.5 whitespace-normal aria-disabled:opacity-50"
           :aria-disabled="isSaving"
           @click="handleRevert"
         >

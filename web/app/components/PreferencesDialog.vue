@@ -21,7 +21,7 @@ const { returnFocus } = useFrameDialogs();
   <Dialog v-model:open="isOpen">
     <DialogTrigger as-child>
       <slot>
-        <Button variant="outline" size="icon-sm" :aria-label="messages.title">
+        <Button variant="outline" size="icon-sm" class="touch-target" :aria-label="messages.title">
           <Settings2 aria-hidden="true" />
         </Button>
       </slot>

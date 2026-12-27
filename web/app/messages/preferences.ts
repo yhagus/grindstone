@@ -104,6 +104,6 @@ export const preferenceMessages = defineMessages({
     unsaved: "Pilihan terbaru Anda belum tersimpan. Pilihan itu tetap berlaku di sini.",
     changedElsewhere:
       "Akun Anda kini memiliki pengaturan lain. Coba lagi untuk mempertahankan pilihan Anda, atau kembali ke pengaturan yang tersimpan.",
-    useSaved: "Pakai pengaturan yang tersimpan",
+    useSaved: "Pakai yang tersimpan",
   },
 });

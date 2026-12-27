@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"time"
@@ -27,6 +28,16 @@ const (
 	ItemUnlinked ActivityKind = "unlinked"
 	// ItemParentChanged is another parent, or a sub-item that came or went.
 	ItemParentChanged ActivityKind = "parent_changed"
+	// ItemMoved is another list, with everything that changed on the way.
+	ItemMoved ActivityKind = "moved"
+)
+
+// The fields that an entry of the kind ItemMoved has besides those of the work item. No
+// grant is about them.
+const (
+	ListField    = "list"
+	ProjectField = "project"
+	KeyField     = "key"
 )
 
 // WorkItemActivity is an entry in the history of a work item. Nothing changes it later
@@ -186,7 +197,10 @@ func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspace
 			}
 			page[n].Changes = slices.DeleteFunc(page[n].Changes, func(c FieldChange) bool { return !reached.Views(c.Field) })
 		}
-		return hideActivityItems(ctx, r, actor, workspace.ID, page)
+		if err := hideActivityItems(ctx, r, actor, workspace.ID, page); err != nil {
+			return err
+		}
+		return hideActivityPlaces(ctx, r, actor, workspace.ID, page)
 	})
 	if err != nil {
 		return nil, false, err
@@ -210,6 +224,59 @@ func hideActivityItems(ctx context.Context, r itemReferenceReader, actor Actor, 
 	for _, e := range entries {
 		for n, c := range e.Changes {
 			e.Changes[n].Before, e.Changes[n].After = withoutItems(c.Before, hides), withoutItems(c.After, hides)
+		}
+	}
+	return nil
+}
+
+// placeReader reads the lists of a workspace and what one actor reaches in it.
+type placeReader interface {
+	navigationReader
+	itemPlaceReader
+}
+
+// hideActivityPlaces leaves out of entries what they tell about lists and projects that the
+// actor does not reach now. Nobody reaches one that is in the Trash or gone.
+func hideActivityPlaces(ctx context.Context, r placeReader, actor Actor, workspaceID string, entries []WorkItemActivity) error {
+	if !slices.ContainsFunc(entries, func(e WorkItemActivity) bool { return e.Kind == ItemMoved }) {
+		return nil
+	}
+	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
+	if err != nil {
+		return err
+	}
+	lists := map[string]bool{}
+	reaches := func(field, id string) (bool, error) {
+		if field == ProjectField {
+			return state.Decide(actor.UserID, id).Reaches(), nil
+		}
+		reached, asked := lists[id]
+		if asked {
+			return reached, nil
+		}
+		list, err := r.Node(ctx, workspaceID, ListNode, id)
+		if err != nil && !errors.Is(err, NotFound) {
+			return false, err
+		}
+		lists[id] = err == nil && state.Decide(actor.UserID, list.ScopeID()).Reaches()
+		return lists[id], nil
+	}
+	for _, e := range entries {
+		for n, c := range e.Changes {
+			if c.Field != ListField && c.Field != ProjectField {
+				continue
+			}
+			for _, side := range []*any{&e.Changes[n].Before, &e.Changes[n].After} {
+				place, _ := (*side).(map[string]any)
+				id, _ := place["id"].(string)
+				reached, err := reaches(c.Field, id)
+				if err != nil {
+					return err
+				}
+				if !reached {
+					*side = map[string]any{"isHidden": true}
+				}
+			}
 		}
 	}
 	return nil

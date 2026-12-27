@@ -203,7 +203,7 @@ func (i ReachedWorkItem) EditableFields() []string {
 }
 
 // shownItemFields are the keys in a history that need no grant of ViewWorkItemField.
-var shownItemFields = []string{titleField, StatusItemField, ParentField, SubItemsField}
+var shownItemFields = []string{titleField, StatusItemField, ParentField, SubItemsField, ListField, ProjectField, KeyField}
 
 // viewsItemField is ReachedWorkItem.Views for the decision on a work item.
 func (d Decision) viewsItemField(key string) bool {
@@ -257,6 +257,7 @@ type WorkItemSnapshot interface {
 	workItemReader
 	relationshipReader
 	hierarchyReader
+	movedItemReader
 	// WorkItemAt returns the work item with a current or former key, whose identifier is
 	// written in capitals, or NotFound.
 	WorkItemAt(ctx context.Context, workspaceID, identifier string, number int) (WorkItem, error)
@@ -286,6 +287,8 @@ type WorkItemWriter interface {
 	workItemReader
 	relationshipWriter
 	hierarchyWriter
+	workItemMover
+	navigationReader
 	// InsertWorkItem stores i under the next key of its project, which nobody had before.
 	// It ignores the key of i and its custom fields.
 	InsertWorkItem(ctx context.Context, i WorkItem) error
@@ -420,8 +423,15 @@ func (uc WorkItemUsecase) WorkItems(ctx context.Context, actor Actor, workspaceI
 	return page, total, nil
 }
 
+// itemListReader reads what a list of work items tells besides the work items.
+type itemListReader interface {
+	navigationReader
+	transitionsReader
+	itemReferenceReader
+}
+
 // listWorkItems returns items with what a list of them tells the actor.
-func listWorkItems(ctx context.Context, r WorkItemSnapshot, actor Actor, workspaceID string, items []WorkItem) ([]ReachedWorkItem, error) {
+func listWorkItems(ctx context.Context, r itemListReader, actor Actor, workspaceID string, items []WorkItem) ([]ReachedWorkItem, error) {
 	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
 	if err != nil {
 		return nil, err

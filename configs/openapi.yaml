@@ -599,6 +599,24 @@ openapiOptions:
           Shows the history of a work item, the newest entry first. Send nextCursor as cursor for the next page. A change of a
           field that the caller may not view now is left out, and so is an entry about nothing else. Fails with 400
           VALIDATION_FAILED on cursor unless it belongs to this history.
+    - method: api.workspace.v1.WorkItemMoveService.PreviewWorkItemMove
+      option:
+        description: >-
+          Shows what a move of the work items to another list asks for and what it takes away, and changes nothing. Needs what the
+          move needs and fails like it. A field that the caller may not view is only counted in hiddenDiscarded.
+    - method: api.workspace.v1.WorkItemMoveService.MoveWorkItems
+      option:
+        description: >-
+          Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them,
+          work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the
+          destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or
+          its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list,
+          and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409
+          WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409
+          LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the
+          caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with
+          409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH
+          for a status that is none of replacementIds.
     - method: api.workspace.v1.WorkflowService.ListWorkflows
       option:
         description: >-
@@ -1113,6 +1131,26 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.ListWorkItemActivitiesResponse
       option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.PreviewWorkItemMoveRequest
+      option: {jsonSchema: {required: [listId, itemIds]}}
+    - message: api.workspace.v1.WorkItemMoveImpact
+      option: {jsonSchema: {required: [revision, statuses, types, fields, discarded, hiddenDiscarded]}}
+    - message: api.workspace.v1.WorkItemMoveImpact.Status
+      option: {jsonSchema: {required: [statusId, name, items, replacementIds]}}
+    - message: api.workspace.v1.WorkItemMoveImpact.Type
+      option: {jsonSchema: {required: [typeId, name, items, replacementIds]}}
+    - message: api.workspace.v1.WorkItemMoveImpact.MissingField
+      option: {jsonSchema: {required: [key, name, isRequired, items]}}
+    - message: api.workspace.v1.WorkItemMoveImpact.Discarded
+      option: {jsonSchema: {required: [key, name, items]}}
+    - message: api.workspace.v1.MoveWorkItemsRequest
+      option: {jsonSchema: {required: [revision, listId, items]}}
+    - message: api.workspace.v1.MoveWorkItemsRequest.Item
+      option: {jsonSchema: {required: [id, updatedAt]}}
+    - message: api.workspace.v1.MoveWorkItemsRequest.TypeReplacement
+      option: {jsonSchema: {required: [typeId, replacementId]}}
+    - message: api.workspace.v1.MoveWorkItemsResponse
+      option: {jsonSchema: {required: [items, movedCount]}}
     - message: api.workspace.v1.WorkItemActivity
       option: {jsonSchema: {required: [id, kind, actor, at, changes]}}
     - message: api.workspace.v1.WorkItemActivity.Actor
@@ -1459,16 +1497,16 @@ openapiOptions:
       option:
         description: >-
           transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow.
-          linked and unlinked are about a relationship.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked, parent_changed]
+          linked and unlinked are about a relationship. moved is another list, with everything that changed on the way.
+        enum: [created, updated, transitioned, status_replaced, linked, unlinked, parent_changed, moved]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
-      option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked."}
+      option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
       option: &itemValue
         description: >-
-          null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type,
-          priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name}
-          for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view.
+          null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type,
+          priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name}
+          for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project.
           A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field.
           The names are those of the time of the change.
         extensions: {x-nullable: true}
@@ -1502,6 +1540,10 @@ openapiOptions:
       option: {description: How many more there are that the caller may not see or that are in the Trash.}
     - field: api.workspace.v1.UpdateProjectRequest.status_replacements
       option: &statusReplacements {description: Where the work items go whose status the new workflow does not have. Each status once.}
+    - field: api.workspace.v1.MoveWorkItemsRequest.status_replacements
+      option: {description: "One for each status in the preview."}
+    - field: api.workspace.v1.MoveWorkItemsRequest.type_replacements
+      option: {description: "One for each type in the preview."}
     - field: api.workspace.v1.UpdateListRequest.status_replacements
       option: *statusReplacements
     - field: api.workspace.v1.ListWorkflowView.source
@@ -2350,6 +2392,30 @@ openapiOptions:
     - field: api.workspace.v1.ListSubItemsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ListSubItemsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewWorkItemMoveRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewWorkItemMoveRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewWorkItemMoveRequest.item_ids
+      option: *uuid
+    - field: api.workspace.v1.WorkItemMoveImpact.Status.status_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemMoveImpact.Status.replacement_ids
+      option: *uuid
+    - field: api.workspace.v1.WorkItemMoveImpact.Type.type_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemMoveImpact.Type.replacement_ids
+      option: *uuid
+    - field: api.workspace.v1.MoveWorkItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.MoveWorkItemsRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.MoveWorkItemsRequest.Item.id
+      option: *uuid
+    - field: api.workspace.v1.MoveWorkItemsRequest.TypeReplacement.type_id
+      option: *uuid
+    - field: api.workspace.v1.MoveWorkItemsRequest.TypeReplacement.replacement_id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemActivitiesRequest.item_id
       option: *uuid

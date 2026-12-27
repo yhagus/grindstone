@@ -55,6 +55,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterFieldActivationServiceHTTPServer(srv, services.FieldActivations)
 	workspacev1.RegisterWorkItemServiceHTTPServer(srv, services.WorkItems)
 	workspacev1.RegisterRelationshipServiceHTTPServer(srv, services.Relationships)
+	workspacev1.RegisterWorkItemMoveServiceHTTPServer(srv, services.WorkItemMoves)
 	workspacev1.RegisterWorkflowServiceHTTPServer(srv, services.Workflows)
 	workspacev1.RegisterNavigationServiceHTTPServer(srv, services.Navigations)
 	workspacev1.RegisterWorkItemDisplayServiceHTTPServer(srv, services.WorkItemDisplays)

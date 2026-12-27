@@ -1479,6 +1479,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-item-moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds. */
+        post: operations["WorkItemMoveService_MoveWorkItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-moves/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Shows what a move of the work items to another list asks for and what it takes away, and changes nothing. Needs what the move needs and fails like it. A field that the caller may not view is only counted in hiddenDiscarded. */
+        post: operations["WorkItemMoveService_PreviewWorkItemMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-item-priorities": {
         parameters: {
             query?: never;
@@ -2091,6 +2125,13 @@ export interface components {
             /** @description Without assignments the invitation confers membership and no roles. */
             assignments?: components["schemas"]["v1IssueWorkspaceInvitationRequestAssignment"][];
         };
+        /** @description TypeReplacement gives the work items of one type another one. */
+        MoveWorkItemsRequestTypeReplacement: {
+            /** Format: uuid */
+            typeId: string;
+            /** Format: uuid */
+            replacementId: string;
+        };
         NavigationServiceUpdateNavigationBody: {
             /**
              * Format: int32
@@ -2512,11 +2553,11 @@ export interface components {
         };
         /** @description FieldChange is one field with its values as they were called then. */
         WorkItemActivityFieldChange: {
-            /** @description status, or the key of a field. relationship in an entry that is linked or unlinked. */
+            /** @description status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved. */
             field: string;
-            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change. */
+            /** @description null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change. */
             before: unknown;
-            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change. */
+            /** @description null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change. */
             after: unknown;
         };
         /** @description ReplaceWorkItemDisplayRequest replaces everything that the member saved. */
@@ -2528,6 +2569,53 @@ export interface components {
             presentation: "panel" | "modal" | "page";
             propertyOrder: components["schemas"]["v1PropertyKeys"];
             collapsedSections: components["schemas"]["v1SectionNames"];
+        };
+        /** @description Discarded is something that the work items lose. */
+        WorkItemMoveImpactDiscarded: {
+            /** @description labels, assignees or the key of a custom field. */
+            key: string;
+            /** @description Of the label, the person or the custom field. */
+            name: string;
+            /** Format: int32 */
+            items: number;
+        };
+        /**
+         * @description MissingField is a custom field in which the destination requires a value that the work items
+         *     lack and that has no default.
+         */
+        WorkItemMoveImpactMissingField: {
+            key: string;
+            name: string;
+            isRequired: boolean;
+            /** Format: int32 */
+            items: number;
+        };
+        WorkItemMoveServiceMoveWorkItemsBody: {
+            /** @description That of the WorkItemMoveImpact that the caller saw. */
+            revision: string;
+            /**
+             * Format: uuid
+             * @description The destination.
+             */
+            listId: string;
+            items: components["schemas"]["v1MoveWorkItemsRequestItem"][];
+            statusReplacements?: components["schemas"]["v1StatusReplacements"];
+            /** @description One for each type in the preview. */
+            typeReplacements?: components["schemas"]["MoveWorkItemsRequestTypeReplacement"][];
+            /** @description A value for the work items that lack one, by the key of each field in the impact. */
+            fieldValues?: {
+                [key: string]: unknown;
+            };
+            /** @description Whether the caller accepts what the work items lose. */
+            acceptDiscarded?: boolean;
+        };
+        WorkItemMoveServicePreviewWorkItemMoveBody: {
+            /**
+             * Format: uuid
+             * @description The destination.
+             */
+            listId: string;
+            itemIds: string[];
         };
         WorkItemPriorityServiceArrangeWorkItemPrioritiesBody: {
             ids: components["schemas"]["v1WorkItemPriorityIds"];
@@ -3344,6 +3432,25 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        /** @description Item is a work item as the caller saw it. */
+        v1MoveWorkItemsRequestItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        v1MoveWorkItemsResponse: {
+            /**
+             * @description The named work items as a list shows them, in the order of the request. One that the
+             *     caller may not view any more has only its id and updated_at.
+             */
+            items: components["schemas"]["v1WorkItemView"][];
+            /**
+             * Format: int32
+             * @description How many work items moved, with the sub-items that came along.
+             */
+            movedCount: number;
+        };
         v1Navigation: {
             /**
              * Format: int32
@@ -3925,10 +4032,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship.
+             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship. moved is another list, with everything that changed on the way.
              * @enum {string}
              */
-            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "parent_changed";
+            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "parent_changed" | "moved";
             actor: components["schemas"]["WorkItemActivityActor"];
             /** Format: date-time */
             at: string;
@@ -3977,6 +4084,47 @@ export interface components {
             effect: "not_started" | "in_progress" | "completed" | "cancelled";
         };
         v1WorkItemLabelIds: string[];
+        /**
+         * @description WorkItemMoveImpact is what a move asks for and takes away. The sub-items that come along
+         *     count too.
+         */
+        v1WorkItemMoveImpact: {
+            /** @description Another one as soon as anything that decides about the move changes. */
+            revision: string;
+            /** @description By name. */
+            statuses: components["schemas"]["v1WorkItemMoveImpactStatus"][];
+            /** @description By name. */
+            types: components["schemas"]["v1WorkItemMoveImpactType"][];
+            /** @description In the order of the destination. */
+            fields: components["schemas"]["WorkItemMoveImpactMissingField"][];
+            /** @description Labels, assignees and custom fields, each by name. */
+            discarded: components["schemas"]["WorkItemMoveImpactDiscarded"][];
+            /**
+             * Format: int32
+             * @description In how many more fields, which the caller may not view, work items lose something.
+             */
+            hiddenDiscarded: number;
+        };
+        /** @description Status is one that the destination does not have. */
+        v1WorkItemMoveImpactStatus: {
+            /** Format: uuid */
+            statusId: string;
+            name: string;
+            /** Format: int32 */
+            items: number;
+            /** @description The statuses that the caller may choose instead, in the order of the workflow. */
+            replacementIds: string[];
+        };
+        /** @description Type is one that the project of the destination does not offer. */
+        v1WorkItemMoveImpactType: {
+            /** Format: uuid */
+            typeId: string;
+            name: string;
+            /** Format: int32 */
+            items: number;
+            /** @description The types that it offers, in the order of the workspace. */
+            replacementIds: string[];
+        };
         v1WorkItemPriorities: components["schemas"]["v1WorkItemPriorityView"][];
         v1WorkItemPriorityIds: string[];
         v1WorkItemPriorityView: {
@@ -4289,9 +4437,9 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
-            /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, and one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED. Absent otherwise. */
+            /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise. */
             details?: {
                 /** @description Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept. */
                 field: string;
@@ -8427,6 +8575,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1WorkItemDisplay"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemMoveService_MoveWorkItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemMoveServiceMoveWorkItemsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1MoveWorkItemsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemMoveService_PreviewWorkItemMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemMoveServicePreviewWorkItemMoveBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemMoveImpact"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

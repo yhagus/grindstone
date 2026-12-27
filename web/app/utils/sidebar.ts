@@ -21,6 +21,7 @@ export const DEFAULT_SIDEBAR: SidebarState = {
   hiddenSections: [],
   sectionOrder: [],
   favorites: [],
+  expandedBranches: [],
 };
 
 export const SIDEBAR_FIELDS = [

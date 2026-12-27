@@ -78,11 +78,9 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	if err != nil {
 		return err
 	}
-	// Only non-paginated list responses use bare arrays, except the status
-	// categories, whose contract is an object.
+	// Only non-paginated list responses use bare arrays.
 	fields := msg.ProtoReflect().Descriptor().Fields()
-	_, object := value.(*workspacev1.StatusCategories)
-	if !object && fields.Len() == 1 && fields.Get(0).Name() == "items" && fields.Get(0).IsList() {
+	if fields.Len() == 1 && fields.Get(0).Name() == "items" && fields.Get(0).IsList() {
 		var wrapper struct{ Items json.RawMessage }
 		if err := json.Unmarshal(data, &wrapper); err != nil {
 			return err

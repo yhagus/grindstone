@@ -11,6 +11,9 @@ interface AccessMessages {
   resourceKinds: Record<ScopeKind, string>;
   ownAccess: string;
   accessOf: (name: string) => string;
+  /** For those who may only ask about themselves. */
+  notPermitted: string;
+  notMember: string;
   decidedBy: string;
   rolesThere: string;
   noRole: string;
@@ -31,6 +34,8 @@ export const workspaceAccessMessages = defineMessages<AccessMessages>({
     resourceKinds: { workspace: "Workspace", project: "Project", folder: "Folder" },
     ownAccess: "Your access",
     accessOf: (name) => `Access of ${name}`,
+    notPermitted: "You do not have permission to see the access of other members.",
+    notMember: "This person is not a member of this workspace.",
     decidedBy: "Decided at",
     rolesThere: "Roles there",
     noRole: "No role applies here.",
@@ -49,6 +54,8 @@ export const workspaceAccessMessages = defineMessages<AccessMessages>({
     resourceKinds: { workspace: "Ruang kerja", project: "Proyek", folder: "Folder" },
     ownAccess: "Akses Anda",
     accessOf: (name) => `Akses ${name}`,
+    notPermitted: "Anda tidak memiliki izin untuk melihat akses anggota lain.",
+    notMember: "Orang ini bukan anggota ruang kerja ini.",
     decidedBy: "Ditentukan di",
     rolesThere: "Peran di sana",
     noRole: "Tidak ada peran yang berlaku di sini.",

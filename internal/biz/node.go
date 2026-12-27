@@ -95,7 +95,7 @@ type nodeInserter interface {
 // TreeWriter changes trees inside one transaction. Call its methods with the
 // workspace locked.
 type TreeWriter interface {
-	workspaceLocker
+	peopleLocker
 	treeReader
 	restrictionWriter
 	nodeInserter
@@ -108,6 +108,7 @@ type nodePlacer interface {
 	// PlaceNode stores the parent of n and moves the scope of a folder with it.
 	// siblings are the IDs of all nodes with that parent in their new order, n
 	// among them. Those in the Trash are not, and stay behind the neighbor that they
-	// followed, so that a restore returns them there.
+	// followed, so that a restore returns them there. Call it with the users locked
+	// whom PeopleAround returns, because it changes the neighbors too.
 	PlaceNode(ctx context.Context, n Node, siblings []string) error
 }

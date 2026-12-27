@@ -63,16 +63,6 @@ func (uc TrashUsecase) Delete(ctx context.Context, actor Actor, workspaceID stri
 	})
 }
 
-// lockAround is LockForChange for a change that also touches the records of the
-// project around id, which TrashWriter.PeopleAround describes.
-func lockAround(ctx context.Context, w TrashWriter, actor Actor, workspaceID, id string) (Workspace, error) {
-	people, err := w.PeopleAround(ctx, workspaceID, id)
-	if err != nil {
-		return Workspace{}, err
-	}
-	return LockForChange(ctx, w, actor, workspaceID, people...)
-}
-
 // Items returns limit of the deletions that the actor may restore or purge after
 // offset, the latest first, and how many there are. That needs the permission to
 // delete the kind or PurgeTrash.

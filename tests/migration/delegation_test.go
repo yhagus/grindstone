@@ -287,8 +287,9 @@ func testOwnerLimit(t *testing.T, a identityAdmin) {
 		propose(s.w.ID, updating, 200, "")
 		s.assign(t, s.w.ID, id, updating)
 		s.assign(t, project, id, empty)
-		// Now the assignment in the whole workspace decides again.
-		s.replace(t, s.owner, project, id, nil, []workspaceRole{empty}, 200, "")
+		// Without the nearer assignment the one in the whole workspace would decide.
+		s.replace(t, s.owner, project, id, nil, []workspaceRole{empty}, 403, "DELEGATION_EXCEEDED")
+		propose(project, empty, 200, "")
 	})
 	t.Run("recovery through a new role", func(t *testing.T) {
 		fresh := s.role(t, "Fresh", all("workspace.update", "membership.invite")...)

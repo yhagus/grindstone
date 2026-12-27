@@ -548,6 +548,7 @@ navigation of their own in each workspace, which ends with the membership.
 - The destinations are `home`, `projects`, `members`, `access` and `trash` for every member, `roles` for
   whoever may [read the roles](#roles-of-a-workspace), `workflows` for whoever may
   [read the workflows](#workflows), `work-item-settings` for whoever holds `work_item.configure`,
+  `custom-fields` for whoever holds `field.manage`,
   and `settings` for whoever holds `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
 - A project, folder or list can be a favorite of whoever can open it. A list follows the
   folder or project it is in, also after a move.
@@ -787,6 +788,42 @@ A project chooses among the types and has labels of its own:
   Labels have an `updatedAt` of their own, with 409 `LABEL_CHANGED`, and leave that of the project as it is.
 - A project has up to 500 labels. A name that another label of the project has answers 409 `LABEL_NAME_TAKEN`.
 
+#### Custom fields
+
+A workspace defines fields of its own for work items, and each project and list chooses among them. Another field needs
+no migration. The paths follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/custom-fields`, `GET …/custom-fields/{fieldId}` | Member | Shows the definitions, by name. They say nothing about values |
+| `POST …/custom-fields` with `{"key": "environment", "name": "Environment", "type": "select", "config": {"options": [{"name": "Staging", "color": "#0091ff"}]}}` | `field.manage` | Defines a field |
+| `PATCH …/custom-fields/{fieldId}` with `{"updatedAt": "<updatedAt>", "name": "Target"}` | `field.manage` | Changes the name, the description or the whole `config` |
+| `DELETE …/custom-fields/{fieldId}` | `field.manage` | Deletes a field that nothing uses |
+| `GET …/projects/{projectId}/fields`, `GET …/lists/{listId}/fields` | Reaching the project or list | Shows the fields that count there |
+| `PUT …/projects/{projectId}/fields`, `PUT …/lists/{listId}/fields` with `{"revision": "<revision>", "fields": [{"fieldId": "<field ID>", "isEnabled": true, "isRequired": true, "defaultValue": "<option ID>"}]}` | `project.update` or `list.update` there | Replaces what the project or list itself decides |
+
+- The `key` names the field in grants, requirements and values. It has up to 64 lower-case letters, digits and
+  underscores, starts with a letter and is none of a standard field. Like `type` it never changes. A workspace has up to
+  200 fields.
+- `config` holds the `options` of `select` and `multi_select`, the `currency` of `currency`, and `decimals`, `min` and `max`
+  of `number`, `currency` and `percentage`. Anything else answers 400 `VALIDATION_FAILED` on that member. An option sent
+  with its `id` stays the same option under another name, and one without is new.
+- A value is a string for `text` (up to 1,000 characters), `long_text` (50,000), `url` (http or https) and `email`, a
+  decimal string such as `"12.5"` for numbers, `YYYY-MM-DD` for `date`, RFC 3339 for `date_time`, a boolean for `checkbox`
+  and an ID for `select` and `user`. `multi_select` and `users` hold up to 50 IDs and `work_items` 20. `null`, `[]` and a
+  blank text are no value. `CustomField.value` in `internal/biz/custom_field_value.go` is the only place that decides this.
+- A list uses the fields of its project. What it decides itself wins for that field, also with `"isEnabled": false`, and
+  `source` says which of them counts. The fields of the project come first, in its order.
+- A default has to fit the field, and a user has to be somebody who could be assigned there. Otherwise the answer is 400
+  `VALIDATION_FAILED` on `fields.0.defaultValue`. Work item references have no default. A default that stops being valid,
+  as when the member leaves, is left out.
+- Who may not view a field with `work_item.view_field` sees neither that a project or list uses it nor its default, unless
+  they hold `field.manage`. Their changes leave it as it is.
+- The conflicts are 409 `CUSTOM_FIELD_KEY_TAKEN`, `CUSTOM_FIELD_CHANGED`, and `FIELD_CONFIGURATION_CHANGED` when `revision` is
+  no longer that of the project or list. In a list it covers the fields of the project too.
+- 409 `CUSTOM_FIELD_IN_USE` refuses to delete a field that a project or list enables or a transition requires, and to
+  remove an option or narrow a limit that a default needs. What is in the Trash counts too.
+
 #### Workflows
 
 A workflow is an ordered set of statuses that projects and lists of the workspace can use together. The paths
@@ -806,7 +843,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
 | `POST …/workflows/{workflowId}/retirement` with `{"updatedAt": "<updatedAt>", "impactRevision": "<impactRevision>", "statuses": [{"statusId": "<status ID>", "replacementId": "<status ID>"}]}` | `workflow.manage` | Removes statuses, all or none, and moves the work items in them to the replacements |
 | `POST …/workflows/{workflowId}/transitions` with `{"updatedAt": "<updatedAt>", "fromStatusId": "<status ID>", "toStatusId": "<status ID>"}` | `workflow.manage` | Draws a transition from one status to another |
 | `DELETE …/workflows/{workflowId}/transitions/{transitionId}` | `workflow.manage` | Deletes a transition with its grants |
-| `PUT …/workflows/{workflowId}/transitions/{transitionId}/requirements` with `{"updatedAt": "<updatedAt>", "requirements": [{"kind": "custom_field", "key": "qa_engineer", "name": "QA engineer"}, {"kind": "review_link"}]}` | `workflow.manage` | Replaces what a work item needs before the transition |
+| `PUT …/workflows/{workflowId}/transitions/{transitionId}/requirements` with `{"updatedAt": "<updatedAt>", "requirements": [{"kind": "custom_field", "key": "qa_engineer"}, {"kind": "review_link"}]}` | `workflow.manage` | Replaces what a work item needs before the transition |
 | `POST …/workflows/{workflowId}/transition-checks` with `{"fromStatusId": "<status ID>", "toStatusId": "<status ID>", "item": {"reviewLink": "https://example.com/pull/1"}}` | Reading workflows, or reaching the list in `listId` | Judges a transition of a work item that exists only in the request |
 | `GET …/workflows/{workflowId}/grants` | `workspace.manage_roles` or `workflow.manage` | Shows all roles, and which of them grant which transitions |
 | `PUT …/workflows/{workflowId}/grants` with `{"changes": [{"roleId": "<role ID>", "transitionId": "<transition ID>", "conditions": ["ALL"], "expectedConditions": []}]}` | `workspace.manage_roles` | Changes up to 500 grants, all or none |
@@ -855,9 +892,9 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - `conditions` replace those that the role has for the transition, and `[]` ends the grant. When the role does not have
   `expectedConditions`, the answer is 409 `ROLE_CHANGED`.
 - A transition has up to 50 requirements, each `kind` and `key` once. `field` needs a value in a standard field and
-  `custom_field` in one that also has a `name`. `relationship` needs one of that kind, and `review_link` an absolute
-  http or https URL, which nobody opens. `children_finished` needs every sub-item completed or cancelled. Blank values
-  do not count.
+  `custom_field` in a [custom field](#custom-fields) of the workspace, which gives it the `name`. `relationship` needs
+  one of that kind, and `review_link` an absolute http or https URL, which nobody opens. `children_finished` needs every
+  sub-item completed or cancelled. Blank values do not count.
 - `childrenPolicy` decides about unfinished sub-items when a work item enters a completed status from one that is not:
   `allow` proceeds, `warn` needs `"confirmed": true` and `block` refuses. A new workflow warns. The requirement
   `children_finished` refuses whatever the policy says and whatever was confirmed.
@@ -1126,7 +1163,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, label, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -1137,7 +1174,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

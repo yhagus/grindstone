@@ -49,6 +49,7 @@ var (
 	nullableInstant = shape{kind: "string", format: "date-time", nullable: true}
 	integer         = shape{kind: "integer"}
 	boolean         = shape{kind: "boolean"}
+	anyValue        = shape{nullable: true} // of any JSON type
 
 	permissions = arrayOf(oneOf(
 		"users:read", "users:create", "users:update", "users:delete",
@@ -163,7 +164,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "page.view", "page.create", "comment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "page.view", "page.create", "comment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.transition",
 	)
@@ -252,6 +253,26 @@ var (
 			"id": id, "name": text, "icon": text, "color": text, "description": text, "createdAt": instant, "updatedAt": instant, "isAvailable": boolean,
 		})),
 	})
+	fieldType       = oneOf("text", "long_text", "url", "email", "number", "currency", "percentage", "date", "date_time", "checkbox", "select", "multi_select", "user", "users", "work_items")
+	customFieldView = object(map[string]shape{
+		"id": id, "key": text, "name": text, "description": text, "type": fieldType, "createdAt": instant, "updatedAt": instant,
+		"config": *object(map[string]shape{
+			"options": arrayOf(*object(map[string]shape{"id": id, "name": text, "color": text})), "currency?": text, "decimals?": integer, "min?": text, "max?": text,
+		}),
+	})
+	newFieldConfig = *object(map[string]shape{
+		"options?": arrayOf(*object(map[string]shape{"id?": id, "name": text, "color": text})), "currency?": text, "decimals?": integer, "min?": text, "max?": text,
+	})
+	fieldConfigurationView = object(map[string]shape{
+		"revision": text,
+		"fields": arrayOf(*object(map[string]shape{
+			"field": *customFieldView, "source": oneOf("project", "list"), "isEnabled": boolean, "isRequired": boolean, "defaultValue": anyValue,
+		})),
+	})
+	newFieldConfiguration = object(map[string]shape{
+		"revision": text,
+		"fields":   arrayOf(*object(map[string]shape{"fieldId": id, "isEnabled": boolean, "isRequired": boolean, "defaultValue?": anyValue})),
+	})
 	newOrder           = object(map[string]shape{"ids": arrayOf(id), "expectedIds": arrayOf(id)})
 	workflowStatusView = object(map[string]shape{"id": id, "name": text, "color": text, "categoryId": id, "effect": categoryEffect})
 	requirementKind    = oneOf("field", "custom_field", "relationship", "review_link", "children_finished")
@@ -321,6 +342,7 @@ var (
 			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN",
+			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
@@ -498,6 +520,19 @@ var operations = map[string]operation{
 	"ProjectWorkItemService_UpdateLabel": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels/{labelId}", status: 200, reply: labelView,
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "color?": text})},
 	"ProjectWorkItemService_DeleteLabel": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels/{labelId}", status: 204},
+
+	"CustomFieldService_ListCustomFields": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/custom-fields", status: 200, reply: new(arrayOf(*customFieldView))},
+	"CustomFieldService_CreateCustomField": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/custom-fields", status: 201, reply: customFieldView,
+		request: object(map[string]shape{"key": text, "name": text, "type": fieldType, "description?": text, "config?": newFieldConfig})},
+	"CustomFieldService_GetCustomField": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/custom-fields/{fieldId}", status: 200, reply: customFieldView},
+	"CustomFieldService_UpdateCustomField": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/custom-fields/{fieldId}", status: 200, reply: customFieldView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "config?": newFieldConfig})},
+	"CustomFieldService_DeleteCustomField": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/custom-fields/{fieldId}", status: 204},
+
+	"FieldActivationService_GetProjectFields":     {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/fields", status: 200, reply: fieldConfigurationView},
+	"FieldActivationService_ReplaceProjectFields": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/fields", status: 200, reply: fieldConfigurationView, request: newFieldConfiguration},
+	"FieldActivationService_GetListFields":        {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/fields", status: 200, reply: fieldConfigurationView},
+	"FieldActivationService_ReplaceListFields":    {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/fields", status: 200, reply: fieldConfigurationView, request: newFieldConfiguration},
 
 	"WorkflowService_ListWorkflows": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/workflows", status: 200, reply: workflowPage,
 		query: map[string]shape{"page": integer, "limit": integer}},
@@ -739,6 +774,7 @@ func checkValue(at string, value any, want shape) error {
 	mismatch := fmt.Errorf("%s = %v, want %s %s", at, value, want.kind, want.format)
 	var errs []error
 	switch want.kind {
+	case "":
 	case "object":
 		got, ok := value.(map[string]any)
 		if !ok {
@@ -1127,6 +1163,39 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "ProjectWorkItemService_GetWorkItemSettings", request{token: owner, params: labelledID})
 	c.ok(t, "ProjectWorkItemService_DeleteLabel", request{token: owner, params: labelID})
 	c.fail(t, "ProjectWorkItemService_DeleteLabel", request{token: owner, params: labelID}, 404, "NOT_FOUND")
+
+	// Custom fields, and which of them a project and a list have.
+	defining := request{token: owner, params: workspaceID, body: `{"key":"environment","name":"Environment","type":"multi_select","config":{"options":[{"name":"Staging","color":"#0091ff"}]}}`}
+	defined, _ := c.ok(t, "CustomFieldService_CreateCustomField", defining)
+	c.fail(t, "CustomFieldService_CreateCustomField", defining, 409, "CUSTOM_FIELD_KEY_TAKEN")
+	c.fail(t, "CustomFieldService_CreateCustomField", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "key", "name", "type")
+	c.ok(t, "CustomFieldService_CreateCustomField", request{token: owner, params: workspaceID, body: `{"key":"budget","name":"Budget","type":"currency","config":{"currency":"IDR","decimals":0,"min":"0","max":"10"}}`})
+	c.ok(t, "CustomFieldService_ListCustomFields", request{token: owner, params: workspaceID})
+	fieldID := []string{workspaceID[0], field(t, defined, "id")}
+	c.ok(t, "CustomFieldService_GetCustomField", request{token: owner, params: fieldID})
+	redefining := request{token: owner, params: fieldID, body: `{"updatedAt":"` + field(t, defined, "updatedAt") + `","description":"Where it runs"}`}
+	c.ok(t, "CustomFieldService_UpdateCustomField", redefining)
+	c.fail(t, "CustomFieldService_UpdateCustomField", redefining, 409, "CUSTOM_FIELD_CHANGED")
+	option := field(t, defined.(map[string]any)["config"].(map[string]any)["options"].([]any)[0], "id")
+	fieldList, _ := c.ok(t, "TreeService_CreateList", request{token: owner, params: labelledID, body: `{"name":"Fields"}`})
+	for _, place := range []struct {
+		read, replace string
+		params        []string
+	}{
+		{"FieldActivationService_GetProjectFields", "FieldActivationService_ReplaceProjectFields", labelledID},
+		{"FieldActivationService_GetListFields", "FieldActivationService_ReplaceListFields", []string{workspaceID[0], field(t, fieldList, "id")}},
+	} {
+		current, _ := c.ok(t, place.read, request{token: owner, params: place.params})
+		enabling := request{token: owner, params: place.params, body: `{"revision":"` + field(t, current, "revision") + `","fields":[{"fieldId":"` + fieldID[1] + `","isEnabled":true,"isRequired":true,"defaultValue":["` + option + `"]}]}`}
+		enabled, _ := c.ok(t, place.replace, enabling)
+		c.fail(t, place.replace, enabling, 409, "FIELD_CONFIGURATION_CHANGED")
+		c.fail(t, place.replace, request{token: owner, params: place.params}, 400, "VALIDATION_FAILED", "fields", "revision")
+		c.fail(t, "CustomFieldService_DeleteCustomField", request{token: owner, params: fieldID}, 409, "CUSTOM_FIELD_IN_USE")
+		c.ok(t, place.replace, request{token: owner, params: place.params, body: `{"revision":"` + field(t, enabled, "revision") + `","fields":[]}`})
+	}
+	c.ok(t, "CustomFieldService_DeleteCustomField", request{token: owner, params: fieldID})
+	c.fail(t, "CustomFieldService_DeleteCustomField", request{token: owner, params: fieldID}, 404, "NOT_FOUND")
+	c.ok(t, "CustomFieldService_CreateCustomField", request{token: owner, params: workspaceID, body: `{"key":"qa_engineer","name":"QA engineer","type":"user"}`})
 
 	// Workflows, chosen for a project and a list.
 	newWorkflow := request{token: owner, params: workspaceID, body: `{"name":"Delivery","description":"Ours","statuses":[` + newStatus("Open", "#3e63dd", order[0]) + `]}`}

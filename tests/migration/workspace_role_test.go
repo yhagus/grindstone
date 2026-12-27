@@ -38,12 +38,12 @@ var (
 	guestGrants  = all("comment.create", "folder.view", "page.view", "work_item.view", "work_item.view_field")
 	memberGrants = all("comment.create", "folder.create", "folder.update", "folder.view", "list.create", "list.update", "page.create", "page.view", "work_item.create",
 		"work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.view", "work_item.view_field")
-	adminPresetGrants = all("comment.create", "folder.create", "folder.delete", "folder.update", "folder.view",
+	adminPresetGrants = all("comment.create", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "page.create", "page.view",
 		"project.create", "project.delete", "project.update", "trash.purge", "work_item.configure", "work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.update")
-	ownerGrants = all("comment.create", "folder.create", "folder.delete", "folder.update", "folder.view",
+	ownerGrants = all("comment.create", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "page.create", "page.view",
 		"project.create", "project.delete", "project.update", "trash.purge", "work_item.configure", "work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
@@ -316,6 +316,7 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"trash.purge", "trash", always, "NONE", true},
 		{"workflow.manage", "workflow", always, "NONE", true},
 		{"work_item.configure", "work_item", always, "NONE", true},
+		{"field.manage", "field", always, "NONE", true},
 		{"page.view", "page", always, "NONE", false},
 		{"page.create", "page", always, "NONE", false},
 		{"comment.create", "comment", always, "NONE", false},
@@ -679,9 +680,10 @@ func testWorkspacePermissions(t *testing.T, a identityAdmin) {
 		{"workflow.manage", "POST", "/workflows", `{"name":"Permitted"}`},
 		{"work_item.configure", "POST", "/work-item-types", `{"name":"Permitted","color":"#0091ff"}`},
 		{"work_item.configure", "POST", "/work-item-priorities", `{"name":"Permitted","color":"#0091ff"}`},
+		{"field.manage", "POST", "/custom-fields", `{"key":"permitted","name":"Permitted","type":"text"}`},
 		{"nothing", "POST", "/transfer-ownership", successorBody(target)},
 	}
-	for _, permission := range []string{"workspace.update", "membership.invite", "membership.remove", "membership.assign_roles", "workspace.manage_roles", "project.create", "workflow.manage", "work_item.configure"} {
+	for _, permission := range []string{"workspace.update", "membership.invite", "membership.remove", "membership.assign_roles", "workspace.manage_roles", "project.create", "workflow.manage", "work_item.configure", "field.manage"} {
 		t.Run(permission, func(t *testing.T) {
 			name := "permitted-" + strings.NewReplacer(".", "-", "_", "-").Replace(permission)
 			_, token := s.member(t, name, s.role(t, permission, all(permission)...))

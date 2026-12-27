@@ -20,6 +20,9 @@ type MailPayload struct {
 	Name string `json:"name"`
 	// Token is the raw single-use token that kinds with a link put in it.
 	Token string `json:"token,omitempty"`
+	// Language is what the mail is written in. Mail recorded before there was a
+	// choice has none and is sent in DefaultLanguage.
+	Language Language `json:"language,omitempty"`
 }
 
 // NewMail returns the outbox message for one mail. expiresAt is when its link

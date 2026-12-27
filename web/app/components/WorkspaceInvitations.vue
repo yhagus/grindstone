@@ -41,7 +41,11 @@ async function revoke(invitationId: string): Promise<void> {
         :revoke="() => revoke(invitation.id)"
         :reload="reload"
       >
-        <p v-if="invitation.assignments.length === 0" class="text-sm">
+        <!-- A deleted role disappears from a closed invitation, which may have conferred it. -->
+        <p
+          v-if="invitation.status === 'open' && invitation.assignments.length === 0"
+          class="text-sm"
+        >
           {{ messages.invitations.noRoles }}
         </p>
         <p

@@ -82,6 +82,20 @@ export async function changeRole(
   });
 }
 
+/** Deletes the role called `name` as `actor`. Nobody may hold it. */
+export async function deleteRole(
+  request: APIRequestContext,
+  workspace: Workspace,
+  actor: Account,
+  name: string,
+): Promise<void> {
+  const { id } = await readRole(request, workspace, actor, name);
+  await asUser(request, actor, async (headers) => {
+    const deletion = await request.delete(`${rolesUrl(workspace)}/${id}`, { headers });
+    expect(deletion.status()).toBe(204);
+  });
+}
+
 /** Makes these the only roles of `member` in the whole workspace, as its owner. */
 export async function assignRoles(
   request: APIRequestContext,

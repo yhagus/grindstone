@@ -54,6 +54,29 @@ func testGrantChanges(t *testing.T, a identityAdmin) {
 		apiHTTP(t, a.base, "GET", "users", "", administrator.AccessToken, 200, "")
 	})
 
+	t.Run("a role edit reactivates nobody", func(t *testing.T) {
+		id := role(t, "returns", `["users:read"]`)
+		administrator := a.create(t, "returns-administrator", id)
+		a.set(t, administrator, "administrator", false, "administrator[returns] disabled")
+		grant(t, id, `[]`)
+		requireHeld(t, administrator, "administrator[] disabled staff[returns] disabled")
+		grant(t, id, `["users:read"]`)
+		requireHeld(t, administrator, "administrator[returns] disabled staff[] disabled")
+
+		label := role(t, "label", `[]`)
+		staff := a.create(t, "returns-staff", label)
+		a.set(t, staff, "staff", false, "staff[label] disabled")
+		grant(t, label, `["users:read"]`)
+		requireHeld(t, staff, "administrator[label] disabled staff[] disabled")
+
+		demoted := a.create(t, "returns-demoted", a.adminRole)
+		a.set(t, demoted, "administrator", false, "administrator[admin] disabled")
+		for _, roles := range []string{`[]`, `["` + a.adminRole + `"]`} {
+			apiHTTP(t, a.base, "PATCH", "users/"+demoted.ID, `{"roleIds":`+roles+`}`, a.token, 200, "")
+		}
+		requireHeld(t, demoted, "administrator[admin] disabled")
+	})
+
 	t.Run("other changes leave the assignments alone", func(t *testing.T) {
 		id := role(t, "steady", `["users:read"]`)
 		u := a.create(t, "steady", id)

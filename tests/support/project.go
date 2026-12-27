@@ -69,6 +69,13 @@ func (s *State) InsertWorkspaceScope(t *testing.T, workspaceID string) {
 	s.exec(t, "INSERT INTO access_scopes(id, workspace_id, kind) VALUES ($1, $1, 'workspace')", workspaceID)
 }
 
+// MarkPresetsSeeded records that the workspace received its presets, which
+// InsertWorkspace leaves out because the oldest schemas have none.
+func (s *State) MarkPresetsSeeded(t *testing.T, workspaceID string) {
+	t.Helper()
+	s.exec(t, "UPDATE workspaces SET presets_seeded_at = now() WHERE id = $1", workspaceID)
+}
+
 // StoredRole is a role of a workspace as an earlier release left it.
 type StoredRole struct {
 	ID, Name string

@@ -115,43 +115,6 @@ func seedPresets(ctx context.Context, w presetWriter, workspace Workspace, catal
 	return w.MarkPresetsSeeded(ctx, workspace.ID)
 }
 
-// PresetRepo finds the workspaces that are older than the presets.
-type PresetRepo interface {
-	// UnseededWorkspace returns a workspace that never received its presets, if
-	// there is one.
-	UnseededWorkspace(ctx context.Context) (w Workspace, found bool, err error)
-	WithWorkspaceTransaction(context.Context, func(WorkspaceWriter) error) error
-}
-
-// SeedWorkspacePresets adds the presets to every workspace that never received
-// them, each in a transaction of its own. It leaves all other workspaces as
-// their members customized them.
-func SeedWorkspacePresets(ctx context.Context, repo PresetRepo, catalog WorkspaceCatalog) error {
-	for {
-		next, found, err := repo.UnseededWorkspace(ctx)
-		if err != nil || !found {
-			return err
-		}
-		err = repo.WithWorkspaceTransaction(ctx, func(w WorkspaceWriter) error {
-			if err := w.LockUsers(ctx, next.OwnerID); err != nil {
-				return err
-			}
-			workspace, err := w.LockWorkspace(ctx, next.ID, next.OwnerID)
-			if err != nil {
-				return err
-			}
-			// Another seed or a transfer came first, so look again.
-			if workspace.PresetsSeededAt != nil || workspace.OwnerID != next.OwnerID {
-				return nil
-			}
-			return seedPresets(ctx, w, workspace, catalog)
-		})
-		if err != nil {
-			return err
-		}
-	}
-}
-
 // workspaceRoleReader reads one role of a workspace.
 type workspaceRoleReader interface {
 	// WorkspaceRole returns the role with id of the workspace, or NotFound.

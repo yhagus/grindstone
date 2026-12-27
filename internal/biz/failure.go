@@ -115,6 +115,19 @@ const (
 	// UnknownFeatures rejects settings that do not name every feature of a project
 	// once.
 	UnknownFeatures Failure = "UNKNOWN_FEATURES"
+	// StatusCategoryChanged rejects an edit that started from an earlier state of the
+	// category, and an order that started from another one.
+	StatusCategoryChanged Failure = "STATUS_CATEGORY_CHANGED"
+	// StatusCategoryNameTaken rejects a name that another category of the workspace
+	// has.
+	StatusCategoryNameTaken Failure = "STATUS_CATEGORY_NAME_TAKEN"
+	// StatusCategoryLimit rejects one more category than a workspace can have.
+	StatusCategoryLimit Failure = "STATUS_CATEGORY_LIMIT"
+	// AmbiguousCategory rejects a category that would count in more than one way.
+	AmbiguousCategory Failure = "AMBIGUOUS_CATEGORY"
+	// IncompleteCategoryOrder rejects an order that does not name every category of
+	// the workspace once.
+	IncompleteCategoryOrder Failure = "INCOMPLETE_CATEGORY_ORDER"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.

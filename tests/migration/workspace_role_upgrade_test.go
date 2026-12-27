@@ -61,10 +61,10 @@ func TestWorkspaceRoleUpgrade(t *testing.T) {
 		}
 	}
 	// A rollback with roles of the workspace in use leaves the installation alone.
-	seed(t)
-	if got := state.ScopedRoles(t, workspaceID); !slices.Equal(got, []string{"legacy-owner " + workspaceID + " Owner"}) {
-		t.Errorf("the seed assigned %q, want Owner to the owner alone", got)
-	}
+	ownerRole := support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e1", Name: "Owner", Preset: "owner", Permissions: []string{"workspace.update"}}
+	state.InsertWorkspaceRole(t, workspaceID, ownerRole)
+	state.InsertWorkspaceRole(t, workspaceID, support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e2", Name: "Admin", Preset: "admin"})
+	state.AssignRole(t, workspaceID, workspaceID, owner.ID, ownerRole.ID)
 	state.InsertWorkspaceInvitation(t, conferringInvitation, workspaceID, "legacy-conferred@people.test")
 	state.InsertInvitationRole(t, conferringInvitation, "Admin")
 	migrate("down")

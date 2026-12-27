@@ -85,6 +85,21 @@ const (
 	// DelegationExceeded rejects a change that would give somebody a grant that
 	// the actor may not hand out in the same scope.
 	DelegationExceeded Failure = "DELEGATION_EXCEEDED"
+	// ProjectIdentifierTaken rejects an identifier that another project of the
+	// workspace has or had.
+	ProjectIdentifierTaken Failure = "PROJECT_IDENTIFIER_TAKEN"
+	// ProjectChanged rejects an edit that started from an earlier state of the
+	// project.
+	ProjectChanged Failure = "PROJECT_CHANGED"
+	// ProjectLeadIneligible rejects a lead who is not a member with an enabled
+	// Staff identity or who does not reach the project. It does not say which.
+	ProjectLeadIneligible Failure = "PROJECT_LEAD_INELIGIBLE"
+	// ProjectAssigneeIneligible rejects a default assignee as
+	// ProjectLeadIneligible does a lead.
+	ProjectAssigneeIneligible Failure = "PROJECT_ASSIGNEE_INELIGIBLE"
+	// UnknownFeatures rejects settings that do not name every feature of a project
+	// once.
+	UnknownFeatures Failure = "UNKNOWN_FEATURES"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.

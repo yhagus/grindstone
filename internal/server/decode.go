@@ -118,6 +118,12 @@ func decodeQuery(r *http.Request, v any) error {
 				continue
 			}
 			msg.ProtoReflect().Set(fd, protoreflect.ValueOfInt32(int32(n)))
+		case protoreflect.BoolKind:
+			if values[0] != "true" && values[0] != "false" {
+				failures.add(key, "Expected true or false")
+				continue
+			}
+			msg.ProtoReflect().Set(fd, protoreflect.ValueOfBool(values[0] == "true"))
 		case protoreflect.StringKind:
 			msg.ProtoReflect().Set(fd, protoreflect.ValueOfString(values[0]))
 		default:

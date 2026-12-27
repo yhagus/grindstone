@@ -39,6 +39,15 @@ func describe(err error) problem {
 	if errors.Is(err, biz.UnknownTimeZone) {
 		err = violations{"timeZone": {"Unknown time zone"}}
 	}
+	if errors.Is(err, biz.ProjectLeadIneligible) {
+		err = violations{"leadId": {"Name a member who can see the project"}}
+	}
+	if errors.Is(err, biz.ProjectAssigneeIneligible) {
+		err = violations{"defaultAssigneeId": {"Name a member who can see the project"}}
+	}
+	if errors.Is(err, biz.UnknownFeatures) {
+		err = violations{"features": {"Name every feature once"}}
+	}
 	var fields violations
 	if errors.As(err, &fields) {
 		return problem{fields.details(), 400, "VALIDATION_FAILED", fields.Error()}
@@ -61,7 +70,7 @@ func describe(err error) problem {
 		biz.WorkspaceChanged, biz.WorkspaceOwnerIneligible, biz.WorkspaceSlugReserved, biz.WorkspaceSlugTaken,
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,
 		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,
-		biz.PermissionUnavailable:
+		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

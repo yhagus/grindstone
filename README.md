@@ -578,7 +578,7 @@ Neither kind can be assigned as the other, and equal names mean nothing.
 - A scope is the whole workspace, a project or a folder. That of the whole workspace has
   the ID of the workspace. The nearest scope where a member holds roles decides
   alone, with the grants of all roles there. A role without grants therefore denies.
-  Above a restricted folder nothing counts.
+  Above a [private project](#projects) or a restricted folder nothing counts.
 - A grant has a condition, `ALL`, `CREATED_BY_ME` or `ASSIGNED_TO_ME`, and may name one
   target, such as a field. A permission with `"available": false` belongs to an action
   that does not exist yet: a role that has it keeps it, and adding it answers 409
@@ -603,6 +603,42 @@ so that disabling them takes effect wholly before the change or after it. Name a
 other user whose membership or roles change, and it locks them in the same step.
 Decisions read the database each time, so a change of roles counts on the next
 request. Do not cache them.
+
+#### Projects
+
+A project groups work within one workspace. It starts with one list and is a scope
+where [roles](#roles-of-a-workspace) can be assigned, which is what membership of a
+project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/projects?archived=false` | Member | Lists the projects that the caller reaches, by name |
+| `POST …/projects` with `{"name": "Atlas", "identifier": "ATL"}` | `project.create` in the whole workspace | Creates a project with the list General |
+| `GET …/projects/{projectId}` | Reaching it | Shows a project |
+| `GET …/project-addresses/{identifier}` | Reaching it | Finds a project by its current or a former identifier, in any case |
+| `PATCH …/projects/{projectId}` with `{"updatedAt": "<updatedAt>", "name": "Atlas"}` | `project.update` in the project, and `membership.assign_roles` there for `visibility` | Changes the given fields |
+
+- Somebody reaches a project when they may view all folders, pages or work items in it.
+  For everybody else, the owner of the workspace included, it is in no list or count and answers
+  404 `NOT_FOUND`, like an unknown one. `Decision.Reaches` in `internal/biz/access.go`
+  is the only place that decides this.
+- `permissions` names what the caller may do in the project without a condition.
+- An identifier has 2 to 10 capital letters and digits and starts with a letter. One that
+  another project of the workspace has or had answers 409 `PROJECT_IDENTIFIER_TAKEN`.
+  Another workspace can use the same.
+- `visibility` is `workspace` or `private`. In a private project only roles assigned in it
+  count. Whoever creates one or makes one private keeps the roles that decided for them
+  so far, as an assignment in the project. Opening it lets everybody inherit again,
+  so it answers 403 `DELEGATION_EXCEEDED` when somebody would receive more than the
+  caller holds there.
+- `leadId` and `defaultAssigneeId` name members with an enabled `staff` identity who reach
+  the project, or are empty. Anybody else answers 400 `VALIDATION_FAILED`. They give no
+  authority. They are checked when they change and when the visibility does.
+  Leaving the workspace clears them.
+- `features` lists every feature once, in the order of the project. A feature can be
+  ordered and enabled before it is `available`. `internal/biz/project_feature.go` says which are.
+- `updatedAt` says what an edit started from, as for [a workspace](#concurrent-edits). The
+  conflict is 409 `PROJECT_CHANGED`.
 
 ## Health and caching
 
@@ -849,14 +885,15 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
 ID and trace ID. Details carry only safe values such as permission names or
 changed field names and approved domains, never passwords, tokens or links. Changes of
 members and invitations of a workspace, such as `workspace.member_remove` and
-`workspace.invitation_accept`, have the workspace as their target. So does
+`workspace.invitation_accept`, have the workspace as their target. So do those of
+projects, such as `project.update`, whose details name the project as `project_id`. So does
 `workspace.transfer_ownership`, whose details name both parties as
 `previous_owner_id` and `new_owner_id`; a refused one names only the requested
 `new_owner_id`. A failed write is

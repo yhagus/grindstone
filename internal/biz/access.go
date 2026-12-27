@@ -178,6 +178,13 @@ func (d Decision) Permits(a Action) bool {
 // Allows is Permits for a permission without a target.
 func (d Decision) Allows(permission string) bool { return d.Permits(Action{Permission: permission}) }
 
+// Reaches reports whether the user may look into the scope: they may view all
+// folders, pages or work items in it. A narrow condition does not reach a scope.
+// Everything that shows or hides a project, folder or list asks this.
+func (d Decision) Reaches() bool {
+	return slices.ContainsFunc([]string{ViewFolder, ViewPage, ViewWorkItem}, d.Allows)
+}
+
 func rolesGrant(roles []WorkspaceRole) grantSet {
 	set := grantSet{}
 	for _, r := range roles {
@@ -281,6 +288,26 @@ func requirePermission(ctx context.Context, r accessReader, actor Actor, workspa
 		}
 	}
 	return Forbidden
+}
+
+// requireReached returns the decision for the actor in the scope. It returns
+// NotFound unless they reach the scope, and Forbidden unless they also hold every
+// one of permissions there. It fails as accessReader.ActorAccess does.
+func requireReached(ctx context.Context, r accessReader, actor Actor, workspaceID, scopeID string, permissions ...string) (Decision, error) {
+	state, err := r.ActorAccess(ctx, actor, workspaceID, scopeID)
+	if err != nil {
+		return Decision{}, err
+	}
+	decision := state.Decide(actor.UserID, scopeID)
+	if !decision.Reaches() {
+		return Decision{}, NotFound
+	}
+	for _, permission := range permissions {
+		if !decision.Allows(permission) {
+			return Decision{}, Forbidden
+		}
+	}
+	return decision, nil
 }
 
 // LockForChange locks what decides whether the actor may change something in the

@@ -89,8 +89,8 @@ func (s *State) HasTable(t *testing.T, name string) bool {
 }
 
 // InsertScope stores a scope of the workspace below the one with parentID and
-// returns its ID. kind is "project" or "folder", and only a folder can be
-// restricted. No operation creates projects or folders yet.
+// returns its ID. kind is "project" or "folder". It stores the scope alone,
+// without the project or folder that has it.
 func (s *State) InsertScope(t *testing.T, workspaceID, parentID, kind string, restricted bool) string {
 	t.Helper()
 	id, err := uuid.NewV7()

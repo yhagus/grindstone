@@ -256,6 +256,20 @@ func testUnintendedInvitees(t *testing.T, a identityAdmin) {
 		a.requireMembers(t, keeper, kept.ID, "keeper")
 	})
 
+	t.Run("an account whose private invitation was for another address", func(t *testing.T) {
+		b, _ := apiHTTP(t, a.base, "POST", "invitations", `{"email":"proven@people.test"}`, a.token, 201, "")
+		b, _ = authHTTP(t, a.base, "POST", "invitations/accept", `{"token":"`+decoded[issued](t, b).Token+`","name":"proven","password":"`+managedPassword+`"}`, "", 201, "")
+		joined := decoded[account](t, b)
+		invited := a.invite(t, keeper, kept.ID, "readdressed")
+		apiHTTP(t, a.base, "PATCH", "users/"+joined.ID, `{"email":"readdressed@people.test","emailVerified":false}`, a.token, 200, "")
+		token := a.signIn(t, "readdressed").AccessToken
+		refuse(t, token, invited.ID)
+		// Verifying the new address proves it.
+		a.state.SetEmailVerified(t, "readdressed@people.test", true)
+		a.accept(t, token, invited.ID, 200, "")
+		apiHTTP(t, a.base, "POST", "workspaces/"+kept.ID+"/leave", "", token, 204, "")
+	})
+
 	t.Run("an Administrator", func(t *testing.T) {
 		a.dual(t, "two-hats")
 		invited := a.invite(t, keeper, kept.ID, "two-hats")

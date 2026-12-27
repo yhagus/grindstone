@@ -33,12 +33,14 @@ func (row workspaceInvitation) entity() biz.WorkspaceInvitation {
 // receivedInvitations selects the invitations, whatever their status, that are
 // meant for the user: those bound to them or accepted by them, and those for
 // their address that nobody is bound to. The address counts once it is
-// verified or when a private invitation to the installation created the account.
+// verified, or when the account came from a private invitation to the
+// installation for that same address.
 func receivedInvitations(db *gorm.DB, userID string) *gorm.DB {
 	return db.Model(&workspaceInvitation{}).Where(`(COALESCE(workspace_invitations.invitee_id, workspace_invitations.accepted_user_id) = @user
 		OR COALESCE(workspace_invitations.invitee_id, workspace_invitations.accepted_user_id) IS NULL
 			AND workspace_invitations.email = (SELECT email FROM users WHERE id = @user
-				AND (email_verified OR EXISTS (SELECT FROM invitations WHERE accepted_user_id = users.id))))`,
+				AND (email_verified OR EXISTS (SELECT FROM invitations
+					WHERE invitations.accepted_user_id = users.id AND invitations.email = users.email))))`,
 		map[string]any{"user": userID})
 }
 

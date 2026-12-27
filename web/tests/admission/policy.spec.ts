@@ -28,7 +28,8 @@ const LANGUAGES = [
       "Nobody could manage this installation without passwords. First give an active administrator another way to sign in.",
     createAccount: "Create account",
     name: "Name",
-    byInvitation: "New accounts are by invitation only. Ask an administrator to invite you.",
+    byInvitation:
+      "You cannot create an account here yourself. Ask an administrator for an account.",
     domainHint: "Use an address from a domain that your administrator has approved.",
     domainRefused:
       "Addresses from this domain cannot register. Use another address, or ask an administrator to approve the domain.",
@@ -55,7 +56,7 @@ const LANGUAGES = [
       "Tanpa kata sandi, tidak ada yang dapat mengelola instalasi ini. Beri dahulu seorang administrator aktif cara masuk yang lain.",
     createAccount: "Buat akun",
     name: "Nama",
-    byInvitation: "Akun baru hanya dengan undangan. Minta administrator mengundang Anda.",
+    byInvitation: "Anda tidak dapat membuat akun sendiri di sini. Minta akun kepada administrator.",
     domainHint: "Gunakan alamat dari domain yang sudah disetujui administrator.",
     domainRefused:
       "Alamat dari domain ini tidak dapat mendaftar. Gunakan alamat lain, atau minta administrator menyetujui domainnya.",

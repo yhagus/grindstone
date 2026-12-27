@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { createUser, replaceRoles } from "./support/accounts";
 import { openUserMenu } from "./support/dashboards";
-import { sidebarEdge } from "./support/navigation";
+import { PHONE } from "./support/navigation";
 import {
   navigationUrl,
   PREFERENCES_URL,
@@ -53,7 +53,7 @@ const LANGUAGES = [
     changedElsewhere:
       "Akun Anda kini memiliki pengaturan lain. Coba lagi untuk mempertahankan pilihan Anda, atau kembali ke pengaturan yang tersimpan.",
     tryAgain: "Coba lagi",
-    useSaved: "Pakai pengaturan yang tersimpan",
+    useSaved: "Pakai yang tersimpan",
   },
 ] as const;
 
@@ -96,6 +96,7 @@ for (const text of LANGUAGES) {
       await page.goto(`/${workspace.slug}`);
       await submitSignInForm(page, owner, text);
       await page.getByRole("button", { name: text.chooseStaff }).click();
+      await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
       await failSaves(page, navigationUrl(workspace.id));
       await page.getByRole("button", { name: text.wider }).click();
       const notice = page.getByRole("alert");
@@ -141,6 +142,8 @@ for (const text of LANGUAGES) {
         await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       }
       expect((await readPreferences(request, account)).theme).toBe("light");
+      await page.setViewportSize(PHONE);
+      expect(await notice.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
 
       await notice.getByRole("button", { name: text.tryAgain }).click();
       await expect(notice).toHaveCount(0);
@@ -154,6 +157,7 @@ for (const text of LANGUAGES) {
       const workspace = await createWorkspace(request, owner);
       await page.goto(`/${workspace.slug}`);
       await submitSignInForm(page, owner, text);
+      await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
       const edge = page.getByRole("separator");
       await expect(edge).toHaveAttribute("aria-valuenow", "240");
       await failSaves(page, navigationUrl(workspace.id));
@@ -198,7 +202,7 @@ test("sends a change that the user makes just before the switch only as Staff", 
   await page.goto(`/${workspace.slug}`);
   await submitSignInForm(page, owner);
   await page.getByRole("button", { name: "Staff dashboard" }).click();
-  await expect(sidebarEdge(page)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
   // Nothing is sent before the switch, however slow this test is.
   await failSaves(page, navigationUrl(workspace.id));
   await openUserMenu(page);

@@ -47,8 +47,14 @@ watch(
     </h3>
     <p role="status" class="sr-only">{{ announcement }}</p>
     <ul v-if="items.length > 0" class="divide-y border-y text-sm">
-      <li v-for="(item, index) in items" :key="item.id" class="flex items-center gap-1 py-1.5">
-        <span class="mr-auto min-w-0 font-medium wrap-anywhere">{{ item.label }}</span>
+      <li
+        v-for="(item, index) in items"
+        :key="item.id"
+        class="flex items-center gap-1 py-1.5 max-sm:flex-wrap"
+      >
+        <span class="mr-auto min-w-0 font-medium wrap-anywhere max-sm:basis-full">{{
+          item.label
+        }}</span>
         <Button
           variant="ghost"
           size="icon-sm"

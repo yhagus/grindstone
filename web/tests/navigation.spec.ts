@@ -12,6 +12,7 @@ import {
   NAVIGATION_LANGUAGES,
   PHONE,
   sidebarEdge,
+  smallTargets,
 } from "./support/navigation";
 import { savePreferences } from "./support/preferences";
 import { leaveTab, PROFILE_URL, returnToTab } from "./support/session";
@@ -533,25 +534,6 @@ for (const { device, viewport } of [
       expect(await smallTargets(page, "[role=dialog]")).toEqual([]);
     });
   });
-}
-
-/** Lists the links, buttons and drop-down lists in `region` that are smaller than 44 by 44 pixels. */
-function smallTargets(page: Page, region: string): Promise<string[]> {
-  return page.evaluate((selector) => {
-    const targets = [...document.querySelectorAll(selector)].flatMap((part) => [
-      ...part.querySelectorAll<HTMLElement>("a, button, select"),
-    ]);
-    return targets
-      .filter((target) => target.checkVisibility())
-      .filter((target) => {
-        // The text of a radio button chooses it too.
-        const label = target.role === "radio" && target.id && `[for="${target.id}"]`;
-        const area = (label && document.querySelector(label)) || target;
-        const { width, height } = area.getBoundingClientRect();
-        return width < 44 || height < 44;
-      })
-      .map((target) => target.textContent.trim() || target.outerHTML.slice(0, 80));
-  }, region);
 }
 
 for (const theme of ["light", "dark"] as const) {

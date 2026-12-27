@@ -140,3 +140,23 @@ export async function expectSidebarWidth(page: Page, width: number): Promise<voi
     .poll(async () => (await page.getByRole("main").boundingBox())?.x)
     .toBeCloseTo(width + 32, 0);
 }
+
+/** Lists the links, buttons and fields in `region` that are smaller than 44 by 44 pixels. */
+export function smallTargets(page: Page, region: string): Promise<string[]> {
+  return page.evaluate((selector) => {
+    const targets = [...document.querySelectorAll(selector)].flatMap((part) => [
+      ...part.querySelectorAll<HTMLElement>("a, button, select, input, textarea"),
+    ]);
+    return targets
+      .filter((target) => target.checkVisibility())
+      .filter((target) => {
+        // The text of a radio button or checkbox chooses it too.
+        const isChoice = target.role === "radio" || target.role === "checkbox";
+        const label = isChoice && target.id && `[for="${target.id}"]`;
+        const area = (label && document.querySelector(label)) || target;
+        const { width, height } = area.getBoundingClientRect();
+        return width < 44 || height < 44;
+      })
+      .map((target) => target.textContent.trim() || target.outerHTML.slice(0, 80));
+  }, region);
+}

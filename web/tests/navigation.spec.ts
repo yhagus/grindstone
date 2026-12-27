@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
 import { findFaintParts } from "./support/contrast";
@@ -12,6 +11,7 @@ import {
   NAVIGATION_LANGUAGES,
   PHONE,
   sidebarEdge,
+  smallTargets,
 } from "./support/navigation";
 import { savePreferences } from "./support/preferences";
 import { leaveTab, PROFILE_URL, returnToTab } from "./support/session";
@@ -456,6 +456,14 @@ test.describe("on a narrow screen", () => {
     await expect(drawer).toBeHidden();
     await expect(page.getByRole("main")).toBeFocused();
 
+    // Also for the link to the page that is open already.
+    await menu.press("Enter");
+    await drawer.getByRole("link", { name: "Users" }).press("Enter");
+    await expect(drawer).toBeHidden();
+    await expect(menu).toBeFocused();
+    await expect(page).toHaveURL("/admin/users");
+    await page.getByRole("main").focus();
+
     await page.keyboard.press("Shift+Tab");
     await menu.press("Enter");
     await page.goBack();
@@ -525,25 +533,6 @@ for (const { device, viewport } of [
       expect(await smallTargets(page, "[role=dialog]")).toEqual([]);
     });
   });
-}
-
-/** Lists the links, buttons and drop-down lists in `region` that are smaller than 44 by 44 pixels. */
-function smallTargets(page: Page, region: string): Promise<string[]> {
-  return page.evaluate((selector) => {
-    const targets = [...document.querySelectorAll(selector)].flatMap((part) => [
-      ...part.querySelectorAll<HTMLElement>("a, button, select"),
-    ]);
-    return targets
-      .filter((target) => target.checkVisibility())
-      .filter((target) => {
-        // The text of a radio button chooses it too.
-        const label = target.role === "radio" && target.id && `[for="${target.id}"]`;
-        const area = (label && document.querySelector(label)) || target;
-        const { width, height } = area.getBoundingClientRect();
-        return width < 44 || height < 44;
-      })
-      .map((target) => target.textContent.trim() || target.outerHTML.slice(0, 80));
-  }, region);
 }
 
 for (const theme of ["light", "dark"] as const) {

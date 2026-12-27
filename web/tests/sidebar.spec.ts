@@ -16,6 +16,7 @@ import {
 } from "./support/preferences";
 import { holdAnswer, leaveTab, returnToTab } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
+import { addMemberWith, assignRoles, changeRole } from "./support/workspaceRoles";
 import { addMember, createWorkspace, transferOwnership } from "./support/workspaces";
 import { switchTo } from "./support/workspaceSwitching";
 
@@ -28,11 +29,15 @@ const LANGUAGES = [
     menu: "Menu",
     home: "Home",
     members: "Members",
+    roles: "Roles",
+    access: "Access",
     settings: "Settings",
     team: "Team",
     management: "Management",
     favorites: "Favorites",
     addMembers: "Add Members to favorites",
+    addRoles: "Add Roles to favorites",
+    addAccess: "Add Access to favorites",
     addSettings: "Add Settings to favorites",
     removeMembers: "Remove Members from favorites",
     removeSettings: "Remove Settings from favorites",
@@ -59,11 +64,15 @@ const LANGUAGES = [
     menu: "Menu",
     home: "Beranda",
     members: "Anggota",
+    roles: "Peran",
+    access: "Akses",
     settings: "Pengaturan",
     team: "Tim",
     management: "Pengelolaan",
     favorites: "Favorit",
     addMembers: "Tambahkan Anggota ke favorit",
+    addRoles: "Tambahkan Peran ke favorit",
+    addAccess: "Tambahkan Akses ke favorit",
     addSettings: "Tambahkan Pengaturan ke favorit",
     removeMembers: "Hapus Anggota dari favorit",
     removeSettings: "Hapus Pengaturan dari favorit",
@@ -85,6 +94,8 @@ const LANGUAGES = [
   },
 ] as const;
 const [ENGLISH] = LANGUAGES;
+
+const OWN_PERMISSIONS_URL = `${apiUrl}/api/v1/workspaces/*/members/*/effective-permissions?*`;
 
 /** The links of the group `name` in the navigation. */
 function linksOf(navigation: Locator, name: string): Locator {
@@ -179,13 +190,23 @@ for (const text of LANGUAGES) {
       await page.goto(`/${workspace.slug}`);
       await submitSignInForm(page, owner, text);
       const navigation = page.getByRole("navigation", { name: text.navigation });
-      await expect(navigation.getByRole("link")).toHaveText([text.home, text.settings]);
+      await expect(navigation.getByRole("link")).toHaveText([
+        text.home,
+        text.roles,
+        text.access,
+        text.settings,
+      ]);
 
       const search = navigation.getByRole("searchbox", { name: text.search });
       await search.fill("xyz");
       await expect(navigation.getByRole("status")).toHaveText(text.nothing);
       await search.press("Escape");
-      await expect(navigation.getByRole("link")).toHaveText([text.home, text.settings]);
+      await expect(navigation.getByRole("link")).toHaveText([
+        text.home,
+        text.roles,
+        text.access,
+        text.settings,
+      ]);
       await search.fill(text.members.toUpperCase().slice(0, 4));
       await expect(linksOf(navigation, text.results)).toHaveText([text.members]);
       await search.press("Enter");
@@ -199,8 +220,49 @@ for (const text of LANGUAGES) {
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
         text.members,
+        text.roles,
+        text.access,
         text.settings,
       ]);
+    });
+
+    test("takes the favorites that a role edit closes, and brings them back", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const member = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const role = await addMemberWith(request, workspace, owner, member, [
+        "workspace.manage_roles",
+        "workspace.update",
+      ]);
+      await page.goto(`/${workspace.slug}`);
+      await submitSignInForm(page, member, text);
+      const navigation = page.getByRole("navigation", { name: text.navigation });
+      for (const name of [text.addRoles, text.addAccess, text.addSettings]) {
+        await navigation.getByRole("button", { name }).click();
+      }
+      const favorites = linksOf(navigation, text.favorites);
+      await expect(favorites).toHaveText([text.roles, text.access, text.settings]);
+      await expect
+        .poll(async () => (await readNavigation(request, member, workspace.id)).favorites)
+        .toEqual([favorite("roles"), favorite("access"), favorite("settings")]);
+
+      await leaveTab(page);
+      await changeRole(request, workspace, owner, role.name, { permissions: [] });
+      await returnToTab(page);
+      await expect(favorites).toHaveText([text.access]);
+      await expect(linksOf(navigation, text.management)).toHaveText([text.access]);
+      await page.reload();
+      await expect(favorites).toHaveText([text.access]);
+
+      await leaveTab(page);
+      await changeRole(request, workspace, owner, role.name, {
+        permissions: ["workspace.manage_roles", "workspace.update"],
+      });
+      await returnToTab(page);
+      await expect(favorites).toHaveText([text.roles, text.access, text.settings]);
     });
 
     test("keeps an arrangement that was not saved until it is", async ({ page, request }) => {
@@ -301,7 +363,7 @@ test("keeps the sidebars of two workspaces apart on every device", async ({
   await expectSidebarWidth(device, 480);
   await expect(
     device.getByRole("navigation", { name: "Staff navigation" }).getByRole("link"),
-  ).toHaveText(["Home", "Members", "Members", "Settings"]);
+  ).toHaveText(["Home", "Members", "Members", "Roles", "Access", "Settings"]);
   await switchTo(device, "Borealis");
   await expectSidebarWidth(device, 260);
   await expect(device.getByRole("button", { name: "Team", exact: true })).toHaveAttribute(
@@ -439,6 +501,57 @@ test("loads the favorites again when the API refuses an outdated list", async ({
     .toEqual([favorite("home"), favorite("members")]);
 });
 
+test("drops a favorite that a role edit closed when the API refuses the list", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const member = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const role = await addMemberWith(request, workspace, owner, member, [
+    "workspace.manage_roles",
+    "workspace.update",
+  ]);
+  await saveNavigation(request, member, workspace.id, {
+    favorites: [favorite("roles"), favorite("settings"), favorite("access")],
+  });
+  await page.goto(`/${workspace.slug}`);
+  await submitSignInForm(page, member);
+  const navigation = page.getByRole("navigation", { name: "Staff navigation" });
+  await expect(linksOf(navigation, "Favorites")).toHaveText(["Roles", "Settings", "Access"]);
+
+  await changeRole(request, workspace, owner, role.name, {
+    permissions: ["workspace.manage_roles"],
+  });
+  await navigation.getByRole("button", { name: "Add Members to favorites" }).click();
+
+  await expect(linksOf(navigation, "Favorites")).toHaveText(["Roles", "Access", "Members"]);
+  await expect(linksOf(navigation, "Management")).toHaveText(["Roles", "Access"]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect
+    .poll(async () => (await readNavigation(request, member, workspace.id)).favorites)
+    .toEqual([favorite("roles"), favorite("access"), favorite("members")]);
+});
+
+test("leaves an owner without roles the roles, but not the settings", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await saveNavigation(request, owner, workspace.id, {
+    favorites: [favorite("settings"), favorite("roles")],
+  });
+  await assignRoles(request, workspace, owner, owner, []);
+  await page.goto(`/${workspace.slug}`);
+  await submitSignInForm(page, owner);
+
+  const navigation = page.getByRole("navigation", { name: "Staff navigation" });
+  await expect(linksOf(navigation, "Favorites")).toHaveText(["Roles"]);
+  await expect(linksOf(navigation, "Management")).toHaveText(["Roles", "Access"]);
+  await navigation.getByRole("button", { name: "Add Home to favorites" }).click();
+  await expect
+    .poll(async () => (await readNavigation(request, owner, workspace.id)).favorites)
+    .toEqual([favorite("roles"), favorite("home")]);
+});
+
 test("follows another tab in the same workspace", async ({ page, context, request }) => {
   const owner = await createUser(request, ["user"]);
   const workspace = await createWorkspace(request, owner);
@@ -461,12 +574,50 @@ test("follows another tab in the same workspace", async ({ page, context, reques
     .toMatchObject({ sidebarWidth: 480, favorites: [favorite("members")] });
 });
 
+test("keeps the whole arrangement while the permissions are on their way", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await saveNavigation(request, owner, workspace.id, {
+    favorites: [favorite("home"), favorite("settings"), favorite("members")],
+    hiddenSections: ["team"],
+    sectionOrder: ["management", "team"],
+  });
+  const answer = await holdAnswer(page, OWN_PERMISSIONS_URL);
+  await page.goto(`/${workspace.slug}`);
+  await submitSignInForm(page, owner);
+  await answer.answered;
+  const navigation = page.getByRole("navigation", { name: "Staff navigation" });
+  await expect(linksOf(navigation, "Favorites")).toHaveText(["Home", "Members"]);
+  await expect(linksOf(navigation, "Management")).toHaveText(["Access"]);
+
+  await navigation.getByRole("button", { name: "Customize sidebar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Customize sidebar" });
+  await dialog.getByRole("button", { name: "Move Members up" }).click();
+  await dialog.getByRole("button", { name: "Remove Home from favorites" }).click();
+  await dialog.getByRole("button", { name: "Move Team up" }).click();
+  await dialog.getByRole("button", { name: "Show Team" }).click();
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(() => readNavigation(request, owner, workspace.id))
+    .toMatchObject({
+      favorites: [favorite("members"), favorite("settings")],
+      hiddenSections: [],
+      sectionOrder: ["team", "management"],
+    });
+  answer.release();
+
+  await expect(linksOf(navigation, "Favorites")).toHaveText(["Members", "Settings"]);
+  await expect(linksOf(navigation, "Management")).toHaveText(["Roles", "Access", "Settings"]);
+});
+
 test("hides a section without a change of permission", async ({ page, request }) => {
   const owner = await createUser(request, ["user"]);
   const member = await createUser(request, ["user"]);
   const workspace = await createWorkspace(request, owner);
   await addMember(request, workspace, owner, member);
-  // An owner before, this member hid the section that they cannot open now.
   await saveNavigation(request, member, workspace.id, { hiddenSections: ["management", "team"] });
   await page.goto(`/${workspace.slug}/members`);
   await submitSignInForm(page, member);
@@ -476,10 +627,11 @@ test("hides a section without a change of permission", async ({ page, request })
   await navigation.getByRole("button", { name: "Customize sidebar" }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: /^Show/ })).toHaveText([
     "Show",
+    "Show",
   ]);
   await page.goto(`/${workspace.slug}/settings`);
   await expect(
-    page.getByText("Only the owner of this workspace can change its settings."),
+    page.getByText("You do not have permission to change the settings of this workspace."),
   ).toBeVisible();
 });
 

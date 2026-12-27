@@ -60,7 +60,7 @@ function explainRemoval(error: unknown): string | undefined {
         <div class="min-w-0 space-y-1">
           <NuxtLink
             :to="`/${workspace.slug}/roles/${role.id}`"
-            class="rounded-sm font-medium wrap-anywhere underline underline-offset-4"
+            class="inline-flex touch-target items-center rounded-sm font-medium wrap-anywhere underline underline-offset-4"
           >
             {{ role.name }}
           </NuxtLink>

@@ -7,7 +7,8 @@ import { asUser, createUser } from "./support/accounts";
 import { findFaintParts } from "./support/contrast";
 import { openUserMenu } from "./support/dashboards";
 import { apiUrl } from "./support/environment";
-import { PHONE } from "./support/navigation";
+import { PHONE, smallTargets } from "./support/navigation";
+import { savePreferences } from "./support/preferences";
 import { leaveTab, returnToTab } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
 import {
@@ -635,15 +636,37 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByLabel(ENGLISH.search).fill("fields");
     expect(await overflow(page)).toBe(0);
     expect(await findFaintParts(page)).toEqual([]);
-    const small = await page
-      .getByRole("main")
-      .locator("form :is(button:not([role=checkbox]), select, [role=checkbox] + label)")
-      .evaluateAll(
-        (targets) => targets.filter((target) => target.getBoundingClientRect().height < 44).length,
-      );
-    expect(small).toBe(0);
+    expect(await smallTargets(page, "main")).toEqual([]);
   });
 }
+
+test("makes every target of the pages of a workspace large enough for a finger", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize(PHONE);
+  const owner = await createUser(request, ["user"]);
+  const member = await createUser(request, ["user"]);
+  await savePreferences(request, owner, { density: "compact", fontSize: "small" });
+  const workspace = await createWorkspace(request, owner);
+  await addMemberWith(request, workspace, owner, member, ["workspace.update"]);
+  await page.goto(`/${workspace.slug}/roles`);
+  await submitSignInForm(page, owner);
+  await expect(page.locator("html")).toHaveCSS("font-size", "15px");
+  const row = roleRow(page, "Guest", ENGLISH);
+  await row.getByRole("button", { name: "Delete" }).click();
+  await row.getByRole("button", { name: "Duplicate" }).click();
+  expect(await smallTargets(page, "main")).toEqual([]);
+
+  await page.goto(`/${workspace.slug}/members`);
+  await page.getByRole("button", { name: `Change roles: ${member.email}` }).click();
+  await expect(page.getByRole("button", { name: "See the effect" })).toBeVisible();
+  expect(await smallTargets(page, "main")).toEqual([]);
+
+  await page.goto(`/${workspace.slug}/settings`);
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
+  expect(await smallTargets(page, "main")).toEqual([]);
+});
 
 /** By how many pixels the page is wider than the screen. */
 function overflow(page: Page): Promise<number> {

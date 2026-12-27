@@ -5,7 +5,7 @@ import type { components } from "~/generated/api";
 /**
  * Asks again for the open workspace whenever the user may have lost it, so that an open page does not
  * outlive the membership: when the user goes to another page of the workspace or comes back to the
- * tab, and when the API answers 404 to any request about the workspace. Such an answer means either
+ * tab, and when the API answers NOT_FOUND to any request about the workspace. Such an answer means either
  * that something in it is gone or that the user is no longer a member, and only `reload` tells which.
  * The page of the workspace calls this once, for every page below it.
  */
@@ -28,8 +28,9 @@ export function useWorkspaceAccess(
   onScopeDispose(onTabReturn(check));
 
   const refusalCheck: Middleware = {
-    onResponse({ response, params }) {
-      if (response.status === 404 && params.path?.workspaceId === workspace.value?.id) check();
+    async onResponse({ response, params }) {
+      if (params.path?.workspaceId !== workspace.value?.id) return;
+      if (isRefusal(await readRefusal(response), "NOT_FOUND")) check();
     },
   };
   $api.use(refusalCheck);

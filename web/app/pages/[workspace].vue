@@ -23,7 +23,7 @@ useWorkspaceAccess(workspace, reload);
 announceOpenWorkspace(workspace);
 
 useHead({
-  title: () => (isUnavailable.value ? messages.value.unavailable.title : workspace.value?.name),
+  title: () => (isUnavailable.value ? messages.value.unavailable.title : undefined),
 });
 
 /** Puts the current address in place of a former one. The rest of the link stays. */

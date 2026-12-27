@@ -6,6 +6,8 @@ import { workspaceMemberMessages } from "~/messages/workspaceMembers";
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
 const messages = useMessages(workspaceMemberMessages);
+useHead({ title: () => props.workspace.name });
+
 const { replaceWorkspace } = useWorkspaceAddress();
 const { data: profile, error, refresh } = useProfile();
 
@@ -21,6 +23,7 @@ const isOwner = computed(() => profile.value?.id === props.workspace.ownerId);
     <NuxtLink :to="`/${workspace.slug}/members`" :class="buttonVariants({ variant: 'outline' })">
       {{ messages.title }}
     </NuxtLink>
+    <OwnershipNotice :workspace-id="workspace.id" :is-owner="isOwner" />
     <LoadFailure v-if="error" :error="error.cause" @retry="refresh()" />
     <WorkspaceSettingsForm v-else-if="isOwner" :workspace="workspace" @changed="replaceWorkspace" />
   </div>

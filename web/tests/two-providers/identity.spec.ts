@@ -36,6 +36,7 @@ test("offers a person only what each sign-in permits", async ({ page, context })
   await expect(page.getByRole("region", { name: "Your profile" })).toContainText(email);
   await openUserMenu(page);
   await expect(page.getByRole("button", { name: "Switch to Administrator" })).toBeHidden();
+  await page.keyboard.press("Escape");
   await page.getByRole("combobox", { name: "Language" }).selectOption("Bahasa Indonesia");
   await expect(page.getByRole("heading", { name: "Dasbor Staf" })).toBeVisible();
   await openUserMenu(page);

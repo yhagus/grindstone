@@ -50,12 +50,13 @@ async function settle(
 }
 
 /** Changes when something leaves the tree or returns to it, and the Trash with it. */
-const treeContents = computed(() =>
-  tree.value?.projects
-    .flatMap((project) => (tree.value ? listBranch(tree.value, project) : []))
-    .map(({ id }) => id)
-    .toSorted()
-    .join(" "),
+const treeContents = computed(
+  () =>
+    tree.value &&
+    listEntries(tree.value)
+      .map(({ id }) => id)
+      .toSorted()
+      .join(" "),
 );
 watch(treeContents, (_, previous) => {
   // The first tree says nothing new.

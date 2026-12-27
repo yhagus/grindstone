@@ -55,6 +55,8 @@ export const projectMessages = defineMessages({
       submitting: "Creating project",
       withoutAccess:
         "Your roles let you create a project but not see what is in it. Ask somebody who manages roles in this workspace for access.",
+      privateNotPermitted:
+        "You cannot create a private project, because only those who assign roles in the whole workspace can do that.",
       notPermitted:
         "You do not have permission to create projects in this workspace. Ask somebody who manages its roles for access.",
     },
@@ -176,6 +178,8 @@ export const projectMessages = defineMessages({
       submitting: "Membuat proyek",
       withoutAccess:
         "Peran Anda mengizinkan Anda membuat proyek, tetapi tidak melihat isinya. Minta akses kepada orang yang mengelola peran di ruang kerja ini.",
+      privateNotPermitted:
+        "Anda tidak dapat membuat proyek privat, karena hanya orang yang memberikan peran di seluruh ruang kerja yang dapat melakukannya.",
       notPermitted:
         "Anda tidak memiliki izin untuk membuat proyek di ruang kerja ini. Minta akses kepada orang yang mengelola perannya.",
     },

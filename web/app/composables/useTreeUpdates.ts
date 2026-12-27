@@ -39,10 +39,13 @@ export function useTreeUpdates(): void {
 
   const changeCheck: Middleware = {
     async onResponse({ request, response, params, schemaPath }) {
-      if (!workspace.value || params.path?.workspaceId !== workspace.value.id) return;
+      const workspaceId = params.path?.workspaceId;
+      if (!workspace.value || workspaceId !== workspace.value.id) return;
       if (request.method !== "GET" && TREE_CHANGE_PATHS.test(schemaPath)) {
         await reload();
-        if (isOutdated.value) reportProblem({ kind: "not-refreshed" });
+        // The user may have gone to another workspace meanwhile.
+        const isStillOpen = workspaceId === workspace.value?.id;
+        if (isStillOpen && isOutdated.value) reportProblem({ kind: "not-refreshed" });
         return;
       }
       if (schemaPath === TREE_PATH) return;

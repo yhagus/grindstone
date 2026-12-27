@@ -6,7 +6,8 @@ interface TreeMoves {
   /**
    * Moves the folder or list `nodeId` and shows that at once. While another move is on its way, it waits
    * for the end of that, because it starts from the result. After a failure, the tree shows the saved order
-   * again, those that waited are dropped, and `<TreeNotice>` explains all of that.
+   * again, those that waited are dropped, and `<TreeNotice>` explains all of that. When the user leaves the
+   * workspace, those that still wait are dropped too, and they read about it when they come back.
    */
   moveAtOnce(nodeId: string, place: TreePlace): Promise<void>;
   /** Moves it up (`-1`) or down (`1`) in its folder, in the same way. */
@@ -15,6 +16,7 @@ interface TreeMoves {
 
 /** Where the user was before a move, to find out what it cost them. */
 interface Whereabouts {
+  workspaceId?: string;
   project?: TreeEntry;
   openEntryId?: string;
   path: string;
@@ -28,16 +30,18 @@ export function useTreeMoves(): TreeMoves {
   const messages = useMessages(treeMessages);
   const route = useRoute();
   const workspace = useOpenWorkspace();
-  const { tree, pendingMoves, isOutdated, reload } = useWorkspaceTree();
+  const { tree, isOutdated, reload } = useWorkspaceTree();
+  const { pendingMoves, isSendingMoves } = useTreeMemory();
   const { moveNode } = useTreeRequests(() => workspace.value?.id ?? "");
   const openEntry = useOpenTreeEntry();
-  const { revealBranches } = useTreeBranches();
+  const { revealContainer } = useTreeBranches();
   const { nameEntry, nameDestination } = useTreeNames();
   const { announce, reportProblem } = useTreeNotice();
   const { openDialog, closeDialog } = useFrameDialogs();
 
   function readWhereabouts(node: ReachedNode): Whereabouts {
     return {
+      workspaceId: tree.value?.workspaceId,
       project: tree.value?.find(node.projectId),
       openEntryId: openEntry.value?.id,
       path: route.path,
@@ -49,8 +53,9 @@ export function useTreeMoves(): TreeMoves {
    * with it. Returns whether that was the case.
    */
   async function handleLostProject(before: Whereabouts): Promise<boolean> {
-    const { project, openEntryId, path } = before;
-    if (!tree.value || !project) return false;
+    const { workspaceId, project, openEntryId, path } = before;
+    // In another workspace, there is nothing to compare.
+    if (!tree.value || !project || tree.value.workspaceId !== workspaceId) return false;
     const current = tree.value.find(project.id);
     const isLost = !current || (current.isPathOnly && !project.isPathOnly);
     if (!isLost) return false;
@@ -78,60 +83,80 @@ export function useTreeMoves(): TreeMoves {
     );
   }
 
-  function revealContainer(container: ReachedEntry): void {
-    const ancestors = tree.value?.ancestorsOf(container.id) ?? [];
-    revealBranches([...ancestors, container].map(({ id }) => id));
-  }
-
   async function moveAtOnce(nodeId: string, place: TreePlace): Promise<void> {
-    const node = tree.value?.find(nodeId);
-    const container = tree.value?.find(place.containerId);
+    if (!tree.value) return;
+    const node = tree.value.find(nodeId);
+    const container = tree.value.find(place.containerId);
     if (!node || !isReachedNode(node) || !container || container.isPathOnly) return;
 
-    revealContainer(container);
-    const isSending = pendingMoves.value.length > 0;
-    pendingMoves.value = [...pendingMoves.value, { nodeId, name: node.name, ...place }];
-    if (!isSending) await sendPendingMoves();
+    revealContainer(tree.value, container);
+    const { workspaceId } = tree.value;
+    pendingMoves.value = [
+      ...pendingMoves.value,
+      { workspaceId, nodeId, name: node.name, ...place },
+    ];
+    await sendPendingMoves();
   }
 
-  /** Sends the moves one after the other, until none is left or one fails. */
+  /** Sends the moves one after the other until none is left. Does nothing while that is going on already. */
   async function sendPendingMoves(): Promise<void> {
-    let [move] = pendingMoves.value;
-    while (move) {
-      await sendMove(move);
-      [move] = pendingMoves.value;
+    if (isSendingMoves.value) return;
+    isSendingMoves.value = true;
+    try {
+      let [move] = pendingMoves.value;
+      while (move) {
+        await sendMove(move);
+        [move] = pendingMoves.value;
+      }
+    } finally {
+      isSendingMoves.value = false;
     }
   }
 
-  async function sendMove({ nodeId, name, containerId, beforeId }: TreeMove): Promise<void> {
-    const node = tree.value?.find(nodeId);
-    const container = tree.value?.find(containerId);
+  /** Sends `move`, the first of those that wait, and takes it from them in any case. */
+  async function sendMove(move: TreeMove): Promise<void> {
+    const { workspaceId, nodeId, name, containerId, beforeId } = move;
+    if (tree.value?.workspaceId !== workspaceId) {
+      const names = nameMoves(dropPendingMoves(workspaceId));
+      reportProblem({ kind: "not-sent", names }, workspaceId);
+      return;
+    }
+
+    const node = tree.value.find(nodeId);
+    const container = tree.value.find(containerId);
     // The tree may have changed while this waited.
     if (!node || !isReachedNode(node) || !container || container.isPathOnly) {
-      reportProblem({ kind: "not-moved", name, dropped: dropPendingMoves() });
+      const dropped = nameOthers(move, dropPendingMoves(workspaceId));
+      reportProblem({ kind: "not-moved", name, dropped });
       return;
     }
 
     const before = readWhereabouts(node);
     try {
       await moveNode(node, container, beforeId);
-      pendingMoves.value = pendingMoves.value.slice(1);
-      announcePlace(node, container);
+      const isForgotten = !pendingMoves.value.includes(move);
+      pendingMoves.value = pendingMoves.value.filter((other) => other !== move);
+      if (!isForgotten && isOpen(workspaceId)) announcePlace(node, container);
     } catch (error) {
-      const dropped = dropPendingMoves();
+      // The session has ended or acts under another identity, which learns nothing of this.
+      if (!pendingMoves.value.includes(move)) return;
+      const dropped = nameOthers(move, dropPendingMoves(workspaceId));
       if (await handleLostProject(before)) return;
-      reportProblem({ kind: "not-moved", name, error, dropped });
+      reportProblem({ kind: "not-moved", name, error, dropped }, workspaceId);
       // The answer got lost, so the API may have moved it all the same.
-      if (!isVerdict(error)) await reload();
+      if (!isVerdict(error) && isOpen(workspaceId)) await reload();
     }
   }
 
-  /** Gives up the move that failed and those after it. Returns the names of the latter. */
-  function dropPendingMoves(): string[] {
-    const [failed, ...waiting] = pendingMoves.value;
-    pendingMoves.value = [];
-    const others = waiting.filter(({ nodeId }) => nodeId !== failed?.nodeId);
-    return [...new Set(others.map(({ name }) => name))];
+  function isOpen(workspaceId: string): boolean {
+    return workspace.value?.id === workspaceId;
+  }
+
+  /** Gives up every move in the workspace that has not ended, and returns them. */
+  function dropPendingMoves(workspaceId: string): TreeMove[] {
+    const dropped = pendingMoves.value.filter((move) => move.workspaceId === workspaceId);
+    pendingMoves.value = pendingMoves.value.filter((move) => move.workspaceId !== workspaceId);
+    return dropped;
   }
 
   return {
@@ -143,7 +168,7 @@ export function useTreeMoves(): TreeMoves {
         await handleLostProject(before);
         throw failure;
       }
-      revealContainer(container);
+      if (tree.value) revealContainer(tree.value, container);
     },
     moveAtOnce,
     async moveByOne(nodeId, step) {
@@ -153,4 +178,14 @@ export function useTreeMoves(): TreeMoves {
       if (place) await moveAtOnce(nodeId, place);
     },
   };
+}
+
+/** The names of what `moves` are about, each once. */
+function nameMoves(moves: TreeMove[]): string[] {
+  return [...new Set(moves.map(({ name }) => name))];
+}
+
+/** The names in `dropped` apart from what `failed` was about. */
+function nameOthers(failed: TreeMove, dropped: TreeMove[]): string[] {
+  return nameMoves(dropped.filter(({ nodeId }) => nodeId !== failed.nodeId));
 }

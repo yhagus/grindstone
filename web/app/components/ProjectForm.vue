@@ -3,8 +3,15 @@ import { CircleAlert } from "@lucide/vue";
 
 import { projectMessages } from "~/messages/projects";
 
-/** Creates a project with its first list and opens it. The user becomes its lead. */
-const props = defineProps<{ workspace: { id: string; slug: string } }>();
+/**
+ * Creates a project with its first list and opens it. The user becomes its lead. A private one gives them
+ * roles in it, so the API asks for `membership.assign_roles` in the workspace too, which `canAssignRoles`
+ * tells.
+ */
+const props = defineProps<{
+  workspace: { id: string; slug: string };
+  canAssignRoles: boolean;
+}>();
 
 const { $api } = useNuxtApp();
 const messages = useMessages(projectMessages);
@@ -15,7 +22,14 @@ const identifier = ref("");
 const description = ref("");
 const icon = ref("");
 const timeZone = ref(readDeviceTimeZone());
-const visibility = ref<ProjectVisibility>("workspace");
+const chosenVisibility = ref<ProjectVisibility>("workspace");
+/** The user can lose the permission after they chose. */
+const visibility = computed<ProjectVisibility>({
+  get: () => (props.canAssignRoles ? chosenVisibility.value : "workspace"),
+  set: (chosen) => {
+    chosenVisibility.value = chosen;
+  },
+});
 
 // The identifier follows the name until the user writes their own.
 watch(name, (current, previous) => {
@@ -81,11 +95,17 @@ const problem = computed(() =>
         :error="timeZoneError"
       />
       <ChoiceGroup
+        v-if="canAssignRoles"
         v-model="visibility"
         :name="messages.fields.visibility"
         :options="messages.visibilities"
         :hint="messages.fields.visibilityHint"
       />
+      <div v-else class="space-y-2 text-sm">
+        <p class="font-medium">{{ messages.fields.visibility }}</p>
+        <p>{{ messages.visibilities[visibility] }}</p>
+        <p class="text-muted-foreground">{{ messages.create.privateNotPermitted }}</p>
+      </div>
       <Button
         type="submit"
         class="touch-target aria-disabled:opacity-50"

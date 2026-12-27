@@ -70,22 +70,33 @@ export function readSidebar(stored: unknown): Partial<SidebarState> {
   });
 }
 
+/** What to save instead of favorites that the API refused. */
+interface AdaptedFavorites {
+  favorites: Favorite[];
+  /** Whether favorites that the user added are not in it. */
+  lacksNewPins: boolean;
+}
+
 /**
- * The favorites to save instead of `refused`, which holds one that the user may no longer open. The
- * API leaves that one out of `current`, although it was in `known`.
+ * Adapts `refused`, which holds a favorite that the user may not open. When that was in `known`, the API
+ * leaves it out of `current`, and everything else stays. Otherwise it is among the new ones. The API does not
+ * say which, so none of them stays, but the order and what the user removed do.
  */
 export function adaptFavorites(
-  refused: Partial<SidebarState>,
+  refused: readonly Favorite[],
   known: SidebarState,
   current: SidebarState,
-): Partial<SidebarState> {
-  const includes = (list: SidebarState["favorites"], id: string) =>
+): AdaptedFavorites {
+  const includes = (list: readonly Favorite[], id: string) =>
     list.some((favorite) => favorite.id === id);
-  return {
-    favorites: refused.favorites?.filter(
-      ({ id }) => !includes(known.favorites, id) || includes(current.favorites, id),
-    ),
-  };
+
+  const stillOpen = refused.filter(
+    ({ id }) => !includes(known.favorites, id) || includes(current.favorites, id),
+  );
+  if (stillOpen.length < refused.length) return { favorites: stillOpen, lacksNewPins: false };
+
+  const favorites = refused.filter(({ id }) => includes(current.favorites, id));
+  return { favorites, lacksNewPins: favorites.length < refused.length };
 }
 
 export function readLastSidebarScope(): SidebarScope | undefined {

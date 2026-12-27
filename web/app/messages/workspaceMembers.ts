@@ -82,7 +82,8 @@ export const workspaceMemberMessages = defineMessages({
       title: "Invitations for you",
       empty: "You have no open invitations.",
       accept: "Accept",
-      closed: "This invitation is no longer open. Ask the owner of the workspace for a new one.",
+      closed:
+        "This invitation is no longer open. Ask somebody who can invite people to the workspace for a new one.",
     },
   },
   id: {
@@ -167,7 +168,8 @@ export const workspaceMemberMessages = defineMessages({
       title: "Undangan untuk Anda",
       empty: "Anda tidak memiliki undangan yang terbuka.",
       accept: "Terima",
-      closed: "Undangan ini sudah tidak terbuka. Minta undangan baru kepada pemilik ruang kerja.",
+      closed:
+        "Undangan ini sudah tidak terbuka. Minta undangan baru kepada orang yang dapat mengundang ke ruang kerja itu.",
     },
   },
 });

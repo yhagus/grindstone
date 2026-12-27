@@ -11,7 +11,9 @@ const messages = useMessages(workspaceRoleMessages);
 const common = useMessages(accessManagementMessages);
 const trigger = useTemplateRef("trigger");
 const panel = useTemplateRef("panel");
-const isOpen = ref(false);
+const { isOpen, open, close } = useInlinePanel(panel, trigger, (opened) =>
+  opened.querySelector("input")?.select(),
+);
 
 function duplicate(name: string): Promise<WorkspaceRole> {
   const params = { path: { workspaceId: props.workspace.id, roleId: props.role.id } };
@@ -22,18 +24,6 @@ function duplicate(name: string): Promise<WorkspaceRole> {
     }),
   );
 }
-
-async function open(): Promise<void> {
-  isOpen.value = true;
-  await nextTick();
-  panel.value?.querySelector("input")?.select();
-}
-
-async function close(): Promise<void> {
-  isOpen.value = false;
-  await nextTick();
-  trigger.value?.focus();
-}
 </script>
 
 <template>
@@ -43,7 +33,6 @@ async function close(): Promise<void> {
     role="group"
     :aria-label="messages.duplicate.title(role.name)"
     class="w-full max-w-sm rounded-md border p-3"
-    @keydown.esc="close"
   >
     <RoleNameForm
       :workspace="workspace"

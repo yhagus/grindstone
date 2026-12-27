@@ -5,6 +5,8 @@ import { workspaceAccessMessages } from "~/messages/workspaceAccess";
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
 const { $api } = useNuxtApp();
+const route = useRoute();
+const router = useRouter();
 const messages = useMessages(workspaceAccessMessages);
 const memberFieldId = useId();
 const resourceFieldId = useId();
@@ -31,22 +33,26 @@ const {
   },
 );
 
-const chosenMemberId = ref<string>();
-/** The chosen member, or the user themself, who is also the only choice of those who assign no roles. */
-const chosenMember = computed(
-  () => members.value?.find(({ user }) => user.id === chosenMemberId.value)?.user,
-);
+/** The member in the address, so that a reload and Back show the same one, else the user themself. */
 const memberId = computed({
-  get: () => chosenMember.value?.id ?? ownId.value ?? "",
+  get: () => {
+    const { member } = route.query;
+    return typeof member === "string" ? member.toLowerCase() : (ownId.value ?? "");
+  },
   set: (id) => {
-    chosenMemberId.value = id;
+    const member = id === ownId.value ? undefined : id;
+    void router.replace({ query: { ...route.query, member } });
   },
 });
-const title = computed(() =>
-  chosenMember.value && chosenMember.value.id !== ownId.value
-    ? messages.value.accessOf(chosenMember.value.name)
-    : messages.value.ownAccess,
+const isOwnAccess = computed(() => memberId.value === ownId.value);
+const chosenMember = computed(
+  () => members.value?.find(({ user }) => user.id === memberId.value)?.user,
 );
+/** `undefined` when the page cannot show the access of the member. */
+const title = computed(() => {
+  if (isOwnAccess.value) return messages.value.ownAccess;
+  return chosenMember.value && messages.value.accessOf(chosenMember.value.name);
+});
 
 /** Later specs add projects and folders. */
 const resources = computed<[AccessResource, ...AccessResource[]]>(() => [
@@ -104,7 +110,9 @@ async function retry(): Promise<void> {
         </div>
       </div>
 
+      <p v-if="!title">{{ canAssign ? messages.notMember : messages.notPermitted }}</p>
       <MemberAccess
+        v-else
         :key="`${memberId}:${resource.kind}:${resource.id}`"
         :workspace="workspace"
         :user-id="memberId"

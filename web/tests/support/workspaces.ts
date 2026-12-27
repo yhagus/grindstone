@@ -38,6 +38,8 @@ export const LANGUAGES = [
     notPermitted:
       "You do not have permission to create a workspace. Ask an administrator for access.",
     unavailable: "This workspace is not available",
+    unavailableDetail:
+      "The address may be wrong, or you may not be a member. Ask somebody who can invite people to the workspace for access.",
     save: "Save changes",
     saved: "The changes are saved.",
     changedMeanwhile:
@@ -81,6 +83,8 @@ export const LANGUAGES = [
     notPermitted:
       "Anda tidak memiliki izin untuk membuat ruang kerja. Minta akses kepada administrator.",
     unavailable: "Ruang kerja ini tidak tersedia",
+    unavailableDetail:
+      "Alamatnya mungkin salah, atau Anda bukan anggotanya. Minta akses kepada orang yang dapat mengundang ke ruang kerja itu.",
     save: "Simpan perubahan",
     saved: "Perubahan sudah disimpan.",
     changedMeanwhile:

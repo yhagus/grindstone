@@ -525,7 +525,7 @@ pipeline does not replace this review.
 ## Request and response conventions
 
 Import `buf/validate/validate.proto` for request rules. The server normalizes
-email, name, description and search before validation. Use optional int32
+email, name, description, search and approved domains before validation. Use optional int32
 fields for `page` and `limit` so missing values default to 1 and 20.
 For updates, use optional scalars and wrap each repeated field in a message
 with a single repeated field called `values`. HTTP clients send a plain array.

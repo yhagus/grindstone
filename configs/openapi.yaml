@@ -612,8 +612,6 @@ openapiOptions:
       option: {jsonSchema: {required: [retentionDays]}}
     - message: api.workspace.v1.StatusCategoryView
       option: {jsonSchema: {required: [id, name, color, isStarted, isCompleted, isCancelled, effect, createdAt, updatedAt]}}
-    - message: api.workspace.v1.StatusCategories
-      option: {jsonSchema: {required: [items]}}
     - message: api.workspace.v1.CreateStatusCategoryRequest
       option: {jsonSchema: {required: [name, color]}}
     - message: api.workspace.v1.UpdateStatusCategoryRequest

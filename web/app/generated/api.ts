@@ -2114,10 +2114,7 @@ export interface components {
              */
             activeIdentity: "" | "administrator" | "staff";
         };
-        /** @description StatusCategories are all categories of a workspace, in their order. */
-        v1StatusCategories: {
-            items: components["schemas"]["v1StatusCategoryView"][];
-        };
+        v1StatusCategories: components["schemas"]["v1StatusCategoryView"][];
         v1StatusCategoryIds: string[];
         v1StatusCategoryView: {
             /** Format: uuid */

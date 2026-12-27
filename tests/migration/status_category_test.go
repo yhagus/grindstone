@@ -52,7 +52,7 @@ func testStatusCategories(t *testing.T) {
 func (s team) categories(t *testing.T) []statusCategory {
 	t.Helper()
 	b, _ := apiHTTP(t, s.base, "GET", s.path("status-categories"), "", s.owner, 200, "")
-	return decoded[struct{ Items []statusCategory }](t, b).Items
+	return decoded[[]statusCategory](t, b)
 }
 
 // requireCategories requires exactly these categories in this order.
@@ -224,7 +224,7 @@ func testCategoryOrder(t *testing.T, a identityAdmin) {
 	b := s.arrange(t, s.owner, []string{strings.ToUpper(ids[4]), ids[0], ids[3], ids[1], ids[2]}, ids, 200, "")
 	// An order changes no category, so an edit that started before still applies.
 	want := []statusCategory{seeded[4], seeded[0], seeded[3], seeded[1], seeded[2]}
-	if got := decoded[struct{ Items []statusCategory }](t, b).Items; !reflect.DeepEqual(got, want) {
+	if got := decoded[[]statusCategory](t, b); !reflect.DeepEqual(got, want) {
 		t.Errorf("arranged as %s, want %+v", b, want)
 	}
 	s.requireCategories(t, want...)

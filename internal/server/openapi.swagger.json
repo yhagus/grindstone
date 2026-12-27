@@ -6605,20 +6605,11 @@
       ]
     },
     "v1StatusCategories": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1StatusCategoryView"
-          }
-        }
-      },
-      "description": "StatusCategories are all categories of a workspace, in their order.",
-      "required": [
-        "items"
-      ]
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1StatusCategoryView"
+      }
     },
     "v1StatusCategoryIds": {
       "type": "array",

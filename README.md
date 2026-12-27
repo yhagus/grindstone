@@ -721,7 +721,7 @@ The status categories of a workspace group the statuses of its workflows for rep
 
 | Operation | Permission | Does |
 | --- | --- | --- |
-| `GET …/status-categories` | Member | Lists all categories as `items`, in their order |
+| `GET …/status-categories` | Member | Lists all categories in their order |
 | `POST …/status-categories` with `{"name": "Verification", "color": "#0091ff", "isStarted": true}` | `workflow.manage` | Adds a category as the last one |
 | `PATCH …/status-categories/{categoryId}` with `{"updatedAt": "<updatedAt>", "name": "Review"}` | `workflow.manage` | Changes the given fields |
 | `PUT …/status-categories/order` with `{"ids": ["<category ID>"], "expectedIds": ["<category ID>"]}` | `workflow.manage` | Orders them. Both lists name every category once |
@@ -887,8 +887,7 @@ For updates, use optional scalars and wrap each repeated field in a message
 with a single repeated field called `values`. HTTP clients send a plain array.
 Omitting the field leaves it unchanged. Sending `[]` clears it.
 
-Responses containing only a repeated `items` field become bare JSON arrays, except the
-[status categories](#status-categories), which stay an object.
+Responses containing only a repeated `items` field become bare JSON arrays.
 Use wrapper types for nullable fields. HTTP failures include `statusCode`,
 `errorCode` and `message`. Validation adds `details` sorted by field path.
 

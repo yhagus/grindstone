@@ -237,7 +237,7 @@ var (
 		"id": id, "name": text, "color": text, "isStarted": boolean, "isCompleted": boolean, "isCancelled": boolean,
 		"effect": oneOf("not_started", "in_progress", "completed", "cancelled"), "createdAt": instant, "updatedAt": instant,
 	})
-	statusCategories = object(map[string]shape{"items": arrayOf(*statusCategoryView)})
+	statusCategories = arrayOf(*statusCategoryView)
 	trashSettings    = object(map[string]shape{"retentionDays": integer})
 	revision         = object(map[string]shape{"updatedAt": instant})
 	newNode          = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})
@@ -937,7 +937,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "StatusCategoryService_DeleteStatusCategory", request{token: owner, params: categoryID}, 404, "NOT_FOUND")
 	listed, _ := c.ok(t, "StatusCategoryService_ListStatusCategories", request{token: owner, params: workspaceID})
 	var order []string
-	for _, item := range listed.(map[string]any)["items"].([]any) {
+	for _, item := range listed.([]any) {
 		order = append(order, field(t, item, "id"))
 	}
 	turned := slices.Clone(order)

@@ -29,6 +29,9 @@ export const workspaceMessages = defineMessages({
       choose: "Choose as owner",
       chooseAnother: "Choose someone else",
       staffDisabled: "Staff access is disabled.",
+      email: "Owner's email",
+      searchForbidden:
+        "You do not have permission to search for users. Enter the address of someone with Staff access.",
     },
     create: {
       title: "Create a workspace",
@@ -100,6 +103,9 @@ export const workspaceMessages = defineMessages({
       choose: "Pilih sebagai pemilik",
       chooseAnother: "Pilih orang lain",
       staffDisabled: "Akses Staf dinonaktifkan.",
+      email: "Email pemilik",
+      searchForbidden:
+        "Anda tidak memiliki izin untuk mencari pengguna. Masukkan alamat orang yang memiliki akses Staf.",
     },
     create: {
       title: "Buat ruang kerja baru",

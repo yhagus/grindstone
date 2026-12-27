@@ -50,6 +50,10 @@ export const LANGUAGES = [
     ownerIneligible:
       "This person cannot own a workspace. The owner needs an account with Staff access.",
     ownerRequired: "Choose who owns the workspace.",
+    requiredOwnerEmail: "Owner's email",
+    searchForbidden:
+      "You do not have permission to search for users. Enter the address of someone with Staff access.",
+    emailInvalid: "Enter a valid email address, such as name@example.com.",
   },
   {
     locale: "id-ID",
@@ -89,6 +93,10 @@ export const LANGUAGES = [
     ownerIneligible:
       "Orang ini tidak dapat memiliki ruang kerja. Pemilik memerlukan akun dengan akses Staf.",
     ownerRequired: "Pilih siapa pemilik ruang kerja ini.",
+    requiredOwnerEmail: "Email pemilik",
+    searchForbidden:
+      "Anda tidak memiliki izin untuk mencari pengguna. Masukkan alamat orang yang memiliki akses Staf.",
+    emailInvalid: "Masukkan alamat email yang valid, misalnya nama@example.com.",
   },
 ] as const;
 
@@ -221,16 +229,16 @@ export async function removeMember(
 
 type Permission = components["schemas"]["v1RoleView"]["permissions"][number];
 
-/** Creates a user whose only permission is this one. It also decides which dashboard they open. */
+/** Creates a user with these permissions only. They also decide which dashboard the user opens. */
 export async function createUserWithPermission(
   request: APIRequestContext,
-  permission: Permission,
+  ...permissions: Permission[]
 ): Promise<Account> {
   const account = newAccount();
   await asAdministrator(request, async (headers) => {
     const creation = await request.post(`${apiUrl}/api/v1/roles`, {
       headers,
-      data: { name: `only-${randomUUID()}`, permissions: [permission] },
+      data: { name: `only-${randomUUID()}`, permissions },
     });
     expect(creation.status()).toBe(201);
     const role: components["schemas"]["v1RoleView"] = await creation.json();

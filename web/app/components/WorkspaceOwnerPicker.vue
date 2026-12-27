@@ -7,13 +7,27 @@ type User = components["schemas"]["v1UserView"];
 
 /** Finds the Staff user who will own a workspace. It holds a form, so keep it out of another one. */
 defineProps<{ error?: string }>();
+/** The user may not search for users, so the page has to ask for the owner in another way. */
+const emit = defineEmits<{ searchForbidden: [] }>();
 const owner = defineModel<User | undefined>({ required: true });
 
 const messages = useMessages(workspaceMessages);
 const accessManagement = useMessages(accessManagementMessages);
-const { search, load } = useUserSearch(() => "staff");
+const { search, load: loadUsers } = useUserSearch(() => "staff");
 const titleId = useId();
 const group = useTemplateRef("group");
+
+const load = computed(() => {
+  const request = loadUsers.value;
+  return async (page: number) => {
+    try {
+      return await request(page);
+    } catch (failure) {
+      if (isRefusal(failure, "AUTH_FORBIDDEN")) emit("searchForbidden");
+      throw failure;
+    }
+  };
+});
 
 function isEligible(user: User): boolean {
   return user.identities.some(({ identityType, enabled }) => identityType === "staff" && enabled);

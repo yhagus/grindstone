@@ -456,6 +456,14 @@ test.describe("on a narrow screen", () => {
     await expect(drawer).toBeHidden();
     await expect(page.getByRole("main")).toBeFocused();
 
+    // Also for the link to the page that is open already.
+    await menu.press("Enter");
+    await drawer.getByRole("link", { name: "Users" }).press("Enter");
+    await expect(drawer).toBeHidden();
+    await expect(menu).toBeFocused();
+    await expect(page).toHaveURL("/admin/users");
+    await page.getByRole("main").focus();
+
     await page.keyboard.press("Shift+Tab");
     await menu.press("Enter");
     await page.goBack();

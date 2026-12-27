@@ -121,7 +121,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	trees := &service.TreeService{Tree: biz.TreeUsecase{Repo: store, Catalog: catalog, Audit: audit}}
 	trash := biz.TrashUsecase{Repo: store, Audit: audit}
 	categories := &service.StatusCategoryService{Categories: biz.StatusCategoryUsecase{Repo: store, Audit: audit}}
-	workflows := &service.WorkflowService{Workflows: biz.WorkflowUsecase{Repo: store, Audit: audit}, Roles: workspaceRoles.Roles}
+	workflows := &service.WorkflowService{Workflows: biz.WorkflowUsecase{Repo: store, Audit: audit}, Roles: workspaceRoles.Roles, Tree: trees.Tree}
 	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
 	preferences := &service.PreferencesService{Preferences: biz.PreferencesUsecase{Repo: store}}
 	guard := server.NewGuard(cfg, cache)

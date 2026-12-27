@@ -64,7 +64,7 @@ func checkKeys(obj map[string]any, desc protoreflect.MessageDescriptor, prefix s
 			delete(obj, key)
 			continue
 		}
-		if fd.Message() == nil || fd.Message().ParentFile().Package() == "google.protobuf" {
+		if fd.Message() == nil || fd.IsMap() || fd.Message().ParentFile().Package() == "google.protobuf" {
 			continue
 		}
 		if listWrapper(fd.Message()) {

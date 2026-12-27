@@ -15,6 +15,8 @@ type WorkflowService struct {
 	Workflows biz.WorkflowUsecase
 	// Roles holds the grants of the transitions.
 	Roles biz.WorkspaceRoleUsecase
+	// Tree knows which workflow a list has.
+	Tree biz.TreeUsecase
 }
 
 func (s *WorkflowService) ListWorkflows(ctx context.Context, in *v1.ListWorkflowsRequest) (*v1.ListWorkflowsResponse, error) {
@@ -43,8 +45,12 @@ func (s *WorkflowService) CreateWorkflow(ctx context.Context, in *v1.CreateWorkf
 }
 
 func (s *WorkflowService) UpdateWorkflow(ctx context.Context, in *v1.UpdateWorkflowRequest) (*v1.WorkflowView, error) {
-	return workflowReply(s.Workflows.Update(ctx, CurrentActor(ctx), in.WorkspaceId, in.WorkflowId,
-		biz.WorkflowPatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Description: in.Description}))
+	patch := biz.WorkflowPatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Description: in.Description}
+	if in.ChildrenPolicy != nil {
+		policy := biz.ChildrenPolicy(*in.ChildrenPolicy)
+		patch.ChildrenPolicy = &policy
+	}
+	return workflowReply(s.Workflows.Update(ctx, CurrentActor(ctx), in.WorkspaceId, in.WorkflowId, patch))
 }
 
 func (s *WorkflowService) DeleteWorkflow(ctx context.Context, in *v1.DeleteWorkflowRequest) (*v1.DeleteWorkflowResponse, error) {
@@ -76,10 +82,11 @@ func workflowReply(wf biz.Workflow, err error) (*v1.WorkflowView, error) {
 }
 
 func workflowView(wf biz.Workflow) *v1.WorkflowView {
-	out := &v1.WorkflowView{Id: wf.ID, Name: wf.Name, Description: wf.Description, Statuses: statusViews(wf),
+	out := &v1.WorkflowView{Id: wf.ID, Name: wf.Name, Description: wf.Description, ChildrenPolicy: string(wf.ChildrenPolicy), Statuses: statusViews(wf),
 		CreatedAt: timestamppb.New(wf.CreatedAt), UpdatedAt: timestamppb.New(wf.UpdatedAt)}
 	for _, t := range wf.Transitions {
-		out.Transitions = append(out.Transitions, &v1.WorkflowView_Transition{Id: t.ID, FromStatusId: t.FromStatusID, ToStatusId: t.ToStatusID})
+		out.Transitions = append(out.Transitions, &v1.WorkflowView_Transition{Id: t.ID, FromStatusId: t.FromStatusID, ToStatusId: t.ToStatusID,
+			Requirements: requirementViews(t.Requirements)})
 	}
 	return out
 }
@@ -92,6 +99,22 @@ func statusViews(wf biz.Workflow) []*v1.WorkflowView_Status {
 	return views
 }
 
+// optional returns nil for an empty text, which leaves the field out of the reply.
+func optional(text string) *string {
+	if text == "" {
+		return nil
+	}
+	return &text
+}
+
+func requirementViews(requirements []biz.Requirement) []*v1.TransitionRequirementView {
+	views := make([]*v1.TransitionRequirementView, len(requirements))
+	for i, r := range requirements {
+		views[i] = &v1.TransitionRequirementView{Id: r.ID, Kind: string(r.Kind), Key: optional(r.Key), Name: optional(r.Name), IsHidden: r.Hidden}
+	}
+	return views
+}
+
 // listWorkflowView shows the workflow of a list with the grants that the caller has
 // there.
 func listWorkflowView(effective biz.EffectiveWorkflow) *v1.ListWorkflowView {
@@ -100,17 +123,46 @@ func listWorkflowView(effective biz.EffectiveWorkflow) *v1.ListWorkflowView {
 		return out
 	}
 	wf := effective.Workflow
-	out.Workflow = &v1.ListWorkflowView_Workflow{Id: wf.ID, Name: wf.Name, Description: wf.Description, Statuses: statusViews(wf),
+	out.Workflow = &v1.ListWorkflowView_Workflow{Id: wf.ID, Name: wf.Name, Description: wf.Description, ChildrenPolicy: string(wf.ChildrenPolicy), Statuses: statusViews(wf),
 		CreatedAt: timestamppb.New(wf.CreatedAt), UpdatedAt: timestamppb.New(wf.UpdatedAt)}
 	for _, t := range wf.Transitions {
 		out.Workflow.Transitions = append(out.Workflow.Transitions, &v1.ListWorkflowView_Workflow_Transition{
-			Id: t.ID, FromStatusId: t.FromStatusID, ToStatusId: t.ToStatusID, Conditions: conditionNames(effective.Granted[t.ID])})
+			Id: t.ID, FromStatusId: t.FromStatusID, ToStatusId: t.ToStatusID, Conditions: conditionNames(effective.Granted[t.ID]),
+			Requirements: requirementViews(t.Requirements)})
 	}
 	return out
 }
 
 func (s *WorkflowService) AddWorkflowTransition(ctx context.Context, in *v1.AddWorkflowTransitionRequest) (*v1.WorkflowView, error) {
 	return workflowReply(s.Workflows.AddTransition(ctx, CurrentActor(ctx), in.WorkspaceId, in.WorkflowId, in.UpdatedAt.AsTime(), in.FromStatusId, in.ToStatusId))
+}
+
+func (s *WorkflowService) UpdateTransitionRequirements(ctx context.Context, in *v1.UpdateTransitionRequirementsRequest) (*v1.WorkflowView, error) {
+	requirements := make([]biz.Requirement, len(in.Requirements.Values))
+	for i, r := range in.Requirements.Values {
+		requirements[i] = biz.Requirement{Kind: biz.RequirementKind(r.Kind), Key: r.GetKey(), Name: r.GetName()}
+	}
+	return workflowReply(s.Workflows.SetRequirements(ctx, CurrentActor(ctx), in.WorkspaceId, in.WorkflowId, in.TransitionId, in.UpdatedAt.AsTime(), requirements))
+}
+
+func (s *WorkflowService) CheckTransition(ctx context.Context, in *v1.CheckTransitionRequest) (*v1.TransitionCheckView, error) {
+	item := biz.TransitionItem{Fields: in.Item.Fields, CustomFields: in.Item.CustomFields, Relationships: in.Item.Relationships, ReviewLink: in.Item.GetReviewLink()}
+	for _, child := range in.Item.Children {
+		item.SubItems = append(item.SubItems, biz.SubItem{Title: child.Title, StatusID: child.StatusId})
+	}
+	check, err := s.Tree.CheckTransition(ctx, CurrentActor(ctx), in.WorkspaceId, biz.ProposedTransition{WorkflowID: in.WorkflowId,
+		FromStatusID: in.FromStatusId, ToStatusID: in.ToStatusId, ListID: in.GetListId(), Item: item,
+		CreatedByActor: in.Item.GetIsCreatedByMe(), AssignedToActor: in.Item.GetIsAssignedToMe(), Confirmed: in.GetConfirmed()})
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.TransitionCheckView{Outcome: string(check.Outcome), HasTransition: check.HasTransition, IsGranted: check.Granted,
+		ChildrenPolicy: optional(string(check.Policy)), UnfinishedChildren: check.Unfinished}
+	for _, r := range check.Requirements {
+		out.Requirements = append(out.Requirements, &v1.TransitionCheckView_Requirement{Id: r.ID, Kind: string(r.Kind), Key: optional(r.Key),
+			Name: optional(r.Name), IsMet: r.Met, IsHidden: r.Hidden})
+	}
+	return out, nil
 }
 
 func (s *WorkflowService) DeleteWorkflowTransition(ctx context.Context, in *v1.DeleteWorkflowTransitionRequest) (*v1.DeleteWorkflowTransitionResponse, error) {

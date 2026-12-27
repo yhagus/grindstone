@@ -95,6 +95,12 @@ func (t actorTree) reaches(scopeID string) bool {
 // sees reports whether the actor may open the node. A path does not count.
 func (t actorTree) sees(n Node) bool { return t.reaches(n.ScopeID()) }
 
+// project returns the project of n, which has to be in the tree.
+func (t actorTree) project(n Node) Project {
+	i := slices.IndexFunc(t.projects, func(p Project) bool { return p.ID == n.ProjectID })
+	return t.projects[i]
+}
+
 func (t actorTree) allows(scopeID, permission string) bool {
 	return t.access.Decide(t.actorID, scopeID).Allows(permission)
 }

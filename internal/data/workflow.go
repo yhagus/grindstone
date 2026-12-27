@@ -59,13 +59,13 @@ func requirementDocuments(requirements []biz.Requirement) []requirementDocument 
 
 // WithWorkflowSnapshot implements biz.WorkflowRepo.
 func (s *Store) WithWorkflowSnapshot(ctx context.Context, fn func(biz.WorkflowSnapshot) error) error {
-	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
+	return s.withItemSnapshot(ctx, func(snapshot itemSnapshot) error { return fn(snapshot) })
 }
 
 // WithWorkflowTransaction runs fn in a transaction covering the workflows of a
 // workspace.
 func (s *Store) WithWorkflowTransaction(ctx context.Context, fn func(biz.WorkflowWriter) error) error {
-	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
+	return s.withItemTransaction(ctx, func(w itemWriter) error { return fn(w) })
 }
 
 // Workflow implements the reading of one workflow in biz.WorkflowSnapshot and
@@ -133,7 +133,7 @@ func findWorkflows(query *gorm.DB) ([]biz.Workflow, error) {
 }
 
 func (w workspaceWriter) Workflow(ctx context.Context, workspaceID, id string) (biz.Workflow, error) {
-	return (&Store{w.tx}).Workflow(ctx, workspaceID, id)
+	return (&Store{db: w.tx}).Workflow(ctx, workspaceID, id)
 }
 
 func (w workspaceWriter) InsertWorkflow(ctx context.Context, wf biz.Workflow) error {
@@ -223,6 +223,52 @@ func (w workspaceWriter) ExistingTransitions(ctx context.Context, workspaceID st
 			SELECT from_status_id::text || ':' || to_status_id::text AS target FROM workflow_transitions WHERE workspace_id = ?
 		) AS edges WHERE target IN ?`, workspaceID, targets).Scan(&existing).Error
 	return existing, err
+}
+
+func (w workspaceWriter) DeleteStatuses(ctx context.Context, workspaceID string, ids []string) error {
+	return w.tx.WithContext(ctx).Where("workspace_id = ? AND id = ANY(?::uuid[])", workspaceID, anyOf(ids)).Delete(&workflowStatus{}).Error
+}
+
+// WorkflowPlaces implements the reading of everything with a workflow in
+// biz.WorkflowSnapshot and others. Like WorkflowInUse it includes the Trash, so it does
+// not start at currentProjects and projectNodes.
+func (s *Store) WorkflowPlaces(ctx context.Context, workspaceID, projectID string) (biz.WorkflowPlaces, error) {
+	places := biz.WorkflowPlaces{Trashed: map[string]bool{}}
+	matching := func(table, project string) *gorm.DB {
+		query := s.db.WithContext(ctx).Table(table).Select("*, deletion_id IS NOT NULL AS trashed").Where("workspace_id = ?", workspaceID)
+		if projectID != "" {
+			query = query.Where(project+" = ?", projectID)
+		}
+		return query.Order("name, id")
+	}
+	var projects []struct {
+		Project project `gorm:"embedded"`
+		Trashed bool
+	}
+	if err := matching("projects", "id").Find(&projects).Error; err != nil {
+		return biz.WorkflowPlaces{}, err
+	}
+	for _, row := range projects {
+		p := row.Project
+		places.Projects = append(places.Projects, biz.Project{ID: p.ID, WorkspaceID: p.WorkspaceID, Name: p.Name, WorkflowID: valueOf(p.WorkflowID)})
+		places.Trashed[p.ID] = row.Trashed
+	}
+	var lists []struct {
+		Node    projectNode `gorm:"embedded"`
+		Trashed bool
+	}
+	if err := matching("project_nodes", "project_id").Where("kind = ?", biz.ListNode).Find(&lists).Error; err != nil {
+		return biz.WorkflowPlaces{}, err
+	}
+	for _, row := range lists {
+		places.Lists = append(places.Lists, row.Node.entity())
+		places.Trashed[row.Node.ID] = row.Trashed
+	}
+	return places, nil
+}
+
+func (w workspaceWriter) WorkflowPlaces(ctx context.Context, workspaceID, projectID string) (biz.WorkflowPlaces, error) {
+	return (&Store{db: w.tx}).WorkflowPlaces(ctx, workspaceID, projectID)
 }
 
 func (w workspaceWriter) WorkflowInUse(ctx context.Context, workspaceID, id string) (bool, error) {

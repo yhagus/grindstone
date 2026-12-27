@@ -40,7 +40,11 @@ When a parent enters a status whose category counts as completed, each workflow 
 
 ## Changes and moves
 
-Before deleting an in-use status, show the affected work items, transitions, automations and projects. Require a replacement for the affected items. Preserve the original status information in each item's [activity history](0008-configure-work-items-and-preserve-activity.md#activity-history).
+Before retiring an in-use status, show the affected work items, transitions, automations, lists and projects. Name only what the reader can open and count the rest, including what is in the Trash. Require a replacement from the same workflow for the affected items. The transitions of the retired status end with their grants. The replacement gains neither, so a mapping never authorizes an action. Preserve the original status information in each item's [activity history](0008-configure-work-items-and-preserve-activity.md#activity-history).
+
+Choosing another workflow for a project or list works the same way: each status with work items that the new workflow lacks needs a replacement there. Items in lists with an override stay as they are when the default changes. Items in the Trash are mapped too, because they can return.
+
+The change applies to what the preview showed. If a project, list, work item, transition or grant changed since, the server refuses it and asks for another look.
 
 When moving an item between lists in one project, check destination permissions and the receiving list's workflow. If the current status is unavailable there, require the user to select a valid destination status. For a bulk move, let the user map each incompatible source status to a destination status. Keep each item's key and activity history.
 

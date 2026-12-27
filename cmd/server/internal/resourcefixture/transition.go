@@ -40,6 +40,9 @@ func (s *Service) SubmitTransition(ctx context.Context, in *SubmitTransitionRequ
 		if err := tx.Model(&item{}).Where("id = ?", stored.ID).Update("status", strings.ToLower(in.StatusId)).Error; err != nil {
 			return err
 		}
+		if err := recordTransition(tx, stored, strings.ToLower(in.StatusId), actor); err != nil {
+			return err
+		}
 		_, err = s.Outbox.Record(ctx, w, biz.OutboxMessage{Kind: itemChanged, Payload: []byte(stored.ID)})
 		return err
 	})
@@ -47,6 +50,14 @@ func (s *Service) SubmitTransition(ctx context.Context, in *SubmitTransitionRequ
 		return nil, err
 	}
 	return &SubmitTransitionResponse{}, nil
+}
+
+// recordTransition adds the change of the status to the history of the item, with the
+// names that the statuses have now.
+func recordTransition(tx *gorm.DB, stored item, toStatusID string, actor biz.Actor) error {
+	return tx.Exec(`INSERT INTO fixture_item_history(item_id, from_status, to_status, actor_id, changed_at)
+		SELECT ?, former.name, next.name, ?, clock_timestamp() FROM workflow_statuses AS former, workflow_statuses AS next
+		WHERE former.id = ? AND next.id = ?`, stored.ID, actor.UserID, stored.Status, toStatusID).Error
 }
 
 // findSubItems returns the sub-items of the item with what their statuses count as, each

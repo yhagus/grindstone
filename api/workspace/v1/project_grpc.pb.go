@@ -19,13 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ProjectService_ListProjects_FullMethodName     = "/api.workspace.v1.ProjectService/ListProjects"
-	ProjectService_CreateProject_FullMethodName    = "/api.workspace.v1.ProjectService/CreateProject"
-	ProjectService_GetProject_FullMethodName       = "/api.workspace.v1.ProjectService/GetProject"
-	ProjectService_FindProject_FullMethodName      = "/api.workspace.v1.ProjectService/FindProject"
-	ProjectService_UpdateProject_FullMethodName    = "/api.workspace.v1.ProjectService/UpdateProject"
-	ProjectService_ArchiveProject_FullMethodName   = "/api.workspace.v1.ProjectService/ArchiveProject"
-	ProjectService_UnarchiveProject_FullMethodName = "/api.workspace.v1.ProjectService/UnarchiveProject"
+	ProjectService_ListProjects_FullMethodName             = "/api.workspace.v1.ProjectService/ListProjects"
+	ProjectService_CreateProject_FullMethodName            = "/api.workspace.v1.ProjectService/CreateProject"
+	ProjectService_GetProject_FullMethodName               = "/api.workspace.v1.ProjectService/GetProject"
+	ProjectService_FindProject_FullMethodName              = "/api.workspace.v1.ProjectService/FindProject"
+	ProjectService_UpdateProject_FullMethodName            = "/api.workspace.v1.ProjectService/UpdateProject"
+	ProjectService_GetProjectWorkflowImpact_FullMethodName = "/api.workspace.v1.ProjectService/GetProjectWorkflowImpact"
+	ProjectService_ArchiveProject_FullMethodName           = "/api.workspace.v1.ProjectService/ArchiveProject"
+	ProjectService_UnarchiveProject_FullMethodName         = "/api.workspace.v1.ProjectService/UnarchiveProject"
 )
 
 // ProjectServiceClient is the client API for ProjectService service.
@@ -40,6 +41,9 @@ type ProjectServiceClient interface {
 	GetProject(ctx context.Context, in *GetProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
 	FindProject(ctx context.Context, in *FindProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
 	UpdateProject(ctx context.Context, in *UpdateProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
+	// GetProjectWorkflowImpact tells what another default workflow would touch, and changes
+	// nothing.
+	GetProjectWorkflowImpact(ctx context.Context, in *GetProjectWorkflowImpactRequest, opts ...grpc.CallOption) (*WorkflowImpact, error)
 	ArchiveProject(ctx context.Context, in *ArchiveProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
 	UnarchiveProject(ctx context.Context, in *UnarchiveProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
 }
@@ -102,6 +106,16 @@ func (c *projectServiceClient) UpdateProject(ctx context.Context, in *UpdateProj
 	return out, nil
 }
 
+func (c *projectServiceClient) GetProjectWorkflowImpact(ctx context.Context, in *GetProjectWorkflowImpactRequest, opts ...grpc.CallOption) (*WorkflowImpact, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkflowImpact)
+	err := c.cc.Invoke(ctx, ProjectService_GetProjectWorkflowImpact_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *projectServiceClient) ArchiveProject(ctx context.Context, in *ArchiveProjectRequest, opts ...grpc.CallOption) (*ProjectView, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ProjectView)
@@ -134,6 +148,9 @@ type ProjectServiceServer interface {
 	GetProject(context.Context, *GetProjectRequest) (*ProjectView, error)
 	FindProject(context.Context, *FindProjectRequest) (*ProjectView, error)
 	UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error)
+	// GetProjectWorkflowImpact tells what another default workflow would touch, and changes
+	// nothing.
+	GetProjectWorkflowImpact(context.Context, *GetProjectWorkflowImpactRequest) (*WorkflowImpact, error)
 	ArchiveProject(context.Context, *ArchiveProjectRequest) (*ProjectView, error)
 	UnarchiveProject(context.Context, *UnarchiveProjectRequest) (*ProjectView, error)
 	mustEmbedUnimplementedProjectServiceServer()
@@ -160,6 +177,9 @@ func (UnimplementedProjectServiceServer) FindProject(context.Context, *FindProje
 }
 func (UnimplementedProjectServiceServer) UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateProject not implemented")
+}
+func (UnimplementedProjectServiceServer) GetProjectWorkflowImpact(context.Context, *GetProjectWorkflowImpactRequest) (*WorkflowImpact, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetProjectWorkflowImpact not implemented")
 }
 func (UnimplementedProjectServiceServer) ArchiveProject(context.Context, *ArchiveProjectRequest) (*ProjectView, error) {
 	return nil, status.Error(codes.Unimplemented, "method ArchiveProject not implemented")
@@ -278,6 +298,24 @@ func _ProjectService_UpdateProject_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProjectService_GetProjectWorkflowImpact_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetProjectWorkflowImpactRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).GetProjectWorkflowImpact(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_GetProjectWorkflowImpact_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).GetProjectWorkflowImpact(ctx, req.(*GetProjectWorkflowImpactRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ProjectService_ArchiveProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ArchiveProjectRequest)
 	if err := dec(in); err != nil {
@@ -340,6 +378,10 @@ var ProjectService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateProject",
 			Handler:    _ProjectService_UpdateProject_Handler,
+		},
+		{
+			MethodName: "GetProjectWorkflowImpact",
+			Handler:    _ProjectService_GetProjectWorkflowImpact_Handler,
 		},
 		{
 			MethodName: "ArchiveProject",

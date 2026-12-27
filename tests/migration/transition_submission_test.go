@@ -94,12 +94,13 @@ func testSubmittedTransitions(t *testing.T, a identityAdmin) {
 	s.refuseSubmission(t, stranger, other, back, "", 404, "NOT_FOUND")
 
 	// The workflow of the list counts, not one that has the edge.
-	list, _ := s.change(t, s.owner, l.list, selects(s.delivery(t, "Other").ID), 200, "")
-	s.refuseSubmission(t, token, other, edge, "", 403, "AUTH_FORBIDDEN")
-	s.change(t, s.owner, list, selects(""), 200, "")
-	l.project, _ = s.patch(t, s.owner, l.project, selects(""), 200, "")
-	s.refuseSubmission(t, token, other, edge, "", 403, "AUTH_FORBIDDEN")
-	l.project, _ = s.patch(t, s.owner, l.project, selects(w.ID), 200, "")
+	foreign, _ := s.change(t, s.owner, s.list(t, l.project, "Foreign", ""), selects(s.delivery(t, "Other").ID), 200, "")
+	bare, _ := s.project(t, s.owner, "BARE", "", 201, "")
+	for _, list := range []node{foreign, s.list(t, bare, "Without a workflow", "")} {
+		a.state.PlaceFixtureItem(t, other, list.ID, edge.FromStatusID)
+		s.refuseSubmission(t, token, other, edge, "", 403, "AUTH_FORBIDDEN")
+	}
+	a.state.PlaceFixtureItem(t, other, l.list.ID, edge.FromStatusID)
 	apiHTTP(t, a.base, "POST", s.path("projects/"+l.project.ID+"/archive"), `{"updatedAt":"`+written(l.project.UpdatedAt)+`"}`, s.owner, 200, "")
 	s.refuseSubmission(t, token, other, edge, "", 409, "PROJECT_ARCHIVED")
 }

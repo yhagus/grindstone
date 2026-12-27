@@ -27,6 +27,8 @@ const OperationWorkflowServiceDeleteWorkflowTransition = "/api.workspace.v1.Work
 const OperationWorkflowServiceGetTransitionGrants = "/api.workspace.v1.WorkflowService/GetTransitionGrants"
 const OperationWorkflowServiceGetWorkflow = "/api.workspace.v1.WorkflowService/GetWorkflow"
 const OperationWorkflowServiceListWorkflows = "/api.workspace.v1.WorkflowService/ListWorkflows"
+const OperationWorkflowServicePreviewStatusRetirement = "/api.workspace.v1.WorkflowService/PreviewStatusRetirement"
+const OperationWorkflowServiceRetireStatuses = "/api.workspace.v1.WorkflowService/RetireStatuses"
 const OperationWorkflowServiceUpdateTransitionGrants = "/api.workspace.v1.WorkflowService/UpdateTransitionGrants"
 const OperationWorkflowServiceUpdateTransitionRequirements = "/api.workspace.v1.WorkflowService/UpdateTransitionRequirements"
 const OperationWorkflowServiceUpdateWorkflow = "/api.workspace.v1.WorkflowService/UpdateWorkflow"
@@ -45,6 +47,10 @@ type WorkflowServiceHTTPServer interface {
 	GetTransitionGrants(context.Context, *GetTransitionGrantsRequest) (*TransitionGrantsView, error)
 	GetWorkflow(context.Context, *GetWorkflowRequest) (*WorkflowView, error)
 	ListWorkflows(context.Context, *ListWorkflowsRequest) (*ListWorkflowsResponse, error)
+	// PreviewStatusRetirement PreviewStatusRetirement tells what retiring statuses would touch, and changes
+	// nothing.
+	PreviewStatusRetirement(context.Context, *PreviewStatusRetirementRequest) (*WorkflowImpact, error)
+	RetireStatuses(context.Context, *RetireStatusesRequest) (*WorkflowView, error)
 	UpdateTransitionGrants(context.Context, *UpdateTransitionGrantsRequest) (*TransitionGrantsView, error)
 	UpdateTransitionRequirements(context.Context, *UpdateTransitionRequirementsRequest) (*WorkflowView, error)
 	UpdateWorkflow(context.Context, *UpdateWorkflowRequest) (*WorkflowView, error)
@@ -61,6 +67,8 @@ func RegisterWorkflowServiceHTTPServer(s *http.Server, srv WorkflowServiceHTTPSe
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/statuses", _WorkflowService_AddWorkflowStatus0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/statuses/{status_id}", _WorkflowService_UpdateWorkflowStatus0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/status-order", _WorkflowService_ArrangeWorkflowStatuses0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/retirement-preview", _WorkflowService_PreviewStatusRetirement0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/retirement", _WorkflowService_RetireStatuses0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions", _WorkflowService_AddWorkflowTransition0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}", _WorkflowService_DeleteWorkflowTransition0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}/requirements", _WorkflowService_UpdateTransitionRequirements0_HTTP_Handler(srv))
@@ -245,6 +253,50 @@ func _WorkflowService_ArrangeWorkflowStatuses0_HTTP_Handler(srv WorkflowServiceH
 	}
 }
 
+func _WorkflowService_PreviewStatusRetirement0_HTTP_Handler(srv WorkflowServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in PreviewStatusRetirementRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkflowServicePreviewStatusRetirement)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.PreviewStatusRetirement(ctx, req.(*PreviewStatusRetirementRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkflowImpact)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _WorkflowService_RetireStatuses0_HTTP_Handler(srv WorkflowServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RetireStatusesRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkflowServiceRetireStatuses)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RetireStatuses(ctx, req.(*RetireStatusesRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkflowView)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _WorkflowService_AddWorkflowTransition0_HTTP_Handler(srv WorkflowServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in AddWorkflowTransitionRequest
@@ -390,6 +442,10 @@ type WorkflowServiceHTTPClient interface {
 	GetTransitionGrants(ctx context.Context, req *GetTransitionGrantsRequest, opts ...http.CallOption) (rsp *TransitionGrantsView, err error)
 	GetWorkflow(ctx context.Context, req *GetWorkflowRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
 	ListWorkflows(ctx context.Context, req *ListWorkflowsRequest, opts ...http.CallOption) (rsp *ListWorkflowsResponse, err error)
+	// PreviewStatusRetirement PreviewStatusRetirement tells what retiring statuses would touch, and changes
+	// nothing.
+	PreviewStatusRetirement(ctx context.Context, req *PreviewStatusRetirementRequest, opts ...http.CallOption) (rsp *WorkflowImpact, err error)
+	RetireStatuses(ctx context.Context, req *RetireStatusesRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
 	UpdateTransitionGrants(ctx context.Context, req *UpdateTransitionGrantsRequest, opts ...http.CallOption) (rsp *TransitionGrantsView, err error)
 	UpdateTransitionRequirements(ctx context.Context, req *UpdateTransitionRequirementsRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
 	UpdateWorkflow(ctx context.Context, req *UpdateWorkflowRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
@@ -565,6 +621,42 @@ func (c *WorkflowServiceHTTPClientImpl) ListWorkflows(ctx context.Context, in *L
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// PreviewStatusRetirement PreviewStatusRetirement tells what retiring statuses would touch, and changes
+// nothing.
+func (c *WorkflowServiceHTTPClientImpl) PreviewStatusRetirement(ctx context.Context, in *PreviewStatusRetirementRequest, opts ...http.CallOption) (*WorkflowImpact, error) {
+	var out WorkflowImpact
+	pattern := "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/retirement-preview"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkflowServicePreviewStatusRetirement),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *WorkflowServiceHTTPClientImpl) RetireStatuses(ctx context.Context, in *RetireStatusesRequest, opts ...http.CallOption) (*WorkflowView, error) {
+	var out WorkflowView
+	pattern := "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/retirement"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkflowServiceRetireStatuses),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

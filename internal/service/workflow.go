@@ -74,6 +74,47 @@ func (s *WorkflowService) ArrangeWorkflowStatuses(ctx context.Context, in *v1.Ar
 	return workflowReply(s.Workflows.ArrangeStatuses(ctx, CurrentActor(ctx), in.WorkspaceId, in.WorkflowId, in.UpdatedAt.AsTime(), in.Ids.Values))
 }
 
+func (s *WorkflowService) PreviewStatusRetirement(ctx context.Context, in *v1.PreviewStatusRetirementRequest) (*v1.WorkflowImpact, error) {
+	return impactReply(s.Workflows.PreviewRetirement(ctx, CurrentActor(ctx), in.WorkspaceId, in.WorkflowId, in.StatusIds))
+}
+
+func (s *WorkflowService) RetireStatuses(ctx context.Context, in *v1.RetireStatusesRequest) (*v1.WorkflowView, error) {
+	retired := make([]biz.StatusReplacement, len(in.Statuses))
+	for i, status := range in.Statuses {
+		retired[i] = biz.StatusReplacement{StatusID: status.StatusId, ReplacementID: status.GetReplacementId()}
+	}
+	return workflowReply(s.Workflows.Retire(ctx, CurrentActor(ctx), in.WorkspaceId, in.WorkflowId, in.UpdatedAt.AsTime(), in.ImpactRevision, retired))
+}
+
+// workflowSwitch reads how the work items follow to another workflow.
+func workflowSwitch(impactRevision *string, replacements *v1.StatusReplacements) biz.WorkflowSwitch {
+	found := biz.WorkflowSwitch{ImpactRevision: impactRevision}
+	for _, r := range replacements.GetValues() {
+		found.Replacements = append(found.Replacements, biz.StatusReplacement{StatusID: r.StatusId, ReplacementID: r.ReplacementId})
+	}
+	return found
+}
+
+func impactReply(impact biz.WorkflowImpact, err error) (*v1.WorkflowImpact, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.WorkflowImpact{ImpactRevision: impact.Revision, HiddenProjects: int32(impact.HiddenProjects), HiddenLists: int32(impact.HiddenLists)}
+	for _, p := range impact.Projects {
+		out.Projects = append(out.Projects, &v1.WorkflowImpact_Place{Id: p.ID, Name: p.Name})
+	}
+	for _, list := range impact.Lists {
+		out.Lists = append(out.Lists, &v1.WorkflowImpact_Place{Id: list.ID, Name: list.Name})
+	}
+	for _, s := range impact.Statuses {
+		out.Statuses = append(out.Statuses, &v1.WorkflowImpact_Status{StatusId: s.StatusID, Name: s.Name, Items: int32(s.Items)})
+	}
+	for _, t := range impact.Transitions {
+		out.Transitions = append(out.Transitions, &v1.WorkflowImpact_Transition{Id: t.ID, FromStatusId: t.FromStatusID, ToStatusId: t.ToStatusID, Roles: t.Roles})
+	}
+	return out, nil
+}
+
 func workflowReply(wf biz.Workflow, err error) (*v1.WorkflowView, error) {
 	if err != nil {
 		return nil, err

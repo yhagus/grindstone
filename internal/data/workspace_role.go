@@ -159,7 +159,7 @@ func (w workspaceWriter) WorkspaceRole(ctx context.Context, workspaceID, id stri
 }
 
 func (w workspaceWriter) AllWorkspaceRoles(ctx context.Context, workspaceID string) ([]biz.WorkspaceRole, error) {
-	return (&Store{w.tx}).AllWorkspaceRoles(ctx, workspaceID)
+	return (&Store{db: w.tx}).AllWorkspaceRoles(ctx, workspaceID)
 }
 
 func (w workspaceWriter) InsertWorkspaceRole(ctx context.Context, r biz.WorkspaceRole) error {

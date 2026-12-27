@@ -234,7 +234,16 @@ openapiOptions:
           gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED
           when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project
           changed after the edit started, and otherwise as the creation does. The lead and the default assignee are
-          checked when they change and when the visibility does.
+          checked when they change and when the visibility does. With another workflowId, work items in a status that
+          the new workflow does not have move as statusReplacements says. Fails with 409 STATUS_REPLACEMENT_REQUIRED
+          when one is missing, with 409 IMPACT_CHANGED when the impact is no longer the one of impactRevision, and with
+          400 VALIDATION_FAILED on statusReplacements unless each leads from a status of the former workflow to one of the next.
+    - method: api.workspace.v1.ProjectService.GetProjectWorkflowImpact
+      option:
+        description: >-
+          Shows what another default workflow would touch: the lists that follow the project, the work items in each status
+          of the former workflow, and its transitions with the roles that grant them. Changes nothing. Needs project.update in the
+          project. Fails with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace.
     - method: api.workspace.v1.ProjectService.ArchiveProject
       option:
         description: >-
@@ -366,6 +375,21 @@ openapiOptions:
         description: >-
           Gives the statuses another order and returns the workflow. Needs workflow.manage. Fails with 409
           WORKFLOW_CHANGED as the update does, and with 400 VALIDATION_FAILED on ids unless it names every status once.
+    - method: api.workspace.v1.WorkflowService.PreviewStatusRetirement
+      option:
+        description: >-
+          Shows what retiring statuses of the workflow would touch: the projects and lists that use it, the work items in each
+          status, and the transitions that end, with the roles that grant them. Changes nothing. Needs workflow.manage. Fails
+          with 400 VALIDATION_FAILED on statusIds for a status of another workflow.
+    - method: api.workspace.v1.WorkflowService.RetireStatuses
+      option:
+        description: >-
+          Removes statuses, all of them or none, and returns the workflow. The work items in one move to its replacement, and
+          their history records it. The transitions of a retired status end with their grants, and the replacement receives
+          neither. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 IMPACT_CHANGED when
+          the impact is no longer the one of impactRevision, with 409 STATUS_REPLACEMENT_REQUIRED for a status with work items
+          and no replacement, and with 400 VALIDATION_FAILED on statuses for a status or replacement that the workflow does not
+          have, and for a replacement that is retired too.
     - method: api.workspace.v1.WorkflowService.AddWorkflowTransition
       option:
         description: >-
@@ -451,7 +475,14 @@ openapiOptions:
         description: >-
           Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with
           409 TREE_CHANGED when the list changed after the edit started, and with 400 VALIDATION_FAILED on workflowId
-          unless it is a workflow of the workspace.
+          unless it is a workflow of the workspace. Work items follow to another workflow as they do when the default of a
+          project changes, with the same failures.
+    - method: api.workspace.v1.TreeService.GetListWorkflowImpact
+      option:
+        description: >-
+          Shows what another workflow for the list would touch, as the impact on a project does. Changes nothing. Needs list.update
+          at the folder or project that holds the list. Fails with 400 VALIDATION_FAILED on workflowId unless it is a
+          workflow of the workspace.
     - method: api.workspace.v1.TreeService.MoveFolder
       option:
         description: >-
@@ -733,6 +764,22 @@ openapiOptions:
       option: {jsonSchema: {required: [outcome, hasTransition, isGranted, requirements, unfinishedChildren]}}
     - message: api.workspace.v1.TransitionCheckView.Requirement
       option: {jsonSchema: {required: [id, kind, isMet, isHidden]}}
+    - message: api.workspace.v1.WorkflowImpact
+      option: {jsonSchema: {required: [impactRevision, projects, hiddenProjects, lists, hiddenLists, statuses, transitions]}}
+    - message: api.workspace.v1.WorkflowImpact.Place
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.WorkflowImpact.Status
+      option: {jsonSchema: {required: [statusId, name, items]}}
+    - message: api.workspace.v1.WorkflowImpact.Transition
+      option: {jsonSchema: {required: [id, fromStatusId, toStatusId, roles]}}
+    - message: api.workspace.v1.StatusReplacement
+      option: {jsonSchema: {required: [statusId, replacementId]}}
+    - message: api.workspace.v1.PreviewStatusRetirementRequest
+      option: {jsonSchema: {required: [statusIds]}}
+    - message: api.workspace.v1.RetireStatusesRequest
+      option: {jsonSchema: {required: [updatedAt, impactRevision, statuses]}}
+    - message: api.workspace.v1.RetireStatusesRequest.Status
+      option: {jsonSchema: {required: [statusId]}}
     - message: api.workspace.v1.AddWorkflowTransitionRequest
       option: {jsonSchema: {required: [updatedAt, fromStatusId, toStatusId]}}
     - message: api.workspace.v1.TransitionGrantsView
@@ -886,6 +933,10 @@ openapiOptions:
     # A query parameter is required when its own option names it.
     - field: api.workspace.v1.GetEffectivePermissionsRequest.resource_kind
       option: {enum: [workspace, project, folder], required: [resource_kind]}
+    - field: api.workspace.v1.GetProjectWorkflowImpactRequest.workflow_id
+      option: {description: The ID of the workflow to choose. Empty for none., required: [workflow_id]}
+    - field: api.workspace.v1.GetListWorkflowImpactRequest.workflow_id
+      option: {description: The ID of the workflow to choose. Empty to follow the project., required: [workflow_id]}
     - field: api.workspace.v1.EffectivePermissionsView.resource_kind
       option: &resourceKind {enum: [workspace, project, folder]}
     - field: api.workspace.v1.EffectivePermissionsView.Scope.kind
@@ -956,6 +1007,18 @@ openapiOptions:
       option: {enum: [blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on, required_by]}
     - field: api.workspace.v1.CheckTransitionRequest.Item.fields
       option: {description: "Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date."}
+    - field: api.workspace.v1.WorkflowImpact.Status.items
+      option: {description: "The work items in the status, wherever they are."}
+    - field: api.workspace.v1.WorkflowImpact.Transition.roles
+      option: {description: The names of the roles that grant it. Empty for a caller without workspace.manage_roles and workflow.manage.}
+    - field: api.workspace.v1.WorkflowImpact.hidden_projects
+      option: {description: How many more there are that the caller may not see or that are in the Trash.}
+    - field: api.workspace.v1.WorkflowImpact.hidden_lists
+      option: {description: How many more there are that the caller may not see or that are in the Trash.}
+    - field: api.workspace.v1.UpdateProjectRequest.status_replacements
+      option: &statusReplacements {description: Where the work items go whose status the new workflow does not have. Each status once.}
+    - field: api.workspace.v1.UpdateListRequest.status_replacements
+      option: *statusReplacements
     - field: api.workspace.v1.ListWorkflowView.source
       option: {description: "list for a workflow of its own, project for the default of its project, none without either.", enum: [list, project, none]}
     - field: api.workspace.v1.UpdateProjectRequest.features
@@ -1259,6 +1322,8 @@ openapiOptions:
       option: *workflowRevision
     - field: api.workspace.v1.UpdateTransitionRequirementsRequest.updated_at
       option: *workflowRevision
+    - field: api.workspace.v1.RetireStatusesRequest.updated_at
+      option: *workflowRevision
     - field: api.workspace.v1.CreateProjectRequest.workflow_id
       option: &projectWorkflow {description: The ID of a workflow of the workspace. Lists without their own use it. Empty for none.}
     - field: api.workspace.v1.UpdateProjectRequest.workflow_id
@@ -1550,6 +1615,42 @@ openapiOptions:
     - field: api.workspace.v1.ListWorkflowView.Workflow.Transition.from_status_id
       option: *uuid
     - field: api.workspace.v1.ListWorkflowView.Workflow.Transition.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.StatusReplacement.status_id
+      option: *uuid
+    - field: api.workspace.v1.StatusReplacement.replacement_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewStatusRetirementRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewStatusRetirementRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewStatusRetirementRequest.status_ids
+      option: *uuid
+    - field: api.workspace.v1.RetireStatusesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RetireStatusesRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.RetireStatusesRequest.Status.status_id
+      option: *uuid
+    - field: api.workspace.v1.RetireStatusesRequest.Status.replacement_id
+      option: *uuid
+    - field: api.workspace.v1.GetProjectWorkflowImpactRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetProjectWorkflowImpactRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetListWorkflowImpactRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetListWorkflowImpactRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowImpact.Place.id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowImpact.Status.status_id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowImpact.Transition.id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowImpact.Transition.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowImpact.Transition.to_status_id
       option: *uuid
     - field: api.workspace.v1.TransitionGrantsView.Role.id
       option: *uuid

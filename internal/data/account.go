@@ -84,5 +84,5 @@ func (w accountWriter) MarkEmailVerified(ctx context.Context, userID string) err
 }
 
 func (w accountWriter) Profile(ctx context.Context, userID string) (biz.Profile, error) {
-	return (&Store{w.tx}).Profile(ctx, userID)
+	return (&Store{db: w.tx}).Profile(ctx, userID)
 }

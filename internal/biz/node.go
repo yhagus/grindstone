@@ -86,6 +86,7 @@ type treeReader interface {
 // TreeSnapshot reads trees and what decides access to them at one moment.
 type TreeSnapshot interface {
 	treeReader
+	impactReader
 	memberWorkspaceReader
 	// AllProjects returns every project of the workspace by name.
 	AllProjects(ctx context.Context, workspaceID string) ([]Project, error)
@@ -108,6 +109,7 @@ type nodeInserter interface {
 type TreeWriter interface {
 	peopleLocker
 	treeReader
+	impactWriter
 	restrictionWriter
 	nodeInserter
 	// UpdateNode stores the name, the icon and the workflow of n.

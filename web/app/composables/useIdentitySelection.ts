@@ -5,12 +5,20 @@ interface IdentitySelection {
   selectIdentity(identityType: DashboardIdentity): Promise<void>;
 }
 
-/** Lets the user choose an identity, one request at a time. The route guard opens its dashboard. */
+/**
+ * Lets the user choose an identity, one request at a time. The route guard opens its dashboard. Everything
+ * on the page that offers a choice shares its progress and its problem.
+ */
 export function useIdentitySelection(): IdentitySelection {
   const { $session } = useNuxtApp();
   const { describeApiError } = useApiErrorMessages();
-  const isSelecting = ref(false);
-  const error = shallowRef<unknown>();
+  const isSelecting = useState("identity-selecting", () => false);
+  const error = useState<unknown>("identity-selection-error", () => undefined);
+
+  // The next page or user starts without the problem.
+  onScopeDispose(() => {
+    error.value = undefined;
+  });
 
   async function selectIdentity(identityType: DashboardIdentity): Promise<void> {
     if (isSelecting.value) return;

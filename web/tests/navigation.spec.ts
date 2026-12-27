@@ -144,6 +144,8 @@ for (const text of NAVIGATION_LANGUAGES) {
       const { slug } = await createWorkspace(request, owner);
       await page.goto(`/${slug}`);
       await submitSignInForm(page, owner, text);
+      // Until the workspace has opened, another sidebar is in its place.
+      await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
       const edge = sidebarEdge(page, text);
       await expect(edge).toHaveAttribute("aria-valuenow", "240");
 
@@ -450,10 +452,7 @@ test.describe("on a narrow screen", () => {
     await expect(drawer).toBeHidden();
   });
 
-  test("keeps the bottom clear and every target large enough for a finger", async ({
-    page,
-    request,
-  }) => {
+  test("keeps the bottom clear", async ({ page, request }) => {
     const account = await createUser(request, ["admin"]);
     await savePreferences(request, account, { density: "compact", fontSize: "small" });
     await signIn(page, account);
@@ -472,26 +471,64 @@ test.describe("on a narrow screen", () => {
     expect(main.y + main.height).toBeLessThan(bar.y + 1);
     expect(bar.y + bar.height).toBeCloseTo(PHONE.height, 0);
     expect(link.y + link.height).toBeLessThanOrEqual(PHONE.height - 34);
-
-    expect(await smallTargets(page, "header, nav[aria-label='Frequent destinations']")).toEqual([]);
-    await openUserMenu(page);
-    expect(await smallTargets(page, "header")).toEqual([]);
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Menu" }).click();
-    expect(await smallTargets(page, "[role=dialog] nav")).toEqual([]);
   });
 });
 
-/** Lists the links and buttons in `region` that are smaller than 44 by 44 pixels. */
+for (const { device, viewport } of [
+  { device: "phone", viewport: PHONE },
+  { device: "tablet", viewport: { width: 1024, height: 768 } },
+]) {
+  test.describe(`by touch on a ${device}`, () => {
+    test.use({ viewport, hasTouch: true });
+
+    test("makes every target of the frame large enough for a finger", async ({ page, request }) => {
+      const owner = await createUserWithPermission(request, "workspaces:create");
+      await savePreferences(request, owner, { density: "compact", fontSize: "small" });
+      const { slug } = await createWorkspace(request, owner);
+      await page.goto(`/${slug}`);
+      await submitSignInForm(page, owner);
+      await expect(page.locator("html")).toHaveCSS("font-size", "15px");
+      await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
+      expect(await smallTargets(page, "header, nav:not([aria-label=Breadcrumbs])")).toEqual([]);
+
+      await openUserMenu(page);
+      expect(await smallTargets(page, "header")).toEqual([]);
+      for (const name of ["Preferences", "Keyboard shortcuts"]) {
+        await page.getByRole("button", { name }).tap();
+        await expect(page.getByRole("dialog", { name })).toBeVisible();
+        expect(await smallTargets(page, "[role=dialog]")).toEqual([]);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      }
+      await page.keyboard.press("Escape");
+
+      const menu = page.getByRole("button", { name: "Menu" });
+      if (device === "phone") {
+        await menu.tap();
+        await expect(page.getByRole("dialog", { name: "Staff navigation" })).toBeVisible();
+        expect(await smallTargets(page, "[role=dialog]")).toEqual([]);
+      }
+      await page.getByRole("button", { name: "Customize sidebar" }).tap();
+      const settings = page.getByRole("dialog", { name: "Customize sidebar" });
+      await expect(settings).toBeVisible();
+      expect(await smallTargets(page, "[role=dialog]")).toEqual([]);
+    });
+  });
+}
+
+/** Lists the links, buttons and drop-down lists in `region` that are smaller than 44 by 44 pixels. */
 function smallTargets(page: Page, region: string): Promise<string[]> {
   return page.evaluate((selector) => {
     const targets = [...document.querySelectorAll(selector)].flatMap((part) => [
-      ...part.querySelectorAll("a, button"),
+      ...part.querySelectorAll<HTMLElement>("a, button, select"),
     ]);
     return targets
       .filter((target) => target.checkVisibility())
       .filter((target) => {
-        const { width, height } = target.getBoundingClientRect();
+        // The text of a radio button chooses it too.
+        const label = target.role === "radio" && target.id && `[for="${target.id}"]`;
+        const area = (label && document.querySelector(label)) || target;
+        const { width, height } = area.getBoundingClientRect();
         return width < 44 || height < 44;
       })
       .map((target) => target.textContent.trim() || target.outerHTML.slice(0, 80));

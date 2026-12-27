@@ -5,6 +5,7 @@ export const navigationMessages = defineMessages({
     frequent: "Frequent destinations",
     breadcrumbs: "Breadcrumbs",
     menu: "Menu",
+    create: "Create",
     /** Read out before the name of the user. */
     account: "Account:",
     sidebar: "Sidebar",
@@ -44,6 +45,7 @@ export const navigationMessages = defineMessages({
     frequent: "Tujuan yang sering dibuka",
     breadcrumbs: "Jejak halaman",
     menu: "Menu",
+    create: "Buat",
     account: "Akun:",
     sidebar: "Bilah sisi",
     width: "Lebar bilah sisi",

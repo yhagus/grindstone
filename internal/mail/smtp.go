@@ -31,30 +31,58 @@ import (
 //go:embed templates
 var files embed.FS
 
-// kind describes one mail kind. Every kind has templates/<kind>.txt and
-// templates/<kind>.html; a kind with a link path mails a single-use token as
-// WEB_APP_URL + path + "?token=...".
+// kind describes one mail kind. Every kind has a subject, templates/<language>/<kind>.txt
+// and templates/<language>/<kind>.html in each of biz.Languages; a kind with a link path
+// mails a single-use token as WEB_APP_URL + path + "?token=...".
 type kind struct {
-	subject  string
 	linkPath string
-	text     *template.Template
-	html     *htmltemplate.Template
+	subjects map[biz.Language]string
+	// versions holds the parsed mail in each language, which init fills.
+	versions map[biz.Language]version
+}
+
+// version is one mail kind in one language.
+type version struct {
+	subject string
+	text    *template.Template
+	html    *htmltemplate.Template
 }
 
 var kinds = map[string]*kind{
-	biz.MailVerifyEmail:     {subject: "Verify your email address", linkPath: "/verify-email"},
-	biz.MailResetPassword:   {subject: "Reset your password", linkPath: "/reset-password"},
-	biz.MailPasswordChanged: {subject: "Your password was changed"},
+	biz.MailVerifyEmail: {linkPath: "/verify-email", subjects: map[biz.Language]string{
+		biz.English:    "Verify your email address",
+		biz.Indonesian: "Verifikasi alamat email Anda",
+	}},
+	biz.MailResetPassword: {linkPath: "/reset-password", subjects: map[biz.Language]string{
+		biz.English:    "Reset your password",
+		biz.Indonesian: "Atur ulang kata sandi Anda",
+	}},
+	biz.MailPasswordChanged: {subjects: map[biz.Language]string{
+		biz.English:    "Your password was changed",
+		biz.Indonesian: "Kata sandi Anda telah diubah",
+	}},
 }
 
 // Kinds returns the event kinds this package delivers.
 func Kinds() []string { return slices.Collect(maps.Keys(kinds)) }
 
-// Templates are embedded, so a parse failure is a build defect.
+// Subjects and templates are part of the build, so one that is missing in a
+// language is a build defect.
 func init() {
 	for name, k := range kinds {
-		k.text = template.Must(template.ParseFS(files, "templates/"+name+".txt"))
-		k.html = htmltemplate.Must(htmltemplate.ParseFS(files, "templates/layout.html", "templates/"+name+".html"))
+		k.versions = map[biz.Language]version{}
+		for _, language := range biz.Languages() {
+			subject := k.subjects[language]
+			if subject == "" {
+				panic(fmt.Sprintf("mail kind %s has no subject in language %s", name, language))
+			}
+			dir := "templates/" + string(language) + "/"
+			k.versions[language] = version{
+				subject: subject,
+				text:    template.Must(template.ParseFS(files, dir+name+".txt")),
+				html:    htmltemplate.Must(htmltemplate.ParseFS(files, "templates/layout.html", dir+"footer.html", dir+name+".html")),
+			}
+		}
 	}
 }
 
@@ -78,6 +106,7 @@ type SMTPSender struct {
 
 // templateData is what the templates can use.
 type templateData struct {
+	Language            biz.Language
 	Subject, Name, Link string
 }
 
@@ -99,7 +128,9 @@ func (s *SMTPSender) Send(ctx context.Context, e biz.OutboxEvent) error {
 		return fmt.Errorf("invalid recipient address: %w", biz.ErrUndeliverable)
 	}
 	to.Name = p.Name
-	data := templateData{Subject: k.subject, Name: p.Name}
+	language := p.Language.OrDefault()
+	v := k.versions[language]
+	data := templateData{Language: language, Subject: v.subject, Name: p.Name}
 	if k.linkPath != "" {
 		if p.Token == "" {
 			return fmt.Errorf("%s mail without a token: %w", e.Kind, biz.ErrUndeliverable)
@@ -119,7 +150,7 @@ func (s *SMTPSender) Send(ctx context.Context, e biz.OutboxEvent) error {
 	if err != nil {
 		return fmt.Errorf("invalid sender address: %w", err)
 	}
-	msg, err := compose(e, from, to, k, data)
+	msg, err := compose(e, from, to, v, data)
 	if err != nil {
 		return err
 	}
@@ -129,12 +160,12 @@ func (s *SMTPSender) Send(ctx context.Context, e biz.OutboxEvent) error {
 
 // compose builds a multipart/alternative message. Its Message-ID derives from
 // the event ID so duplicate deliveries of one event can be recognised.
-func compose(e biz.OutboxEvent, from, to *mail.Address, k *kind, data templateData) ([]byte, error) {
+func compose(e biz.OutboxEvent, from, to *mail.Address, v version, data templateData) ([]byte, error) {
 	var text, html bytes.Buffer
-	if err := k.text.Execute(&text, data); err != nil {
+	if err := v.text.Execute(&text, data); err != nil {
 		return nil, fmt.Errorf("render %s text: %w", e.Kind, err)
 	}
-	if err := k.html.ExecuteTemplate(&html, "layout", data); err != nil {
+	if err := v.html.ExecuteTemplate(&html, "layout", data); err != nil {
 		return nil, fmt.Errorf("render %s html: %w", e.Kind, err)
 	}
 	defer clear(text.Bytes())
@@ -146,7 +177,7 @@ func compose(e biz.OutboxEvent, from, to *mail.Address, k *kind, data templateDa
 	for _, h := range [][2]string{
 		{"From", from.String()},
 		{"To", to.String()},
-		{"Subject", mime.QEncoding.Encode("utf-8", k.subject)},
+		{"Subject", mime.QEncoding.Encode("utf-8", v.subject)},
 		{"Date", time.Now().Format(time.RFC1123Z)},
 		{"Message-ID", "<" + e.ID + "@" + domain + ">"},
 		{"MIME-Version", "1.0"},

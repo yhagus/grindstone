@@ -318,6 +318,8 @@ The specs in `tests/admission` change who may register and open registration aga
 
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 
+Those in `tests/resource-fixture` need a server where roles can give every permission. Build it with `go build -tags resourcefixture ./cmd/server`.
+
 ```sh
 pnpm exec playwright install --only-shell chromium
 NUXT_PUBLIC_API_BASE_URL="$E2E_API_URL" pnpm build

@@ -261,6 +261,7 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 `/atlas/roles` lists the roles of the workspace for those who manage roles or invite, and for those who assign roles anywhere, also in a single folder. With `workspace.manage_roles` they are also created, duplicated, edited and deleted. An owner can always do that, even without a role.
 
 - `<RoleGrantEditor>` edits the grants of a role from the catalog that `useWorkspaceCatalog()` loads. A permission with `available: false` is shown but cannot be added. One that the role has already can be removed. `<RoleGrantSummary>` shows grants without controls.
+- Transitions are grants for one target each, so "Select all" leaves them out. `<RoleTransitionOption>` adds one by its workflow and removes it, and `<TransitionGrantList>` shows them without controls. Both name them with `useTransitionNames()`, which asks for the workflows only when the user may read them. Everyone else, and everyone until the names are there, sees "A transition". Never show the IDs of a target.
 - Names of permissions, groups and conditions are in `app/messages/workspacePermissions.ts`. After the API adds a permission, `pnpm typecheck` fails until it has a text in every language.
 - The API answers `ROLE_CHANGED` when somebody changed the role since the edit started. `<WorkspaceRoleForm>` then loads the current role, puts the edit on top and leaves the decision to save to the user.
 - `<LeaveConfirmation>` asks before the user leaves a page with unsaved edits, such as a role, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended. A page with several forms holds one, with `collectUnsavedEdits()`, and each form calls `reportUnsavedEdits()`.
@@ -280,13 +281,23 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 ### Workflows
 
-`/atlas/workflows` lists the workflows of the workspace, and `/atlas/workflows/<id>` shows one with its statuses. With `workflow.manage` they are also created, changed and deleted. `WORKFLOW_READING_PERMISSIONS` in `app/utils/workflows.ts` names who else may read them, and `useWorkflowReading()` tells whether the user may.
+`/atlas/workflows` lists the workflows of the workspace, `/atlas/workflows/<id>` is the designer of one with its statuses and transitions, and `/atlas/workflows/<id>/permissions` the matrix of who may use the transitions. With `workflow.manage` they are also created, changed and deleted. `WORKFLOW_READING_PERMISSIONS` in `app/utils/workflows.ts` names who else may read them, and `useWorkflowReading()` tells whether the user may.
 
-- One `updatedAt` covers a workflow with everything in it, and each change of a part answers the whole. `useWorkflow()` therefore holds the open workflow in one place. Every section of the page is a component that receives `workflow` and `change`. It sends its requests with `change((current) => ...)`, one after the other, and never keeps an `updatedAt` itself.
+- `app/pages/[workspace]/workflows/[workflow].vue` finds the workflow for every page in the directory beside it. A page there receives `workspace`, `workflow`, `change` and `reload`. To add one, give it a line in `screens` there, which the links between the pages and the breadcrumbs follow.
+- One `updatedAt` covers a workflow with everything in it, and each change of a part answers the whole. `useWorkflow()` therefore holds the open workflow in one place. Every section of the designer is a component that receives `workflow` and `change`. It sends its requests with `change((current) => ...)`, one after the other, and never keeps an `updatedAt` itself.
 - When the API answers `WORKFLOW_CHANGED`, `change` loads the current workflow. `useRebasedEdit()` puts the unsaved edit of a form on top and tells which fields somebody else changed too. `useArrangement()` does the same with an order.
 - A status keeps its ID when it is renamed. Say how it counts from its `effect`, next to its color.
 - A project has a default workflow, in its settings and when it is created, or none. "Choose workflow" in the list of actions gives a list its own, or lets it follow the project again. `useWorkflowList()` loads the choices for `<WorkflowField>`.
-- Every page of a list shows the workflow that counts there with `<ListWorkflowSummary>`. It asks at the list, because not everybody who reaches a list may read `/workflows`.
+- Every page of a list shows the workflow that counts there with `<ListWorkflowSummary>`. It asks at the list, because not everybody who reaches a list may read `/workflows`. `<ListTransitions>` in it says which transitions the user may make there, from the `conditions` that the API adds to each.
+
+`<WorkflowTransitions>` holds the parts of the designer that are about transitions:
+
+- `<WorkflowDiagram>` draws them. `layOutWorkflow()` in `app/utils/workflowDiagram.ts` places the statuses in their order, with transitions to a later status on the right and to an earlier one on the left. Nothing of the layout is stored. `useTransitionDrag()` draws a new one with a mouse, or with a finger from the handle of a status, because a finger scrolls elsewhere.
+- Readers of screens skip the drawing, so whatever it can do needs an equal beside it: `<WorkflowTransitionCreation>` adds a transition with two lists, and `<WorkflowTransitionList>` selects one.
+- `<WorkflowTransitionPanel>` shows the selected transition. More about a transition belongs there, as a section of its own.
+- A new transition belongs to no role, not even a preset. The panel says so and leads to the matrix.
+
+`<TransitionMatrix>` changes the grants of all roles and saves them together, up to `MOST_GRANT_CHANGES` at once. "Set several at once" applies to what the lists above the matrix leave in it, so to one role, one transition or everything. The designer, the matrix and the editor of a role change the same grants. `useTransitionGrants()` loads them for the first two. When the API answers `ROLE_CHANGED`, the page loads the current grants, and `useRebasedEdit()` puts the edits on top. `DELEGATION_EXCEEDED` also meets the owner, who has to give a transition to a role of their own first, and save that before passing it on.
 
 ### Projects
 
@@ -459,7 +470,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. `<ColorField>` chooses a color with the picker of the browser or by its code, and `<ColorMark>` shows one beside the text that says the same. `<ArrangeableList>` puts items in order with buttons, and `<OrderControls>` below it saves or discards that order. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. `<ColorField>` chooses a color with the picker of the browser or by its code, and `<ColorMark>` shows one beside the text that says the same. `<SectionNavigation>` links the pages of one thing, such as a project or a workflow. `<ArrangeableList>` puts items in order with buttons, and `<OrderControls>` below it saves or discards that order. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

@@ -1,0 +1,131 @@
+import { randomUUID } from "node:crypto";
+
+import { expect } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
+
+import type { components } from "../../app/generated/api";
+import { asAdministrator, newAccount } from "./accounts";
+import type { Account } from "./accounts";
+import { apiUrl } from "./environment";
+
+type Workspace = components["schemas"]["v1WorkspaceView"];
+
+/** What the pages about workspaces say in each language. */
+export const LANGUAGES = [
+  {
+    locale: "en-US",
+    password: "Password",
+    signIn: "Sign in",
+    navigation: "Administration",
+    administrator: "Administrator dashboard",
+    staff: "Staff dashboard",
+    switchToStaff: "Switch to Staff",
+    organization: "Organization",
+    workspaces: "Workspaces",
+    createTitle: "Create a workspace",
+    allWorkspaces: "All workspaces",
+    forbidden: "You do not have permission for this. Ask an administrator for access.",
+    myWorkspaces: "Your workspaces",
+    noWorkspaces: "You are not a member of any workspace yet.",
+    name: "Name",
+    address: "Address",
+    searchLabel: "Name or email",
+    search: "Search",
+    choose: "Choose as owner",
+    ownerEmail: "Owner's email (optional)",
+    create: "Create workspace",
+    createdFor: (name: string, email: string) => `${name} is created. Its owner is ${email}.`,
+    notPermitted:
+      "You do not have permission to create a workspace. Ask an administrator for access.",
+    unavailable: "This workspace is not available",
+    save: "Save changes",
+    saved: "The changes are saved.",
+    addressInvalid:
+      "Use 2 to 40 lower-case letters and digits, with single dashes between them, such as atlas-team.",
+    addressReserved: "The application uses this address itself. Choose another one.",
+    addressTaken: "Another workspace has or had this address. Choose another one.",
+    nameInvalid: "Enter a name of up to 200 characters.",
+    ownerIneligible:
+      "This person cannot own a workspace. The owner needs an account with Staff access.",
+    ownerRequired: "Choose who owns the workspace.",
+  },
+  {
+    locale: "id-ID",
+    password: "Kata sandi",
+    signIn: "Masuk",
+    navigation: "Administrasi",
+    administrator: "Dasbor Administrator",
+    staff: "Dasbor Staf",
+    switchToStaff: "Beralih ke Staf",
+    organization: "Organisasi",
+    workspaces: "Ruang Kerja",
+    createTitle: "Buat ruang kerja baru",
+    allWorkspaces: "Semua ruang kerja",
+    forbidden: "Anda tidak memiliki izin untuk ini. Minta akses kepada administrator.",
+    myWorkspaces: "Ruang kerja Anda",
+    noWorkspaces: "Anda belum menjadi anggota ruang kerja mana pun.",
+    name: "Nama",
+    address: "Alamat",
+    searchLabel: "Nama atau email",
+    search: "Cari",
+    choose: "Pilih sebagai pemilik",
+    ownerEmail: "Email pemilik (opsional)",
+    create: "Buat ruang kerja",
+    createdFor: (name: string, email: string) => `${name} sudah dibuat. Pemiliknya ${email}.`,
+    notPermitted:
+      "Anda tidak memiliki izin untuk membuat ruang kerja. Minta akses kepada administrator.",
+    unavailable: "Ruang kerja ini tidak tersedia",
+    save: "Simpan perubahan",
+    saved: "Perubahan sudah disimpan.",
+    addressInvalid:
+      "Gunakan 2 sampai 40 huruf kecil dan angka, dengan satu tanda hubung di antaranya, misalnya tim-atlas.",
+    addressReserved: "Alamat ini dipakai oleh aplikasi. Pilih alamat lain.",
+    addressTaken: "Alamat ini sedang atau pernah dipakai ruang kerja lain. Pilih alamat lain.",
+    nameInvalid: "Masukkan nama sepanjang paling banyak 200 karakter.",
+    ownerIneligible:
+      "Orang ini tidak dapat memiliki ruang kerja. Pemilik memerlukan akun dengan akses Staf.",
+    ownerRequired: "Pilih siapa pemilik ruang kerja ini.",
+  },
+] as const;
+
+export const [ENGLISH] = LANGUAGES;
+
+/** An address that no other test uses. Nothing is there yet. */
+export function uniqueSlug(): string {
+  return `atlas-${randomUUID().slice(0, 13)}`;
+}
+
+/** Creates a workspace as the administrator, who gets no access to it. */
+export async function createWorkspace(
+  request: APIRequestContext,
+  owner: Account,
+): Promise<Workspace> {
+  return asAdministrator(request, async (headers) => {
+    const data = { name: "Atlas", slug: uniqueSlug(), ownerEmail: owner.email };
+    const creation = await request.post(`${apiUrl}/api/v1/workspaces`, { headers, data });
+    expect(creation.status()).toBe(201);
+    return creation.json();
+  });
+}
+
+type Permission = components["schemas"]["v1RoleView"]["permissions"][number];
+
+/** Creates a user whose only permission is this one. It also decides which dashboard they open. */
+export async function createUserWithPermission(
+  request: APIRequestContext,
+  permission: Permission,
+): Promise<Account> {
+  const account = newAccount();
+  await asAdministrator(request, async (headers) => {
+    const creation = await request.post(`${apiUrl}/api/v1/roles`, {
+      headers,
+      data: { name: `only-${randomUUID()}`, permissions: [permission] },
+    });
+    expect(creation.status()).toBe(201);
+    const role: components["schemas"]["v1RoleView"] = await creation.json();
+    const data = { ...account, roleIds: [role.id], emailVerified: true };
+    const user = await request.post(`${apiUrl}/api/v1/users`, { headers, data });
+    expect(user.status()).toBe(201);
+  });
+  return account;
+}

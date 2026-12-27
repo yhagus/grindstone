@@ -2534,7 +2534,7 @@ type CheckTransitionRequest_Item struct {
 	// The values of standard fields by key.
 	Fields       map[string]string `protobuf:"bytes,1,rep,name=fields,proto3" json:"fields,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	CustomFields map[string]string `protobuf:"bytes,2,rep,name=custom_fields,json=customFields,proto3" json:"custom_fields,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// The kinds of relationships that the item has.
+	// The keys of the relationships that the item has, as RelationshipKindView names them.
 	Relationships []string `protobuf:"bytes,3,rep,name=relationships,proto3" json:"relationships,omitempty"`
 	// Counts as an absolute http or https URL. The server does not open it.
 	ReviewLink *string                           `protobuf:"bytes,4,opt,name=review_link,json=reviewLink,proto3,oneof" json:"review_link,omitempty"`
@@ -3097,8 +3097,7 @@ const file_api_workspace_v1_workflow_proto_rawDesc = "" +
 	"\rtransition_id\x18\x03 \x01(\tR\ftransitionId\x12A\n" +
 	"\n" +
 	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12T\n" +
-	"\frequirements\x18\x05 \x01(\v2(.api.workspace.v1.TransitionRequirementsB\x06\xbaH\x03\xc8\x01\x01R\frequirements\"\xbe\n" +
-	"\n" +
+	"\frequirements\x18\x05 \x01(\v2(.api.workspace.v1.TransitionRequirementsB\x06\xbaH\x03\xc8\x01\x01R\frequirements\"\xfe\t\n" +
 	"\x16CheckTransitionRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -3112,16 +3111,12 @@ const file_api_workspace_v1_workflow_proto_rawDesc = "" +
 	"\aSubItem\x12 \n" +
 	"\x05title\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x05title\x12%\n" +
-	"\tstatus_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bstatusId\x1a\xff\x06\n" +
+	"\tstatus_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bstatusId\x1a\xbf\x06\n" +
 	"\x04Item\x12\xbc\x01\n" +
 	"\x06fields\x18\x01 \x03(\v29.api.workspace.v1.CheckTransitionRequest.Item.FieldsEntryBi\xbaHf\x9a\x01c\"ZrXR\vdescriptionR\x04typeR\bpriorityR\x06labelsR\tassigneesR\x10primary_assigneeR\n" +
 	"start_dateR\bdue_date*\x05r\x03\x18\x90NR\x06fields\x12\x90\x01\n" +
-	"\rcustom_fields\x18\x02 \x03(\v2?.api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntryB*\xbaH'\x9a\x01$\x10d\"\x19r\x172\x15^[A-Za-z0-9_-]{1,64}$*\x05r\x03\x18\x90NR\fcustomFields\x12\x86\x01\n" +
-	"\rrelationships\x18\x03 \x03(\tB`\xbaH]\x92\x01Z\x18\x01\"VrTR\x06blocksR\n" +
-	"blocked_byR\n" +
-	"relates_toR\n" +
-	"duplicatesR\rduplicated_byR\n" +
-	"depends_onR\vrequired_byR\rrelationships\x12.\n" +
+	"\rcustom_fields\x18\x02 \x03(\v2?.api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntryB*\xbaH'\x9a\x01$\x10d\"\x19r\x172\x15^[A-Za-z0-9_-]{1,64}$*\x05r\x03\x18\x90NR\fcustomFields\x12G\n" +
+	"\rrelationships\x18\x03 \x03(\tB!\xbaH\x1e\x92\x01\x1b\x10d\x18\x01\"\x15r\x132\x11^[a-z0-9_]{1,64}$R\rrelationships\x12.\n" +
 	"\vreview_link\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10H\x00R\n" +
 	"reviewLink\x88\x01\x01\x12W\n" +
 	"\bchildren\x18\x05 \x03(\v20.api.workspace.v1.CheckTransitionRequest.SubItemB\t\xbaH\x06\x92\x01\x03\x10\xf4\x03R\bchildren\x12,\n" +

@@ -321,13 +321,23 @@ func hiddenItems(ctx context.Context, r itemReferenceReader, actor Actor, worksp
 // refers.
 func itemIDsIn(value any) []string {
 	var ids []string
-	entries, _ := value.([]any)
+	entries, several := value.([]any)
+	if !several {
+		entries = []any{linkedItem(value)}
+	}
 	for _, entry := range entries {
 		if id := referredItem(entry); id != "" {
 			ids = append(ids, id)
 		}
 	}
 	return ids
+}
+
+// linkedItem returns the part of a stored LinkReference that describes the work item, and
+// nil for any other value.
+func linkedItem(value any) any {
+	link, _ := value.(map[string]any)
+	return link["item"]
 }
 
 // referredItem returns the ID of the work item that entry, a part of a stored value,
@@ -344,6 +354,11 @@ func referredItem(entry any) string {
 // withoutItems returns a stored value of a FieldChange that tells of each work item that
 // hides names only that it is there.
 func withoutItems(value any, hides func(id string) bool) any {
+	if id := referredItem(linkedItem(value)); id != "" && hides(id) {
+		shown := maps.Clone(value.(map[string]any))
+		shown["item"] = map[string]any{"isHidden": true}
+		return shown
+	}
 	entries, several := value.([]any)
 	if !several {
 		return value

@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -110,8 +111,8 @@ type ProposedTransition struct {
 // decided again, by RequireTransition. Without a list the actor needs to see the
 // workflows, as WorkflowUsecase describes, and otherwise only the list. CheckTransition
 // returns OtherWorkflow unless the list has the workflow, UnknownFromStatus,
-// UnknownToStatus, TransitionToItself, and a RefusedEntry for the first sub-item in a
-// status that the workflow does not have.
+// UnknownToStatus, TransitionToItself, UnknownRelationshipKey, and a RefusedEntry for the
+// first sub-item in a status that the workflow does not have.
 func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspaceID string, p ProposedTransition) (check TransitionCheck, err error) {
 	p.WorkflowID, p.ListID = strings.ToLower(p.WorkflowID), strings.ToLower(p.ListID)
 	p.FromStatusID, p.ToStatusID = strings.ToLower(p.FromStatusID), strings.ToLower(p.ToStatusID)
@@ -130,6 +131,14 @@ func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspac
 		}
 		if err := wf.requireEnds(p.FromStatusID, p.ToStatusID); err != nil {
 			return err
+		}
+		kinds, err := r.RelationshipKinds(ctx, workspace.ID)
+		if err != nil {
+			return err
+		}
+		known := relationshipKeys(kinds)
+		if slices.ContainsFunc(p.Item.Relationships, func(key string) bool { return !slices.Contains(known, key) }) {
+			return UnknownRelationshipKey
 		}
 		for i, child := range p.Item.SubItems {
 			status, found := wf.status(strings.ToLower(child.StatusID))

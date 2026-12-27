@@ -200,6 +200,29 @@ const (
 	FieldValueRequired Failure = "FIELD_VALUE_REQUIRED"
 	// WorkItemChanged rejects an edit that started from an earlier state of the work item.
 	WorkItemChanged Failure = "WORK_ITEM_CHANGED"
+	// RelationshipKindChanged rejects an edit that started from an earlier state of the kind.
+	RelationshipKindChanged Failure = "RELATIONSHIP_KIND_CHANGED"
+	// RelationshipKindNameTaken rejects a name that another kind of the workspace has in one
+	// of its directions.
+	RelationshipKindNameTaken Failure = "RELATIONSHIP_KIND_NAME_TAKEN"
+	// RelationshipKindInUse stops deleting a kind that a relationship has, also of a work
+	// item in the Trash, or that a transition requires.
+	RelationshipKindInUse Failure = "RELATIONSHIP_KIND_IN_USE"
+	// InvalidInverseName rejects a directional kind of relationship without a second name of
+	// its own, and another one with any.
+	InvalidInverseName Failure = "INVALID_INVERSE_NAME"
+	// UnknownRelationshipKind rejects a kind of relationship that the workspace does not have.
+	UnknownRelationshipKind Failure = "UNKNOWN_RELATIONSHIP_KIND"
+	// UnavailableLinkedItem rejects a relationship to a work item that does not exist in the
+	// workspace or that the actor may not view, and one to the work item itself. It does not
+	// say which.
+	UnavailableLinkedItem Failure = "UNAVAILABLE_LINKED_ITEM"
+	// RelationshipExists rejects a relationship that the two work items have already.
+	RelationshipExists Failure = "RELATIONSHIP_EXISTS"
+	// RelationshipLimit rejects one more relationship of a work item that has as many as it can.
+	RelationshipLimit Failure = "RELATIONSHIP_LIMIT"
+	// UnknownRelationshipKey rejects a key that no kind of relationship of the workspace has.
+	UnknownRelationshipKey Failure = "UNKNOWN_RELATIONSHIP_KEY"
 	// ListWithoutWorkflow rejects a work item in a list without an effective workflow, so
 	// that such a list never holds one and can always get its first workflow.
 	ListWithoutWorkflow Failure = "LIST_WITHOUT_WORKFLOW"

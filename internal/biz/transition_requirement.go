@@ -17,8 +17,8 @@ const (
 	RequiredField RequirementKind = "field"
 	// RequiredCustomField is a value in the CustomField with the key.
 	RequiredCustomField RequirementKind = "custom_field"
-	// RequiredRelationship is a relationship of the kind in relationshipKinds that the
-	// key names.
+	// RequiredRelationship is a relationship that the work item reads as the key says, one of
+	// RelationshipKind.Keys.
 	RequiredRelationship RequirementKind = "relationship"
 	// RequiredReviewLink is a link that could lead to a review. Nobody opens it.
 	RequiredReviewLink RequirementKind = "review_link"
@@ -27,10 +27,7 @@ const (
 	ChildrenFinished RequirementKind = "children_finished"
 )
 
-var (
-	standardFields    = []string{"description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date"}
-	relationshipKinds = []string{"blocks", "blocked_by", "relates_to", "duplicates", "duplicated_by", "depends_on", "required_by"}
-)
+var standardFields = []string{"description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date"}
 
 // The keys of the other fields that every work item has, in grants of
 // ViewWorkItemField and EditWorkItemField. Only the latter names the title, which
@@ -48,7 +45,7 @@ const maxRequirementName = 100
 type Requirement struct {
 	ID   string
 	Kind RequirementKind
-	// Key names the field or the kind of relationship. It is empty for other kinds.
+	// Key names the field or the reading of a kind of relationship. It is empty for other kinds.
 	Key string
 	// Name is what people called a custom field when the requirement was stored, and
 	// empty for other kinds.
@@ -60,16 +57,14 @@ type Requirement struct {
 
 // validate returns InvalidRequirementKey and InvalidRequirementName, joined when both
 // hold, unless the key and the name fit the kind. A custom field can lack a name, which
-// it gets from ofField.
+// it gets from defined.
 func (r Requirement) validate() error {
 	fits := r.Key == ""
 	switch r.Kind {
 	case RequiredField:
 		fits = slices.Contains(standardFields, r.Key)
-	case RequiredCustomField:
+	case RequiredCustomField, RequiredRelationship:
 		fits = fieldTarget.MatchString(r.Key)
-	case RequiredRelationship:
-		fits = slices.Contains(relationshipKinds, r.Key)
 	}
 	var refused error
 	if !fits {
@@ -81,16 +76,22 @@ func (r Requirement) validate() error {
 	return refused
 }
 
-// ofField returns r with the name of the custom field that it requires, one of fields,
-// and InvalidRequirementKey when there is none. before are the requirements that r
-// replaces: one that was stored before it had to name a field stays with its name. A
-// requirement of another kind stays as it is.
-func (r Requirement) ofField(fields []CustomField, before []Requirement) (Requirement, error) {
-	if r.Kind != RequiredCustomField {
-		return r, nil
-	}
-	if i := slices.IndexFunc(fields, func(f CustomField) bool { return f.Key == r.Key }); i >= 0 {
-		r.Name = fields[i].Name
+// defined returns r with the name of the custom field that it requires, one of fields, and
+// InvalidRequirementKey when there is none, nor one of kinds for a relationship. before are
+// the requirements that r replaces: one that was stored before the workspace defined these
+// stays with its name. A requirement of another kind stays as it is.
+func (r Requirement) defined(fields []CustomField, kinds []RelationshipKind, before []Requirement) (Requirement, error) {
+	switch r.Kind {
+	case RequiredCustomField:
+		if i := slices.IndexFunc(fields, func(f CustomField) bool { return f.Key == r.Key }); i >= 0 {
+			r.Name = fields[i].Name
+			return r, nil
+		}
+	case RequiredRelationship:
+		if slices.Contains(relationshipKeys(kinds), r.Key) {
+			return r, nil
+		}
+	default:
 		return r, nil
 	}
 	if i := slices.IndexFunc(before, func(b Requirement) bool { return b.Kind == r.Kind && b.Key == r.Key }); i >= 0 {
@@ -181,7 +182,7 @@ type TransitionItem struct {
 	// Fields and CustomFields hold the values by the key of the field. A blank one
 	// counts as none.
 	Fields, CustomFields map[string]string
-	// Relationships are the kinds of those that the item has.
+	// Relationships are the keys of the kinds of those that the item has, as it reads them.
 	Relationships []string
 	ReviewLink    string
 	SubItems      []SubItem

@@ -35,7 +35,7 @@ func TestWorkItemUpgrade(t *testing.T) {
 		workspaceID string
 		after       []string
 	}
-	working := []string{"list.create", "project.create", "project.delete", "trash.purge", "work_item.create", "work_item.edit_field", "work_item.view", "workflow.manage"}
+	working := []string{"list.create", "project.create", "project.delete", "trash.purge", "work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.view", "workflow.manage"}
 	roles := []upgraded{
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e1", Name: "Boss", Preset: "owner", Permissions: []string{"folder.view", "project.update", "workspace.update"}},
 			workspaceID, []string{"field.manage", "folder.view", "project.update", "work_item.configure", "workspace.update"}},
@@ -73,7 +73,7 @@ func TestWorkItemUpgrade(t *testing.T) {
 			}
 		}
 		for _, table := range []string{"work_item_types", "work_item_priorities", "project_work_item_types", "project_labels", "custom_fields", "field_activations", "work_items",
-			"work_item_assignees", "work_item_labels", "work_item_keys", "work_item_activities", "work_item_field_values", "work_item_displays"} {
+			"work_item_assignees", "work_item_labels", "work_item_keys", "work_item_activities", "work_item_field_values", "work_item_displays", "relationship_kinds", "work_item_links"} {
 			if got := state.HasTable(t, table); got != migrated {
 				t.Errorf("%s the table %s exists = %t, want %t", when, table, got, migrated)
 			}
@@ -106,6 +106,8 @@ func TestWorkItemUpgrade(t *testing.T) {
 		if first := s.newItem(t, listID, "Used", assignment(owner.ID, owner.ID)); first.Key != "LEGACY-1" {
 			t.Errorf("the key is %s, want LEGACY-1", first.Key)
 		}
+		similar, _ := s.kind(t, s.owner, `{"name":"Similar to"}`, 201, "")
+		s.link(t, s.owner, s.newItem(t, listID, "Linked", "").ID, similar, "outward", s.foundItems(t, s.owner, "query=LEGACY-1")[0].ID, 201, "")
 		// The former release knows no identifier without a project.
 		purged, _ := s.project(t, s.owner, "PURGED", selects(w.ID), 201, "")
 		s.newItem(t, s.list(t, purged, "List", "").ID, "Purged", "")
@@ -139,6 +141,13 @@ func TestWorkItemUpgrade(t *testing.T) {
 	s.requireFieldsOf(t, s.owner, "lists/"+listID)
 	// Somebody can be faster than the seed, which then keeps their type.
 	early, _ := s.choice(t, typeCatalog, s.owner, `{"name":"Bug","color":"#123abc"}`, 201, "")
+	earlyKind, _ := s.kind(t, s.owner, `{"name":"Blocked by"}`, 201, "")
+	// What a transition required before the workspace had kinds can stay as it is.
+	unstarted := s.categories(t)[0].ID
+	w, _ := s.design(t, s.owner, `{"name":"Requiring","statuses":[`+newStatus("Open", "#123abc", unstarted)+","+newStatus("Done", "#123abc", unstarted)+`]}`, 201, "")
+	w, edge := s.draw(t, w, "Open", "Done")
+	state.RequireRelationship(t, edge.ID, "blocks")
+	w = s.require(t, w, edge, needsBlocking)
 	seed()
 	types, priorities := s.choices(t, typeCatalog), s.choices(t, priorityCatalog)
 	if len(types) != 6 || types[0] != early || !reflect.DeepEqual(unidentified(types[1:]), []workItemChoice{seededTypes[0], seededTypes[2], seededTypes[3], seededTypes[4], seededTypes[5]}) {
@@ -147,6 +156,14 @@ func TestWorkItemUpgrade(t *testing.T) {
 	if !reflect.DeepEqual(unidentified(priorities), seededPriorities) {
 		t.Errorf("priorities = %+v, want the five", priorities)
 	}
+	kinds := s.kinds(t)
+	numbered := slices.Clone(seededKinds)
+	numbered[0].InverseName = "Blocked by 2"
+	if len(kinds) != 5 || kinds[0] != earlyKind || !reflect.DeepEqual(unidentifiedKinds(kinds[1:]), numbered) {
+		t.Errorf("the kinds are %+v, want the four with their keys after %+v", kinds, earlyKind)
+	}
+	s.dropKind(t, s.owner, kinds[1].ID, 409, "RELATIONSHIP_KIND_IN_USE")
+	s.require(t, w, edge, needsBlocking, `{"kind":"relationship","key":"depends_on"}`)
 	if got := s.offers(t, projectID); !slices.Equal(got.available(), []string{"Bug", "Task", "Feature", "Epic", "Improvement", "Research"}) {
 		t.Errorf("the project offers %v, want every type", got.available())
 	}
@@ -158,4 +175,8 @@ func TestWorkItemUpgrade(t *testing.T) {
 	seed()
 	s.requireChoices(t, typeCatalog, types...)
 	s.requireChoices(t, priorityCatalog, priorities[:4]...)
+	s.requireKinds(t, kinds...)
+	if got := unidentifiedKinds(other.kinds(t)); !reflect.DeepEqual(got, seededKinds) {
+		t.Errorf("the other workspace has the kinds %+v, want the four", got)
+	}
 }

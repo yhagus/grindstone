@@ -288,10 +288,25 @@ var (
 		"types": arrayOf(*workItemTypeView), "typeId": text, "priorities": arrayOf(*priorityView), "priorityId": text, "labels": arrayOf(*labelView),
 		"fields": fieldConfigurationView.fields["fields"], "editableFields": arrayOf(text), "defaultAssignee?": *object(map[string]shape{"id": id, "name": text}),
 	})
+	relationshipKindView = object(map[string]shape{
+		"id": id, "name": text, "inverseName": text, "isDirectional": boolean, "outwardKey": text, "inwardKey": text, "createdAt": instant, "updatedAt": instant,
+	})
+	relationshipView = object(map[string]shape{
+		"id": id, "key": text, "canDelete": boolean,
+		"item": *object(map[string]shape{"id": id, "key": text, "title": text, "projectId": id,
+			"status": *object(map[string]shape{"name": text, "color": text, "effect": categoryEffect})}),
+	})
+	relationshipDirection = oneOf("outward", "inward")
+	relationshipsView     = object(map[string]shape{
+		"canEdit": boolean,
+		"groups": arrayOf(*object(map[string]shape{
+			"key": text, "kindId": id, "direction": relationshipDirection, "name": text, "relationships": arrayOf(*relationshipView), "hiddenCount": integer,
+		})),
+	})
 	workItemActivities = object(map[string]shape{
 		"nextCursor?": id,
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced"), "at": instant,
+			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked"), "at": instant,
 			"actor":   *object(map[string]shape{"kind": oneOf("user"), "id?": id, "name?": text}),
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
@@ -320,7 +335,7 @@ var (
 	})
 	proposedItem = object(map[string]shape{
 		"fields?": mapOf(text), "customFields?": mapOf(text), "reviewLink?": text, "isCreatedByMe?": boolean, "isAssignedToMe?": boolean,
-		"relationships?": arrayOf(oneOf("blocks", "blocked_by", "relates_to", "duplicates", "duplicated_by", "depends_on", "required_by")),
+		"relationships?": arrayOf(text),
 		"children?":      arrayOf(*object(map[string]shape{"title": text, "statusId": id})),
 	})
 	transitionGrants = object(map[string]shape{
@@ -365,6 +380,7 @@ var (
 			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW",
+			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
@@ -534,6 +550,18 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "color?": text, "icon?": text})},
 	"WorkItemPriorityService_ArrangeWorkItemPriorities": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-item-priorities/order", status: 200, reply: new(arrayOf(*priorityView)), request: newOrder},
 	"WorkItemPriorityService_DeleteWorkItemPriority":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-priorities/{priorityId}", status: 204},
+
+	"RelationshipKindService_ListRelationshipKinds": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/relationship-kinds", status: 200, reply: new(arrayOf(*relationshipKindView))},
+	"RelationshipKindService_CreateRelationshipKind": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/relationship-kinds", status: 201, reply: relationshipKindView,
+		request: object(map[string]shape{"name": text, "inverseName?": text, "isDirectional?": boolean})},
+	"RelationshipKindService_UpdateRelationshipKind": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/relationship-kinds/{kindId}", status: 200, reply: relationshipKindView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "inverseName?": text})},
+	"RelationshipKindService_DeleteRelationshipKind": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/relationship-kinds/{kindId}", status: 204},
+
+	"RelationshipService_ListRelationships": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 200, reply: relationshipsView},
+	"RelationshipService_CreateRelationship": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 201, reply: relationshipView,
+		request: object(map[string]shape{"kindId": id, "direction": relationshipDirection, "itemId": id})},
+	"RelationshipService_DeleteRelationship": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships/{relationshipId}", status: 204},
 
 	"ProjectWorkItemService_GetWorkItemSettings": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/work-item-settings", status: 200, reply: workItemSettings},
 	"ProjectWorkItemService_SelectWorkItemTypes": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/work-item-types", status: 200, reply: workItemSettings,
@@ -1274,6 +1302,30 @@ func testResponses(t *testing.T, base, inbox string) {
 	entries, _ := c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?cursor=" + field(t, entries, "nextCursor")})
 	c.ok(t, "ProjectService_GetProject", request{token: owner, params: itemProjectID})
+
+	// Relationships between them, and what these can mean.
+	naming := request{token: owner, params: workspaceID, body: `{"name":"Tests","inverseName":"Tested by","isDirectional":true}`}
+	kind, _ := c.ok(t, "RelationshipKindService_CreateRelationshipKind", naming)
+	c.fail(t, "RelationshipKindService_CreateRelationshipKind", naming, 409, "RELATIONSHIP_KIND_NAME_TAKEN")
+	c.fail(t, "RelationshipKindService_CreateRelationshipKind", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "name")
+	kindID := []string{workspaceID[0], field(t, kind, "id")}
+	renamingKind := request{token: owner, params: kindID, body: changing(kind, `"name":"Checks","inverseName":"Checked by"`)}
+	c.ok(t, "RelationshipKindService_UpdateRelationshipKind", renamingKind)
+	c.fail(t, "RelationshipKindService_UpdateRelationshipKind", renamingKind, 409, "RELATIONSHIP_KIND_CHANGED")
+	c.ok(t, "RelationshipKindService_ListRelationshipKinds", request{token: owner, params: workspaceID})
+	linkable, _ := c.ok(t, "WorkItemService_CreateWorkItem", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","title":"Second"}`})
+	linkingItems := request{token: owner, params: itemID, body: linking(kindID[1], "inward", field(t, linkable, "id"))}
+	linked, _ := c.ok(t, "RelationshipService_CreateRelationship", linkingItems)
+	c.fail(t, "RelationshipService_CreateRelationship", linkingItems, 409, "RELATIONSHIP_EXISTS")
+	c.fail(t, "RelationshipService_CreateRelationship", request{token: owner, params: itemID}, 400, "VALIDATION_FAILED", "direction", "itemId", "kindId")
+	c.ok(t, "RelationshipService_ListRelationships", request{token: owner, params: itemID})
+	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
+	c.fail(t, "RelationshipKindService_DeleteRelationshipKind", request{token: owner, params: kindID}, 409, "RELATIONSHIP_KIND_IN_USE")
+	linkID := append(slices.Clone(itemID), field(t, linked, "id"))
+	c.ok(t, "RelationshipService_DeleteRelationship", request{token: owner, params: linkID})
+	c.fail(t, "RelationshipService_DeleteRelationship", request{token: owner, params: linkID}, 404, "NOT_FOUND")
+	c.ok(t, "RelationshipKindService_DeleteRelationshipKind", request{token: owner, params: kindID})
+	c.fail(t, "RelationshipKindService_DeleteRelationshipKind", request{token: owner, params: kindID}, 404, "NOT_FOUND")
 
 	// Workflows, chosen for a project and a list.
 	newWorkflow := request{token: owner, params: workspaceID, body: `{"name":"Delivery","description":"Ours","statuses":[` + newStatus("Open", "#3e63dd", order[0]) + `]}`}

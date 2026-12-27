@@ -34,16 +34,24 @@ const requirements = computed<readonly DescribedRequirement[]>(() =>
 const isEdited = computed(
   () => canEdit.value && props.edits.editedIds.value.has(props.transition.id),
 );
-/** What the user did last. */
-const notice = ref<string>();
+/** What the user did last, which is read out. */
+const outcome = shallowRef<
+  { kind: "saved" } | { kind: "added" | "removed"; requirement: RequirementContent }
+>();
+const notice = computed(() => {
+  if (!outcome.value) return "";
+  const { edit } = messages.value;
+  if (outcome.value.kind === "saved") return edit.saved;
+  return edit[outcome.value.kind](describeRequirement(outcome.value.requirement));
+});
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (!isEdited.value) return;
-  notice.value = undefined;
+  outcome.value = undefined;
   await props.change((current) =>
     changeRequirements(current, props.transition.id, [...props.edits.read(props.transition)]),
   );
-  notice.value = messages.value.edit.saved;
+  outcome.value = { kind: "saved" };
 });
 const problem = computed(() => {
   if (isRefusal(error.value, "WORKFLOW_CHANGED")) return workflowTexts.value.changedMeanwhile;
@@ -57,7 +65,7 @@ const problem = computed(() => {
 function add(requirement: RequirementContent): void {
   if (isSubmitting.value) return;
   props.edits.edit(props.transition, [...requirements.value, requirement]);
-  notice.value = messages.value.edit.added(describeRequirement(requirement));
+  outcome.value = { kind: "added", requirement };
 }
 
 function remove(requirement: RequirementContent): void {
@@ -65,7 +73,7 @@ function remove(requirement: RequirementContent): void {
   const subject = toRequirementSubject(requirement);
   const kept = requirements.value.filter((each) => toRequirementSubject(each) !== subject);
   props.edits.edit(props.transition, kept);
-  notice.value = messages.value.edit.removed(describeRequirement(requirement));
+  outcome.value = { kind: "removed", requirement };
   // The button that has the focus goes.
   heading.value?.focus();
 }
@@ -73,7 +81,7 @@ function remove(requirement: RequirementContent): void {
 function handleDiscard(): void {
   props.edits.discard(props.transition.id);
   error.value = undefined;
-  notice.value = undefined;
+  outcome.value = undefined;
   heading.value?.focus();
 }
 </script>

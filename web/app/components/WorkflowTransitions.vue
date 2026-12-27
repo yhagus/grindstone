@@ -43,8 +43,13 @@ reportUnsavedEdits(computed(() => props.canManage && editedIds.value.size > 0));
 
 const selectedId = ref<string>();
 const selected = computed(() => transitions.value.find(({ id }) => id === selectedId.value));
-/** What was added or deleted last. */
-const notice = ref<string>();
+/** What happened to a transition last, which is read out. */
+const outcome = shallowRef<{ kind: "added" | "exists" | "removed"; name: string }>();
+const notice = computed(() => {
+  if (!outcome.value) return "";
+  const { kind, name } = outcome.value;
+  return kind === "removed" ? messages.value.remove.done(name) : messages.value.create[kind](name);
+});
 
 const NO_ENDS: TransitionEnds = { fromStatusId: "", toStatusId: "" };
 /** What the form shows. A drawing that fails stays there, so that the user can try it again. */
@@ -91,12 +96,12 @@ function findByEnds(workflow: Workflow, ends: TransitionEnds): NamedTransition |
 async function add(ends: TransitionEnds): Promise<void> {
   chosenEnds.value = ends;
   additionError.value = undefined;
-  notice.value = undefined;
+  outcome.value = undefined;
 
   const existing = findByEnds(props.workflow, ends);
   if (existing) {
     selectedId.value = existing.id;
-    notice.value = messages.value.create.exists(existing.name);
+    outcome.value = { kind: "exists", name: existing.name };
     return;
   }
 
@@ -107,7 +112,7 @@ async function add(ends: TransitionEnds): Promise<void> {
     if (chosenEnds.value === ends) chosenEnds.value = NO_ENDS;
     if (!added) return;
     selectedId.value = added.id;
-    notice.value = messages.value.create.added(added.name);
+    outcome.value = { kind: "added", name: added.name };
   } catch (error) {
     additionError.value = error;
   } finally {
@@ -119,7 +124,7 @@ async function removeSelected(): Promise<void> {
   if (!selected.value) return;
   const { id, name } = selected.value;
   await props.change((current) => deleteTransition(current, id));
-  notice.value = messages.value.remove.done(name);
+  outcome.value = { kind: "removed", name };
   await nextTick();
   // The button that had the focus is gone.
   noticeLine.value?.focus();
@@ -127,14 +132,14 @@ async function removeSelected(): Promise<void> {
 
 async function selectInDrawing(transitionId: string): Promise<void> {
   selectedId.value = transitionId;
-  notice.value = undefined;
+  outcome.value = undefined;
   await nextTick();
   panel.value?.reveal();
 }
 
 async function selectInList(transitionId: string): Promise<void> {
   selectedId.value = transitionId;
-  notice.value = undefined;
+  outcome.value = undefined;
   await nextTick();
   panel.value?.focus();
 }

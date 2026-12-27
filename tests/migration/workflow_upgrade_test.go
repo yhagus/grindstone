@@ -73,7 +73,7 @@ func TestWorkflowUpgrade(t *testing.T) {
 		if got := state.RolePermissions(t, customizedRole); !slices.Equal(got, []string{"membership.invite"}) {
 			t.Errorf("%s the customized preset grants %v, want membership.invite", when, got)
 		}
-		for _, table := range []string{"status_categories", "workflows", "workflow_statuses"} {
+		for _, table := range []string{"status_categories", "workflows", "workflow_statuses", "workflow_transitions"} {
 			if got := state.HasTable(t, table); got != migrated {
 				t.Errorf("%s the table %s exists = %t, want %t", when, table, got, migrated)
 			}
@@ -110,7 +110,10 @@ func TestWorkflowUpgrade(t *testing.T) {
 		defer stop()
 		requireUnselected(s)
 		s.category(t, s.owner, `{"name":"Used","color":"#123abc"}`, 201, "")
-		w, _ := s.design(t, s.owner, `{"name":"Used","statuses":[`+newStatus("Open", "#3e63dd", s.categories(t)[0].ID)+`]}`, 201, "")
+		w, _ := s.design(t, s.owner, `{"name":"Used","statuses":[`+newStatus("Open", "#3e63dd", s.categories(t)[0].ID)+","+
+			newStatus("Closed", "#30a46c", s.categories(t)[0].ID)+`]}`, 201, "")
+		w, edge := s.draw(t, w, "Open", "Closed")
+		s.permit(t, s.owner, w, []matrixChange{allow(workspaceRole{ID: roles[3].ID}, edge)}, 200, "")
 		b, _ := apiHTTP(t, s.base, "GET", s.path("projects/"+existing.ID), "", s.owner, 200, "")
 		s.patch(t, s.owner, decoded[project](t, b), selects(w.ID), 200, "")
 		list, _ := s.node(t, s.owner, existingList, 200, "")

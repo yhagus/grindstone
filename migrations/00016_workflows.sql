@@ -45,11 +45,30 @@ CREATE TABLE workflow_statuses (
     name text NOT NULL,
     color text NOT NULL,
     position integer NOT NULL,
+    UNIQUE (workspace_id, workflow_id, id),
     CONSTRAINT workflow_statuses_name_key UNIQUE (workflow_id, name),
     FOREIGN KEY (workspace_id, workflow_id) REFERENCES workflows (workspace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (workspace_id, category_id) REFERENCES status_categories (workspace_id, id)
 );
 CREATE INDEX workflow_statuses_category_idx ON workflow_statuses (workspace_id, category_id);
+
+-- The directed edges between the statuses of one workflow. Roles name them as
+-- "<from_status_id>:<to_status_id>" in the target of work_item.transition, which no
+-- reference protects: whatever deletes an edge deletes these grants as well.
+CREATE TABLE workflow_transitions (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL,
+    workflow_id uuid NOT NULL,
+    from_status_id uuid NOT NULL,
+    to_status_id uuid NOT NULL,
+    CONSTRAINT workflow_transitions_edge_key UNIQUE (workspace_id, workflow_id, from_status_id, to_status_id),
+    CONSTRAINT workflow_transitions_ends_check CHECK (from_status_id <> to_status_id),
+    FOREIGN KEY (workspace_id, workflow_id, from_status_id)
+        REFERENCES workflow_statuses (workspace_id, workflow_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, workflow_id, to_status_id)
+        REFERENCES workflow_statuses (workspace_id, workflow_id, id) ON DELETE CASCADE
+);
+CREATE INDEX workflow_transitions_to_idx ON workflow_transitions (workspace_id, workflow_id, to_status_id);
 
 -- The default of a project, and what a list has instead of it. A workflow cannot
 -- go while one of them names it, in the Trash too.
@@ -74,9 +93,13 @@ ON CONFLICT DO NOTHING;
 -- +goose Down
 -- The former code does not know it, in whatever role it is.
 DELETE FROM role_permissions WHERE permission = 'workflow.manage';
+-- These name statuses that are about to go.
+DELETE FROM role_permissions
+WHERE permission = 'work_item.transition' AND target ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$';
 
 ALTER TABLE project_nodes DROP COLUMN workflow_id;
 ALTER TABLE projects DROP COLUMN workflow_id;
+DROP TABLE workflow_transitions;
 DROP TABLE workflow_statuses;
 DROP TABLE workflows;
 ALTER TABLE workspaces DROP COLUMN categories_seeded_at;

@@ -324,7 +324,7 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"work_item.create", "work_item", always, "NONE", false},
 		{"work_item.edit_relationships", "work_item", conditional, "NONE", false},
 		{"work_item.edit_sub_items", "work_item", conditional, "NONE", false},
-		{"work_item.transition", "work_item", conditional, "REQUIRED", false},
+		{"work_item.transition", "work_item", conditional, "REQUIRED", true},
 	}
 	if got := decoded[[]entry](t, b); !reflect.DeepEqual(got, want) {
 		t.Errorf("catalog = %s, want %+v", b, want)
@@ -427,6 +427,9 @@ func testRefusedGrants(t *testing.T, a identityAdmin) {
 		{"work_item.view_field", "ALL", "a:b"},
 		{"work_item.transition", "ALL", ""},
 		{"work_item.transition", "ALL", "pending"},
+		// No workflow has these edges.
+		{"work_item.transition", "ALL", "pending:ready"},
+		{"work_item.transition", "ALL", unknownID + ":" + unknownID},
 	} {
 		b, _ := apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Unknown", []roleGrant{unknown}), s.owner, 400, "VALIDATION_FAILED")
 		requireField(t, b, "grants")
@@ -436,7 +439,6 @@ func testRefusedGrants(t *testing.T, a identityAdmin) {
 		{"page.create", "ALL", ""},
 		{"work_item.view", "CREATED_BY_ME", ""},
 		{"work_item.edit_field", "ASSIGNED_TO_ME", "title"},
-		{"work_item.transition", "ALL", "pending:ready"},
 	} {
 		apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Early", []roleGrant{early}), s.owner, 409, "PERMISSION_UNAVAILABLE")
 		s.edit(t, s.owner, guest, `"name":"Early","grants":`+jsonOf(append(all("workspace.update"), early)), 409, "PERMISSION_UNAVAILABLE")

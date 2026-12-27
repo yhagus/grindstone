@@ -24,7 +24,7 @@ func (c WorkItemChange) Actions() []Action {
 		actions = append(actions, Action{Permission: EditSubItems})
 	}
 	if c.FromStatus != c.ToStatus {
-		actions = append(actions, Action{Permission: TransitionWorkItem, Target: c.FromStatus + ":" + c.ToStatus})
+		actions = append(actions, Action{Permission: TransitionWorkItem, Target: transitionTarget(c.FromStatus, c.ToStatus)})
 	}
 	return actions
 }

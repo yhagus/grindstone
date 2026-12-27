@@ -66,11 +66,7 @@ func (s *TreeService) GetListWorkflow(ctx context.Context, in *v1.GetListWorkflo
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.ListWorkflowView{Source: string(effective.Source)}
-	if effective.Source != biz.NoWorkflow {
-		out.Workflow = workflowView(effective.Workflow)
-	}
-	return out, nil
+	return listWorkflowView(effective), nil
 }
 
 func (s *TreeService) UpdateFolder(ctx context.Context, in *v1.UpdateFolderRequest) (*v1.NodeView, error) {

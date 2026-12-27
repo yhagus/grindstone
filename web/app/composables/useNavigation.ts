@@ -15,8 +15,8 @@ interface Navigation {
 
 /**
  * The navigation of the dashboard of `identity`, from the registries `ADMINISTRATION_SECTIONS`,
- * `STAFF_SECTIONS`, `WORKSPACE_SECTIONS` and `STAFF_CREATIONS`. The frame of the dashboard loads the profile that decides
- * what is visible.
+ * `STAFF_SECTIONS`, `WORKSPACE_SECTIONS` and `STAFF_CREATIONS`. The frame of the dashboard loads the
+ * profile that decides what is visible.
  */
 export function useNavigation(identity: DashboardIdentity): Navigation {
   const route = useRoute();

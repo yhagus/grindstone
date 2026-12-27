@@ -139,13 +139,38 @@ The links that the user may open are in `useNavigation(identity).sections`. `use
 - The section of the page that opens is always unfolded, without changing what is saved.
 - A destination that members can pin needs its `id` in `Favorite.openTo` in `../internal/biz/navigation.go` too. Without it, the API refuses the favorite.
 
-The menu of the user holds the switch to the other dashboard, the preferences and sign-out, and on a narrow screen the language. Content that opens from a button in the header closes the same way everywhere with `useDropdown()`.
+The menu of the user holds the switch to the other dashboard, the preferences, the help for the keyboard and sign-out, and on a narrow screen the language. Content that opens from a button in the header closes the same way everywhere with `useDropdown()`.
 
 The frame loads the profile again for every page. A page reads it with `useProfile()` and offers `refresh` when that failed.
 
 A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Give it `explain` for the codes of its page. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both. A list with `refresh-on-return` is loaded again when the user comes back to the tab, and stays as it is when that fails. Start a page of administration with `<PageHeading>`.
 
 `/choose` and the menu of the user in both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The menu offers it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
+
+### Commands and shortcuts
+
+Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both dashboards, and so does the button "Commands" in the header. `useCommands(identity)` in `app/composables/useCommands.ts` holds every command. Screens in the registries above and the workspaces of the user are commands already. To add another one, put an entry into `actions` there:
+
+```ts
+{
+  id: "create-page",
+  label: messages.value.createPage,
+  icon: FilePlus,
+  scope: "workspace",
+  isAvailable: canCreatePages.value,
+  singleKey: "p",
+  run: () => navigateTo(newPagePath.value),
+},
+```
+
+- The list, its search, the help and the keys follow. Bind a key only once its command exists.
+- `scope` says what the command is about: the `identity`, the open `workspace` or the `selection`. It is offered only while that is there. No screen has a selection yet. The first one reports it in `scopes`, in the same file.
+- A command with a `scope` asks the API again before it runs. When the user lost it since the list was shown, nothing opens and the list explains why. When they went elsewhere meanwhile, nothing happens. Leave `scope` out only for what changes the interface alone, such as the theme.
+- Set `isAvailable` from the permissions in the profile. This only keeps the list short. The screen and the API check the access themselves.
+- `singleKey` works with one press. It does nothing in a field or an editor, in an open dialog, with a modifier or while an input method composes a character. Users turn these keys off in the preferences.
+- `modifiedKey` works together with Cmd or Ctrl, also in a plain field. An editor keeps it.
+- Cmd/Ctrl+K also opens the list from an editor. An editor that needs the key itself calls `preventDefault()`.
+- `showDialog()` of `useFrameDialogs()` opens the dialogs that a command can open. One is open at a time, and closing it returns the focus to where it was before the first one. Give the content of such a dialog `@close-auto-focus="returnFocus"`.
 
 ### Several tabs
 

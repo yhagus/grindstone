@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { CircleAlert, PanelLeft } from "@lucide/vue";
+import { CircleAlert, PanelLeft, Search } from "@lucide/vue";
 
+import { commandMessages } from "~/messages/commands";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
 
@@ -16,6 +17,7 @@ const { isSignedIn, activeIdentity } = useNuxtApp().$session;
 const { appName } = useRuntimeConfig().public;
 const dashboards = useMessages(dashboardMessages);
 const messages = useMessages(navigationMessages);
+const commands = useMessages(commandMessages);
 const sidebarId = useId();
 const identityProblem = ref<string>();
 
@@ -28,6 +30,7 @@ loadProfileForEachPage(props.identity);
 loadSidebar(props.identity);
 const { breadcrumbs } = useNavigation(props.identity);
 const { sidebar, changeSidebar, toggleSidebar } = useSidebar(props.identity);
+const { showDialog } = useFrameDialogs();
 </script>
 
 <template>
@@ -66,6 +69,22 @@ const { sidebar, changeSidebar, toggleSidebar } = useSidebar(props.identity);
       </span>
       <slot v-if="isOpen" name="context" />
       <div class="ml-auto flex shrink-0 items-center gap-3">
+        <Button
+          v-if="isOpen"
+          variant="outline"
+          size="sm"
+          class="touch-target"
+          aria-haspopup="dialog"
+          @click="showDialog('commands')"
+        >
+          <Search aria-hidden="true" />
+          <span class="max-md:sr-only">{{ commands.title }}</span>
+          <KeyNames
+            :keys="nameModifiedPress(COMMANDS_KEY)"
+            aria-hidden="true"
+            class="max-md:hidden"
+          />
+        </Button>
         <LanguageSwitcher class="hidden md:block" />
         <UserMenu :identity="identity" @problem="identityProblem = $event" />
       </div>
@@ -97,5 +116,6 @@ const { sidebar, changeSidebar, toggleSidebar } = useSidebar(props.identity);
     </div>
 
     <BottomNavigation v-if="isOpen" :identity="identity" />
+    <CommandCenter v-if="isOpen" :identity="identity" @problem="identityProblem = $event" />
   </div>
 </template>

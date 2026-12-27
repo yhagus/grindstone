@@ -23,6 +23,7 @@ useWorkspaceAccess(workspace, reload);
 announceOpenWorkspace(
   workspace,
   computed(() => isUnavailable.value || Boolean(failure.value)),
+  reload,
 );
 
 useHead({

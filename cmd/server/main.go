@@ -113,6 +113,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	workspaces := &service.WorkspaceService{Workspaces: biz.WorkspaceUsecase{Repo: store, Audit: audit}}
 	memberships := &service.MembershipService{Memberships: biz.MembershipUsecase{Repo: store, Audit: audit,
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
+	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
+	preferences := &service.PreferencesService{Preferences: biz.PreferencesUsecase{Repo: store}}
 	guard := server.NewGuard(cfg, cache)
 	tel, err := telemetry.New(context.Background(), appName, cfg.OtlpEndpoint)
 	if err != nil {
@@ -126,7 +128,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Navigations: navigations, Preferences: preferences}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)

@@ -54,6 +54,8 @@ func testTree(t *testing.T) {
 	t.Run("refused moves", func(t *testing.T) { testRefusedMoves(t, a) })
 	t.Run("paths", func(t *testing.T) { testTreePaths(t, a) })
 	t.Run("access after a move", func(t *testing.T) { testMovedAccess(t, a) })
+	t.Run("access lost during a move", func(t *testing.T) { testAccessLostDuringMove(t, a) })
+	t.Run("order of every read", func(t *testing.T) { testLastingOrder(t, a) })
 	t.Run("races", func(t *testing.T) { testTreeRaces(t, a) })
 }
 
@@ -641,6 +643,68 @@ func testMovedAccess(t *testing.T, a identityAdmin) {
 	s.move(t, s.owner, list, open.ID, "", 200, "")
 	s.requireTree(t, reader, "(project)", "  Open 1", "    Letters")
 	s.requireTree(t, holder, "(project)", "  (folder)", "    Parcel 0")
+}
+
+// testAccessLostDuringMove takes the project away from a member whose move waits.
+func testAccessLostDuringMove(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "tree-losing")
+	b, _ := apiHTTP(t, a.base, "POST", s.path("projects"), `{"name":"Secret","identifier":"LOSE","listName":"1"}`, s.owner, 201, "")
+	p := decoded[project](t, b)
+	folder, two, three := s.folder(t, p, "Folder", ""), s.list(t, p, "2", ""), s.list(t, p, "3", "")
+	role := []workspaceRole{s.roles(t)["Member"]}
+	id, token := s.member(t, "tree-losing-member")
+	s.assign(t, p.ID, id, role...)
+	three, _ = s.move(t, token, three, "", two.ID, 200, "")
+	want := []string{"LOSE 3", "  1", "  Folder 0", "  3", "  2"}
+	s.requireTree(t, token, want...)
+
+	const gone = `{"statusCode":404,"errorCode":"NOT_FOUND","message":"Not found"}`
+	revoke := call{method: "PUT", path: s.path("scopes/" + p.ID + "/assignments/" + id), body: assignmentBody(nil, role), token: s.owner, want: 200}
+	move := func(parentID, beforeID string) call {
+		return call{method: "POST", path: s.path("lists/" + three.ID + "/move"), body: moveBody(three, parentID, beforeID), token: token, want: 404, answer: gone}
+	}
+	a.together(t, a.state.HoldRow(t, "workspaces", s.w.ID), revoke, move("", folder.ID), move(folder.ID, ""), move(unknownID, ""))
+	s.requireTree(t, token)
+	s.requireTree(t, s.owner, want...)
+	if kept, _ := s.node(t, s.owner, three, 200, ""); !kept.UpdatedAt.Equal(three.UpdatedAt) {
+		t.Errorf("the list was updated at %s, want still %s", kept.UpdatedAt, three.UpdatedAt)
+	}
+
+	// With access again the member finds the last saved order and moves on.
+	s.assign(t, p.ID, id, role...)
+	s.requireTree(t, token, want...)
+	s.move(t, token, three, "", folder.ID, 200, "")
+	s.requireTree(t, token, "LOSE 3", "  1", "  3", "  Folder 0", "  2")
+}
+
+// testLastingOrder reads a saved order again and again, also after changes that
+// are no moves.
+func testLastingOrder(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "tree-lasting")
+	b, _ := apiHTTP(t, a.base, "POST", s.path("projects"), `{"name":"Last","identifier":"LAST","listName":"1"}`, s.owner, 201, "")
+	p := decoded[project](t, b)
+	folder, two, three := s.folder(t, p, "Folder", ""), s.list(t, p, "2", ""), s.list(t, p, "3", "")
+	first, second := s.list(t, p, "first", folder.ID), s.list(t, p, "second", folder.ID)
+	s.move(t, s.owner, three, "", folder.ID, 200, "")
+	s.move(t, s.owner, second, folder.ID, first.ID, 200, "")
+	_, guest := s.member(t, "tree-lasting-guest", s.roles(t)["Guest"])
+
+	for _, edited := range []node{{}, two, first, folder} {
+		if edited.ID != "" {
+			s.change(t, s.owner, edited, `"icon":"flag"`, 200, "")
+		}
+		for _, token := range []string{s.owner, guest, a.signIn(t, "tree-lasting").AccessToken} {
+			s.requireTree(t, token, "LAST 5", "  1", "  3", "  Folder 2", "    second", "    first", "  2")
+			b, _ := apiHTTP(t, a.base, "GET", s.path("projects/"+p.ID+"/lists"), "", token, 200, "")
+			names := []string{}
+			for _, list := range decoded[pageOf[node]](t, b).Items {
+				names = append(names, list.Name)
+			}
+			if want := []string{"1", "3", "second", "first", "2"}; !slices.Equal(names, want) {
+				t.Errorf("the lists are %v, want %v", names, want)
+			}
+		}
+	}
 }
 
 func testTreeRaces(t *testing.T, a identityAdmin) {

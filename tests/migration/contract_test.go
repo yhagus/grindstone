@@ -152,10 +152,11 @@ var (
 		"language": oneOf("", "en", "id"), "timeZone": text, "dateFormat": oneOf("medium", "dmy", "mdy", "iso"),
 		"timeFormat": oneOf("24h", "12h"), "firstWeekday": oneOf("monday", "saturday", "sunday"), "singleKeyShortcuts": boolean,
 	})
-	favorites      = arrayOf(*object(map[string]shape{"type": oneOf("destination"), "id": text}))
+	favorites      = arrayOf(*object(map[string]shape{"type": oneOf("destination", "project", "folder", "list"), "id": text}))
 	navigationView = object(map[string]shape{
 		"sidebarWidth": integer, "collapsed": boolean, "collapsedGroups": arrayOf(text),
 		"hiddenSections": arrayOf(text), "sectionOrder": arrayOf(text), "favorites": favorites,
+		"expandedBranches": arrayOf(id),
 	})
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
@@ -387,7 +388,8 @@ var operations = map[string]operation{
 	"NavigationService_GetNavigation": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/navigation", status: 200, reply: navigationView},
 	"NavigationService_UpdateNavigation": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/navigation", status: 200, reply: navigationView,
 		request: object(map[string]shape{"sidebarWidth?": integer, "collapsed?": boolean, "collapsedGroups?": arrayOf(text),
-			"hiddenSections?": arrayOf(text), "sectionOrder?": arrayOf(text), "favorites?": favorites})},
+			"hiddenSections?": arrayOf(text), "sectionOrder?": arrayOf(text), "favorites?": favorites,
+			"expandedBranches?": arrayOf(id)})},
 
 	"MembershipService_ListMembers": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/members", status: 200, reply: memberPage,
 		query: map[string]shape{"page": integer, "limit": integer}},
@@ -793,7 +795,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"contract"}})
 	c.ok(t, "NavigationService_GetNavigation", request{token: owner, params: workspaceID})
 	c.ok(t, "NavigationService_UpdateNavigation", request{token: owner, params: workspaceID,
-		body: `{"collapsedGroups":["work"],"favorites":[{"type":"destination","id":"settings"}]}`})
+		body: `{"collapsedGroups":["work"],"favorites":[{"type":"destination","id":"settings"}],"expandedBranches":["01930000-0000-7000-8000-00000000dead"]}`})
 	c.fail(t, "NavigationService_UpdateNavigation", request{token: owner, params: workspaceID, body: `{"favorites":[{"type":"destination","id":"nowhere"}]}`},
 		400, "VALIDATION_FAILED", "favorites")
 	c.fail(t, "NavigationService_GetNavigation", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")

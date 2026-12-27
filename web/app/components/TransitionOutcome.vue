@@ -5,6 +5,7 @@ import { transitionRequirementMessages } from "~/messages/transitionRequirements
 
 /** Explains the decision about a transition: its outcome and everything that led to it. */
 const props = defineProps<{
+  workspaceId: string;
   check: TransitionCheck;
   /** Whether the user accepted unfinished sub-items for this decision. */
   isConfirmed: boolean;
@@ -55,6 +56,7 @@ defineExpose({ focus: () => heading.value?.focus() });
         <h4 :id="requirementsTitleId" class="font-medium">{{ messages.outcome.requirements }}</h4>
         <TransitionRequirementList
           v-if="check.requirements.length > 0"
+          :workspace-id="workspaceId"
           :requirements="check.requirements"
         />
         <p v-else>{{ messages.none }}</p>

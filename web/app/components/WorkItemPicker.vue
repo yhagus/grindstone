@@ -3,9 +3,16 @@ import { workItemPickerMessages } from "~/messages/workItemPicker";
 
 /**
  * Chooses up to `most` work items, found by title or key among those that the user may view. The model
- * holds their IDs. With `most` 1, another choice replaces the one before.
+ * holds their IDs. With `most` 1, another choice replaces the one before. Those with `excludedIds` are not on
+ * offer.
  */
-const props = defineProps<{ workspaceId: string; label: string; most: number; error?: string }>();
+const props = defineProps<{
+  workspaceId: string;
+  label: string;
+  most: number;
+  excludedIds?: readonly string[];
+  error?: string;
+}>();
 const model = defineModel<readonly string[]>({ required: true });
 
 const messages = useMessages(workItemPickerMessages);
@@ -16,7 +23,10 @@ const frame = useTemplateRef("frame");
 
 const isFull = computed(() => props.most > 1 && model.value.length >= props.most);
 const offered = computed(
-  () => matches.value?.items.filter(({ id }) => !model.value.includes(id)) ?? [],
+  () =>
+    matches.value?.items.filter(
+      ({ id }) => !model.value.includes(id) && !props.excludedIds?.includes(id),
+    ) ?? [],
 );
 /** What the search came to, in words. */
 const outcome = computed(() => {

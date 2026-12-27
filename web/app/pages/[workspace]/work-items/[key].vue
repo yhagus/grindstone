@@ -13,6 +13,7 @@ const hasUnsavedEdits = collectUnsavedEdits();
 
 const openItem = useOpenWorkItem(props.workspace.id, () => String(route.params.key));
 const { item, isUnavailable, finishSaving } = openItem;
+loadWorkItemDisplay(props.workspace.id);
 
 useHead({
   title: () => {

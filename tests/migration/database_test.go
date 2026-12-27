@@ -75,6 +75,7 @@ func TestDatabase(t *testing.T) {
 	checkServer(t, db.Container, redis, true)
 	t.Run("identity administration", testIdentityAdministration)
 	t.Run("workspaces", testWorkspaces)
+	t.Run("memberships", testMemberships)
 	t.Run("lock order", testLockOrder)
 	t.Run("invitations", testInvitations)
 	t.Run("browser and abuse controls", func(t *testing.T) { testSecurity(t, redis) })

@@ -58,6 +58,14 @@ const (
 	WorkspaceSlugReserved Failure = "WORKSPACE_SLUG_RESERVED"
 	// WorkspaceSlugTaken rejects an address another workspace has or had.
 	WorkspaceSlugTaken Failure = "WORKSPACE_SLUG_TAKEN"
+	// WorkspaceOwnerProtected stops the owner of a workspace from being removed
+	// and from leaving.
+	WorkspaceOwnerProtected Failure = "WORKSPACE_OWNER_PROTECTED"
+	// WorkspaceMemberExists rejects an invitation for the address of a member.
+	WorkspaceMemberExists Failure = "WORKSPACE_MEMBER_EXISTS"
+	// WorkspaceInvitationClosed tells the invited user that the invitation was
+	// accepted, revoked or expired.
+	WorkspaceInvitationClosed Failure = "WORKSPACE_INVITATION_CLOSED"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.

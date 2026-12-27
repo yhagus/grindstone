@@ -233,6 +233,63 @@ openapiOptions:
           when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project
           changed after the edit started, and otherwise as the creation does. The lead and the default assignee are
           checked when they change and when the visibility does.
+    - method: api.workspace.v1.ProjectService.ArchiveProject
+      option:
+        description: >-
+          Sets the project aside. It stays readable, and never expires. Every change of it, its folders and its lists
+          fails with 409 PROJECT_ARCHIVED until it is unarchived, except a deletion and an assignment of roles. Needs
+          project.update in the project. Fails with 409 PROJECT_CHANGED when the project changed after the edit started.
+    - method: api.workspace.v1.ProjectService.UnarchiveProject
+      option:
+        description: >-
+          Ends the archiving of the project. Needs project.update in the project. Fails with 409 PROJECT_CHANGED when
+          the project changed after the edit started.
+    - method: api.workspace.v1.TrashService.DeleteProject
+      option:
+        description: >-
+          Moves the project to the Trash with everything in it. It is in no list and answers 404 NOT_FOUND until it is
+          restored, and keeps its identifiers and roles. Needs project.delete in the project.
+        responses: &trashed
+          "204": {description: It is in the Trash.}
+    - method: api.workspace.v1.TrashService.DeleteFolder
+      option:
+        description: >-
+          Moves the folder to the Trash with everything in it, also what the caller may not see. What was in the Trash
+          before stays a deletion of its own. Needs folder.delete at the folder.
+        responses: *trashed
+    - method: api.workspace.v1.TrashService.DeleteList
+      option:
+        description: Moves the list to the Trash. Needs list.delete at the folder or project that holds it.
+        responses: *trashed
+    - method: api.workspace.v1.TrashService.ListTrash
+      option:
+        description: >-
+          Lists the deletions of a workspace, the latest first. The caller finds what they could see before and may delete or
+          purge, and the total counts no others. Answers 404 NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.TrashService.RestoreDeletion
+      option:
+        description: >-
+          Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately.
+          A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it
+          there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the
+          Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400
+          VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see.
+        responses:
+          "204": {description: It is back.}
+    - method: api.workspace.v1.TrashService.PurgeDeletion
+      option:
+        description: >-
+          Removes what was deleted for good, with everything that is still in it, also deletions of their own. Needs
+          trash.purge there. Answers 404 NOT_FOUND for what the caller may not see.
+        responses:
+          "204": {description: It is gone.}
+    - method: api.workspace.v1.TrashService.GetTrashSettings
+      option: {description: "How many days the workspace keeps what was deleted. Answers 404 NOT_FOUND to anyone who is not a member."}
+    - method: api.workspace.v1.TrashService.UpdateTrashSettings
+      option:
+        description: >-
+          Changes how many days the workspace keeps what was deleted. It counts for everything in the Trash at once. Needs
+          trash.purge in the whole workspace.
     - method: api.workspace.v1.TreeService.GetTree
       option:
         description: >-
@@ -509,6 +566,20 @@ openapiOptions:
       option: {jsonSchema: {required: [name, identifier]}}
     - message: api.workspace.v1.UpdateProjectRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ArchiveProjectRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.UnarchiveProjectRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.TrashItem
+      option: {jsonSchema: {required: [id, kind, resourceId, name, projectId, deletedAt, purgeAt, canRestore, canPurge]}}
+    - message: api.workspace.v1.TrashItem.User
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.ListTrashResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.TrashSettings
+      option: {jsonSchema: {required: [retentionDays]}}
+    - message: api.workspace.v1.UpdateTrashSettingsRequest
+      option: {jsonSchema: {required: [retentionDays]}}
     - message: api.workspace.v1.FeatureSetting
       option: {jsonSchema: {required: [key, enabled]}}
     - message: api.workspace.v1.NodeView
@@ -519,7 +590,7 @@ openapiOptions:
     - message: api.workspace.v1.Tree
       option: {jsonSchema: {required: [projects, nodes]}}
     - message: api.workspace.v1.Tree.Project
-      option: {jsonSchema: {required: [id, pathOnly, permissions]}}
+      option: {jsonSchema: {required: [id, pathOnly, permissions, features]}}
     - message: api.workspace.v1.Tree.Node
       option: {jsonSchema: {required: [id, kind, projectId, parentId, pathOnly, permissions]}}
     - message: api.workspace.v1.ListProjectListsResponse
@@ -666,6 +737,8 @@ openapiOptions:
       option: &nodeKind {enum: [folder, list]}
     - field: api.workspace.v1.Tree.Node.kind
       option: *nodeKind
+    - field: api.workspace.v1.TrashItem.kind
+      option: {enum: [project, folder, list]}
     - field: api.workspace.v1.NodeView.Ancestor.kind
       option: {enum: [project, folder]}
     - field: api.workspace.v1.WorkspaceRoleView.preset

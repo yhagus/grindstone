@@ -230,7 +230,7 @@ func (patch ProjectPatch) details() map[string]any {
 
 // Update applies patch to the project with id. It needs UpdateProject in the
 // project, and AssignWorkspaceRoles there to change whether it is private, which
-// setRestricted describes. It returns ProjectChanged when the project is no longer
+// setRestricted describes. It returns ProjectArchived, and ProjectChanged when the project is no longer
 // as the patch started from, UnknownFeatures, and otherwise fails as Create does.
 // The lead and the default assignee are checked when they change and when the
 // visibility does, so that a project keeps those who lost access later. A former
@@ -263,6 +263,9 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 		if _, err := requireReached(ctx, w, actor, workspace.ID, before.ID, needs...); err != nil {
 			return err
 		}
+		if err := before.requireActive(); err != nil {
+			return err
+		}
 		// PostgreSQL keeps microseconds, and a client may send more digits.
 		if !patch.From.Truncate(time.Microsecond).Equal(before.UpdatedAt) {
 			return ProjectChanged
@@ -289,6 +292,61 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 			return err
 		}
 		saved, err = uc.stored(ctx, w, actor, after)
+		return err
+	})
+	if err != nil {
+		return ReachedProject{}, err
+	}
+	return saved, nil
+}
+
+// Archive sets the project with id aside, as the actor last saw it at from. It
+// needs UpdateProject in the project, and returns ProjectArchived when it is set
+// aside already and ProjectChanged as Update does. Nothing expires because of it.
+func (uc ProjectUsecase) Archive(ctx context.Context, actor Actor, workspaceID, id string, from time.Time) (ReachedProject, error) {
+	now := time.Now().UTC()
+	return uc.setArchived(ctx, actor, workspaceID, id, from, AuditProjectArchive, &now)
+}
+
+// Unarchive ends the archiving of the project with id. It needs what Archive does,
+// and leaves a project that is not set aside as it is.
+func (uc ProjectUsecase) Unarchive(ctx context.Context, actor Actor, workspaceID, id string, from time.Time) (ReachedProject, error) {
+	return uc.setArchived(ctx, actor, workspaceID, id, from, AuditProjectUnarchive, nil)
+}
+
+// setArchived stores since when the project is set aside, nil for not at all.
+func (uc ProjectUsecase) setArchived(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, action AuditAction, since *time.Time) (_ ReachedProject, err error) {
+	event := AuditEvent{Action: action, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"project_id": strings.ToLower(id)}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	var saved ReachedProject
+	err = uc.Repo.WithProjectTransaction(ctx, func(w ProjectWriter) error {
+		workspace, err := LockForChange(ctx, w, actor, workspaceID)
+		if err != nil {
+			return err
+		}
+		p, err := w.Project(ctx, workspace.ID, id)
+		if err != nil {
+			return err
+		}
+		if _, err := requireReached(ctx, w, actor, workspace.ID, p.ID, UpdateProject); err != nil {
+			return err
+		}
+		if since != nil {
+			if err := p.requireActive(); err != nil {
+				return err
+			}
+		}
+		// PostgreSQL keeps microseconds, and a client may send more digits.
+		if !from.Truncate(time.Microsecond).Equal(p.UpdatedAt) {
+			return ProjectChanged
+		}
+		if since != nil || p.ArchivedAt != nil {
+			p.ArchivedAt = since
+			if err := w.UpdateProject(ctx, p); err != nil {
+				return err
+			}
+		}
+		saved, err = uc.stored(ctx, w, actor, p)
 		return err
 	})
 	if err != nil {

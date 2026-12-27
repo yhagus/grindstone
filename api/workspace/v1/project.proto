@@ -32,6 +32,14 @@ service ProjectService {
     option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/projects/{project_id}" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc ArchiveProject(ArchiveProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/archive" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnarchiveProject(UnarchiveProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/unarchive" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
 }
 
 message ProjectView {
@@ -121,6 +129,19 @@ message UpdateProjectRequest {
     not_in: ["Local", "Factory"]
   }];
   FeatureSettings features = 12;
+}
+
+message ArchiveProjectRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  // updated_at of the ProjectView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+}
+message UnarchiveProjectRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  // updated_at of the ProjectView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
 }
 
 // FeatureSettings name every feature once, in the new order. The server knows

@@ -19,11 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ProjectService_ListProjects_FullMethodName  = "/api.workspace.v1.ProjectService/ListProjects"
-	ProjectService_CreateProject_FullMethodName = "/api.workspace.v1.ProjectService/CreateProject"
-	ProjectService_GetProject_FullMethodName    = "/api.workspace.v1.ProjectService/GetProject"
-	ProjectService_FindProject_FullMethodName   = "/api.workspace.v1.ProjectService/FindProject"
-	ProjectService_UpdateProject_FullMethodName = "/api.workspace.v1.ProjectService/UpdateProject"
+	ProjectService_ListProjects_FullMethodName     = "/api.workspace.v1.ProjectService/ListProjects"
+	ProjectService_CreateProject_FullMethodName    = "/api.workspace.v1.ProjectService/CreateProject"
+	ProjectService_GetProject_FullMethodName       = "/api.workspace.v1.ProjectService/GetProject"
+	ProjectService_FindProject_FullMethodName      = "/api.workspace.v1.ProjectService/FindProject"
+	ProjectService_UpdateProject_FullMethodName    = "/api.workspace.v1.ProjectService/UpdateProject"
+	ProjectService_ArchiveProject_FullMethodName   = "/api.workspace.v1.ProjectService/ArchiveProject"
+	ProjectService_UnarchiveProject_FullMethodName = "/api.workspace.v1.ProjectService/UnarchiveProject"
 )
 
 // ProjectServiceClient is the client API for ProjectService service.
@@ -38,6 +40,8 @@ type ProjectServiceClient interface {
 	GetProject(ctx context.Context, in *GetProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
 	FindProject(ctx context.Context, in *FindProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
 	UpdateProject(ctx context.Context, in *UpdateProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
+	ArchiveProject(ctx context.Context, in *ArchiveProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
+	UnarchiveProject(ctx context.Context, in *UnarchiveProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
 }
 
 type projectServiceClient struct {
@@ -98,6 +102,26 @@ func (c *projectServiceClient) UpdateProject(ctx context.Context, in *UpdateProj
 	return out, nil
 }
 
+func (c *projectServiceClient) ArchiveProject(ctx context.Context, in *ArchiveProjectRequest, opts ...grpc.CallOption) (*ProjectView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProjectView)
+	err := c.cc.Invoke(ctx, ProjectService_ArchiveProject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) UnarchiveProject(ctx context.Context, in *UnarchiveProjectRequest, opts ...grpc.CallOption) (*ProjectView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProjectView)
+	err := c.cc.Invoke(ctx, ProjectService_UnarchiveProject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProjectServiceServer is the server API for ProjectService service.
 // All implementations must embed UnimplementedProjectServiceServer
 // for forward compatibility.
@@ -110,6 +134,8 @@ type ProjectServiceServer interface {
 	GetProject(context.Context, *GetProjectRequest) (*ProjectView, error)
 	FindProject(context.Context, *FindProjectRequest) (*ProjectView, error)
 	UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error)
+	ArchiveProject(context.Context, *ArchiveProjectRequest) (*ProjectView, error)
+	UnarchiveProject(context.Context, *UnarchiveProjectRequest) (*ProjectView, error)
 	mustEmbedUnimplementedProjectServiceServer()
 }
 
@@ -134,6 +160,12 @@ func (UnimplementedProjectServiceServer) FindProject(context.Context, *FindProje
 }
 func (UnimplementedProjectServiceServer) UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateProject not implemented")
+}
+func (UnimplementedProjectServiceServer) ArchiveProject(context.Context, *ArchiveProjectRequest) (*ProjectView, error) {
+	return nil, status.Error(codes.Unimplemented, "method ArchiveProject not implemented")
+}
+func (UnimplementedProjectServiceServer) UnarchiveProject(context.Context, *UnarchiveProjectRequest) (*ProjectView, error) {
+	return nil, status.Error(codes.Unimplemented, "method UnarchiveProject not implemented")
 }
 func (UnimplementedProjectServiceServer) mustEmbedUnimplementedProjectServiceServer() {}
 func (UnimplementedProjectServiceServer) testEmbeddedByValue()                        {}
@@ -246,6 +278,42 @@ func _ProjectService_UpdateProject_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProjectService_ArchiveProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ArchiveProjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).ArchiveProject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_ArchiveProject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).ArchiveProject(ctx, req.(*ArchiveProjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_UnarchiveProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UnarchiveProjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).UnarchiveProject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_UnarchiveProject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).UnarchiveProject(ctx, req.(*UnarchiveProjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProjectService_ServiceDesc is the grpc.ServiceDesc for ProjectService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -272,6 +340,14 @@ var ProjectService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateProject",
 			Handler:    _ProjectService_UpdateProject_Handler,
+		},
+		{
+			MethodName: "ArchiveProject",
+			Handler:    _ProjectService_ArchiveProject_Handler,
+		},
+		{
+			MethodName: "UnarchiveProject",
+			Handler:    _ProjectService_UnarchiveProject_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

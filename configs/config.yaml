@@ -18,6 +18,7 @@ SESSION_ABSOLUTE_TTL: 90d
 REQUEST_TIMEOUT: 10s
 WORKER_CONCURRENCY: 10
 OUTBOX_DISPATCH_INTERVAL: 1s
+TRASH_CLEANUP_INTERVAL: 1h
 # local runs without a mail server: no mail is sent, registration is
 # closed and administrators invite new users.
 MAIL_MODE: smtp

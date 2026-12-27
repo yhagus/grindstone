@@ -118,7 +118,7 @@ func treeProject(p biz.TreeProject) *v1.Tree_Project {
 	}
 	count := int32(p.Lists)
 	out := &v1.Tree_Project{Id: p.ID, Name: &p.Name, Identifier: &p.Identifier, Icon: &p.Icon, UpdatedAt: timestamppb.New(p.UpdatedAt),
-		Permissions: p.Permissions, ListCount: &count}
+		Permissions: p.Permissions, ListCount: &count, Features: featureViews(p.Project)}
 	if p.ArchivedAt != nil {
 		out.ArchivedAt = timestamppb.New(*p.ArchivedAt)
 	}

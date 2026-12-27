@@ -204,7 +204,29 @@ var (
 	projectPage = object(map[string]shape{
 		"items": arrayOf(*projectView), "total": integer, "page": integer, "limit": integer,
 	})
-	healthy = object(map[string]shape{"status": oneOf("ok")})
+	nodeKind = oneOf("folder", "list")
+	nodeView = object(map[string]shape{
+		"id": id, "kind": nodeKind, "projectId": id, "parentId": text, "name": text, "icon": text, "restricted?": boolean,
+		"permissions": arrayOf(workspacePermission), "createdAt": instant, "updatedAt": instant,
+		"ancestors": arrayOf(*object(map[string]shape{"id": id, "kind": oneOf("project", "folder"), "pathOnly": boolean, "name?": text, "identifier?": text})),
+	})
+	nodePage = object(map[string]shape{
+		"items": arrayOf(*nodeView), "total": integer, "page": integer, "limit": integer,
+	})
+	treeView = object(map[string]shape{
+		"projects": arrayOf(*object(map[string]shape{
+			"id": id, "pathOnly": boolean, "name?": text, "identifier?": text, "icon?": text, "archivedAt?": instant, "updatedAt?": instant,
+			"permissions": arrayOf(workspacePermission), "listCount?": integer,
+		})),
+		"nodes": arrayOf(*object(map[string]shape{
+			"id": id, "kind": nodeKind, "projectId": id, "parentId": text, "pathOnly": boolean, "name?": text, "icon?": text, "restricted?": boolean,
+			"updatedAt?": instant, "permissions": arrayOf(workspacePermission), "listCount?": integer,
+		})),
+	})
+	newNode   = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})
+	nodePatch = object(map[string]shape{"updatedAt": instant, "name?": text, "icon?": text})
+	nodePlace = object(map[string]shape{"updatedAt": instant, "parentId": text, "beforeId?": id})
+	healthy   = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
 		"statusCode": integer,
@@ -218,7 +240,7 @@ var (
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
-			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -335,6 +357,18 @@ var operations = map[string]operation{
 	"WorkspaceService_FindWorkspace": {method: "GET", path: "/api/v1/workspace-addresses/{slug}", status: 200, reply: workspaceView},
 	"WorkspaceService_ListInstallationWorkspaces": {method: "GET", path: "/api/v1/admin/workspaces", status: 200, reply: installedWorkspacePage,
 		query: map[string]shape{"page": integer, "limit": integer}},
+
+	"TreeService_GetTree": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/tree", status: 200, reply: treeView},
+	"TreeService_ListProjectLists": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/lists", status: 200, reply: nodePage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"TreeService_CreateFolder": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/folders", status: 201, reply: nodeView, request: newNode},
+	"TreeService_CreateList":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/lists", status: 201, reply: nodeView, request: newNode},
+	"TreeService_GetFolder":    {method: "GET", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 200, reply: nodeView},
+	"TreeService_GetList":      {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 200, reply: nodeView},
+	"TreeService_UpdateFolder": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 200, reply: nodeView, request: nodePatch},
+	"TreeService_UpdateList":   {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 200, reply: nodeView, request: nodePatch},
+	"TreeService_MoveFolder":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}/move", status: 200, reply: nodeView, request: nodePlace},
+	"TreeService_MoveList":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/move", status: 200, reply: nodeView, request: nodePlace},
 
 	"ProjectService_ListProjects": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects", status: 200, reply: projectPage,
 		query: map[string]shape{"archived": boolean, "page": integer, "limit": integer}},
@@ -778,6 +812,39 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "ProjectService_UpdateProject", planning)
 	c.fail(t, "ProjectService_UpdateProject", planning, 409, "PROJECT_CHANGED")
 	c.fail(t, "ProjectService_UpdateProject", request{token: owner, params: projectID, body: `{"features":[{"key":"views"}]}`}, 400, "VALIDATION_FAILED", "features", "updatedAt")
+
+	// Folders and lists of the project.
+	changing := func(from any, members string) string {
+		return `{"updatedAt":"` + field(t, from, "updatedAt") + `",` + members + `}`
+	}
+	folder, _ := c.ok(t, "TreeService_CreateFolder", request{token: owner, params: projectID, body: `{"name":"Folder"}`})
+	folderID := []string{workspaceID[0], field(t, folder, "id")}
+	c.fail(t, "TreeService_CreateFolder", request{token: owner, params: projectID, body: `{"parentId":"root"}`}, 400, "VALIDATION_FAILED", "name", "parentId")
+	list, _ := c.ok(t, "TreeService_CreateList", request{token: owner, params: projectID, body: `{"name":"List","icon":"list","parentId":"` + folderID[1] + `"}`})
+	listID := []string{workspaceID[0], field(t, list, "id")}
+	c.fail(t, "TreeService_CreateList", request{token: owner, params: projectID, body: `{"name":"List","parentId":"` + listID[1] + `"}`}, 400, "VALIDATION_FAILED", "parentId")
+	c.ok(t, "TreeService_GetTree", request{token: owner, params: workspaceID})
+	c.fail(t, "TreeService_GetTree", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "TreeService_ListProjectLists", request{token: owner, params: projectID, query: "?page=1&limit=1"})
+	c.fail(t, "TreeService_ListProjectLists", request{token: owner, params: projectID, query: "?page=0"}, 400, "VALIDATION_FAILED", "page")
+	c.ok(t, "TreeService_GetFolder", request{token: owner, params: folderID})
+	c.fail(t, "TreeService_GetFolder", request{token: owner, params: listID}, 404, "NOT_FOUND")
+	c.ok(t, "TreeService_GetList", request{token: owner, params: listID})
+	c.fail(t, "TreeService_GetList", request{token: owner, params: []string{workspaceID[0], "list"}}, 400, "BAD_REQUEST")
+	editing := request{token: owner, params: folderID, body: changing(folder, `"name":"Renamed"`)}
+	folder, _ = c.ok(t, "TreeService_UpdateFolder", editing)
+	c.fail(t, "TreeService_UpdateFolder", editing, 409, "TREE_CHANGED")
+	editing = request{token: owner, params: listID, body: changing(list, `"icon":""`)}
+	list, _ = c.ok(t, "TreeService_UpdateList", editing)
+	c.fail(t, "TreeService_UpdateList", editing, 409, "TREE_CHANGED")
+	c.fail(t, "TreeService_MoveFolder", request{token: owner, params: folderID, body: changing(folder, `"parentId":"`+folderID[1]+`"`)}, 409, "MOVE_INTO_DESCENDANT")
+	c.ok(t, "TreeService_MoveList", request{token: owner, params: listID, body: changing(list, `"parentId":""`)})
+	c.fail(t, "TreeService_MoveList", request{token: owner, params: listID, body: "{}"}, 400, "VALIDATION_FAILED", "parentId", "updatedAt")
+	c.ok(t, "TreeService_MoveFolder", request{token: owner, params: folderID, body: changing(folder, `"parentId":"","beforeId":"`+listID[1]+`"`)})
+	near, _ := c.ok(t, "ProjectService_CreateProject", request{token: owner, params: workspaceID, body: `{"name":"Near","identifier":"NEAR"}`})
+	near, _ = c.ok(t, "TreeService_CreateFolder", request{token: owner, params: []string{workspaceID[0], field(t, near, "id")}, body: `{"name":"Near"}`})
+	list, _ = c.ok(t, "TreeService_GetList", request{token: owner, params: listID})
+	c.fail(t, "TreeService_MoveList", request{token: owner, params: listID, body: changing(list, `"parentId":"`+field(t, near, "id")+`"`)}, 409, "MOVE_OUTSIDE_PROJECT")
 
 	// Members, invited by the owner.
 	guest, _ := c.ok(t, "UserService_CreateUser", request{token: admin,

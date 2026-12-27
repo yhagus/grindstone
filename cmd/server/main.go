@@ -118,6 +118,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	memberships := &service.MembershipService{Memberships: biz.MembershipUsecase{Repo: store, Catalog: catalog, Audit: audit,
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
 	projects := &service.ProjectService{Projects: biz.ProjectUsecase{Repo: store, Catalog: catalog, Audit: audit}}
+	trees := &service.TreeService{Tree: biz.TreeUsecase{Repo: store, Catalog: catalog, Audit: audit}}
 	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
 	preferences := &service.PreferencesService{Preferences: biz.PreferencesUsecase{Repo: store}}
 	guard := server.NewGuard(cfg, cache)
@@ -133,7 +134,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Navigations: navigations, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Navigations: navigations, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		transports := server.NewTransports(cfg, services, guard, observer)

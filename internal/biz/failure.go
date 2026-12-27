@@ -91,6 +91,16 @@ const (
 	// ProjectChanged rejects an edit that started from an earlier state of the
 	// project.
 	ProjectChanged Failure = "PROJECT_CHANGED"
+	// TreeChanged rejects a change that started from an earlier state of a folder
+	// or list, and a place before something that the actor does not see there.
+	TreeChanged Failure = "TREE_CHANGED"
+	// MoveIntoDescendant stops moving a folder into itself or below.
+	MoveIntoDescendant Failure = "MOVE_INTO_DESCENDANT"
+	// MoveOutsideProject stops moving a folder or list to another project.
+	MoveOutsideProject Failure = "MOVE_OUTSIDE_PROJECT"
+	// UnknownParent rejects a parent that is no folder the actor reaches in the
+	// workspace. It does not say why.
+	UnknownParent Failure = "UNKNOWN_PARENT"
 	// ProjectLeadIneligible rejects a lead who is not a member with an enabled
 	// Staff identity or who does not reach the project. It does not say which.
 	ProjectLeadIneligible Failure = "PROJECT_LEAD_INELIGIBLE"

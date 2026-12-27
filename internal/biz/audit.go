@@ -52,6 +52,12 @@ const (
 	AuditWorkspaceAssignmentsReplace AuditAction = "workspace.assignments_replace"
 	AuditProjectCreate               AuditAction = "project.create"
 	AuditProjectUpdate               AuditAction = "project.update"
+	AuditFolderCreate                AuditAction = "folder.create"
+	AuditFolderUpdate                AuditAction = "folder.update"
+	AuditFolderMove                  AuditAction = "folder.move"
+	AuditListCreate                  AuditAction = "list.create"
+	AuditListUpdate                  AuditAction = "list.update"
+	AuditListMove                    AuditAction = "list.move"
 )
 
 // AuditOutcome says whether an audited operation succeeded.

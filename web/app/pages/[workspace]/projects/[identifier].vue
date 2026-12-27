@@ -2,6 +2,7 @@
 import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
 import { projectMessages } from "~/messages/projects";
+import { workItemMessages } from "~/messages/workItems";
 
 /**
  * Finds the project at the address for every page in the directory [identifier], which receives it as the
@@ -12,6 +13,7 @@ const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] 
 const route = useRoute();
 const router = useRouter();
 const messages = useMessages(projectMessages);
+const workItemTexts = useMessages(workItemMessages);
 const { project, isUnavailable, failure, reload } = useProjectAddress(props.workspace.id);
 useProjectAccess(project, isUnavailable, reload);
 
@@ -22,10 +24,15 @@ useHead({
 /** The pages of the project. `isOffered` only keeps the navigation short: each page explains itself. */
 const screens = computed(() => {
   if (!project.value) return [];
-  const { identifier, permissions } = project.value;
+  const { identifier, permissions, features } = project.value;
   const path = `/${props.workspace.slug}/projects/${identifier}`;
   return [
     { path, label: messages.value.overview.title, isOffered: true },
+    {
+      path: `${path}/work-items`,
+      label: workItemTexts.value.project.title,
+      isOffered: listOpenFeatures(features).some(({ key }) => key === "work_items"),
+    },
     {
       path: `${path}/members`,
       label: messages.value.members.title,

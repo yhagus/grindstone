@@ -81,7 +81,11 @@ onScopeDispose(onTabReturn(() => void reloadAll()));
         :kind="place.kind"
         :configuration="configuration"
       />
-      <FieldFormPreview :fields="listFormFields(configuration)" :is-unsaved="false" />
+      <FieldFormPreview
+        :fields="listFormFields(configuration)"
+        :is-unsaved="false"
+        :list-id="place.kind === 'list' ? place.id : undefined"
+      />
     </template>
   </section>
 </template>

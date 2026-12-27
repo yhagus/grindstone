@@ -49,16 +49,6 @@ func StartDatabase(t *testing.T) Database {
 	}}
 }
 
-// Now returns the database clock.
-func (s *State) Now(t *testing.T) time.Time {
-	t.Helper()
-	var now time.Time
-	if err := s.db.QueryRowContext(t.Context(), "SELECT now()").Scan(&now); err != nil {
-		t.Fatal(err)
-	}
-	return now
-}
-
 // User is a stored account.
 type User struct {
 	ID, Email, Name, PasswordDigest string
@@ -262,6 +252,11 @@ type AuditEvent struct {
 	// Details is the JSON object of safe values.
 	Details string
 }
+
+// AuditStart returns the current time for AuditEvents to start at. The server
+// dates its events by the clock of this host, and that of a database in Docker
+// can run ahead of it. PostgreSQL keeps microseconds.
+func AuditStart() time.Time { return time.Now().Truncate(time.Microsecond) }
 
 // AuditEvents returns the audit records that occurred since since, oldest first.
 func (s *State) AuditEvents(t *testing.T, since time.Time) []AuditEvent {

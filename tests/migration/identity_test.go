@@ -223,7 +223,7 @@ func testIdentities(t *testing.T, base, token string) {
 		state.SetIdentityEnabled(t, u.ID, "staff", false)
 		authHTTP(t, base, "POST", "login", `{"email":"none@identity.test","password":"`+password+`"}`, "", 403, "AUTH_NO_IDENTITY")
 		authHTTP(t, base, "GET", "me", "", login.AccessToken, 401, "AUTH_UNAUTHENTICATED")
-		since := state.Now(t)
+		since := support.AuditStart()
 		_, cookies := authHTTP(t, base, "POST", "refresh", `{"refreshToken":"`+login.RefreshToken+`"}`, "", 401, "AUTH_INVALID_REFRESH_TOKEN")
 		if len(cookies) != 0 {
 			t.Errorf("refused refresh set cookies %v", cookies)

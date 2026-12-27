@@ -52,6 +52,9 @@ var groups = []group{
 	// plain HTTP from localhost, which a local installation relies on.
 	{name: "one-origin-production", specs: `web/tests/browser-origin\.spec\.ts$`, serve: (*app).serveOneOrigin,
 		settings: []string{"APP_ENV=production", "MAIL_MODE=local", "SMTP_ADDR="}},
+	// In this build roles can grant what the product does not offer yet, such as
+	// permissions with a condition or a field.
+	{name: "resource-fixture", specs: `web/tests/resource-fixture/[^/]+\.spec\.ts$`, serve: (*app).serveResourceFixture},
 	{name: "proxy", specs: `web/tests/proxy/[^/]+\.spec\.ts$`, serve: (*app).serveEcho},
 }
 

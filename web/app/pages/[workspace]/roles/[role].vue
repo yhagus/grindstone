@@ -27,16 +27,11 @@ const {
   refresh: refreshRole,
 } = useAsyncData(
   () => `workspace:${props.workspace.id}:role:${roleId.value}`,
-  async (): Promise<WorkspaceRole> => {
+  (): Promise<WorkspaceRole> => {
     const params = { path: { workspaceId: props.workspace.id, roleId: roleId.value } };
-    try {
-      return await unwrap($api.GET("/api/v1/workspaces/{workspaceId}/roles/{roleId}", { params }));
-    } catch (failure) {
-      // An open form stays while the API cannot be reached.
-      const known = role.value;
-      if (known && !isVerdict(failure)) return known;
-      throw failure;
-    }
+    const request = $api.GET("/api/v1/workspaces/{workspaceId}/roles/{roleId}", { params });
+    // An open form stays while the API cannot be reached.
+    return keepWithoutVerdict(unwrap(request), () => role.value);
   },
 );
 

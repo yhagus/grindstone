@@ -30,6 +30,7 @@ const {
   items: roles,
   failure: rolesFailure,
   reload: reloadRoles,
+  dropDeleted,
 } = useWorkspaceRoles(() => props.workspace);
 const {
   data: catalog,
@@ -69,13 +70,14 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
     await unwrap(request);
   } catch (failure) {
     if (isRefusal(failure, "ASSIGNMENTS_CHANGED")) await continueFromCurrent();
-    if (isRoleRejection(failure)) await showCurrentRoles();
+    if (isRoleRejection(failure)) await dropDeleted(selectedIds);
     throw failure;
   }
   emit("saved");
 });
 
-// What was worked out or refused is about the previous selection.
+// What was worked out or refused is about the previous selection. `dropDeleted` waits for this, so that
+// the explanation of a refusal can follow.
 watch(selectedIds, () => {
   effect.value = undefined;
   if (!isSubmitting.value) error.value = undefined;
@@ -95,14 +97,6 @@ async function continueFromCurrent(): Promise<void> {
   const edited = repeatRoleEdits(originalIds.value, selectedIds.value, heldIds.value);
   originalIds.value = heldIds.value;
   selectedIds.value = edited;
-}
-
-/** Leaves out the selected roles that were deleted. */
-async function showCurrentRoles(): Promise<void> {
-  await reloadRoles();
-  selectedIds.value = selectedIds.value.filter((id) => roles.value?.some((role) => role.id === id));
-  // The new selection takes the earlier explanation away, but not the one that follows.
-  await nextTick();
 }
 
 async function preview(): Promise<void> {
@@ -127,7 +121,7 @@ async function preview(): Promise<void> {
     await nextTick();
     effectRegion.value?.focus();
   } catch (failure) {
-    if (isRoleRejection(failure)) await showCurrentRoles();
+    if (isRoleRejection(failure)) await dropDeleted(selectedIds);
     error.value = failure;
   } finally {
     isPreviewing.value = false;

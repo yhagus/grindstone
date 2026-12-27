@@ -57,6 +57,23 @@ export function isVerdict(failure: unknown): failure is ApiError {
   );
 }
 
+/**
+ * The answer to a request about something that a page may show already. When the API gives no verdict,
+ * that is still what `readKnown` returns, so that the open page stays.
+ */
+export async function keepWithoutVerdict<Answer>(
+  request: Promise<Answer>,
+  readKnown: () => Answer | undefined,
+): Promise<Answer> {
+  try {
+    return await request;
+  } catch (failure) {
+    const known = isVerdict(failure) ? undefined : readKnown();
+    if (known === undefined) throw failure;
+    return known;
+  }
+}
+
 /** The names of the fields the API rejected. Its messages vary, so pages supply their own. */
 export function rejectedFields(error: unknown): string[] {
   return isRefusal(error, "VALIDATION_FAILED") ? error.details.map((detail) => detail.field) : [];

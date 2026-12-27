@@ -30,21 +30,16 @@ const {
   refresh: refreshAccess,
 } = useAsyncData(
   `workspace:${workspace.id}:access:${userId}:${resource.kind}:${resource.id}`,
-  async (): Promise<EffectiveAccess> => {
+  (): Promise<EffectiveAccess> => {
     const params = {
       path: { workspaceId: workspace.id, userId },
       query: { resourceKind: resource.kind, resourceId: resource.id },
     };
-    try {
-      return await unwrap(
-        $api.GET("/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions", {
-          params,
-        }),
-      );
-    } catch (failure) {
-      if (access.value && !isVerdict(failure)) return access.value;
-      throw failure;
-    }
+    const request = $api.GET(
+      "/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions",
+      { params },
+    );
+    return keepWithoutVerdict(unwrap(request), () => access.value);
   },
   { watch: [permissions] },
 );

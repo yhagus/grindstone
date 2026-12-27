@@ -31,17 +31,21 @@ export function useWorkspaceAddress(): WorkspaceAddress {
   const route = useRoute();
   const address = computed(() => String(route.params.workspace));
 
+  async function ask(slug: string): Promise<AddressAnswer> {
+    const params = { path: { slug } };
+    const workspace = await unwrap($api.GET("/api/v1/workspace-addresses/{slug}", { params }));
+    return { address: slug, workspace };
+  }
+
   const { data, error, refresh } = useAsyncData(
     () => addressKey(address.value),
     async (): Promise<AddressAnswer> => {
       const slug = address.value;
-      const params = { path: { slug } };
       try {
-        const workspace = await unwrap($api.GET("/api/v1/workspace-addresses/{slug}", { params }));
-        return { address: slug, workspace };
+        return await keepWithoutVerdict(ask(slug), () =>
+          isAnswerFor(slug, data.value) ? data.value : undefined,
+        );
       } catch (failure) {
-        const known = data.value;
-        if (isAnswerFor(slug, known) && !isVerdict(failure)) return known;
         // Nuxt would keep the previous answer in its payload, also after the user lost access.
         delete payload.data[addressKey(slug)];
         throw failure;

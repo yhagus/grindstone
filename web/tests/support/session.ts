@@ -71,3 +71,21 @@ export async function silenceOtherTabs(page: Page): Promise<void> {
     window.addEventListener("storage", (event) => event.stopImmediatePropagation());
   });
 }
+
+/** Puts the page in the background, as when the user opens another tab. Playwright shows every page. */
+export async function leaveTab(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    window.dispatchEvent(new Event("blur"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+/** Brings the page back to the user, in the order in which the browser says so. */
+export async function returnToTab(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+  });
+}

@@ -8,11 +8,31 @@ import { transitionRequirementMessages } from "~/messages/transitionRequirements
  * works for a check and, with `readUnmetRequirements()`, for a refused change of a real work item. The slot
  * holds the controls of a line.
  */
-defineProps<{ requirements: readonly (DescribedRequirement & { isMet?: boolean })[] }>();
+const props = defineProps<{
+  workspaceId: string;
+  requirements: readonly (DescribedRequirement & { isMet?: boolean })[];
+}>();
 defineSlots<{ default?(props: { requirement: DescribedRequirement }): unknown }>();
 
 const messages = useMessages(transitionRequirementMessages);
-const { describeRequirement } = useRequirementTexts();
+const { describeRequirement } = useRequirementTexts(props.workspaceId);
+const { entries: relationshipKinds, reload: reloadRelationshipKinds } = useRelationshipKinds(
+  props.workspaceId,
+);
+
+// Somebody can have added a kind since they were loaded.
+const hasUnknownRelationship = computed(() => {
+  if (!relationshipKinds.value) return false;
+  const known = new Set(listReadings(relationshipKinds.value).map(({ key }) => key));
+  return listAskedRelationships(props.requirements).some((key) => !known.has(key));
+});
+watch(
+  hasUnknownRelationship,
+  (isUnknown) => {
+    if (isUnknown) void reloadRelationshipKinds();
+  },
+  { immediate: true },
+);
 
 /** Several hidden requirements look the same, so only their places tell them apart. */
 function toLineKey(requirement: DescribedRequirement, place: number): string | number {

@@ -281,10 +281,10 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 ### Catalogs
 
-A catalog is a short list that work items or workflows choose from: status categories, work item types, priorities, custom fields and the labels of a project. They share their components, their texts and how they handle a conflict:
+A catalog is a short list that work items or workflows choose from: status categories, work item types, priorities, kinds of relationships, custom fields and the labels of a project. They share their components, their texts and how they handle a conflict:
 
 - A composable such as `useWorkItemTypes()` returns a `Catalog`, described in `app/composables/useCatalog.ts`: the entries in one shared answer, the requests that change them, the limit and the codes of the API. Without `arrange`, users cannot order the entries. Pass the state after a change to `show()`, which also takes care of an older answer that is still on its way.
-- `<CatalogSection>` shows all of it, and without `can-manage` only the entries. `<CatalogList>` and `<CatalogCreation>` are its parts. Their slots `label` and `fields` take what a catalog has beyond a name, a color, an icon and a description.
+- `<CatalogSection>` shows all of it, and without `can-manage` only the entries. `<CatalogList>` and `<CatalogCreation>` are its parts. The slots `label` and `fields` take what a catalog has beyond a name, a color, an icon and a description.
 - `describeCatalogInEnglish()` and `describeCatalogInIndonesian()` in `app/messages/catalogs.ts` write the texts from the name of an entry. Replace single ones where a catalog has more to say.
 - When the API answers that an entry or the order changed, the form or list loads the current state, and `useRebasedEdit()` or `useCatalogOrder()` puts the edit on top. A catalog whose entries hold a list, such as options, says with `rebase` how to do that part by part.
 - `<CatalogLabel>` shows an entry, wherever somebody chooses one.
@@ -308,6 +308,7 @@ To edit and create them:
 - A field that is absent from the answer does not appear. One that is not in `editableFields` is text.
 - The value of a custom field stands beside the standard ones, under a name such as `customFields.effort`, which `toCustomFieldPath()` makes. `toWorkItemChange()` turns the names back into the object that the API takes. `<WorkItemCustomFieldProperty>` edits one.
 - `<WorkItemStatusProperty>` offers only the `transitions` of the user. `move()` of the open work item first saves what somebody is still editing, and never sends a status together with a field. After `TRANSITION_REQUIREMENTS_UNMET` it lists what is missing and leads there: each `<WorkItemProperty>` registers its controls, and `findControls(key)` finds them while they are on the page.
+- `<WorkItemRelationships>` shows and changes the links to other work items, with `useWorkItemRelationships()`. A link gives both work items another `updatedAt`. Send such a change with `changeBeside()` of the open work item, which waits for the changes before it and loads the current state, so that no field reports a conflict. `findSectionControls(name)` leads to a section that edits no field.
 - `<WorkItemPicker>` chooses other work items by title or key, and `useWorkItemReferences()` has the names for their IDs.
 - `<WorkItemForm>` creates a work item in a list, wherever it stands, with its custom fields and the default assignee of the project. Without a workflow it shows `<ListWithoutWorkflow>`.
 - `useAssignablePeople()` has the people who could be assigned in a list, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
@@ -361,7 +362,7 @@ A change that takes statuses away from work items first shows its impact and ask
 
 Requirements and decisions about a transition read the same for a temporary and a real work item:
 
-- `useRequirementTexts()` puts a requirement into words, and `<TransitionRequirementList>` shows several, with whether each is met. The texts are in `app/messages/transitionRequirements.ts`. Never show the `errors` of the API, which are in English only.
+- `useRequirementTexts(workspaceId)` puts a requirement into words, with the names that the workspace gave to its kinds of relationships, and `<TransitionRequirementList>` shows several, with whether each is met. The texts are in `app/messages/transitionRequirements.ts`. Never show the `errors` of the API, which are in English only.
 - When the API refuses a change of a status with `TRANSITION_REQUIREMENTS_UNMET`, `readUnmetRequirements()` reads what is missing for that list.
 - `<TransitionOutcome>` explains a whole decision. A hidden requirement is "a field you may not view", without its key.
 - The page `check` offers only what the chosen transition asks for, and marks its result as outdated once something is different. A confirmation is a check of its own with `confirmed`. With a list, `useCheckedWorkflow()` asks what counts there. Whoever may not read the workflows opens the page from a list, as `check?list=<id>`.

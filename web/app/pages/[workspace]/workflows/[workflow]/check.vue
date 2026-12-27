@@ -227,6 +227,7 @@ async function handleConfirm(): Promise<void> {
           <CheckedItemFields
             v-else-if="checked && hasBothEnds"
             v-model="item"
+            :workspace-id="workspace.id"
             :requirements="requirements"
             :statuses="workflow.statuses"
             :has-children="hasChildren"
@@ -272,7 +273,12 @@ async function handleConfirm(): Promise<void> {
           </span>
         </div>
         <p v-if="isOutdated" class="text-sm font-medium">{{ messages.outdated }}</p>
-        <TransitionOutcome ref="outcome" :check="shown.check" :is-confirmed="shown.isConfirmed" />
+        <TransitionOutcome
+          ref="outcome"
+          :workspace-id="workspace.id"
+          :check="shown.check"
+          :is-confirmed="shown.isConfirmed"
+        />
         <Alert v-if="problem && hasConfirmationFailed" variant="destructive">
           <CircleAlert aria-hidden="true" />
           <AlertDescription>{{ problem }}</AlertDescription>

@@ -116,6 +116,7 @@ watch(
       @click="navigation.close?.()"
     />
     <div
+      :id="OPEN_WORK_ITEM_ID"
       ref="frame"
       :role="isDialog ? 'dialog' : 'region'"
       :aria-modal="isDialog || undefined"

@@ -129,7 +129,7 @@ for (const text of NAVIGATION_LANGUAGES) {
       await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
       await expect(
         page.getByRole("navigation", { name: text.staffNavigation }).getByRole("link"),
-      ).toHaveText([text.home, text.members]);
+      ).toHaveText([text.home, text.members, text.access]);
 
       await page.goto("/admin/users");
       await expect(page).toHaveURL("/");
@@ -212,6 +212,7 @@ for (const text of NAVIGATION_LANGUAGES) {
           text.home,
           text.members,
           text.roles,
+          text.access,
           text.settings,
         ]);
         await drawer.getByRole("link", { name: text.settings }).tap();

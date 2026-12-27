@@ -10,7 +10,7 @@ const props = defineProps<{ permission: CatalogPermission; stored: WorkspaceGran
 const grants = defineModel<WorkspaceGrant[]>({ required: true });
 
 const messages = useMessages(workspaceRoleMessages);
-const { nameOf } = usePermissionTexts();
+const { nameOf, unavailabilityOf } = usePermissionTexts();
 const checkboxId = useId();
 const markId = useId();
 
@@ -21,10 +21,7 @@ const isSelected = computed({
     grants.value = selected ? startingGrants(props.permission, props.stored) : [];
   },
 });
-const mark = computed(() => {
-  if (props.permission.target === "REQUIRED") return messages.value.editor.withWorkflows;
-  return canAdd.value ? undefined : messages.value.editor.unavailable;
-});
+const mark = computed(() => unavailabilityOf(props.permission));
 const hasLimits = computed(
   () => props.permission.conditions.length > 1 || props.permission.target === "OPTIONAL",
 );

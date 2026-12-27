@@ -22,7 +22,7 @@ const { can, isOwner, isLoaded, failure, reload } = useWorkspacePermissions(() =
 
     <LoadFailure v-if="failure" :error="failure" @retry="reload" />
     <template v-else-if="isLoaded">
-      <WorkspaceInvitations v-if="can('membership.invite')" :workspace-id="workspace.id" />
+      <WorkspaceInvitations v-if="can('membership.invite')" :workspace="workspace" />
       <LeaveWorkspace :workspace="workspace" :is-owner="isOwner" />
     </template>
   </div>

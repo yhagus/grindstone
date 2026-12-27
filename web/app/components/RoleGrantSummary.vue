@@ -36,7 +36,8 @@ const groups = computed(() => {
               {{ unavailabilityOf(permission) }}
             </p>
           </div>
-          <RoleGrantLimits :grants="granted" :permission="permission" />
+          <TransitionGrantList v-if="permission.target === 'REQUIRED'" :grants="granted" />
+          <RoleGrantLimits v-else :grants="granted" :permission="permission" />
         </li>
       </ul>
     </section>

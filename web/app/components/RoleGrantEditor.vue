@@ -132,14 +132,21 @@ function clear(permissions: CatalogPermission[]): void {
         </div>
       </div>
       <div class="divide-y border-y">
-        <RoleGrantOption
-          v-for="permission in permissions"
-          :key="permission.name"
-          :permission="permission"
-          :stored="grantsOf(stored, permission)"
-          :model-value="grantsOf(grants, permission)"
-          @update:model-value="replaceGrants(permission, $event)"
-        />
+        <template v-for="permission in permissions" :key="permission.name">
+          <RoleTransitionOption
+            v-if="permission.target === 'REQUIRED'"
+            :permission="permission"
+            :model-value="grantsOf(grants, permission)"
+            @update:model-value="replaceGrants(permission, $event)"
+          />
+          <RoleGrantOption
+            v-else
+            :permission="permission"
+            :stored="grantsOf(stored, permission)"
+            :model-value="grantsOf(grants, permission)"
+            @update:model-value="replaceGrants(permission, $event)"
+          />
+        </template>
       </div>
     </section>
   </div>

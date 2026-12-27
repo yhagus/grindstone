@@ -261,6 +261,12 @@ func testBlindItemEdits(t *testing.T, a identityAdmin) {
 		`"description":"Seen",` + moving(transition{FromStatusID: edge.FromStatusID, ToStatusID: w.status(t, "Done")}): 403} {
 		s.editItem(t, token, item, changes, status, map[int]string{403: "AUTH_FORBIDDEN", 404: "NOT_FOUND"}[status])
 	}
+	// The right for a field is no way to find out the status.
+	for _, status := range []string{"Pending", "Done"} {
+		same := w.status(t, status)
+		s.editItem(t, token, item, `"description":"Seen",`+moving(transition{FromStatusID: same, ToStatusID: same}), 403, "AUTH_FORBIDDEN")
+		s.editItem(t, token, item, `"description":"Seen",`+moving(transition{FromStatusID: same, ToStatusID: edge.FromStatusID}), 403, "AUTH_FORBIDDEN")
+	}
 	apiHTTP(t, a.base, "GET", s.path("work-items/"+item.ID), "", token, 404, "NOT_FOUND")
 	if got := s.readItem(t, s.owner, item.ID); !reflect.DeepEqual(got, item) || a.state.CountEvents(t, "work_item.changed") != events {
 		t.Errorf("after the refusals it is %+v, want %+v", got, item)

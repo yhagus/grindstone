@@ -155,7 +155,9 @@ func testPreviewedOperations(t *testing.T, a identityAdmin) {
 			if slices.Contains(managed, scope) {
 				want = append(want, "membership.assign_roles ALL ALLOWED")
 			}
-			if got := s.preview(t, token, id, kind, scope).list(); !slices.Equal(got, want) {
+			if len(want) == 0 && kind != "workspace" {
+				apiHTTP(t, a.base, "GET", s.path(previewPath(id, kind, scope)), "", token, 404, "NOT_FOUND")
+			} else if got := s.preview(t, token, id, kind, scope).list(); !slices.Equal(got, want) {
 				t.Errorf("preview of the %s permits %q, want %q", kind, got, want)
 			}
 			s.requireManages(t, token, scope, slices.Contains(managed, scope))
@@ -185,11 +187,8 @@ func testOwnerPreview(t *testing.T, a identityAdmin) {
 	if !p.Recovery {
 		t.Error("the preview does not show the recovery of the owner")
 	}
-	p = s.preview(t, s.owner, s.w.OwnerID, "project", project)
-	requirePreview(t, p, "", "", "")
-	if p.Recovery {
-		t.Error("the preview shows recovery in a project")
-	}
+	// The recovery does not reach a project.
+	apiHTTP(t, a.base, "GET", s.path(previewPath(s.w.OwnerID, "project", project)), "", s.owner, 404, "NOT_FOUND")
 	s.requireManages(t, s.owner, s.w.ID, true)
 	s.requireManages(t, s.owner, project, false)
 }
@@ -208,9 +207,9 @@ func testPreviewAuthority(t *testing.T, a identityAdmin) {
 	}
 
 	ask(managing, id, "project", project, 200, "")
-	ask(managing, id, "project", sibling, 403, "AUTH_FORBIDDEN")
+	ask(managing, id, "project", sibling, 404, "NOT_FOUND")
 	ask(managing, id, "workspace", s.w.ID, 403, "AUTH_FORBIDDEN")
-	// Everybody may ask about themselves, in any scope of the workspace.
+	// Everybody may ask about themselves, wherever they have a permission.
 	ask(token, id, "project", sibling, 200, "")
 	ask(token, strings.ToUpper(id), "workspace", s.w.ID, 200, "")
 	ask(token, managerID, "project", project, 403, "AUTH_FORBIDDEN")
@@ -234,7 +233,7 @@ func testPreviewAuthority(t *testing.T, a identityAdmin) {
 	})
 	t.Run("a revoked role", func(t *testing.T) {
 		s.replace(t, s.owner, project, managerID, nil, []workspaceRole{manager}, 200, "")
-		ask(managing, id, "project", project, 403, "AUTH_FORBIDDEN")
+		ask(managing, id, "project", project, 404, "NOT_FOUND")
 	})
 }
 

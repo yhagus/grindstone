@@ -2,6 +2,7 @@ package biz
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,6 +28,25 @@ type WorkspaceInvitation struct {
 	CreatedBy             string
 	CreatedAt, ExpiresAt  time.Time
 	AcceptedAt, RevokedAt *time.Time
+	// Assignments are what the invited user receives on acceptance, by scope ID.
+	// A closed invitation loses roles that are deleted later.
+	Assignments []InvitationAssignment
+}
+
+// InvitationAssignment is what an invitation confers at one scope.
+type InvitationAssignment struct {
+	Scope Scope
+	// Roles are at least one, with no more than their IDs and names.
+	Roles []WorkspaceRole
+}
+
+// assignmentDetails describes assignments for the audit trail.
+func assignmentDetails(assignments []ScopeRoles) []map[string]any {
+	details := make([]map[string]any, len(assignments))
+	for i, a := range assignments {
+		details[i] = map[string]any{"scope_id": a.ScopeID, "role_ids": a.RoleIDs}
+	}
+	return details
 }
 
 // Status returns what became of i by now.
@@ -85,15 +105,20 @@ type MembershipWriter interface {
 	// IsMember reports whether the user is a member of the workspace.
 	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
 	// AddMember makes the user a member under membershipID. A member stays one
-	// as before.
-	AddMember(ctx context.Context, membershipID, workspaceID, userID string) error
+	// as before, and added is false.
+	AddMember(ctx context.Context, membershipID, workspaceID, userID string) (added bool, err error)
+	// AssignRole adds the role to what the member holds at the scope.
+	AssignRole(ctx context.Context, workspaceID string, to Assignee, roleID string) error
+	// WorkspaceAccess returns every scope, role and assignment of the workspace,
+	// as WorkspaceRoleWriter.WorkspaceAccess does.
+	WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error)
 	// RemoveMember ends the membership of the user with every role they hold in
 	// the workspace, and revokes the open invitations into it that name them or
 	// their address. It returns NotFound when they are not a member.
 	RemoveMember(ctx context.Context, workspaceID, userID string) error
 
-	// AddWorkspaceInvitation stores i and revokes the open invitations into the
-	// same workspace for its address, whose number it returns.
+	// AddWorkspaceInvitation stores i with its assignments and revokes the open
+	// invitations into the same workspace for its address, whose number it returns.
 	AddWorkspaceInvitation(ctx context.Context, i WorkspaceInvitation) (replaced int64, err error)
 	// RevokeWorkspaceInvitation ends the open invitation with id into the
 	// workspace. It returns NotFound when there is none.
@@ -108,6 +133,8 @@ type MembershipWriter interface {
 // without the permission they need Forbidden.
 type MembershipUsecase struct {
 	Repo MembershipRepo
+	// Catalog tells which grants reach a scope.
+	Catalog WorkspaceCatalog
 	// TTL is how long an invitation can be accepted.
 	TTL   time.Duration
 	Audit *Auditor
@@ -133,13 +160,21 @@ func (uc MembershipUsecase) Invitations(ctx context.Context, actor Actor, worksp
 	return uc.Repo.WorkspaceInvitations(ctx, workspaceID, offset, limit)
 }
 
-// Invite issues an invitation for email. It needs InviteMembers.
-// It replaces an open invitation into the workspace for the same address. When
-// an account has the address, only that account can accept, whatever address it
-// has by then. Invite returns WorkspaceMemberExists when a member has the
-// address.
-func (uc MembershipUsecase) Invite(ctx context.Context, actor Actor, workspaceID, email string) (_ WorkspaceInvitation, err error) {
-	event := AuditEvent{Action: AuditWorkspaceInvitationIssue, TargetType: TargetWorkspace, TargetID: workspaceID}
+// Invite issues an invitation for email that confers the roles in assign, which
+// names each scope once. It needs InviteMembers and, for each of these scopes,
+// AssignWorkspaceRoles. It replaces an open invitation into the workspace for
+// the same address. When an account has the address, only that account can
+// accept, whatever address it has by then. Invite returns WorkspaceMemberExists
+// when a member has the address, NotFound for a scope as WorkspaceRoleUsecase.Assignments does,
+// UnknownRole for a role of another workspace and DelegationExceeded when the
+// roles together grant anything, in any scope, that the actor does not hold there.
+func (uc MembershipUsecase) Invite(ctx context.Context, actor Actor, workspaceID, email string, assign []ScopeRoles) (_ WorkspaceInvitation, err error) {
+	assign = canonicalScopes(assign)
+	details := map[string]any{}
+	if len(assign) > 0 {
+		details["assignments"] = assignmentDetails(assign)
+	}
+	event := AuditEvent{Action: AuditWorkspaceInvitationIssue, TargetType: TargetWorkspace, TargetID: workspaceID, Details: details}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -165,14 +200,59 @@ func (uc MembershipUsecase) Invite(ctx context.Context, actor Actor, workspaceID
 				return WorkspaceMemberExists
 			}
 		}
+		if invitation.Assignments, err = uc.confer(ctx, w, actor, workspaceID, invitation.ID, assign); err != nil {
+			return err
+		}
 		replaced, err = w.AddWorkspaceInvitation(ctx, invitation)
 		return err
 	})
 	if err != nil {
 		return WorkspaceInvitation{}, err
 	}
-	event.Details = map[string]any{"invitation_id": invitation.ID, "replaced_invitations": replaced}
+	details["invitation_id"], details["replaced_invitations"] = invitation.ID, replaced
 	return invitation, nil
+}
+
+// confer returns what the new invitation with invitationID confers if the actor
+// may hand out the roles in assign, and fails as Invite describes. Call it with
+// the workspace locked.
+func (uc MembershipUsecase) confer(ctx context.Context, w MembershipWriter, actor Actor, workspaceID, invitationID string, assign []ScopeRoles) ([]InvitationAssignment, error) {
+	if len(assign) == 0 {
+		return nil, nil
+	}
+	state, err := w.WorkspaceAccess(ctx, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	// The owner may assign any role in the whole workspace, so the limit applies
+	// to what the invitation adds to that.
+	exempt, after := state, state
+	var assignments []InvitationAssignment
+	for _, a := range assign {
+		if err := requireAssigner(ctx, w, uc.Catalog, actor, workspaceID, a.ScopeID); err != nil {
+			return nil, err
+		}
+		if err := state.requireRoles(a.RoleIDs); err != nil {
+			return nil, err
+		}
+		to := Assignee{UserID: invitationID, ScopeID: a.ScopeID}
+		after = after.withAssignment(to, a.RoleIDs)
+		if state.Decide(actor.UserID, a.ScopeID).Recovery {
+			exempt = exempt.withAssignment(to, a.RoleIDs)
+		}
+		assignments = append(assignments, InvitationAssignment{Scope: state.Scopes[a.ScopeID], Roles: after.assigned(invitationID, a.ScopeID)})
+	}
+	return assignments, requireDelegable(exempt, after, actor.UserID, []string{invitationID})
+}
+
+// canonicalScopes returns assign with canonical IDs, in the order of the scopes.
+func canonicalScopes(assign []ScopeRoles) []ScopeRoles {
+	canonical := make([]ScopeRoles, len(assign))
+	for i, a := range assign {
+		canonical[i] = ScopeRoles{ScopeID: strings.ToLower(a.ScopeID), RoleIDs: canonicalIDs(a.RoleIDs)}
+	}
+	slices.SortFunc(canonical, func(a, b ScopeRoles) int { return strings.Compare(a.ScopeID, b.ScopeID) })
+	return canonical
 }
 
 // Withdraw ends an open invitation. It needs InviteMembers and returns NotFound
@@ -189,10 +269,12 @@ func (uc MembershipUsecase) Withdraw(ctx context.Context, actor Actor, workspace
 }
 
 // Accept makes the user with userID a member of the workspace that invited
-// them. It returns NotFound when the invitation is not meant for them,
-// WorkspaceInvitationClosed when it is no longer open and Forbidden when they
-// lost their Staff identity meanwhile. A member uses the invitation up and
-// stays a member.
+// them, with exactly the roles of the invitation. Their grants were checked when
+// it was issued and at every change of the roles since, so the issuer may have
+// lost their own meanwhile. Accept returns NotFound when the invitation is not
+// meant for them, WorkspaceInvitationClosed when it is no longer open and
+// Forbidden when they lost their Staff identity meanwhile. A member uses the
+// invitation up and keeps exactly the roles they have.
 func (uc MembershipUsecase) Accept(ctx context.Context, userID, invitationID string) (_ Workspace, err error) {
 	event := AuditEvent{Action: AuditWorkspaceInvitationAccept, TargetType: TargetWorkspace, Details: map[string]any{"invitation_id": invitationID}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
@@ -201,6 +283,7 @@ func (uc MembershipUsecase) Accept(ctx context.Context, userID, invitationID str
 		return Workspace{}, err
 	}
 	var joined Workspace
+	var conferred []ScopeRoles
 	err = uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {
 		eligible, err := w.LockStaff(ctx, userID)
 		if err != nil {
@@ -217,8 +300,19 @@ func (uc MembershipUsecase) Accept(ctx context.Context, userID, invitationID str
 		if invitation.Status(time.Now()) != InvitationOpen {
 			return WorkspaceInvitationClosed
 		}
-		if err := w.AddMember(ctx, membershipID.String(), invitation.WorkspaceID, userID); err != nil {
+		added, err := w.AddMember(ctx, membershipID.String(), invitation.WorkspaceID, userID)
+		if err != nil {
 			return err
+		}
+		if added {
+			conferred = invitation.conferred()
+		}
+		for _, a := range conferred {
+			for _, roleID := range a.RoleIDs {
+				if err := w.AssignRole(ctx, invitation.WorkspaceID, Assignee{UserID: userID, ScopeID: a.ScopeID}, roleID); err != nil {
+					return err
+				}
+			}
 		}
 		if err := w.MarkWorkspaceInvitationAccepted(ctx, invitation.ID, userID); err != nil {
 			return err
@@ -229,7 +323,23 @@ func (uc MembershipUsecase) Accept(ctx context.Context, userID, invitationID str
 	if err != nil {
 		return Workspace{}, err
 	}
+	if len(conferred) > 0 {
+		event.Details["assignments"] = assignmentDetails(conferred)
+	}
 	return joined, nil
+}
+
+// conferred returns the assignments of i by their IDs.
+func (i WorkspaceInvitation) conferred() []ScopeRoles {
+	var conferred []ScopeRoles
+	for _, a := range i.Assignments {
+		at := ScopeRoles{ScopeID: a.Scope.ID}
+		for _, r := range a.Roles {
+			at.RoleIDs = append(at.RoleIDs, r.ID)
+		}
+		conferred = append(conferred, at)
+	}
+	return conferred
 }
 
 // Remove ends the membership of the user with memberID, together with their

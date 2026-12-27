@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 
 	"gorm.io/gorm"
@@ -48,6 +49,18 @@ func (s *Store) ActorWorkspaceAccess(ctx context.Context, actor biz.Actor, works
 // changes, and w decides in the same transaction whether it may.
 func (s *Store) WithAccessTransaction(ctx context.Context, fn func(tx *gorm.DB, w biz.AccessWriter) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(tx, workspaceWriter{tx}) })
+}
+
+// WorkspaceAccess implements biz.EffectiveAccessRepo. It reads one snapshot,
+// because no lock keeps the workspace as it is between the statements.
+func (s *Store) WorkspaceAccess(ctx context.Context, workspaceID string) (biz.AccessState, error) {
+	var state biz.AccessState
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var err error
+		state, err = workspaceWriter{tx}.WorkspaceAccess(ctx, workspaceID)
+		return err
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	return state, err
 }
 
 func (w workspaceWriter) ActorAccess(ctx context.Context, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
@@ -156,5 +169,5 @@ func (w workspaceWriter) WorkspaceAccess(ctx context.Context, workspaceID string
 		at := biz.Assignee{UserID: row.UserID, ScopeID: row.ScopeID}
 		state.Assignments[at] = append(state.Assignments[at], row.RoleID)
 	}
-	return state, nil
+	return state, w.addInvited(ctx, state)
 }

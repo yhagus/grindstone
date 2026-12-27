@@ -513,7 +513,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Makes the caller a member and returns the workspace. Fails with 409 WORKSPACE_INVITATION_CLOSED once the invitation was accepted, revoked or expired, and with 404 NOT_FOUND for anyone it is not meant for. */
+        /** @description Makes the caller a member with the roles that the invitation names and returns the workspace. A current member keeps the roles they have and receives none. Fails with 409 WORKSPACE_INVITATION_CLOSED once the invitation was accepted, revoked or expired, and with 404 NOT_FOUND for anyone it is not meant for. */
         post: operations["MembershipService_AcceptWorkspaceInvitation"];
         delete?: never;
         options?: never;
@@ -567,7 +567,7 @@ export interface paths {
         /** @description Lists the invitations into a workspace with the newest first. Needs membership.invite. */
         get: operations["MembershipService_ListWorkspaceInvitations"];
         put?: never;
-        /** @description Invites a Staff user and revokes the open invitation for the same address. Needs membership.invite. No mail is sent. The answer does not tell whether the address has an account. Fails with 409 WORKSPACE_MEMBER_EXISTS when a member has the address. */
+        /** @description Invites a Staff user and revokes the open invitation for the same address. Needs membership.invite. No mail is sent. The answer does not tell whether the address has an account. Whoever accepts receives exactly the roles in assignments, which names each scope once, and none without them. Naming roles also needs membership.assign_roles at each scope: 404 NOT_FOUND where the caller has no permission at all, 403 AUTH_FORBIDDEN otherwise. Fails with 403 DELEGATION_EXCEEDED when the roles grant more than the caller holds there and 409 WORKSPACE_MEMBER_EXISTS when a member has the address. */
         post: operations["MembershipService_IssueWorkspaceInvitation"];
         delete?: never;
         options?: never;
@@ -650,10 +650,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Explains what a member may do with a resource, as the operations on it decide. Members may ask about themselves. Asking about others needs membership.assign_roles in the scope of the resource. Denied permissions are left out. Fails with 404 NOT_FOUND for a resource that the workspace does not have and a user who is not a member. */
+        /** @description Explains what a member may do with a resource, as the operations on it decide. Members may ask about themselves. Asking about others needs membership.assign_roles in the scope of the resource. Denied permissions are left out. Fails with 404 NOT_FOUND for a user who is not a member, a resource that the workspace does not have, and one other than the workspace itself where the caller has no permission at all. */
         get: operations["WorkspaceRoleService_GetEffectivePermissions"];
         put?: never;
-        post?: never;
+        /** @description Explains what a member could do with a resource if proposed.roleIds became their only roles at proposed.scopeId. Stores nothing. Needs what the preview without a proposal needs, and membership.assign_roles at the proposed scope. Fails as the assignment itself would, with 403 DELEGATION_EXCEEDED when the member would gain a grant that the caller does not hold there. */
+        post: operations["WorkspaceRoleService_PreviewAssignment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -684,7 +685,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the roles of a workspace by name. Needs workspace.manage_roles, membership.assign_roles or membership.invite. */
+        /** @description Lists the roles of a workspace by name. Needs workspace.manage_roles or membership.invite in the whole workspace, or membership.assign_roles in any scope of it. */
         get: operations["WorkspaceRoleService_ListWorkspaceRoles"];
         put?: never;
         /** @description Adds a role to the workspace. Needs workspace.manage_roles. Fails with 403 DELEGATION_EXCEEDED for a grant that the caller does not hold, 409 PERMISSION_UNAVAILABLE for one that is not available yet and 409 ROLE_NAME_TAKEN. */
@@ -702,15 +703,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Needs workspace.manage_roles, membership.assign_roles or membership.invite. */
+        /** @description Needs the same permissions as the list of roles. */
         get: operations["WorkspaceRoleService_GetWorkspaceRole"];
         put?: never;
         post?: never;
-        /** @description Needs workspace.manage_roles. Fails with 409 ROLE_IN_USE while somebody holds the role. */
+        /** @description Needs workspace.manage_roles. Fails with 409 ROLE_IN_USE while somebody holds the role or an open invitation names it. */
         delete: operations["WorkspaceRoleService_DeleteWorkspaceRole"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields, for everyone who holds the role. Needs workspace.manage_roles. Fails with 409 ROLE_CHANGED when the role changed after the edit started, 403 DELEGATION_EXCEEDED when somebody would gain a grant that the caller does not hold there, 409 PERMISSION_UNAVAILABLE for a new grant that is not available yet and 409 ROLE_NAME_TAKEN. */
+        /** @description Changes the given fields, for everyone who holds the role. Needs workspace.manage_roles. Fails with 409 ROLE_CHANGED when the role changed after the edit started, 403 DELEGATION_EXCEEDED when somebody, or whoever accepts an open invitation, would gain a grant that the caller does not hold there, 409 PERMISSION_UNAVAILABLE for a new grant that is not available yet and 409 ROLE_NAME_TAKEN. */
         patch: operations["WorkspaceRoleService_UpdateWorkspaceRole"];
         trace?: never;
     };
@@ -738,7 +739,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists who holds roles at a scope itself, by name. Needs membership.assign_roles there. The scope of a whole workspace has the ID of the workspace. */
+        /** @description Lists who holds roles at a scope itself, by name. Needs membership.assign_roles there. The scope of a whole workspace has the ID of the workspace. A project or folder where the caller has no permission at all answers 404 NOT_FOUND. */
         get: operations["WorkspaceRoleService_ListScopeAssignments"];
         put?: never;
         post?: never;
@@ -756,7 +757,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Makes roleIds the only roles of a member at the scope. Other scopes stay as they are. Without roles the member inherits from the scope above. Needs membership.assign_roles at the scope. Fails with 409 ASSIGNMENTS_CHANGED unless the member holds expectedRoleIds now, 403 DELEGATION_EXCEEDED when they would gain a grant that the caller does not hold there, and 404 NOT_FOUND for a user who is not a member. */
+        /** @description Makes roleIds the only roles of a member at the scope. Other scopes stay as they are. Without roles the member inherits from the scope above. Needs membership.assign_roles at the scope. Fails with 409 ASSIGNMENTS_CHANGED unless the member holds expectedRoleIds now, 403 DELEGATION_EXCEEDED when they would gain a grant that the caller does not hold there, and 404 NOT_FOUND for a user who is not a member and a project or folder where the caller has no permission at all. */
         put: operations["WorkspaceRoleService_ReplaceScopeAssignment"];
         post?: never;
         delete?: never;
@@ -846,12 +847,6 @@ export interface components {
              */
             state: "ALLOWED" | "CONDITIONAL";
         };
-        EffectivePermissionsViewScope: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            kind: "workspace" | "project" | "folder";
-        };
         InstallationWorkspaceViewOwner: {
             /** Format: uuid */
             id: string;
@@ -862,6 +857,14 @@ export interface components {
         MembershipServiceIssueWorkspaceInvitationBody: {
             /** Format: email */
             email: string;
+            /** @description Without assignments the invitation confers membership and no roles. */
+            assignments?: components["schemas"]["v1IssueWorkspaceInvitationRequestAssignment"][];
+        };
+        /** @description Proposed is an assignment as ReplaceScopeAssignment would make it. */
+        PreviewAssignmentRequestProposed: {
+            /** Format: uuid */
+            scopeId: string;
+            roleIds: components["schemas"]["v1AssignedRoleIds"];
         };
         ReceivedInvitationViewWorkspace: {
             /** Format: uuid */
@@ -890,6 +893,17 @@ export interface components {
             enabled: boolean;
             roles: components["schemas"]["v1UserViewRole"][];
         };
+        WorkspaceInvitationViewAssignmentRole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        WorkspaceInvitationViewAssignmentScope: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "workspace" | "project" | "folder";
+        };
         WorkspaceRoleServiceCreateWorkspaceRoleBody: {
             name: string;
             description?: string;
@@ -897,6 +911,13 @@ export interface components {
         };
         WorkspaceRoleServiceDuplicateWorkspaceRoleBody: {
             name: string;
+        };
+        WorkspaceRoleServicePreviewAssignmentBody: {
+            /** @enum {string} */
+            resourceKind: "workspace" | "project" | "folder";
+            /** Format: uuid */
+            resourceId: string;
+            proposed: components["schemas"]["PreviewAssignmentRequestProposed"];
         };
         WorkspaceRoleServiceReplaceScopeAssignmentBody: {
             roleIds: components["schemas"]["v1AssignedRoleIds"];
@@ -983,7 +1004,7 @@ export interface components {
             resourceKind: "workspace" | "project" | "folder";
             /** Format: uuid */
             resourceId: string;
-            decidingScope?: components["schemas"]["EffectivePermissionsViewScope"];
+            decidingScope?: components["schemas"]["v1EffectivePermissionsViewScope"];
             /** @description The roles held there, by name. */
             roles: components["schemas"]["v1EffectivePermissionsViewRole"][];
             /**
@@ -997,6 +1018,12 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        v1EffectivePermissionsViewScope: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "workspace" | "project" | "folder";
         };
         v1EmailDomains: string[];
         v1ExpectedRoleIds: string[];
@@ -1051,6 +1078,11 @@ export interface components {
         v1IssueInvitationResponse: {
             invitation: components["schemas"]["v1InvitationView"];
             token: string;
+        };
+        v1IssueWorkspaceInvitationRequestAssignment: {
+            /** Format: uuid */
+            scopeId: string;
+            roleIds: string[];
         };
         v1ListInstallationWorkspacesResponse: {
             items: components["schemas"]["v1InstallationWorkspaceView"][];
@@ -1397,6 +1429,17 @@ export interface components {
             acceptedAt: string | null;
             /** Format: date-time */
             revokedAt: string | null;
+            /**
+             * @description Empty when the invitation confers no roles. Closed
+             *     invitations no longer name roles that were deleted since.
+             */
+            assignments: components["schemas"]["v1WorkspaceInvitationViewAssignment"][];
+        };
+        /** @description Assignment holds the roles that whoever accepts receives at one scope. */
+        v1WorkspaceInvitationViewAssignment: {
+            scope: components["schemas"]["WorkspaceInvitationViewAssignmentScope"];
+            /** @description By name. */
+            roles: components["schemas"]["WorkspaceInvitationViewAssignmentRole"][];
         };
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
@@ -3107,6 +3150,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1EffectivePermissionsView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_PreviewAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceRoleServicePreviewAssignmentBody"];
+            };
+        };
         responses: {
             /** @description A successful response. */
             200: {

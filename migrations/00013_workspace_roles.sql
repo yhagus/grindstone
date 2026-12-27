@@ -55,12 +55,31 @@ ALTER TABLE user_roles ADD CONSTRAINT user_roles_assignment_key
 CREATE INDEX user_roles_scope_idx ON user_roles (scope_id);
 CREATE INDEX user_roles_membership_idx ON user_roles (workspace_id, user_id);
 
+-- What an invitation confers when it is accepted. The history of a closed one
+-- forgets a role that is deleted later.
+ALTER TABLE workspace_invitations ADD CONSTRAINT workspace_invitations_workspace_key UNIQUE (workspace_id, id);
+CREATE TABLE workspace_invitation_roles (
+    invitation_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
+    scope_id uuid NOT NULL,
+    role_id uuid NOT NULL,
+    PRIMARY KEY (invitation_id, scope_id, role_id),
+    FOREIGN KEY (workspace_id, invitation_id) REFERENCES workspace_invitations (workspace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, scope_id) REFERENCES access_scopes (workspace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, role_id) REFERENCES roles (workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX workspace_invitation_roles_scope_idx ON workspace_invitation_roles (workspace_id, scope_id);
+CREATE INDEX workspace_invitation_roles_role_idx ON workspace_invitation_roles (workspace_id, role_id);
+
 -- NULL until the workspace received its presets, from the seed when the
 -- workspace is older than they are.
 ALTER TABLE workspaces ADD COLUMN presets_seeded_at timestamptz;
 
 -- +goose Down
 ALTER TABLE workspaces DROP COLUMN presets_seeded_at;
+
+DROP TABLE workspace_invitation_roles;
+ALTER TABLE workspace_invitations DROP CONSTRAINT workspace_invitations_workspace_key;
 
 -- The former schema would read these as roles of the installation.
 DELETE FROM user_roles WHERE workspace_id IS NOT NULL;

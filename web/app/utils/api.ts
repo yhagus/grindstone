@@ -32,6 +32,19 @@ export function isRefusal(error: unknown, errorCode: ApiErrorCode): error is Api
   return error instanceof ApiError && error.errorCode === errorCode;
 }
 
+/**
+ * Whether `failure` is a decision of the API about the request. A network failure, a server error, a
+ * throttled request and the answer of something in between, such as a proxy, say nothing about it.
+ */
+export function isVerdict(failure: unknown): failure is ApiError {
+  return (
+    failure instanceof ApiError &&
+    failure.errorCode !== "UNEXPECTED_RESPONSE" &&
+    failure.status !== 429 &&
+    failure.status < 500
+  );
+}
+
 /** The names of the fields the API rejected. Its messages vary, so pages supply their own. */
 export function rejectedFields(error: unknown): string[] {
   return isRefusal(error, "VALIDATION_FAILED") ? error.details.map((detail) => detail.field) : [];

@@ -1,15 +1,10 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
+import { readCache } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
 import { acceptOnPage, inviteOnPage, MEMBER_LANGUAGES } from "./support/workspaceMembers";
 import { addMember, createWorkspace, inviteToWorkspace } from "./support/workspaces";
-
-/** Everything that the pages loaded and Nuxt still holds. */
-async function readCache(page: Page): Promise<string> {
-  return page.evaluate(() => JSON.stringify(window.useNuxtApp().payload.data));
-}
 
 for (const text of MEMBER_LANGUAGES) {
   test.describe(`with a browser in ${text.locale}`, () => {

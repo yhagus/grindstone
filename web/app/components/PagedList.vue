@@ -6,7 +6,8 @@ import { commonMessages } from "~/messages/common";
 
 /**
  * A list that the API hands out in pages. Another `load`, for example with another filter, starts at
- * the first page again. `name` is the key of the loaded data. `empty` is shown when nothing matches.
+ * the first page again. `name` is the key of the loaded data. `empty` is shown when nothing matches,
+ * unless the slot of that name says more.
  */
 const props = defineProps<{
   name: string;
@@ -18,6 +19,7 @@ defineSlots<{
   default(row: { item: Item; reload: () => Promise<void> }): unknown;
   /** Stands above the rows. `total` counts those of every page. */
   summary?(list: { total: number }): unknown;
+  empty?(): unknown;
 }>();
 
 const common = useMessages(commonMessages);
@@ -107,7 +109,9 @@ defineExpose({ showFirstPage });
       </Button>
     </nav>
 
-    <p v-if="list.items.length === 0" role="status" class="text-muted-foreground">{{ empty }}</p>
+    <slot v-if="list.items.length === 0" name="empty">
+      <p role="status" class="text-muted-foreground">{{ empty }}</p>
+    </slot>
     <ul v-else class="divide-y border-y">
       <li v-for="item in list.items" :key="item.id" class="space-y-3 py-4">
         <slot :item="item" :reload="reload" />

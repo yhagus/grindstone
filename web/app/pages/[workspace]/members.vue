@@ -15,12 +15,6 @@ const isOwner = computed(() => profile.value?.id === props.workspace.ownerId);
 <template>
   <div class="space-y-10">
     <div class="space-y-4">
-      <NuxtLink
-        :to="`/${workspace.slug}`"
-        class="rounded-sm wrap-anywhere underline underline-offset-4"
-      >
-        {{ workspace.name }}
-      </NuxtLink>
       <PageHeading :title="messages.title" :detail="messages.detail(workspace.name)" />
       <OwnershipNotice :workspace-id="workspace.id" :is-owner="isOwner" />
     </div>

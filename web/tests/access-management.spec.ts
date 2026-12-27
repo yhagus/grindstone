@@ -21,6 +21,7 @@ import {
   newAccount,
 } from "./support/accounts";
 import type { Account } from "./support/accounts";
+import { openUserMenu } from "./support/dashboards";
 import { apiUrl } from "./support/environment";
 import {
   expectSignedOut,
@@ -179,8 +180,9 @@ for (const text of LANGUAGES) {
 
     test("explains a missing permission on every page", async ({ page, request }) => {
       await signInAsAdministrator(page, await createSettingsReader(request), text);
-      for (const name of [text.users, text.identities, text.administrators, text.sessions]) {
-        await openPage(page, name, text);
+      // The navigation leaves these pages out, but a link from elsewhere can lead there.
+      for (const path of ["users", "identities", "administrators", "sessions"]) {
+        await page.goto(`/admin/${path}`);
         await expect(page.getByRole("main").getByRole("alert")).toHaveText(text.forbidden);
       }
     });
@@ -196,12 +198,15 @@ for (const text of LANGUAGES) {
       await openPage(page, text.identities, text);
       const row = await findUser(page, both.email, text);
       const switchButton = page.getByRole("button", { name: text.switchToStaff });
+      await openUserMenu(page);
       await expect(switchButton).toBeVisible();
 
       await confirmAction(row, text.disableStaff);
+      await openUserMenu(page);
       await expect(switchButton).toBeHidden();
 
       await row.getByRole("button", { name: text.enableStaff }).click();
+      await openUserMenu(page);
       await expect(switchButton).toBeVisible();
     });
 
@@ -217,6 +222,7 @@ for (const text of LANGUAGES) {
       await confirmAction(await findUser(page, both.email, text), text.disableAdministrator);
       await expect(page.getByRole("heading", { name: text.staff })).toBeVisible();
       await expect(page).toHaveURL("/");
+      await openUserMenu(page);
       await expect(page.getByRole("button", { name: text.switchToAdministrator })).toBeHidden();
       await page.context().clearCookies();
 

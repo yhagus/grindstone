@@ -8,6 +8,7 @@ import { holdAnswer, leaveTab, PROFILE_URL, readCache, returnToTab } from "./sup
 import { submitSignInForm } from "./support/signIn";
 import {
   addMember,
+  breadcrumb,
   changeWorkspace,
   createUserWithPermission,
   createWorkspace,
@@ -182,7 +183,7 @@ test("takes the workspace away when a former member goes on to its next page", a
   await removeMember(request, workspace, owner, member);
 
   // The page of the workspace itself asks the API about nothing else.
-  await page.getByRole("main").getByRole("link", { name: "Atlas" }).click();
+  await breadcrumb(page, "Atlas").click();
 
   await expect(page.getByRole("heading", { name: ENGLISH.unavailable })).toBeVisible();
   await expect(page.getByText("Atlas")).toBeHidden();
@@ -215,7 +216,7 @@ for (const { failure, respond } of [
     const owner = await createUser(request, ["user"]);
     const workspace = await createWorkspace(request, owner, "Atlas");
     const addressUrl = `${apiUrl}/api/v1/workspace-addresses/${workspace.slug}`;
-    await page.goto(`/${workspace.slug}`);
+    await page.goto(`/${workspace.slug}/settings`);
     await submitSignInForm(page, owner);
     const name = page.getByRole("textbox", { name: "Name" });
     await name.fill("Unsaved name");
@@ -233,7 +234,7 @@ for (const { failure, respond } of [
     await (await nextCheck).finished();
 
     await expect(name).toHaveValue("Unsaved name");
-    await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
+    await expect(breadcrumb(page, "Atlas")).toBeVisible();
   });
 }
 
@@ -253,9 +254,9 @@ test("checks the access once for each return and each page", async ({ page, requ
   expect(checks).toHaveLength(1);
 
   const pageCheck = page.waitForResponse(addressUrl);
-  await page.getByRole("main").getByRole("link", { name: "Atlas" }).click();
+  await breadcrumb(page, "Atlas").click();
   await (await pageCheck).finished();
-  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Atlas");
+  await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
   expect(checks).toHaveLength(2);
 
   // Outside the workspace there is nothing to check.
@@ -368,6 +369,7 @@ test("lists each workspace after a creation, a join, a rename and a departure", 
   await expect(switcher.getByRole("listitem")).toHaveText(["Atlas", "Borealis"]);
 
   await switcher.getByRole("link", { name: "Borealis" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Aurora");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("button", { name: "Workspace: Aurora", exact: true })).toBeVisible();

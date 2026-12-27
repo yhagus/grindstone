@@ -49,6 +49,8 @@ func changeValue(value any) any {
 			documents[i] = referenceDocument(r)
 		}
 		return documents
+	case biz.ItemReference:
+		return itemDocument(value)
 	case []biz.ItemReference:
 		documents := make([]itemDocument, len(value))
 		for i, r := range value {

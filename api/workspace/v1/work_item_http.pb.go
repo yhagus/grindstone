@@ -17,22 +17,27 @@ var _ = new(context.Context)
 
 const _ = http.SupportPackageIsVersion3
 
+const OperationWorkItemServiceChangeWorkItemParent = "/api.workspace.v1.WorkItemService/ChangeWorkItemParent"
 const OperationWorkItemServiceCreateWorkItem = "/api.workspace.v1.WorkItemService/CreateWorkItem"
 const OperationWorkItemServiceFindWorkItem = "/api.workspace.v1.WorkItemService/FindWorkItem"
 const OperationWorkItemServiceGetWorkItem = "/api.workspace.v1.WorkItemService/GetWorkItem"
 const OperationWorkItemServiceGetWorkItemForm = "/api.workspace.v1.WorkItemService/GetWorkItemForm"
 const OperationWorkItemServiceListAssignableMembers = "/api.workspace.v1.WorkItemService/ListAssignableMembers"
+const OperationWorkItemServiceListSubItems = "/api.workspace.v1.WorkItemService/ListSubItems"
 const OperationWorkItemServiceListWorkItemActivities = "/api.workspace.v1.WorkItemService/ListWorkItemActivities"
 const OperationWorkItemServiceListWorkItems = "/api.workspace.v1.WorkItemService/ListWorkItems"
 const OperationWorkItemServiceUpdateWorkItem = "/api.workspace.v1.WorkItemService/UpdateWorkItem"
 
 type WorkItemServiceHTTPServer interface {
+	// ChangeWorkItemParent ChangeWorkItemParent nests a work item below another one of its project, or below none.
+	ChangeWorkItemParent(context.Context, *ChangeWorkItemParentRequest) (*WorkItemView, error)
 	CreateWorkItem(context.Context, *CreateWorkItemRequest) (*WorkItemView, error)
 	// FindWorkItem FindWorkItem finds a work item by a current or former key.
 	FindWorkItem(context.Context, *FindWorkItemRequest) (*WorkItemView, error)
 	GetWorkItem(context.Context, *GetWorkItemRequest) (*WorkItemView, error)
 	GetWorkItemForm(context.Context, *GetWorkItemFormRequest) (*WorkItemForm, error)
 	ListAssignableMembers(context.Context, *ListAssignableMembersRequest) (*ListAssignableMembersResponse, error)
+	ListSubItems(context.Context, *ListSubItemsRequest) (*ListSubItemsResponse, error)
 	ListWorkItemActivities(context.Context, *ListWorkItemActivitiesRequest) (*ListWorkItemActivitiesResponse, error)
 	ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error)
 	UpdateWorkItem(context.Context, *UpdateWorkItemRequest) (*WorkItemView, error)
@@ -47,6 +52,8 @@ func RegisterWorkItemServiceHTTPServer(s *http.Server, srv WorkItemServiceHTTPSe
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}", _WorkItemService_GetWorkItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-item-addresses/{key}", _WorkItemService_FindWorkItem0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}", _WorkItemService_UpdateWorkItem0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/parent", _WorkItemService_ChangeWorkItemParent0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/sub-items", _WorkItemService_ListSubItems0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/activities", _WorkItemService_ListWorkItemActivities0_HTTP_Handler(srv))
 }
 
@@ -204,6 +211,50 @@ func _WorkItemService_UpdateWorkItem0_HTTP_Handler(srv WorkItemServiceHTTPServer
 	}
 }
 
+func _WorkItemService_ChangeWorkItemParent0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ChangeWorkItemParentRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkItemServiceChangeWorkItemParent)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ChangeWorkItemParent(ctx, req.(*ChangeWorkItemParentRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkItemView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _WorkItemService_ListSubItems0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListSubItemsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkItemServiceListSubItems)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListSubItems(ctx, req.(*ListSubItemsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListSubItemsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _WorkItemService_ListWorkItemActivities0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ListWorkItemActivitiesRequest
@@ -227,12 +278,15 @@ func _WorkItemService_ListWorkItemActivities0_HTTP_Handler(srv WorkItemServiceHT
 }
 
 type WorkItemServiceHTTPClient interface {
+	// ChangeWorkItemParent ChangeWorkItemParent nests a work item below another one of its project, or below none.
+	ChangeWorkItemParent(ctx context.Context, req *ChangeWorkItemParentRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	CreateWorkItem(ctx context.Context, req *CreateWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	// FindWorkItem FindWorkItem finds a work item by a current or former key.
 	FindWorkItem(ctx context.Context, req *FindWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	GetWorkItem(ctx context.Context, req *GetWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	GetWorkItemForm(ctx context.Context, req *GetWorkItemFormRequest, opts ...http.CallOption) (rsp *WorkItemForm, err error)
 	ListAssignableMembers(ctx context.Context, req *ListAssignableMembersRequest, opts ...http.CallOption) (rsp *ListAssignableMembersResponse, err error)
+	ListSubItems(ctx context.Context, req *ListSubItemsRequest, opts ...http.CallOption) (rsp *ListSubItemsResponse, err error)
 	ListWorkItemActivities(ctx context.Context, req *ListWorkItemActivitiesRequest, opts ...http.CallOption) (rsp *ListWorkItemActivitiesResponse, err error)
 	ListWorkItems(ctx context.Context, req *ListWorkItemsRequest, opts ...http.CallOption) (rsp *ListWorkItemsResponse, err error)
 	UpdateWorkItem(ctx context.Context, req *UpdateWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
@@ -244,6 +298,24 @@ type WorkItemServiceHTTPClientImpl struct {
 
 func NewWorkItemServiceHTTPClient(client *http.Client) WorkItemServiceHTTPClient {
 	return &WorkItemServiceHTTPClientImpl{client}
+}
+
+// ChangeWorkItemParent ChangeWorkItemParent nests a work item below another one of its project, or below none.
+func (c *WorkItemServiceHTTPClientImpl) ChangeWorkItemParent(ctx context.Context, in *ChangeWorkItemParentRequest, opts ...http.CallOption) (*WorkItemView, error) {
+	var out WorkItemView
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/parent"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkItemServiceChangeWorkItemParent),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 func (c *WorkItemServiceHTTPClientImpl) CreateWorkItem(ctx context.Context, in *CreateWorkItemRequest, opts ...http.CallOption) (*WorkItemView, error) {
@@ -319,6 +391,22 @@ func (c *WorkItemServiceHTTPClientImpl) ListAssignableMembers(ctx context.Contex
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationWorkItemServiceListAssignableMembers),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *WorkItemServiceHTTPClientImpl) ListSubItems(ctx context.Context, in *ListSubItemsRequest, opts ...http.CallOption) (*ListSubItemsResponse, error) {
+	var out ListSubItemsResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/sub-items"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationWorkItemServiceListSubItems),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

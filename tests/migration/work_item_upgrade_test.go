@@ -107,7 +107,8 @@ func TestWorkItemUpgrade(t *testing.T) {
 			t.Errorf("the key is %s, want LEGACY-1", first.Key)
 		}
 		similar, _ := s.kind(t, s.owner, `{"name":"Similar to"}`, 201, "")
-		s.link(t, s.owner, s.newItem(t, listID, "Linked", "").ID, similar, "outward", s.foundItems(t, s.owner, "query=LEGACY-1")[0].ID, 201, "")
+		legacyItem := s.foundItems(t, s.owner, "query=LEGACY-1")[0]
+		s.link(t, s.owner, s.newItem(t, listID, "Linked", childOf(legacyItem.ID)).ID, similar, "outward", legacyItem.ID, 201, "")
 		// The former release knows no identifier without a project.
 		purged, _ := s.project(t, s.owner, "PURGED", selects(w.ID), 201, "")
 		s.newItem(t, s.list(t, purged, "List", "").ID, "Purged", "")

@@ -15,8 +15,9 @@ import (
 // the actor reaches it without the permission they need, it returns Forbidden. In
 // the Trash, the roles decide that were assigned before, as they are now.
 type TrashUsecase struct {
-	Repo  TrashRepo
-	Audit *Auditor
+	Repo   TrashRepo
+	Outbox *Outbox
+	Audit  *Auditor
 }
 
 // Delete moves the project, folder or list with id to the Trash, with everything
@@ -227,14 +228,28 @@ func (s AccessState) requireRestorable(userID string, n Node) error {
 }
 
 // Purge removes what the deletion took for good, and everything else that is
-// still in it. It needs PurgeTrash there.
+// still in it. It needs PurgeTrash there. A work item elsewhere that loses its parent
+// becomes top-level.
 func (uc TrashUsecase) Purge(ctx context.Context, actor Actor, workspaceID, deletionID string) error {
 	return uc.change(ctx, actor, workspaceID, deletionID, AuditTrashPurge, func(w TrashWriter, state AccessState, r TrashedResource, _ map[string]any) error {
 		if !state.Decide(actor.UserID, r.scopeID()).Allows(PurgeTrash) {
 			return Forbidden
 		}
-		return w.Purge(ctx, r.Deletion)
+		return uc.purge(ctx, w, r.Deletion, actor.UserID)
 	})
+}
+
+// purge removes what d deleted in the name of the user with actorID, empty for nobody, and
+// tells the work items that lose their parent.
+func (uc TrashUsecase) purge(ctx context.Context, w TrashWriter, d Deletion, actorID string) error {
+	freed, err := w.EndParents(ctx, d, actorID, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	if err := announceActivities(ctx, w, uc.Outbox, d.WorkspaceID, freed); err != nil {
+		return err
+	}
+	return w.Purge(ctx, d)
 }
 
 // change applies a change to the deletion with id, which the actor reaches, and
@@ -322,7 +337,7 @@ func (uc TrashUsecase) Expire(ctx context.Context, id string) (purged bool, err 
 			return nil
 		}
 		expired, purged = r.Deletion, true
-		return w.Purge(ctx, r.Deletion)
+		return uc.purge(ctx, w, r.Deletion, "")
 	})
 	if errors.Is(err, NotFound) {
 		return false, nil

@@ -84,5 +84,28 @@ func testLockOrder(t *testing.T) {
 			assign := request("PATCH", "users/"+seeded.User.ID, `{"roleIds":["`+a.adminRole+`"]}`, a.token, 200)
 			meet(t, "users", seeded.User.ID, assign, seed)
 		})
+		t.Run("a role assignment, then a first grant", func(t *testing.T) {
+			b, _ := apiHTTP(t, a.base, "POST", "roles", fmt.Sprintf(`{"name":"assigned%d","permissions":[]}`, round), a.token, 201, "")
+			role := decoded[account](t, b).ID
+			u := a.create(t, fmt.Sprintf("assigned%d", round), role)
+			meet(t, "users", u.ID,
+				request("PATCH", "users/"+u.ID, `{"roleIds":["`+role+`"]}`, a.token, 200),
+				request("PATCH", "roles/"+role, `{"permissions":["users:read"]}`, a.token, 200))
+			if got, want := decoded[account](t, a.read(t, u)).held(), fmt.Sprintf("administrator[assigned%d] staff[]", round); got != want {
+				t.Errorf("user holds %s, want %s", got, want)
+			}
+		})
+		t.Run("a new holder, then a first grant", func(t *testing.T) {
+			name := fmt.Sprintf("joining%d", round)
+			b, _ := apiHTTP(t, a.base, "POST", "roles", `{"name":"`+name+`","permissions":[]}`, a.token, 201, "")
+			role := decoded[account](t, b).ID
+			meet(t, "roles", role,
+				request("POST", "users", `{"email":"`+name+`@people.test","name":"`+name+`","password":"`+managedPassword+`","roleIds":["`+role+`"]}`, a.token, 201),
+				request("PATCH", "roles/"+role, `{"permissions":["users:read"]}`, a.token, 200))
+			b, _ = apiHTTP(t, a.base, "GET", "users?search="+name+"%40", "", a.token, 200, "")
+			if got, want := decoded[struct{ Items []account }](t, b).Items[0].held(), "administrator["+name+"] staff[]"; got != want {
+				t.Errorf("user holds %s, want %s", got, want)
+			}
+		})
 	}
 }

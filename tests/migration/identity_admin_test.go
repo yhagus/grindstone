@@ -100,6 +100,7 @@ func testIdentityAdministration(t *testing.T) {
 	a.token = seeded.AccessToken
 
 	t.Run("identities", func(t *testing.T) { testManagedIdentities(t, a) })
+	t.Run("role grants", func(t *testing.T) { testGrantChanges(t, a) })
 	t.Run("identity filter", func(t *testing.T) { testIdentityFilter(t, a) })
 	t.Run("sessions", func(t *testing.T) { testManagedSessions(t, a) })
 	t.Run("callers without administration", func(t *testing.T) { testUnprivilegedCallers(t, a) })

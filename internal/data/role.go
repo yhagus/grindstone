@@ -106,6 +106,10 @@ func (w roleWriter) Role(id string) (biz.Role, error) {
 	return biz.Role{ID: row.ID, Name: row.Name, Description: row.Description, IsSystem: row.IsSystem, Permissions: grants, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}, err
 }
 
+func (w roleWriter) MoveAssignments(id string, to biz.IdentityType) error {
+	return moveAssignments(w.tx, id, to)
+}
+
 func (w roleWriter) UpdateRole(r biz.Role) error {
 	return roleWriteError(w.tx.Model(&role{}).Where("id = ?", r.ID).Updates(map[string]any{"name": r.Name, "description": r.Description}).Error)
 }

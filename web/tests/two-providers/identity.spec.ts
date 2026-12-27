@@ -41,6 +41,7 @@ test("offers a person only what each sign-in permits", async ({ page, context })
   await expect(page.getByRole("heading", { name: "Dasbor Staf" })).toBeVisible();
   await openUserMenu(page);
   await expect(page.getByRole("button", { name: "Beralih ke Administrator" })).toBeHidden();
+  await page.keyboard.press("Escape");
   await page.getByRole("combobox", { name: "Bahasa" }).selectOption("English");
 
   const refusal = await page.evaluate(async () => {

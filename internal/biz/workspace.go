@@ -56,14 +56,20 @@ func requireFreeSlug(slug string) error {
 	return nil
 }
 
+// memberWorkspaceReader reads a workspace for its members.
+type memberWorkspaceReader interface {
+	// MemberWorkspace returns the workspace with id to a member and NotFound to
+	// anyone else, as if it did not exist.
+	MemberWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+}
+
 // WorkspaceRepo stores workspaces with their members and addresses. What a
 // member reads is NotFound for everyone else, as if it did not exist.
 type WorkspaceRepo interface {
+	memberWorkspaceReader
 	// MemberWorkspaces returns limit workspaces of the user after offset, by
 	// name, and how many there are.
 	MemberWorkspaces(ctx context.Context, userID string, offset, limit int) ([]Workspace, int64, error)
-	// MemberWorkspace returns the workspace with id to a member.
-	MemberWorkspace(ctx context.Context, id, userID string) (Workspace, error)
 	// MemberWorkspaceAt returns the workspace with the current or former address
 	// slug to a member.
 	MemberWorkspaceAt(ctx context.Context, slug, userID string) (Workspace, error)
@@ -76,12 +82,13 @@ type WorkspaceRepo interface {
 // WorkspaceWriter changes workspaces inside one transaction.
 type WorkspaceWriter interface {
 	workspaceLocker
+	memberChecker
 	presetWriter
 	// Presets returns the IDs of the presets that the workspace still has.
 	Presets(ctx context.Context, workspaceID string) (map[Preset]string, error)
 	// UnassignRole takes the role from what the user holds at the scope, if they
 	// hold it.
-	UnassignRole(ctx context.Context, to Assignee, roleID string) error
+	UnassignRole(ctx context.Context, to RoleHolder, roleID string) error
 
 	// LockStaffByEmail is LockStaff for the user with that address, whose ID it
 	// returns.
@@ -90,8 +97,6 @@ type WorkspaceWriter interface {
 	// under membershipID, and returns it as saved. It returns WorkspaceSlugTaken when
 	// another workspace has or had the address.
 	InsertWorkspace(ctx context.Context, w Workspace, membershipID string) (Workspace, error)
-	// IsMember reports whether the user is a member of the workspace.
-	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
 	// SetOwner makes the member with ownerID the owner of the workspace. Call it
 	// with the workspace locked.
 	SetOwner(ctx context.Context, id, ownerID string) (Workspace, error)
@@ -273,8 +278,8 @@ func handOverPresets(ctx context.Context, w WorkspaceWriter, before, after Works
 	if !found {
 		return nil
 	}
-	former := Assignee{UserID: before.OwnerID, ScopeID: after.ID}
-	if err := w.AssignRole(ctx, after.ID, Assignee{UserID: after.OwnerID, ScopeID: after.ID}, ownerRole); err != nil {
+	former := RoleHolder{UserID: before.OwnerID, ScopeID: after.ID}
+	if err := w.AssignRole(ctx, after.ID, RoleHolder{UserID: after.OwnerID, ScopeID: after.ID}, ownerRole); err != nil {
 		return err
 	}
 	if err := w.UnassignRole(ctx, former, ownerRole); err != nil {

@@ -60,12 +60,16 @@ type ReceivedInvitation struct {
 	CreatedAt, ExpiresAt           time.Time
 }
 
+// memberChecker tells members from other users.
+type memberChecker interface {
+	// IsMember reports whether the user is a member of the workspace.
+	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
+}
+
 // MembershipRepo stores who takes part in a workspace and who is invited.
 type MembershipRepo interface {
 	accessReader
-	// MemberWorkspace returns the workspace with id to a member and NotFound to
-	// anyone else.
-	MemberWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+	memberWorkspaceReader
 	// Members returns limit members of the workspace after offset, by name, and
 	// how many there are.
 	Members(ctx context.Context, workspaceID string, offset, limit int) ([]Member, int64, error)
@@ -81,6 +85,9 @@ type MembershipRepo interface {
 // MembershipWriter changes members and invitations inside one transaction.
 type MembershipWriter interface {
 	workspaceLocker
+	workspaceAccessReader
+	memberChecker
+	roleAssigner
 	// LockInvitee is LockUsers for both the issuer of an invitation and the user
 	// with the address email, whose ID it returns, empty when there is none.
 	LockInvitee(ctx context.Context, issuerID, email string) (id string, err error)
@@ -89,16 +96,9 @@ type MembershipWriter interface {
 	// workspace of the invitation until the transaction ends.
 	LockReceivedInvitation(ctx context.Context, id, userID string) (WorkspaceInvitation, error)
 
-	// IsMember reports whether the user is a member of the workspace.
-	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
 	// AddMember makes the user a member under membershipID. A member stays one
 	// as before, and added is false.
 	AddMember(ctx context.Context, membershipID, workspaceID, userID string) (added bool, err error)
-	// AssignRole adds the role to what the member holds at the scope.
-	AssignRole(ctx context.Context, workspaceID string, to Assignee, roleID string) error
-	// WorkspaceAccess returns every scope, role and assignment of the workspace,
-	// as WorkspaceRoleWriter.WorkspaceAccess does.
-	WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error)
 	// RemoveMember ends the membership of the user with every role they hold in
 	// the workspace, and revokes the open invitations into it that name them or
 	// their address. It returns NotFound when they are not a member.
@@ -221,7 +221,7 @@ func (uc MembershipUsecase) confer(ctx context.Context, w MembershipWriter, acto
 		if err := state.requireRoles(a.RoleIDs); err != nil {
 			return nil, err
 		}
-		to := Assignee{UserID: invitationID, ScopeID: a.ScopeID}
+		to := RoleHolder{UserID: invitationID, ScopeID: a.ScopeID}
 		after = after.withAssignment(to, a.RoleIDs)
 		assignments = append(assignments, InvitationAssignment{Scope: state.Scopes[a.ScopeID], Roles: after.assigned(invitationID, a.ScopeID)})
 	}
@@ -292,7 +292,7 @@ func (uc MembershipUsecase) Accept(ctx context.Context, userID, invitationID str
 		}
 		for _, a := range conferred {
 			for _, roleID := range a.RoleIDs {
-				if err := w.AssignRole(ctx, invitation.WorkspaceID, Assignee{UserID: userID, ScopeID: a.ScopeID}, roleID); err != nil {
+				if err := w.AssignRole(ctx, invitation.WorkspaceID, RoleHolder{UserID: userID, ScopeID: a.ScopeID}, roleID); err != nil {
 					return err
 				}
 			}

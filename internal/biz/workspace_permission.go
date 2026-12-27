@@ -20,8 +20,13 @@ const (
 // The permissions of what a workspace contains.
 const (
 	ViewFolder            = "folder.view"
+	CreateFolder          = "folder.create"
+	DeleteFolder          = "folder.delete"
 	ViewPage              = "page.view"
+	CreatePage            = "page.create"
+	CreateComment         = "comment.create"
 	ViewWorkItem          = "work_item.view"
+	CreateWorkItem        = "work_item.create"
 	ViewWorkItemField     = "work_item.view_field"
 	EditWorkItemField     = "work_item.edit_field"
 	EditItemRelationships = "work_item.edit_relationships"
@@ -140,33 +145,39 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: RemoveMembers, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: AssignWorkspaceRoles, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: ViewFolder, Conditions: always, Target: NoTarget, On: scopes},
-		{Name: "folder.create", Conditions: always, Target: NoTarget, On: scopes},
-		{Name: "folder.delete", Conditions: always, Target: NoTarget, On: scopes},
+		{Name: CreateFolder, Conditions: always, Target: NoTarget, On: scopes},
+		{Name: DeleteFolder, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes},
-		{Name: "page.create", Conditions: always, Target: NoTarget, On: scopes},
-		{Name: "comment.create", Conditions: always, Target: NoTarget, On: items},
+		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes},
+		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items},
 		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items},
 		{Name: ViewWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items},
 		{Name: EditWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items},
-		{Name: "work_item.create", Conditions: always, Target: NoTarget, On: scopes},
+		{Name: CreateWorkItem, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: EditItemRelationships, Conditions: conditional, Target: NoTarget, On: items},
 		{Name: EditSubItems, Conditions: conditional, Target: NoTarget, On: items},
 		{Name: TransitionWorkItem, Conditions: conditional, Target: RequiredTarget, On: items},
 	}
 }
 
+// permission returns the entry behind g. known is false when the catalog has none
+// that allows the condition and the target of g.
+func (c WorkspaceCatalog) permission(g Grant) (p WorkspacePermission, known bool) {
+	i := slices.IndexFunc(c, func(p WorkspacePermission) bool { return p.Name == g.Permission })
+	if i < 0 {
+		return WorkspacePermission{}, false
+	}
+	return c[i], slices.Contains(c[i].Conditions, g.Condition) && c[i].Target.permits(g.Target)
+}
+
 // requireAddable returns UnknownGrant when one of grants is not in the catalog
 // and PermissionUnavailable when one that before lacks is not available yet.
 func (c WorkspaceCatalog) requireAddable(before, grants []Grant) error {
-	permissions := make(map[string]WorkspacePermission, len(c))
-	for _, p := range c {
-		permissions[p.Name] = p
-	}
 	held := newGrantSet(before)
 	unavailable := false
 	for _, g := range grants {
-		p, known := permissions[g.Permission]
-		if !known || !slices.Contains(p.Conditions, g.Condition) || !p.Target.permits(g.Target) {
+		p, known := c.permission(g)
+		if !known {
 			return UnknownGrant{g}
 		}
 		unavailable = unavailable || !p.Available && !held[g]

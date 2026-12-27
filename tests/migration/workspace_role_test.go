@@ -9,9 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"grindstone/internal/conf"
-	"grindstone/tests/support"
 )
 
 // workspaceRole is a role as those who manage it see it.
@@ -55,16 +52,7 @@ var (
 // its own.
 func testWorkspaceRoles(t *testing.T) {
 	addr, _, _ := startServer(t, generousLimits...)
-	cfg, err := conf.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := identityAdmin{base: "http://" + addr, state: support.OpenState(t, cfg)}
-	admin, _ := a.state.Role(t, "admin")
-	user, _ := a.state.Role(t, "user")
-	a.adminRole, a.userRole = admin.ID, user.ID
-	a.token = signInAs(t, a.base, "admin@example.test", adminPassword).AccessToken
-
+	a := newRoleAdmin(t, addr)
 	t.Run("presets", func(t *testing.T) { testPresets(t, a) })
 	t.Run("the catalog", func(t *testing.T) { testWorkspaceCatalog(t, a) })
 	t.Run("a Developer in two workspaces", func(t *testing.T) { testLocalRoles(t, a) })

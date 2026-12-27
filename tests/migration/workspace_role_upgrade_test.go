@@ -7,10 +7,7 @@ import (
 	"testing"
 
 	"github.com/alexedwards/argon2id"
-	tc "github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/wait"
 
-	"grindstone/internal/conf"
 	"grindstone/tests/support"
 )
 
@@ -18,33 +15,7 @@ import (
 // through the migration, its rollback and the migration again, and then uses it
 // before and after the seed that adds the presets.
 func TestWorkspaceRoleUpgrade(t *testing.T) {
-	db := support.StartDatabase(t)
-	redis, err := tc.Run(t.Context(), support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
-	tc.CleanupContainer(t, redis)
-	if err != nil {
-		t.Fatal(err)
-	}
-	redisAddr, err := redis.Endpoint(t.Context(), "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for key, value := range db.Env {
-		t.Setenv(key, value)
-	}
-	for key, value := range map[string]string{
-		"APP_ENV": "test", "REDIS_ADDR": redisAddr,
-		"JWT_SECRET":            "test-only-generated-project-migration-suite",
-		"OUTBOX_ENCRYPTION_KEY": "fff80767a763047985c08028be3f4c7a488a049aee555e67d098934c15933163",
-		"SEED_ADMIN_EMAIL":      "admin@example.test", "SEED_ADMIN_PASSWORD": adminPassword,
-	} {
-		t.Setenv(key, value)
-	}
-	t.Chdir("../..")
-	cfg, err := conf.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	state := support.OpenState(t, cfg)
+	state := startUpgrade(t, "admin@example.test", adminPassword)
 	olderMigrations(t, "00012_workspace_invitations.sql")("up")
 
 	const workspaceID = "01930000-0000-7000-8000-0000000000c1"

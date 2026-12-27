@@ -189,6 +189,8 @@ The layout `staff` names the open workspace in the header, in `<WorkspaceSwitche
 
 Members see each other at `/atlas/members` and can leave there. The owner also invites and removes people on that page. No mail is sent: an invitation waits on the Staff dashboard of the account with that address. Someone without an account has to be [admitted to the installation](../README.md#admission) first.
 
+The owner cannot leave. On the same page they transfer the ownership to another member, stay a member and can then leave. The ownership can change in another tab while the page still offers the controls of the owner. A page with such controls calls `useOwnershipCheck()`, which reacts when the API answers 403 to a request about the workspace. The members page then loads the workspace again, removes the controls and says why.
+
 A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 
 ## Languages

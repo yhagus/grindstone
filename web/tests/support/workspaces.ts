@@ -4,7 +4,7 @@ import { expect } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 
 import type { components } from "../../app/generated/api";
-import { asAdministrator, asUser, newAccount } from "./accounts";
+import { asAdministrator, asUser, findUserId, newAccount } from "./accounts";
 import type { Account } from "./accounts";
 import { apiUrl } from "./environment";
 
@@ -151,6 +151,23 @@ export async function addMember(
   await asUser(request, member, async (headers) => {
     const url = `${apiUrl}/api/v1/workspace-invitations/${id}/accept`;
     expect((await request.post(url, { headers })).status()).toBe(200);
+  });
+}
+
+/** Makes the member the owner of the workspace, as its current owner. */
+export async function transferOwnership(
+  request: APIRequestContext,
+  workspace: Workspace,
+  owner: Account,
+  successor: Account,
+): Promise<void> {
+  const successorId = await asAdministrator(request, (headers) =>
+    findUserId(request, headers, successor),
+  );
+  await asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${workspace.id}/transfer-ownership`;
+    const transfer = await request.post(url, { headers, data: { successorId } });
+    expect(transfer.status()).toBe(200);
   });
 }
 

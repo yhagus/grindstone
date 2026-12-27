@@ -16,7 +16,7 @@ const { creations } = useNavigation(props.identity);
 const listId = useId();
 const menu = useTemplateRef("menu");
 const toggle = useTemplateRef("toggle");
-const { isExpanded, close, handleFocusOut } = useDropdown(menu, toggle);
+const { isExpanded, close, handleEscape, handleFocusOut } = useDropdown(menu, toggle);
 </script>
 
 <template>
@@ -24,7 +24,7 @@ const { isExpanded, close, handleFocusOut } = useDropdown(menu, toggle);
     v-if="creations.length > 0"
     ref="menu"
     class="relative"
-    @keydown.esc="close"
+    @keydown.esc="handleEscape"
     @focusout="handleFocusOut"
   >
     <button

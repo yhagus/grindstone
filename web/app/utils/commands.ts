@@ -26,8 +26,13 @@ export interface Command {
   isCurrent?: boolean;
   /** Tells apart what the label alone does not, for example the section of a screen. */
   hint?: string;
-  /** Runs it with one press while nobody types, in lower case. Users can turn these keys off. */
+  /**
+   * Runs it with one press while nobody types, in lower case, such as `j` or `escape`. Users can turn
+   * these keys off.
+   */
   singleKey?: string;
+  /** Keeps `singleKey` for those who turned such keys off, for a key that nobody presses by accident. */
+  hasFixedKey?: boolean;
   /** Runs it together with Cmd or Ctrl, outside editors, in lower case. */
   modifiedKey?: string;
   run(): unknown;
@@ -41,8 +46,11 @@ export interface CommandGroup {
   commands: Command[];
 }
 
+/** What keyboards print on the keys that do not type a character. */
+const KEY_NAMES: Partial<Record<string, string>> = { enter: "Enter", escape: "Esc" };
+
 /** The names of the keys that run `command`. Empty when it has none. */
 export function nameKeys({ singleKey, modifiedKey }: Command): string[] {
   if (modifiedKey) return nameModifiedPress(modifiedKey);
-  return singleKey ? [singleKey.toUpperCase()] : [];
+  return singleKey ? [KEY_NAMES[singleKey] ?? singleKey.toUpperCase()] : [];
 }

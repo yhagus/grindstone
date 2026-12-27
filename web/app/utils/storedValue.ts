@@ -68,6 +68,11 @@ export function toRecord(stored: unknown): Partial<Record<string, unknown>> {
   return typeof stored === "object" && stored !== null ? { ...stored } : {};
 }
 
+/** The texts in a stored list, or `undefined` when there is no list. */
+export function readNames(stored: unknown): string[] | undefined {
+  return Array.isArray(stored) ? stored.filter((name) => typeof name === "string") : undefined;
+}
+
 /** `values` without the fields that are `undefined`, so that spreading it keeps the defaults. */
 export function dropMissing<Values extends object>(values: Partial<Values>): Partial<Values> {
   const present = { ...values };

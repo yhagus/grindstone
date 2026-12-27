@@ -1,3 +1,5 @@
+import type { LocationQuery, LocationQueryRaw } from "vue-router";
+
 import type { components } from "../generated/api";
 import { readFieldValue } from "./customFields";
 import type { CustomFieldValue } from "./customFields";
@@ -214,4 +216,15 @@ export function nameWorkItem({ key, title }: Pick<WorkItem, "key" | "title">): s
 /** The address of a work item in the workspace at `slug`. */
 export function toWorkItemPath(slug: string, key: string): string {
   return `/${slug}/work-items/${key}`;
+}
+
+/**
+ * The open page with the work item over it, as the user likes to see one. `query` is that of the page.
+ * Without a key, it is the page alone.
+ */
+export function toOpenWorkItem(
+  query: LocationQuery,
+  key: string | undefined,
+): { query: LocationQueryRaw } {
+  return { query: { ...query, item: key } };
 }

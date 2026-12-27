@@ -11,6 +11,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ created: [] }>();
 
+const route = useRoute();
 const messages = useMessages(workItemMessages);
 const memberTexts = useMessages(workspaceMemberMessages);
 const titleId = useId();
@@ -81,7 +82,8 @@ async function handleCreated(item: WorkItem): Promise<void> {
     <p v-else-if="created" ref="notice" role="status" tabindex="-1" class="text-sm outline-none">
       {{ messages.create.created(created.key) }}
       <NuxtLink
-        :to="toWorkItemPath(workspace.slug, created.key)"
+        :to="toOpenWorkItem(route.query, created.key)"
+        :replace="Boolean(route.query.item)"
         class="inline-flex touch-target items-center rounded-sm font-medium underline underline-offset-4"
       >
         {{ messages.create.open(created.key) }}

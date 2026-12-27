@@ -12,7 +12,7 @@ const openWorkspace = useOpenWorkspace();
 const listId = useId();
 const switcher = useTemplateRef("switcher");
 const toggle = useTemplateRef("toggle");
-const { isExpanded, close, handleFocusOut } = useDropdown(switcher, toggle);
+const { isExpanded, close, handleEscape, handleFocusOut } = useDropdown(switcher, toggle);
 
 function load(page: number) {
   return unwrap($api.GET("/api/v1/workspaces", { params: { query: { page } } }));
@@ -24,7 +24,7 @@ function load(page: number) {
     ref="switcher"
     :aria-label="messages.switcher.name"
     class="min-w-0 sm:relative"
-    @keydown.esc="close"
+    @keydown.esc="handleEscape"
     @focusout="handleFocusOut"
   >
     <button

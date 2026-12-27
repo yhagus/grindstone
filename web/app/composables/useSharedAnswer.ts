@@ -9,9 +9,12 @@ interface SharedAnswer<Answer> {
   show(current: Answer): Promise<void>;
 }
 
-/** What `load` gets from the API. Everyone who calls this with the same `key` shares one answer. */
+/**
+ * What `load` gets from the API. Everyone who calls this with the same `key` shares one answer. Another key
+ * loads anew, and the previous answer stays until then.
+ */
 export function useSharedAnswer<Answer>(
-  key: string,
+  key: MaybeRefOrGetter<string>,
   load: () => Promise<Answer>,
 ): SharedAnswer<Answer> {
   const { data, error, status, refresh } = useAsyncData<Answer>(key, (): Promise<Answer> =>

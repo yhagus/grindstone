@@ -1,6 +1,12 @@
 <script setup lang="ts">
-/** `<TextField>` for a text of several lines. */
-const props = defineProps<{ label: string; name: string; hint?: string; error?: string }>();
+/** `<TextField>` for a text of several lines. Hide the label where a heading above says the same. */
+const props = defineProps<{
+  label: string;
+  name: string;
+  hint?: string;
+  error?: string;
+  isLabelHidden?: boolean;
+}>();
 const model = defineModel<string>({ required: true });
 
 const id = useId();
@@ -10,7 +16,7 @@ const note = computed(() => props.error ?? props.hint);
 
 <template>
   <div class="space-y-2">
-    <Label :for="id">{{ label }}</Label>
+    <Label :for="id" :class="{ 'sr-only': isLabelHidden }">{{ label }}</Label>
     <Textarea
       :id="id"
       :model-value="model"

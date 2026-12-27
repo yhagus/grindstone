@@ -33,7 +33,8 @@ const archiveTask = computed(() => {
 });
 
 const texts = computed(() => {
-  const { create, rename, icon, move, share, restrict, unrestrict, trash, errors } = messages.value;
+  const { create, rename, icon, workflow, move, share, restrict, unrestrict, trash, errors } =
+    messages.value;
   if (createdKind.value && entry.value) {
     return { title: create[createdKind.value], detail: create.detail(nameEntry(entry.value)) };
   }
@@ -42,6 +43,9 @@ const texts = computed(() => {
   }
   if (subject.value?.task === "change-icon" && entry.value) {
     return { title: icon.title(entry.value.name), detail: icon.detail };
+  }
+  if (subject.value?.task === "choose-workflow" && node.value) {
+    return { title: workflow.title(node.value.name), detail: workflow.detail };
   }
   if (subject.value?.task === "move" && node.value) {
     return { title: move.title(node.value.name), detail: move.access[node.value.kind] };
@@ -130,6 +134,13 @@ watch(isOpen, (isOpening) => {
           :workspace-id="tree.workspaceId"
           :entry="entry"
           @changed="finish(messages.icon.done(entry.name))"
+        />
+        <TreeWorkflowForm
+          v-else-if="node && subject?.task === 'choose-workflow'"
+          :key="node.id"
+          :tree="tree"
+          :list="node"
+          @changed="finish(messages.workflow.done(node.name))"
         />
         <TreeMoveForm
           v-else-if="node && subject?.task === 'move'"

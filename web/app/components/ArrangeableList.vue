@@ -26,16 +26,24 @@ async function handleMove(item: Item, step: -1 | 1, event: MouseEvent): Promise<
   // The buttons at both ends stay in place for the focus, but there is nowhere to go.
   if (!props.items[props.items.indexOf(item) + step]) return;
   const button = event.currentTarget;
+  const placeBefore = findPlace(item.id);
   emit("move", item.id, step);
   await nextTick();
-  const place = props.items.findIndex(({ id }) => id === item.id) + 1;
+  const place = findPlace(item.id);
+  // Whoever holds the list can leave it as it is.
+  if (place === placeBefore) return;
   announcement.value = messages.value.customize.moved(item.label, place, props.items.length);
   // Moving the row takes the focus from its button.
   if (button instanceof HTMLElement) button.focus();
 }
 
+function findPlace(itemId: string): number {
+  return props.items.findIndex(({ id }) => id === itemId) + 1;
+}
+
 watch(
-  () => props.items.length,
+  // A row can also go when another one takes its place, which leaves their number as it is.
+  () => props.items.map(({ id }) => id).join(),
   async () => {
     const { activeElement } = document;
     await nextTick();

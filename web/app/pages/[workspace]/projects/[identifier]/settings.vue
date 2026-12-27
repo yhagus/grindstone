@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
 import { projectMessages } from "~/messages/projects";
-import { scopeMemberMessages } from "~/messages/scopeMembers";
 
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
@@ -9,18 +8,31 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(projectMessages);
-const memberMessages = useMessages(scopeMemberMessages);
 useHead({ title: () => messages.value.settings.titleOf(props.project.name) });
 
 const { replaceProject } = useProjectAddress(props.workspace.id);
-const { data: members, error, refresh } = useWorkspaceMembers(props.workspace.id);
 const canUpdate = computed(() => props.project.permissions.includes("project.update"));
+const {
+  data: members,
+  error: membersError,
+  refresh: refreshMembers,
+} = useWorkspaceMembers(props.workspace.id);
+const {
+  workflows,
+  failure: workflowsFailure,
+  reload: reloadWorkflows,
+} = useWorkflowList(props.workspace.id, canUpdate);
+const failure = computed(() => membersError.value?.cause ?? workflowsFailure.value);
 
 const { tree } = useWorkspaceTree();
 const treeEntry = computed(() => {
   const entry = tree.value?.find(props.project.id);
   return entry?.isPathOnly === false ? entry : undefined;
 });
+
+async function retry(): Promise<void> {
+  await Promise.all([refreshMembers(), reloadWorkflows()]);
+}
 </script>
 
 <template>
@@ -34,15 +46,16 @@ const treeEntry = computed(() => {
 
     <p v-if="!canUpdate">{{ messages.settings.notPermitted }}</p>
     <p v-else-if="project.archivedAt">{{ messages.settings.archived }}</p>
-    <LoadFailure v-else-if="error" :error="error.cause" @retry="refresh()" />
-    <p v-else-if="!members" role="status" class="text-muted-foreground">
-      {{ memberMessages.loading }}
+    <LoadFailure v-else-if="failure" :error="failure" @retry="retry" />
+    <p v-else-if="!members || !workflows" role="status" class="text-muted-foreground">
+      {{ messages.settings.loading }}
     </p>
     <ProjectSettingsForm
       v-else
       :workspace-id="workspace.id"
       :project="project"
       :members="members"
+      :workflows="workflows"
       @changed="replaceProject"
     />
     <ProjectLifecycle v-if="treeEntry" :project="treeEntry" />

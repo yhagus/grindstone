@@ -129,7 +129,7 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 
 - To add a screen, add its destination there. A screen for one item of a list, such as a role, needs none: its address continues that of the list, which the breadcrumbs then link to. The page adds its own steps after that with `announceBreadcrumbs()`. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
-- `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. It only leaves the link out. The page still has to explain a refusal, because its address can be opened directly.
+- `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. `visibleAnywhereTo` lists those that are enough in a single project, folder or list too. Both only leave the link out. The page still has to explain a refusal, because its address can be opened directly.
 - `isFrequent` puts it into the bottom navigation, which has room for four.
 - Give links and buttons of the frame and of the pages of a workspace the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger. Fields and drop-down lists have it already.
 
@@ -263,7 +263,7 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - `<RoleGrantEditor>` edits the grants of a role from the catalog that `useWorkspaceCatalog()` loads. A permission with `available: false` is shown but cannot be added. One that the role has already can be removed. `<RoleGrantSummary>` shows grants without controls.
 - Names of permissions, groups and conditions are in `app/messages/workspacePermissions.ts`. After the API adds a permission, `pnpm typecheck` fails until it has a text in every language.
 - The API answers `ROLE_CHANGED` when somebody changed the role since the edit started. `<WorkspaceRoleForm>` then loads the current role, puts the edit on top and leaves the decision to save to the user.
-- `<RoleLeaveConfirmation>` asks before the user leaves a role with unsaved edits, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended.
+- `<LeaveConfirmation>` asks before the user leaves a page with unsaved edits, such as a role, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended. A page with several forms holds one, with `collectUnsavedEdits()`, and each form calls `reportUnsavedEdits()`.
 - Those with `membership.assign_roles` see the roles of each member at `/atlas/members` and change them there. `<MemberRolesForm>` can show the effect first, which the API works out without storing anything. It sends the roles that the edit started from as `expectedRoleIds`. When the API answers `ASSIGNMENTS_CHANGED`, the form loads the current roles and puts the edit on top, like `<WorkspaceRoleForm>`.
 - The same people choose which roles an invitation confers. The preset Member is selected until they choose otherwise. The other inviters confer none. Projects and folders where the inviter assigns roles can be added, and `?scope=<id>` names one to start with. The preset Member is then no longer selected by default, because it would show the person more than that place.
 - `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it. For roles in a project or folder, pass an `AssignmentScope`, which names it and what the user may do there. `<MemberRolesEditor>` and `<MemberRolesForm>` take the same. `<ScopeMembers>` puts them together for a project or folder: who holds roles in it, changing and removing these, and a first role for somebody else.
@@ -272,11 +272,21 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 ### Status categories
 
-`/atlas/workflows/categories` shows the status categories of the workspace in their order to every member, each with its color, its flag and how reports count it. With `workflow.manage` they are also created, edited, deleted and arranged. Until workflows have a list of their own, the destination "Workflows" leads here.
+`/atlas/workflows/categories` shows the status categories of the workspace in their order to every member, each with its color, its flag and how reports count it. With `workflow.manage` they are also created, edited, deleted and arranged. `/atlas/workflows` links here.
 
 - `useStatusCategories(workspaceId)` holds the categories in one shared answer, and `useStatusCategoryRequests()` changes them.
 - The API has three flags, of which at most one is set. The forms offer the four effects instead, and `toCategoryFlags()` translates the choice. Say how a category counts from its `effect`, never from its name.
 - When the API answers `STATUS_CATEGORY_CHANGED`, `<StatusCategoryForm>` loads the current category and puts the edit on top, like `<WorkspaceRoleForm>`. `useStatusCategoryOrder()` does the same with an order that is not saved yet.
+
+### Workflows
+
+`/atlas/workflows` lists the workflows of the workspace, and `/atlas/workflows/<id>` shows one with its statuses. With `workflow.manage` they are also created, changed and deleted. `WORKFLOW_READING_PERMISSIONS` in `app/utils/workflows.ts` names who else may read them, and `useWorkflowReading()` tells whether the user may.
+
+- One `updatedAt` covers a workflow with everything in it, and each change of a part answers the whole. `useWorkflow()` therefore holds the open workflow in one place. Every section of the page is a component that receives `workflow` and `change`. It sends its requests with `change((current) => ...)`, one after the other, and never keeps an `updatedAt` itself.
+- When the API answers `WORKFLOW_CHANGED`, `change` loads the current workflow. `useRebasedEdit()` puts the unsaved edit of a form on top and tells which fields somebody else changed too. `useArrangement()` does the same with an order.
+- A status keeps its ID when it is renamed. Say how it counts from its `effect`, next to its color.
+- A project has a default workflow, in its settings and when it is created, or none. "Choose workflow" in the list of actions gives a list its own, or lets it follow the project again. `useWorkflowList()` loads the choices for `<WorkflowField>`.
+- Every page of a list shows the workflow that counts there with `<ListWorkflowSummary>`. It asks at the list, because not everybody who reaches a list may read `/workflows`.
 
 ### Projects
 
@@ -449,7 +459,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. `<ColorField>` chooses a color with the picker of the browser or by its code, and `<ColorMark>` shows one beside the text that says the same. `<ArrangeableList>` puts items in order with buttons. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. `<ColorField>` chooses a color with the picker of the browser or by its code, and `<ColorMark>` shows one beside the text that says the same. `<ArrangeableList>` puts items in order with buttons, and `<OrderControls>` below it saves or discards that order. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

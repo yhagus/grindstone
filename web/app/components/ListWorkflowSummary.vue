@@ -1,0 +1,46 @@
+<script setup lang="ts">
+import type { components } from "~/generated/api";
+import { workflowMessages } from "~/messages/workflows";
+
+/** The workflow that counts in a list, with its statuses and where it comes from. */
+const props = defineProps<{
+  workspace: components["schemas"]["v1WorkspaceView"];
+  list: ReachedNode;
+}>();
+
+const messages = useMessages(workflowMessages);
+const titleId = useId();
+const { effective, failure, reload } = useListWorkflow(props.workspace.id, () => props.list);
+const { categories } = useStatusCategories(props.workspace.id);
+const { canRead: canReadWorkflows } = useWorkflowReading(() => props.workspace);
+</script>
+
+<template>
+  <section :aria-labelledby="titleId" class="max-w-2xl space-y-4">
+    <h2 :id="titleId" class="text-xl font-semibold">{{ messages.ofList.title }}</h2>
+    <LoadFailure v-if="failure" :error="failure" @retry="reload" />
+    <p v-else-if="!effective" role="status" class="text-sm text-muted-foreground">
+      {{ messages.ofList.loading }}
+    </p>
+    <template v-else>
+      <div class="space-y-1">
+        <template v-if="effective.workflow">
+          <NuxtLink
+            v-if="canReadWorkflows"
+            :to="`/${workspace.slug}/workflows/${effective.workflow.id}`"
+            class="inline-flex touch-target items-center rounded-sm font-medium wrap-anywhere underline underline-offset-4"
+          >
+            {{ effective.workflow.name }}
+          </NuxtLink>
+          <p v-else class="font-medium wrap-anywhere">{{ effective.workflow.name }}</p>
+        </template>
+        <p class="text-sm text-muted-foreground">{{ messages.ofList.sources[effective.source] }}</p>
+      </div>
+      <WorkflowStatusList
+        v-if="effective.workflow"
+        :statuses="effective.workflow.statuses"
+        :categories="categories"
+      />
+    </template>
+  </section>
+</template>

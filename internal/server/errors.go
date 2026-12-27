@@ -39,6 +39,9 @@ var fieldFailures = []struct {
 	{biz.AmbiguousCategory, "isCancelled", "Set at most one of the flags"},
 	{biz.StatusCategoryLimit, "name", "The workspace has as many categories as it can"},
 	{biz.IncompleteCategoryOrder, "ids", "Name every category once"},
+	{biz.ChoiceLimit, "name", "There is no room for one more"},
+	{biz.IncompleteChoiceOrder, "ids", "Name every one once"},
+	{biz.InvalidTypeSelection, "typeIds", "Name at least one type of the workspace for a restriction, and none without it"},
 	{biz.WorkflowStatusLimit, "name", "The workflow has as many statuses as it can"},
 	{biz.IncompleteStatusOrder, "ids", "Name every status once"},
 	{biz.UnknownStatus, "statusIds", "Name statuses of the workflow"},
@@ -119,6 +122,8 @@ func describe(err error) problem {
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
 		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
+		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityChanged, biz.PriorityNameTaken,
+		biz.LabelChanged, biz.LabelNameTaken,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired,
 		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
 		p.Status, p.Message = 409, "Conflict"

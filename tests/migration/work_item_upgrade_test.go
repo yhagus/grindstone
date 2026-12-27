@@ -1,0 +1,139 @@
+package migration_test
+
+import (
+	"os/exec"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/alexedwards/argon2id"
+
+	"grindstone/tests/support"
+)
+
+// TestWorkItemUpgrade takes a workspace with customized roles and a project from before
+// work items through the migration, its rollback with everything in use and the migration
+// again, and then seeds it.
+func TestWorkItemUpgrade(t *testing.T) {
+	state := startUpgrade(t, "admin@example.test", adminPassword)
+	olderMigrations(t, "00016_workflows.sql")("up")
+
+	const workspaceID, customizedID = "01930000-0000-7000-8000-0000000000c1", "01930000-0000-7000-8000-0000000000c2"
+	digest, err := argon2id.CreateHash(managedPassword, argon2id.DefaultParams)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := support.User{ID: "01930000-0000-7000-8000-0000000000b1", Email: "legacy-owner@people.test", Name: "legacy-owner", PasswordDigest: digest, EmailVerified: true}
+	state.InsertUser(t, owner)
+	for id, slug := range map[string]string{workspaceID: "legacy", customizedID: "legacy-customized"} {
+		state.InsertWorkspace(t, id, slug, owner.ID)
+		state.InsertWorkspaceScope(t, id)
+		state.MarkPresetsSeeded(t, id)
+	}
+	type upgraded struct {
+		support.StoredRole
+		workspaceID string
+		after       []string
+	}
+	roles := []upgraded{
+		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e1", Name: "Boss", Preset: "owner", Permissions: []string{"folder.view", "project.update", "workspace.update"}},
+			workspaceID, []string{"folder.view", "project.update", "work_item.configure", "workspace.update"}},
+		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e2", Name: "Admin", Preset: "admin", Permissions: []string{"workspace.update"}},
+			workspaceID, []string{"work_item.configure", "workspace.update"}},
+		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e3", Name: "Member", Preset: "member", Permissions: []string{"work_item.create", "workspace.update"}},
+			workspaceID, []string{"work_item.create", "workspace.update"}},
+		// A custom role is no preset, whatever it grants.
+		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e4", Name: "Editor", Permissions: []string{"workspace.update"}},
+			workspaceID, []string{"workspace.update"}},
+		// This preset lost workspace.update.
+		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e5", Name: "Admin", Preset: "admin", Permissions: []string{"membership.invite"}},
+			customizedID, []string{"membership.invite"}},
+	}
+	for _, r := range roles {
+		state.InsertWorkspaceRole(t, r.workspaceID, r.StoredRole)
+	}
+	state.AssignRole(t, workspaceID, workspaceID, owner.ID, roles[0].ID)
+	const projectID = "01930000-0000-7000-8000-0000000000d1"
+	state.InsertProject(t, workspaceID, projectID, "LEGACY", "01930000-0000-7000-8000-0000000000d2", "Existing")
+
+	const migration = "00017_work_items.sql"
+	migrate := olderMigrations(t, migration)
+	requireState := func(when string, migrated bool) {
+		t.Helper()
+		for _, r := range roles {
+			want := r.Permissions
+			if migrated {
+				want = r.after
+			}
+			if got := state.RolePermissions(t, r.ID); !slices.Equal(got, want) {
+				t.Errorf("%s %s grants %v, want %v", when, r.Name, got, want)
+			}
+		}
+		for _, table := range []string{"work_item_types", "work_item_priorities", "project_work_item_types", "project_labels"} {
+			if got := state.HasTable(t, table); got != migrated {
+				t.Errorf("%s the table %s exists = %t, want %t", when, table, got, migrated)
+			}
+		}
+		if got := state.ProjectNodes(t, projectID); !slices.Equal(got, []string{"list root Existing"}) {
+			t.Errorf("%s the project holds %q, want its list", when, got)
+		}
+	}
+	migrate("up")
+	requireState("after the upgrade", true)
+	serve := func() (s team, stop func() string) {
+		t.Helper()
+		addr, _, stop := startServer(t, generousLimits...)
+		a := identityAdmin{base: "http://" + addr, state: state}
+		return team{identityAdmin: a, w: workspace{ID: workspaceID}, owner: a.signIn(t, "legacy-owner").AccessToken}, stop
+	}
+	// The rollback also has to remove what is in use.
+	rollBack := migrateAll(t, migration)
+	func() {
+		s, stop := serve()
+		defer stop()
+		used, _ := s.choice(t, typeCatalog, s.owner, `{"name":"Used","color":"#123abc"}`, 201, "")
+		s.choice(t, priorityCatalog, s.owner, `{"name":"Used","color":"#123abc"}`, 201, "")
+		s.restrictTypes(t, s.owner, projectID, s.offers(t, projectID).UpdatedAt, []string{used.ID}, 200, "")
+		s.label(t, s.owner, projectID, `{"name":"Used","color":"#123abc"}`, 201, "")
+	}()
+	rollBack()
+	// The former release would not know the permission in a custom role either.
+	state.AddGrant(t, roles[3].ID, "work_item.configure", "ALL", "")
+	migrate("down")
+	requireState("after the rollback", false)
+	migrate("up")
+	requireState("after the second upgrade", true)
+	migrateAll(t, migration)
+
+	s, _ := serve()
+	seed := func() {
+		t.Helper()
+		if out, err := exec.CommandContext(t.Context(), "make", "db-seed").CombinedOutput(); err != nil {
+			t.Fatalf("seed: %v\n%s", err, out)
+		}
+	}
+	if got := s.offers(t, projectID); got.Restricted || len(got.Types)+len(got.Priorities)+len(got.Labels) != 0 {
+		t.Errorf("the project offers %+v before the seed, want nothing and no restriction", got)
+	}
+	// Somebody can be faster than the seed, which then keeps their type.
+	early, _ := s.choice(t, typeCatalog, s.owner, `{"name":"Bug","color":"#123abc"}`, 201, "")
+	seed()
+	types, priorities := s.choices(t, typeCatalog), s.choices(t, priorityCatalog)
+	if len(types) != 6 || types[0] != early || !reflect.DeepEqual(unidentified(types[1:]), []workItemChoice{seededTypes[0], seededTypes[2], seededTypes[3], seededTypes[4], seededTypes[5]}) {
+		t.Errorf("types = %+v, want the five others after %+v", types, early)
+	}
+	if !reflect.DeepEqual(unidentified(priorities), seededPriorities) {
+		t.Errorf("priorities = %+v, want the five", priorities)
+	}
+	if got := s.offers(t, projectID); !slices.Equal(got.available(), []string{"Bug", "Task", "Feature", "Epic", "Improvement", "Research"}) {
+		t.Errorf("the project offers %v, want every type", got.available())
+	}
+	other := team{identityAdmin: s.identityAdmin, w: workspace{ID: customizedID}, owner: s.owner}
+	if got := unidentified(other.choices(t, typeCatalog)); !reflect.DeepEqual(got, seededTypes) {
+		t.Errorf("the other workspace has %+v, want the six types", got)
+	}
+	s.dropChoice(t, priorityCatalog, s.owner, priorities[4].ID, 204, "")
+	seed()
+	s.requireChoices(t, typeCatalog, types...)
+	s.requireChoices(t, priorityCatalog, priorities[:4]...)
+}

@@ -747,6 +747,46 @@ The status categories of a workspace group the statuses of its workflows for rep
 - A category cannot be deleted while a status of any [workflow](#workflows) is in it. That answers 409
   `STATUS_CATEGORY_IN_USE`.
 
+#### Work item types and priorities
+
+The work items of a workspace take their type and priority from two catalogs. The paths follow
+`/api/v1/workspaces/{workspaceId}`. Those of priorities work like those of types, with `work-item-priorities`
+in the place of `work-item-types`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/work-item-types` | Member | Lists all types in their order |
+| `POST …/work-item-types` with `{"name": "Incident", "icon": "flag", "color": "#0091ff", "description": "Something broke"}` | `work_item.configure` | Adds a type as the last one |
+| `PATCH …/work-item-types/{typeId}` with `{"updatedAt": "<updatedAt>", "name": "Outage"}` | `work_item.configure` | Changes the given fields |
+| `PUT …/work-item-types/order` with `{"ids": ["<type ID>"], "expectedIds": ["<type ID>"]}` | `work_item.configure` | Orders them. Both lists name every type once |
+| `DELETE …/work-item-types/{typeId}` | `work_item.configure` | Deletes a type |
+
+- The order of the priorities is their rank, the most urgent first. A priority has no description. Names confer nothing.
+- A new workspace starts with the types Task, Bug, Feature, Epic, Improvement and Research and the priorities Urgent,
+  High, Medium, Low and None. `make db-seed` adds them once to workspaces from before they existed, as for
+  [status categories](#status-categories).
+- A workspace has up to 100 types and 50 priorities. One more answers 400 `VALIDATION_FAILED` on `name`.
+- The conflicts are 409 `WORK_ITEM_TYPE_CHANGED` and `WORK_ITEM_TYPE_NAME_TAKEN`, and for priorities
+  `WORK_ITEM_PRIORITY_CHANGED` and `WORK_ITEM_PRIORITY_NAME_TAKEN`.
+- The only type that a restricted project offers cannot be deleted, also while the project is in the Trash. That
+  answers 409 `WORK_ITEM_TYPE_IN_USE`.
+
+A project chooses among the types and has labels of its own:
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/projects/{projectId}/work-item-settings` | Reaching the project | Shows all types with `isAvailable`, the priorities and the labels |
+| `PUT …/projects/{projectId}/work-item-types` with `{"updatedAt": "<updatedAt>", "restricted": true, "typeIds": ["<type ID>"]}` | `project.update` there | Offers only these types. With `"restricted": false` and no `typeIds`, every type again |
+| `POST …/projects/{projectId}/labels` with `{"name": "Backend", "color": "#0091ff"}` | `project.update` there | Adds a label |
+| `PATCH …/projects/{projectId}/labels/{labelId}` with `{"updatedAt": "<updatedAt>", "name": "API"}` | `project.update` there | Changes the given fields |
+| `DELETE …/projects/{projectId}/labels/{labelId}` | `project.update` there | Deletes a label |
+
+- Without a restriction a project offers every type, also later ones. A restriction names at least one type of the
+  workspace, otherwise the answer is 400 `VALIDATION_FAILED` on `typeIds`.
+- The `updatedAt` of the settings is that of the project, so the conflict of a selection is 409 `PROJECT_CHANGED`.
+  Labels have an `updatedAt` of their own, with 409 `LABEL_CHANGED`, and leave that of the project as it is.
+- A project has up to 500 labels. A name that another label of the project has answers 409 `LABEL_NAME_TAKEN`.
+
 #### Workflows
 
 A workflow is an ordered set of statuses that projects and lists of the workspace can use together. The paths
@@ -1086,7 +1126,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, label, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -1096,7 +1136,8 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of status categories, such as
-`status_category.update` with a `category_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`status_category.update` with a `category_id`, of work item types, priorities and labels, such as
+`work_item_type.update` with a `type_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

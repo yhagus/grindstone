@@ -55,6 +55,8 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterFieldActivationServiceHTTPServer(srv, services.FieldActivations)
 	workspacev1.RegisterWorkItemServiceHTTPServer(srv, services.WorkItems)
 	workspacev1.RegisterRelationshipServiceHTTPServer(srv, services.Relationships)
+	workspacev1.RegisterWorkItemDraftServiceHTTPServer(srv, services.WorkItemDrafts)
+	workspacev1.RegisterWorkItemTemplateServiceHTTPServer(srv, services.WorkItemTemplates)
 	workspacev1.RegisterWorkItemMoveServiceHTTPServer(srv, services.WorkItemMoves)
 	workspacev1.RegisterWorkflowServiceHTTPServer(srv, services.Workflows)
 	workspacev1.RegisterNavigationServiceHTTPServer(srv, services.Navigations)
@@ -77,7 +79,7 @@ var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, w
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
-	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkItemTypeResponse, *workspacev1.DeleteWorkItemPriorityResponse, *workspacev1.DeleteRelationshipKindResponse, *workspacev1.DeleteRelationshipResponse, *workspacev1.DeleteLabelResponse, *workspacev1.DeleteCustomFieldResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
+	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkItemTypeResponse, *workspacev1.DeleteWorkItemPriorityResponse, *workspacev1.DeleteRelationshipKindResponse, *workspacev1.DeleteRelationshipResponse, *workspacev1.DeleteWorkItemDraftResponse, *workspacev1.DeleteWorkItemTemplateResponse, *workspacev1.DeleteLabelResponse, *workspacev1.DeleteCustomFieldResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
 		w.WriteHeader(http.StatusNoContent)
 		_, err := w.Write(nil)
 		return err
@@ -91,6 +93,9 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	if err != nil {
 		return err
 	}
+	if data, err = unwrapLists(msg.ProtoReflect().Descriptor(), data); err != nil {
+		return err
+	}
 	// Only non-paginated list responses use bare arrays.
 	fields := msg.ProtoReflect().Descriptor().Fields()
 	if fields.Len() == 1 && fields.Get(0).Name() == "items" && fields.Get(0).IsList() {
@@ -100,12 +105,9 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		}
 		data = wrapper.Items
 	}
-	if data, err = unwrapLists(msg.ProtoReflect().Descriptor(), data); err != nil {
-		return err
-	}
 	w.Header().Set("Content-Type", "application/json")
 	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.WorkItemView:
+	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.WorkItemView, *workspacev1.WorkItemDraftView, *workspacev1.WorkItemTemplateView:
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}

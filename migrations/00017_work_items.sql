@@ -283,6 +283,35 @@ CREATE INDEX work_item_links_kind_idx ON work_item_links (workspace_id, kind_id)
 CREATE INDEX work_item_links_from_idx ON work_item_links (workspace_id, from_item_id);
 CREATE INDEX work_item_links_to_idx ON work_item_links (workspace_id, to_item_id);
 
+-- A work item that a member has not created yet, gone with the membership. Nobody else reads
+-- it. It may hold what is not valid now, so item_values are the members of a creation as
+-- somebody typed them, and list_id and template_id refer to nothing.
+CREATE TABLE work_item_drafts (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    list_id uuid,
+    template_id uuid,
+    item_values jsonb NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_memberships (workspace_id, user_id) ON DELETE CASCADE
+);
+CREATE INDEX work_item_drafts_user_idx ON work_item_drafts (workspace_id, user_id, updated_at DESC);
+
+-- What new work items can start with in every list of the workspace, or of the project when
+-- project_id is not NULL. What item_values name can be gone since they were stored.
+CREATE TABLE work_item_templates (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id uuid,
+    name text NOT NULL,
+    description text NOT NULL DEFAULT '',
+    item_values jsonb NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (workspace_id, project_id) REFERENCES projects (workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX work_item_templates_project_idx ON work_item_templates (workspace_id, project_id);
+
 -- A preset that lost workspace.update was customized and stays as it is.
 INSERT INTO role_permissions (role_id, permission)
 SELECT roles.id, added.permission
@@ -296,6 +325,8 @@ ON CONFLICT DO NOTHING;
 -- The former code does not know them, in whatever role they are.
 DELETE FROM role_permissions WHERE permission IN ('work_item.configure', 'field.manage');
 
+DROP TABLE work_item_templates;
+DROP TABLE work_item_drafts;
 DROP TABLE work_item_links;
 DROP TABLE relationship_kinds;
 DROP TABLE work_item_displays;

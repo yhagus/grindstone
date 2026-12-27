@@ -112,13 +112,13 @@ type itemValuesReader interface {
 	MemberNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
 }
 
-// valued returns i, in the list at p, with the values of v, which is canonical, those in the
+// valued returns i, at p, with the values of v, which is canonical, those in the
 // custom fields with keys included. settings
 // are those of the project. What i has already may stay, also when it could not be chosen
 // any more. valued returns every failure about v joined: UnavailableType, UnknownPriority,
 // UnknownLabel, AssigneeIneligible, UnassignedPrimary, InvalidStartDate, InvalidDueDate,
 // InvalidReviewLink and what itemFieldEditor.fill does.
-func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p itemPlace, settings WorkItemSettings, i WorkItem, keys []string) (WorkItem, error) {
+func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p FieldPlace, settings WorkItemSettings, i WorkItem, keys []string) (WorkItem, error) {
 	var refused error
 	replace(&i.Title, v.Title)
 	replace(&i.Description, v.Description)
@@ -192,7 +192,7 @@ func isDate(text string) bool {
 }
 
 // assign gives i the assignees of v. Only those who are new have to be assignable.
-func (v WorkItemValues) assign(ctx context.Context, r itemValuesReader, p itemPlace, i *WorkItem) error {
+func (v WorkItemValues) assign(ctx context.Context, r itemValuesReader, p FieldPlace, i *WorkItem) error {
 	if v.AssigneeIDs == nil && v.PrimaryAssigneeID == nil {
 		return nil
 	}
@@ -201,14 +201,14 @@ func (v WorkItemValues) assign(ctx context.Context, r itemValuesReader, p itemPl
 	replace(&ids, v.AssigneeIDs)
 	replace(&primary, v.PrimaryAssigneeID)
 	added := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(present, id) })
-	fits, err := assignableUsers(r, p.fields())(ctx, added)
+	fits, err := assignableUsers(r, p)(ctx, added)
 	if err != nil {
 		return err
 	}
 	if !fits {
 		return AssigneeIneligible
 	}
-	members, err := r.MemberNames(ctx, p.list.WorkspaceID, ids)
+	members, err := r.MemberNames(ctx, p.WorkspaceID, ids)
 	if err != nil {
 		return err
 	}

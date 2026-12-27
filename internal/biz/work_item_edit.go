@@ -193,7 +193,7 @@ func (uc WorkItemUsecase) edited(ctx context.Context, w WorkItemWriter, actor Ac
 		return WorkItem{}, err
 	}
 	custom := itemFieldEditor{reader: w, actor: actor, fields: before.fields, views: before.Views, hides: before.hides}
-	return patch.valued(ctx, custom, place, settings, before.WorkItem, keys)
+	return patch.valued(ctx, custom, place.fields(), settings, before.WorkItem, keys)
 }
 
 // transitionItem returns what counts of i when it takes a transition. relationships and

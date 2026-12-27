@@ -56,20 +56,33 @@ type accessReader interface {
 	ActorAccess(ctx context.Context, actor Actor, workspaceID, scopeID string) (AccessState, error)
 }
 
-// AccessWriter is what every change of something in a workspace starts with,
-// inside its transaction.
-type AccessWriter interface {
+// workspaceLocker is what every change in a workspace starts with, inside its
+// transaction. Lock users first, in one call when there are several, and then the
+// workspace, before anything else.
+type workspaceLocker interface {
 	accessReader
-	// OutboxWriter records the events of the change, so that a refused or failed
-	// one leaves none.
-	OutboxWriter
+	// LockUsers keeps the users with ids from being deleted, getting another email
+	// address or losing an identity before the transaction ends. Deleting a user
+	// changes their memberships, assignments and invitations in an order that
+	// PostgreSQL chooses, so a change of these locks the user too.
+	LockUsers(ctx context.Context, ids ...string) error
 	// LockStaff reports whether the user with id exists and has an enabled Staff
 	// identity. Neither changes until the transaction ends.
 	LockStaff(ctx context.Context, id string) (eligible bool, err error)
 	// LockWorkspace returns the workspace with id to a member, locked until the
-	// transaction ends. It returns NotFound to anyone else. Nobody else changes
-	// roles, scopes and assignments of the workspace meanwhile.
+	// transaction ends. It returns NotFound to anyone else. Whoever holds the
+	// workspace is alone in changing it, its members, invitations, roles, scopes
+	// and assignments, so these need no locks.
 	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+}
+
+// AccessWriter is what a change of something in a workspace needs to decide
+// whether the actor may make it, and to record it.
+type AccessWriter interface {
+	workspaceLocker
+	// OutboxWriter records the events of the change, so that a refused or failed
+	// one leaves none.
+	OutboxWriter
 }
 
 // ResourceKind tells what a resource is. Every ScopeKind is one too.
@@ -236,13 +249,18 @@ func requirePermission(ctx context.Context, r accessReader, actor Actor, workspa
 // LockForChange locks what decides whether the actor may change something in the
 // workspace, so a revocation takes effect wholly before the change or after it.
 // It returns Forbidden unless the actor has an enabled Staff identity and acts
-// under it, and NotFound unless they are a member. Background work calls it when
-// it runs, for the user who asked for it.
-func LockForChange(ctx context.Context, w AccessWriter, actor Actor, workspaceID string) (Workspace, error) {
+// under it, and NotFound unless they are a member. Name the other users whom the
+// change affects, because all users have to be locked together. Background work
+// calls LockForChange when it runs, for the user who asked for it.
+func LockForChange(ctx context.Context, w workspaceLocker, actor Actor, workspaceID string, otherUserIDs ...string) (Workspace, error) {
 	if actor.Identity != StaffIdentity {
 		return Workspace{}, Forbidden
 	}
-	// Users are locked before workspaces everywhere.
+	if len(otherUserIDs) > 0 {
+		if err := w.LockUsers(ctx, append([]string{actor.UserID}, otherUserIDs...)...); err != nil {
+			return Workspace{}, err
+		}
+	}
 	eligible, err := w.LockStaff(ctx, actor.UserID)
 	if err != nil {
 		return Workspace{}, err

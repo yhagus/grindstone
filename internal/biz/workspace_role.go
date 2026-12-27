@@ -163,17 +163,9 @@ type WorkspaceRoleRepo interface {
 	WithWorkspaceRoleTransaction(context.Context, func(WorkspaceRoleWriter) error) error
 }
 
-// WorkspaceRoleWriter changes roles and assignments inside one transaction. Lock
-// users first, then the workspace: whoever holds the workspace is alone in
-// changing its roles, scopes and assignments, so these need no locks.
+// WorkspaceRoleWriter changes roles and assignments inside one transaction.
 type WorkspaceRoleWriter interface {
-	accessReader
-	// LockUsers keeps the users with ids from being deleted before the
-	// transaction ends. An assignment refers to its user, so lock them first.
-	LockUsers(ctx context.Context, ids ...string) error
-	// LockWorkspace returns the workspace with id to a member, locked until the
-	// transaction ends. It returns NotFound to anyone else.
-	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+	workspaceLocker
 	// IsMember reports whether the user is a member of the workspace.
 	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
 	// WorkspaceAccess returns every scope, role and assignment of the workspace,

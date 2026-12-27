@@ -85,6 +85,7 @@ func testWorkspaceRoles(t *testing.T) {
 	t.Run("failures midway", func(t *testing.T) { testFailedRoleChanges(t, a) })
 	t.Run("audit", func(t *testing.T) { testRoleAudit(t, a) })
 	t.Run("races", func(t *testing.T) { testRoleRaces(t, a) })
+	t.Run("an actor who is disabled meanwhile", func(t *testing.T) { testDisabledActorRaces(t, a) })
 }
 
 // rolesOf returns the roles of the workspace by name.

@@ -29,17 +29,10 @@ type InstalledWorkspace struct {
 	OwnerName, OwnerEmail string
 }
 
-// workspaceLocker is what the writers share to begin a change of a workspace.
-type workspaceLocker interface {
-	accessReader
-	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
-}
-
-// lockWorkspaceFor returns the workspace with id, locked until the transaction
-// ends, to an actor who holds the permission in the whole workspace. It returns
-// NotFound to anyone who is not a member and Forbidden to other members.
-func lockWorkspaceFor(ctx context.Context, w workspaceLocker, actor Actor, id, permission string) (Workspace, error) {
-	workspace, err := w.LockWorkspace(ctx, id, actor.UserID)
+// lockWorkspaceFor is LockForChange for an actor who holds the permission in the
+// whole workspace. It returns Forbidden to other members.
+func lockWorkspaceFor(ctx context.Context, w workspaceLocker, actor Actor, id, permission string, otherUserIDs ...string) (Workspace, error) {
+	workspace, err := LockForChange(ctx, w, actor, id, otherUserIDs...)
 	if err != nil {
 		return Workspace{}, err
 	}
@@ -80,10 +73,9 @@ type WorkspaceRepo interface {
 	WithWorkspaceTransaction(context.Context, func(WorkspaceWriter) error) error
 }
 
-// WorkspaceWriter changes workspaces inside one transaction. Users are locked
-// before workspaces.
+// WorkspaceWriter changes workspaces inside one transaction.
 type WorkspaceWriter interface {
-	accessReader
+	workspaceLocker
 	presetWriter
 	// Presets returns the IDs of the presets that the workspace still has.
 	Presets(ctx context.Context, workspaceID string) (map[Preset]string, error)
@@ -91,19 +83,9 @@ type WorkspaceWriter interface {
 	// hold it.
 	UnassignRole(ctx context.Context, to Assignee, roleID string) error
 
-	// LockUsers keeps the users with ids from being deleted before the
-	// transaction ends. Lock everyone whose assignments change.
-	LockUsers(ctx context.Context, ids ...string) error
-	// LockStaff reports whether the user with id has an enabled Staff identity.
-	// Neither the user nor the identity can go before the transaction ends.
-	LockStaff(ctx context.Context, id string) (eligible bool, err error)
 	// LockStaffByEmail is LockStaff for the user with that address, whose ID it
 	// returns.
 	LockStaffByEmail(ctx context.Context, email string) (id string, eligible bool, err error)
-	// LockWorkspace returns the workspace with id to a member, locked until the
-	// transaction ends. It returns NotFound to anyone else. Every change of a
-	// workspace, its members or its owner starts here.
-	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
 	// InsertWorkspace stores w with its scope and its owner as the only member,
 	// under membershipID, and returns it as saved. It returns WorkspaceSlugTaken when
 	// another workspace has or had the address.
@@ -236,32 +218,28 @@ func (uc WorkspaceUsecase) Update(ctx context.Context, actor Actor, id string, p
 }
 
 // Transfer makes the member with successorID the owner of the workspace with id,
-// in the name of its owner with userID, who stays a member. It returns NotFound
+// in the name of its owner, the actor, who stays a member. It returns NotFound
 // to anyone who is not a member and Forbidden to a member who is not the owner,
 // also when they were until a transfer that came first. It returns
 // WorkspaceSuccessorIneligible unless the successor is another member with an
 // enabled Staff identity. While the workspace has its preset for owners, the
 // successor receives it and the former owner the one for members instead. Other
 // roles of both stay.
-func (uc WorkspaceUsecase) Transfer(ctx context.Context, userID, id, successorID string) (_ Workspace, err error) {
+func (uc WorkspaceUsecase) Transfer(ctx context.Context, actor Actor, id, successorID string) (_ Workspace, err error) {
 	event := AuditEvent{Action: AuditWorkspaceTransferOwnership, TargetType: TargetWorkspace, TargetID: id, Details: map[string]any{"new_owner_id": successorID}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var before, after Workspace
 	err = uc.Repo.WithWorkspaceTransaction(ctx, func(w WorkspaceWriter) error {
-		// Users are locked before workspaces. What this finds counts only once
-		// the caller turns out to be the owner.
-		if err := w.LockUsers(ctx, userID, successorID); err != nil {
+		var err error
+		if before, err = LockForChange(ctx, w, actor, id, successorID); err != nil {
 			return err
+		}
+		if before.OwnerID != actor.UserID {
+			return Forbidden
 		}
 		eligible, err := w.LockStaff(ctx, successorID)
 		if err != nil {
 			return err
-		}
-		if before, err = w.LockWorkspace(ctx, id, userID); err != nil {
-			return err
-		}
-		if before.OwnerID != userID {
-			return Forbidden
 		}
 		member, err := w.IsMember(ctx, id, successorID)
 		if err != nil {

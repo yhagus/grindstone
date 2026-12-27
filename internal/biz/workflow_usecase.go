@@ -270,6 +270,11 @@ func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, work
 	transitionID = strings.ToLower(transitionID)
 	named := make([]string, len(requirements))
 	for i, r := range requirements {
+		// Before the audit event, which would keep a key of any length. A Protobuf rule
+		// could not name the requirement: it reports the list as a whole.
+		if err := r.validate(); err != nil {
+			return Workflow{}, RefusedEntry{RequirementEntry, i, err}
+		}
 		named[i] = r.String()
 	}
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
@@ -281,9 +286,6 @@ func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, work
 			}
 			edge.Requirements = make([]Requirement, len(requirements))
 			for i, r := range requirements {
-				if err := r.validate(); err != nil {
-					return RefusedEntry{RequirementEntry, i, err}
-				}
 				var err error
 				if edge.Requirements[i], err = newRequirement(r); err != nil {
 					return err

@@ -45,7 +45,7 @@ Set these in the environment, in a `.env` file here for `pnpm dev`, or on the co
 
 `pnpm build` stores `NUXT_PUBLIC_API_BASE_URL` in the static files. The production image reads these settings when its container starts.
 
-The development server also forwards pages whose address only starts with `/api`, such as `/api-keys`, when you open them directly. The production image does not.
+The development server forwards only addresses below `/api/v1`, where every operation is. The production image forwards all of `/api`. Neither takes a page such as `/api-team`.
 
 The application name is in `nuxt.config.ts`.
 
@@ -172,6 +172,19 @@ On an installation [without a mail server](../README.md#invitations), Administra
 `/accept-invitation` creates the account, signs in and opens the Staff dashboard. A visitor who is signed in already has to choose to sign out first. When only the sign-in fails, the visitor continues at `/login`, because the invitation is used up.
 
 The clipboard is missing on plain HTTP under any name but `localhost`. The copy button then selects the link instead.
+
+## Workspaces
+
+Administrators create workspaces at `/admin/workspaces`, for a Staff user who then owns them. Staff with the permission `workspaces:create` do so at `/workspaces/new`. Creating a workspace for somebody else gives the creator no access to it.
+
+The address of a workspace is its first path segment, such as `/atlas`. `app/pages/[workspace].vue` finds the workspace for every page in `app/pages/[workspace]/`:
+
+- A page there receives the workspace as the property `workspace` and inherits the layout and the dashboard. It sets its own title. Use the ID of the workspace in requests and in the keys of loaded data, because the address can change.
+- `useWorkspaceAddress()` gives the same workspace to a component elsewhere on the page. After a change, call its `replaceWorkspace()` with the answer of the API.
+- A former address is replaced by the current one, with the rest of the link. The page stays as it is when its workspace moves, and starts afresh for another workspace.
+- An address without a workspace and one that the user may not open look the same, because the API does not tell them apart. A visitor who is not signed in goes to `/login` first, also for an address where nothing is.
+
+A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 
 ## Languages
 

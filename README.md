@@ -973,7 +973,7 @@ pnpm install --frozen-lockfile
 ```
 
 With the API running in Compose, `pnpm dev` starts the web application alone
-on http://localhost:3000 and forwards `/api` to `localhost:8001`. Set
+on http://localhost:3000 and forwards `/api/v1` to `localhost:8001`. Set
 `API_UPSTREAM` to another `host:port` when the API runs elsewhere. Mailed
 links still open `WEB_APP_URL`.
 

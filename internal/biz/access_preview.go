@@ -102,14 +102,10 @@ type FindResource func(ctx context.Context, workspaceID, id string) (Resource, e
 // EffectiveAccessRepo reads what a preview explains.
 type EffectiveAccessRepo interface {
 	accessReader
-	// MemberWorkspace returns the workspace with id to a member and NotFound to
-	// anyone else.
-	MemberWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+	memberWorkspaceReader
+	workspaceAccessReader
 	// Scope returns the scope with id of the workspace, or NotFound.
 	Scope(ctx context.Context, workspaceID, id string) (Scope, error)
-	// WorkspaceAccess returns the state of the workspace at one moment, as
-	// WorkspaceRoleWriter.WorkspaceAccess does.
-	WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error)
 }
 
 // EffectiveAccessUsecase explains what members may do, with the decisions that
@@ -121,31 +117,44 @@ type EffectiveAccessUsecase struct {
 	Resources map[ResourceKind]FindResource
 }
 
-// Preview explains what the member with userID may do as Staff with the resource
-// of that kind and ID. Members may ask about themselves, and about others with
-// AssignWorkspaceRoles in the scope of the resource. It returns NotFound for a
-// user who is not a member, a resource that the workspace does not have, and one
-// other than the workspace itself where the actor has no permission at all.
-func (uc EffectiveAccessUsecase) Preview(ctx context.Context, actor Actor, workspaceID, userID string, kind ResourceKind, id string) (EffectiveAccess, error) {
-	userID = strings.ToLower(userID)
-	state, resource, err := uc.ask(ctx, actor, workspaceID, userID, kind, id)
+// AccessQuery asks what one user may do with one resource.
+type AccessQuery struct {
+	UserID     string
+	Kind       ResourceKind
+	ResourceID string
+}
+
+// canonical returns q with IDs as PostgreSQL writes them.
+func (q AccessQuery) canonical() AccessQuery {
+	q.UserID, q.ResourceID = strings.ToLower(q.UserID), strings.ToLower(q.ResourceID)
+	return q
+}
+
+// Preview explains what the user of q may do as Staff with its resource. Members
+// may ask about themselves, and about others with AssignWorkspaceRoles in the
+// scope of the resource. It returns NotFound for a user who is not a member, a
+// resource that the workspace does not have, and one other than the workspace
+// itself where the actor has no permission at all.
+func (uc EffectiveAccessUsecase) Preview(ctx context.Context, actor Actor, workspaceID string, q AccessQuery) (EffectiveAccess, error) {
+	q = q.canonical()
+	state, resource, err := uc.ask(ctx, actor, workspaceID, q)
 	if err != nil {
 		return EffectiveAccess{}, err
 	}
-	return uc.explain(state, userID, resource), nil
+	return uc.explain(state, q.UserID, resource), nil
 }
 
 // PreviewAssignment is Preview for the moment after proposed became the only
 // roles of the user at its scope. It stores nothing. The actor needs the
 // authority for the change as well, and PreviewAssignment fails as
 // WorkspaceRoleUsecase.ReplaceAssignment does.
-func (uc EffectiveAccessUsecase) PreviewAssignment(ctx context.Context, actor Actor, workspaceID, userID string, kind ResourceKind, id string, proposed ScopeRoles) (EffectiveAccess, error) {
-	userID = strings.ToLower(userID)
-	current, resource, err := uc.ask(ctx, actor, workspaceID, userID, kind, id)
+func (uc EffectiveAccessUsecase) PreviewAssignment(ctx context.Context, actor Actor, workspaceID string, q AccessQuery, proposed ScopeRoles) (EffectiveAccess, error) {
+	q = q.canonical()
+	current, resource, err := uc.ask(ctx, actor, workspaceID, q)
 	if err != nil {
 		return EffectiveAccess{}, err
 	}
-	to := Assignee{UserID: userID, ScopeID: strings.ToLower(proposed.ScopeID)}
+	to := RoleHolder{UserID: q.UserID, ScopeID: strings.ToLower(proposed.ScopeID)}
 	if err := requireAssigner(ctx, uc.Repo, uc.Catalog, actor, workspaceID, to.ScopeID); err != nil {
 		return EffectiveAccess{}, err
 	}
@@ -161,17 +170,17 @@ func (uc EffectiveAccessUsecase) PreviewAssignment(ctx context.Context, actor Ac
 		// No role helps a member whose Staff identity is disabled.
 		after = current
 	}
-	return uc.explain(after, userID, resource), nil
+	return uc.explain(after, q.UserID, resource), nil
 }
 
-// ask finds the resource and what decides the access of the member with userID
-// to it, if the actor may know, as Preview describes. The state is empty for a
-// member whose Staff identity is disabled, who may do nothing.
-func (uc EffectiveAccessUsecase) ask(ctx context.Context, actor Actor, workspaceID, userID string, kind ResourceKind, id string) (AccessState, Resource, error) {
+// ask finds the resource of q and what decides the access of its user to it, if
+// the actor may know, as Preview describes. q is canonical. The state is empty
+// for a member whose Staff identity is disabled, who may do nothing.
+func (uc EffectiveAccessUsecase) ask(ctx context.Context, actor Actor, workspaceID string, q AccessQuery) (AccessState, Resource, error) {
 	if _, err := uc.Repo.MemberWorkspace(ctx, workspaceID, actor.UserID); err != nil {
 		return AccessState{}, Resource{}, err
 	}
-	resource, err := uc.find(ctx, workspaceID, kind, strings.ToLower(id))
+	resource, err := uc.find(ctx, workspaceID, q.Kind, q.ResourceID)
 	if err != nil {
 		return AccessState{}, Resource{}, err
 	}
@@ -180,16 +189,16 @@ func (uc EffectiveAccessUsecase) ask(ctx context.Context, actor Actor, workspace
 		return AccessState{}, Resource{}, err
 	}
 	err = uc.Catalog.requireAssign(own, actor.UserID, resource)
-	if userID == actor.UserID && (err == nil || errors.Is(err, Forbidden)) {
+	if q.UserID == actor.UserID && (err == nil || errors.Is(err, Forbidden)) {
 		return own, resource, nil
 	}
 	if err != nil {
 		return AccessState{}, Resource{}, err
 	}
-	if _, err := uc.Repo.MemberWorkspace(ctx, workspaceID, userID); err != nil {
+	if _, err := uc.Repo.MemberWorkspace(ctx, workspaceID, q.UserID); err != nil {
 		return AccessState{}, Resource{}, err
 	}
-	state, err := uc.Repo.ActorAccess(ctx, Actor{UserID: userID, Identity: StaffIdentity}, workspaceID, resource.ScopeID)
+	state, err := uc.Repo.ActorAccess(ctx, Actor{UserID: q.UserID, Identity: StaffIdentity}, workspaceID, resource.ScopeID)
 	if errors.Is(err, Forbidden) {
 		return AccessState{}, resource, nil
 	}

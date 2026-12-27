@@ -60,12 +60,16 @@ type ReceivedInvitation struct {
 	CreatedAt, ExpiresAt           time.Time
 }
 
+// memberChecker tells members from other users.
+type memberChecker interface {
+	// IsMember reports whether the user is a member of the workspace.
+	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
+}
+
 // MembershipRepo stores who takes part in a workspace and who is invited.
 type MembershipRepo interface {
 	accessReader
-	// MemberWorkspace returns the workspace with id to a member and NotFound to
-	// anyone else.
-	MemberWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+	memberWorkspaceReader
 	// Members returns limit members of the workspace after offset, by name, and
 	// how many there are.
 	Members(ctx context.Context, workspaceID string, offset, limit int) ([]Member, int64, error)
@@ -79,39 +83,22 @@ type MembershipRepo interface {
 }
 
 // MembershipWriter changes members and invitations inside one transaction.
-// Lock users first, then the workspace, before anything else: whoever holds the
-// workspace is alone in changing its members and invitations.
 type MembershipWriter interface {
-	accessReader
-	// LockStaff reports whether the user with id has an enabled Staff identity.
-	// Neither the user nor the identity can go before the transaction ends.
-	LockStaff(ctx context.Context, id string) (eligible bool, err error)
-	// LockUsers keeps the users with ids from being deleted or getting another
-	// email address before the transaction ends. Deleting a user changes their
-	// memberships and invitations in an order that PostgreSQL chooses, so ending
-	// a membership starts here.
-	LockUsers(ctx context.Context, ids ...string) error
+	workspaceLocker
+	workspaceAccessReader
+	memberChecker
+	roleAssigner
 	// LockInvitee is LockUsers for both the issuer of an invitation and the user
 	// with the address email, whose ID it returns, empty when there is none.
 	LockInvitee(ctx context.Context, issuerID, email string) (id string, err error)
-	// LockWorkspace returns the workspace with id to a member, locked until the
-	// transaction ends. It returns NotFound to anyone else.
-	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
 	// LockReceivedInvitation returns the invitation with id, whatever its
 	// status, if it is meant for the user, and NotFound otherwise. It locks the
 	// workspace of the invitation until the transaction ends.
 	LockReceivedInvitation(ctx context.Context, id, userID string) (WorkspaceInvitation, error)
 
-	// IsMember reports whether the user is a member of the workspace.
-	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
 	// AddMember makes the user a member under membershipID. A member stays one
 	// as before, and added is false.
 	AddMember(ctx context.Context, membershipID, workspaceID, userID string) (added bool, err error)
-	// AssignRole adds the role to what the member holds at the scope.
-	AssignRole(ctx context.Context, workspaceID string, to Assignee, roleID string) error
-	// WorkspaceAccess returns every scope, role and assignment of the workspace,
-	// as WorkspaceRoleWriter.WorkspaceAccess does.
-	WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error)
 	// RemoveMember ends the membership of the user with every role they hold in
 	// the workspace, and revokes the open invitations into it that name them or
 	// their address. It returns NotFound when they are not a member.
@@ -167,7 +154,8 @@ func (uc MembershipUsecase) Invitations(ctx context.Context, actor Actor, worksp
 // accept, whatever address it has by then. Invite returns WorkspaceMemberExists
 // when a member has the address, NotFound for a scope as WorkspaceRoleUsecase.Assignments does,
 // UnknownRole for a role of another workspace and DelegationExceeded when the
-// roles together grant anything, in any scope, that the actor does not hold there.
+// roles together exceed what the actor may hand out, as WorkspaceRoleUsecase
+// describes.
 func (uc MembershipUsecase) Invite(ctx context.Context, actor Actor, workspaceID, email string, assign []ScopeRoles) (_ WorkspaceInvitation, err error) {
 	assign = canonicalScopes(assign)
 	details := map[string]any{}
@@ -224,9 +212,7 @@ func (uc MembershipUsecase) confer(ctx context.Context, w MembershipWriter, acto
 	if err != nil {
 		return nil, err
 	}
-	// The owner may assign any role in the whole workspace, so the limit applies
-	// to what the invitation adds to that.
-	exempt, after := state, state
+	after := state
 	var assignments []InvitationAssignment
 	for _, a := range assign {
 		if err := requireAssigner(ctx, w, uc.Catalog, actor, workspaceID, a.ScopeID); err != nil {
@@ -235,14 +221,11 @@ func (uc MembershipUsecase) confer(ctx context.Context, w MembershipWriter, acto
 		if err := state.requireRoles(a.RoleIDs); err != nil {
 			return nil, err
 		}
-		to := Assignee{UserID: invitationID, ScopeID: a.ScopeID}
+		to := RoleHolder{UserID: invitationID, ScopeID: a.ScopeID}
 		after = after.withAssignment(to, a.RoleIDs)
-		if state.Decide(actor.UserID, a.ScopeID).Recovery {
-			exempt = exempt.withAssignment(to, a.RoleIDs)
-		}
 		assignments = append(assignments, InvitationAssignment{Scope: state.Scopes[a.ScopeID], Roles: after.assigned(invitationID, a.ScopeID)})
 	}
-	return assignments, requireDelegable(exempt, after, actor.UserID, []string{invitationID})
+	return assignments, requireDelegable(state, after, actor.UserID, []string{invitationID})
 }
 
 // canonicalScopes returns assign with canonical IDs, in the order of the scopes.
@@ -309,7 +292,7 @@ func (uc MembershipUsecase) Accept(ctx context.Context, userID, invitationID str
 		}
 		for _, a := range conferred {
 			for _, roleID := range a.RoleIDs {
-				if err := w.AssignRole(ctx, invitation.WorkspaceID, Assignee{UserID: userID, ScopeID: a.ScopeID}, roleID); err != nil {
+				if err := w.AssignRole(ctx, invitation.WorkspaceID, RoleHolder{UserID: userID, ScopeID: a.ScopeID}, roleID); err != nil {
 					return err
 				}
 			}
@@ -350,10 +333,7 @@ func (uc MembershipUsecase) Remove(ctx context.Context, actor Actor, workspaceID
 	event := AuditEvent{Action: AuditWorkspaceMemberRemove, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"user_id": memberID}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {
-		if err := w.LockUsers(ctx, memberID); err != nil {
-			return err
-		}
-		workspace, err := lockWorkspaceFor(ctx, w, actor, workspaceID, RemoveMembers)
+		workspace, err := lockWorkspaceFor(ctx, w, actor, workspaceID, RemoveMembers, memberID)
 		if err != nil {
 			return err
 		}

@@ -32,6 +32,7 @@ func testDelegation(t *testing.T, a identityAdmin) {
 		if after := s.roles(t); jsonOf(after) != jsonOf(before) {
 			t.Errorf("after the refusals the roles are %+v, want %+v", after, before)
 		}
+		a.requireOwner(t, s.owner, s.w.ID, "delegating")
 
 		// Within their own grants, and for what a role had before, they may.
 		b, _ := apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Within", all("membership.invite")), lead, 201, "")
@@ -203,6 +204,101 @@ func testOwnerRecovery(t *testing.T, a identityAdmin) {
 	})
 }
 
+// testOwnerLimit shows that the owner is exempt from the limit only for what
+// people gain through the scope of the whole workspace. It needs a server where
+// every permission is available.
+func testOwnerLimit(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "limiting")
+	owner := s.roles(t)["Owner"]
+	project := a.state.InsertScope(t, s.w.ID, s.w.ID, "project", false)
+	restricted := a.state.InsertScope(t, s.w.ID, project, "folder", true)
+	managing, viewing := all("membership.assign_roles"), []roleGrant{grant("view", "ALL", "")}
+	// refused lets the owner try both grants on a role.
+	refused := func(t *testing.T, r workspaceRole) {
+		t.Helper()
+		held := s.state.ScopedRoles(t, s.w.ID)
+		for _, grants := range [][]roleGrant{managing, viewing} {
+			s.edit(t, s.owner, r, `"name":"Broader","grants":`+jsonOf(grants), 403, "DELEGATION_EXCEEDED")
+		}
+		s.requireRole(t, r)
+		s.requireHeld(t, held...)
+		a.requireOwner(t, s.owner, s.w.ID, "limiting")
+	}
+
+	t.Run("a role held in a restricted folder", func(t *testing.T) {
+		id, token := s.member(t, "limiting-insider")
+		inside := s.role(t, "Inside")
+		a.state.AssignRole(t, s.w.ID, restricted, id, inside.ID)
+		item := a.state.InsertFixtureItem(t, s.w.ID, restricted, s.w.OwnerID)
+		refused(t, inside)
+		// Holding it in the whole workspace as well does not open the folder.
+		s.assign(t, s.w.ID, id, inside)
+		refused(t, inside)
+		apiHTTP(t, a.base, "GET", s.itemPath(item), "", token, 404, "NOT_FOUND")
+		s.requireManages(t, token, restricted, false)
+	})
+	t.Run("the owner holds the role there", func(t *testing.T) {
+		folder := a.state.InsertScope(t, s.w.ID, project, "folder", true)
+		own := s.role(t, "Own")
+		a.state.AssignRole(t, s.w.ID, folder, s.w.OwnerID, own.ID)
+		item := a.state.InsertFixtureItem(t, s.w.ID, folder, s.w.OwnerID)
+		refused(t, own)
+		apiHTTP(t, a.base, "GET", s.itemPath(item), "", s.owner, 404, "NOT_FOUND")
+		s.requireManages(t, s.owner, folder, false)
+	})
+	t.Run("the owner holds the grants there", func(t *testing.T) {
+		folder := a.state.InsertScope(t, s.w.ID, project, "folder", true)
+		id, token := s.member(t, "limiting-covered")
+		covered := s.role(t, "Covered")
+		a.state.AssignRole(t, s.w.ID, folder, id, covered.ID)
+		a.state.AssignRole(t, s.w.ID, folder, s.w.OwnerID, owner.ID)
+		s.edit(t, s.owner, covered, `"grants":`+jsonOf(managing), 200, "")
+		s.requireManages(t, token, folder, true)
+	})
+
+	assigning, updating, empty := s.role(t, "Assigning", managing...), s.role(t, "Updating", all("workspace.update")...), s.role(t, "Empty")
+	invited := s.role(t, "Invited")
+	s.confer(t, s.owner, "limiting-invited", 201, "", conferred{project, []workspaceRole{invited}})
+	// From here on the owner holds membership.assign_roles in the project and
+	// nothing in the whole workspace.
+	s.assign(t, project, s.w.OwnerID, assigning)
+	s.replace(t, s.owner, s.w.ID, s.w.OwnerID, nil, []workspaceRole{owner}, 200, "")
+
+	t.Run("a role held only in the whole workspace", func(t *testing.T) {
+		id, token := s.member(t, "limiting-member")
+		wide := s.role(t, "Wide")
+		s.assign(t, s.w.ID, id, wide)
+		item := a.state.InsertFixtureItem(t, s.w.ID, project, s.w.OwnerID)
+		s.edit(t, s.owner, wide, `"grants":`+jsonOf(append(slices.Clone(managing), viewing...)), 200, "")
+		apiHTTP(t, a.base, "GET", s.itemPath(item), "", token, 200, "")
+	})
+	t.Run("a role of an invitation into the project", func(t *testing.T) {
+		s.edit(t, s.owner, invited, `"grants":`+jsonOf(viewing), 403, "DELEGATION_EXCEEDED")
+		s.requireRole(t, invited)
+	})
+	t.Run("assignments and proposals", func(t *testing.T) {
+		id, _ := s.member(t, "limiting-assigned")
+		propose := func(scopeID string, r workspaceRole, status int, code string) {
+			t.Helper()
+			apiHTTP(t, a.base, "POST", s.path("members/"+id+"/effective-permissions"), proposalBody("project", project, scopeID, r), s.owner, status, code)
+		}
+		propose(project, updating, 403, "DELEGATION_EXCEEDED")
+		s.replace(t, s.owner, project, id, []workspaceRole{updating}, nil, 403, "DELEGATION_EXCEEDED")
+		propose(s.w.ID, updating, 200, "")
+		s.assign(t, s.w.ID, id, updating)
+		s.assign(t, project, id, empty)
+		// Without the nearer assignment the one in the whole workspace would decide.
+		s.replace(t, s.owner, project, id, nil, []workspaceRole{empty}, 403, "DELEGATION_EXCEEDED")
+		propose(project, empty, 200, "")
+	})
+	t.Run("recovery through a new role", func(t *testing.T) {
+		fresh := s.role(t, "Fresh", all("workspace.update", "membership.invite")...)
+		s.assign(t, s.w.ID, s.w.OwnerID, fresh)
+		apiHTTP(t, a.base, "GET", s.path("invitations"), "", s.owner, 200, "")
+		apiHTTP(t, a.base, "PATCH", "workspaces/"+s.w.ID, changeBody(s.w, `"name":"Recovered"`), s.owner, 200, "")
+	})
+}
+
 func testTransferredPresets(t *testing.T, a identityAdmin) {
 	t.Run("move with the ownership", func(t *testing.T) {
 		s := a.newTeam(t, "handing-over")
@@ -322,6 +418,7 @@ func testRoleAuthority(t *testing.T, a identityAdmin) {
 		t.Errorf("after the refusals the roles are %+v, want %+v", after, before)
 	}
 	s.requireHeld(t, held...)
+	a.requireOwner(t, s.owner, s.w.ID, "authorizing")
 }
 
 // testFailedRoleChanges lets the database fail each change after its first
@@ -485,4 +582,106 @@ func testRoleRaces(t *testing.T, a identityAdmin) {
 			t.Errorf("assignments = %q, want none for a former member", got)
 		}
 	})
+}
+
+// testDisabledActorRaces lets each change meet the end of the Staff identity of
+// the person who makes it. Whichever comes first takes effect wholly.
+func testDisabledActorRaces(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "disabling-actors")
+	roles := s.roles(t)
+	type change struct {
+		method, path, body string
+		want               int
+	}
+	// inOrder makes both requests wait for the row, first in front.
+	inOrder := func(t *testing.T, table, id string, first, second func() error) {
+		t.Helper()
+		release := a.state.HoldRow(t, table, id)
+		results := make(chan error, 2)
+		for i, call := range []func() error{first, second} {
+			go func() { results <- call() }()
+			a.state.AwaitBlocked(t, i+1)
+		}
+		release()
+		for range 2 {
+			if err := <-results; err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	request := func(t *testing.T, c change, token string, want int) func() error {
+		return func() error {
+			status, _, err := tryHTTP(t.Context(), a.base, c.method, c.path, c.body, token)
+			if err == nil && status != want {
+				err = fmt.Errorf("%s %s = %d, want %d", c.method, c.path, status, want)
+			}
+			return err
+		}
+	}
+	// stored is everything that the changes below could touch.
+	stored := func(t *testing.T) string {
+		t.Helper()
+		b, _ := apiHTTP(t, a.base, "GET", "workspaces/"+s.w.ID, "", s.owner, 200, "")
+		s.w = decoded[workspace](t, b)
+		return jsonOf([]any{s.w, s.roles(t), s.state.ScopedRoles(t, s.w.ID), s.invitations(t)})
+	}
+	n := 0
+	for _, c := range []struct {
+		name string
+		// make prepares the change of a target who holds the role.
+		make func(t *testing.T, name, target string, r workspaceRole) change
+	}{
+		{"a new role", func(_ *testing.T, name, _ string, _ workspaceRole) change {
+			return change{"POST", s.path("roles"), roleBody("New "+name, nil), 201}
+		}},
+		{"a duplicate", func(_ *testing.T, name, _ string, r workspaceRole) change {
+			return change{"POST", s.path("roles/" + r.ID + "/duplicate"), `{"name":"Copy ` + name + `"}`, 201}
+		}},
+		{"an edit", func(_ *testing.T, _, _ string, r workspaceRole) change {
+			return change{"PATCH", s.path("roles/" + r.ID), editBody(r, `"grants":`+jsonOf(all("workspace.update"))), 200}
+		}},
+		{"a deletion", func(t *testing.T, name, _ string, _ workspaceRole) change {
+			return change{"DELETE", s.path("roles/" + s.role(t, "Unused "+name).ID), "", 204}
+		}},
+		{"an assignment", func(_ *testing.T, _, target string, r workspaceRole) change {
+			return change{"PUT", s.path("scopes/" + s.w.ID + "/assignments/" + target), assignmentBody([]workspaceRole{roles["Admin"]}, []workspaceRole{r}), 200}
+		}},
+		{"a rename", func(_ *testing.T, name, _ string, _ workspaceRole) change {
+			return change{"PATCH", "workspaces/" + s.w.ID, changeBody(s.w, `"name":"Renamed `+name+`"`), 200}
+		}},
+		{"a removal", func(_ *testing.T, _, target string, _ workspaceRole) change {
+			return change{"DELETE", s.path("members/" + target), "", 204}
+		}},
+		{"an invitation", func(_ *testing.T, name, _ string, _ workspaceRole) change {
+			return change{"POST", s.path("invitations"), `{"email":"new-` + name + `@people.test"}`, 201}
+		}},
+		{"a withdrawal", func(t *testing.T, name, _ string, _ workspaceRole) change {
+			return change{"DELETE", s.path("invitations/" + a.invite(t, s.owner, s.w.ID, "open-"+name).ID), "", 204}
+		}},
+	} {
+		for _, changeFirst := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, before the end %t", c.name, changeFirst), func(t *testing.T) {
+				n++
+				name := fmt.Sprintf("disabled-%d", n)
+				actor, token := s.member(t, name, roles["Owner"])
+				held := s.role(t, "Held "+name)
+				target, _ := s.member(t, name+"-target", held)
+				stored(t) // The rename starts from the workspace as it is now.
+				made := c.make(t, name, target, held)
+				before := stored(t)
+				disable := request(t, change{"PUT", "users/" + actor + "/identities/staff", enabledBody(false), 200}, a.token, 200)
+				if changeFirst {
+					inOrder(t, "workspaces", s.w.ID, request(t, made, token, made.want), disable)
+					if stored(t) == before {
+						t.Error("the change left no trace")
+					}
+					return
+				}
+				inOrder(t, "users", actor, disable, request(t, made, token, 403))
+				if after := stored(t); after != before {
+					t.Errorf("after the refusal the workspace holds %s, want %s", after, before)
+				}
+			})
+		}
+	}
 }

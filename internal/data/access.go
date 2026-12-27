@@ -126,8 +126,7 @@ func actorAccess(db *gorm.DB, actor biz.Actor, workspaceID, scopeID string) (biz
 	if !rows[0].Eligible {
 		return biz.AccessState{}, biz.Forbidden
 	}
-	state := biz.AccessState{WorkspaceID: rows[0].Scope.WorkspaceID, OwnerID: rows[0].OwnerID,
-		Scopes: map[string]biz.Scope{}, Roles: map[string]biz.WorkspaceRole{}, Assignments: map[biz.Assignee][]string{}}
+	state := biz.NewAccessState(rows[0].Scope.WorkspaceID, rows[0].OwnerID)
 	// A role can be assigned at several scopes, each of which repeats its grants.
 	grantsFrom := map[string]string{}
 	for _, row := range rows {
@@ -145,7 +144,7 @@ func actorAccess(db *gorm.DB, actor biz.Actor, workspaceID, scopeID string) (biz
 			role.Grants = append(role.Grants, biz.Grant{Permission: *row.Permission, Condition: biz.GrantCondition(*row.Condition), Target: *row.Target})
 		}
 		state.Roles[role.ID] = role
-		at := biz.Assignee{UserID: actor.UserID, ScopeID: scope.ID}
+		at := biz.RoleHolder{UserID: actor.UserID, ScopeID: scope.ID}
 		if held := state.Assignments[at]; len(held) == 0 || held[len(held)-1] != role.ID {
 			state.Assignments[at] = append(held, role.ID)
 		}
@@ -159,8 +158,7 @@ func (w workspaceWriter) WorkspaceAccess(ctx context.Context, workspaceID string
 	if err := tx.Where("id = ?", workspaceID).Take(&owner).Error; err != nil {
 		return biz.AccessState{}, err
 	}
-	state := biz.AccessState{WorkspaceID: owner.ID, OwnerID: owner.OwnerID,
-		Scopes: map[string]biz.Scope{}, Roles: map[string]biz.WorkspaceRole{}, Assignments: map[biz.Assignee][]string{}}
+	state := biz.NewAccessState(owner.ID, owner.OwnerID)
 	var scopes []accessScope
 	if err := tx.Where("workspace_id = ?", workspaceID).Find(&scopes).Error; err != nil {
 		return biz.AccessState{}, err
@@ -180,7 +178,7 @@ func (w workspaceWriter) WorkspaceAccess(ctx context.Context, workspaceID string
 		return biz.AccessState{}, err
 	}
 	for _, row := range assignments {
-		at := biz.Assignee{UserID: row.UserID, ScopeID: row.ScopeID}
+		at := biz.RoleHolder{UserID: row.UserID, ScopeID: row.ScopeID}
 		state.Assignments[at] = append(state.Assignments[at], row.RoleID)
 	}
 	return state, w.addInvited(ctx, state)

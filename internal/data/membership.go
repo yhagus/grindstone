@@ -52,6 +52,9 @@ func withAssignments(db *gorm.DB, invitations []biz.WorkspaceInvitation) error {
 		Joins("JOIN roles ON roles.id = workspace_invitation_roles.role_id").
 		Where("workspace_invitation_roles.invitation_id IN ?", ids).
 		Order("access_scopes.id, roles.id").Find(&rows).Error
+	if err != nil {
+		return err
+	}
 	for _, row := range rows {
 		assignments := &invitations[index[row.InvitationID]].Assignments
 		if n := len(*assignments); n == 0 || (*assignments)[n-1].Scope.ID != row.Scope.ID {
@@ -60,7 +63,7 @@ func withAssignments(db *gorm.DB, invitations []biz.WorkspaceInvitation) error {
 		at := &(*assignments)[len(*assignments)-1]
 		at.Roles = append(at.Roles, biz.WorkspaceRole{ID: row.RoleID, Name: row.RoleName})
 	}
-	return err
+	return nil
 }
 
 // addInvited adds what the open invitations into the workspace confer to its
@@ -73,7 +76,7 @@ func (w workspaceWriter) addInvited(ctx context.Context, state biz.AccessState) 
 		return err
 	}
 	for _, row := range rows {
-		at := biz.Assignee{UserID: row.InvitationID, ScopeID: row.ScopeID}
+		at := biz.RoleHolder{UserID: row.InvitationID, ScopeID: row.ScopeID}
 		state.Assignments[at] = append(state.Assignments[at], row.RoleID)
 	}
 	return nil

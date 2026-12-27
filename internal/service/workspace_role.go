@@ -19,7 +19,7 @@ type WorkspaceRoleService struct {
 }
 
 func (s *WorkspaceRoleService) ListWorkspacePermissions(ctx context.Context, in *v1.ListWorkspacePermissionsRequest) (*v1.ListWorkspacePermissionsResponse, error) {
-	catalog, err := s.Roles.Permissions(ctx, currentActor(ctx), in.WorkspaceId)
+	catalog, err := s.Roles.Permissions(ctx, CurrentActor(ctx), in.WorkspaceId)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ func (s *WorkspaceRoleService) ListWorkspacePermissions(ctx context.Context, in 
 
 func (s *WorkspaceRoleService) ListWorkspaceRoles(ctx context.Context, in *v1.ListWorkspaceRolesRequest) (*v1.ListWorkspaceRolesResponse, error) {
 	page, limit := in.GetPage(), in.GetLimit()
-	items, total, err := s.Roles.Roles(ctx, currentActor(ctx), in.WorkspaceId, int(page-1)*int(limit), int(limit))
+	items, total, err := s.Roles.Roles(ctx, CurrentActor(ctx), in.WorkspaceId, int(page-1)*int(limit), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +48,7 @@ func (s *WorkspaceRoleService) ListWorkspaceRoles(ctx context.Context, in *v1.Li
 }
 
 func (s *WorkspaceRoleService) GetWorkspaceRole(ctx context.Context, in *v1.GetWorkspaceRoleRequest) (*v1.WorkspaceRoleView, error) {
-	r, err := s.Roles.Role(ctx, currentActor(ctx), in.WorkspaceId, in.RoleId)
+	r, err := s.Roles.Role(ctx, CurrentActor(ctx), in.WorkspaceId, in.RoleId)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (s *WorkspaceRoleService) GetWorkspaceRole(ctx context.Context, in *v1.GetW
 }
 
 func (s *WorkspaceRoleService) CreateWorkspaceRole(ctx context.Context, in *v1.CreateWorkspaceRoleRequest) (*v1.WorkspaceRoleView, error) {
-	r, err := s.Roles.Create(ctx, currentActor(ctx), in.WorkspaceId, in.Name, in.Description, workspaceGrants(in.Grants))
+	r, err := s.Roles.Create(ctx, CurrentActor(ctx), in.WorkspaceId, in.Name, in.Description, workspaceGrants(in.Grants))
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (s *WorkspaceRoleService) CreateWorkspaceRole(ctx context.Context, in *v1.C
 }
 
 func (s *WorkspaceRoleService) DuplicateWorkspaceRole(ctx context.Context, in *v1.DuplicateWorkspaceRoleRequest) (*v1.WorkspaceRoleView, error) {
-	r, err := s.Roles.Duplicate(ctx, currentActor(ctx), in.WorkspaceId, in.RoleId, in.Name)
+	r, err := s.Roles.Duplicate(ctx, CurrentActor(ctx), in.WorkspaceId, in.RoleId, in.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func (s *WorkspaceRoleService) UpdateWorkspaceRole(ctx context.Context, in *v1.U
 		grants := workspaceGrants(in.Grants)
 		patch.Grants = &grants
 	}
-	r, err := s.Roles.Update(ctx, currentActor(ctx), in.WorkspaceId, in.RoleId, patch)
+	r, err := s.Roles.Update(ctx, CurrentActor(ctx), in.WorkspaceId, in.RoleId, patch)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func (s *WorkspaceRoleService) UpdateWorkspaceRole(ctx context.Context, in *v1.U
 }
 
 func (s *WorkspaceRoleService) DeleteWorkspaceRole(ctx context.Context, in *v1.DeleteWorkspaceRoleRequest) (*v1.DeleteWorkspaceRoleResponse, error) {
-	if err := s.Roles.Delete(ctx, currentActor(ctx), in.WorkspaceId, in.RoleId); err != nil {
+	if err := s.Roles.Delete(ctx, CurrentActor(ctx), in.WorkspaceId, in.RoleId); err != nil {
 		return nil, err
 	}
 	return &v1.DeleteWorkspaceRoleResponse{}, nil
@@ -93,7 +93,7 @@ func (s *WorkspaceRoleService) DeleteWorkspaceRole(ctx context.Context, in *v1.D
 
 func (s *WorkspaceRoleService) ListScopeAssignments(ctx context.Context, in *v1.ListScopeAssignmentsRequest) (*v1.ListScopeAssignmentsResponse, error) {
 	page, limit := in.GetPage(), in.GetLimit()
-	items, total, err := s.Roles.Assignments(ctx, currentActor(ctx), in.WorkspaceId, in.ScopeId, int(page-1)*int(limit), int(limit))
+	items, total, err := s.Roles.Assignments(ctx, CurrentActor(ctx), in.WorkspaceId, in.ScopeId, int(page-1)*int(limit), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -105,8 +105,8 @@ func (s *WorkspaceRoleService) ListScopeAssignments(ctx context.Context, in *v1.
 }
 
 func (s *WorkspaceRoleService) ReplaceScopeAssignment(ctx context.Context, in *v1.ReplaceScopeAssignmentRequest) (*v1.ScopeAssignmentView, error) {
-	to := biz.Assignee{UserID: in.UserId, ScopeID: in.ScopeId}
-	a, err := s.Roles.ReplaceAssignment(ctx, currentActor(ctx), in.WorkspaceId, to, in.RoleIds.GetValues(), in.ExpectedRoleIds.GetValues())
+	to := biz.RoleHolder{UserID: in.UserId, ScopeID: in.ScopeId}
+	a, err := s.Roles.ReplaceAssignment(ctx, CurrentActor(ctx), in.WorkspaceId, to, in.RoleIds.GetValues(), in.ExpectedRoleIds.GetValues())
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,8 @@ func (s *WorkspaceRoleService) ReplaceScopeAssignment(ctx context.Context, in *v
 }
 
 func (s *WorkspaceRoleService) GetEffectivePermissions(ctx context.Context, in *v1.GetEffectivePermissionsRequest) (*v1.EffectivePermissionsView, error) {
-	access, err := s.Access.Preview(ctx, currentActor(ctx), in.WorkspaceId, in.UserId, biz.ResourceKind(in.ResourceKind), in.ResourceId)
+	query := biz.AccessQuery{UserID: in.UserId, Kind: biz.ResourceKind(in.ResourceKind), ResourceID: in.ResourceId}
+	access, err := s.Access.Preview(ctx, CurrentActor(ctx), in.WorkspaceId, query)
 	if err != nil {
 		return nil, err
 	}
@@ -122,8 +123,9 @@ func (s *WorkspaceRoleService) GetEffectivePermissions(ctx context.Context, in *
 }
 
 func (s *WorkspaceRoleService) PreviewAssignment(ctx context.Context, in *v1.PreviewAssignmentRequest) (*v1.EffectivePermissionsView, error) {
+	query := biz.AccessQuery{UserID: in.UserId, Kind: biz.ResourceKind(in.ResourceKind), ResourceID: in.ResourceId}
 	proposed := biz.ScopeRoles{ScopeID: in.Proposed.GetScopeId(), RoleIDs: in.Proposed.GetRoleIds().GetValues()}
-	access, err := s.Access.PreviewAssignment(ctx, currentActor(ctx), in.WorkspaceId, in.UserId, biz.ResourceKind(in.ResourceKind), in.ResourceId, proposed)
+	access, err := s.Access.PreviewAssignment(ctx, CurrentActor(ctx), in.WorkspaceId, query, proposed)
 	if err != nil {
 		return nil, err
 	}

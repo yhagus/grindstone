@@ -1,0 +1,134 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/workspace.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// MembershipService invites Staff users into workspaces and ends their
+// membership.
+service MembershipService {
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/members"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/members/{user_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc LeaveWorkspace(LeaveWorkspaceRequest) returns (LeaveWorkspaceResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/leave" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListWorkspaceInvitations(ListWorkspaceInvitationsRequest) returns (ListWorkspaceInvitationsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/invitations"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc IssueWorkspaceInvitation(IssueWorkspaceInvitationRequest) returns (WorkspaceInvitationView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/invitations" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc WithdrawWorkspaceInvitation(WithdrawWorkspaceInvitationRequest) returns (WithdrawWorkspaceInvitationResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/invitations/{invitation_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListReceivedInvitations(ListReceivedInvitationsRequest) returns (ListReceivedInvitationsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspace-invitations"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc AcceptWorkspaceInvitation(AcceptWorkspaceInvitationRequest) returns (WorkspaceView) {
+    option (google.api.http) = {post: "/api/v1/workspace-invitations/{invitation_id}/accept" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message MemberView {
+  message User {
+    string id = 1;
+    string name = 2;
+    string email = 3;
+  }
+  string id = 1;
+  User user = 2;
+  bool is_owner = 3;
+  google.protobuf.Timestamp joined_at = 4;
+}
+
+// WorkspaceInvitationView is what a manager of the workspace sees. It does not
+// tell whether the address has an account.
+message WorkspaceInvitationView {
+  string id = 1;
+  string email = 2;
+  string status = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  google.protobuf.Timestamp accepted_at = 6;
+  google.protobuf.Timestamp revoked_at = 7;
+}
+
+// ReceivedInvitationView is what the invited user sees.
+message ReceivedInvitationView {
+  message Workspace {
+    string id = 1;
+    string name = 2;
+  }
+  string id = 1;
+  Workspace workspace = 2;
+  google.protobuf.Timestamp created_at = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message ListMembersRequest {
+  string workspace_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListMembersResponse {
+  repeated MemberView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message RemoveMemberRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+}
+message RemoveMemberResponse {}
+message LeaveWorkspaceRequest { string workspace_id = 1; }
+message LeaveWorkspaceResponse {}
+message ListWorkspaceInvitationsRequest {
+  string workspace_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListWorkspaceInvitationsResponse {
+  repeated WorkspaceInvitationView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message IssueWorkspaceInvitationRequest {
+  string workspace_id = 1;
+  string email = 2 [(buf.validate.field).string.email = true];
+}
+message WithdrawWorkspaceInvitationRequest {
+  string workspace_id = 1;
+  string invitation_id = 2;
+}
+message WithdrawWorkspaceInvitationResponse {}
+message ListReceivedInvitationsRequest {
+  optional int32 page = 1 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 2 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListReceivedInvitationsResponse {
+  repeated ReceivedInvitationView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message AcceptWorkspaceInvitationRequest { string invitation_id = 1; }

@@ -41,6 +41,9 @@ type UserRepo interface {
 	// change nothing, when the change would leave no active Administrator.
 	// An active one has the verified email address that rule requires.
 	//
+	// DeleteUser, and SetIdentity when it disables the Staff identity, return
+	// WorkspaceOwnerProtected and change nothing while the user owns a workspace.
+	//
 	// UpdateUser returns the IDs of the sessions a new password revoked.
 	UpdateUser(ctx context.Context, id string, patch UserPatch, rule VerificationRule) (Profile, []string, error)
 	// DeleteUser returns the IDs of the sessions it ended.

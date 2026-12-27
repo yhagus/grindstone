@@ -29,6 +29,7 @@ type Access struct {
 	//	*Access_Public
 	//	*Access_Authenticated
 	//	*Access_Permission
+	//	*Access_Staff
 	Requirement   isAccess_Requirement `protobuf_oneof:"requirement"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -98,6 +99,15 @@ func (x *Access) GetPermission() string {
 	return ""
 }
 
+func (x *Access) GetStaff() bool {
+	if x != nil {
+		if x, ok := x.Requirement.(*Access_Staff); ok {
+			return x.Staff
+		}
+	}
+	return false
+}
+
 type isAccess_Requirement interface {
 	isAccess_Requirement()
 }
@@ -114,11 +124,19 @@ type Access_Permission struct {
 	Permission string `protobuf:"bytes,3,opt,name=permission,proto3,oneof"`
 }
 
+type Access_Staff struct {
+	// The session must act as Staff. The operation itself then checks what
+	// the caller may do in the workspace it names.
+	Staff bool `protobuf:"varint,4,opt,name=staff,proto3,oneof"`
+}
+
 func (*Access_Public) isAccess_Requirement() {}
 
 func (*Access_Authenticated) isAccess_Requirement() {}
 
 func (*Access_Permission) isAccess_Requirement() {}
+
+func (*Access_Staff) isAccess_Requirement() {}
 
 var file_api_policy_v1_policy_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
@@ -141,13 +159,14 @@ var File_api_policy_v1_policy_proto protoreflect.FileDescriptor
 
 const file_api_policy_v1_policy_proto_rawDesc = "" +
 	"\n" +
-	"\x1aapi/policy/v1/policy.proto\x12\rapi.policy.v1\x1a google/protobuf/descriptor.proto\"{\n" +
+	"\x1aapi/policy/v1/policy.proto\x12\rapi.policy.v1\x1a google/protobuf/descriptor.proto\"\x93\x01\n" +
 	"\x06Access\x12\x18\n" +
 	"\x06public\x18\x01 \x01(\bH\x00R\x06public\x12&\n" +
 	"\rauthenticated\x18\x02 \x01(\bH\x00R\rauthenticated\x12 \n" +
 	"\n" +
 	"permission\x18\x03 \x01(\tH\x00R\n" +
-	"permissionB\r\n" +
+	"permission\x12\x16\n" +
+	"\x05staff\x18\x04 \x01(\bH\x00R\x05staffB\r\n" +
 	"\vrequirement:O\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\v2\x15.api.policy.v1.AccessR\x06accessB\x18Z\x16api/policy/v1;policyv1b\x06proto3"
 
@@ -187,6 +206,7 @@ func file_api_policy_v1_policy_proto_init() {
 		(*Access_Public)(nil),
 		(*Access_Authenticated)(nil),
 		(*Access_Permission)(nil),
+		(*Access_Staff)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

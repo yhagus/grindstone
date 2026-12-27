@@ -42,8 +42,8 @@ func testIdentitySelection(t *testing.T, base, token string) {
 
 		administrator := selected(t, base, login.AccessToken, "administrator")
 		requireIdentity(t, administrator.User.ActiveIdentity, administrator.User.AvailableIdentities, "administrator", "administrator", "staff")
-		if len(administrator.User.Roles) != 1 || administrator.User.Roles[0].Name != "admin" || len(administrator.User.Permissions) != 15 {
-			t.Errorf("Administrator has roles %v and permissions %v, want admin and all 15", administrator.User.Roles, administrator.User.Permissions)
+		if len(administrator.User.Roles) != 1 || administrator.User.Roles[0].Name != "admin" || len(administrator.User.Permissions) != 17 {
+			t.Errorf("Administrator has roles %v and permissions %v, want admin and all 17", administrator.User.Roles, administrator.User.Permissions)
 		}
 		apiHTTP(t, base, "GET", "users", "", administrator.AccessToken, 200, "")
 
@@ -154,7 +154,7 @@ func testIdentitySelection(t *testing.T, base, token string) {
 	t.Run("the audit trail names both identities", func(t *testing.T) {
 		u := createDual(t, base, token, state, "audited@selection.test", dualPassword)
 		login := signInAs(t, base, "audited@selection.test", dualPassword)
-		since := state.Now(t)
+		since := support.AuditStart()
 		administrator := selected(t, base, login.AccessToken, "administrator")
 		selected(t, base, administrator.AccessToken, "staff")
 		authHTTP(t, base, "POST", "identity", `{"identityType":"administrator"}`, administrator.AccessToken, 401, "AUTH_UNAUTHENTICATED")

@@ -30,6 +30,14 @@
     {
       "name": "SettingsService",
       "description": "SettingsService holds what Administrators decide for the installation."
+    },
+    {
+      "name": "WorkspaceService",
+      "description": "WorkspaceService creates workspaces and shows them to their members."
+    },
+    {
+      "name": "MembershipService",
+      "description": "MembershipService invites Staff users into workspaces and ends their\nmembership."
     }
   ],
   "consumes": [
@@ -39,6 +47,47 @@
     "application/json"
   ],
   "paths": {
+    "/api/v1/admin/workspaces": {
+      "get": {
+        "description": "Lists every workspace of the installation with its owner, by name.",
+        "operationId": "WorkspaceService_ListInstallationWorkspaces",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListInstallationWorkspacesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Workspaces per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WorkspaceService"
+        ]
+      }
+    },
     "/api/v1/auth/admission": {
       "get": {
         "description": "How visitors can register now and whether users can sign in with email and password.",
@@ -1019,7 +1068,7 @@
         ]
       },
       "delete": {
-        "description": "Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.",
+        "description": "Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left, and with 409 WORKSPACE_OWNER_PROTECTED for a user who owns a workspace.",
         "operationId": "UserService_DeleteUser",
         "responses": {
           "204": {
@@ -1087,7 +1136,7 @@
     "/api/v1/users/{id}/identities/{identityType}": {
       "put": {
         "summary": "SetUserIdentity enables or disables one identity of a user.",
-        "description": "Enables or disables an identity and adds it when the user lacks it. Its roles stay. Disabling voids the access tokens of sessions that act under it at once. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.",
+        "description": "Enables or disables an identity and adds it when the user lacks it. Its roles stay. Disabling voids the access tokens of sessions that act under it at once. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left, and with 409 WORKSPACE_OWNER_PROTECTED for the staff identity of a user who owns a workspace.",
         "operationId": "UserService_SetUserIdentity",
         "responses": {
           "200": {
@@ -1198,6 +1247,527 @@
         ]
       }
     },
+    "/api/v1/workspace-addresses/{slug}": {
+      "get": {
+        "description": "Returns the workspace at a current or former address. Compare its slug to recognize a former one. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "WorkspaceService_FindWorkspace",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "WorkspaceService"
+        ]
+      }
+    },
+    "/api/v1/workspace-invitations": {
+      "get": {
+        "description": "Lists the open invitations the caller can accept, the newest first. Needs the Staff identity.",
+        "operationId": "MembershipService_ListReceivedInvitations",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListReceivedInvitationsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Invitations per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "MembershipService"
+        ]
+      }
+    },
+    "/api/v1/workspace-invitations/{invitationId}/accept": {
+      "post": {
+        "description": "Makes the caller a member and returns the workspace. Fails with 409 WORKSPACE_INVITATION_CLOSED once the invitation was accepted, revoked or expired, and with 404 NOT_FOUND for anyone it is not meant for.",
+        "operationId": "MembershipService_AcceptWorkspaceInvitation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "MembershipService"
+        ]
+      }
+    },
+    "/api/v1/workspaces": {
+      "get": {
+        "description": "Lists the workspaces the caller is a member of, by name. Needs the Staff identity.",
+        "operationId": "WorkspaceService_ListWorkspaces",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkspacesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Workspaces per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WorkspaceService"
+        ]
+      },
+      "post": {
+        "description": "Creates a workspace with its owner as the first member. An Administrator has to name the owner and gets no access to the content. For Staff the owner defaults to the caller. Fails with 409 WORKSPACE_OWNER_INELIGIBLE unless the owner has an enabled Staff identity, 409 WORKSPACE_SLUG_RESERVED for an address the application uses, and 409 WORKSPACE_SLUG_TAKEN for one that another workspace has or had.",
+        "operationId": "WorkspaceService_CreateWorkspace",
+        "responses": {
+          "201": {
+            "description": "The workspace was created.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateWorkspaceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "WorkspaceService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}": {
+      "get": {
+        "description": "Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "WorkspaceService_GetWorkspace",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkspaceService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields, as the owner. A former address keeps leading to the workspace. Fails with 403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409 WORKSPACE_CHANGED when the workspace changed after the edit started, 409 WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN.",
+        "operationId": "WorkspaceService_UpdateWorkspace",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkspaceServiceUpdateWorkspaceBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkspaceService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/invitations": {
+      "get": {
+        "description": "Lists the invitations into a workspace with the newest first, for its owner.",
+        "operationId": "MembershipService_ListWorkspaceInvitations",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkspaceInvitationsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Invitations per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "MembershipService"
+        ]
+      },
+      "post": {
+        "description": "Invites a Staff user, as the owner, and revokes the open invitation for the same address. No mail is sent. The answer does not tell whether the address has an account. Fails with 409 WORKSPACE_MEMBER_EXISTS when a member has the address.",
+        "operationId": "MembershipService_IssueWorkspaceInvitation",
+        "responses": {
+          "201": {
+            "description": "The invitation was issued.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceInvitationView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/MembershipServiceIssueWorkspaceInvitationBody"
+            }
+          }
+        ],
+        "tags": [
+          "MembershipService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}": {
+      "delete": {
+        "description": "Ends an open invitation, as the owner. Any other answers 404 NOT_FOUND.",
+        "operationId": "MembershipService_WithdrawWorkspaceInvitation",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "MembershipService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leave": {
+      "post": {
+        "description": "Ends the caller's own membership and revokes the open invitations for them. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner.",
+        "operationId": "MembershipService_LeaveWorkspace",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "MembershipService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/members": {
+      "get": {
+        "description": "Lists the members of a workspace by name. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "MembershipService_ListMembers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListMembersResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Members per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "MembershipService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/members/{userId}": {
+      "delete": {
+        "description": "Ends a membership and revokes the open invitations for that user, as the owner. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner, 404 NOT_FOUND for a user who is not a member and 403 AUTH_FORBIDDEN when the caller is another member.",
+        "operationId": "MembershipService_RemoveMember",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "MembershipService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/transfer-ownership": {
+      "post": {
+        "description": "Makes another member the owner, as the owner, who stays a member. Fails with 409 WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and 404 NOT_FOUND for anyone who is not a member.",
+        "operationId": "WorkspaceService_TransferOwnership",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkspaceServiceTransferOwnershipBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkspaceService"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "HealthService_Check",
@@ -1269,6 +1839,55 @@
     }
   },
   "definitions": {
+    "InstallationWorkspaceViewOwner": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
+    "MembershipServiceIssueWorkspaceInvitationBody": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "email"
+      ]
+    },
+    "ReceivedInvitationViewWorkspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -1319,27 +1938,6 @@
         }
       }
     },
-    "UserSessionViewUser": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "name": {
-          "type": "string"
-        },
-        "email": {
-          "type": "string",
-          "format": "email"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "email"
-      ]
-    },
     "UserViewIdentity": {
       "type": "object",
       "properties": {
@@ -1381,6 +1979,44 @@
       "required": [
         "id",
         "name"
+      ]
+    },
+    "WorkspaceServiceTransferOwnershipBody": {
+      "type": "object",
+      "properties": {
+        "successorId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The user ID of the member who becomes the owner."
+        }
+      },
+      "required": [
+        "successorId"
+      ]
+    },
+    "WorkspaceServiceUpdateWorkspaceBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the workspace that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "slug": {
+          "type": "string",
+          "description": "The address of the workspace in lower-case letters, digits and single dashes, such as atlas-team.",
+          "maxLength": 40,
+          "minLength": 2,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        }
+      },
+      "required": [
+        "updatedAt"
       ]
     },
     "v1AcceptInvitationRequest": {
@@ -1514,6 +2150,32 @@
         "password"
       ]
     },
+    "v1CreateWorkspaceRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "slug": {
+          "type": "string",
+          "description": "The address of the workspace in lower-case letters, digits and single dashes, such as atlas-team.",
+          "maxLength": 40,
+          "minLength": 2,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "The address of the owner's account. Required for an Administrator."
+        }
+      },
+      "required": [
+        "name",
+        "slug"
+      ]
+    },
     "v1EmailDomains": {
       "type": "array",
       "items": {
@@ -1552,6 +2214,36 @@
       "required": [
         "registrationMode",
         "localSignInEnabled"
+      ]
+    },
+    "v1InstallationWorkspaceView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "owner": {
+          "$ref": "#/definitions/InstallationWorkspaceViewOwner"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "InstallationWorkspaceView is what an Administrator sees of a workspace,\nwhose content and members stay private.",
+      "required": [
+        "id",
+        "name",
+        "slug",
+        "owner",
+        "createdAt"
       ]
     },
     "v1InvitationView": {
@@ -1631,6 +2323,36 @@
         "token"
       ]
     },
+    "v1ListInstallationWorkspacesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InstallationWorkspaceView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListInvitationsResponse": {
       "type": "object",
       "properties": {
@@ -1639,6 +2361,36 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1InvitationView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListMembersResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MemberView"
           }
         },
         "total": {
@@ -1687,9 +2439,41 @@
           "settings:update",
           "invitations:read",
           "invitations:create",
-          "invitations:revoke"
+          "invitations:revoke",
+          "workspaces:read",
+          "workspaces:create"
         ]
       }
+    },
+    "v1ListReceivedInvitationsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReceivedInvitationView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
     },
     "v1ListRolesResponse": {
       "type": "array",
@@ -1743,6 +2527,66 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1UserView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListWorkspaceInvitationsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkspaceInvitationView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListWorkspacesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkspaceView"
           }
         },
         "total": {
@@ -1827,6 +2671,52 @@
         "user"
       ]
     },
+    "v1MemberView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "user": {
+          "$ref": "#/definitions/v1MemberViewUser"
+        },
+        "isOwner": {
+          "type": "boolean"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "user",
+        "isOwner",
+        "joinedAt"
+      ]
+    },
+    "v1MemberViewUser": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
     "v1Permissions": {
       "type": "array",
       "items": {
@@ -1846,9 +2736,38 @@
           "settings:update",
           "invitations:read",
           "invitations:create",
-          "invitations:revoke"
+          "invitations:revoke",
+          "workspaces:read",
+          "workspaces:create"
         ]
       }
+    },
+    "v1ReceivedInvitationView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "workspace": {
+          "$ref": "#/definitions/ReceivedInvitationViewWorkspace"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "ReceivedInvitationView is what the invited user sees.",
+      "required": [
+        "id",
+        "workspace",
+        "createdAt",
+        "expiresAt"
+      ]
     },
     "v1RefreshRequest": {
       "type": "object",
@@ -1950,7 +2869,9 @@
               "settings:update",
               "invitations:read",
               "invitations:create",
-              "invitations:revoke"
+              "invitations:revoke",
+              "workspaces:read",
+              "workspaces:create"
             ]
           }
         },
@@ -2208,7 +3129,7 @@
           "description": "The identity the session acts under. Empty before a choice."
         },
         "user": {
-          "$ref": "#/definitions/UserSessionViewUser"
+          "$ref": "#/definitions/v1UserSessionViewUser"
         }
       },
       "description": "UserSessionView is a SessionView that also names the user.",
@@ -2223,6 +3144,27 @@
         "provider",
         "activeIdentity",
         "user"
+      ]
+    },
+    "v1UserSessionViewUser": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
       ]
     },
     "v1UserView": {
@@ -2268,7 +3210,9 @@
               "settings:update",
               "invitations:read",
               "invitations:create",
-              "invitations:revoke"
+              "invitations:revoke",
+              "workspaces:read",
+              "workspaces:create"
             ]
           }
         },
@@ -2333,6 +3277,93 @@
         "token"
       ]
     },
+    "v1WorkspaceInvitationView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "expired",
+            "accepted",
+            "revoked"
+          ],
+          "description": "Only an open invitation can be accepted or revoked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true
+        }
+      },
+      "description": "WorkspaceInvitationView is what a manager of the workspace sees. It does not\ntell whether the address has an account.",
+      "required": [
+        "id",
+        "email",
+        "status",
+        "createdAt",
+        "expiresAt",
+        "acceptedAt",
+        "revokedAt"
+      ]
+    },
+    "v1WorkspaceView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string",
+          "description": "The current address of the workspace."
+        },
+        "ownerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "slug",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "ErrorResponse": {
       "type": "object",
       "properties": {
@@ -2361,6 +3392,14 @@
             "REGISTRATION_MODE_UNAVAILABLE",
             "SIGN_IN_PROVIDER_REQUIRED",
             "INVITATION_UNAVAILABLE",
+            "WORKSPACE_CHANGED",
+            "WORKSPACE_OWNER_INELIGIBLE",
+            "WORKSPACE_SLUG_RESERVED",
+            "WORKSPACE_SLUG_TAKEN",
+            "WORKSPACE_OWNER_PROTECTED",
+            "WORKSPACE_MEMBER_EXISTS",
+            "WORKSPACE_INVITATION_CLOSED",
+            "WORKSPACE_SUCCESSOR_INELIGIBLE",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

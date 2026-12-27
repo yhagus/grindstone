@@ -32,6 +32,29 @@ export function isRefusal(error: unknown, errorCode: ApiErrorCode): error is Api
   return error instanceof ApiError && error.errorCode === errorCode;
 }
 
+/** Reads the refusal in an answer, for middleware. The body stays readable for the caller. */
+export async function readRefusal(response: Response): Promise<ApiError | undefined> {
+  if (response.ok) return undefined;
+  const body: unknown = await response
+    .clone()
+    .json()
+    .catch(() => undefined);
+  return new ApiError(response.status, body);
+}
+
+/**
+ * Whether `failure` is a decision of the API about the request. A network failure, a server error, a
+ * throttled request and the answer of something in between, such as a proxy, say nothing about it.
+ */
+export function isVerdict(failure: unknown): failure is ApiError {
+  return (
+    failure instanceof ApiError &&
+    failure.errorCode !== "UNEXPECTED_RESPONSE" &&
+    failure.status !== 429 &&
+    failure.status < 500
+  );
+}
+
 /** The names of the fields the API rejected. Its messages vary, so pages supply their own. */
 export function rejectedFields(error: unknown): string[] {
   return isRefusal(error, "VALIDATION_FAILED") ? error.details.map((detail) => detail.field) : [];

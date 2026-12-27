@@ -7,7 +7,9 @@ import (
 
 // UserUsecase manages the accounts of other users. Changes that could end
 // someone's administration return LastAdministrator when no active
-// Administrator would be left.
+// Administrator would be left. The owner of a workspace can neither be deleted
+// nor lose the Staff identity: that returns WorkspaceOwnerProtected until they
+// transfer the ownership.
 type UserUsecase struct {
 	Repo UserRepo
 	Auth SessionDenier

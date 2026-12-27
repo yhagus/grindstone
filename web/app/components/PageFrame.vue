@@ -4,10 +4,16 @@ import { commonMessages } from "~/messages/common";
 /** What every layout shares. `dashboardName` says which dashboard the page belongs to, if any. */
 defineProps<{ homePath: string; dashboardName?: string }>();
 /**
- * `navigation` holds the links of the layout, beside the language switcher. `sidebar` goes beside the
+ * `context` stands beside the name of the dashboard. `navigation` holds the links of the layout,
+ * beside the language switcher. `sidebar` goes beside the
  * page on a wide screen and above it on a narrow one.
  */
-defineSlots<{ default(): unknown; navigation?(): unknown; sidebar?(): unknown }>();
+defineSlots<{
+  default(): unknown;
+  context?(): unknown;
+  navigation?(): unknown;
+  sidebar?(): unknown;
+}>();
 
 const { appName } = useRuntimeConfig().public;
 const messages = useMessages(commonMessages);
@@ -27,11 +33,12 @@ const messages = useMessages(commonMessages);
         class="mx-auto flex min-h-14 w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-2 sm:px-8"
         :class="$slots.sidebar ? 'max-w-5xl' : 'max-w-3xl'"
       >
-        <div class="flex flex-wrap items-center gap-x-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <NuxtLink :to="homePath" class="rounded-sm font-semibold">{{ appName }}</NuxtLink>
           <span v-if="dashboardName" class="text-sm text-muted-foreground">
             {{ dashboardName }}
           </span>
+          <slot name="context" />
         </div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium">
           <slot name="navigation" />

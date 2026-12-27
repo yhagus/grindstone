@@ -32,6 +32,8 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.identityRequired;
         case "USER_LAST_ADMINISTRATOR":
           return messages.value.lastAdministrator;
+        case "WORKSPACE_OWNER_PROTECTED":
+          return messages.value.workspaceOwnerProtected;
         case "NOT_FOUND":
           return messages.value.notFound;
         default:

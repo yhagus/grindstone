@@ -175,6 +175,9 @@ func (s *Store) DeleteUser(ctx context.Context, id string, rule biz.Verification
 			if err := lockUser(tx, id); err != nil {
 				return err
 			}
+			if err := protectOwner(tx, id); err != nil {
+				return err
+			}
 			var err error
 			ids, err = revokeAll(tx, id)
 			if err != nil {

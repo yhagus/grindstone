@@ -5,6 +5,9 @@ definePageMeta({ layout: "staff", dashboard: "staff" });
 
 const messages = useMessages(dashboardMessages);
 useHead({ title: () => messages.value.staff.title });
+
+// UserProfile loads it and explains a failure, once for the whole page.
+const profile = useLoadedProfile();
 </script>
 
 <template>
@@ -13,6 +16,10 @@ useHead({ title: () => messages.value.staff.title });
       <h1 class="text-3xl font-semibold tracking-tight">{{ messages.staff.title }}</h1>
       <SignOutButton />
     </div>
+    <template v-if="profile">
+      <MyWorkspaces :can-create="profile.permissions.includes('workspaces:create')" />
+      <ReceivedInvitations />
+    </template>
     <UserProfile />
   </div>
 </template>

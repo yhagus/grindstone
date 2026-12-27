@@ -14,4 +14,6 @@ type Services struct {
 	Invitations *service.InvitationService
 	Workspaces  *service.WorkspaceService
 	Memberships *service.MembershipService
+	Navigations *service.NavigationService
+	Preferences *service.PreferencesService
 }

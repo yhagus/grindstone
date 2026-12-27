@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package api.auth.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/auth/v1;authv1";
+
+// PreferencesService keeps how the caller likes the application to look and to
+// write dates, on every device and under every identity.
+service PreferencesService {
+  rpc GetPreferences(GetPreferencesRequest) returns (Preferences) {
+    option (google.api.http) = {get: "/api/v1/auth/me/preferences"};
+    option (api.policy.v1.access) = {authenticated: true};
+  }
+  rpc UpdatePreferences(UpdatePreferencesRequest) returns (Preferences) {
+    option (google.api.http) = {patch: "/api/v1/auth/me/preferences" body: "*"};
+    option (api.policy.v1.access) = {authenticated: true};
+  }
+}
+
+message Preferences {
+  string theme = 1;
+  string accent = 2;
+  string density = 3;
+  string font_size = 4;
+  string motion = 5;
+  string sidebar_appearance = 6;
+  // Empty while the device decides.
+  string language = 7;
+  // Empty while the device decides.
+  string time_zone = 8;
+  string date_format = 9;
+  string time_format = 10;
+  string first_weekday = 11;
+  bool single_key_shortcuts = 12;
+}
+
+message GetPreferencesRequest {}
+message UpdatePreferencesRequest {
+  optional string theme = 1 [(buf.validate.field).string = {in: ["system", "light", "dark"]}];
+  optional string accent = 2 [(buf.validate.field).string = {in: ["indigo", "violet", "blue", "teal", "green", "orange", "rose"]}];
+  optional string density = 3 [(buf.validate.field).string = {in: ["compact", "standard", "comfortable"]}];
+  optional string font_size = 4 [(buf.validate.field).string = {in: ["small", "medium", "large"]}];
+  optional string motion = 5 [(buf.validate.field).string = {in: ["system", "reduced"]}];
+  optional string sidebar_appearance = 6 [(buf.validate.field).string = {in: ["neutral", "accent"]}];
+  optional string language = 7 [(buf.validate.field).string = {in: ["", "en", "id"]}];
+  // The pattern and the exceptions keep out what the time zone database holds
+  // besides the names that browsers know, such as posix/Asia/Jakarta.
+  optional string time_zone = 8 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$"
+    not_in: ["Local", "Factory"]
+  }];
+  optional string date_format = 9 [(buf.validate.field).string = {in: ["medium", "dmy", "mdy", "iso"]}];
+  optional string time_format = 10 [(buf.validate.field).string = {in: ["24h", "12h"]}];
+  optional string first_weekday = 11 [(buf.validate.field).string = {in: ["monday", "saturday", "sunday"]}];
+  optional bool single_key_shortcuts = 12;
+}

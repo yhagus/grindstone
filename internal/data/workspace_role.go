@@ -195,7 +195,7 @@ func (w workspaceWriter) DeleteWorkspaceRole(ctx context.Context, workspaceID, i
 	return w.tx.WithContext(ctx).Where("workspace_id = ? AND id = ?", workspaceID, id).Delete(&workspaceRole{}).Error
 }
 
-func (w workspaceWriter) ReplaceAssignment(ctx context.Context, workspaceID string, to biz.Assignee, roleIDs []string) error {
+func (w workspaceWriter) ReplaceAssignment(ctx context.Context, workspaceID string, to biz.RoleHolder, roleIDs []string) error {
 	tx := w.tx.WithContext(ctx)
 	if err := tx.Where("scope_id = ? AND user_id = ?", to.ScopeID, to.UserID).Delete(&scopedRole{}).Error; err != nil {
 		return err
@@ -208,16 +208,16 @@ func (w workspaceWriter) ReplaceAssignment(ctx context.Context, workspaceID stri
 	return nil
 }
 
-func (w workspaceWriter) AssignRole(ctx context.Context, workspaceID string, to biz.Assignee, roleID string) error {
+func (w workspaceWriter) AssignRole(ctx context.Context, workspaceID string, to biz.RoleHolder, roleID string) error {
 	return w.tx.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).
 		Create(&scopedRole{UserID: to.UserID, RoleID: roleID, IdentityType: biz.StaffIdentity, WorkspaceID: workspaceID, ScopeID: to.ScopeID}).Error
 }
 
-func (w workspaceWriter) UnassignRole(ctx context.Context, to biz.Assignee, roleID string) error {
+func (w workspaceWriter) UnassignRole(ctx context.Context, to biz.RoleHolder, roleID string) error {
 	return w.tx.WithContext(ctx).Where("scope_id = ? AND user_id = ? AND role_id = ?", to.ScopeID, to.UserID, roleID).Delete(&scopedRole{}).Error
 }
 
-func (w workspaceWriter) ScopeAssignment(ctx context.Context, of biz.Assignee) (biz.ScopeAssignment, error) {
+func (w workspaceWriter) ScopeAssignment(ctx context.Context, of biz.RoleHolder) (biz.ScopeAssignment, error) {
 	assignments, err := findAssignments(w.tx.WithContext(ctx).Table("users").Where("id = ?", of.UserID), of.ScopeID)
 	if err != nil {
 		return biz.ScopeAssignment{}, err

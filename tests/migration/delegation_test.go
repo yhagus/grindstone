@@ -32,6 +32,7 @@ func testDelegation(t *testing.T, a identityAdmin) {
 		if after := s.roles(t); jsonOf(after) != jsonOf(before) {
 			t.Errorf("after the refusals the roles are %+v, want %+v", after, before)
 		}
+		a.requireOwner(t, s.owner, s.w.ID, "delegating")
 
 		// Within their own grants, and for what a role had before, they may.
 		b, _ := apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Within", all("membership.invite")), lead, 201, "")
@@ -221,6 +222,7 @@ func testOwnerLimit(t *testing.T, a identityAdmin) {
 		}
 		s.requireRole(t, r)
 		s.requireHeld(t, held...)
+		a.requireOwner(t, s.owner, s.w.ID, "limiting")
 	}
 
 	t.Run("a role held in a restricted folder", func(t *testing.T) {
@@ -415,6 +417,7 @@ func testRoleAuthority(t *testing.T, a identityAdmin) {
 		t.Errorf("after the refusals the roles are %+v, want %+v", after, before)
 	}
 	s.requireHeld(t, held...)
+	a.requireOwner(t, s.owner, s.w.ID, "authorizing")
 }
 
 // testFailedRoleChanges lets the database fail each change after its first

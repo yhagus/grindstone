@@ -32,9 +32,9 @@ type Scope struct {
 	Restricted bool
 }
 
-// Assignee is a user at one scope. The ID of an open invitation stands for the
-// user who will accept it.
-type Assignee struct{ UserID, ScopeID string }
+// RoleHolder is a user at one scope, where they can hold roles. The ID of an open
+// invitation stands for the user who will accept it.
+type RoleHolder struct{ UserID, ScopeID string }
 
 // AccessState is what decides access in a workspace at one moment. It may cover
 // only some scopes and users, as whoever returns it says.
@@ -42,9 +42,16 @@ type AccessState struct {
 	WorkspaceID, OwnerID string
 	Scopes               map[string]Scope
 	Roles                map[string]WorkspaceRole
-	// Assignments holds the IDs of the assigned roles in order. An assignee
+	// Assignments holds the IDs of the assigned roles in order. A holder
 	// without roles has no entry.
-	Assignments map[Assignee][]string
+	Assignments map[RoleHolder][]string
+}
+
+// NewAccessState returns the state of a workspace without scopes, roles and
+// assignments, ready to add them.
+func NewAccessState(workspaceID, ownerID string) AccessState {
+	return AccessState{WorkspaceID: workspaceID, OwnerID: ownerID,
+		Scopes: map[string]Scope{}, Roles: map[string]WorkspaceRole{}, Assignments: map[RoleHolder][]string{}}
 }
 
 // accessReader reads the state that decides what one actor may do.
@@ -54,6 +61,15 @@ type accessReader interface {
 	// scope, and Forbidden unless the actor is a member who acts under an enabled
 	// Staff identity.
 	ActorAccess(ctx context.Context, actor Actor, workspaceID, scopeID string) (AccessState, error)
+}
+
+// workspaceAccessReader reads the state that decides what anyone may do.
+type workspaceAccessReader interface {
+	// WorkspaceAccess returns every scope, role and assignment of the workspace,
+	// also those of users whose Staff identity is disabled. Its assignments
+	// include what the open invitations confer. All of it comes from one moment,
+	// inside a transaction only with the workspace locked.
+	WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error)
 }
 
 // workspaceLocker is what every change in a workspace starts with, inside its
@@ -194,7 +210,7 @@ func (s AccessState) decidingScope(userID, scopeID string) Scope {
 		if !found {
 			break
 		}
-		if len(s.Assignments[Assignee{userID, scope.ID}]) > 0 {
+		if len(s.Assignments[RoleHolder{userID, scope.ID}]) > 0 {
 			return scope
 		}
 		if scope.Restricted {
@@ -207,7 +223,7 @@ func (s AccessState) decidingScope(userID, scopeID string) Scope {
 
 func (s AccessState) assigned(userID, scopeID string) []WorkspaceRole {
 	var roles []WorkspaceRole
-	for _, id := range s.Assignments[Assignee{userID, scopeID}] {
+	for _, id := range s.Assignments[RoleHolder{userID, scopeID}] {
 		roles = append(roles, s.Roles[id])
 	}
 	return roles
@@ -220,14 +236,35 @@ func (s AccessState) withRole(r WorkspaceRole) AccessState {
 	return s
 }
 
-// withAssignment returns s after roleIDs replaced what the assignee holds.
-func (s AccessState) withAssignment(to Assignee, roleIDs []string) AccessState {
+// withAssignment returns s after roleIDs replaced what the holder had.
+func (s AccessState) withAssignment(to RoleHolder, roleIDs []string) AccessState {
 	s.Assignments = maps.Clone(s.Assignments)
 	delete(s.Assignments, to)
 	if len(roleIDs) > 0 {
 		s.Assignments[to] = roleIDs
 	}
 	return s
+}
+
+// reassign returns s after the actor, who may assign roles at the scope, made
+// roleIDs the only ones of the holder. It returns UnknownRole for a role of
+// another workspace, and DelegationExceeded as WorkspaceRoleUsecase describes.
+func (s AccessState) reassign(actorID string, to RoleHolder, roleIDs []string) (AccessState, error) {
+	if err := s.requireRoles(roleIDs); err != nil {
+		return AccessState{}, err
+	}
+	after := s.withAssignment(to, roleIDs)
+	return after, requireDelegable(s, after, actorID, []string{to.UserID})
+}
+
+// requireRoles returns UnknownRole unless the workspace has all roles with ids.
+func (s AccessState) requireRoles(ids []string) error {
+	for _, id := range ids {
+		if _, found := s.Roles[id]; !found {
+			return UnknownRole
+		}
+	}
+	return nil
 }
 
 // requirePermission returns Forbidden unless the actor holds one of permissions
@@ -299,6 +336,17 @@ func RequireActions(ctx context.Context, r accessReader, actor Actor, workspaceI
 	}
 }
 
+// requireCovered returns DelegationExceeded unless had, which was there before,
+// or own, which the actor holds, covers each of grants.
+func requireCovered(grants, had, own grantSet) error {
+	for grant := range grants {
+		if !had.covers(grant) && !own.covers(grant) {
+			return DelegationExceeded
+		}
+	}
+	return nil
+}
+
 // requireDelegable returns DelegationExceeded when the change from before to
 // after gives one of the users with userIDs a grant in any scope that neither
 // they nor the actor held there. The owner is exempt where the assignment in the
@@ -320,10 +368,8 @@ func requireDelegable(before, after AccessState, actorID string, userIDs []strin
 				continue
 			}
 			had, own := rolesGrant(before.assigned(userID, from.before)), rolesGrant(before.assigned(actorID, from.actor))
-			for grant := range rolesGrant(after.assigned(userID, from.after)) {
-				if !had.covers(grant) && !own.covers(grant) {
-					return DelegationExceeded
-				}
+			if err := requireCovered(rolesGrant(after.assigned(userID, from.after)), had, own); err != nil {
+				return err
 			}
 		}
 	}

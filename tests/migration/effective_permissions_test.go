@@ -78,6 +78,9 @@ func newRoleAdmin(t *testing.T, addr string) identityAdmin {
 		t.Fatal(err)
 	}
 	a := identityAdmin{base: "http://" + addr, state: support.OpenState(t, cfg)}
+	admin, _ := a.state.Role(t, "admin")
+	user, _ := a.state.Role(t, "user")
+	a.adminRole, a.userRole = admin.ID, user.ID
 	a.token = signInAs(t, a.base, "admin@example.test", adminPassword).AccessToken
 	return a
 }

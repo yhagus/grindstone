@@ -234,8 +234,8 @@ func (uc WorkspaceRoleUsecase) Assignments(ctx context.Context, actor Actor, wor
 // returns NotFound for a scope as Assignments does and a user who is not a member,
 // AssignmentsChanged unless the member holds expected now, and UnknownRole for a
 // role of another workspace.
-func (uc WorkspaceRoleUsecase) ReplaceAssignment(ctx context.Context, actor Actor, workspaceID string, to Assignee, roleIDs, expected []string) (_ ScopeAssignment, err error) {
-	to = Assignee{UserID: strings.ToLower(to.UserID), ScopeID: strings.ToLower(to.ScopeID)}
+func (uc WorkspaceRoleUsecase) ReplaceAssignment(ctx context.Context, actor Actor, workspaceID string, to RoleHolder, roleIDs, expected []string) (_ ScopeAssignment, err error) {
+	to = RoleHolder{UserID: strings.ToLower(to.UserID), ScopeID: strings.ToLower(to.ScopeID)}
 	roleIDs, expected = canonicalIDs(roleIDs), canonicalIDs(expected)
 	event := AuditEvent{Action: AuditWorkspaceAssignmentsReplace, TargetType: TargetWorkspace, TargetID: workspaceID,
 		Details: map[string]any{"scope_id": to.ScopeID, "user_id": to.UserID, "after": roleIDs}}
@@ -306,34 +306,13 @@ func (s AccessState) role(id string) (WorkspaceRole, error) {
 	return role, nil
 }
 
-// reassign returns s after the actor, who may assign roles at the scope, made
-// roleIDs the only ones of the assignee. It returns UnknownRole for a role of
-// another workspace, and DelegationExceeded as WorkspaceRoleUsecase describes.
-func (s AccessState) reassign(actorID string, to Assignee, roleIDs []string) (AccessState, error) {
-	if err := s.requireRoles(roleIDs); err != nil {
-		return AccessState{}, err
-	}
-	after := s.withAssignment(to, roleIDs)
-	return after, requireDelegable(s, after, actorID, []string{to.UserID})
-}
-
-// requireRoles returns UnknownRole unless the workspace has all roles with ids.
-func (s AccessState) requireRoles(ids []string) error {
-	for _, id := range ids {
-		if _, found := s.Roles[id]; !found {
-			return UnknownRole
-		}
-	}
-	return nil
-}
-
 // holders returns the users who hold the role at any scope, and the open
 // invitations that name it.
 func (s AccessState) holders(roleID string) []string {
 	users := map[string]bool{}
-	for assignee, roles := range s.Assignments {
+	for holder, roles := range s.Assignments {
 		if slices.Contains(roles, roleID) {
-			users[assignee.UserID] = true
+			users[holder.UserID] = true
 		}
 	}
 	return slices.Collect(maps.Keys(users))
@@ -347,13 +326,7 @@ func requireOwnGrants(state AccessState, actor Actor, before, after []Grant) err
 	if decision.Recovery {
 		return nil
 	}
-	had, own := newGrantSet(before), decision.grants
-	for _, grant := range after {
-		if !had.covers(grant) && !own.covers(grant) {
-			return DelegationExceeded
-		}
-	}
-	return nil
+	return requireCovered(newGrantSet(after), newGrantSet(before), decision.grants)
 }
 
 // requireRoleChange returns DelegationExceeded unless the actor may change a role

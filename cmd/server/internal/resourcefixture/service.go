@@ -22,11 +22,6 @@ type Service struct {
 	Outbox *biz.Outbox
 }
 
-func currentActor(ctx context.Context) biz.Actor {
-	caller := service.Current(ctx)
-	return biz.Actor{UserID: caller.Profile.ID, Identity: caller.Active}
-}
-
 // GetItem returns the item to those who may view it.
 func (s *Service) GetItem(ctx context.Context, in *GetItemRequest) (*ItemView, error) {
 	var views []*ItemView
@@ -51,7 +46,7 @@ func (s *Service) GetItem(ctx context.Context, in *GetItemRequest) (*ItemView, e
 // withVisibleItems runs fn on one snapshot. visible are the items of the
 // workspace that the caller may view.
 func (s *Service) withVisibleItems(ctx context.Context, workspaceID string, fn func(tx, visible *gorm.DB) error) error {
-	actor := currentActor(ctx)
+	actor := service.CurrentActor(ctx)
 	return s.Store.WithAccessSnapshot(ctx, func(tx *gorm.DB, snapshot *data.Store) error {
 		workspace, err := snapshot.MemberWorkspace(ctx, workspaceID, actor.UserID)
 		if err != nil {
@@ -131,7 +126,7 @@ func orderBy(key string) string {
 // one of them, none.
 func (s *Service) ChangeItem(ctx context.Context, in *ChangeItemRequest) (*ChangeItemResponse, error) {
 	err := s.Store.WithAccessTransaction(ctx, func(tx *gorm.DB, w biz.AccessWriter) error {
-		return s.change(ctx, tx, w, currentActor(ctx), in)
+		return s.change(ctx, tx, w, service.CurrentActor(ctx), in)
 	})
 	if err != nil {
 		return nil, err
@@ -195,7 +190,7 @@ func (s *Service) DeleteItem(context.Context, *DeleteItemRequest) (*DeleteItemRe
 
 // GetNavigation lists the scopes that the caller reaches and those above them.
 func (s *Service) GetNavigation(ctx context.Context, in *GetNavigationRequest) (*GetNavigationResponse, error) {
-	actor := currentActor(ctx)
+	actor := service.CurrentActor(ctx)
 	out := &GetNavigationResponse{}
 	err := s.Store.WithAccessSnapshot(ctx, func(tx *gorm.DB, snapshot *data.Store) error {
 		workspace, err := snapshot.MemberWorkspace(ctx, in.WorkspaceId, actor.UserID)

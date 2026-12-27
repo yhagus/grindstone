@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"grindstone/internal/biz"
+	"grindstone/internal/service"
 )
 
 // The kinds of the outbox events of this package.
@@ -34,7 +35,7 @@ func (s *Service) QueueChange(ctx context.Context, in *ChangeItemRequest) (*Queu
 	if err != nil {
 		return nil, err
 	}
-	payload, err := json.Marshal(queuedChange{Actor: currentActor(ctx), Request: request})
+	payload, err := json.Marshal(queuedChange{Actor: service.CurrentActor(ctx), Request: request})
 	if err != nil {
 		return nil, err
 	}

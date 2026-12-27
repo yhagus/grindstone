@@ -3,7 +3,6 @@ import type { Component } from "vue";
 import type { components } from "../generated/api";
 import { listOpenFeatures, PROJECT_FEATURES } from "./projectFeatures";
 import type { ProjectFeature } from "./projectFeatures";
-import type { Project } from "./projects";
 import { findTreeIcon } from "./treeIcons";
 import type { WorkspacePermission } from "./workspaceRoles";
 
@@ -67,19 +66,10 @@ export interface WorkspaceTree {
   featuresOf(projectId: string): readonly ProjectFeature[];
 }
 
-/**
- * Prepares an answer of the API for quick lookups. `details` are the projects that the user can open, for
- * what the tree does not say about them.
- */
-export function buildWorkspaceTree(
-  workspaceId: string,
-  answer: TreeAnswer,
-  details: readonly Project[],
-): WorkspaceTree {
-  const detailsById = new Map(details.map((project) => [project.id, project]));
-  const projects = answer.projects.map((project) =>
-    readProject(project, detailsById.get(project.id)?.visibility === "private"),
-  );
+/** Prepares an answer of the API for quick lookups. */
+export function buildWorkspaceTree(workspaceId: string, answer: TreeAnswer): WorkspaceTree {
+  const features = new Map(answer.projects.map((project) => [project.id, project.features]));
+  const projects = answer.projects.map(readProject);
   const nodes = answer.nodes.map(readNode);
   const entries = new Map<string, TreeEntry>();
   const children = new Map<string, TreeEntry[]>();
@@ -100,7 +90,7 @@ export function buildWorkspaceTree(
     childrenOf: (id) => children.get(id) ?? [],
     ancestorsOf: (id) => listAncestors(find, id),
     featuresOf: (projectId) =>
-      listOpenFeatures(detailsById.get(projectId)?.features ?? []).filter(
+      listOpenFeatures(features.get(projectId) ?? []).filter(
         ({ key }) => PROJECT_FEATURES[key].path,
       ),
   };
@@ -124,7 +114,7 @@ export function listBranch(tree: WorkspaceTree, entry: TreeEntry): TreeEntry[] {
   return [entry, ...tree.childrenOf(entry.id).flatMap((child) => listBranch(tree, child))];
 }
 
-function readProject(project: AnsweredProject, isRestricted: boolean): TreeEntry {
+function readProject(project: AnsweredProject): TreeEntry {
   const { id, permissions, pathOnly, name, icon = "", updatedAt, identifier, archivedAt } = project;
   const place = { id, kind: "project", projectId: id, permissions } as const;
   // A path comes without a name and a revision.
@@ -136,7 +126,7 @@ function readProject(project: AnsweredProject, isRestricted: boolean): TreeEntry
     isPathOnly: false,
     name,
     icon,
-    isRestricted,
+    isRestricted: project.visibility === "private",
     updatedAt,
     identifier,
     archivedAt,
@@ -194,9 +184,21 @@ export function isPermitted(
   entry: TreeEntry,
   permission: WorkspacePermission,
 ): boolean {
+  return !findArchivedProject(tree, entry) && entry.permissions.includes(permission);
+}
+
+/** The project of `entry` when it is archived. Of a project that is path only, nobody knows. */
+export function findArchivedProject(
+  tree: WorkspaceTree,
+  entry: TreeEntry,
+): ReachedEntry | undefined {
   const project = tree.find(entry.projectId);
-  const isArchived = project?.isPathOnly === false && project.archivedAt !== undefined;
-  return !isArchived && entry.permissions.includes(permission);
+  return project?.isPathOnly === false && project.archivedAt ? project : undefined;
+}
+
+/** Whether the user may move `entry` to the Trash, also in an archived project. */
+export function canTrash(entry: TreeEntry): boolean {
+  return entry.permissions.includes(`${entry.kind}.delete`);
 }
 
 /**

@@ -279,7 +279,8 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - A page there receives the properties `workspace` and `project`. Use the ID of the project in requests and in the keys of loaded data, because the identifier can change. Start the keys with `workspace:<id>:`.
 - `useProjectAddress(workspaceId)` gives the same project to a component elsewhere on the page. After a change, call its `replaceProject()` with the answer of the API.
 - A former identifier and one in small letters are replaced by the current one, with the rest of the link.
-- `useProjectAccess()` asks for the project again when the user goes to another page of it or comes back to the tab, and when the API answers `NOT_FOUND` to a request about it.
+- `useProjectAccess()` asks for the project again when the user goes to another page of it or comes back to the tab, when the API answers `NOT_FOUND` to a request about it, and when the tree shows a change of it. A page whose project was gone finds it as soon as that is back.
+- `<ArchivedNotice>` stands on every page of an archived project, and of its folders and lists. The pages then offer no change except unarchiving, deleting and who has access. `<ProjectLifecycle>` archives and deletes in the settings.
 - `project.permissions` says what the user may do in the project, which can be more or less than in the workspace. A page with controls holds a `<ProjectAccessNotice>` for the case that the user loses one of them.
 - `app/router.options.ts` makes the address `projects/new` match only in small letters, so that a project can have the identifier `NEW`.
 
@@ -295,13 +296,13 @@ A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both add
 
 - `tree.find(id)`, `childrenOf(id)` and `ancestorsOf(id)` look things up. Keep the ID, never an entry, because each answer replaces the whole tree and with it drops what is gone.
 - An entry with `isPathOnly` only leads to something that the user may see. It has no name and no address. `nameEntry()` of `useTreeNames()` calls it "Project" or "Folder" in the language of the user.
-- `useTreeUpdates()` loads the tree again when the user goes to another page of the workspace or comes back to the tab, after each change of a project, folder, list, role or assignment, and when the API refuses something as hidden or forbidden. The request of such a change ends only after that. A component therefore needs no code to refresh the tree or to restore it after a refusal. When a change below another path matters to the tree, add the path to `TREE_CHANGE_PATHS` there.
+- `useTreeUpdates()` loads the tree again when the user goes to another page of the workspace or comes back to the tab, after each change of a project, folder, list, role or assignment and of the Trash, and when the API refuses something as hidden or forbidden. The request of such a change ends only after that. A component therefore needs no code to refresh the tree or to restore it after a refusal. When a change below another path matters to the tree, add the path to `TREE_CHANGE_PATHS` there. When the tree could not be loaded after a change, `isOutdated` says so and `<TreeNotice>` offers to try again.
 - `useTreeRequests()` creates, changes and moves, and `useTreeErrors()` explains the refusals. Where no form is open for that, `<TreeNotice>` shows what `useTreeNotice()` was told, and reads out what worked.
-- `useTreeActions()` lists what the user can do with an entry. The menu in the tree, the buttons and the menu on its page, and the commands for the open page all show this one list. To offer something new, add it there. `isFrequent` gives it a button of its own on the page. `<TreeDialog>`, which `openTreeDialog()` opens, holds the forms. The open page stays after each of them.
+- `useTreeActions()` lists what the user can do with an entry. The menu in the tree, the buttons and the menu on its page, and the commands for the open page all show this one list. To offer something new, add it there. `isFrequent` gives it a button of its own on the page. `<TreeDialog>`, which `openTreeDialog()` opens, holds the forms. The open page stays after each of them, except when it goes to the Trash with an entry: `moveToTrash()` of `useTreeTrash()` then returns the address of the nearest thing above it that is still there.
 - `isRestricted` of an entry says that only roles in it count there: a private project or a restricted folder. `<RestrictedMark>` shows it. "Share" in the list of actions opens `<FolderSharing>`, and "Restrict access" and "Lift restriction" open `<TreeRestrictForm>`. Sharing stays possible in an archived project.
 - The API names places where roles count only by their ID. `nameScope()` of `useTreeNames()` finds the name in the tree, or says "a folder you cannot open".
 - `isOpenPlace()` and the functions beside it in `app/utils/treeMoves.ts` say where something can go. The API refuses a place directly before a sibling that is path only, so none is offered.
-- `useTreeMoves()` sends every move, whether it comes from the dialog, "Move up" and "Move down" or from dragging. The last two show the result at once: `pendingMove` puts it on top of the saved tree until the API has answered, so a failure brings back the saved order, and nothing that is gone from the tree meanwhile. When the move turns out to have cost the user the project, it says so and leaves a page that is gone.
+- `useTreeMoves()` sends every move, whether it comes from the dialog, "Move up" and "Move down" or from dragging. The last two show the result at once: `pendingMoves` puts it on top of the saved tree until the API has answered, so a failure brings back the saved order, and nothing that is gone from the tree meanwhile. A move during another one waits for its end. When one fails, those that wait are dropped and named in the notice. When the move turns out to have cost the user the project, it says so and leaves a page that is gone.
 - `useTreeLinks()` gives a link to everything in the tree with the way to it. The search of the sidebar, the favorites and the commands use it.
 
 `<NavigationTree>` shows the tree in the sidebar and the drawer, one line for each row of `useTreeRows()`. Tab leads to one row and its buttons, and the keys of a tree move between the rows. A right click, the menu key, Shift+F10 and the button after the name open the menu. "Rename" there edits the name on its line. `useTreeDrag()` drags a row with a mouse, or with a finger that holds it for a moment. An archived project is left out unless it is open.
@@ -310,7 +311,13 @@ A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both add
 
 `TREE_ICONS` in `app/utils/treeIcons.ts` holds the icons that a project, folder or list can have, with their names in both languages. The API stores only the name. Show an entry with `findEntryIcon()`, which has the default icon for a name that is not in the list. `<TreeIconField>` chooses one.
 
-The tree of the API does not say which projects are private and what their features are, so `useWorkspaceTree()` also loads the lists of projects.
+### Trash
+
+`/atlas/trash` lists what was deleted in the workspace, as far as the user may restore it or delete it for good. `useTrashRequests()` reads and changes it.
+
+- `<TrashItem>` first restores to the former place. When the API answers `RESTORE_PARENT_UNAVAILABLE` or refuses that place with `AUTH_FORBIDDEN`, `<TrashRestoreForm>` offers the other places in the project, from `listRestorePlaces()` in `app/utils/trash.ts`.
+- The page follows the tree, so it shows what is deleted from the sidebar meanwhile, and links to what was restored once the tree has it.
+- `useTrashSettings()` says how long the workspace keeps what was deleted. `<TreeTrashForm>` names the date before a deletion, and `<TrashRetention>` lets those with `trash.purge` in the whole workspace change the period.
 
 A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 

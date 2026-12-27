@@ -1,4 +1,6 @@
 import {
+  Archive,
+  ArchiveRestore,
   ArrowDown,
   ArrowUp,
   FolderInput,
@@ -10,6 +12,7 @@ import {
   Shapes,
   Star,
   StarOff,
+  Trash2,
   UserPlus,
 } from "@lucide/vue";
 import type { Component } from "vue";
@@ -22,7 +25,7 @@ export interface TreeAction {
   label: string;
   icon: Component;
   /** A line separates the groups in a menu. */
-  group: "create" | "edit" | "place" | "access" | "personal";
+  group: "create" | "edit" | "place" | "access" | "personal" | "lifecycle";
   /** Has a button of its own on the page of the entry. The menu there holds the others. */
   isFrequent?: boolean;
   opensDialog?: boolean;
@@ -164,6 +167,33 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "personal",
           isOffered: true,
           run: () => toggleFavorite(entryId),
+        },
+        {
+          id: "archive",
+          label: actions.archive,
+          icon: Archive,
+          group: "lifecycle",
+          opensDialog: true,
+          isOffered: kind === "project" && canChange,
+          run: () => openTreeDialog("archive", entryId),
+        },
+        {
+          id: "unarchive",
+          label: actions.unarchive,
+          icon: ArchiveRestore,
+          group: "lifecycle",
+          opensDialog: true,
+          isOffered: entry.archivedAt !== undefined && entry.permissions.includes("project.update"),
+          run: () => openTreeDialog("unarchive", entryId),
+        },
+        {
+          id: "trash",
+          label: actions.trash,
+          icon: Trash2,
+          group: "lifecycle",
+          opensDialog: true,
+          isOffered: canTrash(entry),
+          run: () => openTreeDialog("trash", entryId),
         },
       ];
       return candidates.filter(({ isOffered }) => isOffered);

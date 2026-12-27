@@ -7,7 +7,10 @@ export type TreeTask =
   | "move"
   | "share"
   | "restrict"
-  | "unrestrict";
+  | "unrestrict"
+  | "archive"
+  | "unarchive"
+  | "trash";
 
 interface TreeDialogSubject {
   task: TreeTask;

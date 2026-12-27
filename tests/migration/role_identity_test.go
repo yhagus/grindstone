@@ -1,6 +1,9 @@
 package migration_test
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // testGrantChanges gives roles their first grants and takes the last ones
 // away while users hold them.
@@ -92,11 +95,33 @@ func testGrantChanges(t *testing.T, a identityAdmin) {
 		requireHeld(t, holder, "staff[refused]")
 	})
 
+	t.Run("a grant that Staff can use belongs to Staff", func(t *testing.T) {
+		id := role(t, "creates", `["workspaces:create"]`)
+		u := a.create(t, "creates", id)
+		requireHeld(t, u, "staff[creates]")
+		grant(t, id, `["workspaces:create","users:read"]`)
+		requireHeld(t, u, "administrator[creates] staff[]")
+		administrator := selected(t, a.base, a.signIn(t, "creates").AccessToken, "administrator").User
+		if !slices.Equal(administrator.Permissions, []string{"users:read", "workspaces:create"}) {
+			t.Errorf("administrator has permissions %v, want both grants", administrator.Permissions)
+		}
+		grant(t, id, `["workspaces:create"]`)
+		requireHeld(t, u, "staff[creates]")
+		// Reading every workspace is administration.
+		grant(t, id, `["workspaces:read"]`)
+		requireHeld(t, u, "administrator[creates] staff[]")
+	})
+
 	t.Run("the user role never moves", func(t *testing.T) {
 		role, _ := a.state.Role(t, "user")
 		defer a.state.ReplaceGrants(t, "user", role.Permissions...)
 		grant(t, a.userRole, `[]`)
 		before := a.create(t, "registered-before", a.userRole)
+		grant(t, a.userRole, `["workspaces:create"]`)
+		requireHeld(t, a.create(t, "registered-creator", a.userRole), "staff[user]")
+		if got := a.signIn(t, "registered-before").User.Permissions; !slices.Equal(got, []string{"workspaces:create"}) {
+			t.Errorf("registered user has permissions %v, want workspaces:create", got)
+		}
 		grant(t, a.userRole, `["users:read"]`)
 		requireHeld(t, before, "staff[user]")
 		during := a.create(t, "registered-during", a.userRole)

@@ -57,10 +57,15 @@ func permit(access *policy.Access, id biz.Identity) error {
 	switch {
 	case access.GetAuthenticated():
 		return nil
-	case access.GetPermission() == "":
+	case !access.GetStaff() && access.GetPermission() == "":
 		return biz.Forbidden
 	case id.Active == "":
 		return biz.IdentityRequired
+	case access.GetStaff():
+		if id.Active != biz.StaffIdentity {
+			return biz.Forbidden
+		}
+		return nil
 	case !slices.Contains(id.Permissions(), access.GetPermission()):
 		return biz.Forbidden
 	}

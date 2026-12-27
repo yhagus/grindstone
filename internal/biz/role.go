@@ -21,48 +21,60 @@ type Role struct {
 const AdminRole = "admin"
 
 // AssignedTo returns the identities that receive r when it is assigned to a
-// user, given its grants. A role with grants, or admin, belongs to
-// administrator and any other role to staff. The system role user always
-// belongs to staff and, while it has grants, to administrator too.
-// Existing assignments of a custom role follow when it gets its first grant or
-// loses its last one. Those of the system role user stay as they are: every
-// registered user holds it, and a grant would make all of them Administrators.
-// 00008_user_identities.sql applied the same rule to earlier assignments.
+// user, given its grants. A role with a grant that Staff cannot use, or admin,
+// belongs to administrator and any other role to staff. The system role user
+// always belongs to staff and, while it has such a grant, to administrator too.
+// Existing assignments of a custom role follow when it gets its first grant of
+// that kind or loses its last one. Those of the system role user stay as they
+// are: every registered user holds it, and a grant would make all of them
+// Administrators. 00008_user_identities.sql applied the same rule to earlier
+// assignments, when Staff could use no permission.
 func (r Role) AssignedTo() []IdentityType {
-	granting := len(r.Permissions) > 0
+	administrative := slices.ContainsFunc(r.Permissions, func(name string) bool {
+		return !permissionWorksUnder(name, StaffIdentity)
+	})
 	switch {
-	case r.IsSystem && r.Name == DefaultRole && granting:
+	case r.IsSystem && r.Name == DefaultRole && administrative:
 		return []IdentityType{AdministratorIdentity, StaffIdentity}
 	case r.IsSystem && r.Name == DefaultRole:
 		return []IdentityType{StaffIdentity}
-	case r.IsSystem && r.Name == AdminRole || granting:
+	case r.IsSystem && r.Name == AdminRole || administrative:
 		return []IdentityType{AdministratorIdentity}
 	default:
 		return []IdentityType{StaffIdentity}
 	}
 }
 
-// permissionCatalog lists every permission with the identity it works under.
+// administratorOnly and eitherIdentity are the identities a permission can
+// work under.
+var (
+	administratorOnly = []IdentityType{AdministratorIdentity}
+	eitherIdentity    = []IdentityType{AdministratorIdentity, StaffIdentity}
+)
+
+// permissionCatalog lists every permission with the identities it works under.
 // Another identity cannot exercise it, whatever its roles grant.
 var permissionCatalog = []struct {
-	name     string
-	identity IdentityType
+	name       string
+	identities []IdentityType
 }{
-	{"users:read", AdministratorIdentity},
-	{"users:create", AdministratorIdentity},
-	{"users:update", AdministratorIdentity},
-	{"users:delete", AdministratorIdentity},
-	{"roles:read", AdministratorIdentity},
-	{"roles:create", AdministratorIdentity},
-	{"roles:update", AdministratorIdentity},
-	{"roles:delete", AdministratorIdentity},
-	{"sessions:read", AdministratorIdentity},
-	{"sessions:revoke", AdministratorIdentity},
-	{"settings:read", AdministratorIdentity},
-	{"settings:update", AdministratorIdentity},
-	{"invitations:read", AdministratorIdentity},
-	{"invitations:create", AdministratorIdentity},
-	{"invitations:revoke", AdministratorIdentity},
+	{"users:read", administratorOnly},
+	{"users:create", administratorOnly},
+	{"users:update", administratorOnly},
+	{"users:delete", administratorOnly},
+	{"roles:read", administratorOnly},
+	{"roles:create", administratorOnly},
+	{"roles:update", administratorOnly},
+	{"roles:delete", administratorOnly},
+	{"sessions:read", administratorOnly},
+	{"sessions:revoke", administratorOnly},
+	{"settings:read", administratorOnly},
+	{"settings:update", administratorOnly},
+	{"invitations:read", administratorOnly},
+	{"invitations:create", administratorOnly},
+	{"invitations:revoke", administratorOnly},
+	{"workspaces:read", administratorOnly},
+	{"workspaces:create", eitherIdentity},
 }
 
 // Permissions returns the permission catalog roles grant from.
@@ -77,7 +89,7 @@ func Permissions() []string {
 func permissionWorksUnder(name string, identity IdentityType) bool {
 	for _, p := range permissionCatalog {
 		if p.name == name {
-			return p.identity == identity
+			return slices.Contains(p.identities, identity)
 		}
 	}
 	return false
@@ -155,8 +167,8 @@ func insertRole(ctx context.Context, repo RoleRepo, role Role) (Role, error) {
 
 // updateRole applies patch to the role with the given ID in one
 // transaction. System roles keep their names, and the admin role keeps
-// every permission. A custom role that gets its first grant or loses its last
-// one takes its holders along, see Role.AssignedTo.
+// every permission. A custom role whose grants move it to the other identity
+// takes its holders along, see Role.AssignedTo.
 func updateRole(ctx context.Context, repo RoleRepo, id string, patch RolePatch) (Role, error) {
 	if patch.Permissions != nil {
 		if err := validateGrants(*patch.Permissions); err != nil {

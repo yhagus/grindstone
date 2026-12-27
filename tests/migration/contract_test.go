@@ -53,6 +53,7 @@ var (
 		"roles:read", "roles:create", "roles:update", "roles:delete",
 		"sessions:read", "sessions:revoke", "settings:read", "settings:update",
 		"invitations:read", "invitations:create", "invitations:revoke",
+		"workspaces:read", "workspaces:create",
 	))
 	identityType   = oneOf("administrator", "staff")
 	activeIdentity = oneOf("", "administrator", "staff") // empty before a choice
@@ -106,6 +107,19 @@ var (
 	invitationPage = object(map[string]shape{
 		"items": arrayOf(*invitationView), "total": integer, "page": integer, "limit": integer,
 	})
+	workspaceView = object(map[string]shape{
+		"id": id, "name": text, "slug": text, "ownerId": id, "createdAt": instant, "updatedAt": instant,
+	})
+	workspacePageView = object(map[string]shape{
+		"items": arrayOf(*workspaceView), "total": integer, "page": integer, "limit": integer,
+	})
+	installedWorkspacePage = object(map[string]shape{
+		"items": arrayOf(*object(map[string]shape{
+			"id": id, "name": text, "slug": text, "createdAt": instant,
+			"owner": *object(map[string]shape{"id": id, "name": text, "email": email}),
+		})),
+		"total": integer, "page": integer, "limit": integer,
+	})
 	healthy = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
@@ -116,7 +130,8 @@ var (
 			"AUTH_EMAIL_NOT_VERIFIED", "AUTH_REGISTRATION_CLOSED", "AUTH_FORBIDDEN",
 			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE",
 			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
-			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE",
+			"WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -208,6 +223,17 @@ var operations = map[string]operation{
 	"InvitationService_RevokeInvitation": {method: "DELETE", path: "/api/v1/invitations/{id}", status: 204},
 	"InvitationService_AcceptInvitation": {method: "POST", path: "/api/v1/auth/invitations/accept", public: true, status: 201, reply: userView,
 		request: object(map[string]shape{"token": text, "name": text, "password": text})},
+
+	"WorkspaceService_CreateWorkspace": {method: "POST", path: "/api/v1/workspaces", status: 201, reply: workspaceView,
+		request: object(map[string]shape{"name": text, "slug": text, "ownerEmail?": email})},
+	"WorkspaceService_ListWorkspaces": {method: "GET", path: "/api/v1/workspaces", status: 200, reply: workspacePageView,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"WorkspaceService_GetWorkspace": {method: "GET", path: "/api/v1/workspaces/{workspaceId}", status: 200, reply: workspaceView},
+	"WorkspaceService_UpdateWorkspace": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}", status: 200, reply: workspaceView,
+		request: object(map[string]shape{"name?": text, "slug?": text})},
+	"WorkspaceService_FindWorkspace": {method: "GET", path: "/api/v1/workspace-addresses/{slug}", status: 200, reply: workspaceView},
+	"WorkspaceService_ListInstallationWorkspaces": {method: "GET", path: "/api/v1/admin/workspaces", status: 200, reply: installedWorkspacePage,
+		query: map[string]shape{"page": integer, "limit": integer}},
 }
 
 // testContract compares the running API and its published description with
@@ -513,8 +539,8 @@ func testResponses(t *testing.T, base, inbox string) {
 
 	// Roles, users and their sessions, as the seeded administrator.
 	granted, _ := c.ok(t, "PermissionService_ListPermissions", request{token: admin})
-	if len(granted.([]any)) != 15 {
-		t.Errorf("permissions = %v, want all 15", granted)
+	if len(granted.([]any)) != 17 {
+		t.Errorf("permissions = %v, want all 17", granted)
 	}
 	role, _ := c.ok(t, "RoleService_CreateRole", request{token: admin, body: `{"name":"contract-reader","permissions":["users:read"]}`})
 	roleID := []string{field(t, role, "id")}
@@ -555,6 +581,24 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "UserService_SetUserIdentity", request{token: admin, params: []string{unknown, "staff"}, body: `{"enabled":false}`}, 404, "NOT_FOUND")
 	c.fail(t, "UserService_SetUserIdentity", request{token: admin, params: []string{userID[0], "owner"}}, 400, "VALIDATION_FAILED", "enabled", "identityType")
 	c.ok(t, "UserService_DeleteUser", request{token: admin, params: userID})
+
+	// Workspaces, created by the administrator and used by their owner.
+	creation := request{token: admin, body: `{"name":"Contract","slug":"contract","ownerEmail":"` + member + `"}`}
+	created, _ = c.ok(t, "WorkspaceService_CreateWorkspace", creation)
+	workspaceID := []string{field(t, created, "id")}
+	c.fail(t, "WorkspaceService_CreateWorkspace", creation, 409, "WORKSPACE_SLUG_TAKEN")
+	c.fail(t, "WorkspaceService_CreateWorkspace", request{token: admin}, 400, "VALIDATION_FAILED", "name", "slug")
+	c.fail(t, "WorkspaceService_CreateWorkspace", request{token: admin, body: `{"name":"Contract","slug":"admin","ownerEmail":"` + member + `"}`}, 409, "WORKSPACE_SLUG_RESERVED")
+	c.fail(t, "WorkspaceService_CreateWorkspace", request{token: admin, body: `{"name":"Contract","slug":"other","ownerEmail":"nobody@example.test"}`}, 409, "WORKSPACE_OWNER_INELIGIBLE")
+	c.ok(t, "WorkspaceService_ListInstallationWorkspaces", request{token: admin, query: "?page=1&limit=1"})
+	owner, _ := login(member, reset)
+	c.ok(t, "WorkspaceService_ListWorkspaces", request{token: owner, query: "?page=1&limit=1"})
+	c.ok(t, "WorkspaceService_GetWorkspace", request{token: owner, params: workspaceID})
+	c.fail(t, "WorkspaceService_GetWorkspace", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
+	c.fail(t, "WorkspaceService_GetWorkspace", request{token: owner, params: []string{"not-a-uuid"}}, 400, "BAD_REQUEST")
+	c.ok(t, "WorkspaceService_UpdateWorkspace", request{token: owner, params: workspaceID, body: `{"slug":"contract-renamed"}`})
+	c.ok(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"contract"}})
+	c.fail(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"Contract"}}, 400, "VALIDATION_FAILED", "slug")
 	c.ok(t, "RoleService_DeleteRole", request{token: admin, params: roleID})
 
 	for name := range operations {
@@ -751,7 +795,7 @@ func checkParameters(t *testing.T, doc description, got []parameter, want operat
 		switch param.In {
 		case "path":
 			format := "uuid"
-			if param.Name == "identityType" {
+			if param.Name == "identityType" || param.Name == "slug" {
 				format = ""
 			}
 			if !param.Required || param.Type != "string" || param.Format != format {

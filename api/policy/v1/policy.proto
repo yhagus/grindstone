@@ -11,6 +11,9 @@ message Access {
     bool public = 1;
     bool authenticated = 2;
     string permission = 3;
+    // The session must act as Staff. The operation itself then checks what
+    // the caller may do in the workspace it names.
+    bool staff = 4;
   }
 }
 

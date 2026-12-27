@@ -67,6 +67,8 @@ var fieldFailures = []struct {
 	{biz.UnknownRelationshipKind, "kindId", "Name a kind of relationship of the workspace"},
 	{biz.UnavailableLinkedItem, "itemId", "Name another work item of the workspace that you can see"},
 	{biz.UnavailableParent, "parentId", "Name a work item of the same project that you can see"},
+	{biz.InvalidTypeReplacement, "typeReplacements", "Lead from a type in the preview to one that the project offers"},
+	{biz.InvalidMoveTarget, "listId", "Name another list than the present one"},
 	{biz.RelationshipLimit, "itemId", "One of the work items has as many relationships as it can"},
 	{biz.UnknownRelationshipKey, "item.relationships", "Name kinds of relationships of the workspace"},
 	{biz.WorkflowStatusLimit, "name", "The workflow has as many statuses as it can"},
@@ -111,7 +113,10 @@ func asViolations(err error) error {
 	}
 	found := violations{}
 	if refused, ok := errors.AsType[biz.RefusedValues](err); ok {
-		addRefusedValues(found, refused)
+		addRefusedValues(found, "customFields", refused)
+	}
+	if refused, ok := errors.AsType[biz.RefusedMoveValues](err); ok {
+		addRefusedValues(found, "fieldValues", biz.RefusedValues(refused))
 	}
 	for _, f := range fieldFailures {
 		if errors.Is(err, f.failure) {
@@ -130,13 +135,14 @@ var valueFailures = map[biz.Failure]string{
 	biz.InvalidFieldValue:  "Name a value that the field can hold here",
 }
 
-// addRefusedValues names each custom field, except those that the caller may not view.
-func addRefusedValues(found violations, refused biz.RefusedValues) {
+// addRefusedValues names each custom field below the member of the request that holds the
+// values, except those that the caller may not view.
+func addRefusedValues(found violations, member string, refused biz.RefusedValues) {
 	for key, failure := range refused {
 		if key == "" {
-			found.add("customFields", "Fill in a field that you may not view")
+			found.add(member, "Fill in a field that you may not view")
 		} else {
-			found.add("customFields."+key, valueFailures[failure])
+			found.add(member+"."+key, valueFailures[failure])
 		}
 	}
 }
@@ -155,6 +161,9 @@ func describe(err error) problem {
 	}
 	if unconfirmed, ok := errors.AsType[biz.UnconfirmedSubItems](err); ok {
 		p.Details = []detail{{Field: "confirmed", Errors: []string{"Accept the unfinished sub-items"}, UnfinishedSubItems: describeUnfinished(unconfirmed.Unfinished)}}
+	}
+	if unmapped, ok := errors.AsType[biz.UnmappedMove](err); ok {
+		p.Details = unmappedDetails(unmapped)
 	}
 	switch failure {
 	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword:
@@ -178,7 +187,7 @@ func describe(err error) problem {
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle,
 		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
-		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired,
+		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems,
 		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
@@ -218,6 +227,27 @@ func requirementDetails(unmet biz.UnmetRequirements) []detail {
 		}
 	}
 	return details
+}
+
+// unmappedDetails names each member of the request that has to decide something.
+func unmappedDetails(unmapped biz.UnmappedMove) []detail {
+	open := violations{}
+	if unmapped.Statuses {
+		open.add("statusReplacements", "Name a replacement for each status in the preview")
+	}
+	if unmapped.Types {
+		open.add("typeReplacements", "Name a replacement for each type in the preview")
+	}
+	for _, key := range unmapped.Fields {
+		open.add("fieldValues."+key, "Name a value for the work items that lack one")
+	}
+	if unmapped.HiddenField {
+		open.add("fieldValues", "The destination requires a value in a field that you may not view")
+	}
+	if unmapped.Loss {
+		open.add("acceptDiscarded", "Accept what the work items lose")
+	}
+	return open.details()
 }
 
 func describeUnfinished(s biz.UnfinishedSubItems) *unfinishedSubItems {

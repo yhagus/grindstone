@@ -292,6 +292,17 @@ const (
 	// StatusEffectMismatch rejects a replacement that counts differently in reports than the
 	// status of the work items, unless the actor holds ManageWorkflows.
 	StatusEffectMismatch Failure = "STATUS_EFFECT_MISMATCH"
+	// MoveMappingRequired rejects a move that leaves something open that its impact asks for.
+	// UnmappedMove says what.
+	MoveMappingRequired Failure = "MOVE_MAPPING_REQUIRED"
+	// MoveHiddenSubItems stops a move to another project that would take a sub-item along that
+	// the actor may not view.
+	MoveHiddenSubItems Failure = "MOVE_HIDDEN_SUB_ITEMS"
+	// InvalidTypeReplacement rejects a replacement unless it leads from a type that a move
+	// asks about to one that the project of the destination offers.
+	InvalidTypeReplacement Failure = "INVALID_TYPE_REPLACEMENT"
+	// InvalidMoveTarget rejects a move of a work item to the list that it is in.
+	InvalidMoveTarget Failure = "INVALID_MOVE_TARGET"
 	// UnknownStatus rejects the preview for a status that the workflow does not have.
 	UnknownStatus Failure = "UNKNOWN_STATUS"
 	// InvalidRetirement rejects retiring a status that the workflow does not have, and a

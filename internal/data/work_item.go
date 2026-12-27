@@ -138,8 +138,7 @@ func takeWorkItem(db *gorm.DB, condition string, args ...any) (biz.WorkItem, err
 	if len(found) == 0 {
 		return biz.WorkItem{}, biz.NotFound
 	}
-	found[0].CustomFields, err = itemFieldValues(db.Session(&gorm.Session{NewDB: true}), found[0].ID)
-	return found[0], err
+	return found[0], fillCustomFields(db, found[:1])
 }
 
 // WithWorkItemSnapshot implements biz.WorkItemRepo.

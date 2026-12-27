@@ -322,6 +322,14 @@ func testLockOrder(t *testing.T) {
 				{"discard", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
 					return "DELETE", "lists/" + l.list.ID, ""
 				}},
+				{"move", 200, func(l stockedList, w, _ workflow, _ workItem) (method, path, body string) {
+					there := s.itemsIn(t, "TO"+l.project.Identifier, w)
+					// Nothing gets lost, so the end of the account changes no decision.
+					s.enableEvery(t, "lists/"+there.list.ID)
+					items := s.foundItems(t, s.owner, "listId="+l.list.ID)
+					impact, _ := s.foreseeMove(t, s.owner, there.list.ID, 200, "", items...)
+					return "POST", "work-item-moves", relocationBody(there.list.ID, impact.Revision, "", items...)
+				}},
 				{"purge", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
 					return "DELETE", "trash/" + s.discard(t, s.owner, "list", l.list.ID), ""
 				}},

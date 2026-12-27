@@ -56,6 +56,7 @@ watch(
           item.label
         }}</span>
         <Button
+          type="button"
           variant="ghost"
           size="icon-sm"
           class="touch-target aria-disabled:opacity-50"
@@ -66,6 +67,7 @@ watch(
           <ArrowUp aria-hidden="true" />
         </Button>
         <Button
+          type="button"
           variant="ghost"
           size="icon-sm"
           class="touch-target aria-disabled:opacity-50"

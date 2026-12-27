@@ -125,9 +125,9 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 | `STAFF_SECTIONS`          | `app/utils/staffPages.ts`          | The Staff dashboard outside any workspace. |
 | `WORKSPACE_SECTIONS`      | `app/utils/staffPages.ts`          | A workspace, below its address.            |
 
-`STAFF_CREATIONS`, in the same file as the last two, holds what the menu "Create" in the top bar of Staff offers, also inside a workspace. On a narrow screen the drawer has the same entries. The menu is absent when `visibleTo` leaves none. To let users create something else, add an entry there, with the whole path of its page.
+`STAFF_CREATIONS`, in the same file as the last two, holds what the menu "Create" in the top bar of Staff offers, also inside a workspace. On a narrow screen the drawer has the same entries. The menu is absent when `visibleTo` leaves none. To let users create something else, add an entry there, with the whole path of its page. `WORKSPACE_CREATIONS` holds what the menu offers first while a workspace is open, such as a project. Its paths continue the address of the workspace, and its `visibleTo` lists permissions there.
 
-- To add a screen, add its destination there. A screen for one item of a list, such as a role, needs none: its address continues that of the list, which the breadcrumbs then link to. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
+- To add a screen, add its destination there. A screen for one item of a list, such as a role, needs none: its address continues that of the list, which the breadcrumbs then link to. The page adds its own steps after that with `announceBreadcrumbs()`. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
 - `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. It only leaves the link out. The page still has to explain a refusal, because its address can be opened directly.
 - `isFrequent` puts it into the bottom navigation, which has room for four.
@@ -265,9 +265,26 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - `<RoleLeaveConfirmation>` asks before the user leaves a role with unsaved edits, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended.
 - Those with `membership.assign_roles` see the roles of each member at `/atlas/members` and change them there. `<MemberRolesForm>` can show the effect first, which the API works out without storing anything. It sends the roles that the edit started from as `expectedRoleIds`. When the API answers `ASSIGNMENTS_CHANGED`, the form loads the current roles and puts the edit on top, like `<WorkspaceRoleForm>`.
 - The same people choose which roles an invitation confers. The preset Member is selected until they choose otherwise. The other inviters confer none.
-- `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it.
+- `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it. For roles in a project, pass an `AssignmentScope`, which names the project and what the user may do there. `<MemberRolesEditor>` and `<MemberRolesForm>` take the same.
 - `/atlas/access` explains what a member may do with a resource and which roles decide that. Without `membership.assign_roles`, members see only their own access. The chosen member is in the address as `?member=<id>`, so that a reload and Back show the same person. The one resource so far is the workspace. To add projects and folders, extend `resources` in `app/pages/[workspace]/access.vue`.
 - A grant for one field without a key yet has the target `UNNAMED_FIELD`, which the API refuses, because an empty target means every field.
+
+### Projects
+
+`/atlas/projects` lists the projects that the user can open, and with `?show=archived` the archived ones. Those with `project.create` create one at `/atlas/projects/new`, also from the menu "Create". It gets the time zone of the device and a first list, named in the language of the user.
+
+`app/pages/[workspace]/projects/[identifier].vue` finds the project for every page in the directory beside it:
+
+- A page there receives the properties `workspace` and `project`. Use the ID of the project in requests and in the keys of loaded data, because the identifier can change. Start the keys with `workspace:<id>:`.
+- `useProjectAddress(workspaceId)` gives the same project to a component elsewhere on the page. After a change, call its `replaceProject()` with the answer of the API.
+- A former identifier and one in small letters are replaced by the current one, with the rest of the link.
+- `useProjectAccess()` asks for the project again when the user goes to another page of it or comes back to the tab, and when the API answers `NOT_FOUND` to a request about it.
+- `project.permissions` says what the user may do in the project, which can be more or less than in the workspace. A page with controls holds a `<ProjectAccessNotice>` for the case that the user loses one of them.
+- `app/router.options.ts` makes the address `projects/new` match only in small letters, so that a project can have the identifier `NEW`.
+
+`PROJECT_FEATURES` in `app/utils/projectFeatures.ts` names every feature of a project, with its icon. The API decides which are available. To give a feature a screen, add its `path` there, after the address of the project. The overview links to the features that are available and enabled, in the order of the project. The settings list all of them.
+
+A change of the settings sends only the edited fields and the `updatedAt` that the edit started from. When the API answers `PROJECT_CHANGED`, `<ProjectSettingsForm>` loads the current project and puts the edit on top, like `<WorkspaceRoleForm>`.
 
 A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 
@@ -389,7 +406,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

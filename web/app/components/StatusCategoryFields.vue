@@ -1,64 +1,39 @@
 <script setup lang="ts">
 import { statusCategoryMessages } from "~/messages/statusCategories";
 
-/**
- * The fields of a status category. `stored` holds what the API has now for each edited field that
- * somebody else changed too.
- */
+/** The fields of a status category: those of every catalog entry, and how reports count it. */
 const props = defineProps<{
-  nameError?: string;
-  colorError?: string;
+  content: StatusCategoryContent;
+  errors: Partial<Record<string, string>>;
   stored?: Partial<StatusCategoryContent>;
 }>();
-const content = defineModel<StatusCategoryContent>({ required: true });
+const emit = defineEmits<{ change: [edits: Partial<StatusCategoryContent>] }>();
 
 const messages = useMessages(statusCategoryMessages);
 
-const nameHint = computed(() => describeStored(props.stored?.name));
-const colorHint = computed(
-  () => describeStored(props.stored?.color) ?? messages.value.fields.colorHint,
-);
 const effectHint = computed(() => {
   const effect = props.stored?.effect;
-  return (
-    describeStored(effect && messages.value.effects[effect]) ?? messages.value.fields.effectHint
-  );
+  return effect
+    ? messages.value.edit.storedNow(messages.value.effects[effect])
+    : messages.value.fields.effectHint;
 });
-
-function describeStored(value: string | undefined): string | undefined {
-  return value === undefined ? undefined : messages.value.edit.storedNow(value);
-}
-
-function change(edits: Partial<StatusCategoryContent>): void {
-  content.value = { ...content.value, ...edits };
-}
 </script>
 
 <template>
   <div class="space-y-5">
-    <TextField
-      :model-value="content.name"
-      :label="messages.fields.name"
-      name="category-name"
-      autocomplete="off"
-      :hint="nameHint"
-      :error="nameError"
-      @update:model-value="change({ name: $event })"
-    />
-    <ColorField
-      :model-value="content.color"
-      :label="messages.fields.color"
-      name="category-color"
-      :hint="colorHint"
-      :error="colorError"
-      @update:model-value="change({ color: $event })"
+    <CatalogFields
+      :content="content"
+      :texts="messages"
+      :errors="errors"
+      :stored="stored"
+      @change="emit('change', $event)"
     />
     <ChoiceGroup
       :model-value="content.effect"
       :name="messages.fields.effect"
       :options="messages.effects"
       :hint="effectHint"
-      @update:model-value="change({ effect: $event })"
+      @update:model-value="emit('change', { effect: $event })"
     />
   </div>
 </template>

@@ -4,10 +4,10 @@ import { RadioGroupItem } from "reka-ui";
 import { treeMessages } from "~/messages/tree";
 
 /**
- * Chooses the icon of a project, folder or list. The model is the name that the API stores, which is empty
+ * Chooses the icon of what `kind` names, such as a project. The model is the name that the API stores, which is empty
  * for the default icon of `kind`. A name that the application does not know stays until the user chooses.
  */
-const props = defineProps<{ kind: TreeEntryKind }>();
+const props = defineProps<{ kind: IconKind; hint?: string }>();
 const icon = defineModel<string>({ required: true });
 
 /** Stands for the empty name, which a radio button cannot have as its value. */
@@ -16,6 +16,7 @@ const DEFAULT = "default";
 const { locale } = useLocale();
 const messages = useMessages(treeMessages);
 const titleId = useId();
+const hintId = useId();
 
 const chosen = computed({
   get: () => (isTreeIcon(icon.value) ? icon.value : DEFAULT),
@@ -36,7 +37,13 @@ const options = computed(() => [
 <template>
   <div class="space-y-2">
     <p :id="titleId" class="text-sm font-medium">{{ messages.icon.field }}</p>
-    <RadioGroup v-model="chosen" :aria-labelledby="titleId" class="flex flex-wrap gap-1">
+    <p v-if="hint" :id="hintId" class="text-sm text-muted-foreground">{{ hint }}</p>
+    <RadioGroup
+      v-model="chosen"
+      :aria-labelledby="titleId"
+      :aria-describedby="hint ? hintId : undefined"
+      class="flex flex-wrap gap-1"
+    >
       <RadioGroupItem
         v-for="{ name, label, component } in options"
         :key="name"

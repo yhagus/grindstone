@@ -22,7 +22,7 @@ useHead({ title: () => props.workflow.name });
 const { can } = useWorkspacePermissions(() => props.workspace);
 const canManage = computed(() => can("workflow.manage"));
 const {
-  categories,
+  entries: categories,
   failure: categoriesFailure,
   reload: reloadCategories,
 } = useStatusCategories(props.workspace.id);

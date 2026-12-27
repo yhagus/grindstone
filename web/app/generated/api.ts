@@ -610,6 +610,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/folders/{folderId}/restriction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Restricts a folder to the roles assigned in it, or lets people inherit from above again. Needs membership.assign_roles at the folder. When the caller has no role in the folder itself, those that decide for them there are assigned in it. Opening fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 TREE_CHANGED when the folder changed after the edit started. */
+        put: operations["TreeService_RestrictFolder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/invitations": {
         parameters: {
             query?: never;
@@ -1251,6 +1268,15 @@ export interface components {
              * @description The ID of the folder or list at the destination that the list goes before. Absent for the last place.
              */
             beforeId?: string;
+        };
+        TreeServiceRestrictFolderBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the folder that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description Whether assignments above the folder stop counting in it. */
+            restricted: boolean;
         };
         TreeServiceUpdateFolderBody: {
             /**
@@ -3684,6 +3710,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TreeServiceMoveFolderBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1NodeView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TreeService_RestrictFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                folderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreeServiceRestrictFolderBody"];
             };
         };
         responses: {

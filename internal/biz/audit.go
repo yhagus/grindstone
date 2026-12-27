@@ -55,6 +55,7 @@ const (
 	AuditFolderCreate                AuditAction = "folder.create"
 	AuditFolderUpdate                AuditAction = "folder.update"
 	AuditFolderMove                  AuditAction = "folder.move"
+	AuditFolderRestrict              AuditAction = "folder.restrict"
 	AuditListCreate                  AuditAction = "list.create"
 	AuditListUpdate                  AuditAction = "list.update"
 	AuditListMove                    AuditAction = "list.move"

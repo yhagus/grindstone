@@ -48,6 +48,10 @@ service TreeService {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/folders/{folder_id}/move" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc RestrictFolder(RestrictFolderRequest) returns (NodeView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/folders/{folder_id}/restriction" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc MoveList(MoveListRequest) returns (NodeView) {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/lists/{list_id}/move" body: "*"};
     option (api.policy.v1.access) = {staff: true};
@@ -201,4 +205,12 @@ message MoveListRequest {
   ];
   // What follows the list at the destination. Without it the list is last.
   optional string before_id = 5 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+}
+message RestrictFolderRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  // updated_at of the folder that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // Whether only roles assigned in the folder or below it count there.
+  optional bool restricted = 4 [(buf.validate.field).required = true];
 }

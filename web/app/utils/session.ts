@@ -27,6 +27,8 @@ export interface Session {
   readonly activeIdentity: ComputedRef<SessionIdentity | undefined>;
   /** The identities that the session can act under, as the API last said. Empty while unknown. */
   readonly availableIdentities: ComputedRef<DashboardIdentity[]>;
+  /** Another tab signed somebody in, and this one reloads. Nothing may hold that back. */
+  readonly isReloading: Readonly<Ref<boolean>>;
   /** Throws what `unwrap` throws when the API refuses or cannot be reached. */
   signIn(credentials: components["schemas"]["v1LoginRequest"]): Promise<void>;
   /**
@@ -90,6 +92,7 @@ const CHECK_LIMIT_MS = 5_000;
  */
 export function createSession(authApi: ApiClient): SessionParts {
   const state = shallowRef<TabState>({ isSignedIn: false });
+  const isReloading = ref(false);
   let renewal: Promise<void> | undefined;
   /** The session that this tab is ending, until it knows how that went. */
   let endingId: string | undefined;
@@ -121,7 +124,10 @@ export function createSession(authApi: ApiClient): SessionParts {
     state.value = { isSignedIn: true, id: record.id, identity };
     // Another sign-in replaced the session, perhaps of another user. A reload is the only way to
     // drop everything the pages loaded for the previous one.
-    if (tab.isSignedIn) window.location.reload();
+    if (tab.isSignedIn) {
+      isReloading.value = true;
+      window.location.reload();
+    }
   }
 
   /** Goes on under the latest identity that any tab has heard of. It needs an access token of its own. */
@@ -368,6 +374,7 @@ export function createSession(authApi: ApiClient): SessionParts {
     availableIdentities: computed(() =>
       state.value.isSignedIn ? (state.value.availableIdentities ?? []) : [],
     ),
+    isReloading,
 
     async signIn(credentials) {
       await takeSessionTurn(async () => {

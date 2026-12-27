@@ -58,6 +58,12 @@ export const workspaceRoleMessages = defineMessages({
         "Somebody changed this role in the meantime, so nothing is saved yet. The form now shows the current role with your changes on top. Check it, then save again.",
       storedNow: (value: string) => (value ? `Stored now: ${value}` : "Stored now: nothing"),
       discard: "Discard my changes",
+      leave: {
+        question: "Leave without saving?",
+        detail: "Your changes to this role are not saved. They are lost when you leave the page.",
+        submit: "Leave page",
+        stay: "Keep editing",
+      },
       unavailable:
         "Nothing was saved. You added a permission that is not available yet. Remove it, then save again.",
       grantsInvalid: "Nothing was saved. Check the fields that you limited a permission to.",
@@ -143,6 +149,13 @@ export const workspaceRoleMessages = defineMessages({
       storedNow: (value: string) =>
         value ? `Tersimpan sekarang: ${value}` : "Tersimpan sekarang: kosong",
       discard: "Buang perubahan saya",
+      leave: {
+        question: "Tinggalkan halaman tanpa menyimpan?",
+        detail:
+          "Perubahan Anda pada peran ini belum disimpan dan akan hilang jika Anda meninggalkan halaman ini.",
+        submit: "Tinggalkan halaman",
+        stay: "Lanjutkan mengedit",
+      },
       unavailable:
         "Tidak ada yang disimpan. Anda menambahkan izin yang belum tersedia. Hapus izin itu, lalu simpan lagi.",
       grantsInvalid: "Tidak ada yang disimpan. Periksa bidang yang membatasi sebuah izin.",

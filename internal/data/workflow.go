@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -214,6 +215,35 @@ func (w workspaceWriter) RevokeTransitions(ctx context.Context, workspaceID stri
 		revoked[i] = biz.RoleGrant{RoleID: g.RoleID, Grant: biz.Grant{Permission: g.Permission, Condition: g.Condition, Target: g.Target}}
 	}
 	return revoked, touchRoles(tx, revoked)
+}
+
+func (w workspaceWriter) ChangeTransitionGrants(ctx context.Context, workspaceID string, removed, added []biz.RoleGrant) error {
+	tx := w.tx.WithContext(ctx)
+	if len(removed) > 0 {
+		roleIDs, conditions, targets := make([]string, len(removed)), make([]string, len(removed)), make([]string, len(removed))
+		for i, g := range removed {
+			roleIDs[i], conditions[i], targets[i] = g.RoleID, string(g.Grant.Condition), g.Grant.Target
+		}
+		err := tx.Exec(`DELETE FROM role_permissions
+			USING roles, unnest(?::uuid[], ?::text[], ?::text[]) AS removed (role_id, condition, target)
+			WHERE roles.id = role_permissions.role_id AND roles.workspace_id = ? AND role_permissions.permission = ?
+				AND role_permissions.role_id = removed.role_id AND role_permissions.condition = removed.condition
+				AND role_permissions.target = removed.target`,
+			anyOf(roleIDs), anyOf(conditions), anyOf(targets), workspaceID, biz.TransitionWorkItem).Error
+		if err != nil {
+			return err
+		}
+	}
+	if len(added) > 0 {
+		rows := make([]workspaceGrant, len(added))
+		for i, g := range added {
+			rows[i] = workspaceGrant{RoleID: g.RoleID, Permission: biz.TransitionWorkItem, Condition: g.Grant.Condition, Target: g.Grant.Target}
+		}
+		if err := tx.Create(&rows).Error; err != nil {
+			return err
+		}
+	}
+	return touchRoles(tx, slices.Concat(removed, added))
 }
 
 // touchRoles makes the UpdatedAt of every role with one of the changed grants later,

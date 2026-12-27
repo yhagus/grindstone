@@ -27,6 +27,7 @@ func testTransitions(t *testing.T) {
 	t.Run("grants of a Developer", func(t *testing.T) { testDeveloperGrants(t, a) })
 	t.Run("conditions", func(t *testing.T) { testGrantConditions(t, a) })
 	t.Run("many roles and edges", func(t *testing.T) { testManyGrants(t, a) })
+	t.Run("untouched grants", func(t *testing.T) { testUntouchedGrants(t, a) })
 	t.Run("refused grants", func(t *testing.T) { testRefusedGrantChanges(t, a) })
 	t.Run("a deleted edge", func(t *testing.T) { testErasedGrants(t, a) })
 	t.Run("delegation", func(t *testing.T) { testGrantDelegation(t, a) })
@@ -331,9 +332,14 @@ func testGrantConditions(t *testing.T, a identityAdmin) {
 	requireGrants(t, s.roles(t)["Developer"], append(all("folder.view"),
 		grant("transition", assigned, edge.target()), grant("transition", created, edge.target())))
 
+	seen := a.audited(t)
 	for _, outdated := range [][]string{{}, {assigned}, {always}, {always, assigned, created}} {
 		change([]string{always}, outdated, 409, "ROLE_CHANGED")
 	}
+	// The trail says what the role had, not what the client believed.
+	refusal := "failure ROLE_CHANGED " + s.w.ID + ` {"changes": [{"after": ["ALL"], "before": ["CREATED_BY_ME", "ASSIGNED_TO_ME"], "role_id": "` +
+		developer.ID + `", "transition_id": "` + edge.ID + `"}], "workflow_id": "` + w.ID + `"}`
+	requireAudit(t, a, seen, "workflow_transition.grants_update", refusal, refusal, refusal, refusal)
 	s.requireMatrix(t, w, "Developer: Pending to Ready to Test CREATED_BY_ME+ASSIGNED_TO_ME")
 	// The order of the conditions says nothing.
 	change([]string{always, created, assigned}, []string{assigned, created}, 200, "")
@@ -368,6 +374,35 @@ func testManyGrants(t *testing.T, a identityAdmin) {
 	s.permit(t, s.owner, w, []matrixChange{allow(developer, finish), {developer.ID, start.ID, []string{}, []string{"ALL"}}, {qa.ID, start.ID, []string{}, []string{"ASSIGNED_TO_ME"}}}, 200, "")
 	s.requireMatrix(t, w, "Developer: Ready to Test to Done ALL", "QA: Ready to Test to Done ALL")
 	s.requireMatrix(t, other, "QA: Pending to Done ALL")
+}
+
+// testUntouchedGrants changes a few grants of roles that have others. Only the changed
+// ones may be written, because a role can have a thousand and the workspace is locked.
+func testUntouchedGrants(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "transition-untouched")
+	w, start := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
+	w, finish := s.draw(t, w, "Ready to Test", "Done")
+	developer, qa := s.role(t, "Developer", all("folder.view")...), s.role(t, "QA", all("folder.create")...)
+	s.role(t, "Idle", all("folder.view")...)
+	s.permit(t, s.owner, w, []matrixChange{allow(developer, finish)}, 200, "")
+	before := s.roles(t)
+	repair := a.state.FailRows(t, "DELETE", "role_permissions")
+	s.permit(t, s.owner, w, []matrixChange{allow(developer, start), allow(qa, start), allow(qa, finish)}, 200, "")
+	repair()
+	after := s.roles(t)
+	requireGrants(t, after["Developer"], append(all("folder.view"), grant("transition", "ALL", start.target()), grant("transition", "ALL", finish.target())))
+	requireGrants(t, after["QA"], append(all("folder.create"), grant("transition", "ALL", start.target()), grant("transition", "ALL", finish.target())))
+	for name, role := range after {
+		if changed := name == "Developer" || name == "QA"; role.UpdatedAt.After(before[name].UpdatedAt) != changed {
+			t.Errorf("%s was updated at %s and before at %s, want a later update only for Developer and QA", name, role.UpdatedAt, before[name].UpdatedAt)
+		}
+	}
+
+	repair = a.state.FailRows(t, "INSERT", "role_permissions")
+	s.permit(t, s.owner, w, []matrixChange{{developer.ID, start.ID, []string{}, []string{"ALL"}}}, 200, "")
+	repair()
+	requireGrants(t, s.roles(t)["Developer"], append(all("folder.view"), grant("transition", "ALL", finish.target())))
+	s.requireMatrix(t, w, "Developer: Ready to Test to Done ALL", "QA: Pending to Ready to Test ALL", "QA: Ready to Test to Done ALL")
 }
 
 func testRefusedGrantChanges(t *testing.T, a identityAdmin) {

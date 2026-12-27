@@ -33,7 +33,7 @@ func (s *AuthService) GetAdmission(ctx context.Context, _ *v1.GetAdmissionReques
 }
 
 func (s *AuthService) Register(ctx context.Context, in *v1.RegisterRequest) (*v1.UserView, error) {
-	p, err := s.Accounts.Register(ctx, in.Email, in.Password, in.Name)
+	p, err := s.Accounts.Register(ctx, in.Email, in.Password, in.Name, requestedLanguage(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -48,14 +48,14 @@ func (s *AuthService) VerifyEmail(ctx context.Context, in *v1.VerifyEmailRequest
 }
 
 func (s *AuthService) ResendVerification(ctx context.Context, in *v1.ResendVerificationRequest) (*v1.ResendVerificationResponse, error) {
-	if err := s.Accounts.ResendVerification(ctx, in.Email); err != nil {
+	if err := s.Accounts.ResendVerification(ctx, in.Email, requestedLanguage(ctx)); err != nil {
 		return nil, err
 	}
 	return &v1.ResendVerificationResponse{}, nil
 }
 
 func (s *AuthService) ForgotPassword(ctx context.Context, in *v1.ForgotPasswordRequest) (*v1.ForgotPasswordResponse, error) {
-	if err := s.Accounts.ForgotPassword(ctx, in.Email); err != nil {
+	if err := s.Accounts.ForgotPassword(ctx, in.Email, requestedLanguage(ctx)); err != nil {
 		return nil, err
 	}
 	return &v1.ForgotPasswordResponse{}, nil
@@ -69,7 +69,7 @@ func (s *AuthService) ResetPassword(ctx context.Context, in *v1.ResetPasswordReq
 }
 
 func (s *AuthService) ChangePassword(ctx context.Context, in *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error) {
-	if err := s.Accounts.ChangePassword(ctx, Current(ctx), in.CurrentPassword, in.NewPassword); err != nil {
+	if err := s.Accounts.ChangePassword(ctx, Current(ctx), in.CurrentPassword, in.NewPassword, requestedLanguage(ctx)); err != nil {
 		return nil, err
 	}
 	return &v1.ChangePasswordResponse{}, nil

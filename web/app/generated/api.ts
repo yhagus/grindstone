@@ -1425,6 +1425,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-item-display": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How the caller likes to see the work items of the workspace, with the defaults until they save something. Needs the Staff identity, and fails with 404 for anyone who is not a member. */
+        get: operations["WorkItemDisplayService_GetWorkItemDisplay"];
+        /** @description Replaces how the caller likes to see the work items of the workspace. The last change counts. A key that names no property is accepted and left out of every answer. */
+        put: operations["WorkItemDisplayService_ReplaceWorkItemDisplay"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-item-priorities": {
         parameters: {
             query?: never;
@@ -1541,7 +1559,7 @@ export interface paths {
         /** @description Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones. A project or list that the caller does not reach holds nothing for them. */
         get: operations["WorkItemService_ListWorkItems"];
         put?: never;
-        /** @description Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, and without a status the first in which work can start. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them, and on customFields for a required custom field without a default. */
+        /** @description Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it. */
         post: operations["WorkItemService_CreateWorkItem"];
         delete?: never;
         options?: never;
@@ -1563,7 +1581,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item before the change, unless it has the value already. Fails with 409 WORK_ITEM_CHANGED when the work item changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does. Assignees who are there already may stay without access. */
+        /** @description Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item before the change, unless it has the value already. Another status needs a transition of the workflow from expectedStatusId and work_item.transition for it, and counts with the values after the change. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right for a part of the change. With all rights they get only its id and updatedAt. Fails with 409 STATUS_CHANGED when the work item left expectedStatusId, with 409 WORK_ITEM_CHANGED when it changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may stay without access, and so do work items in a custom field that the caller may not view. */
         patch: operations["WorkItemService_UpdateWorkItem"];
         trace?: never;
     };
@@ -2353,12 +2371,22 @@ export interface components {
         };
         /** @description FieldChange is one field with its values as they were called then. */
         WorkItemActivityFieldChange: {
-            /** @description status, or a key as in editableFields. */
+            /** @description status, or the key of a field. */
             field: string;
-            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change. */
+            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. The names are those of the time of the change. */
             before: unknown;
-            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change. */
+            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. The names are those of the time of the change. */
             after: unknown;
+        };
+        /** @description ReplaceWorkItemDisplayRequest replaces everything that the member saved. */
+        WorkItemDisplayServiceReplaceWorkItemDisplayBody: {
+            /**
+             * @description How a work item opens. A new member has panel.
+             * @enum {string}
+             */
+            presentation: "panel" | "modal" | "page";
+            propertyOrder: components["schemas"]["v1PropertyKeys"];
+            collapsedSections: components["schemas"]["v1SectionNames"];
         };
         WorkItemPriorityServiceArrangeWorkItemPrioritiesBody: {
             ids: components["schemas"]["v1WorkItemPriorityIds"];
@@ -2404,6 +2432,10 @@ export interface components {
             dueDate?: string;
             /** @description An http or https URL. Empty for none. */
             reviewLink?: string;
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none. */
+            customFields?: {
+                [key: string]: unknown;
+            };
         };
         /** @description UpdateWorkItemRequest changes the fields that are present, all of them or none. */
         WorkItemServiceUpdateWorkItemBody: {
@@ -2428,6 +2460,22 @@ export interface components {
             dueDate?: string;
             /** @description An http or https URL. Empty for none. */
             reviewLink?: string;
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none. */
+            customFields?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: uuid
+             * @description Another status, by a transition that the caller holds a grant for.
+             */
+            statusId?: string;
+            /**
+             * Format: uuid
+             * @description The status that the caller saw. Needed with status_id.
+             */
+            expectedStatusId?: string;
+            /** @description Whether the caller accepts unfinished sub-items. */
+            confirmed?: boolean;
         };
         WorkItemTypeServiceArrangeWorkItemTypesBody: {
             ids: components["schemas"]["v1WorkItemTypeIds"];
@@ -2462,12 +2510,14 @@ export interface components {
             isPrimary?: boolean;
         };
         WorkItemViewAssignees: components["schemas"]["WorkItemViewAssignee"][];
+        WorkItemViewFieldKeys: string[];
         WorkItemViewLabelIds: string[];
         WorkItemViewPerson: {
             /** Format: uuid */
             id: string;
             name: string;
         };
+        WorkItemViewTransitions: components["schemas"]["v1WorkItemViewTransition"][];
         /** @description Place is a project or list. */
         WorkflowImpactPlace: {
             /** Format: uuid */
@@ -3220,6 +3270,7 @@ export interface components {
              */
             workItemCount?: number;
         };
+        v1PropertyKeys: string[];
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
             /** Format: uuid */
@@ -3289,6 +3340,7 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        v1SectionNames: string[];
         v1SelectIdentityRequest: {
             /** @enum {string} */
             identityType: "administrator" | "staff";
@@ -3617,16 +3669,27 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description status_replaced is a change of the status that came with one of the workflow.
+             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow.
              * @enum {string}
              */
-            kind: "created" | "updated" | "status_replaced";
+            kind: "created" | "updated" | "transitioned" | "status_replaced";
             actor: components["schemas"]["WorkItemActivityActor"];
             /** Format: date-time */
             at: string;
             changes: components["schemas"]["WorkItemActivityFieldChange"][];
         };
         v1WorkItemAssigneeIds: string[];
+        v1WorkItemDisplay: {
+            /**
+             * @description How a work item opens. A new member has panel.
+             * @enum {string}
+             */
+            presentation: "panel" | "modal" | "page";
+            /** @description Up to 250 keys. A property is a custom field, a field as grants of work_item.view_field name it, or one of status, list, project, created_by, created_at and updated_at. */
+            propertyOrder: string[];
+            /** @description The sections that the member closed, by the names that the web application gives them. */
+            collapsedSections: string[];
+        };
         /** @description WorkItemForm is what the caller can choose for a new work item in a list. */
         v1WorkItemForm: {
             /** @description Those in which work can start, in the order of the workflow. */
@@ -3645,8 +3708,9 @@ export interface components {
             labels: components["schemas"]["v1LabelView"][];
             /** @description The enabled custom fields of the list, as far as the caller may know. */
             fields: components["schemas"]["FieldConfigurationField"][];
-            /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them. */
-            editableFields: ("title" | "description" | "type" | "priority" | "labels" | "assignees" | "primary_assignee" | "start_date" | "due_date" | "review_link")[];
+            /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields. */
+            editableFields: string[];
+            defaultAssignee?: components["schemas"]["WorkItemViewPerson"];
         };
         v1WorkItemFormStatus: {
             /** Format: uuid */
@@ -3716,7 +3780,10 @@ export interface components {
             updatedAt: string;
         };
         v1WorkItemTypes: components["schemas"]["v1WorkItemTypeView"][];
-        /** @description WorkItemView leaves out every field that the caller may not view. */
+        /**
+         * @description WorkItemView leaves out every field that the caller may not view. Whoever changed a work
+         *     item that they may not view, or no longer, gets only its id and updated_at.
+         */
         v1WorkItemView: {
             /** Format: uuid */
             id: string;
@@ -3753,14 +3820,28 @@ export interface components {
              * @description Absent unless the work item is archived.
              */
             archivedAt?: string;
-            /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them. */
-            editableFields: ("title" | "description" | "type" | "priority" | "labels" | "assignees" | "primary_assignee" | "start_date" | "due_date" | "review_link")[];
+            editableFields: components["schemas"]["WorkItemViewFieldKeys"];
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has each field that the list enables and each other one with a value, as far as the caller may view them. Work items that the caller may not view are left out of a value. Absent in a list of work items. */
+            customFields?: {
+                [key: string]: unknown;
+            };
+            transitions: components["schemas"]["WorkItemViewTransitions"];
         };
         v1WorkItemViewStatus: {
             name: string;
             color: string;
             /** @enum {string} */
             effect: "not_started" | "in_progress" | "completed" | "cancelled";
+        };
+        /**
+         * @description Transition is one that the caller holds a grant for from the present status. The work
+         *     item can still lack what it requires.
+         */
+        v1WorkItemViewTransition: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            toStatusId: string;
         };
         /**
          * @description WorkflowImpact is what retiring statuses, or giving a project or list another workflow,
@@ -7876,6 +7957,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1WorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemDisplayService_GetWorkItemDisplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemDisplay"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemDisplayService_ReplaceWorkItemDisplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemDisplayServiceReplaceWorkItemDisplayBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemDisplay"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

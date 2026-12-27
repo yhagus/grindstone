@@ -335,3 +335,22 @@ func (w workspaceWriter) StatusCategoryInUse(ctx context.Context, workspaceID, i
 	err := w.tx.WithContext(ctx).Raw("SELECT EXISTS (SELECT 1 FROM workflow_statuses WHERE workspace_id = ? AND category_id = ?)", workspaceID, id).Scan(&used).Error
 	return used, err
 }
+
+// TransitionsFrom implements biz.WorkItemSnapshot.
+func (s *Store) TransitionsFrom(ctx context.Context, workspaceID string, statusIDs []string) ([]biz.Transition, error) {
+	var rows []struct{ ID, FromStatusID, ToStatusID string }
+	err := s.db.WithContext(ctx).Table("workflow_transitions").
+		Select("workflow_transitions.id, workflow_transitions.from_status_id, workflow_transitions.to_status_id").
+		Joins("JOIN workflow_statuses ON workflow_statuses.id = workflow_transitions.to_status_id").
+		Where("workflow_transitions.workspace_id = ? AND workflow_transitions.from_status_id = ANY(?::uuid[])", workspaceID, anyOf(statusIDs)).
+		Order("workflow_statuses.position, workflow_transitions.id").Scan(&rows).Error
+	found := make([]biz.Transition, len(rows))
+	for i, row := range rows {
+		found[i] = biz.Transition{ID: row.ID, FromStatusID: row.FromStatusID, ToStatusID: row.ToStatusID}
+	}
+	return found, err
+}
+
+func (w workspaceWriter) TransitionsFrom(ctx context.Context, workspaceID string, statusIDs []string) ([]biz.Transition, error) {
+	return (&Store{db: w.tx}).TransitionsFrom(ctx, workspaceID, statusIDs)
+}

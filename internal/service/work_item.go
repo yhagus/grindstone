@@ -66,7 +66,8 @@ func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItem
 
 func (s *WorkItemService) CreateWorkItem(ctx context.Context, in *v1.CreateWorkItemRequest) (*v1.WorkItemView, error) {
 	return workItemReply(s.Items.Create(ctx, CurrentActor(ctx), in.WorkspaceId, biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, WorkItemValues: biz.WorkItemValues{
-		Title: &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
+		CustomFields: fieldValues(in.CustomFields),
+		Title:        &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
 		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink}}))
 }
 
@@ -80,7 +81,8 @@ func (s *WorkItemService) FindWorkItem(ctx context.Context, in *v1.FindWorkItemR
 
 func (s *WorkItemService) UpdateWorkItem(ctx context.Context, in *v1.UpdateWorkItemRequest) (*v1.WorkItemView, error) {
 	return workItemReply(s.Items.Update(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, biz.WorkItemPatch{From: in.UpdatedAt.AsTime(), WorkItemValues: biz.WorkItemValues{
-		Title: in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
+		CustomFields: fieldValues(in.CustomFields),
+		Title:        in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
 		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink}}))
 }
 
@@ -128,18 +130,37 @@ func listOf[L idList](in L) *[]string {
 	return new(in.GetValues())
 }
 
+// fieldValues returns the values that a request names by the keys of custom fields.
+func fieldValues(in map[string]*structpb.Value) map[string]biz.FieldValue {
+	values := make(map[string]biz.FieldValue, len(in))
+	for key, value := range in {
+		values[key] = value.AsInterface()
+	}
+	return values
+}
+
 func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 	if err != nil {
 		return nil, err
 	}
-	return workItemView(i), nil
+	view := workItemView(i)
+	view.CustomFields = &structpb.Struct{Fields: map[string]*structpb.Value{}}
+	for key, value := range i.VisibleValues() {
+		if view.CustomFields.Fields[key], err = fieldValueView(value); err != nil {
+			return nil, err
+		}
+	}
+	return view, nil
 }
 
-// workItemView leaves out every field that the caller may not view.
+// workItemView leaves out every field that the caller may not view, and all custom fields.
 func workItemView(i biz.ReachedWorkItem) *v1.WorkItemView {
-	out := &v1.WorkItemView{Id: i.ID, Key: i.Key, Title: i.Title, ListId: i.ListID, ProjectId: i.ProjectID, StatusId: i.Status.ID,
+	out := &v1.WorkItemView{Id: i.ID, Key: &i.Key, Title: &i.Title, ListId: &i.ListID, ProjectId: &i.ProjectID, StatusId: &i.Status.ID,
 		Status:         &v1.WorkItemView_Status{Name: i.Status.Name, Color: i.Status.Color, Effect: string(i.Status.Effect)},
-		EditableFields: i.EditableFields(), CreatedAt: timestamppb.New(i.CreatedAt), UpdatedAt: timestamppb.New(i.UpdatedAt)}
+		EditableFields: &v1.WorkItemView_FieldKeys{Values: i.EditableFields()}, Transitions: &v1.WorkItemView_Transitions{}, CreatedAt: timestamppb.New(i.CreatedAt), UpdatedAt: timestamppb.New(i.UpdatedAt)}
+	for _, t := range i.GrantedTransitions() {
+		out.Transitions.Values = append(out.Transitions.Values, &v1.WorkItemView_Transition{Id: t.ID, ToStatusId: t.ToStatusID})
+	}
 	if i.CreatedBy.ID != "" {
 		out.CreatedBy = &v1.WorkItemView_Person{Id: i.CreatedBy.ID, Name: i.CreatedBy.Name}
 	}

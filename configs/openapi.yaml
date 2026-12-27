@@ -50,6 +50,16 @@ openapiOptions:
           Changes the given fields and leaves the others as they are, so devices can save different
           fields at the same time. A list replaces the former one. Fails with 400 VALIDATION_FAILED
           on favorites for one that does not exist or that the caller may not open.
+    - method: api.workspace.v1.WorkItemDisplayService.GetWorkItemDisplay
+      option:
+        description: >-
+          How the caller likes to see the work items of the workspace, with the defaults until they save something. Needs the
+          Staff identity, and fails with 404 for anyone who is not a member.
+    - method: api.workspace.v1.WorkItemDisplayService.ReplaceWorkItemDisplay
+      option:
+        description: >-
+          Replaces how the caller likes to see the work items of the workspace. The last change counts. A key that names no
+          property is accepted and left out of every answer.
     - method: api.settings.v1.SettingsService.UpdateAdmissionSettings
       option:
         description: >-
@@ -491,10 +501,12 @@ openapiOptions:
           Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the
           title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator,
           or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent
-          one, and without a status the first in which work can start. Answers 404 NOT_FOUND for a list that the caller does not
+          one, without a status the first in which work can start, without assignees the default one of the project, if they could
+          view it, and without a value in a custom field its default. These defaults need no right, and doing without one does.
+          A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not
           reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that
-          the list or its project does not offer, on assignees also for a primary assignee who is none of them, and on
-          customFields for a required custom field without a default.
+          the list or its project does not offer, on assignees also for a primary assignee who is none of them. A
+          required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it.
         responses:
           "201": {description: The work item was created., schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
     - method: api.workspace.v1.WorkItemService.GetWorkItem
@@ -508,9 +520,14 @@ openapiOptions:
       option:
         description: >-
           Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item
-          before the change, unless it has the value already. Fails with 409 WORK_ITEM_CHANGED when the work item changed after
-          the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does. Assignees who are
-          there already may stay without access.
+          before the change, unless it has the value already. Another status needs a transition of the workflow from
+          expectedStatusId and work_item.transition for it, and counts with the values after the change. Answers 404 NOT_FOUND
+          for a work item that the caller may not view, unless they hold the right for a part of the change. With all rights they
+          get only its id and updatedAt. Fails with 409 STATUS_CHANGED when the work item left expectedStatusId, with 409
+          WORK_ITEM_CHANGED when it changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED as
+          the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the
+          transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may
+          stay without access, and so do work items in a custom field that the caller may not view.
     - method: api.workspace.v1.WorkItemService.ListWorkItemActivities
       option:
         description: >-
@@ -980,7 +997,13 @@ openapiOptions:
     - message: api.workspace.v1.ReplaceListFieldsRequest
       option: {jsonSchema: {required: [revision, fields]}}
     - message: api.workspace.v1.WorkItemView
-      option: {jsonSchema: {required: [id, key, title, listId, projectId, statusId, status, createdAt, updatedAt, editableFields]}}
+      option: {jsonSchema: {required: [id, key, title, listId, projectId, statusId, status, createdAt, updatedAt, editableFields, transitions]}}
+    - message: api.workspace.v1.WorkItemView.Transition
+      option: {jsonSchema: {required: [id, toStatusId]}}
+    - message: api.workspace.v1.WorkItemDisplay
+      option: {jsonSchema: {required: [presentation, propertyOrder, collapsedSections]}}
+    - message: api.workspace.v1.ReplaceWorkItemDisplayRequest
+      option: {jsonSchema: {required: [presentation, propertyOrder, collapsedSections]}}
     - message: api.workspace.v1.WorkItemView.Status
       option: {jsonSchema: {required: [name, color, effect]}}
     - message: api.workspace.v1.WorkItemView.Person
@@ -1289,11 +1312,44 @@ openapiOptions:
     - field: api.workspace.v1.WorkItemForm.Status.effect
       option: *categoryEffect
     - field: api.workspace.v1.WorkItemView.editable_fields
-      option: &itemFields
-        description: "The keys of the fields that the caller may set, as grants of work_item.edit_field name them."
-        enum: [title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link]
+      option:
+        description: >-
+          The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type,
+          priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields, which a
+          list of work items leaves out.
     - field: api.workspace.v1.WorkItemForm.editable_fields
-      option: *itemFields
+      option:
+        description: >-
+          The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type,
+          priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields.
+    - field: api.workspace.v1.WorkItemView.custom_fields
+      option:
+        description: >-
+          Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has
+          each field that the list enables and each other one with a value, as far as the caller may view them. Work items that
+          the caller may not view are left out of a value. Absent in a list of work items.
+    - field: api.workspace.v1.CreateWorkItemRequest.custom_fields
+      option: &customValues
+        description: >-
+          Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array
+          are none.
+    - field: api.workspace.v1.UpdateWorkItemRequest.custom_fields
+      option: *customValues
+    - field: api.workspace.v1.WorkItemView.transitions
+      option: {description: "Those from the present status that the caller holds a grant for. The work item can still lack what one requires."}
+    - field: api.workspace.v1.WorkItemDisplay.presentation
+      option: &presentation {description: "How a work item opens. A new member has panel.", enum: [panel, modal, page]}
+    - field: api.workspace.v1.ReplaceWorkItemDisplayRequest.presentation
+      option: *presentation
+    - field: api.workspace.v1.WorkItemDisplay.property_order
+      option: &propertyOrder
+        description: >-
+          Up to 250 keys. A property is a custom field, a field as grants of work_item.view_field name it, or one of status, list,
+          project, created_by, created_at and updated_at.
+    - field: api.workspace.v1.ReplaceWorkItemDisplayRequest.property_order
+      option: *propertyOrder
+    - field: api.workspace.v1.ReplaceWorkItemDisplayRequest.collapsed_sections
+      option: {description: Up to 50 names of the web application.}
     - field: api.workspace.v1.ProjectView.work_item_count
       option: {description: "The work items in the project that the caller may view, without the archived ones. Absent in lists of projects and after a change."}
     - field: api.workspace.v1.CreateWorkItemRequest.title
@@ -1314,15 +1370,18 @@ openapiOptions:
       option: {enum: [user]}
     - field: api.workspace.v1.WorkItemActivity.kind
       option:
-        description: "status_replaced is a change of the status that came with one of the workflow."
-        enum: [created, updated, status_replaced]
+        description: >-
+          transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow.
+        enum: [created, updated, transitioned, status_replaced]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
-      option: {description: "status, or a key as in editableFields."}
+      option: {description: "status, or the key of a field."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
       option: &itemValue
         description: >-
           null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type,
-          priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change.
+          priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name}
+          for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view.
+          The names are those of the time of the change.
         extensions: {x-nullable: true}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.after
       option: *itemValue
@@ -2132,6 +2191,18 @@ openapiOptions:
     - field: api.workspace.v1.UpdateWorkItemRequest.item_id
       option: *uuid
     - field: api.workspace.v1.UpdateWorkItemRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemRequest.expected_status_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.Transition.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.Transition.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemDisplayRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceWorkItemDisplayRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemActivitiesRequest.workspace_id
       option: *uuid

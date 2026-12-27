@@ -50,7 +50,8 @@ service WorkItemService {
   }
 }
 
-// WorkItemView leaves out every field that the caller may not view.
+// WorkItemView leaves out every field that the caller may not view. Whoever changed a work
+// item that they may not view, or no longer, gets only its id and updated_at.
 message WorkItemView {
   message Status {
     string name = 1;
@@ -70,14 +71,22 @@ message WorkItemView {
   // Lists of their own, so that a field can be absent instead of empty.
   message LabelIds { repeated string values = 1; }
   message Assignees { repeated Assignee values = 1; }
+  message FieldKeys { repeated string values = 1; }
+  // Transition is one that the caller holds a grant for from the present status. The work
+  // item can still lack what it requires.
+  message Transition {
+    string id = 1;
+    string to_status_id = 2;
+  }
+  message Transitions { repeated Transition values = 1; }
 
   string id = 1;
-  string key = 2;
-  string title = 3;
-  string list_id = 4;
-  string project_id = 5;
-  string status_id = 6;
-  Status status = 7;
+  optional string key = 2;
+  optional string title = 3;
+  optional string list_id = 4;
+  optional string project_id = 5;
+  optional string status_id = 6;
+  optional Status status = 7;
   optional string type_id = 8;
   // Empty for none.
   optional string priority_id = 9;
@@ -95,12 +104,18 @@ message WorkItemView {
   optional string review_link = 15;
   // Absent once the account is deleted.
   optional Person created_by = 16;
-  google.protobuf.Timestamp created_at = 17;
+  optional google.protobuf.Timestamp created_at = 17;
   google.protobuf.Timestamp updated_at = 18;
   // Absent unless the work item is archived.
   optional google.protobuf.Timestamp archived_at = 19;
-  // The keys of the fields that the caller may edit.
-  repeated string editable_fields = 20;
+  // The keys of the fields that the caller may edit. In a list of work items without the
+  // custom ones.
+  optional FieldKeys editable_fields = 20;
+  // The values of the custom fields by key, null for none. It has every field that the list
+  // enables and every other one with a value. Absent in a list of work items.
+  optional google.protobuf.Struct custom_fields = 21;
+  // In the order of the statuses that they lead to.
+  optional Transitions transitions = 22;
 }
 
 message GetWorkItemFormRequest {
@@ -133,6 +148,9 @@ message WorkItemForm {
   repeated FieldConfiguration.Field fields = 8;
   // The keys of the fields that the caller may fill in.
   repeated string editable_fields = 9;
+  // Who is assigned without a choice: the default assignee of the project, if they could view
+  // the work item. Absent for nobody, and for a caller who may not view the assignees.
+  optional WorkItemView.Person default_assignee = 10;
 }
 
 message ListAssignableMembersRequest {
@@ -203,6 +221,7 @@ message CreateWorkItemRequest {
   optional string priority_id = 6 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
   optional string description = 7 [(buf.validate.field).string.max_len = 50000];
   WorkItemLabelIds label_ids = 8;
+  // Empty for nobody. Without it the default assignee of the project.
   WorkItemAssigneeIds assignees = 9;
   // One of assignees. Empty for none.
   optional string primary_assignee_id = 10 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
@@ -212,6 +231,13 @@ message CreateWorkItemRequest {
   optional string due_date = 12 [(buf.validate.field).string.max_len = 10];
   // An http or https URL. Empty for none.
   optional string review_link = 13 [(buf.validate.field).string.max_len = 2048];
+  // Values by the key of a custom field. Null and an empty list are none.
+  map<string, google.protobuf.Value> custom_fields = 14 [(buf.validate.field).map = {
+    max_pairs: 200
+    keys: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
 }
 
 message GetWorkItemRequest {
@@ -243,6 +269,19 @@ message UpdateWorkItemRequest {
   optional string due_date = 12 [(buf.validate.field).string.max_len = 10];
   // An http or https URL. Empty for none.
   optional string review_link = 13 [(buf.validate.field).string.max_len = 2048];
+  // Values by the key of a custom field. Null and an empty list are none.
+  map<string, google.protobuf.Value> custom_fields = 14 [(buf.validate.field).map = {
+    max_pairs: 200
+    keys: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
+  // Another status, by a transition that the caller holds a grant for.
+  optional string status_id = 15 [(buf.validate.field).string.uuid = true];
+  // The status that the caller saw. Needed with status_id.
+  optional string expected_status_id = 16 [(buf.validate.field).string.uuid = true];
+  // Whether the caller accepts unfinished sub-items.
+  optional bool confirmed = 17;
 }
 
 message ListWorkItemActivitiesRequest {

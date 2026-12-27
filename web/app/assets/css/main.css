@@ -2,7 +2,7 @@
 @import "@fontsource-variable/inter";
 
 /*
- * The attributes of <html> hold the choices of the user, see app/utils/appearance.ts. A missing or
+ * The attributes of <html> hold the choices of the user, see app/utils/preferences.ts. A missing or
  * unknown value means the default. These two variants cover the choice and the system setting.
  */
 @custom-variant dark {
@@ -36,7 +36,7 @@
 :root {
   color-scheme: light dark;
 
-  /* The accent color of the interface. shadcn-vue's own "accent" below is the hover surface. */
+  /* The default accent color. The others are below. shadcn-vue's own "accent" is the hover surface. */
   --primary: light-dark(oklch(0.511 0.262 276.966), oklch(0.673 0.182 276.935));
   --primary-foreground: light-dark(oklch(1 0 0), oklch(0.145 0 0));
   --ring: var(--primary);
@@ -59,6 +59,37 @@
   /* Separates surfaces. The border of a control is --input, which has to stand out more. */
   --border: light-dark(oklch(0.922 0 0), oklch(0.3 0 0));
   --input: light-dark(oklch(0.6 0 0), oklch(0.58 0 0));
+  --sidebar: var(--background);
+}
+
+/*
+ * The accent colors. Each needs 4.5:1 against --background and --primary-foreground in both themes.
+ * They also apply to a part of a page, so that the preferences can show them side by side.
+ */
+[data-accent="indigo"] {
+  --primary: light-dark(oklch(0.511 0.262 276.966), oklch(0.673 0.182 276.935));
+}
+[data-accent="violet"] {
+  --primary: light-dark(oklch(0.541 0.281 293.009), oklch(0.702 0.183 293.541));
+}
+[data-accent="blue"] {
+  --primary: light-dark(oklch(0.546 0.245 262.881), oklch(0.707 0.165 254.624));
+}
+[data-accent="teal"] {
+  --primary: light-dark(oklch(0.511 0.096 186.391), oklch(0.777 0.152 181.912));
+}
+[data-accent="green"] {
+  --primary: light-dark(oklch(0.527 0.154 150.069), oklch(0.792 0.209 151.711));
+}
+[data-accent="orange"] {
+  --primary: light-dark(oklch(0.553 0.195 38.402), oklch(0.75 0.183 55.934));
+}
+[data-accent="rose"] {
+  --primary: light-dark(oklch(0.514 0.222 16.935), oklch(0.712 0.194 13.428));
+}
+
+[data-sidebar-appearance="accent"] {
+  --sidebar: color-mix(in oklab, var(--primary) 10%, var(--background));
 }
 
 [data-theme="light"] {
@@ -106,6 +137,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

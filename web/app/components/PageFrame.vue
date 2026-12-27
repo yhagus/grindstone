@@ -17,7 +17,7 @@ const { appName } = useRuntimeConfig().public;
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium">
           <slot name="navigation" />
           <LanguageSwitcher />
-          <AppearanceDialog />
+          <PreferencesDialog />
         </div>
       </div>
     </header>

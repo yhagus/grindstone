@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ArrowLeftRight, CircleUser, SunMoon } from "@lucide/vue";
+import { ArrowLeftRight, CircleUser, Settings2 } from "@lucide/vue";
 
 import { buttonVariants } from "~/components/ui/button";
-import { appearanceMessages } from "~/messages/appearance";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
+import { preferenceMessages } from "~/messages/preferences";
 
 /** What belongs to the signed-in user in the dashboard of `identity`, and the way to their other one. */
 const props = defineProps<{ identity: DashboardIdentity }>();
@@ -16,9 +16,9 @@ const ITEM_CLASS = "touch-target w-full justify-start";
 const { availableIdentities } = useNuxtApp().$session;
 const { isSelecting, problem, selectIdentity } = useIdentitySelection();
 const profile = useLoadedProfile();
-const appearance = useMessages(appearanceMessages);
 const dashboards = useMessages(dashboardMessages);
 const messages = useMessages(navigationMessages);
+const preferences = useMessages(preferenceMessages);
 
 const contentId = useId();
 const menu = useTemplateRef("menu");
@@ -68,12 +68,12 @@ watch(problem, (reason) => {
         <ArrowLeftRight aria-hidden="true" />
         {{ dashboards[otherIdentity].switchTo }}
       </Button>
-      <AppearanceDialog>
+      <PreferencesDialog>
         <Button variant="ghost" :class="ITEM_CLASS">
-          <SunMoon aria-hidden="true" />
-          {{ appearance.title }}
+          <Settings2 aria-hidden="true" />
+          {{ preferences.title }}
         </Button>
-      </AppearanceDialog>
+      </PreferencesDialog>
       <SignOutButton variant="ghost" :class="ITEM_CLASS" />
     </div>
   </div>

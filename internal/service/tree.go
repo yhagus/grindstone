@@ -81,6 +81,11 @@ func (s *TreeService) MoveList(ctx context.Context, in *v1.MoveListRequest) (*v1
 		biz.NodePlace{From: in.UpdatedAt.AsTime(), ParentID: in.GetParentId(), BeforeID: in.GetBeforeId()}))
 }
 
+func (s *TreeService) RestrictFolder(ctx context.Context, in *v1.RestrictFolderRequest) (*v1.NodeView, error) {
+	return nodeReply(s.Tree.Restrict(ctx, CurrentActor(ctx), in.WorkspaceId, in.FolderId,
+		biz.FolderRestriction{From: in.UpdatedAt.AsTime(), Restricted: in.GetRestricted()}))
+}
+
 func nodeReply(n biz.ReachedNode, err error) (*v1.NodeView, error) {
 	if err != nil {
 		return nil, err

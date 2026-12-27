@@ -25,6 +25,7 @@ const OperationTreeServiceGetTree = "/api.workspace.v1.TreeService/GetTree"
 const OperationTreeServiceListProjectLists = "/api.workspace.v1.TreeService/ListProjectLists"
 const OperationTreeServiceMoveFolder = "/api.workspace.v1.TreeService/MoveFolder"
 const OperationTreeServiceMoveList = "/api.workspace.v1.TreeService/MoveList"
+const OperationTreeServiceRestrictFolder = "/api.workspace.v1.TreeService/RestrictFolder"
 const OperationTreeServiceUpdateFolder = "/api.workspace.v1.TreeService/UpdateFolder"
 const OperationTreeServiceUpdateList = "/api.workspace.v1.TreeService/UpdateList"
 
@@ -37,6 +38,7 @@ type TreeServiceHTTPServer interface {
 	ListProjectLists(context.Context, *ListProjectListsRequest) (*ListProjectListsResponse, error)
 	MoveFolder(context.Context, *MoveFolderRequest) (*NodeView, error)
 	MoveList(context.Context, *MoveListRequest) (*NodeView, error)
+	RestrictFolder(context.Context, *RestrictFolderRequest) (*NodeView, error)
 	UpdateFolder(context.Context, *UpdateFolderRequest) (*NodeView, error)
 	UpdateList(context.Context, *UpdateListRequest) (*NodeView, error)
 }
@@ -52,6 +54,7 @@ func RegisterTreeServiceHTTPServer(s *http.Server, srv TreeServiceHTTPServer) {
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/folders/{folder_id}", _TreeService_UpdateFolder0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/lists/{list_id}", _TreeService_UpdateList0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/folders/{folder_id}/move", _TreeService_MoveFolder0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/folders/{folder_id}/restriction", _TreeService_RestrictFolder0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/lists/{list_id}/move", _TreeService_MoveList0_HTTP_Handler(srv))
 }
 
@@ -253,6 +256,28 @@ func _TreeService_MoveFolder0_HTTP_Handler(srv TreeServiceHTTPServer) func(ctx h
 	}
 }
 
+func _TreeService_RestrictFolder0_HTTP_Handler(srv TreeServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RestrictFolderRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTreeServiceRestrictFolder)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RestrictFolder(ctx, req.(*RestrictFolderRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*NodeView)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _TreeService_MoveList0_HTTP_Handler(srv TreeServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in MoveListRequest
@@ -284,6 +309,7 @@ type TreeServiceHTTPClient interface {
 	ListProjectLists(ctx context.Context, req *ListProjectListsRequest, opts ...http.CallOption) (rsp *ListProjectListsResponse, err error)
 	MoveFolder(ctx context.Context, req *MoveFolderRequest, opts ...http.CallOption) (rsp *NodeView, err error)
 	MoveList(ctx context.Context, req *MoveListRequest, opts ...http.CallOption) (rsp *NodeView, err error)
+	RestrictFolder(ctx context.Context, req *RestrictFolderRequest, opts ...http.CallOption) (rsp *NodeView, err error)
 	UpdateFolder(ctx context.Context, req *UpdateFolderRequest, opts ...http.CallOption) (rsp *NodeView, err error)
 	UpdateList(ctx context.Context, req *UpdateListRequest, opts ...http.CallOption) (rsp *NodeView, err error)
 }
@@ -422,6 +448,23 @@ func (c *TreeServiceHTTPClientImpl) MoveList(ctx context.Context, in *MoveListRe
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *TreeServiceHTTPClientImpl) RestrictFolder(ctx context.Context, in *RestrictFolderRequest, opts ...http.CallOption) (*NodeView, error) {
+	var out NodeView
+	pattern := "/api/v1/workspaces/{workspace_id}/folders/{folder_id}/restriction"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationTreeServiceRestrictFolder),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

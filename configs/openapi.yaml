@@ -279,6 +279,13 @@ openapiOptions:
           a folder that the caller may see, with 409 MOVE_OUTSIDE_PROJECT when that is in another project,
           MOVE_INTO_DESCENDANT when it is the folder itself or below it, and TREE_CHANGED when the folder changed
           after the move started or beforeId is not at the destination.
+    - method: api.workspace.v1.TreeService.RestrictFolder
+      option:
+        description: >-
+          Restricts a folder to the roles assigned in it, or lets people inherit from above again. Needs
+          membership.assign_roles at the folder. When the caller has no role in the folder itself, those that decide
+          for them there are assigned in it. Opening fails with 403 DELEGATION_EXCEEDED when somebody would receive
+          more than the caller holds there. Fails with 409 TREE_CHANGED when the folder changed after the edit started.
     - method: api.workspace.v1.TreeService.MoveList
       option:
         description: >-
@@ -527,6 +534,8 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.MoveFolderRequest
       option: {jsonSchema: {required: [updatedAt, parentId]}}
+    - message: api.workspace.v1.RestrictFolderRequest
+      option: {jsonSchema: {required: [updatedAt, restricted]}}
     - message: api.workspace.v1.MoveListRequest
       option: {jsonSchema: {required: [updatedAt, parentId]}}
     - message: api.workspace.v1.MemberView
@@ -954,6 +963,10 @@ openapiOptions:
       option: {description: The ID of a folder of the same project. Empty for its root.}
     - field: api.workspace.v1.MoveFolderRequest.before_id
       option: {description: The ID of the folder or list at the destination that the folder goes before. Absent for the last place., format: uuid}
+    - field: api.workspace.v1.RestrictFolderRequest.updated_at
+      option: {description: The updatedAt of the folder that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.RestrictFolderRequest.restricted
+      option: {description: Whether assignments above the folder stop counting in it.}
     - field: api.workspace.v1.UpdateListRequest.updated_at
       option: {description: The updatedAt of the list that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.MoveListRequest.updated_at
@@ -1143,6 +1156,10 @@ openapiOptions:
     - field: api.workspace.v1.UpdateFolderRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.UpdateFolderRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.RestrictFolderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RestrictFolderRequest.folder_id
       option: *uuid
     - field: api.workspace.v1.UpdateListRequest.workspace_id
       option: *uuid

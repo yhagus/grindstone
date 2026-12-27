@@ -16,6 +16,10 @@ const props = defineProps<{
   empty: string;
   refreshOnReturn?: boolean;
 }>();
+/** The page to show. Bind it to keep it elsewhere, for example in the address. */
+const requestedPage = defineModel<number>("page", { default: 1 });
+/** Sent whenever the list shows other items. */
+const emit = defineEmits<{ shown: [items: Item[]] }>();
 /** Call `reload` after a change, so that the list shows what the API reports. */
 defineSlots<{
   default(row: { item: Item; reload: () => Promise<void> }): unknown;
@@ -28,7 +32,6 @@ const common = useMessages(commonMessages);
 const messages = useMessages(accessManagementMessages);
 const { describeApiError } = useApiErrorMessages();
 
-const requestedPage = ref(1);
 watch(
   () => props.load,
   () => {
@@ -41,6 +44,8 @@ const {
   error,
   refresh,
 } = useAsyncData(props.name, loadRequestedPage, { watch: [requestedPage, () => props.load] });
+
+watch(list, (current) => emit("shown", current?.items ?? []), { immediate: true });
 
 const pages = computed(() => (list.value ? countPages(list.value) : 1));
 

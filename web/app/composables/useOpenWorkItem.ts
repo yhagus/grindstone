@@ -1,3 +1,5 @@
+import type { components } from "~/generated/api";
+
 /** The work item that the API found at `address`. */
 interface AddressAnswer {
   address: string;
@@ -20,13 +22,27 @@ export interface OpenWorkItem {
    * after a refusal. Fields call it through `useWorkItemEdit()`.
    */
   change(edits: WorkItemEdits): Promise<void>;
+  /** The transitions to offer. The API checks each again. */
+  transitions: ComputedRef<WorkItem["transitions"]>;
+  /**
+   * Moves the work item to another status, after what the user is still editing is saved. Ends like
+   * `change()`. `isConfirmed` accepts unfinished sub-items.
+   */
+  move(toStatusId: string, isConfirmed: boolean): Promise<void>;
   /** What the last changes came to. */
   progress: ComputedRef<"idle" | "saving" | "saved">;
   /** `commit` saves what somebody is still editing. It counts until the calling component is gone. */
   registerEdit(commit: () => Promise<void>): void;
   /** Saves every edit that can be saved, and waits for that. Never throws. */
   finishSaving(): Promise<void>;
+  /** `focus` leads to the controls of `fields`. It counts until the calling component is gone. */
+  registerControls(fields: readonly (keyof WorkItemValues)[], focus: FocusField): void;
+  /** Leads to the controls of the field with `key`. `undefined` while the user cannot edit it here. */
+  findControls(key: WorkItemFieldKey): (() => void) | undefined;
 }
+
+/** Moves the focus to the controls of the field, wherever they are. */
+export type FocusField = (field: keyof WorkItemValues) => void;
 
 /**
  * The open work item, found by its current or a former key. This is the only place that holds it, for a
@@ -97,6 +113,28 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   const pendingChanges = ref(0);
   const wasSaved = ref(false);
 
+  /** Sends a change of `current` and shows the state after it. */
+  async function patch(
+    current: WorkItem,
+    body: components["schemas"]["WorkItemServiceUpdateWorkItemBody"],
+  ): Promise<void> {
+    try {
+      const params = { path: { workspaceId, itemId: current.id } };
+      const changed = await unwrap(
+        $api.PATCH("/api/v1/workspaces/{workspaceId}/work-items/{itemId}", { params, body }),
+      );
+      wasSaved.value = true;
+      // The user may have opened another work item meanwhile.
+      if (item.value?.id !== changed.id) return;
+      // Whoever may no longer view the work item after their own change gets nothing but its ID.
+      if ("key" in changed) data.value = { address: address.value, item: changed };
+      else await reload();
+    } catch (refusal) {
+      if (isVerdict(refusal) && !isRefusal(refusal, "VALIDATION_FAILED")) await reload();
+      throw refusal;
+    }
+  }
+
   /** `before` is the state that the user saw when they made the edit. */
   async function send(before: WorkItem | undefined, edits: WorkItemEdits): Promise<void> {
     const current = item.value;
@@ -105,46 +143,57 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     // that the user saw, the API refuses to replace that.
     const isOutdated = !isSame(readFields(before, edits), readFields(current, edits));
     const { updatedAt } = isOutdated ? before : current;
-    try {
-      const changed = await unwrap(
-        $api.PATCH("/api/v1/workspaces/{workspaceId}/work-items/{itemId}", {
-          params: { path: { workspaceId, itemId: current.id } },
-          body: { ...edits, updatedAt },
-        }),
-      );
-      // The user may have opened another work item meanwhile.
-      if (item.value?.id === changed.id) data.value = { address: address.value, item: changed };
-      wasSaved.value = true;
-    } catch (refusal) {
-      if (isVerdict(refusal) && !isRefusal(refusal, "VALIDATION_FAILED")) await reload();
-      throw refusal;
-    }
+    await patch(current, { ...toWorkItemChange(edits), updatedAt });
   }
 
   /** Two changes at once would refuse each other, so each waits for the one before it. */
   let lastChange: Promise<unknown> = Promise.resolve();
   const commits = new Set<() => Promise<void>>();
+  const controls = shallowReactive(new Map<WorkItemFieldKey, () => void>());
+
+  function enqueue(sendChange: () => Promise<void>): Promise<void> {
+    pendingChanges.value += 1;
+    wasSaved.value = false;
+    const result = lastChange.then(sendChange).finally(() => {
+      pendingChanges.value -= 1;
+    });
+    lastChange = result.catch(() => undefined);
+    return result;
+  }
+
+  async function finishSaving(): Promise<void> {
+    await Promise.all([...commits].map((commit) => commit()));
+  }
+
+  function isEditable(key: WorkItemFieldKey): boolean {
+    return !isInArchivedProject.value && Boolean(item.value?.editableFields.includes(key));
+  }
 
   return {
     item,
     isUnavailable,
     failure: computed(() => (isUnavailable.value ? undefined : error.value?.cause)),
     reload,
-    canEdit(field) {
-      const editable: readonly WorkItemFieldKey[] = item.value?.editableFields ?? [];
-      return !isInArchivedProject.value && editable.includes(WORK_ITEM_FIELD_KEYS[field]);
-    },
+    canEdit: (field) => isEditable(toWorkItemFieldKey(field)),
     change(edits) {
       const before = item.value;
-      pendingChanges.value += 1;
-      wasSaved.value = false;
-      const result = lastChange
-        .then(() => send(before, edits))
-        .finally(() => {
-          pendingChanges.value -= 1;
+      return enqueue(() => send(before, edits));
+    },
+    transitions: computed(() => (isInArchivedProject.value ? [] : (item.value?.transitions ?? []))),
+    async move(toStatusId, isConfirmed) {
+      const seen = item.value;
+      if (!seen) throw new Error("There is no open work item to move");
+      await finishSaving();
+      return enqueue(async () => {
+        const current = item.value;
+        if (current?.id !== seen.id) throw new Error("The work item to move is no longer open");
+        await patch(current, {
+          updatedAt: current.updatedAt,
+          statusId: toStatusId,
+          expectedStatusId: seen.statusId,
+          confirmed: isConfirmed,
         });
-      lastChange = result.catch(() => undefined);
-      return result;
+      });
     },
     progress: computed(() => {
       if (pendingChanges.value > 0) return "saving";
@@ -154,9 +203,17 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
       commits.add(commit);
       onScopeDispose(() => commits.delete(commit));
     },
-    async finishSaving() {
-      await Promise.all([...commits].map((commit) => commit()));
+    finishSaving,
+    registerControls(fields, focus) {
+      const own = fields.map((field) => [toWorkItemFieldKey(field), () => focus(field)] as const);
+      for (const [key, focusField] of own) controls.set(key, focusField);
+      onScopeDispose(() => {
+        for (const [key, focusField] of own) {
+          if (controls.get(key) === focusField) controls.delete(key);
+        }
+      });
     },
+    findControls: (key) => (isEditable(key) ? controls.get(key) : undefined),
   };
 }
 

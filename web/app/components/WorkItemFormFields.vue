@@ -35,22 +35,35 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
     throw refusal;
   }
 });
-const { fields: errors, isExplained } = useWorkItemFieldErrors(error);
+const {
+  fields: errors,
+  isExplained,
+  customFieldKeys,
+  explainCustomField,
+} = useWorkItemFieldErrors(error, () => content.value);
 const problem = computed(() => {
   if (!error.value) return undefined;
   if (isRefusal(error.value, "AUTH_FORBIDDEN")) return messages.value.create.permissionChanged;
-  return describeMissingFields() ?? (isExplained.value ? undefined : describeApiError(error.value));
+  const isExplainedBeside = isExplained.value || customFieldKeys.value.length > 0;
+  return describeMissingFields() ?? (isExplainedBeside ? undefined : describeApiError(error.value));
 });
 
-/** The list can require custom fields that this form does not offer. */
+const customFields = computed(() =>
+  props.form.fields.map(toFormField).filter(({ field }) => canSet(toCustomFieldPath(field.key))),
+);
+
+/** The list can require custom fields that the user may not fill in, or not even view. */
 function describeMissingFields(): string | undefined {
-  const keys = rejectedFields(error.value)
-    .filter((path) => path.split(".")[0] === "customFields")
-    .map((path) => path.split(".")[1]);
-  if (keys.length === 0) return undefined;
-  const missing = props.form.fields.filter(({ field }) => keys.includes(field.key));
   const { requiredFields, hiddenFields } = messages.value.create;
-  if (missing.length === 0) return hiddenFields;
+  const isAnyHidden =
+    rejectedFields(error.value).includes("customFields") ||
+    customFieldKeys.value.some((key) => !props.form.fields.some(({ field }) => field.key === key));
+  if (isAnyHidden) return hiddenFields;
+  const missing = props.form.fields.filter(
+    ({ field }) =>
+      customFieldKeys.value.includes(field.key) && !canSet(toCustomFieldPath(field.key)),
+  );
+  if (missing.length === 0) return undefined;
   return requiredFields(missing.map(({ field }) => field.name).join(", "));
 }
 
@@ -67,11 +80,19 @@ function nameChoices(choices: readonly { id: string; name: string }[]): Record<s
 
 function canSet(field: keyof WorkItemValues): boolean {
   const editable: readonly WorkItemFieldKey[] = props.form.editableFields;
-  return editable.includes(WORK_ITEM_FIELD_KEYS[field]);
+  return editable.includes(toWorkItemFieldKey(field));
 }
 
-function change(edits: Partial<NewWorkItem>): void {
+function change(edits: Partial<Pick<NewWorkItem, StandardWorkItemField | "statusId">>): void {
   content.value = { ...content.value, ...edits };
+}
+
+function changeCustomField({ key }: CustomField, value: CustomFieldValue): void {
+  content.value = { ...content.value, [toCustomFieldPath(key)]: value };
+}
+
+function readCustomValue({ key }: CustomField): CustomFieldValue {
+  return content.value[toCustomFieldPath(key)] ?? null;
 }
 
 function chooseAssignees(assignees: readonly string[]): void {
@@ -141,6 +162,7 @@ function chooseAssignees(assignees: readonly string[]): void {
       :list-id="listId"
       can-edit-assignees
       :can-edit-primary="canSet('primaryAssigneeId')"
+      :known="form.defaultAssignee && [form.defaultAssignee]"
       :errors="errors"
       @update:assignees="chooseAssignees"
       @update:primary-id="change({ primaryAssigneeId: $event })"
@@ -183,8 +205,16 @@ function chooseAssignees(assignees: readonly string[]): void {
       :error="errors.reviewLink"
       @update:model-value="change({ reviewLink: $event })"
     />
-    <!-- The custom fields in `form.fields` belong here, each in a <CustomFieldInput> with `listId`, once
-         the API stores their values (#57). `toWorkItemCreation()` has to send them then. -->
+    <DescribedFieldInput
+      v-for="{ field, isRequired } in customFields"
+      :key="field.id"
+      :model-value="readCustomValue(field)"
+      :field="field"
+      :is-required="isRequired"
+      :list-id="listId"
+      :error="explainCustomField(field)"
+      @update:model-value="changeCustomField(field, $event)"
+    />
 
     <Button
       type="submit"

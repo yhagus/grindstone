@@ -19,7 +19,7 @@ const fields = defineMessages<Record<StandardField, string>>({
   },
   id: {
     description: "Deskripsi",
-    type: "Tipe",
+    type: "Jenis",
     priority: "Prioritas",
     labels: "Label",
     assignees: "Penerima tugas",

@@ -29,7 +29,9 @@ function findByKey(event: KeyboardEvent): Command | undefined {
   if (hasOpenDialog()) return undefined;
   return allCommands.value.find(({ singleKey, modifiedKey }) => {
     if (modifiedKey) return !isInEditor(event) && isModifiedPress(event, modifiedKey);
-    return singleKey && !isInField(event) && isSinglePress(event, singleKey);
+    if (!singleKey || isInField(event)) return false;
+    if (singleKey === "enter" && isOnControl(event)) return false;
+    return isSinglePress(event, singleKey);
   });
 }
 

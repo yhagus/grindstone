@@ -31,10 +31,15 @@ loadSidebar(props.identity);
 const { breadcrumbs } = useNavigation(props.identity);
 const { sidebar, changeSidebar, toggleSidebar } = useSidebar(props.identity);
 const { showDialog } = useFrameDialogs();
+
+/** How the open work item covers the frame. The keyboard and screen readers skip what is behind it. */
+const workItems = useWorkItemNavigation();
+const presentation = computed(() => workItems.value?.presentation);
+const isCovered = computed(() => presentation.value === "modal" || presentation.value === "screen");
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col">
+  <div class="flex min-h-dvh flex-col" :inert="isCovered">
     <SkipLink />
 
     <header
@@ -108,7 +113,11 @@ const { showDialog } = useFrameDialogs();
         </nav>
       </DashboardSidebar>
 
-      <div class="flex min-w-0 flex-1 flex-col gap-6 px-5 pt-4 md:px-8">
+      <div
+        class="flex min-w-0 flex-1 flex-col gap-6 px-5 pt-4 md:px-8"
+        :class="{ 'lg:mr-(--work-item-panel-width)': presentation === 'panel' }"
+        :inert="presentation === 'page'"
+      >
         <PageBreadcrumbs v-if="isOpen" :breadcrumbs="breadcrumbs" />
         <main id="main-content" tabindex="-1" class="flex-1 space-y-6 pb-12 outline-none">
           <Alert v-if="identityProblem" variant="destructive">

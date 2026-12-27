@@ -19,6 +19,8 @@ export interface WorkItemEdit {
   /** Saves the edit after the user saw why it is not saved yet. */
   saveAnyway(): Promise<void>;
   discard(): void;
+  /** `focus` leads to the controls of a field, for whoever has to fill it in. */
+  registerControls(focus: FocusField): void;
 }
 
 /**
@@ -92,5 +94,6 @@ export function useWorkItemEdit(
       error.value = undefined;
       refusedEdits = undefined;
     },
+    registerControls: (focus) => openItem.registerControls(fields, focus),
   };
 }

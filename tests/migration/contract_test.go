@@ -163,7 +163,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "page.view", "page.create", "comment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "page.view", "page.create", "comment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.transition",
 	)
@@ -240,7 +240,19 @@ var (
 		"id": id, "name": text, "color": text, "isStarted": boolean, "isCompleted": boolean, "isCancelled": boolean,
 		"effect": categoryEffect, "createdAt": instant, "updatedAt": instant,
 	})
-	statusCategories   = new(arrayOf(*statusCategoryView))
+	statusCategories = new(arrayOf(*statusCategoryView))
+	workItemTypeView = object(map[string]shape{
+		"id": id, "name": text, "icon": text, "color": text, "description": text, "createdAt": instant, "updatedAt": instant,
+	})
+	priorityView     = object(map[string]shape{"id": id, "name": text, "icon": text, "color": text, "createdAt": instant, "updatedAt": instant})
+	labelView        = object(map[string]shape{"id": id, "name": text, "color": text, "createdAt": instant, "updatedAt": instant})
+	workItemSettings = object(map[string]shape{
+		"restricted": boolean, "updatedAt": instant, "priorities": arrayOf(*priorityView), "labels": arrayOf(*labelView),
+		"types": arrayOf(*object(map[string]shape{
+			"id": id, "name": text, "icon": text, "color": text, "description": text, "createdAt": instant, "updatedAt": instant, "isAvailable": boolean,
+		})),
+	})
+	newOrder           = object(map[string]shape{"ids": arrayOf(id), "expectedIds": arrayOf(id)})
 	workflowStatusView = object(map[string]shape{"id": id, "name": text, "color": text, "categoryId": id, "effect": categoryEffect})
 	requirementKind    = oneOf("field", "custom_field", "relationship", "review_link", "children_finished")
 	childrenPolicy     = oneOf("allow", "warn", "block")
@@ -307,6 +319,8 @@ var (
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
 			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
+			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN",
+			"LABEL_CHANGED", "LABEL_NAME_TAKEN",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
@@ -459,6 +473,31 @@ var operations = map[string]operation{
 	"StatusCategoryService_ArrangeStatusCategories": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/status-categories/order", status: 200, reply: statusCategories,
 		request: object(map[string]shape{"ids": arrayOf(id), "expectedIds": arrayOf(id)})},
 	"StatusCategoryService_DeleteStatusCategory": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/status-categories/{categoryId}", status: 204},
+
+	"WorkItemTypeService_ListWorkItemTypes": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-types", status: 200, reply: new(arrayOf(*workItemTypeView))},
+	"WorkItemTypeService_CreateWorkItemType": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-types", status: 201, reply: workItemTypeView,
+		request: object(map[string]shape{"name": text, "color": text, "icon?": text, "description?": text})},
+	"WorkItemTypeService_UpdateWorkItemType": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-types/{typeId}", status: 200, reply: workItemTypeView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "color?": text, "icon?": text, "description?": text})},
+	"WorkItemTypeService_ArrangeWorkItemTypes": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-item-types/order", status: 200, reply: new(arrayOf(*workItemTypeView)), request: newOrder},
+	"WorkItemTypeService_DeleteWorkItemType":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-types/{typeId}", status: 204},
+
+	"WorkItemPriorityService_ListWorkItemPriorities": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-priorities", status: 200, reply: new(arrayOf(*priorityView))},
+	"WorkItemPriorityService_CreateWorkItemPriority": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-priorities", status: 201, reply: priorityView,
+		request: object(map[string]shape{"name": text, "color": text, "icon?": text})},
+	"WorkItemPriorityService_UpdateWorkItemPriority": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-priorities/{priorityId}", status: 200, reply: priorityView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "color?": text, "icon?": text})},
+	"WorkItemPriorityService_ArrangeWorkItemPriorities": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-item-priorities/order", status: 200, reply: new(arrayOf(*priorityView)), request: newOrder},
+	"WorkItemPriorityService_DeleteWorkItemPriority":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-priorities/{priorityId}", status: 204},
+
+	"ProjectWorkItemService_GetWorkItemSettings": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/work-item-settings", status: 200, reply: workItemSettings},
+	"ProjectWorkItemService_SelectWorkItemTypes": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/work-item-types", status: 200, reply: workItemSettings,
+		request: object(map[string]shape{"updatedAt": instant, "restricted": boolean, "typeIds?": arrayOf(id)})},
+	"ProjectWorkItemService_CreateLabel": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels", status: 201, reply: labelView,
+		request: object(map[string]shape{"name": text, "color": text})},
+	"ProjectWorkItemService_UpdateLabel": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels/{labelId}", status: 200, reply: labelView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "color?": text})},
+	"ProjectWorkItemService_DeleteLabel": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels/{labelId}", status: 204},
 
 	"WorkflowService_ListWorkflows": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/workflows", status: 200, reply: workflowPage,
 		query: map[string]shape{"page": integer, "limit": integer}},
@@ -1038,6 +1077,56 @@ func testResponses(t *testing.T, base, inbox string) {
 	arranging := request{token: owner, params: workspaceID, body: orderBody(turned, order)}
 	c.ok(t, "StatusCategoryService_ArrangeStatusCategories", arranging)
 	c.fail(t, "StatusCategoryService_ArrangeStatusCategories", arranging, 409, "STATUS_CATEGORY_CHANGED")
+
+	// Types and priorities share their rules, so each gets the same requests.
+	for _, catalog := range []struct{ create, update, list, arrange, remove, code string }{
+		{"WorkItemTypeService_CreateWorkItemType", "WorkItemTypeService_UpdateWorkItemType", "WorkItemTypeService_ListWorkItemTypes",
+			"WorkItemTypeService_ArrangeWorkItemTypes", "WorkItemTypeService_DeleteWorkItemType", "WORK_ITEM_TYPE"},
+		{"WorkItemPriorityService_CreateWorkItemPriority", "WorkItemPriorityService_UpdateWorkItemPriority", "WorkItemPriorityService_ListWorkItemPriorities",
+			"WorkItemPriorityService_ArrangeWorkItemPriorities", "WorkItemPriorityService_DeleteWorkItemPriority", "WORK_ITEM_PRIORITY"},
+	} {
+		creating := request{token: owner, params: workspaceID, body: `{"name":"Blocker","icon":"flag","color":"#0091ff"}`}
+		created, _ := c.ok(t, catalog.create, creating)
+		c.fail(t, catalog.create, creating, 409, catalog.code+"_NAME_TAKEN")
+		c.fail(t, catalog.create, request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "color", "name")
+		createdID := []string{workspaceID[0], field(t, created, "id")}
+		editing := request{token: owner, params: createdID, body: `{"updatedAt":"` + field(t, created, "updatedAt") + `","color":"#000000"}`}
+		c.ok(t, catalog.update, editing)
+		c.fail(t, catalog.update, editing, 409, catalog.code+"_CHANGED")
+		c.ok(t, catalog.remove, request{token: owner, params: createdID})
+		c.fail(t, catalog.remove, request{token: owner, params: createdID}, 404, "NOT_FOUND")
+		choices, _ := c.ok(t, catalog.list, request{token: owner, params: workspaceID})
+		var ids []string
+		for _, item := range choices.([]any) {
+			ids = append(ids, field(t, item, "id"))
+		}
+		reversed := slices.Clone(ids)
+		slices.Reverse(reversed)
+		ranking := request{token: owner, params: workspaceID, body: orderBody(reversed, ids)}
+		c.ok(t, catalog.arrange, ranking)
+		c.fail(t, catalog.arrange, ranking, 409, catalog.code+"_CHANGED")
+	}
+
+	// What the work items of a project can be.
+	labelled, _ := c.ok(t, "ProjectService_CreateProject", request{token: owner, params: workspaceID, body: `{"name":"Labelled","identifier":"LBL"}`})
+	labelledID := []string{workspaceID[0], field(t, labelled, "id")}
+	offered, _ := c.ok(t, "ProjectWorkItemService_GetWorkItemSettings", request{token: owner, params: labelledID})
+	onlyType := field(t, offered.(map[string]any)["types"].([]any)[0], "id")
+	selecting := request{token: owner, params: labelledID, body: `{"updatedAt":"` + field(t, offered, "updatedAt") + `","restricted":true,"typeIds":["` + onlyType + `"]}`}
+	c.ok(t, "ProjectWorkItemService_SelectWorkItemTypes", selecting)
+	c.fail(t, "ProjectWorkItemService_SelectWorkItemTypes", selecting, 409, "PROJECT_CHANGED")
+	c.fail(t, "ProjectWorkItemService_SelectWorkItemTypes", request{token: owner, params: labelledID, body: "{}"}, 400, "VALIDATION_FAILED", "restricted", "updatedAt")
+	c.fail(t, "WorkItemTypeService_DeleteWorkItemType", request{token: owner, params: []string{workspaceID[0], onlyType}}, 409, "WORK_ITEM_TYPE_IN_USE")
+	labelling := request{token: owner, params: labelledID, body: `{"name":"Backend","color":"#0091ff"}`}
+	label, _ := c.ok(t, "ProjectWorkItemService_CreateLabel", labelling)
+	c.fail(t, "ProjectWorkItemService_CreateLabel", labelling, 409, "LABEL_NAME_TAKEN")
+	labelID := append(slices.Clone(labelledID), field(t, label, "id"))
+	relabelling := request{token: owner, params: labelID, body: `{"updatedAt":"` + field(t, label, "updatedAt") + `","name":"API"}`}
+	c.ok(t, "ProjectWorkItemService_UpdateLabel", relabelling)
+	c.fail(t, "ProjectWorkItemService_UpdateLabel", relabelling, 409, "LABEL_CHANGED")
+	c.ok(t, "ProjectWorkItemService_GetWorkItemSettings", request{token: owner, params: labelledID})
+	c.ok(t, "ProjectWorkItemService_DeleteLabel", request{token: owner, params: labelID})
+	c.fail(t, "ProjectWorkItemService_DeleteLabel", request{token: owner, params: labelID}, 404, "NOT_FOUND")
 
 	// Workflows, chosen for a project and a list.
 	newWorkflow := request{token: owner, params: workspaceID, body: `{"name":"Delivery","description":"Ours","statuses":[` + newStatus("Open", "#3e63dd", order[0]) + `]}`}

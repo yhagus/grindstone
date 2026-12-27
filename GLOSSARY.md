@@ -60,9 +60,11 @@ _Avoid_ Issue, ticket, task
 
 **Sub-item** — A work item with a parent work item. It has its own key, assignees, dates, priority and status.
 
-**Work Item Type** — A classification for the kind of work an item represents, such as a Bug or Feature.
+**Work Item Type** — A classification for the kind of work an item represents, such as a Bug or Feature. The workspace defines the types, and a project can restrict itself to some of them.
 
-**Priority** — A ranked indication of how urgently a team should address a work item.
+**Priority** — A ranked indication of how urgently a team should address a work item. The workspace ranks its priorities, the most urgent first. A name has no effect of its own.
+
+**Label** — A colored mark for the work items of one project. Other projects do not know it.
 
 **Custom Field** — A workspace-defined property that a project or list can use to capture information about a work item, such as its target environment.
 

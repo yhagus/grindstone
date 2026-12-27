@@ -23,6 +23,9 @@ type Workspace struct {
 	PresetsSeededAt *time.Time
 	// CategoriesSeededAt is nil until the workspace received its status categories.
 	CategoriesSeededAt *time.Time
+	// WorkItemCatalogsSeededAt is nil until the workspace received its work item types
+	// and priorities.
+	WorkItemCatalogsSeededAt *time.Time
 }
 
 // sameRevision reports whether a change that started from the state dated from meets
@@ -123,8 +126,8 @@ type WorkspaceUsecase struct {
 	Audit   *Auditor
 }
 
-// Create stores a workspace with its presets, its status categories and its owner
-// as the first member, who holds the preset for owners. The owner is the user with
+// Create stores a workspace with its presets, its status categories, its work item
+// types and priorities, and its owner as the first member, who holds the preset for owners. The owner is the user with
 // the address ownerEmail or, when that is empty, the creator, who then has to act
 // as Staff: an Administrator gets WorkspaceOwnerRequired. Create returns
 // WorkspaceOwnerIneligible unless the owner has an enabled Staff identity, and

@@ -6,20 +6,23 @@ import "grindstone/internal/service"
 // a service, add its field here, construct it in cmd/server/main.go and
 // register it in NewHTTPServer and, in dual-transport projects, NewGRPCServer.
 type Services struct {
-	Health           *service.HealthService
-	Auth             *service.AuthService
-	Users            *service.UserService
-	Roles            *service.RoleService
-	Settings         *service.SettingsService
-	Invitations      *service.InvitationService
-	Workspaces       *service.WorkspaceService
-	Memberships      *service.MembershipService
-	WorkspaceRoles   *service.WorkspaceRoleService
-	Projects         *service.ProjectService
-	Trees            *service.TreeService
-	Trash            *service.TrashService
-	StatusCategories *service.StatusCategoryService
-	Workflows        *service.WorkflowService
-	Navigations      *service.NavigationService
-	Preferences      *service.PreferencesService
+	Health             *service.HealthService
+	Auth               *service.AuthService
+	Users              *service.UserService
+	Roles              *service.RoleService
+	Settings           *service.SettingsService
+	Invitations        *service.InvitationService
+	Workspaces         *service.WorkspaceService
+	Memberships        *service.MembershipService
+	WorkspaceRoles     *service.WorkspaceRoleService
+	Projects           *service.ProjectService
+	Trees              *service.TreeService
+	Trash              *service.TrashService
+	StatusCategories   *service.StatusCategoryService
+	WorkItemTypes      *service.WorkItemTypeService
+	WorkItemPriorities *service.WorkItemPriorityService
+	ProjectWorkItems   *service.ProjectWorkItemService
+	Workflows          *service.WorkflowService
+	Navigations        *service.NavigationService
+	Preferences        *service.PreferencesService
 }

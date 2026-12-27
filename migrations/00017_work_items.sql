@@ -197,6 +197,52 @@ CREATE TABLE work_item_activities (
 CREATE INDEX work_item_activities_item_idx ON work_item_activities (workspace_id, item_id, at DESC, id DESC);
 CREATE INDEX work_item_activities_actor_idx ON work_item_activities (actor_id);
 
+-- What a work item has in a custom field: one row, or one for each option, user or work item
+-- of a list. The type of the field says which column has the value.
+CREATE TABLE work_item_field_values (
+    workspace_id uuid NOT NULL,
+    item_id uuid NOT NULL,
+    field_id uuid NOT NULL,
+    text_value text,
+    number_value numeric,
+    date_value date,
+    time_value timestamptz,
+    boolean_value boolean,
+    option_id uuid,
+    user_id uuid,
+    other_item_id uuid,
+    CONSTRAINT work_item_field_values_key UNIQUE NULLS NOT DISTINCT (item_id, field_id, option_id, user_id, other_item_id),
+    CONSTRAINT work_item_field_values_one_check CHECK (
+        num_nonnulls(text_value, number_value, date_value, time_value, boolean_value, option_id, user_id, other_item_id) = 1),
+    FOREIGN KEY (workspace_id, item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, field_id) REFERENCES custom_fields (workspace_id, id),
+    FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_memberships (workspace_id, user_id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, other_item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE
+);
+-- For comparisons within a field. A long text is too large for an index, so compare its
+-- start first.
+CREATE INDEX work_item_field_values_field_idx ON work_item_field_values (workspace_id, field_id);
+CREATE INDEX work_item_field_values_text_idx ON work_item_field_values (field_id, left(text_value, 100)) WHERE text_value IS NOT NULL;
+CREATE INDEX work_item_field_values_number_idx ON work_item_field_values (field_id, number_value) WHERE number_value IS NOT NULL;
+CREATE INDEX work_item_field_values_date_idx ON work_item_field_values (field_id, date_value) WHERE date_value IS NOT NULL;
+CREATE INDEX work_item_field_values_time_idx ON work_item_field_values (field_id, time_value) WHERE time_value IS NOT NULL;
+CREATE INDEX work_item_field_values_boolean_idx ON work_item_field_values (field_id, boolean_value) WHERE boolean_value IS NOT NULL;
+CREATE INDEX work_item_field_values_option_idx ON work_item_field_values (field_id, option_id) WHERE option_id IS NOT NULL;
+CREATE INDEX work_item_field_values_user_idx ON work_item_field_values (workspace_id, user_id, field_id) WHERE user_id IS NOT NULL;
+CREATE INDEX work_item_field_values_other_item_idx ON work_item_field_values (workspace_id, other_item_id, field_id) WHERE other_item_id IS NOT NULL;
+
+-- How a member likes to see the work items of one workspace, gone with the membership. The
+-- lists hold text.
+CREATE TABLE work_item_displays (
+    workspace_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    presentation text NOT NULL,
+    property_order jsonb NOT NULL,
+    collapsed_sections jsonb NOT NULL,
+    PRIMARY KEY (workspace_id, user_id),
+    FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_memberships (workspace_id, user_id) ON DELETE CASCADE
+);
+
 -- A preset that lost workspace.update was customized and stays as it is.
 INSERT INTO role_permissions (role_id, permission)
 SELECT roles.id, added.permission
@@ -210,6 +256,8 @@ ON CONFLICT DO NOTHING;
 -- The former code does not know them, in whatever role they are.
 DELETE FROM role_permissions WHERE permission IN ('work_item.configure', 'field.manage');
 
+DROP TABLE work_item_displays;
+DROP TABLE work_item_field_values;
 DROP TABLE work_item_activities;
 -- The former code knows the identifiers of existing projects alone.
 DELETE FROM project_identifiers WHERE project_id NOT IN (SELECT id FROM projects);

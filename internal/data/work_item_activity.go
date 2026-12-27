@@ -25,6 +25,13 @@ type referenceDocument struct {
 	Name string `json:"name"`
 }
 
+// itemDocument is a biz.ItemReference within a changeDocument.
+type itemDocument struct {
+	ID    string `json:"id"`
+	Key   string `json:"key"`
+	Title string `json:"title"`
+}
+
 // changeValue returns a value of a biz.FieldChange as a changeDocument holds it.
 func changeValue(value any) any {
 	switch value := value.(type) {
@@ -34,6 +41,12 @@ func changeValue(value any) any {
 		documents := make([]referenceDocument, len(value))
 		for i, r := range value {
 			documents[i] = referenceDocument(r)
+		}
+		return documents
+	case []biz.ItemReference:
+		documents := make([]itemDocument, len(value))
+		for i, r := range value {
+			documents[i] = itemDocument(r)
 		}
 		return documents
 	default:

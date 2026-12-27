@@ -128,6 +128,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	activations := &service.FieldActivationService{Activations: biz.FieldActivationUsecase{Repo: store, Audit: audit}}
 	items := &service.WorkItemService{Items: biz.WorkItemUsecase{Repo: store, Outbox: outbox, Audit: audit}}
 	workflows := &service.WorkflowService{Workflows: biz.WorkflowUsecase{Repo: store, Outbox: outbox, Audit: audit}, Roles: workspaceRoles.Roles, Tree: trees.Tree}
+	displays := &service.WorkItemDisplayService{Displays: biz.WorkItemDisplayUsecase{Repo: store}}
 	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
 	preferences := &service.PreferencesService{Preferences: biz.PreferencesUsecase{Repo: store}}
 	guard := server.NewGuard(cfg, cache)
@@ -143,7 +144,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Workflows: workflows, Navigations: navigations, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		transports := server.NewTransports(cfg, services, guard, observer)

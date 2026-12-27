@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// WorkItemDisplayService keeps how each member likes to see the work items of a workspace.
+service WorkItemDisplayService {
+  rpc GetWorkItemDisplay(GetWorkItemDisplayRequest) returns (WorkItemDisplay) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-display"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ReplaceWorkItemDisplay(ReplaceWorkItemDisplayRequest) returns (WorkItemDisplay) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-item-display" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message WorkItemDisplay {
+  // How a work item opens.
+  string presentation = 1;
+  // The keys of the properties in the order of the member. It leaves out a key that names
+  // no property now.
+  repeated string property_order = 2;
+  // The sections that the member closed, by the names that the web application gives them.
+  repeated string collapsed_sections = 3;
+}
+
+message PropertyKeys {
+  repeated string values = 1 [(buf.validate.field).repeated = {
+    max_items: 250
+    unique: true
+    items: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
+}
+// SectionNames are names of the web application. The server does not know them.
+message SectionNames {
+  repeated string values = 1 [(buf.validate.field).repeated = {
+    max_items: 50
+    unique: true
+    items: {
+      string: {
+        max_len: 64
+        pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+      }
+    }
+  }];
+}
+
+message GetWorkItemDisplayRequest { string workspace_id = 1; }
+// ReplaceWorkItemDisplayRequest replaces everything that the member saved.
+message ReplaceWorkItemDisplayRequest {
+  string workspace_id = 1;
+  string presentation = 2 [(buf.validate.field).string = {in: ["panel", "modal", "page"]}];
+  PropertyKeys property_order = 3 [(buf.validate.field).required = true];
+  SectionNames collapsed_sections = 4 [(buf.validate.field).required = true];
+}

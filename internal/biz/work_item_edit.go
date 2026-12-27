@@ -2,6 +2,8 @@ package biz
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -11,28 +13,81 @@ type WorkItemPatch struct {
 	// From is the UpdatedAt of the state that the changes started from.
 	From time.Time
 	WorkItemValues
+	// StatusID is another status, or nil. ExpectedStatusID is the one that the actor saw.
+	StatusID         *string
+	ExpectedStatusID string
+	// Confirmed accepts unfinished sub-items.
+	Confirmed bool
 }
 
 // editedFields returns the keys of the fields for which patch, which is canonical, needs a
-// right. A field with its present value needs none, unless the actor may not view it: the
-// answer would tell them the value.
-func (patch WorkItemPatch) editedFields(i ReachedWorkItem) []string {
-	var keys []string
-	for _, f := range patch.named(i.WorkItem) {
-		if f.differs || !i.Views(f.key) {
-			keys = append(keys, f.key)
+// right: standard ones, and custom ones, of which the workspace defines defined. A field with
+// its present value needs none, unless the actor may not view it: the answer would tell them
+// the value.
+func (patch WorkItemPatch) editedFields(ctx context.Context, i ReachedWorkItem, defined []CustomField) (standard, custom []string, err error) {
+	needing := func(named []namedField) []string {
+		var keys []string
+		for _, f := range named {
+			if f.differs || !i.Views(f.key) {
+				keys = append(keys, f.key)
+			}
 		}
+		return keys
 	}
-	return keys
+	named, err := patch.customNamed(ctx, defined, i.seen(i.hides))
+	return needing(patch.standardNamed(i.WorkItem)), needing(named), err
+}
+
+// movesFrom reports whether patch, which is canonical, asks for a transition of a work item
+// in the status with statusID. The present status is no change, unless the actor saw
+// another one.
+func (patch WorkItemPatch) movesFrom(statusID string) bool {
+	return patch.StatusID != nil && (*patch.StatusID != statusID || patch.ExpectedStatusID != statusID)
+}
+
+// requireRights returns nil when the actor may make the whole change of i, which needs a
+// right to edit each of the fields and, when moves is set, the transition. Without the right
+// for every part it returns Forbidden, or NotFound when they may not even view i and hold
+// none. It returns StatusChanged when i left the status that they saw.
+func (patch WorkItemPatch) requireRights(i ReachedWorkItem, fields []string, moves bool) error {
+	change := WorkItemChange{Fields: fields}
+	if moves {
+		change.FromStatus, change.ToStatus = patch.ExpectedStatusID, *patch.StatusID
+	}
+	if !i.Viewable() && !slices.ContainsFunc(change.Actions(), i.rights.Permits) {
+		return NotFound
+	}
+	needed := WorkItemChange{Fields: fields}.Actions()
+	if !i.Viewable() {
+		// A conflict, or the lack of one, would tell the status to somebody who may not move
+		// the work item from it.
+		if patch.StatusID != nil && *patch.StatusID == patch.ExpectedStatusID {
+			return Forbidden
+		}
+		needed = change.Actions()
+	}
+	if err := i.rights.requireAll(needed); err != nil {
+		return err
+	}
+	if moves && patch.ExpectedStatusID != i.Status.ID {
+		return StatusChanged
+	}
+	return i.rights.requireAll(change.Actions())
 }
 
 // Update applies patch to the work item with id, all of it or nothing. Every field that
-// changes needs EditWorkItemField for its key, judged on the state before the change. The
-// history gets one entry, and an outbox event announces it. Update returns WorkItemChanged
-// when the work item is no longer as the patch started from, ProjectArchived, and what
-// WorkItemValues.valued does.
+// changes needs EditWorkItemField for its key, and another status its transition, judged on
+// the state before the change. Whoever holds the rights needs none to view the work item,
+// see ReachedWorkItem.Viewable. The history gets one entry, and an outbox event announces
+// it. Update returns, in this order, what requireRights does, WorkItemChanged when the work
+// item is no longer as the patch started from, ProjectArchived, what WorkItemValues.valued
+// does, and what RequireTransition does about the values after the change.
 func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, id string, patch WorkItemPatch) (_ ReachedWorkItem, err error) {
 	id, patch.WorkItemValues = strings.ToLower(id), patch.canonical()
+	patch.StatusID, patch.ExpectedStatusID = lowered(patch.StatusID), strings.ToLower(patch.ExpectedStatusID)
+	if patch.StatusID != nil && patch.ExpectedStatusID == "" {
+		return ReachedWorkItem{}, MissingExpectedStatus
+	}
 	event := AuditEvent{Action: AuditWorkItemUpdate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"item_id": id}}
 	defer func() { uc.auditRefusal(ctx, event, err) }()
 	var saved ReachedWorkItem
@@ -41,36 +96,41 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		if err != nil {
 			return err
 		}
-		stored, err := w.WorkItem(ctx, workspace.ID, id)
+		before, err := readForChange(ctx, w, actor, workspace.ID, id)
 		if err != nil {
 			return err
 		}
-		before, err := reachWorkItem(ctx, w, actor, stored)
+		defined, err := w.CustomFields(ctx, workspace.ID)
 		if err != nil {
 			return err
 		}
-		edited := patch.editedFields(before)
+		standard, custom, err := patch.editedFields(ctx, before, defined)
+		if err != nil {
+			return err
+		}
+		edited, moves := append(append([]string{}, standard...), custom...), patch.movesFrom(before.Status.ID)
 		event.Details["fields"] = edited
-		if err := before.rights.requireAll(WorkItemChange{Fields: edited}.Actions()); err != nil {
+		if moves {
+			event.Details["from_status_id"], event.Details["to_status_id"] = patch.ExpectedStatusID, *patch.StatusID
+		}
+		if err := patch.requireRights(before, edited, moves); err != nil {
 			return err
 		}
 		if !sameRevision(patch.From, before.UpdatedAt) {
 			return WorkItemChanged
 		}
-		place, err := findItemPlace(ctx, w, workspace.ID, before.ListID)
+		after, err := uc.edited(ctx, w, actor, patch, before, custom)
 		if err != nil {
 			return err
 		}
-		if err := place.project.requireActive(); err != nil {
-			return err
-		}
-		settings, err := readWorkItemSettings(ctx, w, place.project)
-		if err != nil {
-			return err
-		}
-		after, err := patch.valued(ctx, w, place, settings, before.WorkItem)
-		if err != nil {
-			return err
+		kind := ItemUpdated
+		if moves {
+			kind = ItemTransitioned
+			after.Status, err = RequireTransition(ctx, w, actor, workspace.ID, SubmittedTransition{Resource: before.resource(), ListID: before.ListID,
+				StatusID: before.Status.ID, ExpectedStatusID: patch.ExpectedStatusID, ToStatusID: *patch.StatusID, Item: after.transitionItem(), Confirmed: patch.Confirmed})
+			if err != nil {
+				return err
+			}
 		}
 		changes := itemChanges(before.WorkItem, after)
 		if len(changes) == 0 {
@@ -80,22 +140,65 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		if err := w.UpdateWorkItem(ctx, after); err != nil {
 			return err
 		}
-		if err := uc.recordItemActivity(ctx, w, ItemUpdated, after, actor, changes); err != nil {
+		if err := w.SaveFieldValues(ctx, after, custom); err != nil {
 			return err
 		}
-		if stored, err = w.WorkItem(ctx, workspace.ID, id); err != nil {
-			return err
-		}
-		state, err := w.ActorAccess(ctx, actor, workspace.ID, stored.ScopeID)
-		if err != nil {
+		if err := uc.recordItemActivity(ctx, w, kind, after, actor, changes); err != nil {
 			return err
 		}
 		// The change can take away what allowed it, such as an assignment.
-		saved = ReachedWorkItem{stored, state.DecideOn(actor.UserID, stored.resource())}
-		return nil
+		saved, err = readForChange(ctx, w, actor, workspace.ID, id)
+		return err
 	})
 	if err != nil {
 		return ReachedWorkItem{}, err
 	}
 	return saved, nil
+}
+
+// readForChange returns the work item with id and what the actor may do with it, also when
+// they may not view it.
+func readForChange(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID, id string) (ReachedWorkItem, error) {
+	stored, err := w.WorkItem(ctx, workspaceID, id)
+	if err != nil {
+		return ReachedWorkItem{}, err
+	}
+	state, err := w.ActorAccess(ctx, actor, workspaceID, stored.ScopeID)
+	if err != nil {
+		return ReachedWorkItem{}, err
+	}
+	return ReachedWorkItem{WorkItem: stored, rights: state.DecideOn(actor.UserID, stored.resource())}.detailed(ctx, w, actor)
+}
+
+// edited returns before with the values of patch, those in the custom fields with keys
+// included. It returns ProjectArchived and what WorkItemValues.valued does.
+func (uc WorkItemUsecase) edited(ctx context.Context, w WorkItemWriter, actor Actor, patch WorkItemPatch, before ReachedWorkItem, keys []string) (WorkItem, error) {
+	place, err := findItemPlace(ctx, w, before.WorkspaceID, before.ListID)
+	if err != nil {
+		return WorkItem{}, err
+	}
+	if err := place.project.requireActive(); err != nil {
+		return WorkItem{}, err
+	}
+	settings, err := readWorkItemSettings(ctx, w, place.project)
+	if err != nil {
+		return WorkItem{}, err
+	}
+	custom := itemFieldEditor{reader: w, actor: actor, fields: before.fields, views: before.Views, hides: before.hides}
+	return patch.valued(ctx, custom, place, settings, before.WorkItem, keys)
+}
+
+// transitionItem returns what counts of i when it takes a transition. This is the one place
+// to add relationships and sub-items once work items have them.
+func (i WorkItem) transitionItem() TransitionItem {
+	item := TransitionItem{Fields: map[string]string{}, CustomFields: map[string]string{}, ReviewLink: i.ReviewLink}
+	for _, f := range itemFieldValues {
+		if value := f.value(i); value != nil {
+			item.Fields[f.key] = fmt.Sprint(value)
+		}
+	}
+	for _, v := range i.CustomFields {
+		item.CustomFields[v.Field.Key] = fmt.Sprint(v.Value)
+	}
+	return item
 }

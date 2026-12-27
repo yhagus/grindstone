@@ -331,6 +331,8 @@ func testLockOrder(t *testing.T) {
 						authorID, author := s.member(t, fmt.Sprintf("item-%s-%t-%d", c.name, deletionFirst, round), s.roles(t)["Admin"])
 						w, next := s.delivery(t, fmt.Sprintf("Former %d%d", i, j)), s.delivery(t, fmt.Sprintf("Next %d%d", i, j))
 						l := s.itemsIn(t, fmt.Sprintf("ITEM%d%d", i, j), w)
+						reviewer, team := s.field(t, fmt.Sprintf("reviewer_%d%d", i, j), "Reviewer", "user", ""), s.field(t, fmt.Sprintf("team_%d%d", i, j), "Team", "users", "")
+						s.enable(t, "lists/"+l.list.ID, activation(reviewer, true, false, `"`+authorID+`"`), activation(team, true, false, `["`+authorID+`"]`))
 						var last workItem
 						for range 5 {
 							last, _ = s.addItem(t, author, l.list.ID, "Work", assignment(authorID, authorID), 201, "")
@@ -345,6 +347,42 @@ func testLockOrder(t *testing.T) {
 					})
 				}
 			}
+		})
+		// New work items name the user because of the project and the list.
+		t.Run("the end of an account and a creation with its defaults", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("default-host-%d", round))
+			w := s.delivery(t, "Delivery")
+			reviewer := s.field(t, "reviewer", "Reviewer", "user", "")
+			for i, deletionFirst := range []bool{false, true} {
+				id, _ := s.member(t, fmt.Sprintf("default-%t-%d", deletionFirst, round), s.roles(t)["Admin"])
+				l := s.itemsIn(t, fmt.Sprintf("AUTO%d", i), w)
+				s.patch(t, s.owner, l.project, `"defaultAssigneeId":"`+id+`"`, 200, "")
+				s.enable(t, "lists/"+l.list.ID, activation(reviewer, true, false, `"`+id+`"`))
+				end, create := request("DELETE", "users/"+id, "", a.token, 204), request("POST", s.path("work-items"), `{"listId":"`+l.list.ID+`","title":"Late"}`, s.owner, 201)
+				if deletionFirst {
+					meet(t, "projects", l.project.ID, end, create)
+				} else {
+					meet(t, "projects", l.project.ID, create, end)
+				}
+				if got := s.foundItems(t, s.owner, "listId="+l.list.ID); len(got) != 1 || len(got[0].Assignees) != 0 {
+					t.Errorf("the list holds %+v, want one work item without the user", got)
+				}
+			}
+		})
+		// Only a custom field names the user, whose end has to wait for the change.
+		t.Run("a change with a user in a custom field, then their end", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("value-host-%d", round))
+			reviewer, crew := s.field(t, "reviewer", "Reviewer", "user", ""), s.field(t, "crew", "Crew", "users", "")
+			l := s.itemsIn(t, "VALUE", s.delivery(t, "Delivery"))
+			defaultID, _ := s.member(t, fmt.Sprintf("value-default-%d", round), s.roles(t)["Member"])
+			presentID, _ := s.member(t, fmt.Sprintf("value-present-%d", round), s.roles(t)["Member"])
+			s.enable(t, "lists/"+l.list.ID, activation(crew, true, false, ""))
+			item := s.newItem(t, l.list.ID, "Shared", setting("crew", `["`+presentID+`"]`))
+			s.enable(t, "lists/"+l.list.ID, activation(crew, true, false, ""), activation(reviewer, true, false, `"`+defaultID+`"`))
+			meet(t, "projects", l.project.ID, request("POST", s.path("work-items"), `{"listId":"`+l.list.ID+`","title":"Late"}`, s.owner, 201), request("DELETE", "users/"+defaultID, "", a.token, 204))
+			meet(t, "work_items", item.ID, request("PATCH", s.path("work-items/"+item.ID), `{"updatedAt":"`+written(item.UpdatedAt)+`",`+setting("crew", `["`+presentID+`","`+s.w.OwnerID+`"]`)+`}`, s.owner, 200),
+				request("DELETE", "users/"+presentID, "", a.token, 204))
+			s.requireValues(t, s.owner, item.ID, map[string]string{"crew": `["` + s.w.OwnerID + `"]`, "reviewer": "null"})
 		})
 		// The user is the author of the workflow and of the project and list that choose it.
 		t.Run("the end of an account and a change around its workflow", func(t *testing.T) {

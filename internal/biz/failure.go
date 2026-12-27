@@ -164,8 +164,8 @@ const (
 	CustomFieldChanged Failure = "CUSTOM_FIELD_CHANGED"
 	// CustomFieldKeyTaken rejects a key that another field of the workspace has.
 	CustomFieldKeyTaken Failure = "CUSTOM_FIELD_KEY_TAKEN"
-	// CustomFieldInUse stops deleting a field that a project or list enables or a
-	// transition requires, and a configuration that a stored value does not fit. The
+	// CustomFieldInUse stops deleting a field that a project or list enables, a work item
+	// has a value in or a transition requires, and a configuration that a stored value does not fit. The
 	// Trash counts too.
 	CustomFieldInUse Failure = "CUSTOM_FIELD_IN_USE"
 	// FieldConfigurationChanged rejects a change that started from other fields than
@@ -272,6 +272,9 @@ const (
 	// InvalidStatusReplacement rejects a replacement unless it leads from a status of the
 	// former workflow to one of the next.
 	InvalidStatusReplacement Failure = "INVALID_STATUS_REPLACEMENT"
+	// MissingExpectedStatus rejects another status for a work item without the one that the
+	// actor saw.
+	MissingExpectedStatus Failure = "MISSING_EXPECTED_STATUS"
 	// StatusChanged rejects a transition of a work item that left the status from which
 	// the actor started.
 	StatusChanged Failure = "STATUS_CHANGED"

@@ -27,6 +27,7 @@ func testWorkItemEdits(t *testing.T) {
 	t.Run("every field", func(t *testing.T) { testItemEdit(t, a) })
 	t.Run("refused edits", func(t *testing.T) { testRefusedItemEdits(t, a) })
 	t.Run("who may edit", func(t *testing.T) { testItemEditors(t, a) })
+	t.Run("changes without a view", func(t *testing.T) { testBlindItemEdits(t, a) })
 	t.Run("hidden fields", func(t *testing.T) { testHiddenItemFields(t, a) })
 	t.Run("assignees who leave", func(t *testing.T) { testLeavingAssignees(t, a) })
 	t.Run("lasting names", func(t *testing.T) { testLastingItemHistory(t, a) })
@@ -163,8 +164,8 @@ func testRefusedItemEdits(t *testing.T, a identityAdmin) {
 		{`"dueDate":"2026-02-01"`, "dueDate"}, {`"startDate":"soon"`, "startDate"}, {`"reviewLink":"ftp://example.test"`, "reviewLink"},
 		// A valid part does not carry an invalid one.
 		{`"title":"Changed","dueDate":"2026-02-01"`, "dueDate"},
-		// Not before their rules ship.
-		{`"statusId":"` + s.flow.status(t, "Done") + `"`, "statusId"}, {`"customFields":{}`, "customFields"}, {`"listId":"` + s.list.ID + `"`, "listId"},
+		// Moving is another operation.
+		{`"listId":"` + s.list.ID + `"`, "listId"},
 	} {
 		_, b := s.editItem(t, s.owner, kept, c.changes, 400, "VALIDATION_FAILED")
 		requireFieldOrItem(t, b, c.field)
@@ -194,7 +195,6 @@ func testItemEditors(t *testing.T, a identityAdmin) {
 	s := a.newWorkplace(t, "edit-permitting", "MAY")
 	id, narrow := s.member(t, "edit-narrow", s.role(t, "Narrow", append(all("folder.view", "work_item.view", "work_item.view_field"),
 		grant("edit_field", "ASSIGNED_TO_ME", "priority"), grant("edit_field", "ASSIGNED_TO_ME", "assignees"), grant("edit_field", "ALL", "due_date"))...))
-	_, blind := s.member(t, "edit-blind", s.role(t, "Blind", all("folder.view", "work_item.edit_field")...))
 	_, blank := s.member(t, "edit-blank")
 	urgent := s.choices(t, priorityCatalog)[0].ID
 	mine, other := s.newItem(t, s.list.ID, "Mine", `"assignees":["`+id+`"]`), s.newItem(t, s.list.ID, "Other", "")
@@ -215,7 +215,7 @@ func testItemEditors(t *testing.T, a identityAdmin) {
 		return "failure AUTH_FORBIDDEN " + s.w.ID + ` {"fields": [` + fields + `], "item_id": "` + i.ID + `"}`
 	}
 	requireAudit(t, a, seen, "work_item.update", details(other, `"priority"`), details(mine, `"title", "priority"`), details(other, `"priority", "assignees"`), details(mine, `"title"`))
-	for _, token := range []string{blind, blank, a.newTeam(t, "edit-stranger").owner} {
+	for _, token := range []string{blank, a.newTeam(t, "edit-stranger").owner} {
 		s.editItem(t, token, mine, `"title":"Changed"`, 404, "NOT_FOUND")
 		for _, path := range []string{"work-items/" + mine.ID, "work-items/" + mine.ID + "/activities", "work-item-addresses/" + mine.Key} {
 			apiHTTP(t, a.base, "GET", s.path(path), "", token, 404, "NOT_FOUND")
@@ -240,6 +240,60 @@ func testItemEditors(t *testing.T, a identityAdmin) {
 	left, _ := s.editItem(t, narrow, changed, `"assignees":[]`, 200, "")
 	if !slices.Equal(left.EditableFields, []string{"due_date"}) {
 		t.Errorf("may still edit %v, want the due date alone", left.EditableFields)
+	}
+}
+
+// testBlindItemEdits changes work items that the editor may not view, as far as they hold
+// rights for the change.
+func testBlindItemEdits(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "edit-blind", "DARK")
+	w, edge := s.draw(t, s.flow, "Pending", "Ready to Test")
+	note := s.field(t, "note", "Note", "text", "")
+	s.enable(t, "projects/"+s.project.ID, activation(note, true, false, ""))
+	blind := s.role(t, "Blind", append(all("folder.view", "work_item.create"), grant("edit_field", "ALL", "description"), grant("edit_field", "ALL", "note"), grant("edit_field", "CREATED_BY_ME", "due_date"))...)
+	s.permit(t, s.owner, w, []matrixChange{allow(blind, edge)}, 200, "")
+	_, token := s.member(t, "edit-blind-member", blind)
+	item := s.newItem(t, s.list.ID, "Unseen", setting("note", `"Old"`))
+	events := a.state.CountEvents(t, "work_item.changed")
+	// Nothing tells that a work item exists, except to whoever holds a right for a part.
+	for changes, status := range map[string]int{`"title":"Changed"`: 404, `"title":"Unseen"`: 404, `"dueDate":"2026-01-01"`: 404, `"title":"Changed","dueDate":"2026-01-01"`: 404,
+		`"description":"Seen","title":"Unseen"`: 403, `"title":"Changed",` + moving(edge): 403, moving(transition{FromStatusID: edge.FromStatusID, ToStatusID: w.status(t, "Done")}): 404,
+		`"description":"Seen",` + moving(transition{FromStatusID: edge.FromStatusID, ToStatusID: w.status(t, "Done")}): 403} {
+		s.editItem(t, token, item, changes, status, map[int]string{403: "AUTH_FORBIDDEN", 404: "NOT_FOUND"}[status])
+	}
+	// The right for a field is no way to find out the status.
+	for _, status := range []string{"Pending", "Done"} {
+		same := w.status(t, status)
+		s.editItem(t, token, item, `"description":"Seen",`+moving(transition{FromStatusID: same, ToStatusID: same}), 403, "AUTH_FORBIDDEN")
+		s.editItem(t, token, item, `"description":"Seen",`+moving(transition{FromStatusID: same, ToStatusID: edge.FromStatusID}), 403, "AUTH_FORBIDDEN")
+	}
+	apiHTTP(t, a.base, "GET", s.path("work-items/"+item.ID), "", token, 404, "NOT_FOUND")
+	if got := s.readItem(t, s.owner, item.ID); !reflect.DeepEqual(got, item) || a.state.CountEvents(t, "work_item.changed") != events {
+		t.Errorf("after the refusals it is %+v, want %+v", got, item)
+	}
+	// With every right the change succeeds and the answer tells nothing else.
+	changed, b := s.editItem(t, token, item, `"description":"Written blindly",`+setting("note", `"New"`)+","+moving(edge), 200, "")
+	requireBareItem(t, b, item.ID)
+	got := s.readItem(t, s.owner, item.ID)
+	if *got.Description != "Written blindly" || got.StatusID != edge.ToStatusID || !got.UpdatedAt.Equal(changed.UpdatedAt) {
+		t.Errorf("reads %+v, want the changes at %s", got, changed.UpdatedAt)
+	}
+	s.requireValues(t, s.owner, item.ID, map[string]string{"note": `"New"`})
+	made, b := s.addItem(t, token, s.list.ID, "Created blindly", "", 201, "")
+	requireBareItem(t, b, made.ID)
+	// Somebody can give away their view with the change that they make.
+	id, helper := s.member(t, "edit-blind-helper", s.role(t, "Helper", append(all("folder.view"), grant("view", "ASSIGNED_TO_ME", ""), grant("edit_field", "ASSIGNED_TO_ME", "assignees"))...))
+	mine := s.newItem(t, s.list.ID, "Mine", `"assignees":["`+id+`"]`)
+	_, b = s.editItem(t, helper, mine, `"assignees":[]`, 200, "")
+	requireBareItem(t, b, mine.ID)
+}
+
+// requireBareItem requires a reply with the ID and the time of the update alone.
+func requireBareItem(t *testing.T, reply []byte, id string) {
+	t.Helper()
+	members := decoded[map[string]any](t, reply)
+	if len(members) != 2 || members["id"] != id || members["updatedAt"] == nil {
+		t.Errorf("the reply is %s, want only the ID and updatedAt", reply)
 	}
 }
 

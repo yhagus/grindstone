@@ -4,10 +4,13 @@ import {
   FolderInput,
   FolderPlus,
   ListPlus,
+  Lock,
+  LockOpen,
   Pencil,
   Shapes,
   Star,
   StarOff,
+  UserPlus,
 } from "@lucide/vue";
 import type { Component } from "vue";
 
@@ -19,7 +22,7 @@ export interface TreeAction {
   label: string;
   icon: Component;
   /** A line separates the groups in a menu. */
-  group: "create" | "edit" | "place" | "personal";
+  group: "create" | "edit" | "place" | "access" | "personal";
   /** Has a button of its own on the page of the entry. The menu there holds the others. */
   isFrequent?: boolean;
   opensDialog?: boolean;
@@ -57,6 +60,7 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
       const node = isReachedNode(entry) ? entry : undefined;
       const canHold = kind !== "list";
       const canChange = isPermitted(known, entry, `${kind}.update`);
+      const canRestrict = kind === "folder" && isPermitted(known, entry, "membership.assign_roles");
       const pinned = isPinned(entryId);
 
       const candidates: (TreeAction & { isOffered: boolean })[] = [
@@ -124,6 +128,34 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "place",
           isOffered: node !== undefined && findNeighbourPlace(known, node, 1) !== undefined,
           run: () => moveByOne(entryId, 1),
+        },
+        {
+          id: "share",
+          label: actions.share,
+          icon: UserPlus,
+          group: "access",
+          isFrequent: true,
+          opensDialog: true,
+          isOffered: kind === "folder" && canAssignIn(entry),
+          run: () => openTreeDialog("share", entryId),
+        },
+        {
+          id: "restrict",
+          label: actions.restrict,
+          icon: Lock,
+          group: "access",
+          opensDialog: true,
+          isOffered: canRestrict && !entry.isRestricted,
+          run: () => openTreeDialog("restrict", entryId),
+        },
+        {
+          id: "unrestrict",
+          label: actions.unrestrict,
+          icon: LockOpen,
+          group: "access",
+          opensDialog: true,
+          isOffered: canRestrict && entry.isRestricted,
+          run: () => openTreeDialog("unrestrict", entryId),
         },
         {
           id: "favorite",

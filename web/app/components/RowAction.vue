@@ -55,6 +55,12 @@ async function runAction(): Promise<void> {
   await closeConfirmation();
 }
 
+/** A dialog around the row stays open. */
+function handleEscape(event: KeyboardEvent): void {
+  event.preventDefault();
+  void closeConfirmation();
+}
+
 async function closeConfirmation(): Promise<void> {
   if (!isAsking.value || isRunning.value) return;
   const hadFocus = confirmation.value?.contains(document.activeElement);
@@ -73,7 +79,7 @@ async function closeConfirmation(): Promise<void> {
       tabindex="-1"
       :aria-labelledby="questionId"
       class="space-y-3 rounded-md border p-3 outline-none"
-      @keydown.esc="closeConfirmation"
+      @keydown.esc="handleEscape"
     >
       <p :id="questionId" class="text-sm wrap-anywhere">{{ question }}</p>
       <div class="flex flex-wrap gap-2">

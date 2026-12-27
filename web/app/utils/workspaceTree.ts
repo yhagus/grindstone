@@ -1,7 +1,9 @@
 import type { Component } from "vue";
 
 import type { components } from "../generated/api";
+import { listOpenFeatures, PROJECT_FEATURES } from "./projectFeatures";
 import type { ProjectFeature } from "./projectFeatures";
+import type { Project } from "./projects";
 import { findTreeIcon } from "./treeIcons";
 import type { WorkspacePermission } from "./workspaceRoles";
 
@@ -34,6 +36,8 @@ export interface ReachedEntry extends EntryPlace {
   name: string;
   /** The name of an icon, for `findTreeIcon()`. Empty for the default one. */
   icon: string;
+  /** Whether only roles in it count there: a private project or a restricted folder. */
+  isRestricted: boolean;
   /** Send it with a change, exactly as received. */
   updatedAt: string;
   /** Only of a project. */
@@ -63,13 +67,19 @@ export interface WorkspaceTree {
   featuresOf(projectId: string): readonly ProjectFeature[];
 }
 
-/** Prepares an answer of the API for quick lookups. `features` holds those of each project by its ID. */
+/**
+ * Prepares an answer of the API for quick lookups. `details` are the projects that the user can open, for
+ * what the tree does not say about them.
+ */
 export function buildWorkspaceTree(
   workspaceId: string,
   answer: TreeAnswer,
-  features: ReadonlyMap<string, readonly ProjectFeature[]>,
+  details: readonly Project[],
 ): WorkspaceTree {
-  const projects = answer.projects.map(readProject);
+  const detailsById = new Map(details.map((project) => [project.id, project]));
+  const projects = answer.projects.map((project) =>
+    readProject(project, detailsById.get(project.id)?.visibility === "private"),
+  );
   const nodes = answer.nodes.map(readNode);
   const entries = new Map<string, TreeEntry>();
   const children = new Map<string, TreeEntry[]>();
@@ -89,7 +99,10 @@ export function buildWorkspaceTree(
     find,
     childrenOf: (id) => children.get(id) ?? [],
     ancestorsOf: (id) => listAncestors(find, id),
-    featuresOf: (projectId) => features.get(projectId) ?? [],
+    featuresOf: (projectId) =>
+      listOpenFeatures(detailsById.get(projectId)?.features ?? []).filter(
+        ({ key }) => PROJECT_FEATURES[key].path,
+      ),
   };
 }
 
@@ -106,23 +119,38 @@ export function listAncestors(find: WorkspaceTree["find"], id: string): TreeEntr
   return ancestors.toReversed();
 }
 
-function readProject(project: AnsweredProject): TreeEntry {
+/** `entry` and everything below it, in the order of the tree. */
+export function listBranch(tree: WorkspaceTree, entry: TreeEntry): TreeEntry[] {
+  return [entry, ...tree.childrenOf(entry.id).flatMap((child) => listBranch(tree, child))];
+}
+
+function readProject(project: AnsweredProject, isRestricted: boolean): TreeEntry {
   const { id, permissions, pathOnly, name, icon = "", updatedAt, identifier, archivedAt } = project;
   const place = { id, kind: "project", projectId: id, permissions } as const;
   // A path comes without a name and a revision.
   if (pathOnly || name === undefined || updatedAt === undefined) {
     return { ...place, isPathOnly: true };
   }
-  return { ...place, isPathOnly: false, name, icon, updatedAt, identifier, archivedAt };
+  return {
+    ...place,
+    isPathOnly: false,
+    name,
+    icon,
+    isRestricted,
+    updatedAt,
+    identifier,
+    archivedAt,
+  };
 }
 
 function readNode(node: AnsweredNode): TreeEntry {
   const { id, kind, projectId, parentId, permissions, pathOnly, name, icon = "", updatedAt } = node;
+  const isRestricted = node.restricted ?? false;
   const place = { id, kind, projectId, containerId: parentId || projectId, permissions };
   if (pathOnly || name === undefined || updatedAt === undefined) {
     return { ...place, isPathOnly: true };
   }
-  return { ...place, isPathOnly: false, name, icon, updatedAt };
+  return { ...place, isPathOnly: false, name, icon, isRestricted, updatedAt };
 }
 
 /** The icon of an entry. What is path only shows the default one of its kind. */
@@ -169,4 +197,17 @@ export function isPermitted(
   const project = tree.find(entry.projectId);
   const isArchived = project?.isPathOnly === false && project.archivedAt !== undefined;
   return !isArchived && entry.permissions.includes(permission);
+}
+
+/**
+ * Whether the user may assign roles at `entry`, also in an archived project. Changes of access are the
+ * ones that stay possible there.
+ */
+export function canAssignIn(entry: TreeEntry): boolean {
+  return entry.permissions.includes("membership.assign_roles");
+}
+
+/** Whether the user may assign roles in at least one project or folder. */
+export function canAssignSomewhere(tree: WorkspaceTree): boolean {
+  return tree.projects.flatMap((project) => listBranch(tree, project)).some(canAssignIn);
 }

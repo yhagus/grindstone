@@ -22,6 +22,8 @@ export interface Destination {
    * permissions in that workspace, and one of them is enough.
    */
   visibleTo?: Permission | readonly WorkspacePermission[];
+  /** Whether those who assign roles in only one project or folder of the workspace see it too. */
+  isForEveryAssigner?: boolean;
 }
 
 export interface DestinationSection {

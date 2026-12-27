@@ -101,6 +101,7 @@ function handleMenuButton(kind: TreeMenuKind, { currentTarget }: MouseEvent): vo
           class="size-4 shrink-0 text-muted-foreground in-aria-[current=page]:text-primary"
         />
         <span class="min-w-0 wrap-anywhere">{{ row.label }}</span>
+        <RestrictedMark v-if="row.entry" :entry="row.entry" class="size-3.5" />
       </NuxtLink>
       <span
         v-else

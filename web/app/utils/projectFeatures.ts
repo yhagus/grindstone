@@ -30,9 +30,6 @@ export const PROJECT_FEATURES: Record<ProjectFeatureKey, FeatureEntry> = {
   analytics: { label: defineMessages({ en: "Analytics", id: "Analitik" }), icon: ChartColumn },
 };
 
-/** Whether any feature has a screen yet that a project could lead to. */
-export const HAS_FEATURE_SCREENS = Object.values(PROJECT_FEATURES).some(({ path }) => path);
-
 /** The features that members can open, in the order of the project. */
 export function listOpenFeatures(features: ProjectFeature[]): ProjectFeature[] {
   return features.filter(({ enabled, available }) => enabled && available);

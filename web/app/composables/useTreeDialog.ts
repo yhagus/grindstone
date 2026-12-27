@@ -1,5 +1,13 @@
 /** What a dialog about the tree can do. The first two put something into the project or folder. */
-export type TreeTask = "create-folder" | "create-list" | "rename" | "change-icon" | "move";
+export type TreeTask =
+  | "create-folder"
+  | "create-list"
+  | "rename"
+  | "change-icon"
+  | "move"
+  | "share"
+  | "restrict"
+  | "unrestrict";
 
 interface TreeDialogSubject {
   task: TreeTask;

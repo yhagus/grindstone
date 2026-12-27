@@ -17,6 +17,7 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "6.0.0",
     "@lucide/vue": "1.96.0",
     "@vueuse/core": "15.1.0",
     "class-variance-authority": "0.7.1",

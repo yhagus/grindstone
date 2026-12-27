@@ -29,8 +29,8 @@ export interface PathEntry extends EntryPlace {
   isPathOnly: true;
 }
 
-/** A project, folder or list that the user can open. */
-export interface ReachedEntry extends EntryPlace {
+/** What is known about a project, folder or list that the user can open. */
+interface ReachedPlace extends EntryPlace {
   isPathOnly: false;
   name: string;
   /** The name of an icon, for `findTreeIcon()`. Empty for the default one. */
@@ -39,24 +39,31 @@ export interface ReachedEntry extends EntryPlace {
   isRestricted: boolean;
   /** Send it with a change, exactly as received. */
   updatedAt: string;
-  /** Only of a project. */
-  identifier?: string;
-  /** Only of an archived project. */
+}
+
+/** A project that the user can open. */
+export interface ReachedProject extends ReachedPlace {
+  kind: "project";
+  identifier: string;
+  /** Only of an archived one. */
   archivedAt?: string;
 }
 
 /** A folder or list that the user can open. */
-export interface ReachedNode extends ReachedEntry {
+export interface ReachedNode extends ReachedPlace {
   kind: NodeKind;
   containerId: string;
 }
 
+export type ReachedEntry = ReachedProject | ReachedNode;
+
+export type ProjectEntry = PathEntry | ReachedProject;
 export type TreeEntry = PathEntry | ReachedEntry;
 
 /** The projects, folders and lists of one workspace that the user finds there. */
 export interface WorkspaceTree {
   workspaceId: string;
-  projects: readonly TreeEntry[];
+  projects: readonly ProjectEntry[];
   find(id: string): TreeEntry | undefined;
   /** What is directly in a project or folder, in order. */
   childrenOf(id: string): readonly TreeEntry[];
@@ -114,11 +121,16 @@ export function listBranch(tree: WorkspaceTree, entry: TreeEntry): TreeEntry[] {
   return [entry, ...tree.childrenOf(entry.id).flatMap((child) => listBranch(tree, child))];
 }
 
-function readProject(project: AnsweredProject): TreeEntry {
+/** Everything in `projects`, which are all of `tree` unless given, in its order. */
+export function listEntries(tree: WorkspaceTree, projects = tree.projects): TreeEntry[] {
+  return projects.flatMap((project) => listBranch(tree, project));
+}
+
+function readProject(project: AnsweredProject): ProjectEntry {
   const { id, permissions, pathOnly, name, icon = "", updatedAt, identifier, archivedAt } = project;
   const place = { id, kind: "project", projectId: id, permissions } as const;
-  // A path comes without a name and a revision.
-  if (pathOnly || name === undefined || updatedAt === undefined) {
+  // A path comes without a name, an identifier and a revision.
+  if (pathOnly || name === undefined || identifier === undefined || updatedAt === undefined) {
     return { ...place, isPathOnly: true };
   }
   return {
@@ -149,12 +161,12 @@ export function findEntryIcon(entry: TreeEntry): Component {
 }
 
 /** Archived projects are left out of the navigation, except for the one of the open page. */
-export function isShownProject(project: TreeEntry, openProjectId: string | undefined): boolean {
+export function isShownProject(project: ProjectEntry, openProjectId: string | undefined): boolean {
   return project.isPathOnly || !project.archivedAt || project.id === openProjectId;
 }
 
 export function isReachedNode(entry: TreeEntry): entry is ReachedNode {
-  return !entry.isPathOnly && entry.kind !== "project" && entry.containerId !== undefined;
+  return !entry.isPathOnly && entry.kind !== "project";
 }
 
 /** The address of an entry in the workspace at `slug`, or `undefined` when the user cannot open it. */
@@ -191,9 +203,10 @@ export function isPermitted(
 export function findArchivedProject(
   tree: WorkspaceTree,
   entry: TreeEntry,
-): ReachedEntry | undefined {
+): ReachedProject | undefined {
   const project = tree.find(entry.projectId);
-  return project?.isPathOnly === false && project.archivedAt ? project : undefined;
+  if (!project || project.isPathOnly || project.kind !== "project") return undefined;
+  return project.archivedAt ? project : undefined;
 }
 
 /** Whether the user may move `entry` to the Trash, also in an archived project. */
@@ -211,5 +224,5 @@ export function canAssignIn(entry: TreeEntry): boolean {
 
 /** Whether the user may assign roles in at least one project or folder. */
 export function canAssignSomewhere(tree: WorkspaceTree): boolean {
-  return tree.projects.flatMap((project) => listBranch(tree, project)).some(canAssignIn);
+  return listEntries(tree).some(canAssignIn);
 }

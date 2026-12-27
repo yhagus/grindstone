@@ -188,6 +188,7 @@ export function createAccountSettings<Values extends object>(
 
   /** Drops what the API will never take. Returns `false` when another attempt can succeed. */
   async function settleRefusal(changes: Partial<Values>, error: unknown): Promise<boolean> {
+    const owner = sessionId.value;
     // The user has lost what the settings are about.
     if (isRefusal(error, "NOT_FOUND")) {
       updateCopy(() => ({ unsaved: {}, contested: {} }));
@@ -199,16 +200,17 @@ export function createAccountSettings<Values extends object>(
     if (isSame(refused, {})) return false;
 
     const { saved: before, contested: replaced } = copy.value;
-    // What the user saw when they made the changes.
-    const known = before && { ...before, ...replaced };
     updateCopy(({ unsaved, contested }) => ({
       unsaved: withoutChanges(unsaved, refused),
       contested: pick(contested, (field) => refused[field] === undefined),
     }));
     await load().catch(() => undefined);
+    if (sessionId.value !== owner) return true;
     const current = copy.value.saved;
-    if (!known || !current || !options.adaptRefused) return true;
+    if (!current || !options.adaptRefused) return true;
 
+    // What the user saw when they made the changes, unless the account had not answered yet.
+    const known = { ...(before ?? current), ...replaced };
     const adapted = options.adaptRefused(refused, known, current);
     updateCopy(({ unsaved }) => ({ unsaved: { ...withoutChanges(adapted, refused), ...unsaved } }));
     return true;

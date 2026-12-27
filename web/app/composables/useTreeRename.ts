@@ -28,20 +28,12 @@ export function useTreeRename(
   const { changeEntry } = useTreeRequests(workspaceId);
 
   const name = ref(readEntry().name);
-  /** The state that the edit started from. The tree can load a newer one meanwhile. */
-  const revision = ref(readEntry().updatedAt);
 
-  const { isSubmitting, error, submit } = useFormSubmission(async () => {
+  const { isSubmitting, error, submit } = useTreeSubmission(readEntry, async (updatedAt) => {
     try {
-      const changes = { updatedAt: revision.value, name: name.value };
-      const renamed = await changeEntry(readEntry(), changes);
+      const renamed = await changeEntry(readEntry(), { updatedAt, name: name.value });
       onRenamed(renamed.name);
     } catch (failure) {
-      if (isTreeConflict(failure)) {
-        // The user now sees the current name and can decide to replace that one.
-        await nextTick();
-        revision.value = readEntry().updatedAt;
-      }
       if (isRefusal(failure, "NOT_FOUND")) onGone?.(failure);
       throw failure;
     }

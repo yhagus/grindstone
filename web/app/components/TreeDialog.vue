@@ -10,7 +10,7 @@ const { tree } = useWorkspaceTree();
 const workspace = useOpenWorkspace();
 const { subject } = useTreeDialog();
 const { nameEntry } = useTreeNames();
-const { revealBranches } = useTreeBranches();
+const { revealContainer } = useTreeBranches();
 const { announce } = useTreeNotice();
 const { useDialogModel, closeDialog, returnFocus } = useFrameDialogs();
 
@@ -66,14 +66,15 @@ const texts = computed(() => {
 });
 
 function finish(text: string): void {
+  // The user closed it or left the workspace while the request was on its way.
+  if (!isOpen.value) return;
   outcome.value = text;
   closeDialog();
 }
 
 /** The open page stays. The tree shows what is new. */
 function handleCreated(container: ReachedEntry, name: string): void {
-  const ancestors = tree.value?.ancestorsOf(container.id) ?? [];
-  revealBranches([...ancestors, container].map(({ id }) => id));
+  if (tree.value) revealContainer(tree.value, container);
   finish(messages.value.create.done(name));
 }
 
@@ -86,6 +87,14 @@ function handleCloseFocus(event: Event): void {
   if (outcome.value) announce(outcome.value);
   returnFocus(event);
 }
+
+// It is about something in the workspace that the user has left.
+watch(
+  () => workspace.value?.id,
+  () => {
+    if (isOpen.value) closeDialog();
+  },
+);
 
 watch(isOpen, (isOpening) => {
   if (isOpening) outcome.value = "";

@@ -4,7 +4,7 @@ import { projectMessages } from "~/messages/projects";
 /** Chooses a member of the workspace, or nobody. The model is their user ID, and empty for nobody. */
 const props = defineProps<{
   name: string;
-  members: { user: { id: string; name: string; email: string } }[];
+  members: readonly WorkspaceMember[];
   hint?: string;
   error?: string;
 }>();

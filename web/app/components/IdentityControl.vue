@@ -11,7 +11,7 @@ const props = defineProps<{
   reload: () => Promise<void>;
 }>();
 
-const { $api } = useNuxtApp();
+const { $api, $session } = useNuxtApp();
 const messages = useMessages(accessManagementMessages);
 const dashboards = useMessages(dashboardMessages);
 
@@ -54,6 +54,8 @@ async function toggle(): Promise<void> {
     }),
   );
   await props.reload();
+  // The user may be the one who is signed in, and the header offers their other dashboard.
+  await $session.check();
 }
 </script>
 

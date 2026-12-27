@@ -1,0 +1,108 @@
+<script setup lang="ts">
+import { CircleAlert } from "@lucide/vue";
+
+import { workItemMessages } from "~/messages/workItems";
+
+/**
+ * A part of the open work item that saves itself: its controls in the slot, or the saved value for whoever
+ * may not edit it. The edit is saved once the focus leaves. Until it is, this says why and lets the user
+ * decide.
+ */
+const props = defineProps<{
+  edit: WorkItemEdit;
+  name: string;
+  canEdit: boolean;
+  /** Writes values for reading. It can receive only some of the fields. */
+  describe: (values: WorkItemEdits) => string;
+  /** Whether the controls themselves explain the refusal. */
+  isExplained: boolean;
+}>();
+defineSlots<{
+  default(): unknown;
+  /** Replaces the name and the saved value for whoever may not edit. */
+  reading?(): unknown;
+}>();
+
+const messages = useMessages(workItemMessages);
+const { describeApiError } = useApiErrorMessages();
+const frame = useTemplateRef("frame");
+const { content, stored, isEdited, contested, isContested, error, commit } = props.edit;
+
+const isConflict = computed(() => isContested.value || isRefusal(error.value, "WORK_ITEM_CHANGED"));
+/** Why the edit is not saved. Absent while nothing went wrong. */
+const problem = computed(() => {
+  if (!isEdited.value) return undefined;
+  const { permissionLost, changedMeanwhile, invalid } = messages.value.details.edit;
+  if (!props.canEdit) return permissionLost(props.name);
+  if (isConflict.value) return changedMeanwhile(props.name);
+  if (!error.value) return undefined;
+  return props.isExplained ? invalid : describeApiError(error.value);
+});
+/** Whether to send the same again. Without a change, the API would refuse invalid input once more. */
+const canSaveAnyway = computed(() => props.canEdit && (isConflict.value || !props.isExplained));
+
+function handleFocusOut({ relatedTarget }: FocusEvent): void {
+  if (relatedTarget instanceof Node && frame.value?.contains(relatedTarget)) return;
+  void commit();
+}
+
+/** Runs what a button of the notice does. The notice, and the focus in it, can be gone afterwards. */
+async function decide(run: () => unknown): Promise<void> {
+  await run();
+  await nextTick();
+  if (!problem.value) frame.value?.focus();
+}
+</script>
+
+<template>
+  <div
+    ref="frame"
+    role="group"
+    :aria-label="name"
+    tabindex="-1"
+    class="space-y-3 outline-none"
+    @focusout="handleFocusOut"
+  >
+    <slot v-if="canEdit" />
+    <slot v-else name="reading">
+      <div class="space-y-1 text-sm">
+        <p class="font-medium">{{ name }}</p>
+        <p class="wrap-anywhere whitespace-pre-line">{{ describe(stored) }}</p>
+      </div>
+    </slot>
+    <Alert v-if="problem" variant="destructive">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription>
+        <p>{{ problem }}</p>
+        <p v-if="isContested && canEdit" class="wrap-anywhere whitespace-pre-line">
+          {{ messages.details.edit.storedNow(describe(contested)) }}
+        </p>
+        <template v-if="!canEdit">
+          <p>{{ messages.details.edit.yourInput }}</p>
+          <p class="wrap-anywhere whitespace-pre-line text-foreground">{{ describe(content) }}</p>
+        </template>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <Button
+            v-if="canSaveAnyway"
+            type="button"
+            variant="outline"
+            size="sm"
+            class="touch-target text-foreground"
+            @click="decide(edit.saveAnyway)"
+          >
+            {{ messages.details.edit.save }}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            class="touch-target text-foreground"
+            @click="decide(edit.discard)"
+          >
+            {{ messages.details.edit.discard }}
+          </Button>
+        </div>
+      </AlertDescription>
+    </Alert>
+  </div>
+</template>

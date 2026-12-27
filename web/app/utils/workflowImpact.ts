@@ -32,14 +32,26 @@ export function listOccupiedStatuses({ statuses }: WorkflowImpact): ImpactedStat
   return statuses.filter(({ items }) => items > 0);
 }
 
-/** The chosen replacement for a status as long as it is among the `offered` ones, otherwise empty. */
+/**
+ * The `offered` statuses to which the user may move the work items in `status`. Without `workflow.manage`,
+ * these are only the ones that reports count in the same way, so that nobody completes work around the
+ * transitions. The API decides that.
+ */
+export function listPermittedReplacements(
+  status: ImpactedStatus,
+  offered: readonly WorkflowStatus[],
+): WorkflowStatus[] {
+  return offered.filter(({ id }) => status.replacementIds.includes(id));
+}
+
+/** The chosen replacement for a status as long as the user may choose it, otherwise empty. */
 export function readReplacement(
   choices: ReplacementChoices,
   offered: readonly WorkflowStatus[],
-  statusId: string,
+  status: ImpactedStatus,
 ): string {
-  const chosenId = choices[statusId];
-  return offered.some(({ id }) => id === chosenId) ? (chosenId ?? "") : "";
+  const chosenId = choices[status.statusId];
+  return listPermittedReplacements(status, offered).find(({ id }) => id === chosenId)?.id ?? "";
 }
 
 /** The replacements to send: the possible choices for statuses that work items are in. */
@@ -49,9 +61,9 @@ export function listReplacements(
   choices: ReplacementChoices,
 ): StatusReplacement[] {
   return listOccupiedStatuses(impact)
-    .map(({ statusId }) => ({
-      statusId,
-      replacementId: readReplacement(choices, offered, statusId),
+    .map((status) => ({
+      statusId: status.statusId,
+      replacementId: readReplacement(choices, offered, status),
     }))
     .filter(({ replacementId }) => replacementId !== "");
 }
@@ -91,6 +103,7 @@ export function isImpactRefusal(error: unknown): boolean {
   return (
     isRefusal(error, "IMPACT_CHANGED") ||
     isRefusal(error, "STATUS_REPLACEMENT_REQUIRED") ||
+    isRefusal(error, "STATUS_EFFECT_MISMATCH") ||
     isReplacementRejected(error)
   );
 }

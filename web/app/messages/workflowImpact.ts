@@ -32,6 +32,10 @@ export const workflowImpactMessages = defineMessages({
       all: "The same replacement for all",
       status: (status: string, items: string) => `Replacement for ${status} (${items})`,
       choose: "Choose a status",
+      withheld: (statuses: string) =>
+        `Not offered, because reports count them differently: ${statuses}. Only somebody who manages workflows may choose one of these.`,
+      nonePermitted:
+        "You may not choose any of the statuses, because reports count all of them differently. Ask somebody who manages the workflows of this workspace to make this change.",
       missing: (count: number) =>
         count === 1
           ? "1 status still needs a replacement."
@@ -52,6 +56,8 @@ export const workflowImpactMessages = defineMessages({
         "Nothing is saved yet, because what this touches has changed in the meantime. The impact is now up to date, and your choices stay where they are still possible. Check them, then confirm again.",
       replacementRequired:
         "Nothing is saved yet, because work items are in a status without a replacement. The impact is now up to date. Choose the missing replacements, then confirm again.",
+      effectMismatch:
+        "Nothing is saved yet, because a replacement has to count in reports as the former status does. Only somebody who manages workflows may choose another one. The impact is now up to date, and your other choices are still there. Check them, then confirm again.",
       replacementGone:
         "Nothing is saved yet, because a chosen status is no longer available. The impact is now up to date, and your other choices are still there. Check them, then confirm again.",
     },
@@ -105,6 +111,10 @@ export const workflowImpactMessages = defineMessages({
       all: "Pengganti yang sama untuk semua",
       status: (status: string, items: string) => `Pengganti ${status} (${items})`,
       choose: "Pilih status",
+      withheld: (statuses: string) =>
+        `Tidak ditawarkan, karena laporan menghitungnya secara berbeda: ${statuses}. Hanya orang yang mengelola alur kerja yang dapat memilihnya.`,
+      nonePermitted:
+        "Anda tidak dapat memilih satu pun status, karena laporan menghitung semuanya secara berbeda. Minta orang yang mengelola alur kerja di ruang kerja ini untuk melakukan perubahan ini.",
       missing: (count: number) => `${count} status masih memerlukan pengganti.`,
       complete: "Setiap status yang berisi item kerja sudah memiliki pengganti.",
     },
@@ -122,6 +132,8 @@ export const workflowImpactMessages = defineMessages({
         "Belum ada yang disimpan, karena hal yang terdampak sudah berubah sementara itu. Dampaknya sekarang sudah diperbarui, dan pilihan Anda tetap ada selama masih memungkinkan. Periksa dahulu, lalu konfirmasi lagi.",
       replacementRequired:
         "Belum ada yang disimpan, karena ada item kerja dalam status tanpa pengganti. Dampaknya sekarang sudah diperbarui. Pilih pengganti yang belum ada, lalu konfirmasi lagi.",
+      effectMismatch:
+        "Belum ada yang disimpan, karena status pengganti harus dihitung dalam laporan seperti status sebelumnya. Hanya orang yang mengelola alur kerja yang dapat memilih yang lain. Dampaknya sekarang sudah diperbarui, dan pilihan Anda yang lain tetap ada. Periksa dahulu, lalu konfirmasi lagi.",
       replacementGone:
         "Belum ada yang disimpan, karena sebuah status yang dipilih sudah tidak tersedia. Dampaknya sekarang sudah diperbarui, dan pilihan Anda yang lain tetap ada. Periksa dahulu, lalu konfirmasi lagi.",
     },

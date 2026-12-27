@@ -6,6 +6,8 @@ const props = defineProps<{
   workspaceId: string;
   kind: FieldPlace["kind"];
   row: FieldRow;
+  /** The list, when that is the place. */
+  listId?: string;
   rejection?: FieldRejection;
 }>();
 const emit = defineEmits<{
@@ -69,6 +71,7 @@ const defaultError = computed(() =>
         :field="row.field"
         :label="messages.defaultValue(row.field.name)"
         :error="defaultError"
+        :list-id="listId"
         @update:model-value="emit('change', { defaultValue: $event })"
       />
       <p v-else class="text-sm text-muted-foreground">{{ messages.noDefault }}</p>

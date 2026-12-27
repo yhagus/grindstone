@@ -3,7 +3,7 @@ import { workflowImpactMessages } from "~/messages/workflowImpact";
 
 /**
  * Chooses one of the `offered` statuses for each status that goes and has work items, one by one or the
- * same for all.
+ * same for all. It leaves out what the user may not choose and says why.
  */
 const props = defineProps<{ impact: WorkflowImpact; offered: readonly WorkflowStatus[] }>();
 const choices = defineModel<ReplacementChoices>({ required: true });
@@ -13,10 +13,25 @@ const titleId = useId();
 const detailId = useId();
 
 const occupied = computed(() => listOccupiedStatuses(props.impact));
-const options = computed<Record<string, string>>(() => ({
-  "": messages.value.replacements.choose,
-  ...Object.fromEntries(props.offered.map(({ id, name }) => [id, name])),
-}));
+const fields = computed(() =>
+  occupied.value.map((status) => {
+    const permitted = listPermittedReplacements(status, props.offered);
+    const { withheld, nonePermitted } = messages.value.replacements;
+    const others = props.offered.filter((offered) => !permitted.includes(offered));
+    return {
+      status,
+      options: nameOptions(permitted),
+      hint: others.length > 0 ? withheld(others.map(({ name }) => name).join(", ")) : undefined,
+      error: permitted.length === 0 ? nonePermitted : undefined,
+    };
+  }),
+);
+/** The statuses that the user may choose for every one that goes. */
+const shared = computed(() =>
+  props.offered.filter(({ id }) =>
+    occupied.value.every(({ replacementIds }) => replacementIds.includes(id)),
+  ),
+);
 const missingCount = computed(
   () => occupied.value.length - listReplacements(props.impact, props.offered, choices.value).length,
 );
@@ -24,7 +39,7 @@ const missingCount = computed(
 /** The replacement that all statuses share, otherwise empty. */
 const sharedReplacementId = computed({
   get: () => {
-    const [first = "", ...others] = occupied.value.map(({ statusId }) => read(statusId));
+    const [first = "", ...others] = occupied.value.map(read);
     return others.every((replacementId) => replacementId === first) ? first : "";
   },
   set: (replacementId) => {
@@ -33,8 +48,13 @@ const sharedReplacementId = computed({
   },
 });
 
-function read(statusId: string): string {
-  return readReplacement(choices.value, props.offered, statusId);
+function nameOptions(statuses: readonly WorkflowStatus[]): Record<string, string> {
+  const names = statuses.map(({ id, name }) => [id, name]);
+  return { "": messages.value.replacements.choose, ...Object.fromEntries(names) };
+}
+
+function read(status: ImpactedStatus): string {
+  return readReplacement(choices.value, props.offered, status);
 }
 
 function choose(statusId: string, replacementId: string): void {
@@ -49,18 +69,20 @@ function choose(statusId: string, replacementId: string): void {
       <p :id="detailId" class="text-muted-foreground">{{ messages.replacements.detail }}</p>
     </div>
     <SelectField
-      v-if="occupied.length > 1"
+      v-if="occupied.length > 1 && shared.length > 0"
       v-model="sharedReplacementId"
       :name="messages.replacements.all"
-      :options="options"
+      :options="nameOptions(shared)"
     />
     <SelectField
-      v-for="{ statusId, name, items } in occupied"
-      :key="statusId"
-      :model-value="read(statusId)"
-      :name="messages.replacements.status(name, messages.impact.items(items))"
+      v-for="{ status, options, hint, error } in fields"
+      :key="status.statusId"
+      :model-value="read(status)"
+      :name="messages.replacements.status(status.name, messages.impact.items(status.items))"
       :options="options"
-      @update:model-value="choose(statusId, $event)"
+      :hint="hint"
+      :error="error"
+      @update:model-value="choose(status.statusId, $event)"
     />
     <p role="status" class="text-sm">
       {{

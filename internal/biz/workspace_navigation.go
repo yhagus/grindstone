@@ -76,6 +76,8 @@ func (f Favorite) openTo(member favoriteAccess) bool {
 			return state.readsRoles(userID)
 		case "workflows":
 			return state.readsWorkflows(userID)
+		case "work-item-settings":
+			return state.Decide(userID, state.WorkspaceID).Allows(ConfigureWorkItems)
 		case "settings":
 			return state.Decide(userID, state.WorkspaceID).Allows(UpdateWorkspace)
 		}

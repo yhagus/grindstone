@@ -19,6 +19,7 @@ type Services struct {
 	Trees            *service.TreeService
 	Trash            *service.TrashService
 	StatusCategories *service.StatusCategoryService
+	Workflows        *service.WorkflowService
 	Navigations      *service.NavigationService
 	Preferences      *service.PreferencesService
 }

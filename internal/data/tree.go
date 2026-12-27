@@ -16,13 +16,13 @@ type projectNode struct {
 	ParentID                   *string
 	Position                   int
 	Name, Icon                 string
-	CreatedBy                  *string
+	WorkflowID, CreatedBy      *string
 	CreatedAt, UpdatedAt       time.Time
 }
 
 func (row projectNode) entity() biz.Node {
 	return biz.Node{ID: row.ID, WorkspaceID: row.WorkspaceID, ProjectID: row.ProjectID, Kind: row.Kind, ParentID: valueOf(row.ParentID),
-		Name: row.Name, Icon: row.Icon, CreatedBy: valueOf(row.CreatedBy), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+		Name: row.Name, Icon: row.Icon, WorkflowID: valueOf(row.WorkflowID), CreatedBy: valueOf(row.CreatedBy), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 }
 
 // projectNodes selects the folders and lists of the workspace, except those in the
@@ -94,7 +94,7 @@ func (w workspaceWriter) InsertNode(ctx context.Context, n biz.Node) error {
 		position = neighbors[len(neighbors)-1].Position + 1
 	}
 	return w.tx.WithContext(ctx).Create(&projectNode{ID: n.ID, WorkspaceID: n.WorkspaceID, ProjectID: n.ProjectID, Kind: n.Kind,
-		ParentID: nullable(n.ParentID), Position: position, Name: n.Name, Icon: n.Icon, CreatedBy: nullable(n.CreatedBy)}).Error
+		ParentID: nullable(n.ParentID), Position: position, Name: n.Name, Icon: n.Icon, WorkflowID: nullable(n.WorkflowID), CreatedBy: nullable(n.CreatedBy)}).Error
 }
 
 // neighbor is a node that shares its parent with another.
@@ -138,7 +138,7 @@ func withTrashed(neighbors []neighbor, siblings []string, movedID string) []stri
 
 func (w workspaceWriter) UpdateNode(ctx context.Context, n biz.Node) error {
 	return projectNodes(w.tx.WithContext(ctx), n.WorkspaceID).Where("id = ?", n.ID).
-		UpdateColumns(map[string]any{"name": n.Name, "icon": n.Icon, "updated_at": nextUpdate()}).Error
+		UpdateColumns(map[string]any{"name": n.Name, "icon": n.Icon, "workflow_id": nullable(n.WorkflowID), "updated_at": nextUpdate()}).Error
 }
 
 func (w workspaceWriter) PlaceNode(ctx context.Context, n biz.Node, siblings []string) error {

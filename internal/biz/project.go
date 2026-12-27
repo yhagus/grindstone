@@ -20,6 +20,9 @@ type Project struct {
 	LeadID, DefaultAssigneeID string
 	// TimeZone is an IANA name.
 	TimeZone string
+	// WorkflowID is the workflow of the lists that have none of their own, empty for
+	// none.
+	WorkflowID string
 	// FeatureSettings are what the project chose, see Features.
 	FeatureSettings []FeatureSetting
 	// CreatedBy is empty once the user is deleted.
@@ -101,6 +104,7 @@ type ProjectWriter interface {
 	peopleLocker
 	restrictionWriter
 	ProjectReader
+	workflowReader
 	// InsertScope stores the scope of a new project. InsertNode does it for a
 	// folder.
 	InsertScope(ctx context.Context, workspaceID string, s Scope) error

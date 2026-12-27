@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -38,6 +39,10 @@ var fieldFailures = []struct {
 	{biz.AmbiguousCategory, "isCancelled", "Set at most one of the flags"},
 	{biz.StatusCategoryLimit, "name", "The workspace has as many categories as it can"},
 	{biz.IncompleteCategoryOrder, "ids", "Name every category once"},
+	{biz.WorkflowStatusLimit, "name", "The workflow has as many statuses as it can"},
+	{biz.IncompleteStatusOrder, "ids", "Name every status once"},
+	{biz.UnknownWorkflow, "workflowId", "Name a workflow of the workspace"},
+	{biz.UnknownStatusCategory, "categoryId", "Name a category of the workspace"},
 }
 
 // asViolations returns err, or what it says about fields of the request.
@@ -46,10 +51,14 @@ func asViolations(err error) error {
 	if _, ok := errors.AsType[biz.UnknownGrant](err); ok {
 		return violations{"grants": {"Unknown permission, condition or target"}}
 	}
+	prefix := ""
+	if refused, ok := errors.AsType[biz.RefusedStatus](err); ok {
+		prefix = fmt.Sprintf("statuses.%d.", refused.Index)
+	}
 	found := violations{}
 	for _, f := range fieldFailures {
 		if errors.Is(err, f.failure) {
-			found.add(f.field, f.message)
+			found.add(prefix+f.field, f.message)
 		}
 	}
 	if len(found) > 0 {
@@ -84,7 +93,8 @@ func describe(err error) problem {
 		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
 		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
-		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken:
+		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
+		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

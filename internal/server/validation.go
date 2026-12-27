@@ -10,7 +10,9 @@ import (
 
 	"buf.build/go/protovalidate"
 	"github.com/go-kratos/kratos/v3/middleware"
+	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/google/uuid"
+	"github.com/gorilla/mux"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -72,9 +74,10 @@ func validate(next middleware.Handler) middleware.Handler {
 		if failures == nil {
 			failures = violations{}
 		}
-		if err := prepare(msg.ProtoReflect()); err != nil {
+		if err := requirePathIDs(ctx); err != nil {
 			return nil, err
 		}
+		prepare(msg.ProtoReflect())
 		if err := protovalidate.Validate(msg); err != nil {
 			var ve *protovalidate.ValidationError
 			if !errors.As(err, &ve) {
@@ -145,22 +148,28 @@ func normalize(msg protoreflect.Message) {
 	})
 }
 
-// Apply defaults only to absent fields. Explicit zeroes must reach Protovalidate.
-func prepare(msg protoreflect.Message) error {
-	fields := msg.Descriptor().Fields()
-	for _, name := range []protoreflect.Name{"id", "session_id", "workspace_id", "user_id", "invitation_id", "role_id", "scope_id", "project_id", "folder_id", "list_id", "deletion_id", "category_id"} {
-		if fd := fields.ByName(name); fd != nil && fd.Kind() == protoreflect.StringKind {
-			value := msg.Get(fd).String()
-			if len(value) != 36 || uuid.Validate(value) != nil {
-				return badRequest
-			}
+// requirePathIDs returns badRequest unless every ID in the path of the request is a
+// UUID. The rules of the Protobuf message check an ID elsewhere, on its field.
+func requirePathIDs(ctx context.Context) error {
+	r, ok := khttp.RequestFromServerContext(ctx)
+	if !ok {
+		return nil
+	}
+	for name, value := range mux.Vars(r) {
+		if (name == "id" || strings.HasSuffix(name, "_id")) && (len(value) != 36 || uuid.Validate(value) != nil) {
+			return badRequest
 		}
 	}
+	return nil
+}
+
+// Apply defaults only to absent fields. Explicit zeroes must reach Protovalidate.
+func prepare(msg protoreflect.Message) {
+	fields := msg.Descriptor().Fields()
 	for name, n := range map[protoreflect.Name]int32{"page": 1, "limit": 20} {
 		if fd := fields.ByName(name); fd != nil && fd.Kind() == protoreflect.Int32Kind && fd.HasPresence() && !msg.Has(fd) {
 			msg.Set(fd, protoreflect.ValueOfInt32(n))
 		}
 	}
 	normalize(msg)
-	return nil
 }

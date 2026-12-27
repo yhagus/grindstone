@@ -80,6 +80,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("preferences", testPreferences)
 	t.Run("workspace roles", testWorkspaceRoles)
 	t.Run("status categories", testStatusCategories)
+	t.Run("workflows", testWorkflows)
 	t.Run("projects", testProjects)
 	t.Run("tree", testTree)
 	t.Run("sharing", testSharing)

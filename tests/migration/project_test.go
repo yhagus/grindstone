@@ -20,7 +20,9 @@ type project struct {
 	Features                                                                                 []projectFeature
 	Permissions                                                                              []string
 	ArchivedAt                                                                               *time.Time
-	CreatedAt, UpdatedAt                                                                     time.Time
+	// WorkflowID is empty without a default.
+	WorkflowID           string
+	CreatedAt, UpdatedAt time.Time
 }
 
 type projectFeature struct {

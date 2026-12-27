@@ -297,6 +297,48 @@ func testLockOrder(t *testing.T) {
 				}
 			}
 		})
+		// The user is the author of the workflow and of the project and list that choose it.
+		t.Run("the end of an account and a change around its workflow", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("designing-host-%d", round))
+			for i, c := range []struct {
+				name   string
+				status int
+				// change returns the request that needs the row of the workflow.
+				change func(w workflow, p project, list node) (method, path, body string)
+			}{
+				{"rename", 200, func(w workflow, _ project, _ node) (method, path, body string) {
+					return "PATCH", "workflows/" + w.ID, `{"updatedAt":"` + written(w.UpdatedAt) + `","name":"` + w.Name + ` again"}`
+				}},
+				{"status", 200, func(w workflow, _ project, _ node) (method, path, body string) {
+					return "PATCH", "workflows/" + w.ID + "/statuses/" + w.Statuses[0].ID, `{"updatedAt":"` + written(w.UpdatedAt) + `","name":"Closed"}`
+				}},
+				{"delete", 204, func(w workflow, _ project, _ node) (method, path, body string) {
+					return "DELETE", "workflows/" + w.ID, ""
+				}},
+				{"default", 200, func(w workflow, p project, _ node) (method, path, body string) {
+					return "PATCH", "projects/" + p.ID, `{"updatedAt":"` + written(p.UpdatedAt) + `",` + selects(w.ID) + `}`
+				}},
+				{"override", 200, func(w workflow, _ project, list node) (method, path, body string) {
+					return "PATCH", "lists/" + list.ID, `{"updatedAt":"` + written(list.UpdatedAt) + `",` + selects(w.ID) + `}`
+				}},
+			} {
+				for j, deletionFirst := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s, deletion first %t", c.name, deletionFirst), func(t *testing.T) {
+						authorID, author := s.member(t, fmt.Sprintf("designed-%s-%t-%d", c.name, deletionFirst, round), s.roles(t)["Admin"])
+						w, _ := s.design(t, author, fmt.Sprintf(`{"name":"%s %d","statuses":[%s]}`, c.name, j, newStatus("Open", "#3e63dd", s.categories(t)[0].ID)), 201, "")
+						p, _ := s.project(t, author, fmt.Sprintf("FLOW%d%d", i, j), "", 201, "")
+						list, _ := s.add(t, author, "list", p.ID, "List", "", 201, "")
+						method, path, body := c.change(w, p, list)
+						end, change := request("DELETE", "users/"+authorID, "", a.token, 204), request(method, s.path(path), body, s.owner, c.status)
+						if deletionFirst {
+							meet(t, "workflows", w.ID, end, change)
+						} else {
+							meet(t, "workflows", w.ID, change, end)
+						}
+					})
+				}
+			}
+		})
 		t.Run("a new holder, then a first grant", func(t *testing.T) {
 			name := fmt.Sprintf("joining%d", round)
 			b, _ := apiHTTP(t, a.base, "POST", "roles", `{"name":"`+name+`","permissions":[]}`, a.token, 201, "")

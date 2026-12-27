@@ -50,7 +50,7 @@ func (s *TreeService) CreateFolder(ctx context.Context, in *v1.CreateFolderReque
 
 func (s *TreeService) CreateList(ctx context.Context, in *v1.CreateListRequest) (*v1.NodeView, error) {
 	return nodeReply(s.Tree.Create(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId,
-		biz.NewNode{Kind: biz.ListNode, Name: in.Name, Icon: in.GetIcon(), ParentID: in.GetParentId()}))
+		biz.NewNode{Kind: biz.ListNode, Name: in.Name, Icon: in.GetIcon(), ParentID: in.GetParentId(), WorkflowID: in.GetWorkflowId()}))
 }
 
 func (s *TreeService) GetFolder(ctx context.Context, in *v1.GetFolderRequest) (*v1.NodeView, error) {
@@ -61,6 +61,18 @@ func (s *TreeService) GetList(ctx context.Context, in *v1.GetListRequest) (*v1.N
 	return nodeReply(s.Tree.Node(ctx, CurrentActor(ctx), in.WorkspaceId, biz.ListNode, in.ListId))
 }
 
+func (s *TreeService) GetListWorkflow(ctx context.Context, in *v1.GetListWorkflowRequest) (*v1.ListWorkflowView, error) {
+	effective, err := s.Tree.Workflow(ctx, CurrentActor(ctx), in.WorkspaceId, in.ListId)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListWorkflowView{Source: string(effective.Source)}
+	if effective.Source != biz.NoWorkflow {
+		out.Workflow = workflowView(effective.Workflow)
+	}
+	return out, nil
+}
+
 func (s *TreeService) UpdateFolder(ctx context.Context, in *v1.UpdateFolderRequest) (*v1.NodeView, error) {
 	return nodeReply(s.Tree.Update(ctx, CurrentActor(ctx), in.WorkspaceId, biz.FolderNode, in.FolderId,
 		biz.NodePatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Icon: in.Icon}))
@@ -68,7 +80,7 @@ func (s *TreeService) UpdateFolder(ctx context.Context, in *v1.UpdateFolderReque
 
 func (s *TreeService) UpdateList(ctx context.Context, in *v1.UpdateListRequest) (*v1.NodeView, error) {
 	return nodeReply(s.Tree.Update(ctx, CurrentActor(ctx), in.WorkspaceId, biz.ListNode, in.ListId,
-		biz.NodePatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Icon: in.Icon}))
+		biz.NodePatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Icon: in.Icon, WorkflowID: in.WorkflowId}))
 }
 
 func (s *TreeService) MoveFolder(ctx context.Context, in *v1.MoveFolderRequest) (*v1.NodeView, error) {
@@ -98,6 +110,8 @@ func nodeView(n biz.ReachedNode) *v1.NodeView {
 		Permissions: n.Permissions, CreatedAt: timestamppb.New(n.CreatedAt), UpdatedAt: timestamppb.New(n.UpdatedAt)}
 	if n.Kind == biz.FolderNode {
 		out.Restricted = &n.Restricted
+	} else {
+		out.WorkflowId = &n.WorkflowID
 	}
 	for _, a := range n.Ancestors {
 		ancestor := &v1.NodeView_Ancestor{Id: a.ID, Kind: string(a.Kind), PathOnly: a.PathOnly}
@@ -134,6 +148,8 @@ func treeNode(n biz.TreeNode) *v1.Tree_Node {
 	if n.Kind == biz.FolderNode {
 		count := int32(n.Lists)
 		out.Restricted, out.ListCount = &n.Restricted, &count
+	} else {
+		out.WorkflowId = &n.WorkflowID
 	}
 	return out
 }

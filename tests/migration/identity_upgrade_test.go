@@ -270,3 +270,28 @@ func olderMigrations(t *testing.T, last string) func(command string) {
 		}
 	}
 }
+
+// migrateAll applies every migration, which the server needs, and returns how to
+// roll back those that come after last.
+func migrateAll(t *testing.T, last string) (rollBack func()) {
+	t.Helper()
+	run := func(target string) {
+		t.Helper()
+		if out, err := exec.CommandContext(t.Context(), "make", target).CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v\n%s", target, err, out)
+		}
+	}
+	run("db-migrate")
+	files, err := filepath.Glob("migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		t.Helper()
+		for _, file := range files {
+			if filepath.Base(file) > last {
+				run("db-rollback")
+			}
+		}
+	}
+}

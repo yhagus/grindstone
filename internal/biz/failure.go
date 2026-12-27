@@ -1,5 +1,7 @@
 package biz
 
+import "fmt"
+
 // Failure identifies an application failure independently of the transport.
 // Its text is the error code clients receive.
 type Failure string
@@ -128,6 +130,29 @@ const (
 	// IncompleteCategoryOrder rejects an order that does not name every category of
 	// the workspace once.
 	IncompleteCategoryOrder Failure = "INCOMPLETE_CATEGORY_ORDER"
+	// StatusCategoryInUse stops deleting a category that a status is in.
+	StatusCategoryInUse Failure = "STATUS_CATEGORY_IN_USE"
+	// WorkflowChanged rejects a change that started from an earlier state of the
+	// workflow or its statuses.
+	WorkflowChanged Failure = "WORKFLOW_CHANGED"
+	// WorkflowNameTaken rejects a name that another workflow of the workspace has.
+	WorkflowNameTaken Failure = "WORKFLOW_NAME_TAKEN"
+	// WorkflowInUse stops deleting a workflow that a project or list names, also
+	// one in the Trash.
+	WorkflowInUse Failure = "WORKFLOW_IN_USE"
+	// StatusNameTaken rejects a name that another status of the workflow has.
+	StatusNameTaken Failure = "STATUS_NAME_TAKEN"
+	// WorkflowStatusLimit rejects one more status than a workflow can have.
+	WorkflowStatusLimit Failure = "WORKFLOW_STATUS_LIMIT"
+	// IncompleteStatusOrder rejects an order that does not name every status of the
+	// workflow once.
+	IncompleteStatusOrder Failure = "INCOMPLETE_STATUS_ORDER"
+	// UnknownWorkflow rejects the choice of a workflow that the workspace does not
+	// have.
+	UnknownWorkflow Failure = "UNKNOWN_WORKFLOW"
+	// UnknownStatusCategory rejects a status in a category that the workspace does
+	// not have.
+	UnknownStatusCategory Failure = "UNKNOWN_STATUS_CATEGORY"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.
@@ -158,3 +183,13 @@ const (
 	// Unavailable reports that a dependency the operation needs is down.
 	Unavailable Failure = "SERVICE_UNAVAILABLE"
 )
+
+// RefusedStatus is a Failure that concerns one status of a new workflow.
+type RefusedStatus struct {
+	// Index is the place of the status in the request, from 0.
+	Index   int
+	Failure Failure
+}
+
+func (e RefusedStatus) Error() string { return fmt.Sprintf("status %d: %s", e.Index, e.Failure) }
+func (e RefusedStatus) Unwrap() error { return e.Failure }

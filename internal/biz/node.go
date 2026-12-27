@@ -36,6 +36,9 @@ type Node struct {
 	// ParentID is the folder that holds the node, empty at the root.
 	ParentID   string
 	Name, Icon string
+	// WorkflowID is the workflow that a list has instead of that of its project,
+	// empty for none and for a folder.
+	WorkflowID string
 	CreatedBy  string
 	CreatedAt  time.Time
 	// UpdatedAt is later after every change of the node itself, a move included.
@@ -67,6 +70,7 @@ func (n Node) ScopeID() string {
 type treeReader interface {
 	ProjectReader
 	navigationReader
+	workflowReader
 	// Node returns the node of that kind with id of the workspace, or NotFound.
 	Node(ctx context.Context, workspaceID string, kind NodeKind, id string) (Node, error)
 	// Nodes returns the nodes of the project, or of the whole workspace when
@@ -101,7 +105,7 @@ type TreeWriter interface {
 	treeReader
 	restrictionWriter
 	nodeInserter
-	// UpdateNode stores the name and the icon of n.
+	// UpdateNode stores the name, the icon and the workflow of n.
 	UpdateNode(ctx context.Context, n Node) error
 	nodePlacer
 }

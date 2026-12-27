@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
 import { findFaintParts } from "./support/contrast";
-import { openUserMenu } from "./support/dashboards";
+import { openUserMenu, recordRequests } from "./support/dashboards";
 import { administrator } from "./support/environment";
 import {
   ENGLISH,
@@ -13,7 +13,7 @@ import {
   PHONE,
   sidebarEdge,
 } from "./support/navigation";
-import { leaveTab, returnToTab } from "./support/session";
+import { leaveTab, PROFILE_URL, returnToTab } from "./support/session";
 import { signIn, submitSignInForm } from "./support/signIn";
 import {
   addMember,
@@ -322,6 +322,15 @@ test("resizes the sidebar by touch", async ({ browser, request }) => {
 
   await expectSidebarWidth(page, 290);
   await context.close();
+});
+
+test("loads the profile once when a dashboard opens after the sign-in", async ({ page }) => {
+  const requests = recordRequests(page, "GET", PROFILE_URL);
+  await signIn(page, administrator);
+  await expect(page.getByRole("region", { name: "Your profile" })).toContainText("admin");
+
+  // The other request is from the sign-in, which asks for the identities of the user.
+  expect(requests).toHaveLength(2);
 });
 
 test("folds a group and unfolds it for the page that is in it", async ({ page }) => {

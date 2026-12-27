@@ -27,13 +27,18 @@ export function useProfile() {
   );
 }
 
-/** Loads the profile now and for each page that opens. Only the frame of a dashboard calls this. */
-export function loadProfileForEachPage(): void {
+/**
+ * Loads the profile now and for each page that opens in the dashboard of `identity`. Only its frame
+ * calls this. While the address still names the page before or after the dashboard, it loads nothing.
+ */
+export function loadProfileForEachPage(identity: DashboardIdentity): void {
   const route = useRoute();
   const { refresh } = useProfile();
   watch(
     () => route.path,
-    () => void refresh(),
+    () => {
+      if (route.meta.dashboard === identity) void refresh();
+    },
     { immediate: true },
   );
 }

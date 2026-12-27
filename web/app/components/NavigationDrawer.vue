@@ -14,6 +14,7 @@ const { appName } = useRuntimeConfig().public;
 const messages = useMessages(navigationMessages);
 const route = useRoute();
 const isOpen = ref(false);
+const hasSidebar = useMediaQuery("(min-width: 48rem)");
 
 function close(): void {
   isOpen.value = false;
@@ -25,8 +26,10 @@ function handleClick({ target }: MouseEvent): void {
 }
 
 watch(() => route.fullPath, close);
-// From here on the sidebar shows the same, and the button is gone.
-watch(useMediaQuery("(min-width: 48rem)"), close);
+// The sidebar then shows the same, and the button is gone.
+watch(hasSidebar, (isWide) => {
+  if (isWide) close();
+});
 </script>
 
 <template>

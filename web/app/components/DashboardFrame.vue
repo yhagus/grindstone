@@ -24,7 +24,7 @@ const isOpen = computed(
   () => isSignedIn.value && (!activeIdentity.value || activeIdentity.value === props.identity),
 );
 
-loadProfileForEachPage();
+loadProfileForEachPage(props.identity);
 const { sections, breadcrumbs, currentSectionId } = useNavigation(props.identity);
 
 const openWorkspace = useOpenWorkspace();

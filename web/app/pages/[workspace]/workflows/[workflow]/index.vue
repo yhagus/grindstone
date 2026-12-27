@@ -60,6 +60,12 @@ const isRemoved = ref(false);
         :can-manage="canManage"
         :change="change"
       />
+      <WorkflowChildrenPolicy
+        :workspace-id="workspace.id"
+        :workflow="workflow"
+        :can-manage="canManage"
+        :change="change"
+      />
       <WorkflowTransitions
         :workspace="workspace"
         :workflow="workflow"

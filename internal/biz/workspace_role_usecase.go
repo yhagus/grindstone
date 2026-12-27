@@ -175,8 +175,7 @@ func (uc WorkspaceRoleUsecase) Update(ctx context.Context, actor Actor, workspac
 		if err != nil {
 			return err
 		}
-		// PostgreSQL keeps microseconds, and a client may send more digits.
-		if !patch.From.Truncate(time.Microsecond).Equal(role.UpdatedAt) {
+		if !sameRevision(patch.From, role.UpdatedAt) {
 			return RoleChanged
 		}
 		if patch.Name != nil {

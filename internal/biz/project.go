@@ -98,7 +98,7 @@ type ProjectRepo interface {
 // ProjectWriter changes projects inside one transaction. Call its methods with
 // the workspace locked.
 type ProjectWriter interface {
-	workspaceLocker
+	peopleLocker
 	restrictionWriter
 	ProjectReader
 	// InsertScope stores the scope of a new project. InsertNode does it for a
@@ -110,7 +110,7 @@ type ProjectWriter interface {
 	InsertProject(ctx context.Context, p Project) error
 	// UpdateProject stores p, except whether it is private, and makes its
 	// identifier the current one, keeping the former. It fails as InsertProject
-	// does.
+	// does. Call it with the users locked whom PeopleAround returns.
 	UpdateProject(ctx context.Context, p Project) error
 	nodeInserter
 }

@@ -113,11 +113,12 @@ type NewProject struct {
 }
 
 // Create stores a project with one list at its root. It needs CreateProject in
-// the whole workspace. In a private project the creator holds the roles that
-// decide for them in the workspace. Create returns ProjectIdentifierTaken for an
-// identifier that another project of the workspace has or had, UnknownTimeZone,
-// and ProjectLeadIneligible or ProjectAssigneeIneligible unless these are members
-// with an enabled Staff identity who reach the project.
+// the whole workspace, and AssignWorkspaceRoles there as well for a private one, in
+// which the creator holds the roles that decide for them in the workspace. Create
+// returns ProjectIdentifierTaken for an identifier that another project of the
+// workspace has or had, UnknownTimeZone, and ProjectLeadIneligible or
+// ProjectAssigneeIneligible unless these are members with an enabled Staff identity
+// who reach the project.
 func (uc ProjectUsecase) Create(ctx context.Context, actor Actor, workspaceID string, n NewProject) (_ ReachedProject, err error) {
 	event := AuditEvent{Action: AuditProjectCreate, TargetType: TargetWorkspace, TargetID: workspaceID,
 		Details: map[string]any{"name": n.Name, "identifier": n.Identifier, "visibility": visibility(n.Private)}}
@@ -148,6 +149,11 @@ func (uc ProjectUsecase) Create(ctx context.Context, actor Actor, workspaceID st
 		if err != nil {
 			return err
 		}
+		if n.Private {
+			if err := requirePermission(ctx, w, actor, workspace.ID, workspace.ID, AssignWorkspaceRoles); err != nil {
+				return err
+			}
+		}
 		p.WorkspaceID, list.WorkspaceID = workspace.ID, workspace.ID
 		if err := requireTimeZone(p.TimeZone); err != nil {
 			return err
@@ -162,7 +168,10 @@ func (uc ProjectUsecase) Create(ctx context.Context, actor Actor, workspaceID st
 			}
 			event.Details["copied_role_ids"] = copied
 		}
-		if err := requirePeople(ctx, w, p, true, true); err != nil {
+		if err := requireLead(ctx, w, p); err != nil {
+			return err
+		}
+		if err := requireDefaultAssignee(ctx, w, p); err != nil {
 			return err
 		}
 		if err := w.InsertProject(ctx, p); err != nil {
@@ -247,7 +256,7 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 		var lead, assignee string
 		replace(&lead, patch.LeadID)
 		replace(&assignee, patch.DefaultAssigneeID)
-		workspace, err := LockForChange(ctx, w, actor, workspaceID, named(lead, assignee)...)
+		workspace, err := lockAround(ctx, w, actor, workspaceID, id, named(lead, assignee)...)
 		if err != nil {
 			return err
 		}
@@ -266,8 +275,7 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 		if err := before.requireActive(); err != nil {
 			return err
 		}
-		// PostgreSQL keeps microseconds, and a client may send more digits.
-		if !patch.From.Truncate(time.Microsecond).Equal(before.UpdatedAt) {
+		if !sameRevision(patch.From, before.UpdatedAt) {
 			return ProjectChanged
 		}
 		if err := patch.validate(); err != nil {
@@ -284,9 +292,15 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 				details["copied_role_ids"] = copied
 			}
 		}
-		err = requirePeople(ctx, w, after, opensOrCloses || after.LeadID != before.LeadID, opensOrCloses || after.DefaultAssigneeID != before.DefaultAssigneeID)
-		if err != nil {
-			return err
+		if opensOrCloses || after.LeadID != before.LeadID {
+			if err := requireLead(ctx, w, after); err != nil {
+				return err
+			}
+		}
+		if opensOrCloses || after.DefaultAssigneeID != before.DefaultAssigneeID {
+			if err := requireDefaultAssignee(ctx, w, after); err != nil {
+				return err
+			}
 		}
 		if err := w.UpdateProject(ctx, after); err != nil {
 			return err
@@ -320,7 +334,7 @@ func (uc ProjectUsecase) setArchived(ctx context.Context, actor Actor, workspace
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var saved ReachedProject
 	err = uc.Repo.WithProjectTransaction(ctx, func(w ProjectWriter) error {
-		workspace, err := LockForChange(ctx, w, actor, workspaceID)
+		workspace, err := lockAround(ctx, w, actor, workspaceID, id)
 		if err != nil {
 			return err
 		}
@@ -336,8 +350,7 @@ func (uc ProjectUsecase) setArchived(ctx context.Context, actor Actor, workspace
 				return err
 			}
 		}
-		// PostgreSQL keeps microseconds, and a client may send more digits.
-		if !from.Truncate(time.Microsecond).Equal(p.UpdatedAt) {
+		if !sameRevision(from, p.UpdatedAt) {
 			return ProjectChanged
 		}
 		if since != nil || p.ArchivedAt != nil {
@@ -381,29 +394,31 @@ func (uc ProjectUsecase) stored(ctx context.Context, w ProjectWriter, actor Acto
 	return uc.reached(saved, state.Decide(actor.UserID, p.ID)), nil
 }
 
-// requirePeople checks the lead or the default assignee of p, where asked. Each
-// has to be nobody, or a member with an enabled Staff identity who reaches the
-// project as it is now. Otherwise it returns ProjectLeadIneligible or
-// ProjectAssigneeIneligible, without telling what is missing. Call it after the
-// scope of p has its final state and before p is stored.
-func requirePeople(ctx context.Context, r accessReader, p Project, lead, assignee bool) error {
-	for _, person := range []struct {
-		check      bool
-		userID     string
-		ineligible Failure
-	}{{lead, p.LeadID, ProjectLeadIneligible}, {assignee, p.DefaultAssigneeID, ProjectAssigneeIneligible}} {
-		if !person.check || person.userID == "" {
-			continue
-		}
-		_, err := requireReached(ctx, r, Actor{UserID: person.userID, Identity: StaffIdentity}, p.WorkspaceID, p.ID)
-		if errors.Is(err, NotFound) || errors.Is(err, Forbidden) {
-			return person.ineligible
-		}
-		if err != nil {
-			return err
-		}
+// requireLead returns ProjectLeadIneligible unless the lead of p is eligible, as
+// requireEligible describes.
+func requireLead(ctx context.Context, r accessReader, p Project) error {
+	return requireEligible(ctx, r, p, p.LeadID, ProjectLeadIneligible)
+}
+
+// requireDefaultAssignee returns ProjectAssigneeIneligible unless the default
+// assignee of p is eligible, as requireEligible describes.
+func requireDefaultAssignee(ctx context.Context, r accessReader, p Project) error {
+	return requireEligible(ctx, r, p, p.DefaultAssigneeID, ProjectAssigneeIneligible)
+}
+
+// requireEligible returns nil for nobody, which is an empty userID, and for a member
+// with an enabled Staff identity who reaches p as it is now. For anyone else it
+// returns ineligible, without telling what is missing. Call it after the scope of p
+// has its final state and before p is stored.
+func requireEligible(ctx context.Context, r accessReader, p Project, userID string, ineligible Failure) error {
+	if userID == "" {
+		return nil
 	}
-	return nil
+	_, err := requireReached(ctx, r, Actor{UserID: userID, Identity: StaffIdentity}, p.WorkspaceID, p.ID)
+	if errors.Is(err, NotFound) || errors.Is(err, Forbidden) {
+		return ineligible
+	}
+	return err
 }
 
 // named returns the IDs that are not empty.

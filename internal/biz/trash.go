@@ -14,23 +14,13 @@ const (
 	TrashedList              = TrashKind(ListNode)
 )
 
-// trashOperations are the permissions and the audit action for one kind.
-type trashOperations struct {
-	delete      string
-	auditDelete AuditAction
-	// create is needed at the parent that something returns to. A project has none.
-	create string
-}
-
-func (k TrashKind) operations() trashOperations {
-	switch k {
-	case TrashedProject:
-		return trashOperations{delete: DeleteProject, auditDelete: AuditProjectDelete}
-	case TrashedFolder:
-		return trashOperations{delete: DeleteFolder, auditDelete: AuditFolderDelete, create: CreateFolder}
-	default:
-		return trashOperations{delete: DeleteList, auditDelete: AuditListDelete, create: CreateList}
+// operations returns those of a folder or list. A project has only the ones of a
+// deletion here, because it returns to no parent.
+func (k TrashKind) operations() nodeOperations {
+	if k == TrashedProject {
+		return nodeOperations{delete: DeleteProject, auditDelete: AuditProjectDelete}
 	}
+	return NodeKind(k).operations()
 }
 
 // Deletion is what went to the Trash together: a project, folder or list and
@@ -122,14 +112,10 @@ type TrashRepo interface {
 // DeletionWorkspace find what to lock. Call the other methods with the workspace
 // locked.
 type TrashWriter interface {
-	workspaceLocker
+	peopleLocker
 	trashReader
 	treeReader
 	nodePlacer
-	// PeopleAround returns the users that the project of the project, folder, list
-	// or deletion with id mentions anywhere. Deleting one of them changes the same
-	// records, so lock them as LockUsers describes before the workspace.
-	PeopleAround(ctx context.Context, workspaceID, id string) ([]string, error)
 	// DeletionWorkspace returns the ID of the workspace that has the deletion, or
 	// NotFound.
 	DeletionWorkspace(ctx context.Context, id string) (string, error)

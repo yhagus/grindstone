@@ -100,9 +100,8 @@ const eligibleActor = `(@identity = 'staff'
 // actorAccess reads the scopes of the workspace that match the condition start, in
 // which @scope is scopeID, and those above them. Above a scope that is not in the
 // Trash there is none in it, so start alone decides about the Trash. It reads
-// everything in one statement.
-// Several could combine the roles of one moment with the grants of another, which
-// nobody ever gave the actor.
+// everything in one statement. Several could combine the roles of one moment with
+// the grants of another, which nobody ever gave the actor.
 func actorAccess(db *gorm.DB, actor biz.Actor, workspaceID, start, scopeID string) (biz.AccessState, error) {
 	var rows []struct {
 		Scope    accessScope `gorm:"embedded"`

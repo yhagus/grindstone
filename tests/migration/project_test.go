@@ -48,6 +48,7 @@ func testProjects(t *testing.T) {
 	t.Run("private", func(t *testing.T) { testPrivateProjects(t, a) })
 	t.Run("becoming private", func(t *testing.T) { testProjectRestriction(t, a) })
 	t.Run("opening", func(t *testing.T) { testProjectOpening(t, a) })
+	t.Run("grants without a meaning in a project", func(t *testing.T) { testProjectReopening(t, a) })
 	t.Run("other workspaces", func(t *testing.T) { testProjectIsolation(t, a) })
 	t.Run("races", func(t *testing.T) { testProjectRaces(t, a) })
 }
@@ -509,6 +510,42 @@ func testProjectOpening(t *testing.T, a identityAdmin) {
 	}
 	apiHTTP(t, a.base, "GET", s.path("projects/"+p.ID), "", member, 200, "")
 	s.requireHeld(t, held...)
+}
+
+// testProjectReopening opens private projects where somebody would inherit a
+// grant that the actor does not hold. It only counts where it means something.
+func testProjectReopening(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "project-reopening")
+	roles := s.roles(t)
+	_, admin := s.member(t, "project-reopening-admin", roles["Admin"])
+	p, _ := s.project(t, admin, "AGAIN", `"visibility":"private"`, 201, "")
+	s.requireHidden(t, s.owner, p)
+	// The owner may manage roles, and an Admin may not. Neither can in a project.
+	p, _ = s.patch(t, admin, p, `"visibility":"workspace"`, 200, "")
+	s.requireProject(t, s.owner, p)
+	// An assignment of the same grant is still refused there.
+	guestID, _ := s.member(t, "project-reopening-guest")
+	s.replace(t, admin, p.ID, guestID, []workspaceRole{roles["Owner"]}, nil, 403, "DELEGATION_EXCEEDED")
+
+	// project.delete means nothing in the folders of the project, but does in the
+	// project itself.
+	for _, name := range []string{"One", "Two", "Three", "Four"} {
+		s.folder(t, p, name, "")
+	}
+	id, keeper := s.member(t, "project-reopening-keeper")
+	s.assign(t, p.ID, id, s.role(t, "Keeper", all("project.update", "membership.assign_roles", "folder.view", "folder.create", "folder.update", "folder.delete",
+		"list.create", "list.update", "list.delete", "trash.purge")...))
+	for _, permission := range []string{"page.view", "page.create", "comment.create", "work_item.view", "work_item.view_field", "work_item.edit_field",
+		"work_item.create", "work_item.edit_relationships", "work_item.edit_sub_items"} {
+		a.state.AddGrant(t, s.roles(t)["Keeper"].ID, permission, "ALL", "")
+	}
+	p, _ = s.patch(t, admin, p, `"visibility":"private"`, 200, "")
+	s.patch(t, keeper, p, `"visibility":"workspace"`, 403, "DELEGATION_EXCEEDED")
+	s.requireHidden(t, s.owner, p)
+	a.state.AddGrant(t, s.roles(t)["Keeper"].ID, "project.delete", "ALL", "")
+	p, _ = s.patch(t, keeper, p, `"visibility":"workspace"`, 200, "")
+	s.requireProject(t, s.owner, p)
+	s.requireHeld(t, "project-reopening "+s.w.ID+" Owner", "project-reopening-admin "+s.w.ID+" Admin", "project-reopening-admin "+p.ID+" Admin", "project-reopening-keeper "+p.ID+" Keeper")
 }
 
 // testProjectIsolation gives one person everything in a project and in a whole

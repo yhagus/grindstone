@@ -156,7 +156,7 @@ func (uc ProjectUsecase) Create(ctx context.Context, actor Actor, workspaceID st
 			return err
 		}
 		if n.Private {
-			copied, err := setRestricted(ctx, w, actor.UserID, workspace.ID, p.ID, true)
+			copied, err := setRestricted(ctx, w, uc.Catalog, actor.UserID, workspace.ID, p.ID, true)
 			if err != nil {
 				return err
 			}
@@ -273,7 +273,7 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 		after := before
 		patch.apply(&after)
 		if opensOrCloses {
-			copied, err := setRestricted(ctx, w, actor.UserID, workspace.ID, before.ID, *patch.Private)
+			copied, err := setRestricted(ctx, w, uc.Catalog, actor.UserID, workspace.ID, before.ID, *patch.Private)
 			if err != nil {
 				return err
 			}

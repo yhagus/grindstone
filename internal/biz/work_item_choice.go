@@ -103,13 +103,15 @@ type workItemChoiceInserter interface {
 type choiceSeeder interface {
 	workItemChoiceReader
 	workItemChoiceInserter
+	relationshipKindSeeder
 	// MarkWorkItemCatalogsSeeded keeps later seeds away from the catalogs of the
 	// workspace.
 	MarkWorkItemCatalogsSeeded(ctx context.Context, workspaceID string) error
 }
 
-// seedWorkItemCatalogs adds the starting types and priorities to the workspace, which is
-// locked or new. It leaves out those whose name is there already.
+// seedWorkItemCatalogs adds the starting types, priorities and kinds of relationships to the
+// workspace, which is locked or new. It leaves out the types and priorities whose name is
+// there already.
 func seedWorkItemCatalogs(ctx context.Context, w choiceSeeder, workspaceID string) error {
 	for _, kind := range []ChoiceKind{TypeChoice, PriorityChoice} {
 		existing, err := w.WorkItemChoices(ctx, kind, workspaceID)
@@ -132,6 +134,9 @@ func seedWorkItemCatalogs(ctx context.Context, w choiceSeeder, workspaceID strin
 				return err
 			}
 		}
+	}
+	if err := seedRelationshipKinds(ctx, w, workspaceID); err != nil {
+		return err
 	}
 	return w.MarkWorkItemCatalogsSeeded(ctx, workspaceID)
 }

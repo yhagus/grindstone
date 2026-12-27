@@ -116,12 +116,5 @@ func (w workspaceWriter) RevokeField(ctx context.Context, f biz.CustomField) ([]
 }
 
 func (w workspaceWriter) IsFieldRequired(ctx context.Context, f biz.CustomField) (bool, error) {
-	requirement, err := json.Marshal([]map[string]string{{"kind": string(biz.RequiredCustomField), "key": f.Key}})
-	if err != nil {
-		return false, err
-	}
-	var required bool
-	err = w.tx.WithContext(ctx).Raw("SELECT EXISTS (SELECT FROM workflow_transitions WHERE workspace_id = ? AND requirements @> ?::jsonb)", f.WorkspaceID, string(requirement)).
-		Scan(&required).Error
-	return required, err
+	return w.isRequired(ctx, f.WorkspaceID, biz.RequiredCustomField, f.Key)
 }

@@ -20,3 +20,11 @@ func (s *State) RequireField(t *testing.T, transitionID, key, name string) {
 	s.exec(t, `UPDATE workflow_transitions SET requirements = jsonb_build_array(jsonb_build_object(
 		'id', gen_random_uuid(), 'kind', 'custom_field', 'key', $2::text, 'name', $3::text)) WHERE id = $1`, transitionID, key, name)
 }
+
+// RequireRelationship stores a relationship as the only requirement of a transition, as
+// former releases did before workspaces had kinds.
+func (s *State) RequireRelationship(t *testing.T, transitionID, key string) {
+	t.Helper()
+	s.exec(t, `UPDATE workflow_transitions SET requirements = jsonb_build_array(jsonb_build_object(
+		'id', gen_random_uuid(), 'kind', 'relationship', 'key', $2::text)) WHERE id = $1`, transitionID, key)
+}

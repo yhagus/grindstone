@@ -347,10 +347,11 @@ message CheckTransitionRequest {
       keys: {string: {pattern: "^[A-Za-z0-9_-]{1,64}$"}}
       values: {string: {max_len: 10000}}
     }];
-    // The kinds of relationships that the item has.
+    // The keys of the relationships that the item has, as RelationshipKindView names them.
     repeated string relationships = 3 [(buf.validate.field).repeated = {
       unique: true
-      items: {string: {in: ["blocks", "blocked_by", "relates_to", "duplicates", "duplicated_by", "depends_on", "required_by"]}}
+      max_items: 100
+      items: {string: {pattern: "^[a-z0-9_]{1,64}$"}}
     }];
     // Counts as an absolute http or https URL. The server does not open it.
     optional string review_link = 4 [(buf.validate.field).string.max_len = 2048];

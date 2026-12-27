@@ -400,6 +400,54 @@ openapiOptions:
         description: >-
           Deletes a priority. Needs work_item.configure.
         responses: *empty
+    - method: api.workspace.v1.RelationshipKindService.ListRelationshipKinds
+      option:
+        description: >-
+          Lists all kinds of relationships of a workspace, the oldest first, at most 50. Their names confer nothing. Answers
+          404 NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.RelationshipKindService.CreateRelationshipKind
+      option:
+        description: >-
+          Adds a kind, whose keys the server chooses. A directional one needs an inverseName, and another kind has none,
+          otherwise 400 VALIDATION_FAILED on inverseName. Needs work_item.configure. Fails with 400 VALIDATION_FAILED on name
+          when the workspace has 50 kinds, and with 409 RELATIONSHIP_KIND_NAME_TAKEN when another kind has one of the names in
+          either direction.
+        responses:
+          "201": {description: The kind was created., schema: {jsonSchema: {ref: .api.workspace.v1.RelationshipKindView}}}
+    - method: api.workspace.v1.RelationshipKindService.UpdateRelationshipKind
+      option:
+        description: >-
+          Changes the given names. The keys and isDirectional stay. Needs work_item.configure. Fails with 409
+          RELATIONSHIP_KIND_CHANGED when the kind changed after the edit started, and on the names as the creation does.
+    - method: api.workspace.v1.RelationshipKindService.DeleteRelationshipKind
+      option:
+        description: >-
+          Deletes a kind. Needs work_item.configure. Fails with 409 RELATIONSHIP_KIND_IN_USE while a relationship has it, also
+          of a work item in the Trash, or a transition requires it.
+        responses: *empty
+    - method: api.workspace.v1.RelationshipService.ListRelationships
+      option:
+        description: >-
+          Shows the relationships of a work item as it reads them, grouped by kind and direction. Of work items that the caller
+          may not view there is only a number, and those in the Trash are left out. Answers 404 NOT_FOUND for a work item that
+          the caller may not view.
+    - method: api.workspace.v1.RelationshipService.CreateRelationship
+      option:
+        description: >-
+          Links two work items of the workspace, also of different projects. Needs work_item.view and
+          work_item.edit_relationships on both. The history of both gets an entry and both get a later updatedAt. Answers 404
+          NOT_FOUND for a work item in the path that the caller may not view. Fails with 400 VALIDATION_FAILED on kindId for an
+          unknown kind, and on itemId for a work item that the caller may not view, like an unknown one, for the work item itself
+          and when one of the two has 200 relationships. Fails with 409 PROJECT_ARCHIVED, and with 409 RELATIONSHIP_EXISTS when
+          they are linked like that already, for a kind that is not directional from either side.
+        responses:
+          "201": {description: The work items were linked., schema: {jsonSchema: {ref: .api.workspace.v1.RelationshipView}}}
+    - method: api.workspace.v1.RelationshipService.DeleteRelationship
+      option:
+        description: >-
+          Ends a relationship of a work item. Needs what the creation needs, and tells the history of both. Answers 404 NOT_FOUND
+          when the caller may not view one of the two, like for an unknown relationship. Fails with 409 PROJECT_ARCHIVED.
+        responses: *empty
     - method: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings
       option:
         description: >-
@@ -962,6 +1010,22 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.ArrangeWorkItemPrioritiesRequest
       option: {jsonSchema: {required: [ids, expectedIds]}}
+    - message: api.workspace.v1.RelationshipKindView
+      option: {jsonSchema: {required: [id, name, inverseName, isDirectional, outwardKey, inwardKey, createdAt, updatedAt]}}
+    - message: api.workspace.v1.CreateRelationshipKindRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdateRelationshipKindRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.Relationships
+      option: {jsonSchema: {required: [canEdit, groups]}}
+    - message: api.workspace.v1.Relationships.Group
+      option: {jsonSchema: {required: [key, kindId, direction, name, relationships, hiddenCount]}}
+    - message: api.workspace.v1.RelationshipView
+      option: {jsonSchema: {required: [id, key, item, canDelete]}}
+    - message: api.workspace.v1.RelationshipView.Item
+      option: {jsonSchema: {required: [id, key, title, projectId, status]}}
+    - message: api.workspace.v1.CreateRelationshipRequest
+      option: {jsonSchema: {required: [kindId, direction, itemId]}}
     - message: api.workspace.v1.WorkItemSettings
       option: {jsonSchema: {required: [restricted, types, priorities, labels, updatedAt]}}
     - message: api.workspace.v1.WorkItemSettings.Type
@@ -1285,8 +1349,8 @@ openapiOptions:
       option:
         description: >-
           For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For
-          custom_field the key of a custom field of the workspace. For relationship one of blocks, blocked_by,
-          relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds.
+          custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of
+          the workspace. Absent for the other kinds.
     - field: api.workspace.v1.TransitionRequirement.name
       option: {description: "Ignored for a custom field, which has a name already. Absent for the other kinds."}
     - field: api.workspace.v1.CustomFieldView.type
@@ -1372,15 +1436,17 @@ openapiOptions:
       option:
         description: >-
           transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow.
-        enum: [created, updated, transitioned, status_replaced]
+          linked and unlinked are about a relationship.
+        enum: [created, updated, transitioned, status_replaced, linked, unlinked]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
-      option: {description: "status, or the key of a field."}
+      option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
       option: &itemValue
         description: >-
           null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type,
           priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name}
           for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view.
+          A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field.
           The names are those of the time of the change.
         extensions: {x-nullable: true}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.after
@@ -1394,7 +1460,13 @@ openapiOptions:
     - field: api.workspace.v1.TransitionCheckView.outcome
       option: {enum: [allowed, confirmation_required, refused]}
     - field: api.workspace.v1.CheckTransitionRequest.Item.relationships
-      option: {enum: [blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on, required_by]}
+      option: {description: "The outwardKey or inwardKey of kinds of the workspace."}
+    - field: api.workspace.v1.Relationships.Group.direction
+      option: {description: Always outward for a kind that is not directional., enum: [outward, inward]}
+    - field: api.workspace.v1.CreateRelationshipRequest.direction
+      option: {enum: [outward, inward]}
+    - field: api.workspace.v1.UpdateRelationshipKindRequest.updated_at
+      option: {description: The updatedAt of the kind that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.CheckTransitionRequest.Item.fields
       option: {description: "Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date."}
     - field: api.workspace.v1.WorkflowImpact.Status.items
@@ -2127,6 +2199,46 @@ openapiOptions:
     - field: api.workspace.v1.ReplaceListFieldsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ReplaceListFieldsRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.RelationshipKindView.id
+      option: *uuid
+    - field: api.workspace.v1.ListRelationshipKindsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateRelationshipKindRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateRelationshipKindRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateRelationshipKindRequest.kind_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteRelationshipKindRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteRelationshipKindRequest.kind_id
+      option: *uuid
+    - field: api.workspace.v1.RelationshipView.id
+      option: *uuid
+    - field: api.workspace.v1.RelationshipView.Item.id
+      option: *uuid
+    - field: api.workspace.v1.RelationshipView.Item.project_id
+      option: *uuid
+    - field: api.workspace.v1.Relationships.Group.kind_id
+      option: *uuid
+    - field: api.workspace.v1.ListRelationshipsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListRelationshipsRequest.work_item_id
+      option: *uuid
+    - field: api.workspace.v1.CreateRelationshipRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateRelationshipRequest.work_item_id
+      option: *uuid
+    - field: api.workspace.v1.CreateRelationshipRequest.kind_id
+      option: *uuid
+    - field: api.workspace.v1.CreateRelationshipRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteRelationshipRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteRelationshipRequest.work_item_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteRelationshipRequest.relationship_id
       option: *uuid
     - field: api.workspace.v1.WorkItemView.id
       option: *uuid

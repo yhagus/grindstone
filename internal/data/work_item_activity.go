@@ -32,6 +32,12 @@ type itemDocument struct {
 	Title string `json:"title"`
 }
 
+// linkDocument is a biz.LinkReference within a changeDocument.
+type linkDocument struct {
+	referenceDocument
+	Item itemDocument `json:"item"`
+}
+
 // changeValue returns a value of a biz.FieldChange as a changeDocument holds it.
 func changeValue(value any) any {
 	switch value := value.(type) {
@@ -49,6 +55,8 @@ func changeValue(value any) any {
 			documents[i] = itemDocument(r)
 		}
 		return documents
+	case biz.LinkReference:
+		return linkDocument{referenceDocument(value.Kind), itemDocument(value.Item)}
 	default:
 		return value
 	}

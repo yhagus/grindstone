@@ -1014,6 +1014,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/status-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists all status categories of a workspace in their order, at most 100. The flags alone decide how the work in a category counts, and effect says it in one word. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["StatusCategoryService_ListStatusCategories"];
+        put?: never;
+        /** @description Adds a category as the last one. Needs workflow.manage. Fails with 400 VALIDATION_FAILED on the three flags when more than one is true and on name when the workspace has 100 categories, and with 409 STATUS_CATEGORY_NAME_TAKEN. */
+        post: operations["StatusCategoryService_CreateStatusCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/status-categories/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Gives the categories another order, which leaves their updatedAt as it is. Needs workflow.manage. Fails with 409 STATUS_CATEGORY_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless it names every category once. */
+        put: operations["StatusCategoryService_ArrangeStatusCategories"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/status-categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a category. Needs workflow.manage. */
+        delete: operations["StatusCategoryService_DeleteStatusCategory"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. Needs workflow.manage. Fails with 400 VALIDATION_FAILED on the three flags when the result has more than one, with 409 STATUS_CATEGORY_CHANGED when the category changed after the edit started and with 409 STATUS_CATEGORY_NAME_TAKEN. */
+        patch: operations["StatusCategoryService_UpdateStatusCategory"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/transfer-ownership": {
         parameters: {
             query?: never;
@@ -1171,7 +1224,7 @@ export interface components {
     schemas: {
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -1305,6 +1358,31 @@ export interface components {
             description?: string;
             permissions?: components["schemas"]["v1Permissions"];
         };
+        StatusCategoryServiceArrangeStatusCategoriesBody: {
+            ids: components["schemas"]["v1StatusCategoryIds"];
+            expectedIds: components["schemas"]["v1StatusCategoryIds"];
+        };
+        StatusCategoryServiceCreateStatusCategoryBody: {
+            name: string;
+            /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
+            color: string;
+            isStarted?: boolean;
+            isCompleted?: boolean;
+            isCancelled?: boolean;
+        };
+        StatusCategoryServiceUpdateStatusCategoryBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the category that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
+            color?: string;
+            isStarted?: boolean;
+            isCompleted?: boolean;
+            isCancelled?: boolean;
+        };
         TrashServiceRestoreDeletionBody: {
             /**
              * @description Another folder of the same project, or empty for its root. Without it a folder
@@ -1331,7 +1409,7 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
@@ -1352,7 +1430,7 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
@@ -1856,7 +1934,7 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
             /** @description From the project down to the parent. */
             ancestors: components["schemas"]["NodeViewAncestor"][];
             /** Format: date-time */
@@ -1930,7 +2008,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -2035,6 +2113,30 @@ export interface components {
              * @enum {string}
              */
             activeIdentity: "" | "administrator" | "staff";
+        };
+        /** @description StatusCategories are all categories of a workspace, in their order. */
+        v1StatusCategories: {
+            items: components["schemas"]["v1StatusCategoryView"][];
+        };
+        v1StatusCategoryIds: string[];
+        v1StatusCategoryView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            color: string;
+            /** @description At most one of the three is true. */
+            isStarted: boolean;
+            isCompleted: boolean;
+            isCancelled: boolean;
+            /**
+             * @description What the flags mean for reports, whatever the name says.
+             * @enum {string}
+             */
+            effect: "not_started" | "in_progress" | "completed" | "cancelled";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         v1TokenPair: {
             accessToken: string;
@@ -2219,7 +2321,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -2263,7 +2365,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -2307,7 +2409,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
             details?: {
@@ -5139,6 +5241,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1ScopeAssignmentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StatusCategoryService_ListStatusCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1StatusCategories"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StatusCategoryService_CreateStatusCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusCategoryServiceCreateStatusCategoryBody"];
+            };
+        };
+        responses: {
+            /** @description The category was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1StatusCategoryView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StatusCategoryService_ArrangeStatusCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusCategoryServiceArrangeStatusCategoriesBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1StatusCategories"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StatusCategoryService_DeleteStatusCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StatusCategoryService_UpdateStatusCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusCategoryServiceUpdateStatusCategoryBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1StatusCategoryView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

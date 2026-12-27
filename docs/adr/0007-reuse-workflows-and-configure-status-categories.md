@@ -8,7 +8,7 @@ Each workspace maintains one catalog of editable [status categories](../../GLOSS
 
 Reports use category behavior independently of the display name. At most one of `is_started`, `is_completed` and `is_cancelled` can be true. All three can be false for work that has yet to start.
 
-The seed command supplies five optional starting categories. They are editable records with no reserved names or fixed enumeration. Running the seed command again must preserve customizations.
+Creating a workspace adds five optional starting categories. The [seed command](../../cmd/seed/main.go) adds them once to workspaces that never received them. They are editable records with no reserved names or fixed enumeration. Running the seed command again must preserve customizations, including a deletion.
 
 | Seeded category | Example statuses | Initial behavior |
 | --- | --- | --- |

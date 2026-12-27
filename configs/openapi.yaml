@@ -291,6 +291,35 @@ openapiOptions:
         description: >-
           Changes how many days the workspace keeps what was deleted. It counts for everything in the Trash at once. Needs
           trash.purge in the whole workspace.
+    - method: api.workspace.v1.StatusCategoryService.ListStatusCategories
+      option:
+        description: >-
+          Lists all status categories of a workspace in their order, at most 100. The flags alone decide how the work in
+          a category counts, and effect says it in one word. Answers 404 NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.StatusCategoryService.CreateStatusCategory
+      option:
+        description: >-
+          Adds a category as the last one. Needs workflow.manage. Fails with 400 VALIDATION_FAILED on the three flags when
+          more than one is true and on name when the workspace has 100 categories, and with 409
+          STATUS_CATEGORY_NAME_TAKEN.
+        responses:
+          "201": {description: The category was created., schema: {jsonSchema: {ref: .api.workspace.v1.StatusCategoryView}}}
+    - method: api.workspace.v1.StatusCategoryService.UpdateStatusCategory
+      option:
+        description: >-
+          Changes the given fields. Needs workflow.manage. Fails with 400 VALIDATION_FAILED on the three flags when the
+          result has more than one, with 409 STATUS_CATEGORY_CHANGED when the category changed after the edit started and
+          with 409 STATUS_CATEGORY_NAME_TAKEN.
+    - method: api.workspace.v1.StatusCategoryService.ArrangeStatusCategories
+      option:
+        description: >-
+          Gives the categories another order, which leaves their updatedAt as it is. Needs workflow.manage. Fails with
+          409 STATUS_CATEGORY_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless
+          it names every category once.
+    - method: api.workspace.v1.StatusCategoryService.DeleteStatusCategory
+      option:
+        description: Deletes a category. Needs workflow.manage.
+        responses: *empty
     - method: api.workspace.v1.TreeService.GetTree
       option:
         description: >-
@@ -581,6 +610,16 @@ openapiOptions:
       option: {jsonSchema: {required: [retentionDays]}}
     - message: api.workspace.v1.UpdateTrashSettingsRequest
       option: {jsonSchema: {required: [retentionDays]}}
+    - message: api.workspace.v1.StatusCategoryView
+      option: {jsonSchema: {required: [id, name, color, isStarted, isCompleted, isCancelled, effect, createdAt, updatedAt]}}
+    - message: api.workspace.v1.StatusCategories
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.CreateStatusCategoryRequest
+      option: {jsonSchema: {required: [name, color]}}
+    - message: api.workspace.v1.UpdateStatusCategoryRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ArrangeStatusCategoriesRequest
+      option: {jsonSchema: {required: [ids, expectedIds]}}
     - message: api.workspace.v1.FeatureSetting
       option: {jsonSchema: {required: [key, enabled]}}
     - message: api.workspace.v1.NodeView
@@ -682,7 +721,7 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, page.view, page.create,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, page.view, page.create,
           comment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
@@ -728,6 +767,8 @@ openapiOptions:
       option: &projectFeature {enum: [work_items, cycles, modules, intake, views, analytics]}
     - field: api.workspace.v1.FeatureSetting.key
       option: *projectFeature
+    - field: api.workspace.v1.StatusCategoryView.effect
+      option: {enum: [not_started, in_progress, completed, cancelled]}
     - field: api.workspace.v1.UpdateProjectRequest.features
       option: {description: "Every feature once, in the new order. One that is not available yet can be set in advance."}
     - field: api.workspace.v1.NodeView.permissions
@@ -985,6 +1026,16 @@ openapiOptions:
       option: *name
     - field: api.workspace.v1.UpdateProjectRequest.name
       option: *name
+    - field: api.workspace.v1.CreateStatusCategoryRequest.name
+      option: &categoryName {minLength: 1, maxLength: 100}
+    - field: api.workspace.v1.UpdateStatusCategoryRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.CreateStatusCategoryRequest.color
+      option: &color {description: "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.", pattern: "^#[0-9a-f]{6}$"}
+    - field: api.workspace.v1.UpdateStatusCategoryRequest.color
+      option: *color
+    - field: api.workspace.v1.UpdateStatusCategoryRequest.updated_at
+      option: {description: The updatedAt of the category that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.CreateProjectRequest.list_name
       option: {description: The name of the first list. Defaults to General., minLength: 1, maxLength: 200}
     - field: api.workspace.v1.CreateProjectRequest.description
@@ -1188,6 +1239,24 @@ openapiOptions:
     - field: api.workspace.v1.InstallationWorkspaceView.id
       option: *uuid
     - field: api.workspace.v1.InstallationWorkspaceView.Owner.id
+      option: *uuid
+    - field: api.workspace.v1.StatusCategoryView.id
+      option: *uuid
+    - field: api.workspace.v1.StatusCategoryIds.values
+      option: *uuid
+    - field: api.workspace.v1.ListStatusCategoriesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateStatusCategoryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateStatusCategoryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ArrangeStatusCategoriesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteStatusCategoryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateStatusCategoryRequest.category_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteStatusCategoryRequest.category_id
       option: *uuid
     - field: api.workspace.v1.ProjectView.id
       option: *uuid

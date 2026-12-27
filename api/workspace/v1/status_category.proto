@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// StatusCategoryService manages the categories that group the statuses of a
+// workspace for its reports.
+service StatusCategoryService {
+  rpc ListStatusCategories(ListStatusCategoriesRequest) returns (StatusCategories) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/status-categories"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateStatusCategory(CreateStatusCategoryRequest) returns (StatusCategoryView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/status-categories" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateStatusCategory(UpdateStatusCategoryRequest) returns (StatusCategoryView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/status-categories/{category_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ArrangeStatusCategories(ArrangeStatusCategoriesRequest) returns (StatusCategories) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/status-categories/order" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteStatusCategory(DeleteStatusCategoryRequest) returns (DeleteStatusCategoryResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/status-categories/{category_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message StatusCategoryView {
+  string id = 1;
+  string name = 2;
+  string color = 3;
+  // At most one of the three is true.
+  bool is_started = 4;
+  bool is_completed = 5;
+  bool is_cancelled = 6;
+  // What the flags mean for reports, whatever the name says.
+  string effect = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+// StatusCategories are all categories of a workspace, in their order.
+message StatusCategories { repeated StatusCategoryView items = 1; }
+
+message ListStatusCategoriesRequest { string workspace_id = 1; }
+message CreateStatusCategoryRequest {
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  string color = 3 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+  optional bool is_started = 4;
+  optional bool is_completed = 5;
+  optional bool is_cancelled = 6;
+}
+message UpdateStatusCategoryRequest {
+  string workspace_id = 1;
+  string category_id = 2;
+  // updated_at of the StatusCategoryView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string color = 5 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+  optional bool is_started = 6;
+  optional bool is_completed = 7;
+  optional bool is_cancelled = 8;
+}
+// StatusCategoryIds has room for every category that a workspace can have.
+message StatusCategoryIds {
+  repeated string values = 1 [(buf.validate.field).repeated = {unique: true max_items: 100 items: {string: {uuid: true}}}];
+}
+message ArrangeStatusCategoriesRequest {
+  string workspace_id = 1;
+  // Every category once, in the new order.
+  StatusCategoryIds ids = 2 [(buf.validate.field).required = true];
+  // The order that the change started from.
+  StatusCategoryIds expected_ids = 3 [(buf.validate.field).required = true];
+}
+message DeleteStatusCategoryRequest {
+  string workspace_id = 1;
+  string category_id = 2;
+}
+message DeleteStatusCategoryResponse {}

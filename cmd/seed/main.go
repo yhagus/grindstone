@@ -40,8 +40,8 @@ func run() error {
 	if err := biz.Seed(ctx, store, cfg.SeedAdminEmail, cfg.SeedAdminPassword); err != nil {
 		return errors.New("seed failed: check migrations, database connectivity and administrator credentials")
 	}
-	if err := biz.SeedWorkspacePresets(ctx, store, biz.NewWorkspaceCatalog()); err != nil {
-		return fmt.Errorf("seed workspace presets: %w", err)
+	if err := biz.SeedWorkspaces(ctx, store, biz.NewWorkspaceCatalog()); err != nil {
+		return fmt.Errorf("seed workspaces: %w", err)
 	}
 	return nil
 }

@@ -80,6 +80,8 @@ _Avoid_ Issue, ticket, task
 
 **Status Category** — A workspace-wide grouping of statuses that determines how work counts toward progress and completion. For example, Developing and Testing can both count as work in progress.
 
+**Effect** — How the work in a status category counts in reports: not started, in progress, completed or cancelled. It follows from the settings of the category and never from its name.
+
 **Transition** — A change from one specific status to another. The reverse direction is a separate transition.
 
 **Transition Requirement** — A condition the work item must meet before a transition can occur, such as having a QA engineer assigned.

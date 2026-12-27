@@ -30,6 +30,7 @@ const (
 	UpdateList            = "list.update"
 	DeleteList            = "list.delete"
 	PurgeTrash            = "trash.purge"
+	ManageWorkflows       = "workflow.manage"
 	ViewPage              = "page.view"
 	CreatePage            = "page.create"
 	CreateComment         = "comment.create"
@@ -164,6 +165,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: UpdateList, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: DeleteList, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: PurgeTrash, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: ManageWorkflows, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items},

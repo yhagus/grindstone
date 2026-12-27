@@ -56,6 +56,10 @@
       "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     },
     {
+      "name": "StatusCategoryService",
+      "description": "StatusCategoryService manages the categories that group the statuses of a\nworkspace for its reports."
+    },
+    {
       "name": "TrashService",
       "description": "TrashService deletes projects, folders and lists, brings them back and removes\nthem for good."
     },
@@ -3237,6 +3241,197 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/status-categories": {
+      "get": {
+        "description": "Lists all status categories of a workspace in their order, at most 100. The flags alone decide how the work in a category counts, and effect says it in one word. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "StatusCategoryService_ListStatusCategories",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StatusCategories"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "StatusCategoryService"
+        ]
+      },
+      "post": {
+        "description": "Adds a category as the last one. Needs workflow.manage. Fails with 400 VALIDATION_FAILED on the three flags when more than one is true and on name when the workspace has 100 categories, and with 409 STATUS_CATEGORY_NAME_TAKEN.",
+        "operationId": "StatusCategoryService_CreateStatusCategory",
+        "responses": {
+          "201": {
+            "description": "The category was created.",
+            "schema": {
+              "$ref": "#/definitions/v1StatusCategoryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/StatusCategoryServiceCreateStatusCategoryBody"
+            }
+          }
+        ],
+        "tags": [
+          "StatusCategoryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/status-categories/order": {
+      "put": {
+        "description": "Gives the categories another order, which leaves their updatedAt as it is. Needs workflow.manage. Fails with 409 STATUS_CATEGORY_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless it names every category once.",
+        "operationId": "StatusCategoryService_ArrangeStatusCategories",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StatusCategories"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/StatusCategoryServiceArrangeStatusCategoriesBody"
+            }
+          }
+        ],
+        "tags": [
+          "StatusCategoryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/status-categories/{categoryId}": {
+      "delete": {
+        "description": "Deletes a category. Needs workflow.manage.",
+        "operationId": "StatusCategoryService_DeleteStatusCategory",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "categoryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "StatusCategoryService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs workflow.manage. Fails with 400 VALIDATION_FAILED on the three flags when the result has more than one, with 409 STATUS_CATEGORY_CHANGED when the category changed after the edit started and with 409 STATUS_CATEGORY_NAME_TAKEN.",
+        "operationId": "StatusCategoryService_UpdateStatusCategory",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StatusCategoryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "categoryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/StatusCategoryServiceUpdateStatusCategoryBody"
+            }
+          }
+        ],
+        "tags": [
+          "StatusCategoryService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/transfer-ownership": {
       "post": {
         "description": "Makes another member the owner, as the owner, who stays a member. While the workspace has its owner preset, the successor receives it and the former owner the member preset instead. Fails with 409 WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and 404 NOT_FOUND for anyone who is not a member.",
@@ -3600,6 +3795,7 @@
             "list.update",
             "list.delete",
             "trash.purge",
+            "workflow.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -3970,6 +4166,83 @@
         }
       }
     },
+    "StatusCategoryServiceArrangeStatusCategoriesBody": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "$ref": "#/definitions/v1StatusCategoryIds",
+          "description": "Every category once, in the new order."
+        },
+        "expectedIds": {
+          "$ref": "#/definitions/v1StatusCategoryIds",
+          "description": "The order that the change started from."
+        }
+      },
+      "required": [
+        "ids",
+        "expectedIds"
+      ]
+    },
+    "StatusCategoryServiceCreateStatusCategoryBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "isStarted": {
+          "type": "boolean"
+        },
+        "isCompleted": {
+          "type": "boolean"
+        },
+        "isCancelled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "color"
+      ]
+    },
+    "StatusCategoryServiceUpdateStatusCategoryBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the category that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "isStarted": {
+          "type": "boolean"
+        },
+        "isCompleted": {
+          "type": "boolean"
+        },
+        "isCancelled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
     "TrashServiceRestoreDeletionBody": {
       "type": "object",
       "properties": {
@@ -4050,6 +4323,7 @@
               "list.update",
               "list.delete",
               "trash.purge",
+              "workflow.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -4127,6 +4401,7 @@
               "list.update",
               "list.delete",
               "trash.purge",
+              "workflow.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -5718,6 +5993,7 @@
               "list.update",
               "list.delete",
               "trash.purge",
+              "workflow.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -5972,6 +6248,7 @@
               "list.update",
               "list.delete",
               "trash.purge",
+              "workflow.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -6325,6 +6602,83 @@
         "current",
         "provider",
         "activeIdentity"
+      ]
+    },
+    "v1StatusCategories": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1StatusCategoryView"
+          }
+        }
+      },
+      "description": "StatusCategories are all categories of a workspace, in their order.",
+      "required": [
+        "items"
+      ]
+    },
+    "v1StatusCategoryIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "v1StatusCategoryView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "isStarted": {
+          "type": "boolean",
+          "description": "At most one of the three is true."
+        },
+        "isCompleted": {
+          "type": "boolean"
+        },
+        "isCancelled": {
+          "type": "boolean"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "not_started",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ],
+          "description": "What the flags mean for reports, whatever the name says."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "color",
+        "isStarted",
+        "isCompleted",
+        "isCancelled",
+        "effect",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "v1TokenPair": {
@@ -6868,6 +7222,7 @@
             "list.update",
             "list.delete",
             "trash.purge",
+            "workflow.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -7009,6 +7364,7 @@
             "list.update",
             "list.delete",
             "trash.purge",
+            "workflow.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -7191,6 +7547,8 @@
             "MOVE_INTO_DESCENDANT",
             "MOVE_OUTSIDE_PROJECT",
             "RESTORE_PARENT_UNAVAILABLE",
+            "STATUS_CATEGORY_CHANGED",
+            "STATUS_CATEGORY_NAME_TAKEN",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

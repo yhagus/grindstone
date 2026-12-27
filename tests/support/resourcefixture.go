@@ -12,7 +12,7 @@ func (s *State) CreateFixtureItems(t *testing.T) {
 	t.Helper()
 	t.Cleanup(func() {
 		// t's context has ended.
-		if _, err := s.db.Exec("DROP TABLE IF EXISTS fixture_item_history, fixture_item_jobs, fixture_item_links, fixture_item_assignees, fixture_items"); err != nil {
+		if _, err := s.db.Exec("DROP TABLE IF EXISTS fixture_item_jobs, fixture_item_links, fixture_item_assignees, fixture_items"); err != nil {
 			t.Error(err)
 		}
 	})
@@ -39,12 +39,6 @@ func (s *State) CreateFixtureItems(t *testing.T) {
 		kind text NOT NULL,
 		other_id uuid NOT NULL,
 		PRIMARY KEY (item_id, kind, other_id))`)
-	s.exec(t, `CREATE TABLE fixture_item_history (
-		item_id uuid NOT NULL REFERENCES fixture_items ON DELETE CASCADE,
-		from_status text NOT NULL,
-		to_status text NOT NULL,
-		actor_id uuid NOT NULL,
-		changed_at timestamptz NOT NULL)`)
 	s.exec(t, "CREATE TABLE fixture_item_jobs (id uuid PRIMARY KEY)")
 }
 

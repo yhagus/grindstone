@@ -736,6 +736,23 @@ export interface paths {
         patch: operations["TreeService_UpdateList"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/assignable-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the members who could be assigned to a work item in the list, by name: those with an enabled Staff identity who could view it then. Answers 404 NOT_FOUND to anyone who does not reach the list. */
+        get: operations["WorkItemService_ListAssignableMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/lists/{listId}/fields": {
         parameters: {
             query?: never;
@@ -765,6 +782,23 @@ export interface paths {
         put?: never;
         /** @description Moves a list to a place in the same project, as a folder is moved. Needs list.update at the parent it leaves, and list.create at another parent. */
         post: operations["TreeService_MoveList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/work-item-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows what the caller can choose for a new work item in a list, and what it gets without a choice. Statuses are those that count as not started, or the first of a workflow without one. Needs work_item.create at the list. Answers 404 NOT_FOUND to anyone who does not reach the list, and fails with 409 PROJECT_ARCHIVED and 409 LIST_WITHOUT_WORKFLOW. */
+        get: operations["WorkItemService_GetWorkItemForm"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -946,7 +980,7 @@ export interface paths {
         delete: operations["TrashService_DeleteProject"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does. With another workflowId, work items in a status that the new workflow does not have move as statusReplacements says. Fails with 409 STATUS_REPLACEMENT_REQUIRED when one is missing, with 409 IMPACT_CHANGED when the impact is no longer the one of impactRevision, and with 400 VALIDATION_FAILED on statusReplacements unless each leads from a status of the former workflow to one of the next. */
+        /** @description Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does. With another workflowId, work items in a status that the new workflow does not have move as statusReplacements says. Fails with 409 STATUS_REPLACEMENT_REQUIRED when one is missing, with 409 STATUS_EFFECT_MISMATCH for one that is not among the replacementIds of the impact, with 409 IMPACT_CHANGED when the impact is no longer the one of impactRevision, and with 400 VALIDATION_FAILED on statusReplacements unless each leads from a status of the former workflow to one of the next. */
         patch: operations["ProjectService_UpdateProject"];
         trace?: never;
     };
@@ -1371,6 +1405,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * FindWorkItem finds a work item by a current or former key.
+         * @description Returns the work item with a key such as ATL-142, in any case. A former key, and one with a former identifier of the project, lead to it too. Compare its key to recognize them. Answers 404 NOT_FOUND as the work item itself does.
+         */
+        get: operations["WorkItemService_FindWorkItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-item-priorities": {
         parameters: {
             query?: never;
@@ -1475,6 +1529,59 @@ export interface paths {
         head?: never;
         /** @description Changes the given fields. Needs work_item.configure. Fails with 409 WORK_ITEM_TYPE_CHANGED when the type changed after the edit started and with 409 WORK_ITEM_TYPE_NAME_TAKEN. */
         patch: operations["WorkItemTypeService_UpdateWorkItemType"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones. A project or list that the caller does not reach holds nothing for them. */
+        get: operations["WorkItemService_ListWorkItems"];
+        put?: never;
+        /** @description Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, and without a status the first in which work can start. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them, and on customFields for a required custom field without a default. */
+        post: operations["WorkItemService_CreateWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Answers 404 NOT_FOUND for a work item that the caller may not view, like an unknown one. */
+        get: operations["WorkItemService_GetWorkItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item before the change, unless it has the value already. Fails with 409 WORK_ITEM_CHANGED when the work item changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does. Assignees who are there already may stay without access. */
+        patch: operations["WorkItemService_UpdateWorkItem"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows the history of a work item, the newest entry first. Send nextCursor as cursor for the next page. A change of a field that the caller may not view now is left out, and so is an entry about nothing else. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history. */
+        get: operations["WorkItemService_ListWorkItemActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/workflows": {
@@ -1832,6 +1939,36 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
+        };
+        ListAssignableMembersResponseMember: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+        };
+        ListWorkItemActivitiesResponseActivity: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description status_replaced is a change of the status that came with one of the workflow.
+             * @enum {string}
+             */
+            kind: "created" | "updated" | "status_replaced";
+            actor: components["schemas"]["ListWorkItemActivitiesResponseActor"];
+            /** Format: date-time */
+            at: string;
+            changes: components["schemas"]["v1ListWorkItemActivitiesResponseChange"][];
+        };
+        /** @description Actor is who made a change. */
+        ListWorkItemActivitiesResponseActor: {
+            /** @enum {string} */
+            kind: "user";
+            /**
+             * Format: uuid
+             * @description Absent, like the name, once the account is deleted.
+             */
+            id?: string;
+            name?: string;
         };
         /** @description Workflow is a WorkflowView with what the caller may do in the list. */
         ListWorkflowViewWorkflow: {
@@ -2201,15 +2338,6 @@ export interface components {
             /** @description That of the WorkflowImpact that the caller saw. */
             impactRevision?: string;
         };
-        /** @description Change makes conditions the only ones of the role for the transition. */
-        UpdateTransitionGrantsRequestChange: {
-            /** Format: uuid */
-            roleId: string;
-            /** Format: uuid */
-            transitionId: string;
-            conditions: components["schemas"]["v1GrantConditions"];
-            expectedConditions: components["schemas"]["v1GrantConditions"];
-        };
         UserServiceSetUserIdentityBody: {
             enabled: boolean;
         };
@@ -2250,6 +2378,52 @@ export interface components {
             /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
             color?: string;
         };
+        WorkItemServiceCreateWorkItemBody: {
+            /** Format: uuid */
+            listId: string;
+            title: string;
+            /** Format: uuid */
+            statusId?: string;
+            /** Format: uuid */
+            typeId?: string;
+            /** @description Empty for none. Without it the least urgent one. */
+            priorityId?: string;
+            description?: string;
+            labelIds?: components["schemas"]["v1WorkItemLabelIds"];
+            assignees?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description One of assignees. Empty for none. */
+            primaryAssigneeId?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD, not before start_date. Empty for none. */
+            dueDate?: string;
+            /** @description An http or https URL. Empty for none. */
+            reviewLink?: string;
+        };
+        /** @description UpdateWorkItemRequest changes the fields that are present, all of them or none. */
+        WorkItemServiceUpdateWorkItemBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the work item that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            title?: string;
+            /** Format: uuid */
+            typeId?: string;
+            /** @description Empty for none. */
+            priorityId?: string;
+            description?: string;
+            labelIds?: components["schemas"]["v1WorkItemLabelIds"];
+            assignees?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description One of the assignees after the change. Empty for none. */
+            primaryAssigneeId?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD, not before the start. Empty for none. */
+            dueDate?: string;
+            /** @description An http or https URL. Empty for none. */
+            reviewLink?: string;
+        };
         WorkItemTypeServiceArrangeWorkItemTypesBody: {
             ids: components["schemas"]["v1WorkItemTypeIds"];
             expectedIds: components["schemas"]["v1WorkItemTypeIds"];
@@ -2274,6 +2448,20 @@ export interface components {
             /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
             color?: string;
             description?: string;
+        };
+        WorkItemViewAssignee: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Absent for a caller who may not view who the primary assignee is. */
+            isPrimary?: boolean;
+        };
+        WorkItemViewAssignees: components["schemas"]["WorkItemViewAssignee"][];
+        WorkItemViewLabelIds: string[];
+        WorkItemViewPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /** @description Place is a project or list. */
         WorkflowImpactPlace: {
@@ -2347,7 +2535,7 @@ export interface components {
             statuses: components["schemas"]["v1RetireStatusesRequestStatus"][];
         };
         WorkflowServiceUpdateTransitionGrantsBody: {
-            changes: components["schemas"]["UpdateTransitionGrantsRequestChange"][];
+            changes: components["schemas"]["v1UpdateTransitionGrantsRequestChange"][];
         };
         WorkflowServiceUpdateTransitionRequirementsBody: {
             /**
@@ -2693,6 +2881,16 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        v1ListAssignableMembersResponse: {
+            /** @description By name. */
+            items: components["schemas"]["ListAssignableMembersResponseMember"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListInstallationWorkspacesResponse: {
             items: components["schemas"]["v1InstallationWorkspaceView"][];
             /** Format: int32 */
@@ -2780,6 +2978,34 @@ export interface components {
         v1ListUserSessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListUsersResponse: {
             items: components["schemas"]["v1UserView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListWorkItemActivitiesResponse: {
+            /** @description The newest first. What the caller may not view now is left out. */
+            items: components["schemas"]["ListWorkItemActivitiesResponseActivity"][];
+            /**
+             * Format: uuid
+             * @description Absent on the last page.
+             */
+            nextCursor?: string;
+        };
+        /** @description Change is one field with its values as they were called then. */
+        v1ListWorkItemActivitiesResponseChange: {
+            /** @description status, or a key as in editableFields. */
+            field: string;
+            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change. */
+            before: unknown;
+            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change. */
+            after: unknown;
+        };
+        v1ListWorkItemsResponse: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1WorkItemView"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -2879,7 +3105,7 @@ export interface components {
             collapsedGroups: string[];
             hiddenSections: string[];
             sectionOrder: string[];
-            /** @description What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it. */
+            /** @description What the caller pinned, in their order. Destinations are home, work-items, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it. */
             favorites: components["schemas"]["v1Favorite"][];
             /** @description The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller. */
             expandedBranches: string[];
@@ -2992,6 +3218,11 @@ export interface components {
             updatedAt: string;
             /** @description The ID of a workflow of the workspace. Lists without their own use it. Empty for none. */
             workflowId: string;
+            /**
+             * Format: int32
+             * @description The work items in the project that the caller may view, without the archived ones. Absent in lists of projects and after a change.
+             */
+            workItemCount?: number;
         };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
@@ -3325,6 +3556,15 @@ export interface components {
         v1UpdateProfileRequest: {
             name: string;
         };
+        /** @description Change makes conditions the only ones of the role for the transition. */
+        v1UpdateTransitionGrantsRequestChange: {
+            /** Format: uuid */
+            roleId: string;
+            /** Format: uuid */
+            transitionId: string;
+            conditions: components["schemas"]["v1GrantConditions"];
+            expectedConditions: components["schemas"]["v1GrantConditions"];
+        };
         /** @description UserSessionView is a SessionView that also names the user. */
         v1UserSessionView: {
             /** Format: uuid */
@@ -3385,6 +3625,37 @@ export interface components {
         v1VerifyEmailRequest: {
             token: string;
         };
+        v1WorkItemAssigneeIds: string[];
+        /** @description WorkItemForm is what the caller can choose for a new work item in a list. */
+        v1WorkItemForm: {
+            /** @description Those in which work can start, in the order of the workflow. */
+            statuses: components["schemas"]["v1WorkItemFormStatus"][];
+            /** @description The status without a choice. Empty when the workflow has none. */
+            statusId: string;
+            /** @description Those that the project offers, in the order of the workspace. */
+            types: components["schemas"]["v1WorkItemTypeView"][];
+            /** @description The type without a choice. Empty when the project offers none. */
+            typeId: string;
+            /** @description The most urgent first. */
+            priorities: components["schemas"]["v1WorkItemPriorityView"][];
+            /** @description The priority without a choice. Empty for none. */
+            priorityId: string;
+            /** @description By name. */
+            labels: components["schemas"]["v1LabelView"][];
+            /** @description The enabled custom fields of the list, as far as the caller may know. */
+            fields: components["schemas"]["FieldConfigurationField"][];
+            /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them. */
+            editableFields: ("title" | "description" | "type" | "priority" | "labels" | "assignees" | "primary_assignee" | "start_date" | "due_date" | "review_link")[];
+        };
+        v1WorkItemFormStatus: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            color: string;
+            /** @enum {string} */
+            effect: "not_started" | "in_progress" | "completed" | "cancelled";
+        };
+        v1WorkItemLabelIds: string[];
         v1WorkItemPriorities: components["schemas"]["v1WorkItemPriorityView"][];
         v1WorkItemPriorityIds: string[];
         v1WorkItemPriorityView: {
@@ -3444,6 +3715,52 @@ export interface components {
             updatedAt: string;
         };
         v1WorkItemTypes: components["schemas"]["v1WorkItemTypeView"][];
+        /** @description WorkItemView leaves out every field that the caller may not view. */
+        v1WorkItemView: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+            /** Format: uuid */
+            listId: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            statusId: string;
+            status: components["schemas"]["v1WorkItemViewStatus"];
+            /** Format: uuid */
+            typeId?: string;
+            /** @description Empty for none. */
+            priorityId?: string;
+            labelIds?: components["schemas"]["WorkItemViewLabelIds"];
+            assignees?: components["schemas"]["WorkItemViewAssignees"];
+            /** @description Absent in a list of work items too. */
+            description?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            dueDate?: string;
+            /** @description Empty for none. */
+            reviewLink?: string;
+            createdBy?: components["schemas"]["WorkItemViewPerson"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent unless the work item is archived.
+             */
+            archivedAt?: string;
+            /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them. */
+            editableFields: ("title" | "description" | "type" | "priority" | "labels" | "assignees" | "primary_assignee" | "start_date" | "due_date" | "review_link")[];
+        };
+        v1WorkItemViewStatus: {
+            name: string;
+            color: string;
+            /** @enum {string} */
+            effect: "not_started" | "in_progress" | "completed" | "cancelled";
+        };
         /**
          * @description WorkflowImpact is what retiring statuses, or giving a project or list another workflow,
          *     touches. What is in the Trash and what the caller may not see is only counted.
@@ -3479,6 +3796,8 @@ export interface components {
              * @description The work items in the status, wherever they are.
              */
             items: number;
+            /** @description The statuses of the next workflow to which the caller may move these work items: those with the same effect, and every one with workflow.manage in the whole workspace. */
+            replacementIds: string[];
         };
         /** @description Transition is one that the work in the lists loses. */
         v1WorkflowImpactTransition: {
@@ -3631,7 +3950,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, and one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET. Absent otherwise. */
             details?: {
@@ -5726,6 +6045,43 @@ export interface operations {
             };
         };
     };
+    WorkItemService_ListAssignableMembers: {
+        parameters: {
+            query?: {
+                /** @description A part of the name or the email address, in any case. */
+                query?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                listId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListAssignableMembersResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     FieldActivationService_GetListFields: {
         parameters: {
             query?: never;
@@ -5817,6 +6173,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1NodeView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_GetWorkItemForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                listId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemForm"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -7468,6 +7856,38 @@ export interface operations {
             };
         };
     };
+    WorkItemService_FindWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkItemPriorityService_ListWorkItemPriorities: {
         parameters: {
             query?: never;
@@ -7789,6 +8209,183 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1WorkItemTypeView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_ListWorkItems: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                listId?: string;
+                /** @description A part of the title, or a whole key, in any case. */
+                query?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWorkItemsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_CreateWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemServiceCreateWorkItemBody"];
+            };
+        };
+        responses: {
+            /** @description The work item was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_GetWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_UpdateWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemServiceUpdateWorkItemBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_ListWorkItemActivities: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWorkItemActivitiesResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

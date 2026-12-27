@@ -5,18 +5,11 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
-
-	"grindstone/internal/biz"
 )
 
 // Store keeps business data in the relational database. Its SQL runs on
 // PostgreSQL and MySQL alike; dialect.go holds what differs.
-type Store struct {
-	db *gorm.DB
-	// WorkItems reaches the stored work items inside tx, for a change that takes statuses
-	// or a workflow away from them. Nil means that there are none.
-	WorkItems func(tx *gorm.DB) biz.WorkItems
-}
+type Store struct{ db *gorm.DB }
 
 func NewStore(pool *sql.DB) (*Store, error) {
 	db, err := gorm.Open(dialect(pool), &gorm.Config{

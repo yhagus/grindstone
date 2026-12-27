@@ -150,7 +150,7 @@ func normalize(msg protoreflect.Message) {
 			switch fd.Name() {
 			case "email", "owner_email":
 				msg.Set(fd, protoreflect.ValueOfString(strings.ToLower(strings.TrimSpace(value.String()))))
-			case "name", "list_name", "description", "search":
+			case "name", "list_name", "title", "description", "search", "query":
 				msg.Set(fd, protoreflect.ValueOfString(strings.TrimSpace(value.String())))
 			}
 		}

@@ -33,13 +33,13 @@ func projectNodes(db *gorm.DB, workspaceID string) *gorm.DB {
 
 // WithTreeSnapshot implements biz.TreeRepo.
 func (s *Store) WithTreeSnapshot(ctx context.Context, fn func(biz.TreeSnapshot) error) error {
-	return s.withItemSnapshot(ctx, func(snapshot itemSnapshot) error { return fn(snapshot) })
+	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
 }
 
 // WithTreeTransaction runs fn in a transaction covering the trees of a workspace
 // and the access to them.
 func (s *Store) WithTreeTransaction(ctx context.Context, fn func(biz.TreeWriter) error) error {
-	return s.withItemTransaction(ctx, func(w itemWriter) error { return fn(w) })
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
 }
 
 // Node implements the reading of one node in biz.TreeSnapshot.

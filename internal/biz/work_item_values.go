@@ -1,0 +1,236 @@
+package biz
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+)
+
+// WorkItemValues are what somebody names for the fields of a work item. Nil leaves a field
+// out, and an empty text or list is no value.
+type WorkItemValues struct {
+	Title, TypeID, PriorityID, Description *string
+	LabelIDs, AssigneeIDs                  *[]string
+	// PrimaryAssigneeID has to be one of the assignees.
+	PrimaryAssigneeID *string
+	// StartDate and DueDate are written as YYYY-MM-DD.
+	StartDate, DueDate, ReviewLink *string
+}
+
+// canonical returns v with its IDs as PostgreSQL writes them.
+func (v WorkItemValues) canonical() WorkItemValues {
+	v.TypeID, v.PriorityID, v.PrimaryAssigneeID = lowered(v.TypeID), lowered(v.PriorityID), lowered(v.PrimaryAssigneeID)
+	for _, ids := range []**[]string{&v.LabelIDs, &v.AssigneeIDs} {
+		if *ids != nil {
+			sorted := canonicalIDs(**ids)
+			*ids = &sorted
+		}
+	}
+	return v
+}
+
+// people returns the IDs of the users that v names.
+func (v WorkItemValues) people() []string {
+	var primary string
+	var assignees []string
+	replace(&primary, v.PrimaryAssigneeID)
+	replace(&assignees, v.AssigneeIDs)
+	return append(named(primary), assignees...)
+}
+
+// namedField is a field that a WorkItemValues names.
+type namedField struct {
+	key string
+	// differs is false when the work item has the value already.
+	differs bool
+}
+
+// named returns the fields that v names, in their order, compared with those of i. v is
+// canonical.
+func (v WorkItemValues) named(i WorkItem) []namedField {
+	var fields []namedField
+	text := func(key string, value *string, present string) {
+		if value != nil {
+			fields = append(fields, namedField{key, *value != present})
+		}
+	}
+	ids := func(key string, value *[]string, present []string) {
+		if value != nil {
+			fields = append(fields, namedField{key, !slices.Equal(*value, canonicalIDs(present))})
+		}
+	}
+	text(titleField, v.Title, i.Title)
+	text(DescriptionField, v.Description, i.Description)
+	text(TypeItemField, v.TypeID, i.Type.ID)
+	text(PriorityItemField, v.PriorityID, i.Priority.ID)
+	ids(LabelsField, v.LabelIDs, referenceIDs(i.Labels))
+	ids(AssigneesField, v.AssigneeIDs, referenceIDs(i.assigned()))
+	text(PrimaryField, v.PrimaryAssigneeID, i.primary().ID)
+	text(StartDateField, v.StartDate, i.StartDate)
+	text(DueDateField, v.DueDate, i.DueDate)
+	text(ReviewLinkItemField, v.ReviewLink, i.ReviewLink)
+	return fields
+}
+
+// itemPlace is a list with its project.
+type itemPlace struct {
+	list    Node
+	project Project
+}
+
+// findItemPlace returns the list with id, or NotFound. It does not ask whether anybody may
+// see it.
+func findItemPlace(ctx context.Context, r itemPlaceReader, workspaceID, id string) (itemPlace, error) {
+	list, err := r.Node(ctx, workspaceID, ListNode, id)
+	if err != nil {
+		return itemPlace{}, err
+	}
+	project, err := r.Project(ctx, workspaceID, list.ProjectID)
+	return itemPlace{list, project}, err
+}
+
+// fields returns the list as the place of custom fields.
+func (p itemPlace) fields() FieldPlace {
+	return FieldPlace{WorkspaceID: p.list.WorkspaceID, ProjectID: p.list.ProjectID, ListID: p.list.ID, ScopeID: p.list.ScopeID()}
+}
+
+// itemValuesReader reads what decides whether a work item can have some values.
+type itemValuesReader interface {
+	accessReader
+	// MemberNames is that of WorkItemWriter.
+	MemberNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
+}
+
+// valued returns i, in the list at p, with the values of v, which is canonical. settings
+// are those of the project. What i has already may stay, also when it could not be chosen
+// any more. valued returns every failure about v joined: UnavailableType, UnknownPriority,
+// UnknownLabel, AssigneeIneligible, UnassignedPrimary, InvalidStartDate, InvalidDueDate and
+// InvalidReviewLink.
+func (v WorkItemValues) valued(ctx context.Context, r itemValuesReader, p itemPlace, settings WorkItemSettings, i WorkItem) (WorkItem, error) {
+	var refused error
+	replace(&i.Title, v.Title)
+	replace(&i.Description, v.Description)
+	replace(&i.ReviewLink, v.ReviewLink)
+	if v.ReviewLink != nil && i.ReviewLink != "" && !isWebLink(i.ReviewLink) {
+		refused = errors.Join(refused, InvalidReviewLink)
+	}
+	if v.TypeID != nil && *v.TypeID != i.Type.ID {
+		chosen, found := choiceWithID(settings.offeredTypes(), *v.TypeID)
+		if !found {
+			refused = errors.Join(refused, UnavailableType)
+		}
+		i.Type = NamedReference{chosen.ID, chosen.Name}
+	}
+	if v.PriorityID != nil && *v.PriorityID != i.Priority.ID {
+		chosen, found := choiceWithID(settings.Priorities, *v.PriorityID)
+		if !found && *v.PriorityID != "" {
+			refused = errors.Join(refused, UnknownPriority)
+		}
+		i.Priority = NamedReference{chosen.ID, chosen.Name}
+	}
+	if v.LabelIDs != nil {
+		i.Labels = nil
+		for _, l := range settings.Labels {
+			if slices.Contains(*v.LabelIDs, l.ID) {
+				i.Labels = append(i.Labels, NamedReference{l.ID, l.Name})
+			}
+		}
+		if len(i.Labels) != len(*v.LabelIDs) {
+			refused = errors.Join(refused, UnknownLabel)
+		}
+	}
+	refused = errors.Join(refused, v.schedule(&i))
+	err := v.assign(ctx, r, p, &i)
+	if err != nil && !errors.Is(err, AssigneeIneligible) && !errors.Is(err, UnassignedPrimary) {
+		return WorkItem{}, err
+	}
+	return i, errors.Join(refused, err)
+}
+
+// schedule gives i the dates of v.
+func (v WorkItemValues) schedule(i *WorkItem) error {
+	if v.StartDate == nil && v.DueDate == nil {
+		return nil
+	}
+	replace(&i.StartDate, v.StartDate)
+	replace(&i.DueDate, v.DueDate)
+	var refused error
+	if !isDate(i.StartDate) {
+		refused = InvalidStartDate
+	}
+	if !isDate(i.DueDate) {
+		refused = errors.Join(refused, InvalidDueDate)
+	}
+	// Dates in this form have the order of their texts.
+	if refused == nil && i.StartDate != "" && i.DueDate != "" && i.DueDate < i.StartDate {
+		return InvalidDueDate
+	}
+	return refused
+}
+
+// isDate reports whether text is empty or a date written as YYYY-MM-DD.
+func isDate(text string) bool {
+	date, err := time.Parse(time.DateOnly, text)
+	return text == "" || err == nil && datable(date)
+}
+
+// assign gives i the assignees of v. Only those who are new have to be assignable.
+func (v WorkItemValues) assign(ctx context.Context, r itemValuesReader, p itemPlace, i *WorkItem) error {
+	if v.AssigneeIDs == nil && v.PrimaryAssigneeID == nil {
+		return nil
+	}
+	ids, primary := referenceIDs(i.assigned()), i.primary().ID
+	present := slices.Clone(ids)
+	replace(&ids, v.AssigneeIDs)
+	replace(&primary, v.PrimaryAssigneeID)
+	added := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(present, id) })
+	fits, err := assignableUsers(r, p.fields())(ctx, added)
+	if err != nil {
+		return err
+	}
+	if !fits {
+		return AssigneeIneligible
+	}
+	members, err := r.MemberNames(ctx, p.list.WorkspaceID, ids)
+	if err != nil {
+		return err
+	}
+	i.Assignees = nil
+	for _, m := range members {
+		i.Assignees = append(i.Assignees, Assignee{m, m.ID == primary})
+	}
+	if i.primary().ID != primary {
+		return UnassignedPrimary
+	}
+	return nil
+}
+
+// offeredTypes returns the types that a new work item of the project can have.
+func (s WorkItemSettings) offeredTypes() []WorkItemChoice {
+	return slices.DeleteFunc(slices.Clone(s.Types), func(c WorkItemChoice) bool { return !s.Selection.Offers(c.ID) })
+}
+
+func choiceWithID(choices []WorkItemChoice, id string) (_ WorkItemChoice, found bool) {
+	i := slices.IndexFunc(choices, func(c WorkItemChoice) bool { return c.ID == id })
+	if i < 0 {
+		return WorkItemChoice{}, false
+	}
+	return choices[i], true
+}
+
+// RefusedValues is what is wrong with the custom fields of a work item, by their keys. The
+// empty key stands for fields that the actor may not view.
+type RefusedValues map[string]Failure
+
+func (e RefusedValues) Error() string {
+	refused := make([]string, 0, len(e))
+	for _, key := range slices.Sorted(maps.Keys(e)) {
+		refused = append(refused, fmt.Sprintf("%s: %s", cmp.Or(key, "a hidden field"), e[key]))
+	}
+	return strings.Join(refused, "; ")
+}

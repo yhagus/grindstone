@@ -185,7 +185,7 @@ type WorkflowRepo interface {
 // WorkflowWriter changes workflows inside one transaction. Call its methods with
 // the workspace locked.
 type WorkflowWriter interface {
-	workspaceLocker
+	peopleLocker
 	impactWriter
 	customFieldReader
 	// StatusCategory returns the category with id of the workspace, or NotFound.

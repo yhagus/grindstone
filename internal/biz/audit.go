@@ -80,6 +80,8 @@ const (
 	AuditLabelCreate                 AuditAction = "label.create"
 	AuditLabelUpdate                 AuditAction = "label.update"
 	AuditLabelDelete                 AuditAction = "label.delete"
+	AuditWorkItemCreate              AuditAction = "work_item.create"
+	AuditWorkItemUpdate              AuditAction = "work_item.update"
 	AuditCustomFieldCreate           AuditAction = "custom_field.create"
 	AuditCustomFieldUpdate           AuditAction = "custom_field.update"
 	AuditCustomFieldDelete           AuditAction = "custom_field.delete"

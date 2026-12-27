@@ -137,9 +137,11 @@ const (
 	WorkItemTypeChanged Failure = "WORK_ITEM_TYPE_CHANGED"
 	// WorkItemTypeNameTaken rejects a name that another type of the workspace has.
 	WorkItemTypeNameTaken Failure = "WORK_ITEM_TYPE_NAME_TAKEN"
-	// WorkItemTypeInUse stops deleting the only type that a restricted project offers,
-	// also one in the Trash.
+	// WorkItemTypeInUse stops deleting a type that a work item has, and the only one that a
+	// restricted project offers. The Trash counts too.
 	WorkItemTypeInUse Failure = "WORK_ITEM_TYPE_IN_USE"
+	// PriorityInUse stops deleting a priority that a work item has, also one in the Trash.
+	PriorityInUse Failure = "WORK_ITEM_PRIORITY_IN_USE"
 	// PriorityChanged rejects a change of priorities as WorkItemTypeChanged does for
 	// types.
 	PriorityChanged Failure = "WORK_ITEM_PRIORITY_CHANGED"
@@ -193,6 +195,35 @@ const (
 	// InvalidFieldMaximum rejects a largest value as InvalidFieldMinimum does, and one
 	// below the smallest.
 	InvalidFieldMaximum Failure = "INVALID_FIELD_MAXIMUM"
+	// FieldValueRequired rejects a work item without a value in a custom field that its list
+	// requires.
+	FieldValueRequired Failure = "FIELD_VALUE_REQUIRED"
+	// WorkItemChanged rejects an edit that started from an earlier state of the work item.
+	WorkItemChanged Failure = "WORK_ITEM_CHANGED"
+	// ListWithoutWorkflow rejects a work item in a list without an effective workflow, so
+	// that such a list never holds one and can always get its first workflow.
+	ListWithoutWorkflow Failure = "LIST_WITHOUT_WORKFLOW"
+	// InvalidInitialStatus rejects a status in which no work can start.
+	InvalidInitialStatus Failure = "INVALID_INITIAL_STATUS"
+	// UnavailableType rejects a type that the project does not offer.
+	UnavailableType Failure = "UNAVAILABLE_TYPE"
+	// UnknownPriority rejects a priority that the workspace does not have.
+	UnknownPriority Failure = "UNKNOWN_PRIORITY"
+	// UnknownLabel rejects a label that the project does not have.
+	UnknownLabel Failure = "UNKNOWN_LABEL"
+	// AssigneeIneligible rejects an assignee who is not a member with an enabled Staff
+	// identity or who could not view the work item. It does not say which.
+	AssigneeIneligible Failure = "ASSIGNEE_INELIGIBLE"
+	// UnassignedPrimary rejects a primary assignee who is not one of the assignees.
+	UnassignedPrimary Failure = "UNASSIGNED_PRIMARY"
+	// InvalidStartDate rejects a start that is no date.
+	InvalidStartDate Failure = "INVALID_START_DATE"
+	// InvalidDueDate rejects a due date that is no date or before the start.
+	InvalidDueDate Failure = "INVALID_DUE_DATE"
+	// InvalidReviewLink rejects a review link that is no http or https URL.
+	InvalidReviewLink Failure = "INVALID_REVIEW_LINK"
+	// UnknownCursor rejects a cursor that does not lead to a page of this list.
+	UnknownCursor Failure = "UNKNOWN_CURSOR"
 	// WorkflowChanged rejects a change that started from an earlier state of the
 	// workflow, its statuses, its transitions or their requirements.
 	WorkflowChanged Failure = "WORKFLOW_CHANGED"
@@ -230,6 +261,9 @@ const (
 	// StatusReplacementRequired rejects a change that would leave a work item in a status
 	// that its list no longer offers.
 	StatusReplacementRequired Failure = "STATUS_REPLACEMENT_REQUIRED"
+	// StatusEffectMismatch rejects a replacement that counts differently in reports than the
+	// status of the work items, unless the actor holds ManageWorkflows.
+	StatusEffectMismatch Failure = "STATUS_EFFECT_MISMATCH"
 	// UnknownStatus rejects the preview for a status that the workflow does not have.
 	UnknownStatus Failure = "UNKNOWN_STATUS"
 	// InvalidRetirement rejects retiring a status that the workflow does not have, and a

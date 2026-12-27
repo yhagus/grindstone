@@ -215,6 +215,8 @@ message WorkflowImpact {
     string name = 2;
     // The work items in it, wherever they are.
     int32 items = 3;
+    // The statuses to which the caller may move them, in the order of the workflow.
+    repeated string replacement_ids = 4;
   }
   // Transition is one that the work in the lists loses.
   message Transition {

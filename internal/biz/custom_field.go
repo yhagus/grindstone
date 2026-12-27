@@ -194,7 +194,11 @@ type CustomFieldWriter interface {
 	IsFieldEnabled(ctx context.Context, f CustomField) (bool, error)
 	// IsFieldRequired reports whether a transition of any workflow requires the field.
 	IsFieldRequired(ctx context.Context, f CustomField) (bool, error)
+	// RevokeField removes every grant to view or edit the field by its key from the roles of
+	// the workspace, whose UpdatedAt becomes later, and returns what it removed by role.
+	// Without it a role would have the grant for a later field with the same key.
+	RevokeField(ctx context.Context, f CustomField) ([]RoleGrant, error)
 	// DeleteCustomField removes a field that nothing needs, with the entries that
-	// disable it.
+	// disable it. Call RevokeField as well.
 	DeleteCustomField(ctx context.Context, f CustomField) error
 }

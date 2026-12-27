@@ -168,21 +168,48 @@ func readFieldConfiguration(ctx context.Context, r fieldActivationReader, actor 
 	if configuration.Revision, err = activations.revision(); err != nil {
 		return FieldConfiguration{}, err
 	}
+	configuration.Fields, err = activations.configured(ctx, r, p, known)
+	return configuration, err
+}
+
+// configuredFields returns what counts at p for fields, which are by ID, as
+// placedActivations.configured does.
+func configuredFields(ctx context.Context, r fieldActivationReader, p FieldPlace, fields map[string]CustomField) ([]ConfiguredField, error) {
+	activations, err := readActivations(ctx, r, p)
+	if err != nil {
+		return nil, err
+	}
+	return activations.configured(ctx, r, p, fields)
+}
+
+// configured returns what a says at p about those of fields, which are by ID. It leaves out
+// a default that is no longer valid.
+func (a placedActivations) configured(ctx context.Context, r accessReader, p FieldPlace, fields map[string]CustomField) ([]ConfiguredField, error) {
 	references := fieldReferences{users: assignableUsers(r, p)}
-	for _, c := range activations.effective() {
+	var configured []ConfiguredField
+	for _, c := range a.effective() {
 		var found bool
-		if c.Field, found = known[c.Field.ID]; !found {
+		if c.Field, found = fields[c.Field.ID]; !found {
 			continue
 		}
+		var err error
 		c.Default, err = c.Field.value(ctx, c.Default, references)
 		if errors.Is(err, InvalidFieldValue) {
 			c.Default = nil
 		} else if err != nil {
-			return FieldConfiguration{}, err
+			return nil, err
 		}
-		configuration.Fields = append(configuration.Fields, c)
+		configured = append(configured, c)
 	}
-	return configuration, nil
+	return configured, nil
+}
+
+func fieldsByID(fields []CustomField) map[string]CustomField {
+	byID := make(map[string]CustomField, len(fields))
+	for _, f := range fields {
+		byID[f.ID] = f
+	}
+	return byID
 }
 
 // knownFields returns by ID the custom fields of whose use at p the actor may know:
@@ -197,13 +224,7 @@ func knownFields(ctx context.Context, r fieldActivationReader, actor Actor, p Fi
 		return nil, err
 	}
 	views := state.fieldViewer(actor.UserID, Resource{ID: p.ScopeID, ScopeID: p.ScopeID}, ManageFields)
-	known := map[string]CustomField{}
-	for _, f := range fields {
-		if views(f.Key) {
-			known[f.ID] = f
-		}
-	}
-	return known, nil
+	return fieldsByID(slices.DeleteFunc(fields, func(f CustomField) bool { return !views(f.Key) })), nil
 }
 
 // assignableUsers returns the lookup of fieldReferences for users: each has to be a
@@ -219,8 +240,7 @@ func assignableUsers(r accessReader, p FieldPlace) func(ctx context.Context, ids
 				if err != nil && !errors.Is(err, Forbidden) {
 					return false, err
 				}
-				item := Resource{Kind: WorkItemResource, ScopeID: p.ScopeID, AssigneeIDs: []string{id}}
-				fits = err == nil && state.DecideOn(id, item).Allows(ViewWorkItem)
+				fits = err == nil && state.assignable(id, p.ScopeID)
 				assignable[id] = fits
 			}
 			if !fits {

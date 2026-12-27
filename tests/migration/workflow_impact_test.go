@@ -17,6 +17,7 @@ type impact struct {
 	Statuses                    []struct {
 		StatusID, Name string
 		Items          int
+		ReplacementIDs []string
 	}
 	Transitions []struct {
 		ID, FromStatusID, ToStatusID string
@@ -102,7 +103,7 @@ func (s team) everything(t *testing.T, items ...string) string {
 	t.Helper()
 	paths := []string{s.path("workflows"), s.path("roles"), s.path("projects"), s.path("tree")}
 	for _, item := range items {
-		paths = append(paths, s.itemPath(item), s.itemPath(item)+"/history")
+		paths = append(paths, s.path("work-items/"+item), s.path("work-items/"+item+"/activities"))
 	}
 	var all strings.Builder
 	for _, path := range paths {
@@ -122,25 +123,25 @@ func (s team) requireEverything(t *testing.T, before string, items ...string) {
 // requireStatus requires that the item is in the status of w with that name.
 func (s team) requireStatus(t *testing.T, item string, w workflow, name string) {
 	t.Helper()
-	b, _ := apiHTTP(t, s.base, "GET", s.itemPath(item), "", s.owner, 200, "")
-	if got := decoded[struct{ Status string }](t, b).Status; got != w.status(t, name) {
+	if got := s.readItem(t, s.owner, item).StatusID; got != w.status(t, name) {
 		t.Errorf("the item is in %s, want %s, which is %s", got, name, w.status(t, name))
 	}
 }
 
-// requireHistory requires these changes of the status, the oldest first, each as
+// requireHistory requires these replacements of the status, the oldest first, each as
 // "Pending to Done by <user ID>", made since start.
 func (s team) requireHistory(t *testing.T, item string, start time.Time, want ...string) {
 	t.Helper()
-	b, _ := apiHTTP(t, s.base, "GET", s.itemPath(item)+"/history", "", s.owner, 200, "")
+	entries, _ := s.history(t, s.owner, item, "limit=100")
 	got := []string{}
-	for _, e := range decoded[[]struct {
-		FromStatus, ToStatus, ActorID string
-		ChangedAt                     time.Time
-	}](t, b) {
-		got = append(got, e.FromStatus+" to "+e.ToStatus+" by "+e.ActorID)
-		if e.ChangedAt.Before(start.Add(-time.Minute)) || e.ChangedAt.After(time.Now().Add(time.Minute)) {
-			t.Errorf("the change is dated %s, want now", e.ChangedAt)
+	for _, e := range slices.Backward(entries) {
+		if e.Kind != "status_replaced" {
+			continue
+		}
+		name := func(value any) string { return decoded[person](t, []byte(jsonOf(value))).Name }
+		got = append(got, name(e.Changes[0].Before)+" to "+name(e.Changes[0].After)+" by "+e.Actor.ID)
+		if e.Changes[0].Field != "status" || len(e.Changes) != 1 || e.At.Before(start.Add(-time.Minute)) || e.At.After(time.Now().Add(time.Minute)) {
+			t.Errorf("the entry is %+v, want the status alone and the present time", e)
 		}
 	}
 	if !slices.Equal(got, append([]string{}, want...)) {
@@ -148,8 +149,15 @@ func (s team) requireHistory(t *testing.T, item string, start time.Time, want ..
 	}
 }
 
-// testUnusedStatuses retires statuses and switches workflows on a server that stores no
-// work items, as the product does before Spec 08.
+// item stores a work item of the owner in the list, in the status of w with that name.
+func (l stockedList) item(t *testing.T, w workflow, status string) string {
+	t.Helper()
+	id := l.newItem(t, l.list.ID, status, "").ID
+	l.state.PlaceWorkItem(t, id, l.list.ID, w.status(t, status))
+	return id
+}
+
+// testUnusedStatuses retires statuses and switches workflows that no work item uses.
 func testUnusedStatuses(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "retiring-unused")
 	w, start := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
@@ -327,12 +335,13 @@ func testRefusedImpacts(t *testing.T, a identityAdmin) {
 	s.requireWorkflow(t, w)
 }
 
-// testWorkflowImpact retires statuses and switches workflows while work items use them. It
-// starts a server of its own with the operations on fixture items.
+// testWorkflowImpact retires statuses and switches workflows while work items use them, on
+// a server of its own.
 func testWorkflowImpact(t *testing.T) {
-	addr, _, _ := startTaggedServer(t, "resourcefixture", generousLimits...)
+	addr, _, _ := startServer(t, generousLimits...)
 	a := newRoleAdmin(t, addr)
-	a.state.CreateFixtureItems(t)
+	t.Run("replacements with another effect", func(t *testing.T) { testReplacementEffects(t, a) })
+	t.Run("another effect in the Trash", func(t *testing.T) { testTrashedReplacementEffects(t, a) })
 	t.Run("refused retirements", func(t *testing.T) { testRefusedRetirements(t, a) })
 	t.Run("one status", func(t *testing.T) { testRetiredStatus(t, a) })
 	t.Run("several statuses", func(t *testing.T) { testRetiredStatuses(t, a) })
@@ -380,7 +389,7 @@ func testRetiredStatus(t *testing.T, a identityAdmin) {
 	w, start := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
 	w, finish := s.draw(t, w, "Ready to Test", "Done")
 	w, back := s.draw(t, w, "Done", "Pending")
-	developer, token := s.worker(t, "retire-single-developer", w, start, finish)
+	developer, _ := s.worker(t, "retire-single-developer", w, start, finish)
 	reviewer, _ := s.worker(t, "retire-single-reviewer", w, start, back)
 	l := s.itemsIn(t, "SINGLE", w)
 	moved, other, begun := l.item(t, w, "Pending"), l.item(t, w, "Done"), time.Now()
@@ -406,15 +415,9 @@ func testRetiredStatus(t *testing.T, a identityAdmin) {
 	requireAudit(t, a, audited, "workflow_status.retire", "success "+s.w.ID+` {"grants": [`+taken(developer, start)+`, `+strings.Join(ofReviewer, ", ")+
 		`], "statuses": [{"name": "Pending", "items": 1, "status_id": "`+start.FromStatusID+`", "replacement_id": "`+start.ToStatusID+`", "replacement_name": "Ready to Test"}], "workflow_id": "`+w.ID+`"}`)
 
-	// No role has anything new. What the Reviewer could do from Pending they cannot do from
-	// its replacement, while the grant that was there before still counts.
+	// No role has anything new. testSubmissionAfterRetirement uses what is left.
 	s.requireMatrix(t, w, "retire-single-developer: Ready to Test to Done ALL")
 	requireGrants(t, s.roles(t)[reviewer.Name], append(all("folder.view"), grant("view", "ALL", ""), grant("view_field", "ALL", "")))
-	own := s.signIn(t, "retire-single-reviewer").AccessToken
-	s.refuseSubmission(t, own, moved, finish, "", 403, "AUTH_FORBIDDEN")
-	s.refuseSubmission(t, own, other, transition{FromStatusID: back.FromStatusID, ToStatusID: start.ToStatusID}, "", 403, "AUTH_FORBIDDEN")
-	s.refuseSubmission(t, own, moved, start, "", 409, "STATUS_CHANGED")
-	s.submit(t, token, moved, finish, "", 200, "")
 }
 
 func testRetiredStatuses(t *testing.T, a identityAdmin) {
@@ -430,7 +433,7 @@ func testRetiredStatuses(t *testing.T, a identityAdmin) {
 	// A list with an override counts as well, and one with another workflow does not.
 	overriding, _ := s.change(t, s.owner, s.list(t, elsewhere.project, "Overriding", ""), selects(w.ID), 200, "")
 	away, untouched := elsewhere.item(t, special, "Pending"), elsewhere.item(t, special, "Pending")
-	a.state.PlaceFixtureItem(t, away, overriding.ID, w.status(t, "Pending"))
+	a.state.PlaceWorkItem(t, away, overriding.ID, w.status(t, "Pending"))
 	begun := time.Now()
 
 	seen := s.foresee(t, s.owner, w, "Ready to Test", "Pending")
@@ -459,24 +462,21 @@ func testRetiredStatuses(t *testing.T, a identityAdmin) {
 // the statuses later.
 func testLastingHistory(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "retire-history")
-	w, edge := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
+	w := s.delivery(t, "Delivery")
 	l := s.itemsIn(t, "HISTORY", w)
-	_, token := s.worker(t, "retire-history-developer", w, edge)
-	id := s.idOf(t, "retire-history-developer")
-	item, begun := l.item(t, w, "Pending"), time.Now()
-	s.submit(t, token, item, edge, "", 200, "")
-	first := "Pending to Ready to Test by " + id
+	item, ready, begun := l.item(t, w, "Pending"), w.status(t, "Ready to Test"), time.Now()
+	w, _ = s.retire(t, s.owner, w, s.foresee(t, s.owner, w, "Pending").ImpactRevision, []string{replacing(w.status(t, "Pending"), ready)}, 200, "")
+	first := "Pending to Ready to Test by " + s.w.OwnerID
 	s.requireHistory(t, item, begun, first)
 
-	w, _ = s.alter(t, s.owner, "PATCH", "/statuses/"+edge.ToStatusID, w, `"name":"Verifying"`, 200, "")
+	w, _ = s.alter(t, s.owner, "PATCH", "/statuses/"+ready, w, `"name":"Verifying"`, 200, "")
 	s.requireHistory(t, item, begun, first)
-	w, _ = s.alter(t, s.owner, "PATCH", "/statuses/"+edge.ToStatusID, w, `"categoryId":"`+s.categories(t)[4].ID+`"`, 200, "")
+	w, _ = s.alter(t, s.owner, "PATCH", "/statuses/"+ready, w, `"categoryId":"`+s.categories(t)[4].ID+`"`, 200, "")
 	s.recategorize(t, s.owner, s.categories(t)[4], `"name":"Abandoned"`, 200, "")
 	s.requireHistory(t, item, begun, first)
 
 	mapped := "Verifying to Done by " + s.w.OwnerID
-	seen := s.foresee(t, s.owner, w, "Verifying")
-	w, _ = s.retire(t, s.owner, w, seen.ImpactRevision, []string{replacing(edge.ToStatusID, w.status(t, "Done"))}, 200, "")
+	w, _ = s.retire(t, s.owner, w, s.foresee(t, s.owner, w, "Verifying").ImpactRevision, []string{replacing(ready, w.status(t, "Done"))}, 200, "")
 	s.requireHistory(t, item, begun, first, mapped)
 	s.alter(t, s.owner, "PATCH", "/statuses/"+w.status(t, "Done"), w, `"name":"Finished"`, 200, "")
 	s.requireHistory(t, item, begun, first, mapped)
@@ -499,7 +499,7 @@ func testImpactPreview(t *testing.T, a identityAdmin) {
 	l, private, gone := s.itemsIn(t, "OPEN", w), s.itemsIn(t, "PRIVATE", w), s.itemsIn(t, "GONE", w)
 	shelved := s.list(t, l.project, "Shelved", "")
 	items := []string{l.item(t, w, "Pending"), private.item(t, w, "Pending"), gone.item(t, w, "Pending"), l.item(t, w, "Pending"), l.item(t, w, "Done")}
-	a.state.PlaceFixtureItem(t, items[3], shelved.ID, w.status(t, "Pending"))
+	a.state.PlaceWorkItem(t, items[3], shelved.ID, w.status(t, "Pending"))
 	s.patch(t, s.owner, private.project, `"visibility":"private"`, 200, "")
 	s.discard(t, s.owner, "project", gone.project.ID)
 	s.discard(t, s.owner, "list", shelved.ID)
@@ -557,7 +557,7 @@ func testOutdatedImpact(t *testing.T, a identityAdmin) {
 			l.discard(t, l.owner, "list", l.list.ID)
 		}},
 		{"an item that left", func(t *testing.T, l stockedList, w workflow, _ transition, item string) {
-			l.state.PlaceFixtureItem(t, item, l.list.ID, w.status(t, "Done"))
+			l.state.PlaceWorkItem(t, item, l.list.ID, w.status(t, "Done"))
 		}},
 		{"a new item", func(t *testing.T, l stockedList, w workflow, _ transition, _ string) { l.item(t, w, "Pending") }},
 		{"a grant", func(t *testing.T, l stockedList, w workflow, edge transition, _ string) {
@@ -602,8 +602,8 @@ func testSwitchedDefault(t *testing.T, a identityAdmin) {
 	overriding, _ := s.change(t, s.owner, s.list(t, l.project, "Overriding", ""), selects(own.ID), 200, "")
 	same, _ := s.change(t, s.owner, s.list(t, l.project, "Same", ""), selects(w.ID), 200, "")
 	kept, following := l.item(t, w, "Pending"), l.item(t, w, "Pending")
-	a.state.PlaceFixtureItem(t, kept, overriding.ID, own.status(t, "Pending"))
-	a.state.PlaceFixtureItem(t, following, same.ID, w.status(t, "Pending"))
+	a.state.PlaceWorkItem(t, kept, overriding.ID, own.status(t, "Pending"))
+	a.state.PlaceWorkItem(t, following, same.ID, w.status(t, "Pending"))
 	items, begun := []string{moved, finished, elsewhere, kept, following}, time.Now()
 	before := s.everything(t, items...)
 
@@ -653,7 +653,7 @@ func testSwitchedOverride(t *testing.T, a identityAdmin) {
 	l := s.itemsIn(t, "OVERRIDE", w)
 	other := s.list(t, l.project, "Other", "")
 	item, staying, begun := l.item(t, w, "Pending"), l.item(t, w, "Pending"), time.Now()
-	a.state.PlaceFixtureItem(t, staying, other.ID, w.status(t, "Pending"))
+	a.state.PlaceWorkItem(t, staying, other.ID, w.status(t, "Pending"))
 	s.change(t, s.owner, l.list, selects(special.ID), 409, "STATUS_REPLACEMENT_REQUIRED")
 	seen := s.foreseeChoice(t, s.owner, "lists/"+l.list.ID, special.ID)
 	into := selects(special.ID) + `,"impactRevision":"` + seen.ImpactRevision + `","statusReplacements":[` + replacing(w.status(t, "Pending"), special.status(t, "Done")) + `]`
@@ -725,48 +725,25 @@ func testRetirementRaces(t *testing.T, a identityAdmin) {
 		}
 		s.requireStatus(t, item, w, "Ready to Test")
 	})
+	// A creation in the status that goes counts, or comes too late.
 	for _, c := range []struct {
 		name  string
 		first bool // whether the retirement comes first
-		want  string
-	}{{"the retirement first", true, "Done"}, {"the submission first", false, "Ready to Test"}} {
-		t.Run("a submission, "+c.name, func(t *testing.T) {
-			w, edge := s.draw(t, s.delivery(t, "Submitted, "+c.name), "Pending", "Ready to Test")
+		want  [2]int
+	}{{"the retirement first", true, [2]int{200, 400}}, {"the creation first", false, [2]int{201, 409}}} {
+		t.Run("a creation, "+c.name, func(t *testing.T) {
+			w := s.delivery(t, "Created, "+c.name)
 			l := s.itemsIn(t, map[bool]string{true: "FIRST", false: "SECOND"}[c.first], w)
-			_, token := s.worker(t, "retire-racing-"+strings.ReplaceAll(c.name, " ", "-"), w, edge)
-			item := l.item(t, w, "Pending")
-			r := retiring(w, "Pending", "Done")
-			submission := `{"expectedStatusId":"` + edge.FromStatusID + `","statusId":"` + edge.ToStatusID + `"}`
-			requests := []func() (int, error){
-				func() (int, error) {
-					status, _, err := sendHTTP(t.Context(), s.base, r.method, s.path(r.path), r.body, s.owner)
-					return status, err
-				},
-				func() (int, error) {
-					status, _, err := sendHTTP(t.Context(), s.base, "POST", s.itemPath(item)+"/transitions", submission, token)
-					return status, err
-				},
-			}
+			requests := [2]sent{retiring(w, "Pending", "Done"), {"POST", "work-items", `{"listId":"` + l.list.ID + `","title":"Late","statusId":"` + w.status(t, "Pending") + `"}`}}
 			if !c.first {
-				slices.Reverse(requests)
+				slices.Reverse(requests[:])
 			}
-			release, results := s.state.HoldRow(t, "workspaces", s.w.ID), make([]chan int, 2)
-			for i, request := range requests {
-				results[i] = make(chan int, 1)
-				go func() {
-					status, err := request()
-					if err != nil {
-						t.Error(err)
-					}
-					results[i] <- status
-				}()
-				s.state.AwaitBlocked(t, i+1)
+			if got := s.race(t, requests); got != c.want {
+				t.Errorf("answers = %v, want %v", got, c.want)
 			}
-			release()
-			if first, second := <-results[0], <-results[1]; first != 200 || second != 409 {
-				t.Errorf("answers = %d and %d, want 200 and 409", first, second)
+			if items := s.foundItems(t, s.owner, "listId="+l.list.ID); !c.first && (len(items) != 1 || items[0].Status.Name != "Pending") {
+				t.Errorf("the list holds %+v, want one item in Pending", items)
 			}
-			s.requireStatus(t, item, w, c.want)
 		})
 	}
 }
@@ -778,8 +755,146 @@ func testFailedRetirements(t *testing.T, a identityAdmin) {
 	s.worker(t, "retire-failing-developer", w, edge)
 	item := s.itemsIn(t, "FAILING", w).item(t, w, "Pending")
 	revision, before := s.foresee(t, s.owner, w, "Pending").ImpactRevision, s.everything(t, item)
-	repair := a.state.FailRows(t, "DELETE", "workflow_statuses")
-	s.retire(t, s.owner, w, revision, []string{replacing(edge.FromStatusID, edge.ToStatusID)}, 500, "INTERNAL_ERROR")
-	repair()
+	events := a.state.CountEvents(t, "work_item.changed")
+	for operation, table := range map[string]string{"DELETE": "workflow_statuses", "INSERT": "outbox_events"} {
+		repair := a.state.FailRows(t, operation, table)
+		s.retire(t, s.owner, w, revision, []string{replacing(edge.FromStatusID, edge.ToStatusID)}, 500, "INTERNAL_ERROR")
+		repair()
+	}
 	s.requireEverything(t, before, item)
+	if n := a.state.CountEvents(t, "work_item.changed"); n != events {
+		t.Errorf("the failures left %d events", n-events)
+	}
+}
+
+// staged creates a workflow with Pending, Developing, Reviewing and Done, of which the two
+// in the middle count as in progress.
+func (s team) staged(t *testing.T, name string) workflow {
+	t.Helper()
+	categories, statuses := s.categories(t), []string{}
+	for _, status := range []struct {
+		name     string
+		category int
+	}{{"Pending", 1}, {"Developing", 2}, {"Reviewing", 2}, {"Done", 3}} {
+		statuses = append(statuses, newStatus(status.name, "#8b8d98", categories[status.category].ID))
+	}
+	w, _ := s.design(t, s.owner, `{"name":"`+name+`","statuses":[`+strings.Join(statuses, ",")+`]}`, 201, "")
+	return w
+}
+
+// offers returns the names of the statuses of w to which i lets each status move, such as
+// "Pending: Pending; Done: ".
+func (i impact) offers(w workflow) string {
+	lines := []string{}
+	for _, s := range i.Statuses {
+		names := []string{}
+		for _, to := range w.Statuses {
+			if slices.Contains(s.ReplacementIDs, to.ID) {
+				names = append(names, to.Name)
+			}
+		}
+		if len(names) != len(s.ReplacementIDs) {
+			names = append(names, "another")
+		}
+		lines = append(lines, s.Name+": "+strings.Join(names, ", "))
+	}
+	return strings.Join(lines, "; ")
+}
+
+// mapping writes replacements for the choice of a workflow, from the names of former to
+// those of next.
+func mapping(t *testing.T, former, next workflow, names ...[2]string) string {
+	t.Helper()
+	replacements := make([]string, len(names))
+	for i, n := range names {
+		replacements[i] = replacing(former.status(t, n[0]), next.status(t, n[1]))
+	}
+	return selects(next.ID) + `,"statusReplacements":[` + strings.Join(replacements, ",") + `]`
+}
+
+// testReplacementEffects keeps somebody who holds project.update and list.update from
+// completing work through a mapping.
+func testReplacementEffects(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "effect-mapping")
+	former, next := s.staged(t, "Former"), s.staged(t, "Next")
+	_, lead := s.member(t, "effect-mapping-lead", s.roles(t)["Member"], s.role(t, "Lead", all("project.update")...))
+	leadID := s.idOf(t, "effect-mapping-lead")
+	l, own := s.itemsIn(t, "EFFECT", former), s.itemsIn(t, "OWNER", former)
+	pending, developing, begun := l.item(t, former, "Pending"), l.item(t, former, "Developing"), time.Now()
+	const same = "Pending: Pending; Developing: Developing, Reviewing; Reviewing: Developing, Reviewing; Done: Done"
+	seen, events := a.audited(t), a.state.CountEvents(t, "work_item.changed")
+	before := s.everything(t, pending, developing)
+	for _, place := range []string{"lists/" + l.list.ID, "projects/" + l.project.ID} {
+		impact := s.foreseeChoice(t, lead, place, next.ID)
+		if got := impact.offers(next); got != same {
+			t.Errorf("%s offers the lead %q, want %q", place, got, same)
+		}
+		if got := s.foreseeChoice(t, s.owner, place, next.ID).offers(next); got != strings.Join([]string{"Pending: Pending, Developing, Reviewing, Done", "Developing: Pending, Developing, Reviewing, Done",
+			"Reviewing: Pending, Developing, Reviewing, Done", "Done: Pending, Developing, Reviewing, Done"}, "; ") {
+			t.Errorf("%s offers the owner %q, want every status", place, got)
+		}
+		for _, revision := range []string{"", `,"impactRevision":"` + impact.ImpactRevision + `"`} {
+			for _, to := range []string{"Done", "Developing"} {
+				change := mapping(t, former, next, [2]string{"Pending", to}, [2]string{"Developing", "Reviewing"}) + revision
+				if strings.HasPrefix(place, "lists/") {
+					s.change(t, lead, l.list, change, 409, "STATUS_EFFECT_MISMATCH")
+				} else {
+					s.patch(t, lead, l.project, change, 409, "STATUS_EFFECT_MISMATCH")
+				}
+			}
+		}
+	}
+	s.requireEverything(t, before, pending, developing)
+	if n := a.state.CountEvents(t, "work_item.changed"); n != events {
+		t.Errorf("the refusals left %d events", n-events)
+	}
+	if refused := a.state.AuditEvents(t, time.Time{})[seen:]; len(refused) != 8 || refused[0].Reason != "STATUS_EFFECT_MISMATCH" {
+		t.Errorf("audited %+v, want the eight refusals", refused)
+	}
+
+	// The same effect is enough, and a status without work items is no matter.
+	allowed := mapping(t, former, next, [2]string{"Pending", "Pending"}, [2]string{"Developing", "Reviewing"}, [2]string{"Done", "Pending"})
+	s.change(t, lead, l.list, allowed, 200, "")
+	s.requireStatus(t, pending, next, "Pending")
+	s.requireStatus(t, developing, next, "Reviewing")
+	s.requireHistory(t, developing, begun, "Developing to Reviewing by "+leadID)
+	if n := a.state.CountEvents(t, "work_item.changed"); n != events+2 {
+		t.Errorf("the change of two items left %d events", n-events)
+	}
+	// Whoever manages the workflows of the workspace decides otherwise.
+	done := own.item(t, former, "Pending")
+	s.patch(t, s.owner, own.project, mapping(t, former, next, [2]string{"Pending", "Done"}), 200, "")
+	s.requireStatus(t, done, next, "Done")
+	s.requireHistory(t, done, begun, "Pending to Done by "+s.w.OwnerID)
+	// That right counts in the whole workspace alone.
+	manager, token := s.member(t, "effect-mapping-manager", s.roles(t)["Member"])
+	s.assign(t, own.project.ID, manager, s.role(t, "Local", all("folder.view", "project.update", "workflow.manage")...))
+	own.item(t, next, "Pending")
+	p := s.refreshed(t, own.project)
+	s.patch(t, token, p, mapping(t, next, former, [2]string{"Pending", "Done"}, [2]string{"Done", "Done"}), 409, "STATUS_EFFECT_MISMATCH")
+}
+
+// refreshed returns the project as it is now.
+func (s team) refreshed(t *testing.T, p project) project {
+	t.Helper()
+	b, _ := apiHTTP(t, s.base, "GET", s.path("projects/"+p.ID), "", s.owner, 200, "")
+	return decoded[project](t, b)
+}
+
+// testTrashedReplacementEffects counts the work items of a list in the Trash too.
+func testTrashedReplacementEffects(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "effect-trash")
+	former, next := s.staged(t, "Former"), s.staged(t, "Next")
+	_, lead := s.member(t, "effect-trash-lead", s.roles(t)["Member"], s.role(t, "Lead", all("project.update")...))
+	l := s.itemsIn(t, "EFFECT", former)
+	item := l.item(t, former, "Pending")
+	deletion := s.discard(t, s.owner, "list", l.list.ID)
+	impact := s.foreseeChoice(t, lead, "projects/"+l.project.ID, next.ID)
+	if impact.Statuses[0].Items != 1 || impact.HiddenLists != 1 {
+		t.Errorf("the impact is %s, want the item in the Trash", impact)
+	}
+	s.patch(t, lead, l.project, mapping(t, former, next, [2]string{"Pending", "Done"}), 409, "STATUS_EFFECT_MISMATCH")
+	s.patch(t, lead, l.project, mapping(t, former, next, [2]string{"Pending", "Pending"}), 200, "")
+	s.restore(t, s.owner, deletion, "", 204, "")
+	s.requireStatus(t, item, next, "Pending")
 }

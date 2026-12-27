@@ -213,12 +213,17 @@ type OutboxEvent struct {
 	AvailableAt, UpdatedAt time.Time
 }
 
-// InsertOutboxEvent stores r as a pending event that is due, so a test can
+// InsertOutboxEvents stores records as pending events that are due, so a test can
 // pass s to biz.Outbox.Record for a payload that no request records.
-func (s *State) InsertOutboxEvent(ctx context.Context, r biz.OutboxRecord) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO outbox_events(id, kind, payload, state, available_at, created_at, updated_at)
-		VALUES ($1, $2, $3, 'pending', $4, $4, $4)`, r.ID, r.Kind, r.Ciphertext, r.CreatedAt)
-	return err
+func (s *State) InsertOutboxEvents(ctx context.Context, records []biz.OutboxRecord) error {
+	for _, r := range records {
+		_, err := s.db.ExecContext(ctx, `INSERT INTO outbox_events(id, kind, payload, state, available_at, created_at, updated_at)
+			VALUES ($1, $2, $3, 'pending', $4, $4, $4)`, r.ID, r.Kind, r.Ciphertext, r.CreatedAt)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // OutboxEvent returns the event stored under id.

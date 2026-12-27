@@ -92,13 +92,13 @@ func takeProject(query *gorm.DB) (biz.Project, error) {
 
 // WithProjectSnapshot implements biz.ProjectRepo.
 func (s *Store) WithProjectSnapshot(ctx context.Context, fn func(biz.ProjectSnapshot) error) error {
-	return s.withItemSnapshot(ctx, func(snapshot itemSnapshot) error { return fn(snapshot) })
+	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
 }
 
 // WithProjectTransaction runs fn in a transaction covering the projects of a
 // workspace, their trees and the access to them.
 func (s *Store) WithProjectTransaction(ctx context.Context, fn func(biz.ProjectWriter) error) error {
-	return s.withItemTransaction(ctx, func(w itemWriter) error { return fn(w) })
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
 }
 
 // Project implements biz.ProjectReader.

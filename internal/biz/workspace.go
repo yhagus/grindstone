@@ -23,8 +23,8 @@ type Workspace struct {
 	PresetsSeededAt *time.Time
 	// CategoriesSeededAt is nil until the workspace received its status categories.
 	CategoriesSeededAt *time.Time
-	// WorkItemCatalogsSeededAt is nil until the workspace received its work item types
-	// and priorities.
+	// WorkItemCatalogsSeededAt is nil until the workspace received its work item types,
+	// priorities and kinds of relationships.
 	WorkItemCatalogsSeededAt *time.Time
 }
 

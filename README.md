@@ -773,6 +773,24 @@ in the place of `work-item-types`.
 - A type or priority that a work item has cannot be deleted, nor can the only type that a restricted project offers. The
   Trash counts too. That answers 409 `WORK_ITEM_TYPE_IN_USE` or `WORK_ITEM_PRIORITY_IN_USE`.
 
+The kinds of [relationships](#relationships) between work items are a third catalog:
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/relationship-kinds` | Member | Lists all kinds, the oldest first |
+| `POST …/relationship-kinds` with `{"name": "Tests", "inverseName": "Tested by", "isDirectional": true}` | `work_item.configure` | Adds a kind |
+| `PATCH …/relationship-kinds/{kindId}` with `{"updatedAt": "<updatedAt>", "name": "Checks"}` | `work_item.configure` | Changes the given names |
+| `DELETE …/relationship-kinds/{kindId}` | `work_item.configure` | Deletes a kind that nothing uses |
+
+- A workspace starts with Blocks / Blocked by, Relates to, Duplicates / Duplicated by and Depends on / Required by, up to 50
+  kinds. The seed that adds the types adds them too. When a name is taken by then, the seeded kind gets a number.
+- `isDirectional` never changes. Only a directional kind has an `inverseName`, which the work item at the other end reads.
+- `outwardKey` and `inwardKey` name the two readings in the requirements of [transitions](#workflows). The server chooses
+  them, and another name leaves them as they are.
+- The conflicts are 409 `RELATIONSHIP_KIND_CHANGED`, `RELATIONSHIP_KIND_NAME_TAKEN` for a name that another kind has in
+  either direction, and `RELATIONSHIP_KIND_IN_USE` while a relationship has the kind, in the Trash too, or a transition
+  requires it.
+
 A project chooses among the types and has labels of its own:
 
 | Operation | Permission | Does |
@@ -875,6 +893,27 @@ A work item belongs to one list and has a key that is unique in its project, suc
 - Start a query for work items at `VisibleRecords` with `workItemAccess` in `internal/data/work_item.go`, so that counts and
   pages hold nothing that the caller may not view.
 
+#### Relationships
+
+A relationship links two work items of a workspace, also of different projects. It moves nothing and gives nobody access.
+The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/relationships` | `work_item.view` | Shows the relationships as this work item reads them, grouped by kind and direction |
+| `POST …/relationships` with `{"kindId": "<kind ID>", "direction": "outward", "itemId": "<other item ID>"}` | `work_item.view` and `work_item.edit_relationships` on both | Links the two |
+| `DELETE …/relationships/{relationshipId}` | The same | Ends the relationship, from either work item |
+
+- With `outward` this work item reads the `name` of the kind and the other one the `inverseName`. `inward` turns that round.
+- `hiddenCount` tells how many more there are with work items that the caller may not view. Such a work item answers a change
+  like one that does not exist: 400 `VALIDATION_FAILED` on `itemId`, and 404 for ending the relationship.
+- The conflicts are 409 `RELATIONSHIP_EXISTS`, for a kind that is not directional from either side, and `PROJECT_ARCHIVED` when
+  the project of one of the two is archived. A work item takes up to 200 relationships.
+- A change gives both work items a later `updatedAt` and an entry in their history, `linked` or `unlinked`, with the name
+  that each reads. Who may not view the other work item sees `{"isHidden": true}` in its place.
+- While one of the two is in the [Trash](#trash), the relationship is not there and meets no requirement. It returns with the
+  work item, and a purge ends it.
+
 #### Workflows
 
 A workflow is an ordered set of statuses that projects and lists of the workspace can use together. The paths
@@ -947,7 +986,8 @@ follow `/api/v1/workspaces/{workspaceId}`.
   `expectedConditions`, the answer is 409 `ROLE_CHANGED`.
 - A transition has up to 50 requirements, each `kind` and `key` once. `field` needs a value in a standard field and
   `custom_field` in a [custom field](#custom-fields) of the workspace, which gives it the `name`. `relationship` needs
-  one of that kind, and `review_link` an absolute http or https URL, which nobody opens. `children_finished` needs every
+  one that the work item reads with that key of a [kind](#work-item-types-and-priorities) of the workspace, whoever may view
+  the other work item, and `review_link` an absolute http or https URL, which nobody opens. `children_finished` needs every
   sub-item completed or cancelled. Blank values do not count.
 - `childrenPolicy` decides about unfinished sub-items when a work item enters a completed status from one that is not:
   `allow` proceeds, `warn` needs `"confirmed": true` and `block` refuses. A new workflow warns. The requirement
@@ -964,7 +1004,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
   left the status that the caller saw, 403 without the transition or its grant, 409 `TRANSITION_REQUIREMENTS_UNMET` with
   one entry in `details` for each unmet requirement, and 409 `TRANSITION_CONFIRMATION_REQUIRED`. A policy that blocks
   counts as an unmet `children_finished` without an `id`. A [work item](#work-items) submits one with its other changes.
-  Work items have no relationships and sub-items yet, so a required relationship is never met and no sub-item is unfinished.
+  Work items have no sub-items yet, so none is unfinished.
 - A name that another workflow of the workspace has answers 409 `WORKFLOW_NAME_TAKEN`, and one that another
   status of the workflow has 409 `STATUS_NAME_TAKEN`.
 - A workflow that a project or list names cannot be deleted, also when that is in the [Trash](#trash), because it can
@@ -1100,9 +1140,9 @@ function returns.
 Two entry points are still missing. No operation issues storage links yet, so
 `tests/storage` requests them from a fixture that calls `internal/storage`.
 When the attachment operations exist, test the links through those instead.
-Work items have no relationships and sub-items yet, so `tests/migration` checks these,
-filters by hidden fields and background changes against a server built with the tag
-`resourcefixture`. Its operations are in
+Work items have no sub-items yet, so `tests/migration` checks these, a change of
+several parts at once, filters by hidden fields and background changes against a
+server built with the tag `resourcefixture`. Its operations are in
 `cmd/server/internal/resourcefixture`, and the test creates their tables.
 
 `make tests-check` finds only mistakes visible in the source, such as
@@ -1217,7 +1257,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -1226,9 +1266,9 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships, such as `work_item.link` with an `other_item_id`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

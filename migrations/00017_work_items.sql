@@ -29,7 +29,7 @@ CREATE TABLE work_item_priorities (
     CONSTRAINT work_item_priorities_name_key UNIQUE (workspace_id, name)
 );
 
--- NULL until the workspace received its types and priorities, from the seed when the
+-- NULL until the workspace received its types, priorities and kinds of relationships, from the seed when the
 -- workspace is older than they are.
 ALTER TABLE workspaces ADD COLUMN work_item_catalogs_seeded_at timestamptz;
 
@@ -243,6 +243,41 @@ CREATE TABLE work_item_displays (
     FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_memberships (workspace_id, user_id) ON DELETE CASCADE
 );
 
+-- What links between work items can mean. outward_key and inward_key name the two readings
+-- in requirements of transitions. One that is not directional has no inverse_name and no
+-- inward_key.
+CREATE TABLE relationship_kinds (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    name text NOT NULL,
+    inverse_name text NOT NULL,
+    is_directional boolean NOT NULL,
+    outward_key text NOT NULL,
+    inward_key text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (workspace_id, id),
+    CONSTRAINT relationship_kinds_key_key UNIQUE (workspace_id, outward_key)
+);
+
+-- A link reads as the name of its kind at from_item_id. For a kind that is not directional
+-- the lower ID comes first, so that the same link cannot be there in reverse.
+CREATE TABLE work_item_links (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL,
+    kind_id uuid NOT NULL,
+    from_item_id uuid NOT NULL,
+    to_item_id uuid NOT NULL,
+    CONSTRAINT work_item_links_key UNIQUE (from_item_id, to_item_id, kind_id),
+    CONSTRAINT work_item_links_ends_check CHECK (from_item_id <> to_item_id),
+    FOREIGN KEY (workspace_id, kind_id) REFERENCES relationship_kinds (workspace_id, id),
+    FOREIGN KEY (workspace_id, from_item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, to_item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX work_item_links_kind_idx ON work_item_links (workspace_id, kind_id);
+CREATE INDEX work_item_links_from_idx ON work_item_links (workspace_id, from_item_id);
+CREATE INDEX work_item_links_to_idx ON work_item_links (workspace_id, to_item_id);
+
 -- A preset that lost workspace.update was customized and stays as it is.
 INSERT INTO role_permissions (role_id, permission)
 SELECT roles.id, added.permission
@@ -256,6 +291,8 @@ ON CONFLICT DO NOTHING;
 -- The former code does not know them, in whatever role they are.
 DELETE FROM role_permissions WHERE permission IN ('work_item.configure', 'field.manage');
 
+DROP TABLE work_item_links;
+DROP TABLE relationship_kinds;
 DROP TABLE work_item_displays;
 DROP TABLE work_item_field_values;
 DROP TABLE work_item_activities;

@@ -21,6 +21,8 @@ type Services struct {
 	StatusCategories   *service.StatusCategoryService
 	WorkItemTypes      *service.WorkItemTypeService
 	WorkItemPriorities *service.WorkItemPriorityService
+	Relationships      *service.RelationshipService
+	RelationshipKinds  *service.RelationshipKindService
 	ProjectWorkItems   *service.ProjectWorkItemService
 	CustomFields       *service.CustomFieldService
 	FieldActivations   *service.FieldActivationService

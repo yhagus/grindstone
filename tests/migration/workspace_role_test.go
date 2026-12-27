@@ -324,7 +324,7 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"work_item.view_field", "work_item", conditional, "OPTIONAL", true},
 		{"work_item.edit_field", "work_item", conditional, "OPTIONAL", true},
 		{"work_item.create", "work_item", always, "NONE", true},
-		{"work_item.edit_relationships", "work_item", conditional, "NONE", false},
+		{"work_item.edit_relationships", "work_item", conditional, "NONE", true},
 		{"work_item.edit_sub_items", "work_item", conditional, "NONE", false},
 		{"work_item.transition", "work_item", conditional, "REQUIRED", true},
 	}
@@ -439,7 +439,6 @@ func testRefusedGrants(t *testing.T, a identityAdmin) {
 	// Even the owner cannot add what nothing enforces yet.
 	for _, early := range []roleGrant{
 		{"page.create", "ALL", ""},
-		{"work_item.edit_relationships", "CREATED_BY_ME", ""},
 		{"work_item.edit_sub_items", "ALL", ""},
 	} {
 		apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Early", []roleGrant{early}), s.owner, 409, "PERMISSION_UNAVAILABLE")

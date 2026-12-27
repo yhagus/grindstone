@@ -9,8 +9,8 @@ type workspaceSeeder interface {
 	choiceSeeder
 }
 
-// seedWorkspace adds the presets, the status categories and the work item types and
-// priorities to the workspace, which is locked or new, unless it received them before.
+// seedWorkspace adds the presets, the status categories and the work item types,
+// priorities and kinds of relationships to the workspace, which is locked or new, unless it received them before.
 func seedWorkspace(ctx context.Context, w workspaceSeeder, workspace Workspace, catalog WorkspaceCatalog) error {
 	if workspace.PresetsSeededAt == nil {
 		if err := seedPresets(ctx, w, workspace, catalog); err != nil {

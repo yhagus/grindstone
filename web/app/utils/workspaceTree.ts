@@ -53,6 +53,8 @@ export interface ReachedProject extends ReachedPlace {
 export interface ReachedNode extends ReachedPlace {
   kind: NodeKind;
   containerId: string;
+  /** The workflow that a list has of its own. Empty while it follows its project, and for a folder. */
+  workflowId: string;
 }
 
 export type ReachedEntry = ReachedProject | ReachedNode;
@@ -152,7 +154,8 @@ function readNode(node: AnsweredNode): TreeEntry {
   if (pathOnly || name === undefined || updatedAt === undefined) {
     return { ...place, isPathOnly: true };
   }
-  return { ...place, isPathOnly: false, name, icon, isRestricted, updatedAt };
+  const { workflowId = "" } = node;
+  return { ...place, isPathOnly: false, name, icon, isRestricted, updatedAt, workflowId };
 }
 
 /** The icon of an entry. What is path only shows the default one of its kind. */
@@ -224,5 +227,15 @@ export function canAssignIn(entry: TreeEntry): boolean {
 
 /** Whether the user may assign roles in at least one project or folder. */
 export function canAssignSomewhere(tree: WorkspaceTree): boolean {
-  return listEntries(tree).some(canAssignIn);
+  return holdsSomewhere(tree, ["membership.assign_roles"]);
+}
+
+/** Whether the user has one of `permissions` in at least one project, folder or list, also an archived one. */
+export function holdsSomewhere(
+  tree: WorkspaceTree,
+  permissions: readonly WorkspacePermission[],
+): boolean {
+  return listEntries(tree).some((entry) =>
+    permissions.some((permission) => entry.permissions.includes(permission)),
+  );
 }

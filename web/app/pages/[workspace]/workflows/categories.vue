@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
+import { commonMessages } from "~/messages/common";
 import { statusCategoryMessages } from "~/messages/statusCategories";
 
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
+const route = useRoute();
 const messages = useMessages(statusCategoryMessages);
+const common = useMessages(commonMessages);
 const listTitleId = useId();
 const createTitleId = useId();
 useHead({ title: () => messages.value.title });
+announceBreadcrumbs(() => [{ label: messages.value.title, path: route.path }]);
+const hasUnsavedEdits = collectUnsavedEdits();
 
 const {
   can,
@@ -63,5 +68,6 @@ async function retry(): Promise<void> {
         <StatusCategoryCreation :workspace-id="workspace.id" />
       </section>
     </template>
+    <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="common.leave.unsaved" />
   </div>
 </template>

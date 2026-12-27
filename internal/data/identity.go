@@ -61,10 +61,16 @@ func ensureIdentity(tx *gorm.DB, userID string, kind biz.IdentityType) error {
 
 // setIdentity enables or disables the user's identity of the kind, adding it
 // when it is missing. Disabling voids the access tokens of sessions that act
-// under it, so enabling it again revives none of them.
+// under it, so enabling it again revives none of them. The owner of a workspace
+// keeps the Staff identity: disabling it returns biz.WorkspaceOwnerProtected.
 func setIdentity(tx *gorm.DB, userID string, kind biz.IdentityType, enabled bool) error {
 	if err := lockUser(tx, userID); err != nil {
 		return err
+	}
+	if !enabled && kind == biz.StaffIdentity {
+		if err := protectOwner(tx, userID); err != nil {
+			return err
+		}
 	}
 	if !enabled {
 		// A session may be selecting this identity right now. Locking all of

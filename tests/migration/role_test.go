@@ -27,7 +27,7 @@ func testRoles(t *testing.T, base string, conn *grpc.ClientConn, token string) {
 	apiHTTP(t, base, "GET", "roles", "", "", 401, "AUTH_UNAUTHENTICATED")
 	b, _ := apiHTTP(t, base, "GET", "permissions", "", token, 200, "")
 	var catalog []string
-	if json.Unmarshal(b, &catalog) != nil || len(catalog) != 15 || !slices.IsSorted(catalog) {
+	if json.Unmarshal(b, &catalog) != nil || len(catalog) != 17 || !slices.IsSorted(catalog) {
 		t.Fatalf("permission catalog: %s", b)
 	}
 	if rpcEnabled {

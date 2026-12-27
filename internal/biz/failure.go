@@ -48,6 +48,30 @@ const (
 	// InvitationUnavailable rejects issuing and accepting invitations outside
 	// local mail mode.
 	InvitationUnavailable Failure = "INVITATION_UNAVAILABLE"
+	// WorkspaceChanged rejects an edit that started from an earlier state of the
+	// workspace.
+	WorkspaceChanged Failure = "WORKSPACE_CHANGED"
+	// WorkspaceOwnerRequired rejects a workspace that an Administrator creates
+	// without naming its owner.
+	WorkspaceOwnerRequired Failure = "WORKSPACE_OWNER_REQUIRED"
+	// WorkspaceOwnerIneligible rejects an owner without an account or an enabled
+	// Staff identity. It does not say which.
+	WorkspaceOwnerIneligible Failure = "WORKSPACE_OWNER_INELIGIBLE"
+	// WorkspaceSlugReserved rejects an address the application uses itself.
+	WorkspaceSlugReserved Failure = "WORKSPACE_SLUG_RESERVED"
+	// WorkspaceSlugTaken rejects an address another workspace has or had.
+	WorkspaceSlugTaken Failure = "WORKSPACE_SLUG_TAKEN"
+	// WorkspaceOwnerProtected stops the owner of a workspace from being removed,
+	// leaving, being deleted and losing the Staff identity.
+	WorkspaceOwnerProtected Failure = "WORKSPACE_OWNER_PROTECTED"
+	// WorkspaceSuccessorIneligible rejects a new owner who is not another member
+	// with an enabled Staff identity.
+	WorkspaceSuccessorIneligible Failure = "WORKSPACE_SUCCESSOR_INELIGIBLE"
+	// WorkspaceMemberExists rejects an invitation for the address of a member.
+	WorkspaceMemberExists Failure = "WORKSPACE_MEMBER_EXISTS"
+	// WorkspaceInvitationClosed tells the invited user that the invitation was
+	// accepted, revoked or expired.
+	WorkspaceInvitationClosed Failure = "WORKSPACE_INVITATION_CLOSED"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.

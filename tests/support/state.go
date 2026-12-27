@@ -101,6 +101,19 @@ func (s *State) BreakProfiles(t *testing.T) (repair func()) {
 	}
 }
 
+// FailRows makes the database refuse every row that operation, INSERT or UPDATE,
+// writes to table, so a transaction fails there with its earlier statements
+// done. Call repair to end the fault.
+func (s *State) FailRows(t *testing.T, operation, table string) (repair func()) {
+	t.Helper()
+	s.exec(t, `CREATE FUNCTION fail_row() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected fault'; END $$`)
+	s.exec(t, "CREATE TRIGGER injected_fault BEFORE "+operation+" ON "+table+" FOR EACH ROW EXECUTE FUNCTION fail_row()")
+	return func() {
+		t.Helper()
+		s.exec(t, "DROP FUNCTION fail_row CASCADE")
+	}
+}
+
 // LatestOutboxEvent returns the ID of the outbox event recorded last. IDs
 // are UUIDv7, so they sort in recording order.
 func (s *State) LatestOutboxEvent(t *testing.T) string {

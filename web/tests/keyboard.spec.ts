@@ -3,6 +3,8 @@ import type { Locator, Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
 import { LANGUAGES, signInWithBothIdentities } from "./support/dashboards";
+import { submitSignInForm } from "./support/signIn";
+import { createWorkspace } from "./support/workspaces";
 
 const MOST_STEPS = 15;
 const NARROW_SCREEN = { width: 320, height: 640 };
@@ -66,9 +68,50 @@ for (const text of LANGUAGES) {
       await tabTo(page, page.getByRole("button", { name: text.signOut }));
       await page.keyboard.press("Enter");
 
+      await expect(page.getByRole("heading", { name: text.signIn })).toBeVisible();
       await expect(main.getByRole("status")).toHaveText(text.signedOut);
       await expect(main).toBeFocused();
       await expectToFit(page);
+    });
+
+    test("switches the workspace by keyboard on a narrow screen", async ({ page, request }) => {
+      const owner = await createUser(request, ["user"]);
+      const atlas = await createWorkspace(request, owner, `Atlas ${"and a long name ".repeat(6)}`);
+      const borealis = await createWorkspace(request, owner, "Borealis");
+      const main = page.getByRole("main");
+      await page.goto(`/${atlas.slug}`);
+      await submitSignInForm(page, owner, text);
+      await expect(main).toBeFocused();
+      const switcher = page.getByRole("navigation", { name: text.workspaceSwitcher });
+      const toggle = switcher.getByRole("button", { name: text.workspace });
+
+      await tabTo(page, toggle);
+      await page.keyboard.press("Enter");
+      await expect(switcher.getByRole("link")).toHaveCount(2);
+      await expectToFit(page);
+      await page.keyboard.press("Tab");
+      await expect(switcher.getByRole("link", { name: "Atlas" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(switcher.getByRole("link")).toHaveCount(0);
+      await expect(toggle).toBeFocused();
+
+      await page.keyboard.press("Space");
+      await expect(switcher.getByRole("link")).toHaveCount(2);
+      await tabTo(page, switcher.getByRole("link", { name: "Borealis" }));
+      await expect(switcher.getByRole("link", { name: "Borealis" })).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Enter");
+
+      await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
+      await expect(page).toHaveURL(`/${borealis.slug}`);
+      await expect(main).toBeFocused();
+      await expect(switcher.getByRole("link")).toHaveCount(0);
+      await expectToFit(page);
+
+      await tabTo(page, toggle);
+      await page.keyboard.press("Enter");
+      await expect(switcher.getByRole("link")).toHaveCount(2);
+      await tabTo(page, page.getByRole("combobox"));
+      await expect(switcher.getByRole("link")).toHaveCount(0);
     });
 
     test("moves the focus into the dashboard that another tab switched to", async ({

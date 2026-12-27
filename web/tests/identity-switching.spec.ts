@@ -21,6 +21,7 @@ import {
   REFRESH_URL,
   removeLocks,
   silenceOtherTabs,
+  expectSignedOut,
 } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
 
@@ -304,5 +305,6 @@ test("goes to sign-in when the session has ended before the choice", async ({ pa
 
   await page.getByRole("button", { name: ENGLISH.staff }).click();
 
+  await expectSignedOut(page);
   await expect(page.getByRole("main").getByRole("status")).toContainText("session has ended");
 });

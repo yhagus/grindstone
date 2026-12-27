@@ -311,9 +311,9 @@ only provider and permits both.
 
 The replies of login, refresh and `GET /api/v1/auth/me` hold `activeIdentity`
 and `availableIdentities`. The roles and permissions of the profile are those of
-the active identity. Each permission works under one identity, set in
-`internal/biz/role.go`: all current ones need `administrator`, so Staff cannot use
-them even when a role grants them.
+the active identity. `internal/biz/role.go` sets the identities each permission
+works under: `workspaces:create` works under both, and all others need
+`administrator`, so Staff cannot use them even when a role grants them.
 
 Each protected request checks the identities again. When the active one is no
 longer available, access tokens fail with 401 `AUTH_UNAUTHENTICATED`. A refresh
@@ -337,22 +337,26 @@ identity.
 
 Assigning roles through `roleIds` also sets the identities:
 
-- `admin` and roles with grants belong to `administrator`, other roles to `staff`.
-  The `user` role always belongs to `staff`, and to both while it has grants.
-- A custom role that gets its first grant or loses its last one takes its users
+- `admin` and roles with a grant that only an Administrator can use belong to
+  `administrator`, other roles to `staff`. A role with `workspaces:create` alone
+  therefore lets Staff create workspaces. The `user` role always belongs to
+  `staff`, and to both while it has a grant only an Administrator can use.
+- A custom role that gets its first grant of that kind or loses its last one takes its users
   along: their assignments move to `administrator` or to `staff`, by the rules below.
   Who loses `administrator` gets 401 on the next request and continues as Staff
   after a refresh. Who gains it can switch to it.
 - Editing the grants of the `user` role changes no existing assignment, because it
-  would make every registered user an Administrator. They apply to users who
-  are assigned the role afterwards through `roleIds`.
+  would make every registered user an Administrator. Those only an Administrator
+  can use apply to users who are assigned the role afterwards through `roleIds`.
+  `workspaces:create` applies to every holder at once.
 - An assignment adds a missing identity but never enables a disabled one. A
   user left without an administrator role loses that identity, unless it is
   disabled, and a user left without any becomes Staff.
 - Editing a role reactivates nobody: a holder whose identities are all disabled
   receives the new one disabled too.
 
-`00008_user_identities.sql` applies the same rule to existing accounts. IDs,
+`00008_user_identities.sql` applies the same rule to existing accounts, with
+every grant of that time belonging to `administrator`. IDs,
 passwords, roles and sessions stay. Undoing it removes the roles of disabled
 identities, so a disabled Administrator does not regain them. The former schema
 cannot disable an account, so users with both identities disabled can sign in
@@ -375,6 +379,10 @@ An Administrator manages other users with these operations. A Staff session gets
   Enabling it again revives no earlier access token.
 - Disabling both identities deactivates the account.
 - An identity added this way has no roles, so it grants nothing yet.
+- The owner of a workspace stays: deleting that user or disabling their `staff`
+  identity answers 409 `WORKSPACE_OWNER_PROTECTED` and changes nothing until they
+  [transfer the ownership](#ownership). Changing roles never takes the `staff`
+  identity away, and the `administrator` identity of an owner can be disabled.
 
 The last active Administrator stays. Deleting that user, taking the `admin` role,
 disabling the identity or marking the address unverified answers 409
@@ -388,6 +396,99 @@ A custom role with every permission does not count.
 A change that could remove an Administrator must go through `keepAdministrator` in
 `internal/data/settings.go`, before its transaction locks anything else.
 `lockSettings` there documents the order in which transactions lock rows.
+
+### Workspaces
+
+A workspace separates the members and information of one organization from those
+of another. It has one owner, who is always a member, and an address (`slug`) such
+as `atlas`.
+
+| Operation | Who | Does |
+| --- | --- | --- |
+| `POST /api/v1/workspaces` with `{"name": "Atlas", "slug": "atlas", "ownerEmail": "owner@example.com"}` | `workspaces:create` | Creates a workspace with its owner as the first member |
+| `GET /api/v1/workspaces` | Staff | Lists the workspaces the caller is a member of, by name |
+| `GET /api/v1/workspaces/{workspaceId}` | Member | Shows a workspace |
+| `PATCH /api/v1/workspaces/{workspaceId}` with `{"updatedAt": "<updatedAt>", "name": "Atlas", "slug": "atlas"}` | Owner | Changes the given fields, unless [somebody changed the workspace](#concurrent-edits) |
+| `POST /api/v1/workspaces/{workspaceId}/transfer-ownership` with `{"successorId": "<user ID>"}` | Owner | [Makes another member the owner](#ownership) and returns the workspace |
+| `GET /api/v1/workspace-addresses/{slug}` | Member | Finds a workspace by its current or a former address |
+| `GET /api/v1/admin/workspaces` | `workspaces:read` | Lists every workspace with its owner, without content or members |
+
+- An Administrator has to name the owner. For Staff, `ownerEmail` defaults to
+  their own account. The owner needs an account with an enabled `staff` identity,
+  otherwise the answer is 409 `WORKSPACE_OWNER_INELIGIBLE` and nothing is stored.
+- To let Staff create workspaces, give them a role with `workspaces:create` as its
+  only grant.
+- Creating a workspace for somebody else gives no access to it. Members and the
+  owner need a session under `staff`: under `administrator`, member operations
+  answer 403 `AUTH_FORBIDDEN`, even to somebody who is also a member.
+- To anyone who is not a member, a workspace answers 404 `NOT_FOUND`, like one that does
+  not exist. A member who is not the owner gets 403 `AUTH_FORBIDDEN` for a change.
+- An address has 2 to 40 lower-case letters, digits and single dashes between them.
+  Names of pages and server routes answer 409 `WORKSPACE_SLUG_RESERVED`: add
+  the first path segment of a new page or route to `reservedSlugs` in
+  `internal/biz/workspace.go`.
+- After a rename the former address keeps leading to the workspace, whose ID never
+  changes. No other workspace can take it, so it answers 409 `WORKSPACE_SLUG_TAKEN`
+  there. The workspace itself can return to it.
+
+#### Concurrent edits
+
+A change of a workspace has to say what it started from: `updatedAt` is the value of
+the workspace as the client loaded it, sent back exactly as received. Every change,
+a transfer of the ownership included, gives the workspace a later `updatedAt`. When
+the two differ, somebody changed the workspace in between: the answer is 409
+`WORKSPACE_CHANGED` and the first change stays. Load the workspace again before
+another attempt. A request without `updatedAt` answers 400 `VALIDATION_FAILED`.
+
+#### Members and invitations
+
+The owner invites Staff users, who then join under their own account. One person
+can be a member of several workspaces.
+
+| Operation | Who | Does |
+| --- | --- | --- |
+| `GET /api/v1/workspaces/{workspaceId}/members` | Member | Lists the members by name |
+| `DELETE /api/v1/workspaces/{workspaceId}/members/{userId}` | Owner | Removes a member |
+| `POST /api/v1/workspaces/{workspaceId}/leave` | Member | Ends the caller's own membership |
+| `GET /api/v1/workspaces/{workspaceId}/invitations` | Owner | Lists the invitations, the newest first, as `open`, `expired`, `accepted` or `revoked` |
+| `POST /api/v1/workspaces/{workspaceId}/invitations` with `{"email": "colleague@example.com"}` | Owner | Invites a person |
+| `DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId}` | Owner | Withdraws an open invitation |
+| `GET /api/v1/workspace-invitations` | Staff | Lists the open invitations the caller can accept |
+| `POST /api/v1/workspace-invitations/{invitationId}/accept` | The invited user | Joins the workspace and returns it |
+
+- No mail is sent, in any `MAIL_MODE`: invited users find the invitation after
+  signing in. Somebody without an account first joins the installation, through
+  [registration](#admission) or a [private invitation](#invitations).
+- When an account has the address, only that account can accept, even after its
+  address changes. Deleting the account deletes the invitation. Otherwise the
+  invitation is for the address: a user who has it can accept once it is
+  verified, or when their account came from a private invitation for that same
+  address. Anyone else gets 404 `NOT_FOUND`. The answer to the owner never tells
+  whether there is an account.
+- An invitation works once and expires after `INVITATION_TTL` (7d). Another one for
+  the same workspace and address revokes the earlier one. The invited user gets
+  409 `WORKSPACE_INVITATION_CLOSED` for one that no longer works.
+- Inviting a member answers 409 `WORKSPACE_MEMBER_EXISTS`.
+- Removing a member and leaving take effect on the next request and revoke the
+  open invitations into the workspace for that person. Other memberships stay.
+- The owner cannot leave or be removed: 409 `WORKSPACE_OWNER_PROTECTED`.
+
+#### Ownership
+
+A workspace has exactly one owner. Their authority comes from the workspace
+itself, so no role gives it, takes it away or moves it, whatever the role is called.
+
+- Only the owner can transfer the ownership. The successor is a member with an
+  enabled `staff` identity, named by user ID. Anyone else, and the owner, answers 409
+  `WORKSPACE_SUCCESSOR_INELIGIBLE`.
+- The former owner stays a member without authority over the workspace, and can
+  then leave, be removed, be disabled or be deleted. Invitations they issued stay open.
+- Of two transfers at the same moment one succeeds. The other gets 403
+  `AUTH_FORBIDDEN`, because its caller is no longer the owner.
+
+A new operation on a workspace declares `staff: true` as its access and
+checks membership itself: start reads at `memberWorkspaces` in
+`internal/data/workspace.go` and changes at `LockWorkspace`.
 
 ## Health and caching
 
@@ -527,7 +628,7 @@ pipeline does not replace this review.
 ## Request and response conventions
 
 Import `buf/validate/validate.proto` for request rules. The server normalizes
-email, name, description, search and approved domains before validation. Use optional int32
+email, owner email, name, description, search and approved domains before validation. Use optional int32
 fields for `page` and `limit` so missing values default to 1 and 20.
 For updates, use optional scalars and wrap each repeated field in a message
 with a single repeated field called `values`. HTTP clients send a plain array.
@@ -583,7 +684,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `EMAIL_VERIFICATION_ENABLED` | `true` | Refuse login until the email is verified |
 | `EMAIL_VERIFICATION_TTL` | `24h` | Verification link lifetime |
 | `PASSWORD_RESET_TTL` | `1h` | Reset link lifetime |
-| `INVITATION_TTL` | `7d` | Lifetime of an [invitation](#invitations) |
+| `INVITATION_TTL` | `7d` | Lifetime of an [invitation](#invitations) to the installation or [into a workspace](#members-and-invitations) |
 | `CSRF_ENABLED` | `true` | Deny cross-site browser mutations |
 | `CORS_ORIGINS` | `http://localhost:8000` | Comma-separated browser origins allowed to call the API from another address than its own |
 | `TRUST_PROXY` | `false` | Take the client IP from `X-Forwarded-For`; enable only behind your proxy |
@@ -630,12 +731,17 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
 ID and trace ID. Details carry only safe values such as permission names or
-changed field names and approved domains, never passwords, tokens or links. A failed write is
+changed field names and approved domains, never passwords, tokens or links. Changes of
+members and invitations of a workspace, such as `workspace.member_remove` and
+`workspace.invitation_accept`, have the workspace as their target. So does
+`workspace.transfer_ownership`, whose details name both parties as
+`previous_owner_id` and `new_owner_id`; a refused one names only the requested
+`new_owner_id`. A failed write is
 logged and never fails the request. Rows have no foreign keys, so they
 outlive the users and roles they name; nothing deletes them, so archive or
 prune old rows to suit your retention policy.
@@ -898,7 +1004,7 @@ pnpm install --frozen-lockfile
 ```
 
 With the API running in Compose, `pnpm dev` starts the web application alone
-on http://localhost:3000 and forwards `/api` to `localhost:8001`. Set
+on http://localhost:3000 and forwards `/api/v1` to `localhost:8001`. Set
 `API_UPSTREAM` to another `host:port` when the API runs elsewhere. Mailed
 links still open `WEB_APP_URL`.
 

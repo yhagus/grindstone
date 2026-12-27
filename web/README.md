@@ -45,7 +45,7 @@ Set these in the environment, in a `.env` file here for `pnpm dev`, or on the co
 
 `pnpm build` stores `NUXT_PUBLIC_API_BASE_URL` in the static files. The production image reads these settings when its container starts.
 
-The development server also forwards pages whose address only starts with `/api`, such as `/api-keys`, when you open them directly. The production image does not.
+The development server forwards only addresses below `/api/v1`, where every operation is. The production image forwards all of `/api`. Neither takes a page such as `/api-team`.
 
 The application name is in `nuxt.config.ts`.
 
@@ -115,7 +115,7 @@ After each change of page, `app/plugins/page-focus.ts` moves the focus to the `m
 
 The navigation of the Administrator dashboard is the list in `app/utils/administrationPages.ts`. Add a page there with one line, in both languages. A section shows once it has a page. On a narrow screen the list is behind a button.
 
-A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both. Start a page of administration with `<PageHeading>`.
+A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Give it `explain` for the codes of its page. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both. A list with `refresh-on-return` is loaded again when the user comes back to the tab, and stays as it is when that fails. Start a page of administration with `<PageHeading>`.
 
 `/choose` and the header of both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The header offers it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
 
@@ -172,6 +172,28 @@ On an installation [without a mail server](../README.md#invitations), Administra
 `/accept-invitation` creates the account, signs in and opens the Staff dashboard. A visitor who is signed in already has to choose to sign out first. When only the sign-in fails, the visitor continues at `/login`, because the invitation is used up.
 
 The clipboard is missing on plain HTTP under any name but `localhost`. The copy button then selects the link instead.
+
+## Workspaces
+
+Administrators create workspaces at `/admin/workspaces`, for a Staff user who then owns them. Staff with the permission `workspaces:create` do so at `/workspaces/new`. Creating a workspace for somebody else gives the creator no access to it.
+
+The address of a workspace is its first path segment, such as `/atlas`. `app/pages/[workspace].vue` finds the workspace for every page in `app/pages/[workspace]/`:
+
+- A page there receives the workspace as the property `workspace` and inherits the layout and the dashboard. It sets its own title. Use the ID of the workspace in requests and in the keys of loaded data, because the address can change.
+- `useWorkspaceAddress()` gives the same workspace to a component elsewhere on the page. After a change, call its `replaceWorkspace()` with the answer of the API.
+- A former address is replaced by the current one, with the rest of the link. The page stays as it is when its workspace moves, and starts afresh for another workspace.
+- An address without a workspace and one that the user may not open look the same, because the API does not tell them apart. A visitor who is not signed in goes to `/login` first, also for an address where nothing is.
+- `useWorkspaceAccess()` asks for the open workspace again when the user goes to another page of it or comes back to the tab, and when the API answers `NOT_FOUND` to a request with its `workspaceId`. It never polls. Without a verdict of the API, for example after a network failure, the page stays. If the user is no longer a member, the page and everything it loaded give way to the same "not available" state. A page there needs no code for this. Start the keys of its data with `workspace:<id>:`.
+
+The layout `staff` names the open workspace in the header, in `<WorkspaceSwitcher>`, which lists all workspaces of the user. The list loads each time it opens, so it needs no news of a change. Switching opens another address, and Nuxt then drops what the pages of the previous workspace loaded and the answers still on their way. That relies on `useAsyncData` with the default `getCachedData`, so keep workspace data nowhere else.
+
+Members see each other at `/atlas/members` and can leave there. The owner also invites and removes people on that page. No mail is sent: an invitation waits on the Staff dashboard of the account with that address. Someone without an account has to be [admitted to the installation](../README.md#admission) first.
+
+The owner cannot leave. On the same page they transfer the ownership to another member, stay a member and can then leave. The ownership can change in another tab while the page still offers the controls of the owner. A page with such controls shows them only to the owner and holds an `<OwnershipNotice>`. When the API answers `AUTH_FORBIDDEN` to a request about the workspace, that loads the workspace again, which removes the controls, and says why.
+
+A change of the name or address sends the `updatedAt` of the workspace that the edit started from, exactly as received. The API answers `WORKSPACE_CHANGED` when somebody changed the workspace since. `<WorkspaceSettingsForm>` then explains that and shows the current values. An edit in progress survives when the page loads the workspace again, and keeps its earlier `updatedAt`.
+
+A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 
 ## Languages
 

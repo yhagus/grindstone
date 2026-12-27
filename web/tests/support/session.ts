@@ -9,7 +9,7 @@ import { apiUrl } from "./environment";
 declare global {
   interface Window {
     /** Nuxt puts this on the page. */
-    useNuxtApp(): { $api: ApiClient; $router: Router };
+    useNuxtApp(): { $api: ApiClient; $router: Router; payload: { data: Record<string, unknown> } };
   }
 }
 
@@ -45,6 +45,11 @@ export async function openPublicPage(page: Page): Promise<void> {
     await window.useNuxtApp().$router.push("/forgot-password");
   });
   await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+}
+
+/** Everything that the pages loaded and Nuxt still holds. */
+export async function readCache(page: Page): Promise<string> {
+  return page.evaluate(() => JSON.stringify(window.useNuxtApp().payload.data));
 }
 
 /** Lets the API handle the request but keeps its answer from the page until `release` is called. */

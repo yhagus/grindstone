@@ -104,6 +104,7 @@ for (const text of LANGUAGES) {
       expect(refusal).toEqual({ status: 403, errorCode: "AUTH_IDENTITY_REQUIRED" });
 
       await page.getByRole("button", { name: text.signOut }).click();
+      await expect(page.getByRole("heading", { name: text.signIn })).toBeVisible();
       await expect(page.getByRole("main").getByRole("status")).toHaveText(text.signedOut);
     });
 

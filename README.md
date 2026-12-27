@@ -377,9 +377,8 @@ disabling the identity or marking the address unverified answers 409
 the same moment. An active Administrator holds the `admin` role under an enabled
 `administrator` identity and can sign in: through an enabled provider that permits
 the identity, and with a verified address while `EMAIL_VERIFICATION_ENABLED` is on.
-A custom role with every permission does not count. Neither does an invited
-user with an unverified address, even where `MAIL_MODE=local` lets them sign in:
-mark the address verified first.
+In `MAIL_MODE=local` an invited user counts without one, as they can sign in there.
+A custom role with every permission does not count.
 
 A change that could remove an Administrator must go through `keepAdministrator` in
 `internal/data/settings.go`, before its transaction locks anything else.

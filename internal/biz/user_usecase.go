@@ -11,10 +11,9 @@ import (
 type UserUsecase struct {
 	Repo UserRepo
 	Auth SessionDenier
-	// RequireVerified says that signing in takes a verified email address, so
-	// an Administrator without one is not active.
-	RequireVerified bool
-	Audit           *Auditor
+	// Verification tells which Administrators can sign in and so are active.
+	Verification VerificationRule
+	Audit        *Auditor
 }
 
 func (uc UserUsecase) Create(ctx context.Context, u User, password string, roles []string) (_ Profile, err error) {
@@ -34,7 +33,7 @@ func (uc UserUsecase) Update(ctx context.Context, id string, patch UserPatch, pa
 	if err := hashPatchPassword(&patch, password); err != nil {
 		return Profile{}, err
 	}
-	p, ids, err := uc.Repo.UpdateUser(ctx, id, patch, uc.RequireVerified)
+	p, ids, err := uc.Repo.UpdateUser(ctx, id, patch, uc.Verification)
 	if err != nil {
 		return Profile{}, err
 	}
@@ -47,7 +46,7 @@ func (uc UserUsecase) Delete(ctx context.Context, actor, id string) (err error) 
 	if strings.EqualFold(actor, id) {
 		return CannotDeleteSelf
 	}
-	ids, err := uc.Repo.DeleteUser(ctx, id, uc.RequireVerified)
+	ids, err := uc.Repo.DeleteUser(ctx, id, uc.Verification)
 	if err != nil {
 		return err
 	}
@@ -61,5 +60,5 @@ func (uc UserUsecase) Delete(ctx context.Context, actor, id string) (err error) 
 func (uc UserUsecase) SetIdentity(ctx context.Context, id string, kind IdentityType, enabled bool) (_ Profile, err error) {
 	event := AuditEvent{Action: AuditUserIdentityUpdate, TargetType: TargetUser, TargetID: id, Details: map[string]any{"identity_type": kind, "enabled": enabled}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	return uc.Repo.SetIdentity(ctx, id, kind, enabled, uc.RequireVerified)
+	return uc.Repo.SetIdentity(ctx, id, kind, enabled, uc.Verification)
 }

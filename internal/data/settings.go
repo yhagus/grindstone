@@ -38,7 +38,7 @@ func (w accountWriter) LockAdmission(ctx context.Context) (biz.AdmissionPolicy, 
 }
 
 // SaveAdmission replaces the policy of the installation.
-func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, requireVerified bool) error {
+func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, rule biz.VerificationRule) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		save := func() error {
 			return tx.Exec("UPDATE installation_settings SET registration_mode = ?, approved_domains = string_to_array(?, ','), local_sign_in_enabled = ?",
@@ -47,7 +47,7 @@ func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, requir
 		if p.LocalSignInEnabled {
 			return save()
 		}
-		return keepAdministrator(tx, requireVerified, biz.SignInProviderRequired, save)
+		return keepAdministrator(tx, rule, biz.SignInProviderRequired, save)
 	})
 }
 
@@ -81,8 +81,8 @@ func lockSettings(tx *gorm.DB, strength string) error {
 // An active Administrator has an enabled administrator identity that holds the
 // system role admin, and an enabled provider that permits this identity and
 // knows the user. Local sign-in counts only while the policy allows it.
-// requireVerified also demands a verified email address.
-func keepAdministrator(tx *gorm.DB, requireVerified bool, refusal error, change func() error) error {
+// rule decides whether they also need a verified email address, as at sign-in.
+func keepAdministrator(tx *gorm.DB, rule biz.VerificationRule, refusal error, change func() error) error {
 	if err := lockSettings(tx, "UPDATE"); err != nil {
 		return err
 	}
@@ -100,7 +100,7 @@ func keepAdministrator(tx *gorm.DB, requireVerified bool, refusal error, change 
 		Joins("CROSS JOIN installation_settings").
 		Where("identity_type = ? AND sign_in_providers.enabled", biz.AdministratorIdentity).
 		Where("provider <> ? OR local_sign_in_enabled", biz.LocalProvider).
-		Where("users.email_verified OR NOT ?", requireVerified).
+		Where("users.email_verified OR NOT ? OR (? AND EXISTS (SELECT FROM invitations WHERE accepted_user_id = users.id))", rule.Required, rule.ExemptsInvited()).
 		Count(&active).Error
 	if err != nil {
 		return err

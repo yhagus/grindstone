@@ -81,9 +81,9 @@ type InvitationWriter interface {
 // InvitationUsecase admits new Staff users to an installation without mail.
 type InvitationUsecase struct {
 	Repo InvitationRepo
-	// LocalMode says that the configuration selects local mail mode, the only
-	// one with invitations.
-	LocalMode bool
+	// SendsMail says that mail leaves the installation. Invitations exist only
+	// without it.
+	SendsMail bool
 	// TTL is how long an invitation can be accepted.
 	TTL   time.Duration
 	Audit *Auditor
@@ -98,7 +98,7 @@ type InvitationUsecase struct {
 func (uc InvitationUsecase) Issue(ctx context.Context, issuerID, email string) (_ Invitation, token string, err error) {
 	event := AuditEvent{Action: AuditInvitationIssue, TargetType: TargetInvitation}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	if !uc.LocalMode {
+	if uc.SendsMail {
 		return Invitation{}, "", InvitationUnavailable
 	}
 	if err := requireLocalSignIn(ctx, uc.Repo); err != nil {
@@ -135,7 +135,7 @@ func (uc InvitationUsecase) Revoke(ctx context.Context, id string) (err error) {
 func (uc InvitationUsecase) Accept(ctx context.Context, token, name, password string) (_ Profile, err error) {
 	event := AuditEvent{Action: AuditInvitationAccept, TargetType: TargetInvitation}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	if !uc.LocalMode {
+	if uc.SendsMail {
 		return Profile{}, InvitationUnavailable
 	}
 	id, err := uuid.NewV7()

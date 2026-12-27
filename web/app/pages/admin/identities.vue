@@ -15,11 +15,9 @@ const { search, load } = useUserSearch(() => identity.value || undefined);
 
 <template>
   <div class="space-y-8">
-    <div class="space-y-2">
-      <h1 class="text-3xl font-semibold tracking-tight">{{ messages.identities.title }}</h1>
-      <p class="text-muted-foreground">{{ messages.identities.detail }}</p>
+    <PageHeading :title="messages.identities.title" :detail="messages.identities.detail">
       <p class="text-muted-foreground">{{ messages.identities.bothDisabled }}</p>
-    </div>
+    </PageHeading>
     <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
       <UserSearch v-model="search" />
       <div class="w-full space-y-2 sm:w-auto">

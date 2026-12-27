@@ -16,7 +16,8 @@ export const registrationMessages = defineMessages({
     invalidPassword: "Choose a password of 8 to 128 characters.",
     loading: "Checking who can register",
     notSetUp: "This installation is still being set up. Come back later to create an account.",
-    byInvitation: "New accounts are by invitation only. Ask an administrator to invite you.",
+    byInvitation:
+      "You cannot create an account here yourself. Ask an administrator for an account.",
     approvedDomainsHint: "Use an address from a domain that your administrator has approved.",
     domainNotAllowed:
       "Addresses from this domain cannot register. Use another address, or ask an administrator to approve the domain.",
@@ -75,7 +76,7 @@ export const registrationMessages = defineMessages({
     invalidPassword: "Pilih kata sandi sepanjang 8 sampai 128 karakter.",
     loading: "Memeriksa siapa yang dapat mendaftar",
     notSetUp: "Instalasi ini masih disiapkan. Kembalilah nanti untuk membuat akun.",
-    byInvitation: "Akun baru hanya dengan undangan. Minta administrator mengundang Anda.",
+    byInvitation: "Anda tidak dapat membuat akun sendiri di sini. Minta akun kepada administrator.",
     approvedDomainsHint: "Gunakan alamat dari domain yang sudah disetujui administrator.",
     domainNotAllowed:
       "Alamat dari domain ini tidak dapat mendaftar. Gunakan alamat lain, atau minta administrator menyetujui domainnya.",

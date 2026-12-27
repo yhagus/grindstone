@@ -65,10 +65,7 @@ async function revoke({ id, user, current }: UserSession, reload: () => Promise<
 
 <template>
   <div class="space-y-8">
-    <div class="space-y-2">
-      <h1 class="text-3xl font-semibold tracking-tight">{{ messages.sessions.title }}</h1>
-      <p class="text-muted-foreground">{{ messages.sessions.detail }}</p>
-    </div>
+    <PageHeading :title="messages.sessions.title" :detail="messages.sessions.detail" />
     <p v-if="revokedEmail" ref="notice" role="status" tabindex="-1" class="text-sm outline-none">
       {{ messages.sessions.revoked(revokedEmail) }}
     </p>

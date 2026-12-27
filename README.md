@@ -674,7 +674,8 @@ A project arranges its lists in folders of any depth. The paths follow
   follows the new place on the next request.
 - In a restricted folder and below it, only roles assigned there count. Restricting and
   opening it follow the rules for the `visibility` of [a project](#projects): whoever restricts it
-  keeps their roles, and opening it can answer 403 `DELEGATION_EXCEEDED`. To share one folder,
+  keeps their roles, and opening it can answer 403 `DELEGATION_EXCEEDED`. A folder that is as
+  asked already stays unchanged, `updatedAt` included. To share one folder,
   [assign a role](#roles-of-a-workspace) at it, or name it in an invitation.
 - A parent has to be a folder that the caller reaches, or the request answers 400
   `VALIDATION_FAILED` on `parentId`. One in another project answers 409

@@ -295,13 +295,17 @@ type FolderRestriction struct {
 // Restrict restricts the folder with id to those who hold roles in it, or lets
 // people inherit there again, as setRestricted describes. It needs
 // AssignWorkspaceRoles at the folder. It returns TreeChanged when the folder is no
-// longer as the change started from.
+// longer as the change started from. A folder that is as asked already stays
+// unchanged.
 func (uc TreeUsecase) Restrict(ctx context.Context, actor Actor, workspaceID, id string, to FolderRestriction) (ReachedNode, error) {
 	details := map[string]any{"restricted": to.Restricted}
 	return uc.change(ctx, actor, workspaceID, FolderNode, id, nodeChange{
 		from: to.From, action: AuditFolderRestrict, permission: AssignWorkspaceRoles, details: details,
 		permit: func(TreeWriter, actorTree, Node) error { return nil },
-		apply: func(w TreeWriter, _ actorTree, n Node) error {
+		apply: func(w TreeWriter, tree actorTree, n Node) error {
+			if tree.restricted(n) == to.Restricted {
+				return nil
+			}
 			copied, err := setRestricted(ctx, w, uc.Catalog, actor.UserID, n.WorkspaceID, n.ID, to.Restricted)
 			if err != nil {
 				return err

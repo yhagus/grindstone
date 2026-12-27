@@ -1,18 +1,37 @@
-/** What a sidebar belongs to: the ID of a workspace, or a dashboard outside any workspace. */
+import type { components } from "../generated/api";
+import type { DashboardIdentity } from "./dashboards";
+
+/** What a sidebar belongs to: a dashboard outside any workspace, or the ID of a workspace. */
 export type SidebarScope = string;
 
-export interface SidebarState {
-  /** In CSS pixels. */
-  width: number;
-  isCollapsed: boolean;
-  /** The IDs of the unfolded sections. A section without a title never folds. */
-  expandedGroups: string[];
-}
+/**
+ * How the user arranged a sidebar. Sections and favorites have the IDs of the registries. In a
+ * workspace this follows the account. The sidebar of a dashboard stays on the device, and nothing in it
+ * can be hidden, ordered or pinned.
+ */
+export type SidebarState = components["schemas"]["v1Navigation"];
 
 export const SIDEBAR_WIDTH = { least: 200, most: 480, step: 20, initial: 240 } as const;
 
-/** Local storage holds the sidebar of each scope below this key, as JSON. */
-const STORAGE_KEY = "sidebar";
+/** The same as in internal/biz/navigation.go. */
+export const DEFAULT_SIDEBAR: SidebarState = {
+  sidebarWidth: SIDEBAR_WIDTH.initial,
+  collapsed: false,
+  collapsedGroups: [],
+  hiddenSections: [],
+  sectionOrder: [],
+  favorites: [],
+};
+
+export const SIDEBAR_FIELDS = [
+  "sidebarWidth",
+  "collapsed",
+  "collapsedGroups",
+  "hiddenSections",
+  "sectionOrder",
+  "favorites",
+] as const satisfies (keyof SidebarState)[];
+
 /** Local storage holds the scope of the last open page here. */
 const LAST_SCOPE_KEY = "sidebar-last-scope";
 
@@ -20,23 +39,42 @@ export function limitSidebarWidth(width: number): number {
   return Math.round(Math.min(SIDEBAR_WIDTH.most, Math.max(SIDEBAR_WIDTH.least, width)));
 }
 
-/** The sidebar as the user left it in this browser, and the default for what they never changed. */
-export function readStoredSidebar(scope: SidebarScope): SidebarState {
-  const { width, isCollapsed, expandedGroups } = readStoredObject(`${STORAGE_KEY}:${scope}`);
-  return {
-    width: limitSidebarWidth(
-      typeof width === "number" && Number.isFinite(width) ? width : SIDEBAR_WIDTH.initial,
-    ),
-    isCollapsed: isCollapsed === true,
-    expandedGroups: Array.isArray(expandedGroups)
-      ? expandedGroups.filter((group) => typeof group === "string")
-      : ADMINISTRATION_SECTIONS.map(({ id }) => id),
-  };
+export function isDashboardScope(scope: SidebarScope): scope is DashboardIdentity {
+  return scope === "staff" || scope === "administrator";
 }
 
-/** Each scope has a key of its own, so that two tabs do not overwrite each other's workspace. */
-export function storeSidebar(scope: SidebarScope, state: SidebarState): void {
-  writeStorage(`${STORAGE_KEY}:${scope}`, JSON.stringify(state));
+/** The valid parts of a stored sidebar. */
+export function readSidebar(stored: unknown): Partial<SidebarState> {
+  const { sidebarWidth, collapsed, ...lists } = toRecord(stored);
+  return dropMissing<SidebarState>({
+    sidebarWidth:
+      typeof sidebarWidth === "number" && Number.isFinite(sidebarWidth)
+        ? limitSidebarWidth(sidebarWidth)
+        : undefined,
+    collapsed: typeof collapsed === "boolean" ? collapsed : undefined,
+    collapsedGroups: readNames(lists.collapsedGroups),
+    hiddenSections: readNames(lists.hiddenSections),
+    sectionOrder: readNames(lists.sectionOrder),
+    favorites: Array.isArray(lists.favorites) ? lists.favorites.filter(isFavorite) : undefined,
+  });
+}
+
+/**
+ * The favorites to save instead of `refused`, which holds one that the user may no longer open. The
+ * API leaves that one out of `current`, although it was in `known`.
+ */
+export function adaptFavorites(
+  refused: Partial<SidebarState>,
+  known: SidebarState,
+  current: SidebarState,
+): Partial<SidebarState> {
+  const includes = (list: SidebarState["favorites"], id: string) =>
+    list.some((favorite) => favorite.id === id);
+  return {
+    favorites: refused.favorites?.filter(
+      ({ id }) => !includes(known.favorites, id) || includes(current.favorites, id),
+    ),
+  };
 }
 
 export function readLastSidebarScope(): SidebarScope | undefined {
@@ -48,22 +86,18 @@ export function readLastSidebarScope(): SidebarScope | undefined {
 }
 
 export function storeLastSidebarScope(scope: SidebarScope): void {
-  writeStorage(LAST_SCOPE_KEY, scope);
-}
-
-function writeStorage(key: string, value: string): void {
   try {
-    localStorage.setItem(key, value);
+    localStorage.setItem(LAST_SCOPE_KEY, scope);
   } catch {
-    // The browser blocks site data. The choice then lasts until the page is reloaded.
+    // The browser blocks site data.
   }
 }
 
-function readStoredObject(key: string): Partial<Record<keyof SidebarState, unknown>> {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
-    return typeof stored === "object" && stored !== null ? stored : {};
-  } catch {
-    return {};
-  }
+function readNames(value: unknown): string[] | undefined {
+  return Array.isArray(value) ? value.filter((name) => typeof name === "string") : undefined;
+}
+
+function isFavorite(value: unknown): value is SidebarState["favorites"][number] {
+  const { type, id } = toRecord(value);
+  return type === "destination" && typeof id === "string";
 }

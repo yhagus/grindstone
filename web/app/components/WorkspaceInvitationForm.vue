@@ -109,7 +109,7 @@ const problem = computed(() => {
       </template>
       <Button
         type="submit"
-        class="aria-disabled:opacity-50"
+        class="touch-target aria-disabled:opacity-50"
         :aria-disabled="isSubmitting || isIncomplete"
       >
         {{ isSubmitting ? messages.invite.submitting : messages.invite.submit }}

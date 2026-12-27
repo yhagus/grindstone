@@ -42,7 +42,9 @@ function duplicate(name: string): Promise<WorkspaceRole> {
       :submitting-label="messages.duplicate.submitting"
       :create="duplicate"
     >
-      <Button type="button" variant="outline" @click="close">{{ common.cancel }}</Button>
+      <Button type="button" variant="outline" class="touch-target" @click="close">{{
+        common.cancel
+      }}</Button>
     </RoleNameForm>
   </div>
   <button
@@ -50,7 +52,7 @@ function duplicate(name: string): Promise<WorkspaceRole> {
     ref="trigger"
     type="button"
     :aria-label="`${messages.duplicate.open}: ${role.name}`"
-    :class="buttonVariants({ variant: 'outline', size: 'sm' })"
+    :class="buttonVariants({ variant: 'outline', size: 'sm', class: 'touch-target' })"
     @click="open"
   >
     {{ messages.duplicate.open }}

@@ -6,17 +6,8 @@ import { dashboardMessages } from "~/messages/dashboards";
 
 const { variant = "outline" } = defineProps<{ variant?: ButtonVariants["variant"] }>();
 
-const { $session } = useNuxtApp();
 const messages = useMessages(dashboardMessages);
-
-const isSigningOut = ref(false);
-
-// The route guard leaves the page once the session has ended.
-async function handleSignOut(): Promise<void> {
-  if (isSigningOut.value) return;
-  isSigningOut.value = true;
-  await $session.signOut();
-}
+const { isSigningOut, signOut } = useSignOut();
 </script>
 
 <template>
@@ -24,7 +15,7 @@ async function handleSignOut(): Promise<void> {
     :variant="variant"
     class="aria-disabled:opacity-50"
     :aria-disabled="isSigningOut"
-    @click="handleSignOut"
+    @click="signOut"
   >
     <LogOut aria-hidden="true" />
     {{ isSigningOut ? messages.signingOut : messages.signOut }}

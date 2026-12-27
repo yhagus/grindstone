@@ -27,7 +27,7 @@ export interface Destination {
 export interface DestinationSection {
   /** Stays the same for good, like the ID of a destination. */
   id: string;
-  /** Users can fold a section with a title. */
+  /** Users can fold a section with a title and, in a workspace, hide it and change its place. */
   title?: Record<Locale, string>;
   destinations: Destination[];
 }

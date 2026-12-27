@@ -77,6 +77,15 @@ export async function silenceOtherTabs(page: Page): Promise<void> {
   });
 }
 
+/** Makes pages end without a word, as when the browser kills them, so that nothing is saved on the way out. */
+export async function endPagesSilently(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    for (const name of ["pagehide", "visibilitychange"]) {
+      window.addEventListener(name, (event) => event.stopImmediatePropagation(), true);
+    }
+  });
+}
+
 /** Puts the page in the background, as when the user opens another tab. Playwright shows every page. */
 export async function leaveTab(page: Page): Promise<void> {
   await page.evaluate(() => {

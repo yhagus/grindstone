@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Menu } from "@lucide/vue";
-import { useMediaQuery } from "@vueuse/core";
 
 import { navigationMessages } from "~/messages/navigation";
 
@@ -14,7 +13,7 @@ const { appName } = useRuntimeConfig().public;
 const messages = useMessages(navigationMessages);
 const route = useRoute();
 const isOpen = ref(false);
-const hasSidebar = useMediaQuery("(min-width: 48rem)");
+const hasSidebar = useHasSidebar();
 
 function close(): void {
   isOpen.value = false;
@@ -46,7 +45,7 @@ watch(hasSidebar, (isWide) => {
       </Button>
     </DialogTrigger>
     <DialogContent
-      class="inset-y-0 left-0 flex h-dvh max-h-none w-80 max-w-[85vw] translate-none flex-col rounded-none border-y-0 border-l-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]"
+      class="inset-y-0 left-0 h-dvh max-h-none w-80 max-w-[85vw] translate-none rounded-none border-y-0 border-l-0 bg-sidebar pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
       @click="handleClick"
     >
       <NuxtLink
@@ -56,6 +55,7 @@ watch(hasSidebar, (isWide) => {
         {{ appName }}
       </NuxtLink>
       <DialogTitle class="sr-only">{{ title }}</DialogTitle>
+      <UnsavedNotice is-inline />
       <nav :aria-label="title"><slot /></nav>
     </DialogContent>
   </Dialog>

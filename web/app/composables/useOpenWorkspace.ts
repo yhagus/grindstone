@@ -21,15 +21,26 @@ export function useIsOpeningWorkspace(): ComputedRef<boolean> {
 }
 
 /**
+ * Asks the API again for the open workspace and the permissions of the user in it, so that the page and
+ * the frame follow a lost membership or permission. Does nothing on a page outside any workspace.
+ */
+export async function reloadOpenWorkspace(): Promise<void> {
+  await workspaceReloadState().value?.();
+}
+
+/**
  * Names `workspace` in the frame for as long as the calling page is open. `isMissing` says that the page
- * has given up on finding one.
+ * has given up on finding one. `reload` asks the API again for it and for the permissions in it.
  */
 export function announceOpenWorkspace(
   workspace: Ref<Workspace | undefined>,
   isMissing: Ref<boolean>,
+  reload: () => Promise<void>,
 ): void {
   const openWorkspace = openWorkspaceState();
   const hasNoWorkspace = missingWorkspaceState();
+  const workspaceReload = workspaceReloadState();
+  workspaceReload.value = reload;
   watch(
     [workspace, isMissing],
     ([current, isGone]) => {
@@ -41,6 +52,7 @@ export function announceOpenWorkspace(
   onScopeDispose(() => {
     openWorkspace.value = undefined;
     hasNoWorkspace.value = false;
+    workspaceReload.value = undefined;
   });
 }
 
@@ -50,4 +62,8 @@ function openWorkspaceState(): Ref<Workspace | undefined> {
 
 function missingWorkspaceState(): Ref<boolean> {
   return useState("open-workspace-missing", () => false);
+}
+
+function workspaceReloadState(): Ref<(() => Promise<void>) | undefined> {
+  return useState<(() => Promise<void>) | undefined>("open-workspace-reload", () => undefined);
 }

@@ -33,6 +33,12 @@ func describe(err error) problem {
 	if errors.Is(err, biz.WorkspaceOwnerRequired) {
 		err = violations{"ownerEmail": {"Name the owner"}}
 	}
+	if errors.Is(err, biz.UnknownFavorite) {
+		err = violations{"favorites": {"Unknown favorite"}}
+	}
+	if errors.Is(err, biz.UnknownTimeZone) {
+		err = violations{"timeZone": {"Unknown time zone"}}
+	}
 	var fields violations
 	if errors.As(err, &fields) {
 		return problem{fields.details(), 400, "VALIDATION_FAILED", fields.Error()}

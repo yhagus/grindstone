@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import { createUser } from "./support/accounts";
 import { findFaintParts } from "./support/contrast";
 import { openUserMenu } from "./support/dashboards";
+import { readHiddenWidth } from "./support/preferences";
 import { submitSignInForm } from "./support/signIn";
 
 const LIGHT = "rgb(255, 255, 255)";
@@ -27,10 +28,10 @@ function readStyle(element: Locator, property: string): Promise<string> {
   );
 }
 
-/** Opens the appearance dialog, makes one choice and closes the dialog. */
+/** Opens the preferences, makes one choice and closes the dialog. */
 async function choose(page: Page, group: string, option: string): Promise<void> {
-  await page.getByRole("button", { name: "Appearance" }).click();
-  const choices = page.getByRole("dialog", { name: "Appearance" });
+  await page.getByRole("button", { name: "Preferences" }).click();
+  const choices = page.getByRole("dialog", { name: "Preferences" });
   await choices
     .getByRole("radiogroup", { name: group })
     .getByRole("radio", { name: option })
@@ -114,9 +115,9 @@ test.describe("on a form with validation errors", () => {
     await expect(page.getByLabel("Email")).toHaveValue("not-an-email");
     await expect(page.getByLabel("Kata sandi")).toHaveValue("short");
 
-    await page.getByRole("button", { name: "Tampilan" }).click();
-    const choices = page.getByRole("dialog", { name: "Tampilan" });
-    await expect(choices.getByRole("radiogroup")).toHaveCount(4);
+    await page.getByRole("button", { name: "Preferensi" }).click();
+    const choices = page.getByRole("dialog", { name: "Preferensi" });
+    await expect(choices.getByRole("radiogroup")).toHaveCount(5);
     await expect(choices.getByRole("radio", { name: "Dikurangi" })).toBeChecked();
     await expect(choices.getByRole("button", { name: "Tutup" })).toBeVisible();
   });
@@ -129,7 +130,7 @@ for (const theme of ["Light", "Dark"]) {
     await choose(page, "Theme", theme);
     await page.reload();
     await expect(page.getByLabel("Name")).toBeVisible();
-    const choices = page.getByRole("dialog", { name: "Appearance" });
+    const choices = page.getByRole("dialog", { name: "Preferences" });
 
     /** Presses `key` and expects the focus on `target`, where it can be seen. */
     async function press(key: string, target: Locator, region?: string): Promise<void> {
@@ -145,10 +146,11 @@ for (const theme of ["Light", "Dark"]) {
     await press("Tab", page.getByRole("link", { name: "Web application" }));
     await press("Tab", page.getByRole("navigation").getByRole("link", { name: "Sign in" }));
     await press("Tab", page.getByLabel("Language"));
-    await press("Tab", page.getByRole("button", { name: "Appearance" }));
+    await press("Tab", page.getByRole("button", { name: "Preferences" }));
 
     await pressInDialog("Enter", choices.getByRole("button", { name: "Close" }));
     await pressInDialog("Tab", option("Theme", theme));
+    await pressInDialog("Tab", option("Accent color", "Indigo"));
     await pressInDialog("Tab", option("Density", "Standard"));
     await pressInDialog("ArrowRight", option("Density", "Comfortable"));
     await expect(option("Density", "Comfortable")).toBeChecked();
@@ -157,9 +159,9 @@ for (const theme of ["Light", "Dark"]) {
     await pressInDialog("Tab", option("Motion", "Same as system"));
     await pressInDialog("Tab", choices.getByRole("button", { name: "Close" }));
     await pressInDialog("Shift+Tab", option("Motion", "Same as system"));
-    const width = await choices.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth);
+    const width = await readHiddenWidth(choices);
     expect(width).toBe(0);
-    await press("Escape", page.getByRole("button", { name: "Appearance" }));
+    await press("Escape", page.getByRole("button", { name: "Preferences" }));
 
     await press("Tab", page.getByLabel("Name"));
     await page.keyboard.type("Budi");
@@ -206,7 +208,7 @@ test("shows the choices and the language before the application starts", async (
   expect(await readBackground(page)).toBe(DARK);
 });
 
-test("keeps the choices on a page that does not exist and in a dashboard", async ({
+test("keeps the choices of a visitor on the device, apart from an account", async ({
   page,
   request,
 }) => {
@@ -215,26 +217,29 @@ test("keeps the choices on a page that does not exist and in a dashboard", async
   await page.goto("/no-such-page/at-all");
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await choose(page, "Theme", "Dark");
-  expect(await readBackground(page)).toBe(DARK);
+  await expect.poll(() => readBackground(page)).toBe(DARK);
 
   await page.goto("/login");
+  expect(await readBackground(page)).toBe(DARK);
   await submitSignInForm(page, account);
   await expect(page.getByRole("heading", { name: "Staff dashboard" })).toBeVisible();
-  expect(await readBackground(page)).toBe(DARK);
+  await expect.poll(() => readBackground(page)).toBe(LIGHT);
+
   await openUserMenu(page);
-  await page.getByRole("button", { name: "Appearance" }).click();
-  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await page.getByRole("banner").getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  expect(await readBackground(page)).toBe(DARK);
 });
 
 test("falls back to the defaults for stored choices that it does not know", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.addInitScript(() => {
-    localStorage.setItem("appearance", '{"theme":"neon","density":"compact"}');
+    localStorage.setItem("preferences", '{"theme":"neon","density":"compact"}');
   });
   await page.goto("/login");
 
   expect(await readBackground(page)).toBe(LIGHT);
-  await page.getByRole("button", { name: "Appearance" }).click();
+  await page.getByRole("button", { name: "Preferences" }).click();
   await expect(page.getByRole("radio", { name: "System", exact: true })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Compact" })).toBeChecked();
 });

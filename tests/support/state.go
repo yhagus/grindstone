@@ -54,13 +54,19 @@ func (s *State) exec(t *testing.T, query string, args ...any) {
 // release to end it.
 func (s *State) HoldRow(t *testing.T, table, id string) (release func()) {
 	t.Helper()
+	return s.hold(t, "SELECT 1 FROM "+table+" WHERE id = $1 FOR UPDATE", id)
+}
+
+// hold is HoldRow for the row that query locks.
+func (s *State) hold(t *testing.T, query string, args ...any) (release func()) {
+	t.Helper()
 	tx, err := s.db.BeginTx(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback() }) // Does nothing after release.
 	var locked int
-	if err := tx.QueryRowContext(t.Context(), "SELECT 1 FROM "+table+" WHERE id = $1 FOR UPDATE", id).Scan(&locked); err != nil {
+	if err := tx.QueryRowContext(t.Context(), query, args...).Scan(&locked); err != nil {
 		t.Fatal(err)
 	}
 	return func() {

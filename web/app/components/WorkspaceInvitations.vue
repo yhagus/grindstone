@@ -2,17 +2,29 @@
 import type { components } from "~/generated/api";
 import { workspaceMemberMessages } from "~/messages/workspaceMembers";
 
+type Assignment = components["schemas"]["v1WorkspaceInvitationView"]["assignments"][number];
+
 /** Invites people into the workspace and lists who was invited, for those with `membership.invite`. */
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
 const { $api } = useNuxtApp();
 const messages = useMessages(workspaceMemberMessages);
+const { nameScope } = useTreeNames();
 const titleId = useId();
 const list = useTemplateRef("list");
 
 function load(page: number) {
   const params = { path: { workspaceId: props.workspace.id }, query: { page } };
   return unwrap($api.GET("/api/v1/workspaces/{workspaceId}/invitations", { params }));
+}
+
+/** The roles in one scope. The API names only the roles, because the user may not know the scope. */
+function describeRoles({ scope, roles }: Assignment): string {
+  const names = roles.map(({ name }) => name).join(", ");
+  const { kind, id } = scope;
+  return kind === "workspace"
+    ? messages.value.invitations.roles(names)
+    : messages.value.invitations.rolesIn(nameScope({ kind, id }), names);
 }
 
 async function revoke(invitationId: string): Promise<void> {
@@ -49,11 +61,11 @@ async function revoke(invitationId: string): Promise<void> {
           {{ messages.invitations.noRoles }}
         </p>
         <p
-          v-for="{ scope, roles } in invitation.assignments"
-          :key="scope.id"
+          v-for="assignment in invitation.assignments"
+          :key="assignment.scope.id"
           class="text-sm wrap-anywhere"
         >
-          {{ messages.invitations.rolesIn[scope.kind](roles.map(({ name }) => name).join(", ")) }}
+          {{ describeRoles(assignment) }}
         </p>
       </InvitationItem>
     </PagedList>

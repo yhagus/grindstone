@@ -10,6 +10,7 @@ const { nameEntry } = useTreeNames();
 const items = computed(() =>
   props.tree.childrenOf(props.container.id).map((entry) => ({
     id: entry.id,
+    entry,
     kind: messages.value.kinds[entry.kind],
     name: nameEntry(entry),
     icon: findEntryIcon(entry),
@@ -24,7 +25,7 @@ const items = computed(() =>
   </p>
   <ul v-else class="max-w-2xl divide-y border-y text-sm">
     <li
-      v-for="{ id, kind, name, icon, path } in items"
+      v-for="{ id, entry, kind, name, icon, path } in items"
       :key="id"
       class="flex touch-target items-center gap-2.5 py-2.5"
     >
@@ -36,6 +37,7 @@ const items = computed(() =>
         >
           {{ name }}
         </NuxtLink>
+        <RestrictedMark :entry="entry" class="size-4" />
         <span class="shrink-0 text-muted-foreground">{{ kind }}</span>
       </template>
       <div v-else class="min-w-0">

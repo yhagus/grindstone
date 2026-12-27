@@ -16,6 +16,11 @@ interface TreeRequests {
   changeEntry(entry: ReachedEntry, changes: EntryChanges): Promise<{ name: string }>;
   /** Puts `node` into `container`, directly before `beforeId` or else at the end. */
   moveNode(node: ReachedNode, container: ReachedEntry, beforeId?: string): Promise<SavedNode>;
+  /**
+   * Restricts `folder` to those with a role in it, or lets people inherit there again. `updatedAt` is that
+   * of the folder when the edit started.
+   */
+  restrictFolder(folder: ReachedNode, updatedAt: string, restricted: boolean): Promise<SavedNode>;
 }
 
 /**
@@ -51,6 +56,11 @@ export function useTreeRequests(workspace: MaybeRefOrGetter<string>): TreeReques
       return unwrap(
         $api.PATCH("/api/v1/workspaces/{workspaceId}/lists/{listId}", { params, body }),
       );
+    },
+    async restrictFolder({ id }, updatedAt, restricted) {
+      const params = { path: { workspaceId: toValue(workspace), folderId: id } };
+      const path = "/api/v1/workspaces/{workspaceId}/folders/{folderId}/restriction";
+      return unwrap($api.PUT(path, { params, body: { updatedAt, restricted } }));
     },
     async moveNode({ kind, id, updatedAt }, container, beforeId) {
       const workspaceId = toValue(workspace);

@@ -14,6 +14,10 @@ export interface Settings {
   workspaceSidebars: ReadonlyMap<string, AccountSettings<SidebarState>>;
   /** Adds the sidebar of the workspace, unless it is there already. */
   openWorkspaceSidebar(workspaceId: string): AccountSettings<SidebarState>;
+  /** How the user sees work items, by the ID of the workspace. */
+  workItemDisplays: ReadonlyMap<string, AccountSettings<WorkItemDisplay>>;
+  /** Adds the display of the workspace, unless it is there already. */
+  openWorkItemDisplay(workspaceId: string): AccountSettings<WorkItemDisplay>;
   /** Everything that follows the account. */
   accountSettings: ComputedRef<AccountSettings<object>[]>;
 }
@@ -45,6 +49,11 @@ export function createSettings(
       unwrap(getApi().PATCH("/api/v1/auth/me/preferences", { body, keepalive: true })),
   });
 
+  /** The API refuses what belongs to a workspace to every other identity. */
+  function isStaff(): boolean {
+    return !activeIdentity.value || activeIdentity.value === "staff";
+  }
+
   const workspaceSidebars = shallowReactive(new Map<string, AccountSettings<SidebarState>>());
 
   function openWorkspaceSidebar(workspaceId: string): AccountSettings<SidebarState> {
@@ -56,8 +65,7 @@ export function createSettings(
     const sidebar = createAccountSettings<SidebarState>({
       name: `sidebar:${workspaceId}`,
       sessionId,
-      // The API refuses them to every other identity.
-      isAccepted: () => !activeIdentity.value || activeIdentity.value === "staff",
+      isAccepted: isStaff,
       fields: SIDEBAR_FIELDS,
       readFields: readSidebar,
       fallback: () => DEFAULT_SIDEBAR,
@@ -74,6 +82,33 @@ export function createSettings(
     return sidebar;
   }
 
+  const workItemDisplays = shallowReactive(new Map<string, AccountSettings<WorkItemDisplay>>());
+
+  function openWorkItemDisplay(workspaceId: string): AccountSettings<WorkItemDisplay> {
+    const known = workItemDisplays.get(workspaceId);
+    if (known) return known;
+
+    const path = "/api/v1/workspaces/{workspaceId}/work-item-display";
+    const params = { path: { workspaceId } };
+    const requestValues = () => unwrap(getApi().GET(path, { params }));
+    const display = createAccountSettings<WorkItemDisplay>({
+      name: `work-item-display:${workspaceId}`,
+      sessionId,
+      isAccepted: isStaff,
+      fields: WORK_ITEM_DISPLAY_FIELDS,
+      readFields: readWorkItemDisplay,
+      fallback: () => DEFAULT_WORK_ITEM_DISPLAY,
+      requestValues,
+      // The API replaces everything, so what another device changed meanwhile has to go along.
+      async requestChange(changes) {
+        const body = { ...(await requestValues()), ...changes };
+        return unwrap(getApi().PUT(path, { params, body, keepalive: true }));
+      },
+    });
+    workItemDisplays.set(workspaceId, display);
+    return display;
+  }
+
   return {
     sessionId,
     activeIdentity,
@@ -85,7 +120,13 @@ export function createSettings(
     },
     workspaceSidebars,
     openWorkspaceSidebar,
-    accountSettings: computed(() => [accountPreferences, ...workspaceSidebars.values()]),
+    workItemDisplays,
+    openWorkItemDisplay,
+    accountSettings: computed(() => [
+      accountPreferences,
+      ...workspaceSidebars.values(),
+      ...workItemDisplays.values(),
+    ]),
   };
 }
 

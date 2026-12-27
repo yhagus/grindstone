@@ -25,7 +25,7 @@ const isPreferencesOpen = useDialogModel("preferences");
 const contentId = useId();
 const menu = useTemplateRef("menu");
 const toggle = useTemplateRef("toggle");
-const { isExpanded, close, handleFocusOut } = useDropdown(menu, toggle);
+const { isExpanded, close, handleEscape, handleFocusOut } = useDropdown(menu, toggle);
 
 const otherIdentity = computed(() =>
   availableIdentities.value.find((identity) => identity !== props.identity),
@@ -37,7 +37,7 @@ watch(problem, (reason) => {
 </script>
 
 <template>
-  <div ref="menu" class="relative" @keydown.esc="close" @focusout="handleFocusOut">
+  <div ref="menu" class="relative" @keydown.esc="handleEscape" @focusout="handleFocusOut">
     <button
       ref="toggle"
       type="button"

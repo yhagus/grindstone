@@ -80,11 +80,8 @@ export function useSidebarSections(identity: DashboardIdentity): SidebarSections
     },
     moveSection(sectionId, step) {
       const visible = arrangeable.value.map(({ id }) => id);
-      // Sections that the user cannot see at the moment keep their place.
       const { sectionOrder } = sidebar.value;
-      const all = [...sectionOrder, ...visible.filter((id) => !sectionOrder.includes(id))];
-      const neighbour = visible[visible.indexOf(sectionId) + step];
-      if (neighbour) changeSidebar({ sectionOrder: swapItems(all, sectionId, neighbour) });
+      changeSidebar({ sectionOrder: moveAmong(sectionOrder, visible, sectionId, step) });
     },
     moveFavorite(favoriteId, step) {
       const visible = favorites.value.map(({ id }) => id);
@@ -100,11 +97,4 @@ export function useSidebarSections(identity: DashboardIdentity): SidebarSections
 /** Adds `item` to the end of `list`, or removes it. */
 export function toggleItem(list: string[], item: string): string[] {
   return list.includes(item) ? list.filter((other) => other !== item) : [...list, item];
-}
-
-function swapItems<Item>(list: Item[], one: Item, other: Item): Item[] {
-  return list.map((item) => {
-    if (item === one) return other;
-    return item === other ? one : item;
-  });
 }

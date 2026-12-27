@@ -19,22 +19,30 @@ interface LoadedFieldConfiguration {
  */
 export function useFieldConfiguration(
   workspaceId: string,
-  { kind, id }: FieldPlace,
+  place: MaybeRefOrGetter<FieldPlace>,
 ): LoadedFieldConfiguration {
   const { $api } = useNuxtApp();
-  const ofProject = { params: { path: { workspaceId, projectId: id } } };
-  const ofList = { params: { path: { workspaceId, listId: id } } };
+
+  function nameParameters() {
+    const { kind, id } = toValue(place);
+    return {
+      kind,
+      ofProject: { params: { path: { workspaceId, projectId: id } } },
+      ofList: { params: { path: { workspaceId, listId: id } } },
+    };
+  }
 
   function load(): Promise<FieldConfiguration> {
+    const { kind, ofProject, ofList } = nameParameters();
     return kind === "project"
       ? unwrap($api.GET("/api/v1/workspaces/{workspaceId}/projects/{projectId}/fields", ofProject))
       : unwrap($api.GET("/api/v1/workspaces/{workspaceId}/lists/{listId}/fields", ofList));
   }
 
-  const { answer, failure, reload, show } = useSharedAnswer(
-    `workspace:${workspaceId}:${kind}:${id}:fields`,
-    load,
-  );
+  const { answer, failure, reload, show } = useSharedAnswer(() => {
+    const { kind, id } = toValue(place);
+    return `workspace:${workspaceId}:${kind}:${id}:fields`;
+  }, load);
 
   return {
     configuration: answer,
@@ -43,6 +51,7 @@ export function useFieldConfiguration(
     show,
     load,
     replace(revision, fields) {
+      const { kind, ofProject, ofList } = nameParameters();
       const body = { revision, fields };
       return kind === "project"
         ? unwrap(

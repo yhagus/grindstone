@@ -1,12 +1,17 @@
 import {
+  AppWindow,
+  ArrowDown,
   ArrowLeftRight,
+  ArrowUp,
   Building2,
+  CornerDownLeft,
   Keyboard,
   LogOut,
   PanelLeft,
   Settings2,
   SlidersHorizontal,
   SunMoon,
+  X,
 } from "@lucide/vue";
 
 import type { components } from "~/generated/api";
@@ -15,6 +20,7 @@ import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
 import { preferenceMessages } from "~/messages/preferences";
 import { treeMessages } from "~/messages/tree";
+import { workItemViewMessages } from "~/messages/workItemView";
 
 type Workspace = components["schemas"]["v1WorkspaceView"];
 
@@ -61,6 +67,8 @@ export function useCommands(identity: DashboardIdentity): Commands {
   const { nameEntry } = useTreeNames();
   const openEntry = useOpenTreeEntry();
   const { listActions } = useTreeActions();
+  const workItemTexts = useMessages(workItemViewMessages);
+  const workItems = useWorkItemNavigation();
 
   const {
     data: workspaces,
@@ -100,8 +108,7 @@ export function useCommands(identity: DashboardIdentity): Commands {
   const scopes = computed<Record<CommandScope, unknown>>(() => ({
     identity: $session.activeIdentity.value === identity,
     workspace: openWorkspace.value,
-    // The first screen with a selection reports here what is selected.
-    selection: undefined,
+    selection: workItems.value?.selectedId,
   }));
 
   const destinations = computed<Command[]>(() =>
@@ -188,6 +195,56 @@ export function useCommands(identity: DashboardIdentity): Commands {
     }));
   });
 
+  /** What the user can do in the list of work items on the open page. They only change what is shown. */
+  const workItemActions = computed<Command[]>(() => {
+    const { next, previous, open, close, presentation, present } = workItems.value ?? {};
+    const texts = workItemTexts.value;
+    const keyed: Command[] = [
+      {
+        id: "work-item:next",
+        label: texts.next,
+        icon: ArrowDown,
+        isAvailable: next !== undefined,
+        singleKey: "j",
+        run: () => next?.(),
+      },
+      {
+        id: "work-item:previous",
+        label: texts.previous,
+        icon: ArrowUp,
+        isAvailable: previous !== undefined,
+        singleKey: "k",
+        run: () => previous?.(),
+      },
+      {
+        id: "work-item:open",
+        label: texts.open,
+        icon: CornerDownLeft,
+        isAvailable: open !== undefined,
+        singleKey: "enter",
+        run: () => open?.(),
+      },
+      {
+        id: "work-item:close",
+        label: texts.close,
+        icon: X,
+        isAvailable: close !== undefined,
+        singleKey: "escape",
+        hasFixedKey: true,
+        run: () => close?.(),
+      },
+    ];
+    const presentations: Command[] = WORK_ITEM_PRESENTATIONS.map((choice) => ({
+      id: `work-item:show-as:${choice}`,
+      label: texts.showAs[choice],
+      icon: AppWindow,
+      isAvailable: present !== undefined,
+      isCurrent: presentation === choice,
+      run: () => present?.(choice),
+    }));
+    return [...keyed, ...presentations];
+  });
+
   const treeEntries = computed<Command[]>(() =>
     treeLinks.value.map(({ id, label, icon, path, detail }) => ({
       id: `open:${id}`,
@@ -212,7 +269,9 @@ export function useCommands(identity: DashboardIdentity): Commands {
 
   /** Turned off, single keys neither work nor appear anywhere. */
   function applyPreferences(command: Command): Command {
-    return preferences.value.singleKeyShortcuts ? command : { ...command, singleKey: undefined };
+    return preferences.value.singleKeyShortcuts || command.hasFixedKey
+      ? command
+      : { ...command, singleKey: undefined };
   }
 
   function isOffered({ scope, isAvailable = true }: Command): boolean {
@@ -231,6 +290,7 @@ export function useCommands(identity: DashboardIdentity): Commands {
         commands: treeEntries.value,
       },
       { id: "entry", title: entryTitle, commands: entryActions.value },
+      { id: "work-items", title: workItemTexts.value.title, commands: workItemActions.value },
       { id: "actions", title: actionsTitle, commands: actions.value },
       { id: "workspaces", title: workspacesTitle, commands: workspaceSwitches.value },
     ]

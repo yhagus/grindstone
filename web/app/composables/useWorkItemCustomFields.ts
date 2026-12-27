@@ -19,8 +19,10 @@ export function useWorkItemCustomFields(
   workspaceId: string,
   readItem: () => WorkItem,
 ): WorkItemCustomFields {
-  const place = { kind: "list", id: readItem().listId } as const;
-  const ofList = useFieldConfiguration(workspaceId, place);
+  const ofList = useFieldConfiguration(workspaceId, () => ({
+    kind: "list",
+    id: readItem().listId,
+  }));
   const definitions = useCustomFields(workspaceId);
 
   const fields = computed(() => {

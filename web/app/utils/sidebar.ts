@@ -115,10 +115,6 @@ export function storeLastSidebarScope(scope: SidebarScope): void {
   }
 }
 
-function readNames(value: unknown): string[] | undefined {
-  return Array.isArray(value) ? value.filter((name) => typeof name === "string") : undefined;
-}
-
 function isFavorite(value: unknown): value is Favorite {
   const { type, id } = toRecord(value);
   return FAVORITE_TYPES.some((known) => known === type) && typeof id === "string";

@@ -94,7 +94,7 @@ export async function setIdentity(
   });
 }
 
-async function findUserId(
+export async function findUserId(
   request: APIRequestContext,
   headers: AuthorizationHeader,
   account: Credentials,

@@ -5190,7 +5190,9 @@ export interface operations {
     TrashService_ListTrash: {
         parameters: {
             query?: {
+                /** @description Page number from 1. Defaults to 1. */
                 page?: number;
+                /** @description Deletions per page from 1 to 100. Defaults to 20. */
                 limit?: number;
             };
             header?: never;

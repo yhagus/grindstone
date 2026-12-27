@@ -15,6 +15,11 @@ export interface TransitionEnds {
   toStatusId: string;
 }
 
+/** What the matrix of grants is narrowed to. Empty for everything. */
+export interface TransitionFilter extends TransitionEnds {
+  roleId: string;
+}
+
 export interface NamedTransition<Transition extends WorkflowTransition = WorkflowTransition> {
   id: string;
   /** The names of its statuses, such as "Pending → Ready to Test". */

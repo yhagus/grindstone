@@ -47,6 +47,10 @@ var fieldFailures = []struct {
 	{biz.UnknownToStatus, "toStatusId", "Name a status of the workflow"},
 	{biz.TransitionToItself, "toStatusId", "Name another status than the first"},
 	{biz.WorkflowTransitionLimit, "toStatusId", "The workflow has as many transitions as it can"},
+	{biz.OtherWorkflow, "listId", "Name a list with this effective workflow"},
+	{biz.UnknownSubItemStatus, "statusId", "Name a status of the workflow"},
+	{biz.InvalidRequirementKey, "key", "Name what this kind of requirement is about, or nothing when it needs no key"},
+	{biz.InvalidRequirementName, "name", "Name a custom field in up to 100 characters, and nothing else"},
 	{biz.UnknownTransition, "transitionId", "Name a transition of the workflow"},
 	{biz.UnknownGrantedRole, "roleId", "Name a role of the workspace"},
 	{biz.RoleGrantLimit, "conditions", "The role has as many grants as it can"},
@@ -64,6 +68,12 @@ func asViolations(err error) error {
 	}
 	if refused, ok := errors.AsType[biz.RefusedGrantChange](err); ok {
 		prefix = fmt.Sprintf("changes.%d.", refused.Index)
+	}
+	if refused, ok := errors.AsType[biz.RefusedRequirement](err); ok {
+		prefix = fmt.Sprintf("requirements.%d.", refused.Index)
+	}
+	if refused, ok := errors.AsType[biz.RefusedSubItem](err); ok {
+		prefix = fmt.Sprintf("item.children.%d.", refused.Index)
 	}
 	found := violations{}
 	for _, f := range fieldFailures {
@@ -86,6 +96,9 @@ func describe(err error) problem {
 	var failure biz.Failure
 	errors.As(err, &failure)
 	p := problem{Code: string(failure)}
+	if unmet, ok := errors.AsType[biz.UnmetRequirements](err); ok {
+		p.Details = requirementDetails(unmet.Requirements)
+	}
 	switch failure {
 	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword:
 		p.Status, p.Message = 400, "Bad request"
@@ -104,7 +117,8 @@ func describe(err error) problem {
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
 		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
-		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists:
+		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists,
+		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"
@@ -114,6 +128,32 @@ func describe(err error) problem {
 		p.Status, p.Code, p.Message = 500, "INTERNAL_ERROR", "Internal server error"
 	}
 	return p
+}
+
+// requirementDetails names each unmet requirement in words and as the client can show it
+// in its own language.
+func requirementDetails(unmet []biz.Requirement) []detail {
+	details := make([]detail, len(unmet))
+	for i, r := range unmet {
+		var message string
+		switch {
+		case r.Hidden:
+			message = "Fill in a field that you may not view"
+		case r.Kind == biz.RequiredField:
+			message = "Fill in the field " + r.Key
+		case r.Kind == biz.RequiredCustomField:
+			message = "Fill in " + r.Name
+		case r.Kind == biz.RequiredRelationship:
+			message = "Add a relationship of the kind " + r.Key
+		case r.Kind == biz.RequiredReviewLink:
+			message = "Add a link to the review"
+		case r.Kind == biz.ChildrenFinished:
+			message = "Finish all sub-items"
+		}
+		details[i] = detail{Field: "statusId", Errors: []string{message},
+			Requirement: &unmetRequirement{ID: r.ID, Kind: string(r.Kind), Key: r.Key, Name: r.Name, IsHidden: r.Hidden}}
+	}
+	return details
 }
 
 // respond describes err for a response and logs an internal error, the one

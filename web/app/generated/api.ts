@@ -1220,7 +1220,7 @@ export interface paths {
         delete: operations["WorkflowService_DeleteWorkflow"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED when the workflow or one of its statuses changed after the edit started, and with 409 WORKFLOW_NAME_TAKEN. */
+        /** @description Changes the given fields. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED when the workflow, one of its statuses or its transitions changed after the edit started, and with 409 WORKFLOW_NAME_TAKEN. */
         patch: operations["WorkflowService_UpdateWorkflow"];
         trace?: never;
     };
@@ -1293,6 +1293,27 @@ export interface paths {
         patch: operations["WorkflowService_UpdateWorkflowStatus"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transition-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * CheckTransition judges a work item that exists only in the request, and stores
+         *     nothing.
+         * @description Judges a transition of a work item that exists only in the request, and explains every part of the decision. It stores nothing and permits nothing, because a submission is decided again. With a listId the grants of the caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on listId unless this is the effective workflow of the list, and on every status that the workflow does not have.
+         */
+        post: operations["WorkflowService_CheckTransition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions": {
         parameters: {
             query?: never;
@@ -1322,6 +1343,23 @@ export interface paths {
         post?: never;
         /** @description Deletes a transition and its grants in every role. Needs workflow.manage. Answers 404 NOT_FOUND for a transition of another workflow. */
         delete: operations["WorkflowService_DeleteWorkflowTransition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition of another workflow, and with 400 VALIDATION_FAILED on the key or name that does not fit the kind. */
+        put: operations["WorkflowService_UpdateTransitionRequirements"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1379,6 +1417,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Item describes a work item. A value that is absent or blank does not count. */
+        CheckTransitionRequestItem: {
+            /** @description Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date. */
+            fields?: {
+                [key: string]: string;
+            };
+            customFields?: {
+                [key: string]: string;
+            };
+            /** @description The kinds of relationships that the item has. */
+            relationships?: ("blocks" | "blocked_by" | "relates_to" | "duplicates" | "duplicated_by" | "depends_on" | "required_by")[];
+            /** @description Counts as an absolute http or https URL. The server does not open it. */
+            reviewLink?: string;
+            children?: components["schemas"]["CheckTransitionRequestSubItem"][];
+            /** @description Whether the caller created the item, for grants with CREATED_BY_ME. */
+            isCreatedByMe?: boolean;
+            /** @description Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME. */
+            isAssignedToMe?: boolean;
+        };
+        CheckTransitionRequestSubItem: {
+            title: string;
+            /**
+             * Format: uuid
+             * @description A status of the workflow.
+             */
+            statusId: string;
+        };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
             name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
@@ -1410,6 +1475,11 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             transitions: components["schemas"]["ListWorkflowViewWorkflowTransition"][];
+            /**
+             * @description What happens when a work item is completed while some of its sub-items are neither completed nor cancelled.
+             * @enum {string}
+             */
+            childrenPolicy: "allow" | "warn" | "block";
         };
         /**
          * @description Transition is one of WorkflowView with the conditions of the grants that the
@@ -1423,6 +1493,7 @@ export interface components {
             /** Format: uuid */
             toStatusId: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
+            requirements: components["schemas"]["v1TransitionRequirementView"][];
         };
         MembershipServiceIssueWorkspaceInvitationBody: {
             /** Format: email */
@@ -1569,6 +1640,20 @@ export interface components {
             isStarted?: boolean;
             isCompleted?: boolean;
             isCancelled?: boolean;
+        };
+        /** @description Requirement is a TransitionRequirementView with whether the item meets it. */
+        TransitionCheckViewRequirement: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description A field that the caller may not view has the kind field, whatever it is.
+             * @enum {string}
+             */
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            key?: string;
+            name?: string;
+            isMet: boolean;
+            isHidden: boolean;
         };
         TransitionGrantsViewGrant: {
             /** Format: uuid */
@@ -1744,7 +1829,7 @@ export interface components {
         WorkflowServiceAddWorkflowStatusBody: {
             /**
              * Format: date-time
-             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received.
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
              */
             updatedAt: string;
             name: string;
@@ -1767,10 +1852,25 @@ export interface components {
         WorkflowServiceArrangeWorkflowStatusesBody: {
             /**
              * Format: date-time
-             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received.
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
              */
             updatedAt: string;
             ids: components["schemas"]["v1WorkflowStatusIds"];
+        };
+        WorkflowServiceCheckTransitionBody: {
+            /** Format: uuid */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
+            /**
+             * Format: uuid
+             * @description A list whose effective workflow this is. The grants of the caller there count,
+             *     and without a list those in the whole workspace.
+             */
+            listId?: string;
+            /** @description Whether the caller accepts unfinished sub-items. */
+            confirmed?: boolean;
+            item: components["schemas"]["CheckTransitionRequestItem"];
         };
         WorkflowServiceCreateWorkflowBody: {
             name: string;
@@ -1781,19 +1881,32 @@ export interface components {
         WorkflowServiceUpdateTransitionGrantsBody: {
             changes: components["schemas"]["UpdateTransitionGrantsRequestChange"][];
         };
+        WorkflowServiceUpdateTransitionRequirementsBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
+             */
+            updatedAt: string;
+            requirements: components["schemas"]["v1TransitionRequirements"];
+        };
         WorkflowServiceUpdateWorkflowBody: {
             /**
              * Format: date-time
-             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received.
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
              */
             updatedAt: string;
             name?: string;
             description?: string;
+            /**
+             * @description What happens when a work item is completed while some of its sub-items are neither completed nor cancelled.
+             * @enum {string}
+             */
+            childrenPolicy?: "allow" | "warn" | "block";
         };
         WorkflowServiceUpdateWorkflowStatusBody: {
             /**
              * Format: date-time
-             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received.
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
              */
             updatedAt: string;
             name?: string;
@@ -2454,6 +2567,32 @@ export interface components {
             availableIdentities: ("administrator" | "staff")[];
         };
         /**
+         * @description TransitionCheckView explains the whole decision, also when one part of it already
+         *     refuses the transition. It permits nothing: a submission is decided again.
+         */
+        v1TransitionCheckView: {
+            /**
+             * @description allowed, confirmation_required or refused.
+             * @enum {string}
+             */
+            outcome: "allowed" | "confirmation_required" | "refused";
+            /** @description Whether the workflow has the transition. */
+            hasTransition: boolean;
+            /** @description Whether a grant of the caller allows it. */
+            isGranted: boolean;
+            requirements: components["schemas"]["TransitionCheckViewRequirement"][];
+            /**
+             * @description Absent unless the transition enters a completed status from one that is not.
+             * @enum {string}
+             */
+            childrenPolicy?: "allow" | "warn" | "block";
+            /**
+             * @description The titles of the sub-items that are neither completed nor cancelled, when the
+             *     policy or a requirement asks for them.
+             */
+            unfinishedChildren: string[];
+        };
+        /**
          * @description TransitionGrantsView tells which roles grant which transitions of a workflow. The
          *     roles themselves hold the grants, see WorkspaceRoleView.
          */
@@ -2473,6 +2612,38 @@ export interface components {
              */
             preset: "" | "owner" | "admin" | "member" | "guest";
         };
+        /**
+         * @description TransitionRequirement is one requirement to store. The server checks key and name,
+         *     which depend on the kind.
+         */
+        v1TransitionRequirement: {
+            /** @enum {string} */
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            /** @description For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field up to 64 letters, digits, underscores and hyphens. For relationship one of blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds. */
+            key?: string;
+            /** @description What people call the custom field, 1 to 100 characters. Absent for the other kinds. */
+            name?: string;
+        };
+        /**
+         * @description TransitionRequirementView is something that a work item needs before it takes a
+         *     transition.
+         */
+        v1TransitionRequirementView: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description A field that the caller may not view has the kind field, whatever it is.
+             * @enum {string}
+             */
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            /** @description The field or the kind of relationship. Absent for the kinds without one. */
+            key?: string;
+            /** @description Of a custom field. */
+            name?: string;
+            /** @description Whether the caller may not view the field. It has no key and no name then. */
+            isHidden: boolean;
+        };
+        v1TransitionRequirements: components["schemas"]["v1TransitionRequirement"][];
         /** @description TrashItem is one deletion, with everything that went to the Trash in it. */
         v1TrashItem: {
             /**
@@ -2653,6 +2824,11 @@ export interface components {
             updatedAt: string;
             /** @description From the oldest to the newest. */
             transitions: components["schemas"]["v1WorkflowViewTransition"][];
+            /**
+             * @description What happens when a work item is completed while some of its sub-items are neither completed nor cancelled.
+             * @enum {string}
+             */
+            childrenPolicy: "allow" | "warn" | "block";
         };
         /** @description Status is a stage of the work. Its ID stays when anything else about it changes. */
         v1WorkflowViewStatus: {
@@ -2679,6 +2855,7 @@ export interface components {
             fromStatusId: string;
             /** Format: uuid */
             toStatusId: string;
+            requirements: components["schemas"]["v1TransitionRequirementView"][];
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
@@ -2770,13 +2947,32 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
-            /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
+            /** @description One entry per failing field for VALIDATION_FAILED, and one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET. Absent otherwise. */
             details?: {
-                /** @description Dotted path of the property. */
+                /** @description Dotted path of the property. Always statusId for an unmet requirement. */
                 field: string;
                 errors: string[];
+                /** @description The unmet requirement. Present only for TRANSITION_REQUIREMENTS_UNMET. */
+                requirement?: {
+                    /**
+                     * Format: uuid
+                     * @description Absent when the policy of the workflow asks for finished sub-items and no requirement does.
+                     */
+                    id?: string;
+                    /**
+                     * @description A field that the caller may not view has the kind field, whatever it is.
+                     * @enum {string}
+                     */
+                    kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+                    /** @description The field or the kind of relationship. Absent for the kinds without one and for a hidden field. */
+                    key?: string;
+                    /** @description Of a custom field. Absent for a hidden one. */
+                    name?: string;
+                    /** @description Whether the caller may not view the field. */
+                    isHidden: boolean;
+                };
             }[];
         };
     };
@@ -6392,6 +6588,42 @@ export interface operations {
             };
         };
     };
+    WorkflowService_CheckTransition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceCheckTransitionBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TransitionCheckView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkflowService_AddWorkflowTransition: {
         parameters: {
             query?: never;
@@ -6447,6 +6679,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_UpdateTransitionRequirements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+                transitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceUpdateTransitionRequirementsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

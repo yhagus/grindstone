@@ -163,6 +163,24 @@ const (
 	TransitionToItself Failure = "TRANSITION_TO_ITSELF"
 	// WorkflowTransitionLimit rejects one more transition than a workflow can have.
 	WorkflowTransitionLimit Failure = "WORKFLOW_TRANSITION_LIMIT"
+	// StatusChanged rejects a transition of a work item that left the status from which
+	// the actor started.
+	StatusChanged Failure = "STATUS_CHANGED"
+	// TransitionRequirementsUnmet rejects a transition of a work item that lacks
+	// something. UnmetRequirements says what.
+	TransitionRequirementsUnmet Failure = "TRANSITION_REQUIREMENTS_UNMET"
+	// ConfirmationRequired rejects a transition until the actor accepts that some
+	// sub-items are not finished.
+	ConfirmationRequired Failure = "TRANSITION_CONFIRMATION_REQUIRED"
+	// OtherWorkflow rejects a check at a list that has another effective workflow.
+	OtherWorkflow Failure = "OTHER_WORKFLOW"
+	// UnknownSubItemStatus rejects a sub-item in a status that the workflow does not
+	// have.
+	UnknownSubItemStatus Failure = "UNKNOWN_SUB_ITEM_STATUS"
+	// InvalidRequirementKey rejects a requirement whose key does not fit its kind.
+	InvalidRequirementKey Failure = "INVALID_REQUIREMENT_KEY"
+	// InvalidRequirementName rejects a requirement whose name does not fit its kind.
+	InvalidRequirementName Failure = "INVALID_REQUIREMENT_NAME"
 	// UnknownTransition rejects a grant for an edge that the workflow does not have.
 	UnknownTransition Failure = "UNKNOWN_TRANSITION"
 	// UnknownGrantedRole rejects a grant for a role that the workspace does not have.
@@ -219,3 +237,33 @@ type RefusedGrantChange struct {
 
 func (e RefusedGrantChange) Error() string { return fmt.Sprintf("change %d: %s", e.Index, e.Failure) }
 func (e RefusedGrantChange) Unwrap() error { return e.Failure }
+
+// RefusedRequirement is what is wrong with one of several requirements to store.
+type RefusedRequirement struct {
+	// Index is the place of the requirement in the request, from 0.
+	Index int
+	// Err is InvalidRequirementKey, InvalidRequirementName or both joined.
+	Err error
+}
+
+func (e RefusedRequirement) Error() string { return fmt.Sprintf("requirement %d: %s", e.Index, e.Err) }
+func (e RefusedRequirement) Unwrap() error { return e.Err }
+
+// RefusedSubItem is a Failure that concerns one sub-item of a proposed work item.
+type RefusedSubItem struct {
+	// Index is the place of the sub-item in the request, from 0.
+	Index   int
+	Failure Failure
+}
+
+func (e RefusedSubItem) Error() string { return fmt.Sprintf("sub-item %d: %s", e.Index, e.Failure) }
+func (e RefusedSubItem) Unwrap() error { return e.Failure }
+
+// UnmetRequirements is TransitionRequirementsUnmet with what the work item lacks, as
+// the actor may read it.
+type UnmetRequirements struct{ Requirements []Requirement }
+
+func (e UnmetRequirements) Error() string {
+	return fmt.Sprintf("%s: %v", TransitionRequirementsUnmet, e.Requirements)
+}
+func (e UnmetRequirements) Unwrap() error { return TransitionRequirementsUnmet }

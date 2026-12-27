@@ -113,6 +113,8 @@ type peopleLocker interface {
 // whether the actor may make it, and to record it.
 type AccessWriter interface {
 	workspaceLocker
+	// transitionReader is for RequireTransition.
+	transitionReader
 	// OutboxWriter records the events of the change, so that a refused or failed
 	// one leaves none.
 	OutboxWriter

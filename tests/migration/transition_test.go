@@ -9,7 +9,10 @@ import (
 )
 
 // transition is an edge between two statuses, in one direction.
-type transition struct{ ID, FromStatusID, ToStatusID string }
+type transition struct {
+	ID, FromStatusID, ToStatusID string
+	Requirements                 []requirement
+}
 
 // target names the transition in a grant.
 func (e transition) target() string { return e.FromStatusID + ":" + e.ToStatusID }
@@ -99,20 +102,20 @@ func testTransitionDrawing(t *testing.T, a identityAdmin) {
 	forward := drawn.Transitions[0]
 	// The other direction is an edge of its own.
 	both, back := s.draw(t, drawn, "Ready to Test", "Pending")
-	if !slices.Equal(both.Transitions, []transition{forward, {back.ID, ready, pending}}) {
+	if !reflect.DeepEqual(both.Transitions, []transition{forward, {back.ID, ready, pending, []requirement{}}}) {
 		t.Errorf("edges = %v, want both directions", both.Transitions)
 	}
 
 	// An edge refers to its statuses, not to their names or places.
 	renamed, _ := s.alter(t, s.owner, "PATCH", "/statuses/"+ready, both, `"name":"Verifying"`, 200, "")
 	turned, _ := s.alter(t, s.owner, "PUT", "/status-order", renamed, `"ids":`+jsonList([]string{created.status(t, "Done"), ready, pending}), 200, "")
-	if !slices.Equal(turned.Transitions, both.Transitions) {
+	if !reflect.DeepEqual(turned.Transitions, both.Transitions) {
 		t.Errorf("edges = %v, want %v as before the change of the statuses", turned.Transitions, both.Transitions)
 	}
 
 	s.erase(t, s.owner, turned, strings.ToUpper(back.ID), 204, "")
 	erased := s.reread(t, turned)
-	if !slices.Equal(erased.Transitions, []transition{forward}) || !erased.UpdatedAt.After(turned.UpdatedAt) {
+	if !reflect.DeepEqual(erased.Transitions, []transition{forward}) || !erased.UpdatedAt.After(turned.UpdatedAt) {
 		t.Errorf("the workflow is %+v, want the first edge alone and a later update", erased)
 	}
 	if !reflect.DeepEqual(erased.Statuses, turned.Statuses) {

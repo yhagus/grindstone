@@ -90,7 +90,11 @@ _Avoid_ Issue, ticket, task
 
 **Permission Matrix** — The view of a workflow that shows which roles grant which transitions. It edits the same grants as the role itself.
 
-**Transition Requirement** — A condition the work item must meet before a transition can occur, such as having a QA engineer assigned.
+**Transition Requirement** — A condition the work item must meet before a transition can occur, such as having a QA engineer assigned. Meeting it does not replace the grant.
+
+**Transition Check** — A judgment about a transition of a work item described only for that purpose. It explains what is missing and permits nothing.
+
+**Children Policy** — What a workflow does when a work item is completed while some of its sub-items are unfinished: allow, warn or block. A sub-item is finished when it is completed or cancelled.
 
 **Recurring Work Item** — Work that repeats on a schedule. Each occurrence is an independent work item with its own key, status and history.
 

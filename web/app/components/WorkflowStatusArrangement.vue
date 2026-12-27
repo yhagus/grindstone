@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { workflowMessages } from "~/messages/workflows";
 
-/** The statuses of the open workflow for those who manage it: each can be edited and moved. */
+/** The statuses of the open workflow for those who manage it: each can be edited, moved and removed. */
 const props = defineProps<{
   workspaceId: string;
   workflow: Workflow;
   categories: readonly StatusCategory[];
   change: ChangeWorkflow;
 }>();
+/** The user wants to remove a status. */
+const emit = defineEmits<{ retire: [statusId: string] }>();
 
 const messages = useMessages(workflowMessages);
 const { arrangeStatuses } = useWorkflowRequests(props.workspaceId);
@@ -83,6 +85,7 @@ function handleDiscard(): void {
           :categories="categories"
           :change="change"
           @saved="savedName = $event"
+          @retire="emit('retire', item.id)"
         />
       </template>
     </ArrangeableList>

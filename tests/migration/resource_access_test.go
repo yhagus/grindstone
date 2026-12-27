@@ -59,6 +59,7 @@ func testResourceAccess(t *testing.T) {
 	t.Run("undeclared actions", func(t *testing.T) { testUndeclaredActions(t, a) })
 	t.Run("another identity", func(t *testing.T) { testItemIdentity(t, a) })
 	t.Run("another scope", func(t *testing.T) { testMovedItem(t, a) })
+	t.Run("the limit of the owner", func(t *testing.T) { testOwnerLimit(t, a) })
 	t.Run("who may ask", func(t *testing.T) { testItemPreviewAuthority(t, a) })
 	t.Run("navigation", func(t *testing.T) { testNavigation(t, a) })
 	t.Run("a collection", func(t *testing.T) { testItemCollection(t, a) })

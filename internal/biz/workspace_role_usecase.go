@@ -14,8 +14,9 @@ import (
 //
 // No change gives anyone a grant in a scope that they did not have there, unless
 // the actor holds it there too: it returns DelegationExceeded and changes
-// nothing. Only the owner is exempt, when managing roles and assigning them in
-// the scope of the whole workspace, to recover a workspace nobody can manage.
+// nothing. The owner is exempt from this only in the grants that a role may
+// name, and in what people gain where their assignment in the scope of the whole
+// workspace decides, to recover a workspace nobody can manage.
 type WorkspaceRoleUsecase struct {
 	Repo    WorkspaceRoleRepo
 	Catalog WorkspaceCatalog
@@ -233,18 +234,15 @@ func (uc WorkspaceRoleUsecase) Assignments(ctx context.Context, actor Actor, wor
 // returns NotFound for a scope as Assignments does and a user who is not a member,
 // AssignmentsChanged unless the member holds expected now, and UnknownRole for a
 // role of another workspace.
-func (uc WorkspaceRoleUsecase) ReplaceAssignment(ctx context.Context, actor Actor, workspaceID string, to Assignee, roleIDs, expected []string) (_ ScopeAssignment, err error) {
-	to = Assignee{UserID: strings.ToLower(to.UserID), ScopeID: strings.ToLower(to.ScopeID)}
+func (uc WorkspaceRoleUsecase) ReplaceAssignment(ctx context.Context, actor Actor, workspaceID string, to RoleHolder, roleIDs, expected []string) (_ ScopeAssignment, err error) {
+	to = RoleHolder{UserID: strings.ToLower(to.UserID), ScopeID: strings.ToLower(to.ScopeID)}
 	roleIDs, expected = canonicalIDs(roleIDs), canonicalIDs(expected)
 	event := AuditEvent{Action: AuditWorkspaceAssignmentsReplace, TargetType: TargetWorkspace, TargetID: workspaceID,
 		Details: map[string]any{"scope_id": to.ScopeID, "user_id": to.UserID, "after": roleIDs}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var saved ScopeAssignment
 	err = uc.Repo.WithWorkspaceRoleTransaction(ctx, func(w WorkspaceRoleWriter) error {
-		if err := w.LockUsers(ctx, to.UserID); err != nil {
-			return err
-		}
-		workspace, err := w.LockWorkspace(ctx, workspaceID, actor.UserID)
+		workspace, err := LockForChange(ctx, w, actor, workspaceID, to.UserID)
 		if err != nil {
 			return err
 		}
@@ -308,37 +306,13 @@ func (s AccessState) role(id string) (WorkspaceRole, error) {
 	return role, nil
 }
 
-// reassign returns s after the actor, who may assign roles at the scope, made
-// roleIDs the only ones of the assignee. It returns UnknownRole for a role of
-// another workspace, and DelegationExceeded as WorkspaceRoleUsecase describes.
-func (s AccessState) reassign(actorID string, to Assignee, roleIDs []string) (AccessState, error) {
-	if err := s.requireRoles(roleIDs); err != nil {
-		return AccessState{}, err
-	}
-	after := s.withAssignment(to, roleIDs)
-	if s.Decide(actorID, to.ScopeID).Recovery {
-		return after, nil
-	}
-	return after, requireDelegable(s, after, actorID, []string{to.UserID})
-}
-
-// requireRoles returns UnknownRole unless the workspace has all roles with ids.
-func (s AccessState) requireRoles(ids []string) error {
-	for _, id := range ids {
-		if _, found := s.Roles[id]; !found {
-			return UnknownRole
-		}
-	}
-	return nil
-}
-
 // holders returns the users who hold the role at any scope, and the open
 // invitations that name it.
 func (s AccessState) holders(roleID string) []string {
 	users := map[string]bool{}
-	for assignee, roles := range s.Assignments {
+	for holder, roles := range s.Assignments {
 		if slices.Contains(roles, roleID) {
-			users[assignee.UserID] = true
+			users[holder.UserID] = true
 		}
 	}
 	return slices.Collect(maps.Keys(users))
@@ -346,27 +320,18 @@ func (s AccessState) holders(roleID string) []string {
 
 // requireOwnGrants returns DelegationExceeded when a role that granted before is
 // to grant something new that the actor does not hold in the whole workspace,
-// also while nobody holds the role.
+// also while nobody holds the role. The owner may name any grant.
 func requireOwnGrants(state AccessState, actor Actor, before, after []Grant) error {
 	decision := state.Decide(actor.UserID, state.WorkspaceID)
 	if decision.Recovery {
 		return nil
 	}
-	had, own := newGrantSet(before), decision.grants
-	for _, grant := range after {
-		if !had.covers(grant) && !own.covers(grant) {
-			return DelegationExceeded
-		}
-	}
-	return nil
+	return requireCovered(newGrantSet(after), newGrantSet(before), decision.grants)
 }
 
 // requireRoleChange returns DelegationExceeded unless the actor may change a role
 // that granted before to changed, given everyone who holds it and where.
 func requireRoleChange(state AccessState, actor Actor, before []Grant, changed WorkspaceRole) error {
-	if state.Decide(actor.UserID, state.WorkspaceID).Recovery {
-		return nil
-	}
 	if err := requireOwnGrants(state, actor, before, changed.Grants); err != nil {
 		return err
 	}

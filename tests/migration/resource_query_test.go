@@ -318,18 +318,18 @@ func testCollectionAgrees(t *testing.T, a identityAdmin) {
 				}
 			}
 			titles := 0
-			for _, id2 := range items {
-				p := s.preview(t, s.owner, id, "work_item", id2)
-				item, listed := found[id2]
+			for _, itemID := range items {
+				p := s.preview(t, s.owner, id, "work_item", itemID)
+				item, listed := found[itemID]
 				if want := p.permits(probe{permission: "work_item.view"}); listed != want {
-					t.Errorf("%s is listed = %t, but the preview permits it = %t", id2, listed, want)
+					t.Errorf("%s is listed = %t, but the preview permits it = %t", itemID, listed, want)
 				}
 				if !listed {
 					continue
 				}
 				for field, shown := range map[string]bool{"title": item.Title != nil, "estimate": item.Estimate != nil, "status": item.Status != nil} {
 					if want := p.permits(probe{permission: "work_item.view_field", target: field}); shown != want {
-						t.Errorf("%s shows its %s = %t, but the preview permits it = %t", id2, field, shown, want)
+						t.Errorf("%s shows its %s = %t, but the preview permits it = %t", itemID, field, shown, want)
 					}
 				}
 				if item.Title != nil {

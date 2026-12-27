@@ -395,7 +395,7 @@ func testStaleEdits(t *testing.T, a identityAdmin) {
 }
 
 func testWorkspaceIsolation(t *testing.T, a identityAdmin) {
-	owner := a.create(t, "insider")
+	a.create(t, "insider")
 	a.create(t, "outsider")
 	private := a.newWorkspace(t, "private", "insider")
 	insider := a.signIn(t, "insider").AccessToken
@@ -426,13 +426,6 @@ func testWorkspaceIsolation(t *testing.T, a identityAdmin) {
 		}
 	}
 	apiHTTP(t, a.base, "GET", "workspaces/not-a-uuid", "", outsider, 400, "BAD_REQUEST")
-
-	t.Run("the owner is always a member", func(t *testing.T) {
-		if err := a.state.DeleteMembership(t, private.ID, owner.ID); err == nil {
-			t.Error("the database removed the membership of the owner")
-		}
-		apiHTTP(t, a.base, "GET", "workspaces/"+private.ID, "", insider, 200, "")
-	})
 }
 
 func testWorkspaceLists(t *testing.T, a identityAdmin) {

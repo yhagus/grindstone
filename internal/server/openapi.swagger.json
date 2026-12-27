@@ -2591,7 +2591,7 @@
         },
         "favorites": {
           "$ref": "#/definitions/v1Favorites",
-          "description": "What the caller pinned, in their order. Destinations are home, members and, for the owner, settings."
+          "description": "What the caller pinned, in their order. Destinations are home, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace."
         }
       }
     },
@@ -3826,7 +3826,7 @@
             "type": "object",
             "$ref": "#/definitions/v1Favorite"
           },
-          "description": "What the caller pinned, in their order. Destinations are home, members and, for the owner, settings."
+          "description": "What the caller pinned, in their order. Destinations are home, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace."
         }
       },
       "required": [

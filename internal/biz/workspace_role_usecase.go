@@ -49,8 +49,8 @@ func (uc WorkspaceRoleUsecase) Role(ctx context.Context, actor Actor, workspaceI
 	return uc.Repo.WorkspaceRole(ctx, workspace.ID, id)
 }
 
-// readable returns the workspace if the actor may see its roles: those who
-// manage them or invite in the whole workspace, or assign them in any scope.
+// readable returns the workspace if the actor may see its roles, as
+// AccessState.readsRoles decides.
 func (uc WorkspaceRoleUsecase) readable(ctx context.Context, actor Actor, workspaceID string) (Workspace, error) {
 	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, actor.UserID)
 	if err != nil {
@@ -60,16 +60,26 @@ func (uc WorkspaceRoleUsecase) readable(ctx context.Context, actor Actor, worksp
 	if err != nil {
 		return Workspace{}, err
 	}
-	whole := state.Decide(actor.UserID, workspace.ID)
-	if whole.Allows(ManageWorkspaceRoles) || whole.Allows(InviteMembers) {
-		return workspace, nil
+	if !state.readsRoles(actor.UserID) {
+		return Workspace{}, Forbidden
 	}
-	for scopeID := range state.Scopes {
-		if state.Decide(actor.UserID, scopeID).Allows(AssignWorkspaceRoles) {
-			return workspace, nil
+	return workspace, nil
+}
+
+// readsRoles reports whether the user may see the roles of the workspace: those
+// who manage them or invite in the whole workspace, or assign them in any scope.
+// s has to hold every scope and what the user holds there.
+func (s AccessState) readsRoles(userID string) bool {
+	whole := s.Decide(userID, s.WorkspaceID)
+	if whole.Allows(ManageWorkspaceRoles) || whole.Allows(InviteMembers) {
+		return true
+	}
+	for scopeID := range s.Scopes {
+		if s.Decide(userID, scopeID).Allows(AssignWorkspaceRoles) {
+			return true
 		}
 	}
-	return Workspace{}, Forbidden
+	return false
 }
 
 // Create adds a custom role to the workspace. It returns UnknownGrant for a grant

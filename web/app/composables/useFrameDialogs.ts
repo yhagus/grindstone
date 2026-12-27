@@ -1,5 +1,8 @@
-/** The dialogs that a command can open, wherever their buttons are. "leave" asks about unsaved edits. */
-export type FrameDialog = "commands" | "shortcuts" | "preferences" | "sidebar" | "leave";
+/**
+ * The dialogs that a command can open, wherever their buttons are. "leave" asks about unsaved edits.
+ * Open "tree" with `openTreeDialog()` of `useTreeDialog()`, which says what it is about.
+ */
+export type FrameDialog = "commands" | "shortcuts" | "preferences" | "sidebar" | "leave" | "tree";
 
 interface FrameDialogs {
   /** At most one is open, so that none covers another. */

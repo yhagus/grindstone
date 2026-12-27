@@ -153,6 +153,9 @@ type WorkspaceRoleWriter interface {
 	// UpdateWorkspaceRole stores the name, description and grants of r. It fails
 	// as InsertWorkspaceRole does.
 	UpdateWorkspaceRole(ctx context.Context, r WorkspaceRole) error
+	// ChangeTransitionGrants removes and adds grants of TransitionWorkItem, and makes
+	// the UpdatedAt of each role that they name later. It leaves all other grants alone.
+	ChangeTransitionGrants(ctx context.Context, workspaceID string, removed, added []RoleGrant) error
 	DeleteWorkspaceRole(ctx context.Context, workspaceID, id string) error
 	// ReplaceAssignment makes roleIDs the only roles of the holder.
 	ReplaceAssignment(ctx context.Context, workspaceID string, to RoleHolder, roleIDs []string) error

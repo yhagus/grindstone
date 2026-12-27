@@ -44,8 +44,7 @@ func (uc WorkspaceRoleUsecase) ChangeTransitionGrants(ctx context.Context, actor
 	for i, c := range changes {
 		requested[i] = TransitionGrantChange{RoleID: strings.ToLower(c.RoleID), TransitionID: strings.ToLower(c.TransitionID),
 			Conditions: orderedConditions(c.Conditions), Expected: orderedConditions(c.Expected)}
-		details[i] = map[string]any{"role_id": requested[i].RoleID, "transition_id": requested[i].TransitionID,
-			"before": requested[i].Expected, "after": requested[i].Conditions}
+		details[i] = map[string]any{"role_id": requested[i].RoleID, "transition_id": requested[i].TransitionID, "after": requested[i].Conditions}
 	}
 	event := AuditEvent{Action: AuditTransitionGrantsUpdate, TargetType: TargetWorkspace, TargetID: workspaceID,
 		Details: map[string]any{"workflow_id": workflowID, "changes": details}}
@@ -56,17 +55,22 @@ func (uc WorkspaceRoleUsecase) ChangeTransitionGrants(ctx context.Context, actor
 		if err != nil {
 			return err
 		}
-		changed, err := state.applyGrantChanges(wf, requested)
+		held, err := state.heldGrants(wf, requested)
 		if err != nil {
 			return err
 		}
-		if err := requireRoleChange(state, actor, changed...); err != nil {
+		for i, h := range held {
+			details[i]["before"] = h.conditions
+		}
+		changed, err := state.applyGrantChanges(held, requested)
+		if err != nil {
 			return err
 		}
-		for _, role := range changed {
-			if err := w.UpdateWorkspaceRole(ctx, role); err != nil {
-				return err
-			}
+		if err := requireRoleChange(state, actor, changed.roles...); err != nil {
+			return err
+		}
+		if err := w.ChangeTransitionGrants(ctx, state.WorkspaceID, changed.removed, changed.added); err != nil {
+			return err
 		}
 		saved, err = readTransitionGrants(ctx, w, wf)
 		return err
@@ -77,18 +81,20 @@ func (uc WorkspaceRoleUsecase) ChangeTransitionGrants(ctx context.Context, actor
 	return saved, nil
 }
 
-// applyGrantChanges returns the roles that changes make different, as they are
-// afterwards. It fails as ChangeTransitionGrants does.
-func (s AccessState) applyGrantChanges(wf Workflow, changes []TransitionGrantChange) ([]WorkspaceRole, error) {
-	after := map[string]WorkspaceRole{}
-	// last is the last change of each role that becomes different.
-	last := map[string]int{}
-	expected := true
+// heldGrant is what the role of a TransitionGrantChange has for the transition with
+// target before the change.
+type heldGrant struct {
+	target     string
+	conditions []GrantCondition
+}
+
+// heldGrants returns what the roles have now for each of changes. It returns a
+// RefusedEntry for the first change whose role or transition is not there.
+func (s AccessState) heldGrants(wf Workflow, changes []TransitionGrantChange) ([]heldGrant, error) {
+	grants := map[string]grantSet{}
+	held := make([]heldGrant, len(changes))
 	for i, c := range changes {
-		role, known := after[c.RoleID]
-		if !known {
-			role, known = s.Roles[c.RoleID]
-		}
+		role, known := s.Roles[c.RoleID]
 		if !known {
 			return nil, RefusedEntry{GrantChangeEntry, i, UnknownGrantedRole}
 		}
@@ -96,28 +102,64 @@ func (s AccessState) applyGrantChanges(wf Workflow, changes []TransitionGrantCha
 		if !found {
 			return nil, RefusedEntry{GrantChangeEntry, i, UnknownTransition}
 		}
-		target := edge.Target()
-		held := newGrantSet(role.Grants).transitionConditions(target)
-		expected = expected && slices.Equal(held, c.Expected)
-		if slices.Equal(held, c.Conditions) {
+		if grants[role.ID] == nil {
+			grants[role.ID] = newGrantSet(role.Grants)
+		}
+		held[i] = heldGrant{edge.Target(), grants[role.ID].transitionConditions(edge.Target())}
+	}
+	return held, nil
+}
+
+// grantChanges is the difference that a request makes.
+type grantChanges struct {
+	// roles are those that become different, as they are afterwards.
+	roles          []WorkspaceRole
+	removed, added []RoleGrant
+}
+
+// applyGrantChanges returns what changes make different, given what heldGrants returns
+// for them. It returns RoleChanged when one of them expected something else, and a
+// RefusedEntry with RoleGrantLimit.
+func (s AccessState) applyGrantChanges(held []heldGrant, changes []TransitionGrantChange) (grantChanges, error) {
+	for i, c := range changes {
+		if !slices.Equal(held[i].conditions, c.Expected) {
+			return grantChanges{}, RoleChanged
+		}
+	}
+	var changed grantChanges
+	after := map[string]WorkspaceRole{}
+	// last is the last change of each role that becomes different.
+	last := map[string]int{}
+	for i, c := range changes {
+		target, before := held[i].target, held[i].conditions
+		if slices.Equal(before, c.Conditions) {
 			continue
 		}
+		for _, condition := range everyCondition {
+			grant := RoleGrant{c.RoleID, Grant{TransitionWorkItem, condition, target}}
+			switch had, wanted := slices.Contains(before, condition), slices.Contains(c.Conditions, condition); {
+			case had && !wanted:
+				changed.removed = append(changed.removed, grant)
+			case wanted && !had:
+				changed.added = append(changed.added, grant)
+			}
+		}
+		role, known := after[c.RoleID]
+		if !known {
+			role = s.Roles[c.RoleID]
+		}
 		role.Grants = withTransition(role.Grants, target, c.Conditions)
-		after[role.ID], last[role.ID] = role, i
+		after[c.RoleID], last[c.RoleID] = role, i
 	}
-	if !expected {
-		return nil, RoleChanged
-	}
-	var changed []WorkspaceRole
 	for i, c := range changes {
 		if at, different := last[c.RoleID]; !different || at != i {
 			continue
 		}
 		role := after[c.RoleID]
 		if n := len(role.Grants); n > maxRoleGrants && n > len(s.Roles[role.ID].Grants) {
-			return nil, RefusedEntry{GrantChangeEntry, i, RoleGrantLimit}
+			return grantChanges{}, RefusedEntry{GrantChangeEntry, i, RoleGrantLimit}
 		}
-		changed = append(changed, role)
+		changed.roles = append(changed.roles, role)
 	}
 	return changed, nil
 }

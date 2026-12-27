@@ -233,7 +233,8 @@ type nodeChange struct {
 	permission string
 	// details go to the audit trail, with the IDs of the node and its project.
 	details map[string]any
-	// permit checks what the change needs besides permission. It runs before the state is compared with from, and apply after it.
+	// permit checks what the change needs besides permission. It runs before the
+	// state is compared with from, and apply after it.
 	permit, apply func(TreeWriter, actorTree, Node) error
 }
 

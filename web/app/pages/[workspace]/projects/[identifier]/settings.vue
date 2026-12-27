@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
+import { commonMessages } from "~/messages/common";
 import { projectMessages } from "~/messages/projects";
+import { workItemSettingsMessages } from "~/messages/workItemSettings";
 
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
@@ -8,7 +10,10 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(projectMessages);
+const common = useMessages(commonMessages);
+const workItemTexts = useMessages(workItemSettingsMessages);
 useHead({ title: () => messages.value.settings.titleOf(props.project.name) });
+const hasUnsavedEdits = collectUnsavedEdits();
 
 const { replaceProject } = useProjectAddress(props.workspace.id);
 const canUpdate = computed(() => props.project.permissions.includes("project.update"));
@@ -23,6 +28,13 @@ const {
   reload: reloadWorkflows,
 } = useWorkflowList(props.workspace.id, canUpdate);
 const failure = computed(() => membersError.value?.cause ?? workflowsFailure.value);
+
+const {
+  settings: workItemSettings,
+  failure: workItemSettingsFailure,
+  reload: reloadWorkItemSettings,
+} = useProjectWorkItemSettings(props.workspace.id, props.project.id);
+onScopeDispose(onTabReturn(() => void reloadWorkItemSettings()));
 
 const { tree } = useWorkspaceTree();
 const treeEntry = computed(() => {
@@ -59,6 +71,28 @@ async function retry(): Promise<void> {
       :reload-workflows="reloadWorkflows"
       @changed="replaceProject"
     />
+
+    <template v-if="canUpdate && !project.archivedAt">
+      <LoadFailure
+        v-if="workItemSettingsFailure"
+        :error="workItemSettingsFailure"
+        @retry="reloadWorkItemSettings"
+      />
+      <p v-else-if="!workItemSettings" role="status" class="text-muted-foreground">
+        {{ workItemTexts.project.loading }}
+      </p>
+      <ProjectWorkItemSettings
+        v-else
+        :workspace-id="workspace.id"
+        :project="project"
+        :settings="workItemSettings"
+      />
+    </template>
     <ProjectLifecycle v-if="treeEntry" :project="treeEntry" />
+    <LeaveConfirmation
+      :is-edited="hasUnsavedEdits"
+      :detail="common.leave.unsaved"
+      :is-same-place="({ params }) => params.identifier === project.identifier"
+    />
   </div>
 </template>

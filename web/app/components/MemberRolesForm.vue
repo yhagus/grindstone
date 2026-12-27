@@ -56,6 +56,35 @@ watch(heldIds, (ids) => {
   selectedIds.value = ids;
 });
 
+const { places } = useAccessPlaces(() => props.workspace);
+const { tree } = useWorkspaceTree();
+/** What the effect can be shown for: where the roles are assigned, and what is below that. */
+const resourceNames = computed<Record<string, string>>(() =>
+  Object.fromEntries(
+    places.value
+      .filter(({ id, canAssign }) => canAssign && isInScope(id))
+      .map(({ id, label }) => [id, label]),
+  ),
+);
+const chosenResourceId = ref(props.scope.id);
+const resource = computed(
+  () =>
+    places.value.find(({ id }) => id === chosenResourceId.value && id in resourceNames.value) ??
+    props.scope,
+);
+const resourceId = computed({
+  get: () => resource.value.id,
+  set: (id) => {
+    chosenResourceId.value = id;
+  },
+});
+
+function isInScope(id: string): boolean {
+  const { kind, id: scopeId } = props.scope;
+  if (kind === "workspace" || id === scopeId) return true;
+  return tree.value?.ancestorsOf(id).some((ancestor) => ancestor.id === scopeId) ?? false;
+}
+
 const effect = shallowRef<EffectiveAccess>();
 const isPreviewing = ref(false);
 
@@ -93,6 +122,10 @@ const problem = computed(() => {
   return describeApiError(error.value);
 });
 
+watch(resourceId, () => {
+  effect.value = undefined;
+});
+
 /** Shows the current roles of the member, with what the user changed on top. */
 async function continueFromCurrent(): Promise<void> {
   await props.reload();
@@ -106,6 +139,7 @@ async function preview(): Promise<void> {
   if (isPreviewing.value) return;
   const roleIds = selectedIds.value;
   const { workspace, scope, user } = props;
+  const { kind, id } = resource.value;
   isPreviewing.value = true;
   error.value = undefined;
   try {
@@ -113,13 +147,13 @@ async function preview(): Promise<void> {
       $api.POST("/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions", {
         params: { path: { workspaceId: workspace.id, userId: user.id } },
         body: {
-          resourceKind: scope.kind,
-          resourceId: scope.id,
+          resourceKind: kind,
+          resourceId: id,
           proposed: { scopeId: scope.id, roleIds },
         },
       }),
     );
-    if (selectedIds.value !== roleIds) return;
+    if (selectedIds.value !== roleIds || resourceId.value !== id) return;
     effect.value = answer;
     await nextTick();
     effectRegion.value?.focus();
@@ -152,6 +186,13 @@ async function retry(): Promise<void> {
       :roles="roles"
     />
 
+    <SelectField
+      v-if="Object.keys(resourceNames).length > 1"
+      v-model="resourceId"
+      class="max-w-md"
+      :name="messages.roles.previewIn"
+      :options="resourceNames"
+    />
     <Button
       type="button"
       variant="outline"

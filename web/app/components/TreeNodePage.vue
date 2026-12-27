@@ -53,6 +53,7 @@ announceBreadcrumbs(() => {
             class="mt-1 size-7 shrink-0 text-muted-foreground"
           />
           <span class="min-w-0 wrap-anywhere">{{ node.name }}</span>
+          <RestrictedMark :entry="node" class="mt-2 size-5" />
         </h1>
       </div>
       <TreeActions :entry="node" />

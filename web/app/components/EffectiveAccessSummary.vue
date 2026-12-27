@@ -6,6 +6,19 @@ const props = defineProps<{ access: EffectiveAccess; catalog: CatalogPermission[
 
 const messages = useMessages(workspaceAccessMessages);
 
+const { tree } = useWorkspaceTree();
+const { namePlace } = useTreeNames();
+
+/** The API gives only the ID of the scope, because the user may not know it. */
+const decidingScope = computed(() => {
+  const scope = props.access.decidingScope;
+  if (!scope) return undefined;
+  const kind = messages.value.resourceKinds[scope.kind];
+  const entry = tree.value?.find(scope.id);
+  return tree.value && entry && !entry.isPathOnly
+    ? `${kind}: ${namePlace(tree.value, entry)}`
+    : kind;
+});
 const roleNames = computed(() => props.access.roles.map(({ name }) => name).join(", "));
 const hasConditions = computed(() =>
   props.access.permissions.some(({ state }) => state === "CONDITIONAL"),
@@ -24,9 +37,9 @@ const grants = computed(() =>
 
 <template>
   <div class="space-y-4">
-    <dl v-if="access.decidingScope" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+    <dl v-if="decidingScope" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
       <dt class="text-muted-foreground">{{ messages.decidedBy }}</dt>
-      <dd>{{ messages.resourceKinds[access.decidingScope.kind] }}</dd>
+      <dd class="wrap-anywhere">{{ decidingScope }}</dd>
       <dt class="text-muted-foreground">{{ messages.rolesThere }}</dt>
       <dd class="wrap-anywhere">{{ roleNames }}</dd>
     </dl>

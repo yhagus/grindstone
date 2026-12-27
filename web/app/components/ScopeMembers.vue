@@ -1,39 +1,44 @@
 <script setup lang="ts">
+import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
-import { projectMessages } from "~/messages/projects";
+import { scopeMemberMessages } from "~/messages/scopeMembers";
 import { workspaceMemberMessages } from "~/messages/workspaceMembers";
 
 type Assignment = components["schemas"]["v1ScopeAssignmentView"];
 type User = Assignment["user"];
 
 /**
- * Who holds roles in the project itself, for those who assign them there. They give a role to another
+ * Who holds roles in a project or folder itself, for those who assign them there. They give a role to another
  * member of the workspace, change what somebody holds and take it away.
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
-  project: Project;
+  scope: MemberScope;
+  /** Whether only roles in the scope itself count there. */
+  isRestricted: boolean;
+  /** Asks the API again what the user may do there, unless the tree of the workspace says that. */
+  reloadPermissions?: () => Promise<void>;
 }>();
+/** The user follows a link to another page. */
+const emit = defineEmits<{ left: [] }>();
 
 const { $api } = useNuxtApp();
-const messages = useMessages(projectMessages);
+const messages = useMessages(scopeMemberMessages);
 const memberMessages = useMessages(workspaceMemberMessages);
 const listTitleId = useId();
 const addTitleId = useId();
 const personId = useId();
 
-const scope = computed<AssignmentScope>(() => ({
-  kind: "project",
-  id: props.project.id,
-  ownPermissions: props.project.permissions,
-}));
 const profile = useLoadedProfile();
-const { reload: reloadProject } = useProjectAddress(props.workspace.id);
+const { can } = useWorkspacePermissions(() => props.workspace);
 const {
   items: assignments,
   failure: assignmentsFailure,
   reload: reloadAssignments,
-} = useWorkspaceAssignments(() => props.workspace, scope);
+} = useWorkspaceAssignments(
+  () => props.workspace,
+  () => props.scope,
+);
 const {
   data: members,
   error: membersError,
@@ -72,7 +77,7 @@ async function remove({ user, roles }: Assignment): Promise<void> {
     "/api/v1/workspaces/{workspaceId}/scopes/{scopeId}/assignments/{userId}",
     {
       params: {
-        path: { workspaceId: props.workspace.id, scopeId: props.project.id, userId: user.id },
+        path: { workspaceId: props.workspace.id, scopeId: props.scope.id, userId: user.id },
       },
       body: { roleIds: [], expectedRoleIds: roles.map(({ id }) => id) },
     },
@@ -83,31 +88,30 @@ async function remove({ user, roles }: Assignment): Promise<void> {
     if (isRefusal(failure, "ASSIGNMENTS_CHANGED")) await reloadAssignments();
     throw failure;
   }
-  await showOutcome(user, messages.value.members.removed(user.email));
+  await showOutcome(user, messages.value.removed[props.scope.kind](user.email));
 }
 
 /** Loads what the change of the roles of `user` affects and moves the focus to `text`. */
 async function showOutcome(user: User, text: string): Promise<void> {
   outcome.value = undefined;
   // One's own permissions follow from the roles, and the assignments are loaded again with them.
-  await (user.id === profile.value?.id ? reloadProject() : reloadAssignments());
+  const isOwn = user.id === profile.value?.id;
+  await (isOwn && props.reloadPermissions ? props.reloadPermissions() : reloadAssignments());
   outcome.value = text;
   await nextTick();
   notice.value?.focus();
 }
 
 function askToRemove({ user }: Assignment): string {
-  const { question, questionPrivate, questionSelf } = messages.value.members;
-  if (user.id === profile.value?.id) return questionSelf;
-  return props.project.visibility === "private"
-    ? questionPrivate(user.email)
-    : question(user.email);
+  const { question, questionRestricted, questionSelf } = messages.value;
+  const { kind } = props.scope;
+  if (user.id === profile.value?.id) return questionSelf[kind];
+  return props.isRestricted ? questionRestricted[kind](user.email) : question[kind](user.email);
 }
 
 function explainRemoval(error: unknown): string | undefined {
-  return isRefusal(error, "ASSIGNMENTS_CHANGED")
-    ? messages.value.members.changedMeanwhile
-    : undefined;
+  if (isRefusal(error, "ASSIGNMENTS_CHANGED")) return messages.value.changedMeanwhile;
+  return isRefusal(error, "DELEGATION_EXCEEDED") ? messages.value.removalExceeds : undefined;
 }
 
 async function retry(): Promise<void> {
@@ -122,11 +126,11 @@ async function retry(): Promise<void> {
     @retry="retry"
   />
   <p v-else-if="!assignments || !members" role="status" class="text-muted-foreground">
-    {{ messages.members.loading }}
+    {{ messages.loading }}
   </p>
   <div v-else class="space-y-10">
     <section :aria-labelledby="listTitleId" class="space-y-4">
-      <h2 :id="listTitleId" class="text-xl font-semibold">{{ messages.members.listTitle }}</h2>
+      <h2 :id="listTitleId" class="text-xl font-semibold">{{ messages.listTitle[scope.kind] }}</h2>
       <p
         v-if="outcome"
         ref="notice"
@@ -137,7 +141,7 @@ async function retry(): Promise<void> {
         {{ outcome }}
       </p>
       <p v-if="assignments.length === 0" class="text-muted-foreground">
-        {{ messages.members.empty }}
+        {{ messages.empty[scope.kind] }}
       </p>
       <ul v-else class="divide-y border-y">
         <li v-for="assignment in assignments" :key="assignment.user.id" class="space-y-3 py-4">
@@ -153,7 +157,7 @@ async function retry(): Promise<void> {
               @saved="handleSaved(assignment.user)"
             />
             <RowAction
-              :label="messages.members.remove"
+              :label="messages.remove"
               :subject="assignment.user.email"
               :question="askToRemove(assignment)"
               :run="() => remove(assignment)"
@@ -166,13 +170,13 @@ async function retry(): Promise<void> {
 
     <section :aria-labelledby="addTitleId" class="max-w-xl space-y-4">
       <div class="space-y-1">
-        <h2 :id="addTitleId" class="text-xl font-semibold">{{ messages.members.addTitle }}</h2>
-        <p class="text-sm text-muted-foreground">{{ messages.members.addDetail }}</p>
+        <h2 :id="addTitleId" class="text-xl font-semibold">{{ messages.addTitle }}</h2>
+        <p class="text-sm text-muted-foreground">{{ messages.addDetail[scope.kind] }}</p>
       </div>
       <div class="grid gap-2">
-        <Label :for="personId">{{ messages.members.person }}</Label>
+        <Label :for="personId">{{ messages.person }}</Label>
         <NativeSelect :id="personId" v-model="chosenId" class="w-full">
-          <option value="">{{ messages.members.choosePerson }}</option>
+          <option value="">{{ messages.choosePerson }}</option>
           <option v-for="user in candidates" :key="user.id" :value="user.id">
             {{ user.name }} ({{ user.email }})
           </option>
@@ -190,6 +194,18 @@ async function retry(): Promise<void> {
           @cancelled="chosenId = ''"
         />
       </div>
+      <NuxtLink
+        v-if="can('membership.invite')"
+        :to="{
+          path: `/${workspace.slug}/members`,
+          query: { scope: scope.id },
+          hash: `#${INVITATION_FORM_ID}`,
+        }"
+        :class="buttonVariants({ variant: 'outline', size: 'sm', class: 'touch-target' })"
+        @click="emit('left')"
+      >
+        {{ messages.invite }}
+      </NuxtLink>
     </section>
   </div>
 </template>

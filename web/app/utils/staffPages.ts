@@ -102,6 +102,7 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         label: defineMessages({ en: "Roles", id: "Peran" }),
         icon: KeyRound,
         visibleTo: ROLE_READING_PERMISSIONS,
+        isForEveryAssigner: true,
       },
       {
         id: "access",

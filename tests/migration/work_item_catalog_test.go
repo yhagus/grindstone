@@ -68,6 +68,7 @@ func testWorkItemCatalogs(t *testing.T) {
 		})
 	}
 	t.Run("descriptions", func(t *testing.T) { testTypeDescriptions(t, a) })
+	t.Run("their settings as a favorite", func(t *testing.T) { testFavoriteWorkItemSettings(t, a) })
 }
 
 // choices returns those of the workspace, in their order.
@@ -405,4 +406,15 @@ func testTypeDescriptions(t *testing.T, a identityAdmin) {
 	requireField(t, b, "description")
 	_, b = s.choice(t, priorityCatalog, s.owner, `{"name":"New","color":"#0091ff","description":"None"}`, 400, "VALIDATION_FAILED")
 	requireField(t, b, "description")
+}
+
+// testFavoriteWorkItemSettings keeps the page of the catalogs among the favorites of
+// those who may change them, and of nobody else.
+func testFavoriteWorkItemSettings(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "favorite-settings")
+	pins := pinAll(pin("destination", "work-item-settings"))
+	id, token := s.member(t, "favorite-settings-member")
+	a.refuse(t, token, s.w.ID, pins)
+	s.assign(t, s.w.ID, id, s.role(t, "Only settings", all("work_item.configure")...))
+	apiHTTP(t, a.base, "PATCH", navigationPath(s.w.ID), pins, token, 200, "")
 }

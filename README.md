@@ -547,8 +547,8 @@ navigation of their own in each workspace, which ends with the membership.
 - A list replaces the former one, and `[]` clears it.
 - The destinations are `home`, `projects`, `members`, `access` and `trash` for every member, `roles` for
   whoever may [read the roles](#roles-of-a-workspace), `workflows` for whoever may
-  [read the workflows](#workflows), and `settings` for whoever holds
-  `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
+  [read the workflows](#workflows), `work-item-settings` for whoever holds `work_item.configure`,
+  and `settings` for whoever holds `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
 - A project, folder or list can be a favorite of whoever can open it. A list follows the
   folder or project it is in, also after a move.
 - Answers leave out favorites that the caller may not open now. They stay saved and

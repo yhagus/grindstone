@@ -9,7 +9,6 @@ const props = defineProps<{
 }>();
 
 const { locale } = useLocale();
-const { formatDate } = useDates();
 const messages = useMessages(projectMessages);
 const treeTexts = useMessages(treeMessages);
 const contentsId = useId();
@@ -61,9 +60,6 @@ function describePerson(userId: string): string {
         <span class="min-w-0 wrap-anywhere">{{ project.name }}</span>
         <RestrictedMark v-if="treeEntry" :entry="treeEntry" class="mt-2 size-5" />
       </h1>
-      <p v-if="project.archivedAt" class="text-sm font-medium">
-        {{ messages.archived(formatDate(project.archivedAt)) }}
-      </p>
       <p
         v-if="project.description"
         class="max-w-3xl wrap-anywhere whitespace-pre-line text-muted-foreground"

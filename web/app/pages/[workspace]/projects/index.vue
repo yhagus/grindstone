@@ -25,6 +25,19 @@ const filter = computed<Filter>({
   },
 });
 
+const list = useTemplateRef("list");
+const { tree } = useWorkspaceTree();
+/** Changes with every project that the user finds, loses or sees changed anywhere in the workspace. */
+const projectRevisions = computed(() =>
+  tree.value?.projects
+    .map((project) => (project.isPathOnly ? "" : `${project.id}@${project.updatedAt}`))
+    .join(" "),
+);
+watch(projectRevisions, (_, previous) => {
+  // The first tree says nothing new.
+  if (previous !== undefined) void list.value?.checkAgain();
+});
+
 const load = computed(() => {
   const archived = filter.value === "archived";
   return (page: number) => {
@@ -50,6 +63,7 @@ const load = computed(() => {
     <ChoiceGroup v-model="filter" :name="messages.list.filter" :options="messages.list.filters" />
 
     <PagedList
+      ref="list"
       v-slot="{ item: project }"
       :name="`workspace:${workspace.id}:projects`"
       :load="load"

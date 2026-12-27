@@ -19,6 +19,9 @@ const node = computed(() => {
   const found = tree.value?.find(props.nodeId.toLowerCase());
   return found?.kind === props.kind && isReachedNode(found) ? found : undefined;
 });
+const archivedProject = computed(() =>
+  tree.value && node.value ? findArchivedProject(tree.value, node.value) : undefined,
+);
 /** Somebody may have added it since the tree was loaded, so an answer on its way still counts. */
 const isUnavailable = computed(() => tree.value !== undefined && !node.value && !isLoading.value);
 
@@ -43,6 +46,11 @@ announceBreadcrumbs(() => {
 
 <template>
   <div v-if="tree && node" class="space-y-8">
+    <ArchivedNotice
+      v-if="archivedProject?.archivedAt"
+      :project-id="archivedProject.id"
+      :archived-at="archivedProject.archivedAt"
+    />
     <div class="space-y-4">
       <div class="space-y-1">
         <p class="text-sm text-muted-foreground">{{ messages.kinds[kind] }}</p>

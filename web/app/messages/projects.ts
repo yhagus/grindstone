@@ -7,6 +7,11 @@ export const projectMessages = defineMessages({
     unknownPerson: "Unknown person",
     personLoading: "Loading the name",
     archived: (date: string) => `Archived on ${date}`,
+    archive: {
+      title: (date: string) => `This project was archived on ${date}`,
+      detail:
+        "It stays readable and is not on the way to deletion. Nothing in it can change until it is unarchived, except who has access. It can still be deleted.",
+    },
     visibilities: { workspace: "Open to the workspace", private: "Private" },
     list: {
       title: "Projects",
@@ -70,6 +75,10 @@ export const projectMessages = defineMessages({
       titleOf: (project: string) => `Settings of ${project}`,
       detail: (project: string) => `How ${project} is set up for everybody in it.`,
       notPermitted: "You do not have permission to change the settings of this project.",
+      archived: "The settings cannot change while the project is archived.",
+      lifecycle: "Archive and delete",
+      lifecycleDetail:
+        "An archived project stays readable for as long as you like and can be unarchived at any time. A deleted one goes to the Trash, where it can be restored for a limited time.",
       general: "General",
       identifierHint:
         "Links with the former identifier keep working after a change. It stays reserved for this project.",
@@ -118,6 +127,11 @@ export const projectMessages = defineMessages({
     unknownPerson: "Orang tidak dikenal",
     personLoading: "Memuat nama",
     archived: (date: string) => `Diarsipkan pada ${date}`,
+    archive: {
+      title: (date: string) => `Proyek ini diarsipkan pada ${date}`,
+      detail:
+        "Proyek ini tetap dapat dibaca dan tidak sedang menuju penghapusan. Isinya tidak dapat diubah sampai pengarsipannya dibatalkan, kecuali siapa yang memiliki akses. Proyek ini tetap dapat dihapus.",
+    },
     visibilities: { workspace: "Terbuka untuk ruang kerja", private: "Privat" },
     list: {
       title: "Proyek",
@@ -182,6 +196,10 @@ export const projectMessages = defineMessages({
       titleOf: (project: string) => `Pengaturan ${project}`,
       detail: (project: string) => `Bagaimana ${project} diatur untuk semua orang di dalamnya.`,
       notPermitted: "Anda tidak memiliki izin untuk mengubah pengaturan proyek ini.",
+      archived: "Pengaturan tidak dapat diubah selama proyek diarsipkan.",
+      lifecycle: "Arsipkan dan hapus",
+      lifecycleDetail:
+        "Proyek terarsip tetap dapat dibaca selama Anda mau, dan pengarsipannya dapat dibatalkan kapan saja. Proyek yang dihapus masuk ke Sampah dan dapat dipulihkan dari sana selama waktu terbatas.",
       general: "Umum",
       identifierHint:
         "Tautan dengan kode sebelumnya tetap berfungsi setelah perubahan. Kode itu tetap dicadangkan untuk proyek ini.",

@@ -15,6 +15,12 @@ useHead({ title: () => messages.value.settings.titleOf(props.project.name) });
 const { replaceProject } = useProjectAddress(props.workspace.id);
 const { data: members, error, refresh } = useWorkspaceMembers(props.workspace.id);
 const canUpdate = computed(() => props.project.permissions.includes("project.update"));
+
+const { tree } = useWorkspaceTree();
+const treeEntry = computed(() => {
+  const entry = tree.value?.find(props.project.id);
+  return entry?.isPathOnly === false ? entry : undefined;
+});
 </script>
 
 <template>
@@ -27,6 +33,7 @@ const canUpdate = computed(() => props.project.permissions.includes("project.upd
     <ProjectAccessNotice :workspace-id="workspace.id" :project="project" />
 
     <p v-if="!canUpdate">{{ messages.settings.notPermitted }}</p>
+    <p v-else-if="project.archivedAt">{{ messages.settings.archived }}</p>
     <LoadFailure v-else-if="error" :error="error.cause" @retry="refresh()" />
     <p v-else-if="!members" role="status" class="text-muted-foreground">
       {{ memberMessages.loading }}
@@ -38,5 +45,6 @@ const canUpdate = computed(() => props.project.permissions.includes("project.upd
       :members="members"
       @changed="replaceProject"
     />
+    <ProjectLifecycle v-if="treeEntry" :project="treeEntry" />
   </div>
 </template>

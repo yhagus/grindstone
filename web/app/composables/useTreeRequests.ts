@@ -21,6 +21,10 @@ interface TreeRequests {
    * of the folder when the edit started.
    */
   restrictFolder(folder: ReachedNode, updatedAt: string, restricted: boolean): Promise<SavedNode>;
+  /** Sets `project` aside or ends that. `updatedAt` is that of the project when the edit started. */
+  setArchived(project: ReachedEntry, updatedAt: string, isArchived: boolean): Promise<void>;
+  /** Moves an entry to the Trash with everything in it. */
+  trashEntry(entry: ReachedEntry): Promise<void>;
 }
 
 /**
@@ -62,6 +66,28 @@ export function useTreeRequests(workspace: MaybeRefOrGetter<string>): TreeReques
       const path = "/api/v1/workspaces/{workspaceId}/folders/{folderId}/restriction";
       return unwrap($api.PUT(path, { params, body: { updatedAt, restricted } }));
     },
+    async setArchived({ id }, updatedAt, isArchived) {
+      const params = { path: { workspaceId: toValue(workspace), projectId: id } };
+      const options = { params, body: { updatedAt } };
+      const path = "/api/v1/workspaces/{workspaceId}/projects/{projectId}";
+      await (isArchived
+        ? unwrap($api.POST(`${path}/archive`, options))
+        : unwrap($api.POST(`${path}/unarchive`, options)));
+    },
+    async trashEntry({ kind, id }) {
+      const workspaceId = toValue(workspace);
+      const path = "/api/v1/workspaces/{workspaceId}";
+      if (kind === "project") {
+        const params = { path: { workspaceId, projectId: id } };
+        await unwrap($api.DELETE(`${path}/projects/{projectId}`, { params }));
+      } else if (kind === "folder") {
+        const params = { path: { workspaceId, folderId: id } };
+        await unwrap($api.DELETE(`${path}/folders/{folderId}`, { params }));
+      } else {
+        const params = { path: { workspaceId, listId: id } };
+        await unwrap($api.DELETE(`${path}/lists/{listId}`, { params }));
+      }
+    },
     async moveNode({ kind, id, updatedAt }, container, beforeId) {
       const workspaceId = toValue(workspace);
       const body = { updatedAt, parentId: toParentId(container), beforeId };
@@ -79,6 +105,6 @@ export function useTreeRequests(workspace: MaybeRefOrGetter<string>): TreeReques
 }
 
 /** The API names the root of a project with an empty ID. */
-function toParentId(container: ReachedEntry): string {
+export function toParentId(container: ReachedEntry): string {
   return container.kind === "project" ? "" : container.id;
 }

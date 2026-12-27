@@ -59,6 +59,12 @@ type accessReader interface {
 // inside its transaction.
 type AccessWriter interface {
 	accessReader
+	// OutboxWriter records the events of the change, so that a refused or failed
+	// one leaves none.
+	OutboxWriter
+	// LockStaff reports whether the user with id exists and has an enabled Staff
+	// identity. Neither changes until the transaction ends.
+	LockStaff(ctx context.Context, id string) (eligible bool, err error)
 	// LockWorkspace returns the workspace with id to a member, locked until the
 	// transaction ends. It returns NotFound to anyone else. Nobody else changes
 	// roles, scopes and assignments of the workspace meanwhile.
@@ -158,6 +164,7 @@ func (s AccessState) Decide(userID, scopeID string) Decision {
 
 // DecideOn resolves the access of the user to the resource. The nearest scope
 // with an assignment decides alone, and a restricted one ends the search.
+// data.VisibleRecords repeats these rules for many records at once.
 func (s AccessState) DecideOn(userID string, r Resource) Decision {
 	scope := s.decidingScope(userID, r.ScopeID)
 	roles := s.assigned(userID, scope.ID)
@@ -225,25 +232,52 @@ func requirePermission(ctx context.Context, r accessReader, actor Actor, workspa
 	return Forbidden
 }
 
-// RequireActions returns Forbidden unless the actor may take every one of actions
-// on the resource, so a change made of several parts happens as a whole or not at
-// all. Naming no action is Forbidden too. It fails as accessReader.ActorAccess
-// does. Check a change with the workspace locked and inside its transaction.
+// LockForChange locks what decides whether the actor may change something in the
+// workspace, so a revocation takes effect wholly before the change or after it.
+// It returns Forbidden unless the actor has an enabled Staff identity and acts
+// under it, and NotFound unless they are a member. Background work calls it when
+// it runs, for the user who asked for it.
+func LockForChange(ctx context.Context, w AccessWriter, actor Actor, workspaceID string) (Workspace, error) {
+	if actor.Identity != StaffIdentity {
+		return Workspace{}, Forbidden
+	}
+	// Users are locked before workspaces everywhere.
+	eligible, err := w.LockStaff(ctx, actor.UserID)
+	if err != nil {
+		return Workspace{}, err
+	}
+	if !eligible {
+		return Workspace{}, Forbidden
+	}
+	return w.LockWorkspace(ctx, workspaceID, actor.UserID)
+}
+
+// RequireActions returns nil when the actor may take every one of actions on the
+// resource, so a change made of several parts happens as a whole or not at all.
+// Otherwise, and when it names no action, it returns Forbidden. A work item that
+// the actor may not view, and where they may take none of actions, is NotFound
+// instead, like one that does not exist. It fails as accessReader.ActorAccess
+// does. Check a change after LockForChange and inside its transaction.
 func RequireActions(ctx context.Context, r accessReader, actor Actor, workspaceID string, on Resource, actions ...Action) error {
 	state, err := r.ActorAccess(ctx, actor, workspaceID, on.ScopeID)
 	if err != nil {
 		return err
 	}
 	decision := state.DecideOn(actor.UserID, on)
-	if len(actions) == 0 {
-		return Forbidden
-	}
+	permitted := 0
 	for _, action := range actions {
-		if !decision.Permits(action) {
-			return Forbidden
+		if decision.Permits(action) {
+			permitted++
 		}
 	}
-	return nil
+	switch {
+	case len(actions) > 0 && permitted == len(actions):
+		return nil
+	case on.Kind == WorkItemResource && permitted == 0 && !decision.Allows(ViewWorkItem):
+		return NotFound
+	default:
+		return Forbidden
+	}
 }
 
 // requireDelegable returns DelegationExceeded when the change from before to

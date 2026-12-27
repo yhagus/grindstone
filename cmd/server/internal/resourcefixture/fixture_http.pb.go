@@ -21,6 +21,8 @@ const OperationFixtureServiceChangeItem = "/cmd.server.internal.resourcefixture.
 const OperationFixtureServiceDeleteItem = "/cmd.server.internal.resourcefixture.FixtureService/DeleteItem"
 const OperationFixtureServiceGetItem = "/cmd.server.internal.resourcefixture.FixtureService/GetItem"
 const OperationFixtureServiceGetNavigation = "/cmd.server.internal.resourcefixture.FixtureService/GetNavigation"
+const OperationFixtureServiceListItems = "/cmd.server.internal.resourcefixture.FixtureService/ListItems"
+const OperationFixtureServiceQueueChange = "/cmd.server.internal.resourcefixture.FixtureService/QueueChange"
 
 type FixtureServiceHTTPServer interface {
 	ChangeItem(context.Context, *ChangeItemRequest) (*ChangeItemResponse, error)
@@ -28,12 +30,19 @@ type FixtureServiceHTTPServer interface {
 	DeleteItem(context.Context, *DeleteItemRequest) (*DeleteItemResponse, error)
 	GetItem(context.Context, *GetItemRequest) (*ItemView, error)
 	GetNavigation(context.Context, *GetNavigationRequest) (*GetNavigationResponse, error)
+	// ListItems ListItems filters, sorts and groups by what the caller may view of each item.
+	ListItems(context.Context, *ListItemsRequest) (*ListItemsResponse, error)
+	// QueueChange QueueChange lets a worker make the change for the caller. It checks nothing
+	// itself, because their rights count when the worker runs.
+	QueueChange(context.Context, *ChangeItemRequest) (*QueueChangeResponse, error)
 }
 
 func RegisterFixtureServiceHTTPServer(s *http.Server, srv FixtureServiceHTTPServer) {
 	r := s.Route("/")
 	r.Handle("GET", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}", _FixtureService_GetItem0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/fixture/workspaces/{workspace_id}/items", _FixtureService_ListItems0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}", _FixtureService_ChangeItem0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/changes", _FixtureService_QueueChange0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}", _FixtureService_DeleteItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/fixture/workspaces/{workspace_id}/navigation", _FixtureService_GetNavigation0_HTTP_Handler(srv))
 }
@@ -60,6 +69,28 @@ func _FixtureService_GetItem0_HTTP_Handler(srv FixtureServiceHTTPServer) func(ct
 	}
 }
 
+func _FixtureService_ListItems0_HTTP_Handler(srv FixtureServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListItemsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFixtureServiceListItems)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListItems(ctx, req.(*ListItemsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListItemsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _FixtureService_ChangeItem0_HTTP_Handler(srv FixtureServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ChangeItemRequest
@@ -78,6 +109,28 @@ func _FixtureService_ChangeItem0_HTTP_Handler(srv FixtureServiceHTTPServer) func
 			return err
 		}
 		reply := out.(*ChangeItemResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _FixtureService_QueueChange0_HTTP_Handler(srv FixtureServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ChangeItemRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFixtureServiceQueueChange)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.QueueChange(ctx, req.(*ChangeItemRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*QueueChangeResponse)
 		return ctx.Result(200, reply)
 	}
 }
@@ -132,6 +185,11 @@ type FixtureServiceHTTPClient interface {
 	DeleteItem(ctx context.Context, req *DeleteItemRequest, opts ...http.CallOption) (rsp *DeleteItemResponse, err error)
 	GetItem(ctx context.Context, req *GetItemRequest, opts ...http.CallOption) (rsp *ItemView, err error)
 	GetNavigation(ctx context.Context, req *GetNavigationRequest, opts ...http.CallOption) (rsp *GetNavigationResponse, err error)
+	// ListItems ListItems filters, sorts and groups by what the caller may view of each item.
+	ListItems(ctx context.Context, req *ListItemsRequest, opts ...http.CallOption) (rsp *ListItemsResponse, err error)
+	// QueueChange QueueChange lets a worker make the change for the caller. It checks nothing
+	// itself, because their rights count when the worker runs.
+	QueueChange(ctx context.Context, req *ChangeItemRequest, opts ...http.CallOption) (rsp *QueueChangeResponse, err error)
 }
 
 type FixtureServiceHTTPClientImpl struct {
@@ -202,6 +260,42 @@ func (c *FixtureServiceHTTPClientImpl) GetNavigation(ctx context.Context, in *Ge
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListItems ListItems filters, sorts and groups by what the caller may view of each item.
+func (c *FixtureServiceHTTPClientImpl) ListItems(ctx context.Context, in *ListItemsRequest, opts ...http.CallOption) (*ListItemsResponse, error) {
+	var out ListItemsResponse
+	pattern := "/api/v1/fixture/workspaces/{workspace_id}/items"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationFixtureServiceListItems),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// QueueChange QueueChange lets a worker make the change for the caller. It checks nothing
+// itself, because their rights count when the worker runs.
+func (c *FixtureServiceHTTPClientImpl) QueueChange(ctx context.Context, in *ChangeItemRequest, opts ...http.CallOption) (*QueueChangeResponse, error) {
+	var out QueueChangeResponse
+	pattern := "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/changes"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationFixtureServiceQueueChange),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

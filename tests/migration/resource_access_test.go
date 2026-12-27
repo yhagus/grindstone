@@ -61,6 +61,14 @@ func testResourceAccess(t *testing.T) {
 	t.Run("another scope", func(t *testing.T) { testMovedItem(t, a) })
 	t.Run("who may ask", func(t *testing.T) { testItemPreviewAuthority(t, a) })
 	t.Run("navigation", func(t *testing.T) { testNavigation(t, a) })
+	t.Run("a collection", func(t *testing.T) { testItemCollection(t, a) })
+	t.Run("hidden fields", func(t *testing.T) { testHiddenFields(t, a) })
+	t.Run("a collection and the preview", func(t *testing.T) { testCollectionAgrees(t, a) })
+	t.Run("one moment", func(t *testing.T) { testCollectionMoment(t, a) })
+	t.Run("events of a change", func(t *testing.T) { testChangeEvents(t, a) })
+	t.Run("reductions", func(t *testing.T) { testReductions(t, a) })
+	t.Run("a change against a revocation", func(t *testing.T) { testRevocationRaces(t, a) })
+	t.Run("a background change", func(t *testing.T) { testBackgroundChange(t, a) })
 }
 
 // grant is one grant of a work item permission.
@@ -106,7 +114,8 @@ func (p preview) permits(action probe) bool {
 }
 
 // requireAccess requires that the user may take exactly the actions want on the
-// item, each named as in probe.name, by the preview and by the operations.
+// item, each named as in probe.name, by the preview and by the operations. An
+// item that they may not view answers as if it did not exist.
 func (s team) requireAccess(t *testing.T, userID, token, itemID string, want ...string) {
 	t.Helper()
 	p := s.preview(t, s.owner, userID, "work_item", itemID)
@@ -123,7 +132,10 @@ func (s team) requireAccess(t *testing.T, userID, token, itemID string, want ...
 			t.Errorf("preview allows %s = %t, want %t", action.name(), got, allowed)
 		}
 		s.state.ResetFixtureItem(t, itemID, action.from)
-		method, status, content := "PATCH", 403, "Untouched 1 "+action.from
+		method, status, content := "PATCH", 404, "Untouched 1 "+action.from
+		if slices.Contains(want, "view") {
+			status = 403
+		}
 		if action.body == "" {
 			method = "GET"
 		}
@@ -294,10 +306,7 @@ func testCombinedChange(t *testing.T, a identityAdmin) {
 	item := a.state.InsertFixtureItem(t, s.w.ID, project, s.w.OwnerID)
 	change := func(body string, status int, want string) {
 		t.Helper()
-		code := ""
-		if status == 403 {
-			code = "AUTH_FORBIDDEN"
-		}
+		code := map[int]string{403: "AUTH_FORBIDDEN", 404: "NOT_FOUND"}[status]
 		a.state.ResetFixtureItem(t, item, "pending")
 		apiHTTP(t, a.base, "PATCH", s.itemPath(item), body, token, status, code)
 		if got := a.state.FixtureItem(t, item); got != want {
@@ -306,6 +315,10 @@ func testCombinedChange(t *testing.T, a identityAdmin) {
 	}
 	link := `["` + unknownID + `"]`
 	change(`{"status":"ready"}`, 200, "Untouched 1 ready")
+	// One permitted part shows that the item exists, so the refusal of the other
+	// one may say so too. Without any it stays hidden.
+	change(`{"title":"Changed"}`, 404, "Untouched 1 pending")
+	change(`{}`, 404, "Untouched 1 pending")
 	change(`{"status":"ready","title":"Changed"}`, 403, "Untouched 1 pending")
 	change(`{"status":"ready","relatedIds":`+link+`}`, 403, "Untouched 1 pending")
 	change(`{"status":"ready","subItemIds":`+link+`}`, 403, "Untouched 1 pending")
@@ -482,6 +495,13 @@ func testNavigation(t *testing.T, a identityAdmin) {
 	t.Run("a role without a view of everything", func(t *testing.T) {
 		_, narrow := s.member(t, "navigating-narrow", s.role(t, "Narrow", append(all("membership.invite"), grant("view", "ASSIGNED_TO_ME", ""))...))
 		expect(t, narrow)
+	})
+	t.Run("the scopes of single visible items", func(t *testing.T) {
+		assignee, narrow := s.member(t, "navigating-assignee", s.role(t, "Assignee", grant("view", "ASSIGNED_TO_ME", "")))
+		a.state.InsertFixtureItem(t, s.w.ID, shared, assignee, assignee)
+		a.state.InsertFixtureItem(t, s.w.ID, otherProject, assignee, s.w.OwnerID)
+		a.state.InsertFixtureItem(t, s.w.ID, restricted, assignee, assignee)
+		expect(t, narrow, append(path, "past shared folder in folder")...)
 	})
 	t.Run("the whole workspace", func(t *testing.T) {
 		expect(t, s.owner, "workspace workspace in ", "project project in workspace", "folder folder in project", "shared folder in folder",

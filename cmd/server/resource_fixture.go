@@ -29,10 +29,14 @@ func resourceKinds(store *data.Store) map[biz.ResourceKind]biz.FindResource {
 	return map[biz.ResourceKind]biz.FindResource{biz.WorkItemResource: resourcefixture.Items{Store: store}.Find}
 }
 
-func registerResourceFixture(transports []transport.Server, store *data.Store) {
+func resourceFixtureHandlers(store *data.Store, outbox *biz.Outbox) map[string]biz.OutboxHandler {
+	return (&resourcefixture.Service{Store: store, Outbox: outbox}).Handlers()
+}
+
+func registerResourceFixture(transports []transport.Server, store *data.Store, outbox *biz.Outbox) {
 	for _, t := range transports {
 		if srv, ok := t.(*khttp.Server); ok {
-			resourcefixture.RegisterFixtureServiceHTTPServer(srv, &resourcefixture.Service{Store: store, Items: resourcefixture.Items{Store: store}})
+			resourcefixture.RegisterFixtureServiceHTTPServer(srv, &resourcefixture.Service{Store: store, Outbox: outbox})
 		}
 	}
 }

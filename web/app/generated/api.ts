@@ -1082,6 +1082,7 @@ export interface components {
             hiddenSections?: components["schemas"]["v1NavigationNames"];
             sectionOrder?: components["schemas"]["v1NavigationNames"];
             favorites?: components["schemas"]["v1Favorites"];
+            expandedBranches?: components["schemas"]["v1BranchIds"];
         };
         /** @description Ancestor is the project or a folder that contains the node. */
         NodeViewAncestor: {
@@ -1358,6 +1359,7 @@ export interface components {
             localSignInEnabled: boolean;
         };
         v1AssignedRoleIds: string[];
+        v1BranchIds: string[];
         v1ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
@@ -1429,7 +1431,8 @@ export interface components {
          */
         v1Favorite: {
             /** @enum {string} */
-            type: "destination";
+            type: "destination" | "project" | "folder" | "list";
+            /** @description The name of a destination, and the UUID of anything else. */
             id: string;
         };
         v1Favorites: components["schemas"]["v1Favorite"][];
@@ -1655,8 +1658,10 @@ export interface components {
             collapsedGroups: string[];
             hiddenSections: string[];
             sectionOrder: string[];
-            /** @description What the caller pinned, in their order. Destinations are home, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace. */
+            /** @description What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it. */
             favorites: components["schemas"]["v1Favorite"][];
+            /** @description The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller. */
+            expandedBranches: string[];
         };
         v1NavigationNames: string[];
         /** @description NodeView is a folder or list. */

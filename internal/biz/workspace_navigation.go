@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"errors"
+	"strings"
 )
 
 // WorkspaceNavigation is how a member arranged the sidebar of one workspace. The names
@@ -14,18 +15,26 @@ type WorkspaceNavigation struct {
 	CollapsedGroups, HiddenSections, SectionOrder []string
 	// Favorites are in the order of the member.
 	Favorites []Favorite
+	// ExpandedBranches are the IDs of the projects and folders that the member left
+	// open, whether they still exist or not.
+	ExpandedBranches []string
 }
 
 // DefaultNavigation returns the navigation of a member who never saved any.
 func DefaultNavigation() WorkspaceNavigation {
-	return WorkspaceNavigation{SidebarWidth: 240, CollapsedGroups: []string{}, HiddenSections: []string{}, SectionOrder: []string{}, Favorites: []Favorite{}}
+	return WorkspaceNavigation{SidebarWidth: 240, CollapsedGroups: []string{}, HiddenSections: []string{}, SectionOrder: []string{}, Favorites: []Favorite{}, ExpandedBranches: []string{}}
 }
 
 // FavoriteType says what a favorite points to.
 type FavoriteType string
 
-// FavoriteDestination is a page of the workspace, with its name as the ID.
-const FavoriteDestination FavoriteType = "destination"
+const (
+	// FavoriteDestination is a page of the workspace, with its name as the ID.
+	FavoriteDestination FavoriteType = "destination"
+	FavoriteProject     FavoriteType = "project"
+	FavoriteFolder                   = FavoriteType(FolderNode)
+	FavoriteList                     = FavoriteType(ListNode)
+)
 
 // Favorite points to something a member pinned. Stored ones may point to what
 // the member can no longer open.
@@ -34,37 +43,80 @@ type Favorite struct {
 	ID   string
 }
 
-// openTo reports whether the member with userID may open what f points to. state
-// holds every scope of the workspace and what the member holds there. It is the
-// only place that decides it: a new FavoriteType adds its check here. What does
-// not exist and what the member may not open are alike.
-func (f Favorite) openTo(userID string, state AccessState) bool {
+// canonical returns f with its ID as PostgreSQL writes it. The name of a
+// destination stays as it is.
+func (f Favorite) canonical() Favorite {
 	if f.Type != FavoriteDestination {
-		return false
+		f.ID = strings.ToLower(f.ID)
 	}
-	switch f.ID {
-	case "home", "members", "access":
-		return true
-	case "roles":
-		return state.readsRoles(userID)
-	case "settings":
-		return state.Decide(userID, state.WorkspaceID).Allows(UpdateWorkspace)
-	default:
-		return false
-	}
+	return f
 }
 
-// visibleTo returns n without the favorites that the member with userID may not
-// open in state, which openTo describes.
-func (n WorkspaceNavigation) visibleTo(userID string, state AccessState) WorkspaceNavigation {
+// favoriteAccess is what decides which favorites a member may open.
+type favoriteAccess struct {
+	userID string
+	// state holds every scope of the workspace and what the member holds there.
+	state AccessState
+	// nodes are the folders and lists that the favorites name, by ID, as far as
+	// the workspace has them.
+	nodes map[string]Node
+}
+
+// openTo reports whether the member may open what f points to. It is the only
+// place that decides it: a new FavoriteType adds its check here. What does not
+// exist and what the member may not open are alike.
+func (f Favorite) openTo(member favoriteAccess) bool {
+	state, userID := member.state, member.userID
+	switch f.Type {
+	case FavoriteDestination:
+		switch f.ID {
+		case "home", "projects", "members", "access":
+			return true
+		case "roles":
+			return state.readsRoles(userID)
+		case "settings":
+			return state.Decide(userID, state.WorkspaceID).Allows(UpdateWorkspace)
+		}
+	case FavoriteProject:
+		return state.Scopes[f.ID].Kind == ProjectScope && state.Decide(userID, f.ID).Reaches()
+	case FavoriteFolder, FavoriteList:
+		n, found := member.nodes[f.ID]
+		return found && FavoriteType(n.Kind) == f.Type && state.Decide(userID, n.ScopeID()).Reaches()
+	}
+	return false
+}
+
+// visibleTo returns n without the favorites that the actor may not open now,
+// which openTo describes. It fails as navigationReader.ActorWorkspaceAccess does.
+func (n WorkspaceNavigation) visibleTo(ctx context.Context, r favoriteReader, actor Actor, workspaceID string) (WorkspaceNavigation, error) {
+	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
+	if err != nil {
+		return WorkspaceNavigation{}, err
+	}
+	var ids []string
+	for _, f := range n.Favorites {
+		if f.Type == FavoriteFolder || f.Type == FavoriteList {
+			ids = append(ids, f.ID)
+		}
+	}
+	member := favoriteAccess{userID: actor.UserID, state: state, nodes: map[string]Node{}}
+	if len(ids) > 0 {
+		nodes, err := r.NodesByID(ctx, workspaceID, ids)
+		if err != nil {
+			return WorkspaceNavigation{}, err
+		}
+		for _, node := range nodes {
+			member.nodes[node.ID] = node
+		}
+	}
 	open := []Favorite{}
 	for _, f := range n.Favorites {
-		if f.openTo(userID, state) {
+		if f.openTo(member) {
 			open = append(open, f)
 		}
 	}
 	n.Favorites = open
-	return n
+	return n, nil
 }
 
 // NavigationPatch holds the changes of a navigation. Nil leaves a field as it
@@ -74,6 +126,7 @@ type NavigationPatch struct {
 	Collapsed                                     *bool
 	CollapsedGroups, HiddenSections, SectionOrder *[]string
 	Favorites                                     *[]Favorite
+	ExpandedBranches                              *[]string
 }
 
 func (patch NavigationPatch) apply(n *WorkspaceNavigation) {
@@ -82,25 +135,51 @@ func (patch NavigationPatch) apply(n *WorkspaceNavigation) {
 	replace(&n.CollapsedGroups, patch.CollapsedGroups)
 	replace(&n.HiddenSections, patch.HiddenSections)
 	replace(&n.SectionOrder, patch.SectionOrder)
-	replace(&n.Favorites, patch.Favorites)
+	if patch.Favorites != nil {
+		n.Favorites = make([]Favorite, len(*patch.Favorites))
+		for i, f := range *patch.Favorites {
+			n.Favorites[i] = f.canonical()
+		}
+	}
+	if patch.ExpandedBranches != nil {
+		n.ExpandedBranches = make([]string, len(*patch.ExpandedBranches))
+		for i, id := range *patch.ExpandedBranches {
+			n.ExpandedBranches[i] = strings.ToLower(id)
+		}
+	}
+}
+
+// favoriteReader reads what decides which favorites an actor may open.
+type favoriteReader interface {
+	navigationReader
+	// NodesByID returns the folders and lists of the workspace with ids, in any
+	// order. It leaves out an ID that the workspace does not have, also one that is
+	// no UUID.
+	NodesByID(ctx context.Context, workspaceID string, ids []string) ([]Node, error)
+}
+
+// NavigationSnapshot reads the navigation of a member and what decides access to
+// their favorites at one moment.
+type NavigationSnapshot interface {
+	favoriteReader
+	// Navigation returns what the member saved, DefaultNavigation when that is
+	// nothing.
+	Navigation(ctx context.Context, workspaceID, userID string) (WorkspaceNavigation, error)
 }
 
 // NavigationRepo stores the navigation of members until their membership ends.
 type NavigationRepo interface {
-	navigationReader
 	memberWorkspaceReader
-	// Navigation returns what the member saved, DefaultNavigation when that is
-	// nothing.
-	Navigation(ctx context.Context, workspaceID, userID string) (WorkspaceNavigation, error)
+	WithNavigationSnapshot(context.Context, func(NavigationSnapshot) error) error
 	WithNavigationTransaction(context.Context, func(NavigationWriter) error) error
 }
 
 // NavigationWriter changes the navigation of a member inside one transaction.
 type NavigationWriter interface {
 	workspaceLocker
-	navigationReader
-	// LockNavigation returns what Navigation does, locked until the transaction
-	// ends. Call it after LockForChange, which keeps the membership.
+	favoriteReader
+	// LockNavigation returns what NavigationSnapshot.Navigation does, locked until
+	// the transaction ends. Call it after LockForChange, which keeps the membership.
 	LockNavigation(ctx context.Context, workspaceID, userID string) (WorkspaceNavigation, error)
 	// SaveNavigation replaces the navigation that LockNavigation returned.
 	SaveNavigation(ctx context.Context, workspaceID, userID string, n WorkspaceNavigation) error
@@ -116,15 +195,19 @@ type NavigationUsecase struct {
 // Navigation returns the navigation of the actor, without the favorites they may
 // not open now.
 func (uc NavigationUsecase) Navigation(ctx context.Context, actor Actor, workspaceID string) (WorkspaceNavigation, error) {
-	n, err := uc.Repo.Navigation(ctx, workspaceID, actor.UserID)
-	if err != nil {
-		return WorkspaceNavigation{}, err
-	}
-	state, err := uc.Repo.ActorWorkspaceAccess(ctx, actor, workspaceID)
+	var visible WorkspaceNavigation
+	err := uc.Repo.WithNavigationSnapshot(ctx, func(r NavigationSnapshot) error {
+		n, err := r.Navigation(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		visible, err = n.visibleTo(ctx, r, actor, workspaceID)
+		return err
+	})
 	if err != nil {
 		return WorkspaceNavigation{}, uc.hideFromOthers(ctx, actor, workspaceID, err)
 	}
-	return n.visibleTo(actor.UserID, state), nil
+	return visible, nil
 }
 
 // Update applies patch to the navigation of the actor and returns it as
@@ -137,23 +220,19 @@ func (uc NavigationUsecase) Update(ctx context.Context, actor Actor, workspaceID
 		if err != nil {
 			return err
 		}
-		state, err := w.ActorWorkspaceAccess(ctx, actor, workspace.ID)
-		if err != nil {
-			return err
-		}
-		if patch.Favorites != nil {
-			for _, f := range *patch.Favorites {
-				if !f.openTo(actor.UserID, state) {
-					return UnknownFavorite
-				}
-			}
-		}
 		n, err := w.LockNavigation(ctx, workspace.ID, actor.UserID)
 		if err != nil {
 			return err
 		}
 		patch.apply(&n)
-		visible = n.visibleTo(actor.UserID, state)
+		visible, err = n.visibleTo(ctx, w, actor, workspace.ID)
+		if err != nil {
+			return err
+		}
+		// Stored favorites may be out of reach, but new ones may not.
+		if patch.Favorites != nil && len(visible.Favorites) < len(n.Favorites) {
+			return UnknownFavorite
+		}
 		return w.SaveNavigation(ctx, workspace.ID, actor.UserID, n)
 	})
 	if err != nil {

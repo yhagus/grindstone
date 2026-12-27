@@ -17,6 +17,8 @@ export const workItemMessages = defineMessages({
       due: (day: string) => `Due ${day}`,
       priority: (priority: string) => `Priority: ${priority}`,
       assignees: (people: string) => `Assigned to ${people}`,
+      parent: (parent: string) => `Sub-item of ${parent}`,
+      hiddenParent: "Sub-item of a work item that you may not view",
     },
     fields: {
       title: "Title",
@@ -72,6 +74,12 @@ export const workItemMessages = defineMessages({
         `Nothing was created. This list needs a value in ${fields}, which you may not fill in. Ask somebody who manages the list to add a default.`,
       hiddenFields:
         "Nothing was created. This list needs a value in a field that you may not view. Ask somebody who manages the list.",
+      parentForbidden:
+        "Nothing was created, because you may no longer add sub-items to the parent or set every field. The form now has only the fields that you may set. Check it, then create the work item again.",
+      parentGone:
+        "Nothing was created. The parent is no longer available to you, or it is in another project.",
+      unfitting:
+        "Some of what you entered cannot be set in this list and is not saved with the work item. It is still there when you go back to the other list.",
     },
     withoutWorkflow: {
       title: "This list has no workflow",
@@ -119,10 +127,14 @@ export const workItemMessages = defineMessages({
         status_replaced: "replaced the status, because the workflow changed",
         linked: "linked a work item",
         unlinked: "removed a link",
+        parent_changed: "changed the hierarchy",
       },
       set: (value: string) => `set to ${value}`,
       replaced: (before: string, after: string) => `from ${before} to ${after}`,
       cleared: (before: string) => `removed, was ${before}`,
+      /** A sub-item that the work item got or lost. */
+      subItemAdded: (item: string) => `added ${item}`,
+      subItemRemoved: (item: string) => `took out ${item}`,
       /** Stands for work items that the user may not view. */
       hiddenItems: (count: number) =>
         count === 1
@@ -152,6 +164,8 @@ export const workItemMessages = defineMessages({
       due: (day: string) => `Tenggat ${day}`,
       priority: (priority: string) => `Prioritas: ${priority}`,
       assignees: (people: string) => `Ditugaskan kepada ${people}`,
+      parent: (parent: string) => `Subitem dari ${parent}`,
+      hiddenParent: "Subitem dari item kerja yang tidak dapat Anda lihat",
     },
     fields: {
       title: "Judul",
@@ -206,6 +220,12 @@ export const workItemMessages = defineMessages({
         `Belum ada yang dibuat. Daftar ini memerlukan nilai untuk ${fields}, yang tidak dapat Anda isi. Minta orang yang mengelola daftar untuk menambahkan nilai bawaan.`,
       hiddenFields:
         "Belum ada yang dibuat. Daftar ini memerlukan nilai dalam bidang yang tidak dapat Anda lihat. Minta bantuan orang yang mengelola daftar.",
+      parentForbidden:
+        "Belum ada yang dibuat, karena Anda tidak lagi dapat menambah subitem pada induknya atau mengisi setiap bidang. Formulir sekarang hanya memuat bidang yang dapat Anda isi. Periksa dahulu, lalu buat item kerja lagi.",
+      parentGone:
+        "Belum ada yang dibuat. Induknya tidak lagi tersedia bagi Anda, atau berada di proyek lain.",
+      unfitting:
+        "Sebagian isian Anda tidak dapat diisi di daftar ini dan tidak disimpan bersama item kerja. Isian itu masih ada ketika Anda kembali ke daftar sebelumnya.",
     },
     withoutWorkflow: {
       title: "Daftar ini tidak memiliki alur kerja",
@@ -253,10 +273,13 @@ export const workItemMessages = defineMessages({
         status_replaced: "mengganti status, karena alur kerjanya berubah",
         linked: "menautkan item kerja",
         unlinked: "menghapus tautan",
+        parent_changed: "mengubah hierarki",
       },
       set: (value: string) => `diisi dengan ${value}`,
       replaced: (before: string, after: string) => `dari ${before} menjadi ${after}`,
       cleared: (before: string) => `dihapus, sebelumnya ${before}`,
+      subItemAdded: (item: string) => `ditambah ${item}`,
+      subItemRemoved: (item: string) => `dikeluarkan ${item}`,
       hiddenItems: (count: number) => `${count} item kerja yang tidak dapat Anda lihat`,
       before: "Sebelum",
       after: "Sesudah",

@@ -167,7 +167,7 @@ props.openItem.registerSectionControls("relationships", async () => {
             :workspace-id="workspaceId"
             :label="messages.add.item"
             :most="1"
-            :excluded-ids="[itemId]"
+            :is-offered="({ id }) => id !== itemId"
             :error="itemError"
           />
           <Alert v-if="problem" variant="destructive">
@@ -185,21 +185,12 @@ props.openItem.registerSectionControls("relationships", async () => {
         </template>
       </form>
     </template>
-    <Alert v-else-if="isInputLost" variant="destructive">
-      <CircleAlert aria-hidden="true" />
-      <AlertDescription>
-        <p>{{ messages.add.permissionLost }}</p>
-        <p class="wrap-anywhere text-foreground">{{ lostInput }}</p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          class="mt-2 touch-target text-foreground"
-          @click="discard"
-        >
-          {{ messages.add.discard }}
-        </Button>
-      </AlertDescription>
-    </Alert>
+    <LostInput
+      v-else-if="isInputLost"
+      :detail="messages.add.permissionLost"
+      :input="lostInput"
+      :discard-label="messages.add.discard"
+      @discard="discard"
+    />
   </div>
 </template>

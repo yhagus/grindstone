@@ -221,6 +221,12 @@ export function nameWorkItem({ key, title }: Pick<WorkItem, "key" | "title">): s
   return `${key}: ${title}`;
 }
 
+/** What to call the parent of a work item. `undefined` without one, and for one that the user may not view. */
+export function nameParent({ parent }: Pick<WorkItem, "parent">): string | undefined {
+  const { key, title } = parent ?? {};
+  return key === undefined || title === undefined ? undefined : nameWorkItem({ key, title });
+}
+
 /** The address of a work item in the workspace at `slug`. */
 export function toWorkItemPath(slug: string, key: string): string {
   return `/${slug}/work-items/${key}`;

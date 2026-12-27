@@ -7,26 +7,45 @@ import { workItemMessages } from "~/messages/workItems";
 const props = defineProps<{
   workspaceId: string;
   listId: string;
+  parentId?: string;
+  sendInTurn?: OpenWorkItem["changeBeside"];
   form: WorkItemForm;
   reloadForm: () => Promise<void>;
 }>();
 const emit = defineEmits<{ created: [item: WorkItem]; edited: [isEdited: boolean] }>();
+const entered = defineModel<Partial<NewWorkItem>>("entered", { required: true });
 
 const { $api } = useNuxtApp();
 const messages = useMessages(workItemMessages);
 const { describeApiError } = useApiErrorMessages();
 
-const { content, isEdited, discard } = useRebasedEdit(() => startWorkItem(props.form));
+const { content, edits, isEdited, discard } = useRebasedEdit(() => startWorkItem(props.form));
+/** What the user entered for another list and cannot set in this one. It stays for when they go back. */
+const unfitting = keepFields(entered.value, (field) => !fitsList(field));
+content.value = applyEdits<NewWorkItem>(content.value, keepFields(entered.value, fitsList));
+watch(
+  edits,
+  (current) => {
+    entered.value = { ...unfitting, ...current };
+  },
+  // Whoever hears of the creation finds the state after it.
+  { flush: "sync" },
+);
+/** Another workflow has statuses of its own, so to lose the choice of one surprises nobody. */
+const isInputUnfitting = Object.keys(unfitting).some((field) => field !== "statusId");
 reportUnsavedEdits(isEdited);
 watch(isEdited, (current) => emit("edited", current), { immediate: true });
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   const params = { path: { workspaceId: props.workspaceId } };
-  const body = toWorkItemCreation(props.listId, props.form, content.value);
+  const body = {
+    ...toWorkItemCreation(props.listId, props.form, content.value),
+    parentId: props.parentId,
+  };
+  const send = () =>
+    unwrap($api.POST("/api/v1/workspaces/{workspaceId}/work-items", { params, body }));
   try {
-    const item = await unwrap(
-      $api.POST("/api/v1/workspaces/{workspaceId}/work-items", { params, body }),
-    );
+    const item = await (props.sendInTurn ? props.sendInTurn(send) : send());
     discard();
     emit("created", item);
   } catch (refusal) {
@@ -43,7 +62,11 @@ const {
 } = useWorkItemFieldErrors(error, () => content.value);
 const problem = computed(() => {
   if (!error.value) return undefined;
-  if (isRefusal(error.value, "AUTH_FORBIDDEN")) return messages.value.create.permissionChanged;
+  const { permissionChanged, parentForbidden, parentGone } = messages.value.create;
+  if (isRefusal(error.value, "AUTH_FORBIDDEN")) {
+    return props.parentId ? parentForbidden : permissionChanged;
+  }
+  if (rejectedFields(error.value).includes("parentId")) return parentGone;
   const isExplainedBeside = isExplained.value || customFieldKeys.value.length > 0;
   return describeMissingFields() ?? (isExplainedBeside ? undefined : describeApiError(error.value));
 });
@@ -83,8 +106,17 @@ function canSet(field: keyof WorkItemValues): boolean {
   return editable.includes(toWorkItemFieldKey(field));
 }
 
-function change(edits: Partial<Pick<NewWorkItem, StandardWorkItemField | "statusId">>): void {
-  content.value = { ...content.value, ...edits };
+/** Whether something entered for another list of the project can be set in this one too. */
+function fitsList(field: keyof NewWorkItem): boolean {
+  if (field === "title" || field === "typeId") return true;
+  if (field === "statusId") {
+    return props.form.statuses.some(({ id }) => id === entered.value.statusId);
+  }
+  return canSet(field);
+}
+
+function change(changes: Partial<Pick<NewWorkItem, StandardWorkItemField | "statusId">>): void {
+  content.value = { ...content.value, ...changes };
 }
 
 function changeCustomField({ key }: CustomField, value: CustomFieldValue): void {
@@ -112,6 +144,7 @@ function chooseAssignees(assignees: readonly string[]): void {
       <CircleAlert aria-hidden="true" />
       <AlertDescription>{{ problem }}</AlertDescription>
     </Alert>
+    <p v-if="isInputUnfitting" role="status" class="text-sm">{{ messages.create.unfitting }}</p>
 
     <TextField
       :model-value="content.title"

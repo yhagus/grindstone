@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { RouteLocationRaw } from "vue-router";
-
 import type { components } from "~/generated/api";
 import { relationshipMessages } from "~/messages/relationships";
 
@@ -14,7 +12,7 @@ const props = defineProps<{
   item: WorkItem;
 }>();
 
-const route = useRoute();
+const toItemLink = useWorkItemLink(props.workspace.slug);
 const messages = useMessages(relationshipMessages);
 const { describeApiError } = useApiErrorMessages();
 const frame = useTemplateRef("frame");
@@ -48,13 +46,6 @@ const refusal = shallowRef<unknown>();
 const problem = computed(
   () => refusal.value && (explainRemoval(refusal.value) ?? describeApiError(refusal.value)),
 );
-
-/** Over a list, the other work item opens there too. */
-function toItemLink(key: string): RouteLocationRaw {
-  return route.params.key === undefined
-    ? toOpenWorkItem(route.query, key)
-    : toWorkItemPath(props.workspace.slug, key);
-}
 
 function handleLinked(relationship: string, item: string): void {
   refusal.value = undefined;

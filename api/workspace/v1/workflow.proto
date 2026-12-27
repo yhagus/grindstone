@@ -301,7 +301,7 @@ message DeleteWorkflowTransitionRequest {
 }
 message DeleteWorkflowTransitionResponse {}
 // TransitionRequirement is one requirement to store. The server checks key and name,
-// which depend on the kind.
+// which depend on the kind. The name of a custom field comes from the field.
 message TransitionRequirement {
   string kind = 1 [(buf.validate.field).string = {in: ["field", "custom_field", "relationship", "review_link", "children_finished"]}];
   optional string key = 2;

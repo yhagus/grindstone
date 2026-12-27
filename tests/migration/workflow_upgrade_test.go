@@ -114,6 +114,7 @@ func TestWorkflowUpgrade(t *testing.T) {
 			newStatus("Closed", "#30a46c", s.categories(t)[0].ID)+`]}`, 201, "")
 		w, edge := s.draw(t, w, "Open", "Closed")
 		s.permit(t, s.owner, w, []matrixChange{allow(workspaceRole{ID: roles[3].ID}, edge)}, 200, "")
+		s.requirable(t)
 		w = s.require(t, w, edge, needsQA, needsChildren)
 		s.alter(t, s.owner, "PATCH", "", w, `"childrenPolicy":"block"`, 200, "")
 		b, _ := apiHTTP(t, s.base, "GET", s.path("projects/"+existing.ID), "", s.owner, 200, "")

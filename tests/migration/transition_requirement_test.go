@@ -20,6 +20,7 @@ func testTransitionRequirements(t *testing.T) {
 	a := newRoleAdmin(t, addr)
 	t.Run("editing", func(t *testing.T) { testRequirementEdits(t, a) })
 	t.Run("refused requirements", func(t *testing.T) { testRefusedRequirements(t, a) })
+	t.Run("the fields that teams define", func(t *testing.T) { testRequiredCustomFields(t, a) })
 	t.Run("the policy", func(t *testing.T) { testChildrenPolicy(t, a) })
 	t.Run("hidden fields in a workflow", func(t *testing.T) { testHiddenRequirements(t, a) })
 	t.Run("missing values", func(t *testing.T) { testMissingValues(t, a) })
@@ -40,6 +41,13 @@ const (
 	needsReview   = `{"kind":"review_link"}`
 	needsChildren = `{"kind":"children_finished"}`
 )
+
+// requirable adds the custom fields that needsQA and needsCriteria name.
+func (s team) requirable(t *testing.T) {
+	t.Helper()
+	s.field(t, "qa_engineer", "QA engineer", "user", "")
+	s.field(t, "acceptance_criteria", "Acceptance criteria", "long_text", "")
+}
 
 // demand asks for requirements as the only ones of the edge, as the owner of token.
 func (s team) demand(t *testing.T, token string, w workflow, edge transition, requirements []string, status int, code string) (workflow, []byte) {
@@ -70,13 +78,14 @@ func withoutIDs(t *testing.T, requirements []requirement) []requirement {
 
 func testRequirementEdits(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "requirement-editing")
+	s.requirable(t)
 	w, edge := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
 	w, other := s.draw(t, w, "Ready to Test", "Done")
 	p, _ := s.project(t, s.owner, "REQUIRE", selects(w.ID), 201, "")
 	list, seen := s.list(t, p, "List", ""), a.audited(t)
 	shouted := edge
 	shouted.ID = strings.ToUpper(edge.ID)
-	changed := s.require(t, w, shouted, `{"kind":"custom_field","key":"qa_engineer","name":" QA engineer "}`, needsPriority, needsBlocking, needsReview, needsChildren)
+	changed := s.require(t, w, shouted, needsQA, needsPriority, needsBlocking, needsReview, needsChildren)
 	want := []requirement{{Kind: "custom_field", Key: "qa_engineer", Name: "QA engineer"}, {Kind: "field", Key: "priority"},
 		{Kind: "relationship", Key: "blocks"}, {Kind: "review_link"}, {Kind: "children_finished"}}
 	if got := withoutIDs(t, changed.Transitions[0].Requirements); !reflect.DeepEqual(got, want) {
@@ -114,12 +123,17 @@ func testRequirementEdits(t *testing.T, a identityAdmin) {
 
 func testRefusedRequirements(t *testing.T, a identityAdmin) {
 	s, other := a.newTeam(t, "requirement-refusing"), a.newTeam(t, "requirement-refusing-elsewhere")
+	s.requirable(t)
 	w, edge := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
 	_, neighboring := s.draw(t, s.delivery(t, "Neighbor"), "Pending", "Done")
 	w = s.require(t, w, edge, needsReview)
 	many := make([]string, 51)
 	for i := range many {
-		many[i] = `{"kind":"custom_field","key":"field-` + strconv.Itoa(i) + `","name":"Field"}`
+		key := "field_" + strconv.Itoa(i)
+		many[i] = `{"kind":"custom_field","key":"` + key + `"}`
+		if i < 50 {
+			s.field(t, key, "Field", "text", "")
+		}
 	}
 	for _, c := range []struct {
 		name, requirement, field string
@@ -130,8 +144,6 @@ func testRefusedRequirements(t *testing.T, a identityAdmin) {
 		{"a name for a standard field", `{"kind":"field","key":"type","name":"Type"}`, "requirements.1.name"},
 		{"no key", `{"kind":"custom_field","name":"QA engineer"}`, "requirements.1.key"},
 		{"a key with a space", `{"kind":"custom_field","key":"qa engineer","name":"QA engineer"}`, "requirements.1.key"},
-		{"no name", `{"kind":"custom_field","key":"qa_engineer"}`, "requirements.1.name"},
-		{"a blank name", `{"kind":"custom_field","key":"qa_engineer","name":" "}`, "requirements.1.name"},
 		{"a long name", `{"kind":"custom_field","key":"qa_engineer","name":"` + strings.Repeat("ä", 101) + `"}`, "requirements.1.name"},
 		{"an unknown relationship", `{"kind":"relationship","key":"likes"}`, "requirements.1.key"},
 		{"a key for the children", `{"kind":"children_finished","key":"all"}`, "requirements.1.key"},
@@ -163,6 +175,47 @@ func testRefusedRequirements(t *testing.T, a identityAdmin) {
 	s.demand(t, "", w, edge, nil, 401, "AUTH_UNAUTHENTICATED")
 	s.requireWorkflow(t, w)
 	s.demand(t, designer, w, edge, many[:50], 200, "")
+}
+
+// testRequiredCustomFields requires fields of the workspace, which it then needs.
+func testRequiredCustomFields(t *testing.T, a identityAdmin) {
+	s, other := a.newTeam(t, "requirement-defining"), a.newTeam(t, "requirement-defining-elsewhere")
+	w, edge := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
+	field := s.field(t, "environment", "Environment", "text", "")
+	other.field(t, "foreign", "Foreign", "text", "")
+	for _, key := range []string{"foreign", "invented"} {
+		_, b := s.demand(t, s.owner, w, edge, []string{needsReview, `{"kind":"custom_field","key":"` + key + `","name":"Invented"}`}, 400, "VALIDATION_FAILED")
+		requireFields(t, b, "requirements.1.key")
+	}
+	s.requireWorkflow(t, w)
+	requireNames := func(want ...requirement) {
+		t.Helper()
+		if got := withoutIDs(t, s.reread(t, w).Transitions[0].Requirements); !reflect.DeepEqual(got, want) {
+			t.Errorf("the edge requires %+v, want %+v", got, want)
+		}
+	}
+	// The name is that of the field, whatever the request calls it.
+	for _, name := range []string{"", `,"name":"Somewhere"`} {
+		w = s.require(t, w, edge, `{"kind":"custom_field","key":"environment"`+name+`}`)
+		requireNames(requirement{Kind: "custom_field", Key: "environment", Name: "Environment"})
+	}
+	s.undefine(t, s.owner, field.ID, 409, "CUSTOM_FIELD_IN_USE")
+	s.requireCustomFields(t, field)
+	w = s.require(t, w, edge)
+	s.undefine(t, s.owner, field.ID, 204, "")
+
+	// What was stored before a requirement had to name a field stays, but gets no
+	// company of its kind.
+	s.state.RequireField(t, edge.ID, "qa-engineer", "QA engineer")
+	legacy := requirement{Kind: "custom_field", Key: "qa-engineer", Name: "QA engineer"}
+	requireNames(legacy)
+	w = s.require(t, w, edge, needsReview, `{"kind":"custom_field","key":"qa-engineer","name":"Somebody"}`)
+	requireNames(requirement{Kind: "review_link"}, legacy)
+	_, b := s.demand(t, s.owner, w, edge, []string{`{"kind":"custom_field","key":"qa_engineer","name":"QA engineer"}`}, 400, "VALIDATION_FAILED")
+	requireFields(t, b, "requirements.0.key")
+	w = s.require(t, w, edge)
+	_, b = s.demand(t, s.owner, w, edge, []string{`{"kind":"custom_field","key":"qa-engineer","name":"QA engineer"}`}, 400, "VALIDATION_FAILED")
+	requireFields(t, b, "requirements.0.key")
 }
 
 func testChildrenPolicy(t *testing.T, a identityAdmin) {
@@ -206,6 +259,7 @@ func (s team) storeGrants(t *testing.T, r workspaceRole, grants ...roleGrant) {
 // fields that it requires.
 func testHiddenRequirements(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "requirement-hiding")
+	s.requirable(t)
 	w, edge := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
 	w = s.require(t, w, edge, needsQA, needsPriority, needsReview, needsBlocking, needsChildren)
 	p, _ := s.project(t, s.owner, "HIDING", selects(w.ID), 201, "")

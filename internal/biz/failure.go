@@ -158,6 +158,41 @@ const (
 	LabelChanged Failure = "LABEL_CHANGED"
 	// LabelNameTaken rejects a name that another label of the project has.
 	LabelNameTaken Failure = "LABEL_NAME_TAKEN"
+	// CustomFieldChanged rejects an edit that started from an earlier state of the field.
+	CustomFieldChanged Failure = "CUSTOM_FIELD_CHANGED"
+	// CustomFieldKeyTaken rejects a key that another field of the workspace has.
+	CustomFieldKeyTaken Failure = "CUSTOM_FIELD_KEY_TAKEN"
+	// CustomFieldInUse stops deleting a field that a project or list enables or a
+	// transition requires, and a configuration that a stored value does not fit. The
+	// Trash counts too.
+	CustomFieldInUse Failure = "CUSTOM_FIELD_IN_USE"
+	// FieldConfigurationChanged rejects a change that started from other fields than
+	// the project or list has now.
+	FieldConfigurationChanged Failure = "FIELD_CONFIGURATION_CHANGED"
+	// UnknownCustomField rejects a field that the workspace does not have or that the
+	// actor may not view. It does not say which.
+	UnknownCustomField Failure = "UNKNOWN_CUSTOM_FIELD"
+	// InvalidFieldValue rejects what a custom field cannot hold.
+	InvalidFieldValue Failure = "INVALID_FIELD_VALUE"
+	// StandardFieldKey rejects a key that grants use for a field of every work item.
+	StandardFieldKey Failure = "STANDARD_FIELD_KEY"
+	// InvalidFieldOptions rejects a select without options, and options of another type.
+	InvalidFieldOptions Failure = "INVALID_FIELD_OPTIONS"
+	// UnknownFieldOption rejects the ID of an option that the field does not have, or
+	// that the request names twice.
+	UnknownFieldOption Failure = "UNKNOWN_FIELD_OPTION"
+	// FieldOptionNameTaken rejects a name that another option of the field has.
+	FieldOptionNameTaken Failure = "FIELD_OPTION_NAME_TAKEN"
+	// InvalidFieldCurrency rejects a currency field without a code of ISO 4217, and a
+	// code for another type.
+	InvalidFieldCurrency Failure = "INVALID_FIELD_CURRENCY"
+	// InvalidFieldDecimals rejects decimals for a type that is no number.
+	InvalidFieldDecimals Failure = "INVALID_FIELD_DECIMALS"
+	// InvalidFieldMinimum rejects a smallest value that is no value of the field.
+	InvalidFieldMinimum Failure = "INVALID_FIELD_MINIMUM"
+	// InvalidFieldMaximum rejects a largest value as InvalidFieldMinimum does, and one
+	// below the smallest.
+	InvalidFieldMaximum Failure = "INVALID_FIELD_MAXIMUM"
 	// WorkflowChanged rejects a change that started from an earlier state of the
 	// workflow, its statuses, its transitions or their requirements.
 	WorkflowChanged Failure = "WORKFLOW_CHANGED"
@@ -217,7 +252,8 @@ const (
 	// UnknownSubItemStatus rejects a sub-item in a status that the workflow does not
 	// have.
 	UnknownSubItemStatus Failure = "UNKNOWN_SUB_ITEM_STATUS"
-	// InvalidRequirementKey rejects a requirement whose key does not fit its kind.
+	// InvalidRequirementKey rejects a requirement whose key does not fit its kind, and a
+	// custom field that the workspace does not have.
 	InvalidRequirementKey Failure = "INVALID_REQUIREMENT_KEY"
 	// InvalidRequirementName rejects a requirement whose name does not fit its kind.
 	InvalidRequirementName Failure = "INVALID_REQUIREMENT_NAME"
@@ -268,6 +304,10 @@ const (
 	GrantChangeEntry EntryKind = "change"
 	// RequirementEntry is one of several requirements to store.
 	RequirementEntry EntryKind = "requirement"
+	// OptionEntry is an option of a custom field.
+	OptionEntry EntryKind = "option"
+	// ActivationEntry is what a project or list decides about one custom field.
+	ActivationEntry EntryKind = "activation"
 	// SubItemEntry is a sub-item of a proposed work item.
 	SubItemEntry EntryKind = "sub-item"
 )

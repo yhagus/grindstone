@@ -21,6 +21,9 @@ func describe(err error) problem {
 	if errors.Is(err, biz.UnknownRole) {
 		err = violations{"roleIds": {"Unknown role"}}
 	}
+	if _, ok := errors.AsType[biz.UnknownGrant](err); ok {
+		err = violations{"grants": {"Unknown permission, condition or target"}}
+	}
 	if errors.Is(err, biz.UnknownPermission) {
 		err = violations{"permissions": {"Unknown permission"}}
 	}
@@ -43,7 +46,7 @@ func describe(err error) problem {
 	case biz.Unauthenticated, biz.InvalidCredentials, biz.InvalidRefresh:
 		p.Status, p.Message = 401, "Unauthorized"
 	case biz.Forbidden, biz.NoIdentity, biz.IdentityRequired, biz.IdentityUnavailable, biz.EmailNotVerified, biz.RegistrationClosed,
-		biz.EmailDomainNotAllowed, biz.LocalSignInDisabled:
+		biz.EmailDomainNotAllowed, biz.LocalSignInDisabled, biz.DelegationExceeded:
 		p.Status, p.Message = 403, "Forbidden"
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
@@ -51,7 +54,8 @@ func describe(err error) problem {
 		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable,
 		biz.WorkspaceChanged, biz.WorkspaceOwnerIneligible, biz.WorkspaceSlugReserved, biz.WorkspaceSlugTaken,
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,
-		biz.WorkspaceSuccessorIneligible:
+		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,
+		biz.PermissionUnavailable:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

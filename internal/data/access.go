@@ -1,0 +1,131 @@
+package data
+
+import (
+	"context"
+
+	"gorm.io/gorm"
+
+	"grindstone/internal/biz"
+)
+
+type accessScope struct {
+	ID, WorkspaceID string
+	Kind            biz.ScopeKind
+	ParentID        *string
+	Restricted      bool
+}
+
+func (row accessScope) entity() biz.Scope {
+	scope := biz.Scope{ID: row.ID, Kind: row.Kind, Restricted: row.Restricted}
+	if row.ParentID != nil {
+		scope.ParentID = *row.ParentID
+	}
+	return scope
+}
+
+func (s *Store) ActorAccess(ctx context.Context, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
+	return actorAccess(s.db.WithContext(ctx), actor, workspaceID, scopeID)
+}
+
+func (w workspaceWriter) ActorAccess(ctx context.Context, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
+	return actorAccess(w.tx.WithContext(ctx), actor, workspaceID, scopeID)
+}
+
+// actorAccess reads everything in one statement. Several could combine the roles
+// of one moment with the grants of another, which nobody ever gave the actor.
+func actorAccess(db *gorm.DB, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
+	var rows []struct {
+		Scope    accessScope `gorm:"embedded"`
+		OwnerID  string
+		Eligible bool
+		// These are nil where the actor holds no role, or one without grants.
+		RoleID, RoleName, Permission, Condition, Target *string
+	}
+	err := db.Raw(`WITH RECURSIVE path AS (
+			SELECT id, workspace_id, kind, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace AND id = @scope
+			UNION
+			SELECT above.id, above.workspace_id, above.kind, above.parent_id, above.restricted FROM access_scopes AS above
+			JOIN path ON above.workspace_id = path.workspace_id AND above.id = path.parent_id
+		), actor AS (
+			SELECT @identity = 'staff'
+				AND EXISTS (SELECT FROM workspace_memberships WHERE workspace_id = @workspace AND user_id = @user)
+				AND EXISTS (SELECT FROM user_identities WHERE user_id = @user AND identity_type = 'staff' AND enabled) AS eligible
+		)
+		SELECT path.*, workspaces.owner_id, actor.eligible, roles.id AS role_id, roles.name AS role_name,
+			role_permissions.permission, role_permissions.condition, role_permissions.target
+		FROM path
+		JOIN workspaces ON workspaces.id = path.workspace_id
+		CROSS JOIN actor
+		LEFT JOIN user_roles ON user_roles.scope_id = path.id AND user_roles.user_id = @user AND user_roles.identity_type = 'staff'
+		LEFT JOIN roles ON roles.id = user_roles.role_id
+		LEFT JOIN role_permissions ON role_permissions.role_id = roles.id
+		ORDER BY roles.id`,
+		map[string]any{"workspace": workspaceID, "scope": scopeID, "user": actor.UserID, "identity": actor.Identity}).Scan(&rows).Error
+	if err != nil {
+		return biz.AccessState{}, err
+	}
+	if len(rows) == 0 {
+		return biz.AccessState{}, biz.NotFound
+	}
+	if !rows[0].Eligible {
+		return biz.AccessState{}, biz.Forbidden
+	}
+	state := biz.AccessState{WorkspaceID: rows[0].Scope.WorkspaceID, OwnerID: rows[0].OwnerID,
+		Scopes: map[string]biz.Scope{}, Roles: map[string]biz.WorkspaceRole{}, Assignments: map[biz.Assignee][]string{}}
+	// A role can be assigned at several scopes, each of which repeats its grants.
+	grantsFrom := map[string]string{}
+	for _, row := range rows {
+		scope := row.Scope.entity()
+		state.Scopes[scope.ID] = scope
+		if row.RoleID == nil {
+			continue
+		}
+		role, known := state.Roles[*row.RoleID]
+		if !known {
+			role = biz.WorkspaceRole{ID: *row.RoleID, WorkspaceID: row.Scope.WorkspaceID, Name: *row.RoleName}
+			grantsFrom[role.ID] = scope.ID
+		}
+		if row.Permission != nil && grantsFrom[role.ID] == scope.ID {
+			role.Grants = append(role.Grants, biz.Grant{Permission: *row.Permission, Condition: biz.GrantCondition(*row.Condition), Target: *row.Target})
+		}
+		state.Roles[role.ID] = role
+		at := biz.Assignee{UserID: actor.UserID, ScopeID: scope.ID}
+		if held := state.Assignments[at]; len(held) == 0 || held[len(held)-1] != role.ID {
+			state.Assignments[at] = append(held, role.ID)
+		}
+	}
+	return state, nil
+}
+
+func (w workspaceWriter) WorkspaceAccess(ctx context.Context, workspaceID string) (biz.AccessState, error) {
+	tx := w.tx.WithContext(ctx)
+	var owner workspace
+	if err := tx.Where("id = ?", workspaceID).Take(&owner).Error; err != nil {
+		return biz.AccessState{}, err
+	}
+	state := biz.AccessState{WorkspaceID: owner.ID, OwnerID: owner.OwnerID,
+		Scopes: map[string]biz.Scope{}, Roles: map[string]biz.WorkspaceRole{}, Assignments: map[biz.Assignee][]string{}}
+	var scopes []accessScope
+	if err := tx.Where("workspace_id = ?", workspaceID).Find(&scopes).Error; err != nil {
+		return biz.AccessState{}, err
+	}
+	for _, row := range scopes {
+		state.Scopes[row.ID] = row.entity()
+	}
+	roles, err := findWorkspaceRoles(tx.Where("workspace_id = ?", workspaceID))
+	if err != nil {
+		return biz.AccessState{}, err
+	}
+	for _, role := range roles {
+		state.Roles[role.ID] = role
+	}
+	var assignments []scopedRole
+	if err := tx.Where("workspace_id = ?", workspaceID).Order("role_id").Find(&assignments).Error; err != nil {
+		return biz.AccessState{}, err
+	}
+	for _, row := range assignments {
+		at := biz.Assignee{UserID: row.UserID, ScopeID: row.ScopeID}
+		state.Assignments[at] = append(state.Assignments[at], row.RoleID)
+	}
+	return state, nil
+}

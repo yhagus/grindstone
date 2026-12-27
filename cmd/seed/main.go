@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"time"
 
@@ -38,6 +39,9 @@ func run() error {
 	defer cancel()
 	if err := biz.Seed(ctx, store, cfg.SeedAdminEmail, cfg.SeedAdminPassword); err != nil {
 		return errors.New("seed failed: check migrations, database connectivity and administrator credentials")
+	}
+	if err := biz.SeedWorkspacePresets(ctx, store, biz.NewWorkspaceCatalog()); err != nil {
+		return fmt.Errorf("seed workspace presets: %w", err)
 	}
 	return nil
 }

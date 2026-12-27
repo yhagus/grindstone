@@ -244,7 +244,7 @@ func testItemForm(t *testing.T, a identityAdmin) {
 	if len(got.Fields) != 1 || got.Fields[0].Field.Key != "shown" || !got.Fields[0].IsRequired || got.Fields[0].DefaultValue != "Core" {
 		t.Errorf("shows the custom fields %+v, want the one that the caller may view", got.Fields)
 	}
-	if all := s.form(t, s.owner, s.list.ID, 200, ""); len(all.Fields) != 2 || !slices.Equal(all.EditableFields, append(slices.Clone(everyItemField), "shown", "secret")) {
+	if all := s.form(t, s.owner, s.list.ID, 200, ""); len(all.Fields) != 2 || !slices.Equal(all.EditableFields, append(slices.Clone(everyFormField), "shown", "secret")) {
 		t.Errorf("shows the owner %+v, want both enabled fields and every right", all)
 	}
 	_, viewer := s.member(t, "item-form-viewer", s.role(t, "Viewer", all("folder.view", "work_item.view")...))

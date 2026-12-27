@@ -48,7 +48,10 @@ func (i workItem) people() string {
 }
 
 // everyItemField are the keys of what somebody can edit in a work item, in order.
-var everyItemField = []string{"title", "description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date", "review_link"}
+var everyItemField = []string{"title", "description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date", "review_link", "list"}
+
+// everyFormField leaves out the list, which a form is about already.
+var everyFormField = []string{"title", "description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date", "review_link"}
 
 // testWorkItems creates, finds and edits work items on a server of its own.
 func testWorkItems(t *testing.T) {

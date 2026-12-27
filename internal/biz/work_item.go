@@ -185,7 +185,8 @@ func (i ReachedWorkItem) GrantedTransitions() []Transition {
 	return granted
 }
 
-// EditableFields returns the keys of the fields that the user may edit, in their order. A
+// EditableFields returns the keys of the fields that the user may edit, in their order.
+// ListField among them allows a move, for which the destination decides as well. A
 // custom field that they may not view is not among them, because its key would disclose it.
 func (i ReachedWorkItem) EditableFields() []string {
 	editable := []string{}
@@ -193,6 +194,9 @@ func (i ReachedWorkItem) EditableFields() []string {
 		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: key}) {
 			editable = append(editable, key)
 		}
+	}
+	if i.rights.Permits(Action{Permission: EditWorkItemField, Target: ListField}) {
+		editable = append(editable, ListField)
 	}
 	for _, f := range i.visibleFields() {
 		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: f.Key}) {

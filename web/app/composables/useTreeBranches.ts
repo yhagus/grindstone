@@ -3,8 +3,10 @@ interface TreeBranches {
   isExpanded(id: string): boolean;
   /** Opens or closes a branch as the user chose. The account remembers that. */
   setExpanded(id: string, isExpanded: boolean): void;
-  /** Opens branches until the application is loaded again, because the user has to see what is in them. */
+  /** Opens branches until the user leaves the workspace, because they have to see what is in them. */
   revealBranches(ids: readonly string[]): void;
+  /** Opens a project or folder in this way, together with everything around it. */
+  revealContainer(tree: WorkspaceTree, container: TreeEntry): void;
 }
 
 /**
@@ -14,7 +16,12 @@ interface TreeBranches {
  */
 export function useTreeBranches(): TreeBranches {
   const { sidebar, changeSidebar } = useSidebar("staff");
-  const revealedIds = useState<ReadonlySet<string>>("revealed-tree-branches", () => new Set());
+  const { revealedIds } = useTreeMemory();
+
+  function revealBranches(ids: readonly string[]): void {
+    if (ids.every((id) => revealedIds.value.has(id))) return;
+    revealedIds.value = new Set([...revealedIds.value, ...ids]);
+  }
 
   return {
     isExpanded: (id) => revealedIds.value.has(id) || sidebar.value.expandedBranches.includes(id),
@@ -30,9 +37,9 @@ export function useTreeBranches(): TreeBranches {
       revealedIds.value = new Set([...revealedIds.value].filter((other) => other !== id));
       changeSidebar({ expandedBranches: others });
     },
-    revealBranches(ids) {
-      if (ids.every((id) => revealedIds.value.has(id))) return;
-      revealedIds.value = new Set([...revealedIds.value, ...ids]);
+    revealBranches,
+    revealContainer(tree, { id }) {
+      revealBranches([...tree.ancestorsOf(id).map((ancestor) => ancestor.id), id]);
     },
   };
 }

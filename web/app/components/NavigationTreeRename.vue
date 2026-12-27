@@ -22,7 +22,8 @@ const {
 } = useTreeRename(props.workspaceId, () => props.entry, {
   onRenamed: (renamed) => emit("done", renamed),
   // This field is gone together with its line.
-  onGone: (error) => reportProblem({ kind: "not-renamed", name: originalName, error }),
+  onGone: (error) =>
+    reportProblem({ kind: "not-renamed", name: originalName, error }, props.workspaceId),
 });
 const explanation = computed(() => nameError.value ?? problem.value);
 

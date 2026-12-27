@@ -23,7 +23,11 @@ const { can, isLoaded, failure, reload } = useWorkspacePermissions(() => props.w
     <p v-else-if="!isLoaded" role="status" class="text-muted-foreground">
       {{ workspaces.permissionsLoading }}
     </p>
-    <ProjectForm v-else-if="can('project.create')" :workspace="workspace" />
+    <ProjectForm
+      v-else-if="can('project.create')"
+      :workspace="workspace"
+      :can-assign-roles="can('membership.assign_roles')"
+    />
     <p v-else>{{ messages.create.notPermitted }}</p>
   </div>
 </template>

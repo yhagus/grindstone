@@ -9,6 +9,7 @@ export interface TreePlace {
 
 /** A place that a folder or list is on its way to. */
 export interface TreeMove extends TreePlace {
+  workspaceId: string;
   nodeId: string;
   /** What to call it when nothing in the tree says that any more. */
   name: string;

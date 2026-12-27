@@ -15,21 +15,14 @@ const messages = useMessages(treeMessages);
 const { restrictFolder } = useTreeRequests(props.workspaceId);
 
 const texts = computed(() => messages.value[props.task]);
-/** The state that the user decided about. The tree can load a newer one meanwhile. */
-const revision = ref(props.folder.updatedAt);
 
-const { isSubmitting, error, submit } = useFormSubmission(async () => {
-  try {
-    await restrictFolder(props.folder, revision.value, props.task === "restrict");
+const { isSubmitting, error, submit } = useTreeSubmission(
+  () => props.folder,
+  async (updatedAt) => {
+    await restrictFolder(props.folder, updatedAt, props.task === "restrict");
     emit("changed");
-  } catch (failure) {
-    if (isTreeConflict(failure)) {
-      await nextTick();
-      revision.value = props.folder.updatedAt;
-    }
-    throw failure;
-  }
-});
+  },
+);
 const { problem: treeProblem } = useTreeErrors(error, () => texts.value.changedMeanwhile);
 const problem = computed(() =>
   isRefusal(error.value, "DELEGATION_EXCEEDED") ? texts.value.exceeds : treeProblem.value,

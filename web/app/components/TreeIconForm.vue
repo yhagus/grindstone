@@ -11,23 +11,16 @@ const messages = useMessages(treeMessages);
 const { changeEntry } = useTreeRequests(props.workspaceId);
 
 const icon = ref(props.entry.icon);
-/** The state that the edit started from. The tree can load a newer one meanwhile. */
-const revision = ref(props.entry.updatedAt);
 
-const { isSubmitting, error, submit } = useFormSubmission(async () => {
-  try {
+const { isSubmitting, error, submit } = useTreeSubmission(
+  () => props.entry,
+  async (updatedAt) => {
     if (icon.value !== props.entry.icon) {
-      await changeEntry(props.entry, { updatedAt: revision.value, icon: icon.value });
+      await changeEntry(props.entry, { updatedAt, icon: icon.value });
     }
     emit("changed");
-  } catch (failure) {
-    if (isTreeConflict(failure)) {
-      await nextTick();
-      revision.value = props.entry.updatedAt;
-    }
-    throw failure;
-  }
-});
+  },
+);
 const { problem } = useTreeErrors(error, () => messages.value.icon.changedMeanwhile);
 </script>
 

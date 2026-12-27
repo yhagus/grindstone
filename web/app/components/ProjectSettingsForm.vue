@@ -11,7 +11,7 @@ import { projectMessages } from "~/messages/projects";
 const props = defineProps<{
   workspaceId: string;
   project: Project;
-  members: { user: { id: string; name: string; email: string } }[];
+  members: readonly WorkspaceMember[];
 }>();
 /** The API reported a state of the project that the page may not show yet. */
 const emit = defineEmits<{ changed: [project: Project] }>();

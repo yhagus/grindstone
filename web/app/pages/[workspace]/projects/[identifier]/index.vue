@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
 import { projectMessages } from "~/messages/projects";
+import { treeMessages } from "~/messages/tree";
 
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
@@ -10,11 +11,16 @@ const props = defineProps<{
 const { locale } = useLocale();
 const { formatDate } = useDates();
 const messages = useMessages(projectMessages);
+const treeTexts = useMessages(treeMessages);
+const contentsId = useId();
 const detailsId = useId();
 const featuresId = useId();
 useHead({ title: () => props.project.name });
 
 const { data: members, error: membersError } = useWorkspaceMembers(props.workspace.id);
+
+const { tree, isLoading, failure: treeFailure, reload: reloadTree } = useWorkspaceTree();
+const treeEntry = computed(() => tree.value?.find(props.project.id));
 
 const address = computed(() => `/${props.workspace.slug}/projects/${props.project.identifier}`);
 const features = computed(() =>
@@ -57,6 +63,23 @@ function describePerson(userId: string): string {
         {{ project.description }}
       </p>
     </div>
+
+    <section :aria-labelledby="contentsId" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <h2 :id="contentsId" class="text-xl font-semibold">{{ treeTexts.contents.title }}</h2>
+        <TreeActions v-if="treeEntry" :entry="treeEntry" />
+      </div>
+      <LoadFailure v-if="treeFailure" :error="treeFailure" @retry="reloadTree" />
+      <TreeContents
+        v-else-if="tree && treeEntry"
+        :tree="tree"
+        :container="treeEntry"
+        :workspace-slug="workspace.slug"
+      />
+      <p v-else-if="isLoading" role="status" class="text-sm text-muted-foreground">
+        {{ treeTexts.loading }}
+      </p>
+    </section>
 
     <section :aria-labelledby="detailsId" class="space-y-4">
       <h2 :id="detailsId" class="text-xl font-semibold">{{ messages.overview.details }}</h2>

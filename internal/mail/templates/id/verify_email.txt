@@ -1,0 +1,7 @@
+Halo {{.Name}},
+
+Konfirmasikan alamat email Anda dengan membuka tautan ini:
+
+{{.Link}}
+
+Tautan ini hanya berlaku sekali. Jika Anda tidak membuat akun, abaikan email ini.

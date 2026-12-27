@@ -68,9 +68,11 @@ func testPreferences(t *testing.T) {
 	t.Run("access to navigation", func(t *testing.T) { testNavigationAccess(t, a) })
 	t.Run("refused navigation", func(t *testing.T) { testRefusedNavigation(t, a) })
 	t.Run("visibility of favorites", func(t *testing.T) { testFavoriteVisibility(t, a) })
+	t.Run("favorites follow the permissions", func(t *testing.T) { testFavoritePermissions(t, a) })
 	t.Run("the end of a membership", func(t *testing.T) { testNavigationEnds(t, a) })
 	t.Run("simultaneous saves of navigation", func(t *testing.T) { testSimultaneousNavigation(t, a) })
 	t.Run("a transfer while the owner arranges the sidebar", func(t *testing.T) { testNavigationDuringTransfer(t, a) })
+	t.Run("a change of permissions during a save", func(t *testing.T) { testNavigationDuringChanges(t, a) })
 }
 
 func testAccountPreferences(t *testing.T, a identityAdmin) {
@@ -338,6 +340,26 @@ func testRefusedNavigation(t *testing.T, a identityAdmin) {
 	a.requireNavigation(t, token, w.ID, want)
 }
 
+// destinations returns the change that pins these destinations in this order.
+func destinations(ids ...string) string {
+	favorites := make([]string, len(ids))
+	for i, id := range ids {
+		favorites[i] = `{"type":"destination","id":"` + id + `"}`
+	}
+	return `{"favorites":[` + strings.Join(favorites, ",") + `]}`
+}
+
+// refuse requires that the member cannot save pins, and that the answer does not
+// tell a favorite they may not open from one that does not exist.
+func (a identityAdmin) refuse(t *testing.T, token, workspaceID, pins string) {
+	t.Helper()
+	hidden, _ := apiHTTP(t, a.base, "PATCH", navigationPath(workspaceID), pins, token, 400, "VALIDATION_FAILED")
+	unknown, _ := apiHTTP(t, a.base, "PATCH", navigationPath(workspaceID), destinations("nowhere"), token, 400, "VALIDATION_FAILED")
+	if string(hidden) != string(unknown) {
+		t.Errorf("a hidden favorite answers %s, an unknown one %s", hidden, unknown)
+	}
+}
+
 func testFavoriteVisibility(t *testing.T, a identityAdmin) {
 	a.create(t, "nav-captain")
 	mate := a.create(t, "nav-mate")
@@ -348,24 +370,100 @@ func testFavoriteVisibility(t *testing.T, a identityAdmin) {
 		pins    = `{"favorites":[{"type":"destination","id":"home"},{"type":"destination","id":"settings"},{"type":"destination","id":"members"}]}`
 		allowed = `{"favorites":[{"type":"destination","id":"home"},{"type":"destination","id":"members"}]}`
 	)
-	refused := func(t *testing.T, token string) {
-		t.Helper()
-		hidden, _ := apiHTTP(t, a.base, "PATCH", navigationPath(w.ID), pins, token, 400, "VALIDATION_FAILED")
-		unknown, _ := apiHTTP(t, a.base, "PATCH", navigationPath(w.ID), `{"favorites":[{"type":"destination","id":"nowhere"}]}`, token, 400, "VALIDATION_FAILED")
-		if string(hidden) != string(unknown) {
-			t.Errorf("a hidden favorite answers %s, an unknown one %s", hidden, unknown)
-		}
-	}
 	a.arrange(t, former, w.ID, pins, with(t, defaultNavigation, pins))
-	refused(t, successor)
+	a.refuse(t, successor, w.ID, pins)
 	a.requireNavigation(t, successor, w.ID, defaultNavigation)
 
 	a.transfer(t, former, w.ID, mate.ID, 200, "")
 	a.requireNavigation(t, former, w.ID, with(t, defaultNavigation, allowed))
 	// The answer to an unrelated change leaves it out as well.
 	a.arrange(t, former, w.ID, `{"collapsed":true}`, with(t, with(t, defaultNavigation, allowed), `{"collapsed":true}`))
-	refused(t, former)
+	a.refuse(t, former, w.ID, pins)
 	a.arrange(t, successor, w.ID, pins, with(t, defaultNavigation, pins))
+}
+
+// testFavoritePermissions pins what a member may open and then changes what they
+// may open. A favorite that disappears stays saved and returns with the right.
+func testFavoritePermissions(t *testing.T, a identityAdmin) {
+	pinned := func(ids ...string) string { return with(t, defaultNavigation, destinations(ids...)) }
+
+	t.Run("a role edit", func(t *testing.T) {
+		s := a.newTeam(t, "nav-edited")
+		settling := s.role(t, "Settling", all("workspace.update")...)
+		_, token := s.member(t, "nav-settling", settling)
+		a.arrange(t, token, s.w.ID, destinations("settings", "access", "home"), pinned("settings", "access", "home"))
+		settling = s.edit(t, s.owner, settling, `"grants":[]`, 200, "")
+		a.requireNavigation(t, token, s.w.ID, pinned("access", "home"))
+		a.refuse(t, token, s.w.ID, destinations("settings"))
+		s.edit(t, s.owner, settling, `"grants":`+jsonOf(all("workspace.update")), 200, "")
+		a.requireNavigation(t, token, s.w.ID, pinned("settings", "access", "home"))
+	})
+	t.Run("an assignment", func(t *testing.T) {
+		s := a.newTeam(t, "nav-assigned")
+		admin := []workspaceRole{s.roles(t)["Admin"]}
+		id, token := s.member(t, "nav-assignee")
+		a.refuse(t, token, s.w.ID, destinations("home", "settings"))
+		s.replace(t, s.owner, s.w.ID, id, admin, nil, 200, "")
+		a.arrange(t, token, s.w.ID, destinations("roles", "home", "settings"), pinned("roles", "home", "settings"))
+		s.replace(t, s.owner, s.w.ID, id, nil, admin, 200, "")
+		a.requireNavigation(t, token, s.w.ID, pinned("home"))
+		s.replace(t, s.owner, s.w.ID, id, admin, nil, 200, "")
+		a.requireNavigation(t, token, s.w.ID, pinned("roles", "home", "settings"))
+	})
+	t.Run("a transfer", func(t *testing.T) {
+		s := a.newTeam(t, "nav-handed")
+		heir, token := s.member(t, "nav-handed-heir")
+		all := destinations("settings", "roles", "access", "members", "home")
+		a.arrange(t, s.owner, s.w.ID, all, with(t, defaultNavigation, all))
+		a.refuse(t, token, s.w.ID, destinations("roles"))
+		a.transfer(t, s.owner, s.w.ID, heir, 200, "")
+		a.requireNavigation(t, s.owner, s.w.ID, pinned("access", "members", "home"))
+		a.arrange(t, token, s.w.ID, all, with(t, defaultNavigation, all))
+		a.transfer(t, token, s.w.ID, s.w.OwnerID, 200, "")
+		a.requireNavigation(t, s.owner, s.w.ID, with(t, defaultNavigation, all))
+	})
+	// The ownership alone lets the owner manage roles and nothing else.
+	t.Run("an owner whose roles lack a permission", func(t *testing.T) {
+		s := a.newTeam(t, "nav-powerless")
+		a.arrange(t, s.owner, s.w.ID, destinations("settings", "roles"), pinned("settings", "roles"))
+		s.replace(t, s.owner, s.w.ID, s.w.OwnerID, nil, []workspaceRole{s.roles(t)["Owner"]}, 200, "")
+		a.requireNavigation(t, s.owner, s.w.ID, pinned("roles"))
+		a.refuse(t, s.owner, s.w.ID, destinations("settings"))
+	})
+	t.Run("what each permission opens", func(t *testing.T) {
+		s := a.newTeam(t, "nav-opening")
+		project := a.state.InsertScope(t, s.w.ID, s.w.ID, "project", false)
+		for i, tt := range []struct {
+			permission, scope string
+			roles, settings   bool
+		}{
+			{"workspace.manage_roles", s.w.ID, true, false},
+			{"membership.invite", s.w.ID, true, false},
+			{"membership.assign_roles", s.w.ID, true, false},
+			{"membership.assign_roles", project, true, false},
+			{"membership.invite", project, false, false},
+			{"membership.remove", s.w.ID, false, false},
+			{"workspace.update", s.w.ID, false, true},
+			{"workspace.update", project, false, false},
+		} {
+			where := "the workspace"
+			if tt.scope == project {
+				where = "a project"
+			}
+			t.Run(tt.permission+" in "+where, func(t *testing.T) {
+				id, token := s.member(t, fmt.Sprintf("nav-opener-%d", i))
+				s.assign(t, tt.scope, id, s.role(t, fmt.Sprintf("Opening %d", i), all(tt.permission)...))
+				a.arrange(t, token, s.w.ID, destinations("home", "members", "access"), pinned("home", "members", "access"))
+				for destination, open := range map[string]bool{"roles": tt.roles, "settings": tt.settings} {
+					if open {
+						a.arrange(t, token, s.w.ID, destinations(destination), pinned(destination))
+					} else {
+						a.refuse(t, token, s.w.ID, destinations(destination))
+					}
+				}
+			})
+		}
+	})
 }
 
 func testNavigationEnds(t *testing.T, a identityAdmin) {
@@ -459,5 +557,58 @@ func testNavigationDuringTransfer(t *testing.T, a identityAdmin) {
 		a.together(t, a.state.HoldNavigation(t, w.ID, w.OwnerID),
 			call{method: "PATCH", path: navigationPath(w.ID), body: pins, token: token, want: 200, answer: with(t, defaultNavigation, pins)}, transfer)
 		a.requireNavigation(t, token, w.ID, with(t, defaultNavigation, allowed))
+	})
+}
+
+// testNavigationDuringChanges lets a save meet a change of what the member may
+// open. Whichever comes first takes effect wholly.
+func testNavigationDuringChanges(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "nav-shifting")
+	pins, pinned := destinations("home", "settings"), with(t, defaultNavigation, destinations("home", "settings"))
+	save := func(token string, want int, answer string) call {
+		return call{method: "PATCH", path: navigationPath(s.w.ID), body: pins, token: token, want: want, answer: answer}
+	}
+	n := 0
+	for name, change := range map[string]func(id string, r workspaceRole, granted bool) call{
+		"a role edit": func(_ string, r workspaceRole, granted bool) call {
+			grants := []roleGrant{}
+			if granted {
+				grants = all("workspace.update")
+			}
+			return call{method: "PATCH", path: s.path("roles/" + r.ID), body: editBody(r, `"grants":`+jsonOf(grants)), token: s.owner, want: 200}
+		},
+		"an assignment": func(id string, r workspaceRole, granted bool) call {
+			roles, expected := []workspaceRole{}, []workspaceRole{r}
+			if granted {
+				roles, expected = expected, roles
+			}
+			return call{method: "PUT", path: s.path("scopes/" + s.w.ID + "/assignments/" + id), body: assignmentBody(roles, expected), token: s.owner, want: 200}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			n++
+			r := s.role(t, fmt.Sprintf("Shifting %d", n), all("workspace.update")...)
+			id, token := s.member(t, fmt.Sprintf("nav-shifted-%d", n), r)
+			a.arrange(t, token, s.w.ID, pins, pinned)
+			a.together(t, a.state.HoldNavigation(t, s.w.ID, id), save(token, 200, pinned), change(id, r, false))
+			a.requireNavigation(t, token, s.w.ID, with(t, defaultNavigation, destinations("home")))
+			a.together(t, a.state.HoldRow(t, "workspaces", s.w.ID), change(id, s.roles(t)[r.Name], true), save(token, 200, pinned))
+			a.together(t, a.state.HoldRow(t, "workspaces", s.w.ID), change(id, s.roles(t)[r.Name], false), save(token, 400, ""))
+		})
+	}
+	t.Run("the end of the Staff identity", func(t *testing.T) {
+		id, token := s.member(t, "nav-dismissed")
+		save := func(body string, want int) call {
+			return call{method: "PATCH", path: navigationPath(s.w.ID), body: body, token: token, want: want}
+		}
+		enable := func(enabled bool) call {
+			return call{method: "PUT", path: "users/" + id + "/identities/staff", body: enabledBody(enabled), token: a.token, want: 200}
+		}
+		a.together(t, a.state.HoldRow(t, "workspaces", s.w.ID), save(`{"sidebarWidth":300}`, 200), enable(false))
+		apiHTTP(t, a.base, "PUT", enable(true).path, enable(true).body, a.token, 200, "")
+		token = a.signIn(t, "nav-dismissed").AccessToken
+		a.together(t, a.state.HoldRow(t, "users", id), enable(false), save(`{"sidebarWidth":400}`, 403))
+		apiHTTP(t, a.base, "PUT", enable(true).path, enable(true).body, a.token, 200, "")
+		a.requireNavigation(t, a.signIn(t, "nav-dismissed").AccessToken, s.w.ID, with(t, defaultNavigation, `{"sidebarWidth":300}`))
 	})
 }

@@ -2,16 +2,20 @@
 import type { components } from "~/generated/api";
 import { invitationMessages } from "~/messages/invitations";
 
-/** One invitation in the list, with the way to revoke it while it is open. */
+/**
+ * One invitation in a list, to the installation or to a workspace, with the way to revoke it while it
+ * is open. `question` asks for confirmation.
+ */
 const props = defineProps<{
-  invitation: components["schemas"]["v1InvitationView"];
+  invitation: components["schemas"]["v1InvitationView" | "v1WorkspaceInvitationView"];
+  question: string;
+  revoke: () => Promise<void>;
   /** Loads the list again after a change. */
   reload: () => Promise<void>;
 }>();
 /** The invitation is no longer open, so its link is of no use. */
 const emit = defineEmits<{ closed: [] }>();
 
-const { $api } = useNuxtApp();
 const { locale } = useLocale();
 const messages = useMessages(invitationMessages);
 
@@ -34,10 +38,9 @@ function formatDate(date: string): string {
   return new Date(date).toLocaleString(locale.value, { dateStyle: "medium", timeStyle: "short" });
 }
 
-async function revoke(): Promise<void> {
-  const path = { id: props.invitation.id };
+async function handleRevoke(): Promise<void> {
   try {
-    await unwrap($api.DELETE("/api/v1/invitations/{id}", { params: { path } }));
+    await props.revoke();
   } catch (error) {
     if (!isRefusal(error, "NOT_FOUND")) throw error;
     wasClosedBefore.value = true;
@@ -64,8 +67,8 @@ async function revoke(): Promise<void> {
     v-if="invitation.status === 'open'"
     :label="messages.revoke.submit"
     :subject="invitation.email"
-    :question="messages.revoke.question(invitation.email)"
-    :run="revoke"
+    :question="question"
+    :run="handleRevoke"
   />
   <p v-if="wasClosedBefore" role="alert" class="text-sm text-destructive">
     {{ messages.revoke.noLongerOpen }}

@@ -14,7 +14,11 @@ const props = defineProps<{
   empty: string;
 }>();
 /** Call `reload` after a change, so that the list shows what the API reports. */
-defineSlots<{ default(row: { item: Item; reload: () => Promise<void> }): unknown }>();
+defineSlots<{
+  default(row: { item: Item; reload: () => Promise<void> }): unknown;
+  /** Stands above the rows. `total` counts those of every page. */
+  summary?(list: { total: number }): unknown;
+}>();
 
 const common = useMessages(commonMessages);
 const messages = useMessages(accessManagementMessages);
@@ -76,6 +80,7 @@ defineExpose({ showFirstPage });
   </div>
 
   <div v-else-if="list" class="space-y-4">
+    <slot name="summary" :total="list.total" />
     <nav
       v-if="pages > 1"
       :aria-label="messages.paging.name"

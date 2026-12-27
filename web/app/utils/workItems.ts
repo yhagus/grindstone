@@ -192,7 +192,7 @@ export function toWorkItemCreation(
 export type ActivityValuePart =
   | { kind: "plain"; value: string | boolean }
   | { kind: "name"; name: string }
-  /** A work item that the user may not view. */
+  /** A work item, list or project that the user may not view. */
   | { kind: "hidden" };
 
 /** Reads a value in the history, which can have several parts. Empty for no value. */
@@ -214,6 +214,11 @@ export function readActivityRelationship(
 ): { name: string; item: ActivityValuePart[] } | undefined {
   const { name, item } = toRecord(raw);
   return typeof name === "string" ? { name, item: readActivityValue(item) } : undefined;
+}
+
+/** Whether `one` is a newer state of the same work item than `other`. */
+export function isLaterState(one: WorkItem, other: WorkItem): boolean {
+  return one.id === other.id && Date.parse(one.updatedAt) > Date.parse(other.updatedAt);
 }
 
 /** What to call a work item where something refers to it. */

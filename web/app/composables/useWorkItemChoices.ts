@@ -20,13 +20,13 @@ interface WorkItemChoices {
 }
 
 /**
- * What an existing work item in the list can be, with the names for the IDs in it. Whoever reaches only a
+ * What an existing work item can be in its list, with the names for the IDs in it. It follows a move. Whoever reaches only a
  * folder may not read the settings of its project. They get the choices from the form of the list, if they
  * can create work items there.
  */
 export function useWorkItemChoices(
   workspaceId: string,
-  { projectId, listId }: Pick<WorkItem, "projectId" | "listId">,
+  readItem: () => Pick<WorkItem, "projectId" | "listId">,
 ): WorkItemChoices {
   const { $api } = useNuxtApp();
   const messages = useMessages(workItemMessages);
@@ -35,7 +35,7 @@ export function useWorkItemChoices(
   const priorities = useWorkItemPriorities(workspaceId);
 
   async function loadFromProject(): Promise<OfferedChoices> {
-    const params = { path: { workspaceId, projectId } };
+    const params = { path: { workspaceId, projectId: readItem().projectId } };
     const settings = await unwrap(
       $api.GET("/api/v1/workspaces/{workspaceId}/projects/{projectId}/work-item-settings", {
         params,
@@ -48,7 +48,7 @@ export function useWorkItemChoices(
   }
 
   function loadFromForm(): Promise<OfferedChoices> {
-    const params = { path: { workspaceId, listId } };
+    const params = { path: { workspaceId, listId: readItem().listId } };
     return unwrap(
       $api.GET("/api/v1/workspaces/{workspaceId}/lists/{listId}/work-item-form", { params }),
     );
@@ -60,13 +60,13 @@ export function useWorkItemChoices(
       return await loadFromProject();
     } catch (failure) {
       if (!isRefusal(failure, "NOT_FOUND")) throw failure;
-      const list = tree.value?.find(listId);
+      const list = tree.value?.find(readItem().listId);
       return list?.permissions.includes("work_item.create") ? loadFromForm() : null;
     }
   }
 
   const { answer, failure, reload } = useSharedAnswer(
-    `workspace:${workspaceId}:list:${listId}:work-item-choices`,
+    () => `workspace:${workspaceId}:list:${readItem().listId}:work-item-choices`,
     load,
   );
 

@@ -46,6 +46,7 @@ const changes = computed(() =>
 const fieldNames = computed(() => {
   const { fields } = messages.value;
   const names = new Map<string, string>([
+    ...Object.entries(messages.value.history.places),
     ["status", fields.status],
     ["parent", subItemTexts.value.parent.title],
     [SUB_ITEMS_FIELD, subItemTexts.value.title],
@@ -67,7 +68,9 @@ function describeParts(field: string, parts: readonly ActivityValuePart[]): stri
     return part.kind === "name" ? part.name : describePlainValue(field, part.value);
   });
   const hiddenCount = parts.filter(({ kind }) => kind === "hidden").length;
-  if (hiddenCount > 0) texts.push(messages.value.history.hiddenItems(hiddenCount));
+  const { hiddenPlace, hiddenItems } = messages.value.history;
+  const isPlace = field === "list" || field === "project";
+  if (hiddenCount > 0) texts.push(isPlace ? hiddenPlace : hiddenItems(hiddenCount));
   return texts.join(", ");
 }
 

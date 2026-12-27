@@ -6,7 +6,7 @@ const props = defineProps<{
   empty: string;
 }>();
 
-const { nameOf, groupOf } = usePermissionTexts();
+const { nameOf, groupOf, unavailabilityOf } = usePermissionTexts();
 
 const groups = computed(() => {
   const granted = props.catalog
@@ -30,7 +30,12 @@ const groups = computed(() => {
           :key="permission.name"
           class="space-y-1 py-2"
         >
-          <p>{{ nameOf(permission.name) }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-x-4">
+            <p>{{ nameOf(permission.name) }}</p>
+            <p v-if="unavailabilityOf(permission)" class="text-xs text-muted-foreground">
+              {{ unavailabilityOf(permission) }}
+            </p>
+          </div>
           <RoleGrantLimits :grants="granted" :permission="permission" />
         </li>
       </ul>

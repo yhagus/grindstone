@@ -15,6 +15,7 @@ const {
   can,
   permissions,
   isOwner,
+  userId,
   reload: reloadPermissions,
 } = useWorkspacePermissions(() => props.workspace);
 
@@ -30,7 +31,7 @@ const text = computed(() => {
   return isMissing ? messages.value.permissionLost : undefined;
 });
 
-useRefusedAccess(props.workspace.id, async () => {
+useRefusedAccess(props.workspace.id, userId, async () => {
   const previous = { isOwner: isOwner.value, permissions: permissions.value };
   await Promise.all([reloadWorkspace(), reloadPermissions()]);
   before.value = previous;

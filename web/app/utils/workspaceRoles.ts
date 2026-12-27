@@ -1,4 +1,5 @@
 import type { components } from "../generated/api";
+import { rejectedFields } from "./api";
 
 export type WorkspaceRole = components["schemas"]["v1WorkspaceRoleView"];
 /** A permission that a role gives, limited by a condition and, for some, to one target. */
@@ -7,6 +8,18 @@ export type WorkspacePermission = WorkspaceGrant["permission"];
 export type GrantCondition = WorkspaceGrant["condition"];
 /** What the API tells about a permission that roles can give. */
 export type CatalogPermission = components["schemas"]["v1WorkspacePermissionView"];
+
+/** What a member may do with a resource, and which roles decide that. */
+export type EffectiveAccess = components["schemas"]["v1EffectivePermissionsView"];
+/** Where roles are assigned, which is also what a member can have access to. */
+export type ScopeKind = EffectiveAccess["resourceKind"];
+
+/** Something in a workspace that members can have access to. */
+export interface AccessResource {
+  kind: ScopeKind;
+  id: string;
+  name: string;
+}
 
 /** Each of them lets a member read the roles of the workspace. */
 export const ROLE_READING_PERMISSIONS: readonly WorkspacePermission[] = [
@@ -74,4 +87,20 @@ function isSameGrant(one: WorkspaceGrant, other: WorkspaceGrant): boolean {
     one.condition === other.condition &&
     one.target === other.target
   );
+}
+
+/** Repeats on `current` what turned the IDs in `original` into `edited`. */
+export function repeatRoleEdits(original: string[], edited: string[], current: string[]): string[] {
+  const kept = current.filter((id) => edited.includes(id) || !original.includes(id));
+  const added = edited.filter((id) => !original.includes(id) && !current.includes(id));
+  return [...kept, ...added];
+}
+
+export function areSameRoles(some: string[], others: string[]): boolean {
+  return some.length === others.length && some.every((id) => others.includes(id));
+}
+
+/** Whether the API refused an assignment for its choice of roles, for example because one was deleted. */
+export function isRoleRejection(error: unknown): boolean {
+  return rejectedFields(error).some((field) => field.endsWith("roleIds"));
 }

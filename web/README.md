@@ -226,6 +226,10 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - `<RoleGrantEditor>` edits the grants of a role from the catalog that `useWorkspaceCatalog()` loads. A permission with `available: false` is shown but cannot be added. One that the role has already can be removed. `<RoleGrantSummary>` shows grants without controls.
 - Names of permissions, groups and conditions are in `app/messages/workspacePermissions.ts`. After the API adds a permission, `pnpm typecheck` fails until it has a text in every language.
 - The API answers `ROLE_CHANGED` when somebody changed the role since the edit started. `<WorkspaceRoleForm>` then loads the current role, puts the edit on top and leaves the decision to save to the user.
+- Those with `membership.assign_roles` see the roles of each member at `/atlas/members` and change them there. `<MemberRolesForm>` can show the effect first, which the API works out without storing anything. It sends the roles that the edit started from as `expectedRoleIds`. When the API answers `ASSIGNMENTS_CHANGED`, the form loads the current roles and puts the edit on top, like `<WorkspaceRoleForm>`.
+- The same people choose which roles an invitation confers. The preset Member is selected until they choose otherwise. The other inviters confer none.
+- `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it.
+- `/atlas/access` explains what a member may do with a resource and which roles decide that. Without `membership.assign_roles`, members see only their own access. The one resource so far is the workspace. To add projects and folders, extend `resources` in `app/pages/[workspace]/access.vue`.
 - A grant for one field without a key yet has the target `UNNAMED_FIELD`, which the API refuses, because an empty target means every field.
 
 A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
@@ -313,6 +317,8 @@ pnpm test:e2e tests/proxy
 The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. Run those in `tests/last-administrator` alone too: they disable the Administrator identity of everyone but the seeded administrator. For those in `tests/local-mail`, which also cover invitations, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
 
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
+
+Those in `tests/resource-fixture` need a server where roles can give every permission. Build it with `go build -tags resourcefixture ./cmd/server`.
 
 ```sh
 pnpm exec playwright install --only-shell chromium

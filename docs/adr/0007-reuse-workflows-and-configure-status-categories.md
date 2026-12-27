@@ -44,8 +44,12 @@ Before retiring an in-use status, show the affected work items, transitions, aut
 
 Choosing another workflow for a project or list works the same way: each status with work items that the new workflow lacks needs a replacement there. Items in lists with an override stay as they are when the default changes. Items in the Trash are mapped too, because they can return.
 
+A replacement must have the same reporting effect as the status it replaces: not started, in progress, completed or cancelled. Otherwise somebody who may only choose a workflow for a project or list could complete work without holding the transition. For example, a Member who maps Pending to Done is refused and no item changes, while Developing to Reviewing succeeds because both count as in progress. The rule covers retirement, another workflow and moves between lists or projects. It applies to each status that items use, including those in the Trash.
+
+Whoever holds `workflow.manage` in the whole workspace may map a status across effects. They already decide which statuses exist and how each counts, so the rule would only send them the long way round. A preview offers everyone the replacements that they may choose.
+
 The change applies to what the preview showed. If a project, list, work item, transition or grant changed since, the server refuses it and asks for another look.
 
-When moving an item between lists in one project, check destination permissions and the receiving list's workflow. If the current status is unavailable there, require the user to select a valid destination status. For a bulk move, let the user map each incompatible source status to a destination status. Keep each item's key and activity history.
+When moving an item between lists in one project, check destination permissions and the receiving list's workflow. If the current status is unavailable there, require the user to select a valid destination status with the same effect, unless they may map across effects. For a bulk move, let the user map each incompatible source status to a destination status. Keep each item's key and activity history.
 
 Moving between projects also requires [a new key and checks in both projects](0008-configure-work-items-and-preserve-activity.md#moves-between-projects).

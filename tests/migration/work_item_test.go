@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"grindstone/tests/support"
 )
 
 // workItem is a work item as one reader sees it. What they may not view is nil.
@@ -133,6 +135,11 @@ func testItemCreation(t *testing.T, a identityAdmin) {
 	if n := a.state.CountEvents(t, "work_item.changed"); n != changes+1 {
 		t.Errorf("the creation left %d events, want one", n-changes)
 	}
+	event := a.state.LatestOutboxEvent(t)
+	support.Poll(t, 30*time.Second, "the delivery of the event", func() bool {
+		e, _ := a.state.OutboxEvent(t, event)
+		return e.State == "delivered"
+	})
 	// The history shows an ordinary change, not the audit trail.
 	requireAudit(t, a, seen, "work_item.create")
 }

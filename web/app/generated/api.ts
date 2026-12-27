@@ -1946,30 +1946,6 @@ export interface components {
             name: string;
             email: string;
         };
-        ListWorkItemActivitiesResponseActivity: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description status_replaced is a change of the status that came with one of the workflow.
-             * @enum {string}
-             */
-            kind: "created" | "updated" | "status_replaced";
-            actor: components["schemas"]["ListWorkItemActivitiesResponseActor"];
-            /** Format: date-time */
-            at: string;
-            changes: components["schemas"]["v1ListWorkItemActivitiesResponseChange"][];
-        };
-        /** @description Actor is who made a change. */
-        ListWorkItemActivitiesResponseActor: {
-            /** @enum {string} */
-            kind: "user";
-            /**
-             * Format: uuid
-             * @description Absent, like the name, once the account is deleted.
-             */
-            id?: string;
-            name?: string;
-        };
         /** @description Workflow is a WorkflowView with what the caller may do in the list. */
         ListWorkflowViewWorkflow: {
             /** Format: uuid */
@@ -2338,6 +2314,15 @@ export interface components {
             /** @description That of the WorkflowImpact that the caller saw. */
             impactRevision?: string;
         };
+        /** @description Change makes conditions the only ones of the role for the transition. */
+        UpdateTransitionGrantsRequestChange: {
+            /** Format: uuid */
+            roleId: string;
+            /** Format: uuid */
+            transitionId: string;
+            conditions: components["schemas"]["v1GrantConditions"];
+            expectedConditions: components["schemas"]["v1GrantConditions"];
+        };
         UserServiceSetUserIdentityBody: {
             enabled: boolean;
         };
@@ -2354,6 +2339,26 @@ export interface components {
             identityType: "administrator" | "staff";
             enabled: boolean;
             roles: components["schemas"]["v1UserViewRole"][];
+        };
+        /** @description Actor is who made a change. */
+        WorkItemActivityActor: {
+            /** @enum {string} */
+            kind: "user";
+            /**
+             * Format: uuid
+             * @description Absent, like the name, once the account is deleted.
+             */
+            id?: string;
+            name?: string;
+        };
+        /** @description FieldChange is one field with its values as they were called then. */
+        WorkItemActivityFieldChange: {
+            /** @description status, or a key as in editableFields. */
+            field: string;
+            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change. */
+            before: unknown;
+            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change. */
+            after: unknown;
         };
         WorkItemPriorityServiceArrangeWorkItemPrioritiesBody: {
             ids: components["schemas"]["v1WorkItemPriorityIds"];
@@ -2535,7 +2540,7 @@ export interface components {
             statuses: components["schemas"]["v1RetireStatusesRequestStatus"][];
         };
         WorkflowServiceUpdateTransitionGrantsBody: {
-            changes: components["schemas"]["v1UpdateTransitionGrantsRequestChange"][];
+            changes: components["schemas"]["UpdateTransitionGrantsRequestChange"][];
         };
         WorkflowServiceUpdateTransitionRequirementsBody: {
             /**
@@ -2987,21 +2992,12 @@ export interface components {
         };
         v1ListWorkItemActivitiesResponse: {
             /** @description The newest first. What the caller may not view now is left out. */
-            items: components["schemas"]["ListWorkItemActivitiesResponseActivity"][];
+            items: components["schemas"]["v1WorkItemActivity"][];
             /**
              * Format: uuid
              * @description Absent on the last page.
              */
             nextCursor?: string;
-        };
-        /** @description Change is one field with its values as they were called then. */
-        v1ListWorkItemActivitiesResponseChange: {
-            /** @description status, or a key as in editableFields. */
-            field: string;
-            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change. */
-            before: unknown;
-            /** @description null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change. */
-            after: unknown;
         };
         v1ListWorkItemsResponse: {
             /** @description The newest first. */
@@ -3556,15 +3552,6 @@ export interface components {
         v1UpdateProfileRequest: {
             name: string;
         };
-        /** @description Change makes conditions the only ones of the role for the transition. */
-        v1UpdateTransitionGrantsRequestChange: {
-            /** Format: uuid */
-            roleId: string;
-            /** Format: uuid */
-            transitionId: string;
-            conditions: components["schemas"]["v1GrantConditions"];
-            expectedConditions: components["schemas"]["v1GrantConditions"];
-        };
         /** @description UserSessionView is a SessionView that also names the user. */
         v1UserSessionView: {
             /** Format: uuid */
@@ -3624,6 +3611,20 @@ export interface components {
         };
         v1VerifyEmailRequest: {
             token: string;
+        };
+        /** @description WorkItemActivity is an entry in the history of a work item. */
+        v1WorkItemActivity: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description status_replaced is a change of the status that came with one of the workflow.
+             * @enum {string}
+             */
+            kind: "created" | "updated" | "status_replaced";
+            actor: components["schemas"]["WorkItemActivityActor"];
+            /** Format: date-time */
+            at: string;
+            changes: components["schemas"]["WorkItemActivityFieldChange"][];
         };
         v1WorkItemAssigneeIds: string[];
         /** @description WorkItemForm is what the caller can choose for a new work item in a list. */

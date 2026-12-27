@@ -20,7 +20,10 @@ const common = useMessages(commonMessages);
 const messages = useMessages(workspaceMessages);
 const { workspace, isUnavailable, failure, reload } = useWorkspaceAddress();
 useWorkspaceAccess(workspace, reload);
-announceOpenWorkspace(workspace);
+announceOpenWorkspace(
+  workspace,
+  computed(() => isUnavailable.value || Boolean(failure.value)),
+);
 
 useHead({
   title: () => (isUnavailable.value ? messages.value.unavailable.title : undefined),

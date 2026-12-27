@@ -10,6 +10,7 @@ import {
   IDENTITY_URL,
   LANGUAGES,
   listUsers,
+  openUserMenu,
   refuseOnce,
   signInWithBothIdentities,
   USERS_URL,
@@ -87,6 +88,7 @@ for (const text of LANGUAGES) {
       const { account, first, second } = await openAdministrationTabs(context, request, text);
       const tabs = [first, second];
 
+      await openUserMenu(first);
       await first.getByRole("button", { name: text.switchToStaff }).click();
       for (const tab of tabs) {
         await expect(tab.getByRole("heading", { name: text.staff })).toBeVisible();
@@ -101,6 +103,7 @@ for (const text of LANGUAGES) {
         await expect(tab.getByRole("heading", { name: text.staff })).toBeVisible();
       }
 
+      await openUserMenu(second);
       await second.getByRole("button", { name: text.switchToAdministrator }).click();
       for (const tab of tabs) {
         await expect(tab.getByRole("heading", { name: text.administrator })).toBeVisible();
@@ -151,6 +154,7 @@ for (const { browser, hasLocks } of [
       const users = listUsers(second);
       await refresh.answered;
 
+      await openUserMenu(first);
       await first.getByRole("button", { name: ENGLISH.switchToStaff }).click();
       // With locks, the switch waits for the refresh, and the request before it is still allowed.
       // Otherwise the switch overtakes the answer.
@@ -175,6 +179,7 @@ for (const { browser, hasLocks } of [
       const { first, second } = await openAdministrationTabs(context, request);
       const tabs = [first, second];
       const selection = await holdAnswer(first, IDENTITY_URL);
+      await openUserMenu(first);
       await first.getByRole("button", { name: ENGLISH.switchToStaff }).click();
       await selection.answered;
 
@@ -205,6 +210,7 @@ for (const { browser, hasLocks } of [
         await openAdministration(context),
       ];
 
+      await openUserMenu(first);
       await first.getByRole("button", { name: ENGLISH.switchToStaff }).click();
 
       for (const tab of tabs) {
@@ -220,10 +226,12 @@ test("ignores a switch that answers after a later one", async ({ context, reques
   const { first, second } = await openAdministrationTabs(context, request);
   const tabs = [first, second];
   const selection = await holdAnswer(first, IDENTITY_URL);
+  await openUserMenu(first);
   await first.getByRole("button", { name: ENGLISH.switchToStaff }).click();
   await selection.answered;
   await second.reload();
   for (const tab of tabs) await expectStaffDashboard(tab);
+  await openUserMenu(second);
   await second.getByRole("button", { name: ENGLISH.switchToAdministrator }).click();
   for (const tab of tabs) await expectAdministratorDashboard(tab);
 
@@ -250,11 +258,13 @@ test("hides administration while the next dashboard is still loading", async ({
     await route.continue();
   });
 
+  await openUserMenu(first);
   await first.getByRole("button", { name: ENGLISH.switchToStaff }).click();
   await expect.poll(() => blocked.length).toBeGreaterThan(0);
   await expect(second.getByRole("heading", { name: ENGLISH.administrator })).toBeHidden();
   await expect(profileOf(second)).toBeHidden();
 
+  await openUserMenu(first);
   await first.getByRole("button", { name: ENGLISH.switchToAdministrator }).click();
   await expectAdministratorDashboard(first);
   const navigated = second.evaluate(
@@ -278,6 +288,7 @@ test("sends nothing for a page whose identity another tab has left", async ({
   await silenceOtherTabs(second);
   await second.goto("/admin");
   await expectAdministratorDashboard(second);
+  await openUserMenu(first);
   await first.getByRole("button", { name: ENGLISH.switchToStaff }).click();
   await expectStaffDashboard(first);
 

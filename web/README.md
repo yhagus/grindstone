@@ -131,15 +131,16 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
 - `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. It only leaves the link out. The page still has to explain a refusal, because its address can be opened directly.
 - `isFrequent` puts it into the bottom navigation, which has room for four.
-- Give links and buttons of the frame the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger.
+- Give links and buttons of the frame and of the pages of a workspace the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger. Fields and drop-down lists have it already.
 
 The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay on the device, below `account:` like the copies in [Preferences](#preferences), so the next user of the device starts with the defaults.
 
 - In a workspace, a section with a title can be hidden and moved. `<SidebarSettings>` does that with buttons, which work with a mouse, a finger and the keyboard. The star beside a link makes it a favorite.
 - Hiding a section takes it out of the sidebar, the drawer and the bottom navigation, never out of reach: its screens stay open at their address, and the search of the sidebar still finds them. It changes no permission.
-- The API leaves out favorites that the user may no longer open. When it refuses a list with such a favorite, the application loads the list again and keeps the rest of the change.
+- The API leaves out favorites that the user may not open now, and they return with the permission. When it refuses a list with such a favorite, the application loads the list and the permissions again and keeps the rest of the change.
+- While the permissions load, the sidebar leaves out what needs one. A change then still sends the whole arrangement, with the favorites and sections that are not in sight.
 - The section of the page that opens is always unfolded, without changing what is saved.
-- A destination that members can pin needs its `id` in `Favorite.openTo` in `../internal/biz/navigation.go` too. Without it, the API refuses the favorite.
+- A destination that members can pin needs its `id` in `Favorite.openTo` in `../internal/biz/workspace_navigation.go` too, with the same rule as its `visibleTo`. Without it, the API refuses the favorite.
 
 On a device that also has a touch screen, the star beside a link is always in sight. With a mouse alone it appears on the row.
 
@@ -169,12 +170,12 @@ Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both 
 
 - The list, its search, the help and the keys follow. Bind a key only once its command exists.
 - `scope` says what the command is about: the `identity`, the open `workspace` or the `selection`. It is offered only while that is there. No screen has a selection yet. The first one reports it in `scopes`, in the same file.
-- A command with a `scope` asks the API again before it runs. When the user lost it since the list was shown, nothing opens and the list explains why. When they went elsewhere meanwhile, nothing happens. Leave `scope` out only for what changes the interface alone, such as the theme.
-- Set `isAvailable` from the permissions in the profile. This only keeps the list short. The screen and the API check the access themselves.
+- A command with a `scope` asks the API again before it runs, also for the permissions in the open workspace. When the user lost it since the list was shown, nothing opens and the list explains why. When they went elsewhere meanwhile, nothing happens. Leave `scope` out only for what changes the interface alone, such as the theme.
+- Set `isAvailable` from the permissions in the profile, or from `can()` of `useWorkspacePermissions()` for something in the workspace. This only keeps the list short. The screen and the API check the access themselves.
 - `singleKey` works with one press. It does nothing in a field or an editor, in an open dialog, with a modifier or while an input method composes a character. Users turn these keys off in the preferences.
 - `modifiedKey` works together with Cmd or Ctrl, also in a plain field. An editor keeps it.
 - Cmd/Ctrl+K also opens the list from an editor. An editor that needs the key itself calls `preventDefault()`.
-- `showDialog()` of `useFrameDialogs()` opens the dialogs that a command can open. One is open at a time, and closing it returns the focus to where it was before the first one. Give the content of such a dialog `@close-auto-focus="returnFocus"`.
+- `showDialog()` of `useFrameDialogs()` opens the dialogs that a command can open, and the question before unsaved edits are left. One is open at a time, and closing it returns the focus to where it was before the first one. Give the content of such a dialog `@close-auto-focus="returnFocus"`.
 
 ### Several tabs
 
@@ -244,7 +245,7 @@ The address of a workspace is its first path segment, such as `/atlas`. `app/pag
 
 The layout `staff` names the open workspace in the header, in `<WorkspaceSwitcher>`, which lists all workspaces of the user. The list loads each time it opens, so it needs no news of a change. Switching opens another address, and Nuxt then drops what the pages of the previous workspace loaded and the answers still on their way. That relies on `useAsyncData` with the default `getCachedData`, so keep workspace data nowhere else.
 
-`useWorkspacePermissions(workspace)` says what the user may do in the open workspace: `can("membership.invite")`, and separately `isOwner`. Everyone on the page shares one answer, which is loaded once for each workspace, and again when the user returns to the tab, after a refusal and when the owner changes. It only decides what a page offers. A page never compares names of roles.
+`useWorkspacePermissions(workspace)` says what the user may do in the open workspace: `can("membership.invite")`, and separately `isOwner`. Everyone on the page shares one answer, which is loaded once for each workspace, and again when the user returns to the tab, opens the commands or runs one, after a refusal and when the owner changes. It only decides what a page offers. A page never compares names of roles.
 
 Those with `workspace.update` change the name and address at `/atlas/settings`. Nobody else sees a link to it, and the page then says why.
 
@@ -261,7 +262,7 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - `<RoleGrantEditor>` edits the grants of a role from the catalog that `useWorkspaceCatalog()` loads. A permission with `available: false` is shown but cannot be added. One that the role has already can be removed. `<RoleGrantSummary>` shows grants without controls.
 - Names of permissions, groups and conditions are in `app/messages/workspacePermissions.ts`. After the API adds a permission, `pnpm typecheck` fails until it has a text in every language.
 - The API answers `ROLE_CHANGED` when somebody changed the role since the edit started. `<WorkspaceRoleForm>` then loads the current role, puts the edit on top and leaves the decision to save to the user.
-- `<RoleLeaveConfirmation>` asks before the user leaves a role with unsaved edits or closes the tab. It asks nobody who signed out or whose session ended.
+- `<RoleLeaveConfirmation>` asks before the user leaves a role with unsaved edits, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended.
 - Those with `membership.assign_roles` see the roles of each member at `/atlas/members` and change them there. `<MemberRolesForm>` can show the effect first, which the API works out without storing anything. It sends the roles that the edit started from as `expectedRoleIds`. When the API answers `ASSIGNMENTS_CHANGED`, the form loads the current roles and puts the edit on top, like `<WorkspaceRoleForm>`.
 - The same people choose which roles an invitation confers. The preset Member is selected until they choose otherwise. The other inviters confer none.
 - `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it.
@@ -388,7 +389,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label `<NativeSelect>` a drop-down list and `<SelectField>` one with its label. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

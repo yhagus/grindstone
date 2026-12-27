@@ -6,11 +6,9 @@ import { useEventListener } from "@vueuse/core";
  * key from what the user types or from an open dialog.
  */
 const props = defineProps<{ identity: DashboardIdentity }>();
-/** Why the other dashboard did not open. `undefined` once the user tries again. */
-const emit = defineEmits<{ problem: [problem: string | undefined] }>();
 
 const commands = useCommands(props.identity);
-const { groups, workspacesStatus, identityProblem } = commands;
+const { groups, workspacesStatus } = commands;
 const { run, checkingId, cancel, refusedLabel } = useCommandRunner(props.identity, commands);
 const { openDialog, showDialog, closeDialog } = useFrameDialogs();
 const openWorkspace = useOpenWorkspace();
@@ -62,8 +60,6 @@ watch(
   },
   { immediate: true },
 );
-
-watch(identityProblem, (reason) => emit("problem", reason));
 
 /** Another page or workspace has commands of its own. The new address of a workspace is neither. */
 const stopFollowing = useRouter().afterEach((to, from) => {

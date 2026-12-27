@@ -9,8 +9,6 @@ import { preferenceMessages } from "~/messages/preferences";
 
 /** What belongs to the signed-in user in the dashboard of `identity`, and the way to their other one. */
 const props = defineProps<{ identity: DashboardIdentity }>();
-/** Why the other dashboard did not open. `undefined` once the user tries again. */
-const emit = defineEmits<{ problem: [problem: string | undefined] }>();
 
 const ITEM_CLASS = "touch-target w-full justify-start";
 
@@ -34,7 +32,6 @@ const otherIdentity = computed(() =>
 );
 
 watch(problem, (reason) => {
-  emit("problem", reason);
   if (reason) close();
 });
 </script>
@@ -51,7 +48,7 @@ watch(problem, (reason) => {
     >
       <CircleUser aria-hidden="true" />
       <span class="sr-only">{{ messages.account }}</span>
-      <span class="max-w-40 truncate max-md:sr-only">{{ profile?.name }}</span>
+      <span class="max-w-40 truncate max-lg:sr-only">{{ profile?.name }}</span>
     </button>
 
     <div

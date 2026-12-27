@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Menu } from "@lucide/vue";
-import { useMediaQuery } from "@vueuse/core";
 
 import { navigationMessages } from "~/messages/navigation";
 
@@ -14,7 +13,7 @@ const { appName } = useRuntimeConfig().public;
 const messages = useMessages(navigationMessages);
 const route = useRoute();
 const isOpen = ref(false);
-const hasSidebar = useMediaQuery("(min-width: 48rem)");
+const hasSidebar = useHasSidebar();
 
 function close(): void {
   isOpen.value = false;

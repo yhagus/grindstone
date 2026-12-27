@@ -19,8 +19,9 @@ const props = defineProps<{
 const messages = useMessages(transitionRequirementMessages);
 const workflowTexts = useMessages(workflowMessages);
 const { describeApiError } = useApiErrorMessages();
-const { describeRequirement } = useRequirementTexts();
+const { describeRequirement } = useRequirementTexts(props.workspaceId);
 const { reload: reloadCustomFields } = useCustomFields(props.workspaceId);
+const { reload: reloadRelationshipKinds } = useRelationshipKinds(props.workspaceId);
 const { changeRequirements } = useWorkflowRequests(props.workspaceId);
 const titleId = useId();
 const heading = useTemplateRef("heading");
@@ -54,8 +55,10 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
       changeRequirements(current, props.transition.id, [...props.edits.read(props.transition)]),
     );
   } catch (failure) {
-    // Somebody may have deleted a custom field, which the form then no longer offers.
-    if (isRefusal(failure, "VALIDATION_FAILED")) await reloadCustomFields();
+    // Somebody may have deleted what a requirement is about, which the form then no longer offers.
+    if (isRefusal(failure, "VALIDATION_FAILED")) {
+      await Promise.all([reloadCustomFields(), reloadRelationshipKinds()]);
+    }
     throw failure;
   }
   outcome.value = { kind: "saved" };
@@ -105,7 +108,12 @@ function handleDiscard(): void {
     </div>
 
     <p v-if="requirements.length === 0">{{ messages.none }}</p>
-    <TransitionRequirementList v-else v-slot="{ requirement }" :requirements="requirements">
+    <TransitionRequirementList
+      v-else
+      v-slot="{ requirement }"
+      :workspace-id="workspaceId"
+      :requirements="requirements"
+    >
       <Button
         v-if="canEdit"
         type="button"

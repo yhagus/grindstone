@@ -40,7 +40,8 @@ const isCovered = computed(() => presentation.value === "modal" || presentation.
 
 <template>
   <div class="flex min-h-dvh flex-col" :inert="isCovered">
-    <SkipLink />
+    <!-- The full page of a work item covers the content of the page behind it. -->
+    <SkipLink :target="presentation === 'page' ? OPEN_WORK_ITEM_ID : undefined" />
 
     <header
       class="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background px-3 md:gap-3 md:px-4"

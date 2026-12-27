@@ -15,6 +15,8 @@ export interface OpenWorkItem {
   failure: ComputedRef<unknown>;
   /** Asks the API again. The work item stays while this runs, and when the API gives no verdict. */
   reload(): Promise<void>;
+  /** Whether nothing of it can change, because its project is archived. */
+  isInArchivedProject: ComputedRef<boolean>;
   /** Whether to offer a change of the field. The API checks every change itself. */
   canEdit(field: keyof WorkItemValues): boolean;
   /**
@@ -22,6 +24,12 @@ export interface OpenWorkItem {
    * after a refusal. Fields call it through `useWorkItemEdit()`.
    */
   change(edits: WorkItemEdits): Promise<void>;
+  /**
+   * Sends a change of the work item that is about none of its fields, such as a link, in turn with the
+   * others. Ends once `item` is the state after that, also after a refusal, so that the next change of a
+   * field starts from the current `updatedAt`.
+   */
+  changeBeside<Result>(send: () => Promise<Result>): Promise<Result>;
   /** The transitions to offer. The API checks each again. */
   transitions: ComputedRef<WorkItem["transitions"]>;
   /**
@@ -39,6 +47,9 @@ export interface OpenWorkItem {
   registerControls(fields: readonly (keyof WorkItemValues)[], focus: FocusField): void;
   /** Leads to the controls of the field with `key`. `undefined` while the user cannot edit it here. */
   findControls(key: WorkItemFieldKey): (() => void) | undefined;
+  /** The same for a section that edits no field. The section itself knows whether the user can edit it. */
+  registerSectionControls(name: WorkItemSectionName, focus: () => void): void;
+  findSectionControls(name: WorkItemSectionName): (() => void) | undefined;
 }
 
 /** Moves the focus to the controls of the field, wherever they are. */
@@ -150,8 +161,9 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   let lastChange: Promise<unknown> = Promise.resolve();
   const commits = new Set<() => Promise<void>>();
   const controls = shallowReactive(new Map<WorkItemFieldKey, () => void>());
+  const sectionControls = shallowReactive(new Map<WorkItemSectionName, () => void>());
 
-  function enqueue(sendChange: () => Promise<void>): Promise<void> {
+  function enqueue<Result>(sendChange: () => Promise<Result>): Promise<Result> {
     pendingChanges.value += 1;
     wasSaved.value = false;
     const result = lastChange.then(sendChange).finally(() => {
@@ -174,10 +186,22 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     isUnavailable,
     failure: computed(() => (isUnavailable.value ? undefined : error.value?.cause)),
     reload,
+    isInArchivedProject,
     canEdit: (field) => isEditable(toWorkItemFieldKey(field)),
     change(edits) {
       const before = item.value;
       return enqueue(() => send(before, edits));
+    },
+    changeBeside(sendChange) {
+      return enqueue(async () => {
+        try {
+          const result = await sendChange();
+          wasSaved.value = true;
+          return result;
+        } finally {
+          await reload();
+        }
+      });
     },
     transitions: computed(() => (isInArchivedProject.value ? [] : (item.value?.transitions ?? []))),
     async move(toStatusId, isConfirmed) {
@@ -214,6 +238,13 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
       });
     },
     findControls: (key) => (isEditable(key) ? controls.get(key) : undefined),
+    registerSectionControls(name, focus) {
+      sectionControls.set(name, focus);
+      onScopeDispose(() => {
+        if (sectionControls.get(name) === focus) sectionControls.delete(name);
+      });
+    },
+    findSectionControls: (name) => sectionControls.get(name),
   };
 }
 

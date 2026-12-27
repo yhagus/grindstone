@@ -208,6 +208,14 @@ export function readActivityValue(raw: unknown): ActivityValuePart[] {
   return [];
 }
 
+/** The link that an entry in the history is about, named like then. The work item can be hidden. */
+export function readActivityRelationship(
+  raw: unknown,
+): { name: string; item: ActivityValuePart[] } | undefined {
+  const { name, item } = toRecord(raw);
+  return typeof name === "string" ? { name, item: readActivityValue(item) } : undefined;
+}
+
 /** What to call a work item where something refers to it. */
 export function nameWorkItem({ key, title }: Pick<WorkItem, "key" | "title">): string {
   return `${key}: ${title}`;

@@ -8,6 +8,10 @@ const priorities = {
   en: describeCatalogInEnglish("priority", "priorities", "workspace"),
   id: describeCatalogInIndonesian("prioritas", "workspace"),
 };
+const relationshipKinds = {
+  en: describeCatalogInEnglish("kind of relationship", "kinds of relationships", "workspace"),
+  id: describeCatalogInIndonesian("jenis hubungan", "workspace"),
+};
 const labels = {
   en: describeCatalogInEnglish("label", "labels", "project"),
   id: describeCatalogInIndonesian("label", "project"),
@@ -51,6 +55,41 @@ export const workItemSettingsMessages = defineMessages({
             "Work items have this priority, possibly some in the Trash or some that you cannot open. Give them another one first.",
         },
       },
+    },
+    relationships: {
+      title: "Relationships",
+      detail:
+        "A relationship links two work items, also of different projects. Its kind says what the one is to the other, and the name permits nothing.",
+      texts: {
+        ...relationshipKinds.en,
+        list: { ...relationshipKinds.en.list, order: "All kinds" },
+        fields: {
+          ...relationshipKinds.en.fields,
+          /** For the refusal RELATIONSHIP_KIND_NAME_TAKEN, which can be about either name. */
+          nameTaken:
+            "Another kind of relationship has one of these names, in either direction. Choose another one.",
+        },
+        remove: {
+          ...relationshipKinds.en.remove,
+          /** For the refusal RELATIONSHIP_KIND_IN_USE. */
+          inUse:
+            "This kind is still needed. Work items are linked with it, possibly some in the Trash or some that you cannot open, or a transition requires it.",
+        },
+      },
+      direction: "What the two work items read",
+      directionHint: "You cannot change this once the kind exists.",
+      directionFixed: "This cannot be changed.",
+      directions: {
+        one: "Both read the same name",
+        two: "Each reads a name of its own",
+      },
+      inverseName: "Name for the other work item",
+      inverseNameHint: "If the first one reads “Blocks”, the other one could read “Blocked by”.",
+      inverseNameInvalid:
+        "Enter a name of up to 100 characters that is not the same as the first one.",
+      namesInvalid: "Nothing is saved yet. Check the names.",
+      otherReads: (name: string) => `The other work item reads: ${name}`,
+      bothRead: "Both work items read this name.",
     },
     labels: {
       title: "Labels",
@@ -126,6 +165,40 @@ export const workItemSettingsMessages = defineMessages({
             "Ada item kerja dengan prioritas ini, mungkin di Sampah atau yang tidak dapat Anda buka. Beri item itu prioritas lain terlebih dahulu.",
         },
       },
+    },
+    relationships: {
+      title: "Hubungan",
+      detail:
+        "Hubungan menautkan dua item kerja, juga dari proyek yang berbeda. Jenisnya menyatakan kaitan yang satu dengan yang lain, dan namanya tidak memberi izin apa pun.",
+      texts: {
+        ...relationshipKinds.id,
+        list: { ...relationshipKinds.id.list, order: "Semua jenis" },
+        fields: {
+          ...relationshipKinds.id.fields,
+          nameTaken:
+            "Jenis hubungan lain memakai salah satu nama ini, dalam salah satu arah. Pilih nama lain.",
+        },
+        remove: {
+          ...relationshipKinds.id.remove,
+          inUse:
+            "Jenis ini masih diperlukan. Ada item kerja yang ditautkan dengannya, mungkin di Sampah atau yang tidak dapat Anda buka, atau ada transisi yang mensyaratkannya.",
+        },
+      },
+      direction: "Yang dibaca kedua item kerja",
+      directionHint: "Ini tidak dapat Anda ubah setelah jenisnya dibuat.",
+      directionFixed: "Ini tidak dapat diubah.",
+      directions: {
+        one: "Keduanya membaca nama yang sama",
+        two: "Masing-masing membaca namanya sendiri",
+      },
+      inverseName: "Nama untuk item kerja lain",
+      inverseNameHint:
+        "Jika yang pertama membaca “Memblokir”, yang lain dapat membaca “Diblokir oleh”.",
+      inverseNameInvalid:
+        "Masukkan nama sepanjang paling banyak 100 karakter yang tidak sama dengan nama pertama.",
+      namesInvalid: "Belum ada yang disimpan. Periksa namanya.",
+      otherReads: (name: string) => `Item kerja lain membaca: ${name}`,
+      bothRead: "Kedua item kerja membaca nama ini.",
     },
     labels: {
       title: "Label",

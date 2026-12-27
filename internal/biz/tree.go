@@ -103,6 +103,11 @@ func (t actorTree) permissions(scopeID string) []string {
 	return t.catalog.unconditional(t.access.Decide(t.actorID, scopeID), scopeResource(t.access.Scopes[scopeID]))
 }
 
+// restricted reports whether n is a restricted folder. A list never is one.
+func (t actorTree) restricted(n Node) bool {
+	return n.Kind == FolderNode && t.access.Scopes[n.ID].Restricted
+}
+
 // folder returns the folder with id if it is in the tree and the actor reaches it.
 func (t actorTree) folder(id string) (Node, bool) {
 	n, found := t.nodes[id]
@@ -161,7 +166,7 @@ func (t actorTree) arrange(moved Node, beforeID string) ([]string, error) {
 
 // reached returns n, which the actor sees, with its ancestors.
 func (t actorTree) reached(n Node) ReachedNode {
-	return ReachedNode{Node: n, Restricted: n.Kind == FolderNode && t.access.Scopes[n.ID].Restricted,
+	return ReachedNode{Node: n, Restricted: t.restricted(n),
 		Permissions: t.permissions(n.ScopeID()), Ancestors: t.ancestors(n)}
 }
 
@@ -208,7 +213,7 @@ func (t actorTree) whole() WorkspaceTree {
 			_, onPath := t.scopes[n.ID]
 			switch {
 			case t.sees(n):
-				found := TreeNode{Node: n, Restricted: n.Kind == FolderNode && t.access.Scopes[n.ID].Restricted, Permissions: t.permissions(n.ScopeID())}
+				found := TreeNode{Node: n, Restricted: t.restricted(n), Permissions: t.permissions(n.ScopeID())}
 				if n.Kind == FolderNode {
 					found.Lists = len(t.lists(n.ID))
 				}

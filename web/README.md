@@ -111,13 +111,35 @@ The route guard sends every other session to its own start, also when the identi
 
 `/login` and `/choose` keep the page that the visitor asked for in the query parameter `redirect`, so it survives a reload at each step. `readReturnPath()` in `app/utils/returnPath.ts` accepts only a page with a `dashboard` in this application and ignores everything else. It opens when the identity permits it, and otherwise the session goes to its own start.
 
-After each change of page, `app/plugins/page-focus.ts` moves the focus to the `main` element of `PageFrame`, so that keyboard and screen reader users continue in the new page.
+After each change of page, `app/plugins/page-focus.ts` moves the focus to the `main` element of the page, so that keyboard and screen reader users continue in the new page.
 
-The navigation of the Administrator dashboard is the list in `app/utils/administrationPages.ts`. Add a page there with one line, in both languages. A section shows once it has a page. On a narrow screen the list is behind a button.
+### Navigation
+
+`DashboardFrame.vue` is the frame of both dashboards. From 48rem on, the navigation is a sidebar. Below that it is a drawer behind the button "Menu", with the frequent destinations along the bottom. The other pages have the plain `PageFrame.vue`.
+
+Every screen of a dashboard is a destination in a registry, in both languages:
+
+| Registry                  | File                               | Screens                                    |
+| ------------------------- | ---------------------------------- | ------------------------------------------ |
+| `ADMINISTRATION_SECTIONS` | `app/utils/administrationPages.ts` | The Administrator dashboard.               |
+| `STAFF_SECTIONS`          | `app/utils/staffPages.ts`          | The Staff dashboard outside any workspace. |
+| `WORKSPACE_SECTIONS`      | `app/utils/staffPages.ts`          | A workspace, below its address.            |
+
+- To add a screen, add its destination there. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
+- Keep the `id` of a destination and of a section for good, because stored choices refer to it.
+- `visibleTo` names the permission that a destination needs, or `workspace-owner`. It only leaves the link out. The page still has to explain a refusal, because its address can be opened directly.
+- `isFrequent` puts it into the bottom navigation, which has room for four.
+- Give links and buttons of the frame the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger.
+
+`useSidebar()` holds the width, whether the sidebar is collapsed and which sections are unfolded, separately for each workspace, for Staff outside a workspace and for administration. The choices are in local storage under `sidebar:<scope>`, where the scope of a workspace is its ID. The section of the open page always unfolds.
+
+The menu of the user holds the switch to the other dashboard, the appearance and sign-out, and on a narrow screen the language. Content that opens from a button in the header closes the same way everywhere with `useDropdown()`.
+
+The frame loads the profile again for every page. A page reads it with `useProfile()` and offers `refresh` when that failed.
 
 A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Give it `explain` for the codes of its page. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both. A list with `refresh-on-return` is loaded again when the user comes back to the tab, and stays as it is when that fails. Start a page of administration with `<PageHeading>`.
 
-`/choose` and the header of both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The header offers it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
+`/choose` and the menu of the user in both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The menu offers it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
 
 ### Several tabs
 
@@ -187,6 +209,8 @@ The address of a workspace is its first path segment, such as `/atlas`. `app/pag
 
 The layout `staff` names the open workspace in the header, in `<WorkspaceSwitcher>`, which lists all workspaces of the user. The list loads each time it opens, so it needs no news of a change. Switching opens another address, and Nuxt then drops what the pages of the previous workspace loaded and the answers still on their way. That relies on `useAsyncData` with the default `getCachedData`, so keep workspace data nowhere else.
 
+The owner changes the name and address at `/atlas/settings`. Nobody else sees a link to it, and the page then says that it is for the owner.
+
 Members see each other at `/atlas/members` and can leave there. The owner also invites and removes people on that page. No mail is sent: an invitation waits on the Staff dashboard of the account with that address. Someone without an account has to be [admitted to the installation](../README.md#admission) first.
 
 The owner cannot leave. On the same page they transfer the ownership to another member, stay a member and can then leave. The ownership can change in another tab while the page still offers the controls of the owner. A page with such controls shows them only to the owner and holds an `<OwnershipNotice>`. When the API answers `AUTH_FORBIDDEN` to a request about the workspace, that loads the workspace again, which removes the controls, and says why.
@@ -231,7 +255,7 @@ useHead({ title: () => messages.value.title });
 
 ## Appearance
 
-The button beside the language opens the choice of theme, density, font size and motion, on every page and without signing in. `useAppearance()` holds the choices and changes them:
+A dialog holds the choice of theme, density, font size and motion. It opens from the menu of the user in a dashboard and from the button beside the language on every other page, without signing in. `useAppearance()` holds the choices and changes them:
 
 ```ts
 const { appearance, setAppearance } = useAppearance();

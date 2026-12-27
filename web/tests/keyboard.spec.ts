@@ -59,6 +59,9 @@ for (const text of LANGUAGES) {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: text.signOut })).toBeFocused();
 
+      const userMenu = page.getByRole("button", { name: text.account });
+      await tabTo(page, userMenu);
+      await page.keyboard.press("Enter");
       await tabTo(page, page.getByRole("button", { name: text.switchToStaff }));
       await page.keyboard.press("Enter");
 
@@ -110,7 +113,7 @@ for (const text of LANGUAGES) {
       await tabTo(page, toggle);
       await page.keyboard.press("Enter");
       await expect(switcher.getByRole("link")).toHaveCount(2);
-      await tabTo(page, page.getByRole("combobox"));
+      await tabTo(page, page.getByRole("button", { name: text.account }));
       await expect(switcher.getByRole("link")).toHaveCount(0);
     });
 

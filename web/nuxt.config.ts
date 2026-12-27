@@ -17,9 +17,9 @@ export default defineNuxtConfig({
   devServer: { port: 3000 },
 
   nitro: {
-    // The target repeats the prefix, because the proxy removes it. This also catches page addresses
-    // that start with "/api", such as /api-keys. nginx.conf.template does not.
-    devProxy: { "/api": { target: `http://${apiUpstream}/api`, ws: true } },
+    // Every operation is below /api/v1. The proxy matches the start of an address, so "/api" alone
+    // would also take workspaces such as /api-team. The target repeats what the proxy removes.
+    devProxy: { "/api/v1": { target: `http://${apiUpstream}/api/v1`, ws: true } },
   },
 
   runtimeConfig: {

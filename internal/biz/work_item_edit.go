@@ -57,7 +57,16 @@ func (patch WorkItemPatch) requireRights(i ReachedWorkItem, fields []string, mov
 	if !i.Viewable() && !slices.ContainsFunc(change.Actions(), i.rights.Permits) {
 		return NotFound
 	}
-	if err := i.rights.requireAll(WorkItemChange{Fields: fields}.Actions()); err != nil {
+	needed := WorkItemChange{Fields: fields}.Actions()
+	if !i.Viewable() {
+		// A conflict, or the lack of one, would tell the status to somebody who may not move
+		// the work item from it.
+		if patch.StatusID != nil && *patch.StatusID == patch.ExpectedStatusID {
+			return Forbidden
+		}
+		needed = change.Actions()
+	}
+	if err := i.rights.requireAll(needed); err != nil {
 		return err
 	}
 	if moves && patch.ExpectedStatusID != i.Status.ID {

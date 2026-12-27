@@ -208,8 +208,8 @@ func fieldGrantDetails(grants []RoleGrant) []map[string]string {
 }
 
 // requireUnusedField returns CustomFieldInUse while a project or list enables f, a work item
-// has a value in it or a transition requires it. It is the one place that decides whether something still
-// needs a field.
+// has a value in it or a transition requires it. It is the one place that decides whether
+// something still needs a field.
 func requireUnusedField(ctx context.Context, w CustomFieldWriter, f CustomField) error {
 	enabled, err := w.IsFieldEnabled(ctx, f)
 	if err != nil {

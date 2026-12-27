@@ -15,17 +15,12 @@ export function useListWorkflow(
   workspaceId: string,
   readList: () => ReachedNode,
 ): EffectiveWorkflow {
-  const { $api } = useNuxtApp();
+  const { loadListWorkflow } = useWorkflowRequests(workspaceId);
   const listId = readList().id;
-  const params = { path: { workspaceId, listId } };
 
   const { data, error, refresh } = useAsyncData(
     `workspace:${workspaceId}:list-workflow:${listId}`,
-    (): Promise<ListWorkflow> =>
-      keepWithoutVerdict(
-        unwrap($api.GET("/api/v1/workspaces/{workspaceId}/lists/{listId}/workflow", { params })),
-        () => data.value,
-      ),
+    (): Promise<ListWorkflow> => keepWithoutVerdict(loadListWorkflow(listId), () => data.value),
     { watch: [() => readList().updatedAt] },
   );
   onScopeDispose(onTabReturn(() => void refresh()));

@@ -5,7 +5,7 @@ import { statusCategoryMessages } from "~/messages/statusCategories";
 /** Edits and deletes one status category, in the place of its buttons. */
 const props = defineProps<{ workspaceId: string; category: StatusCategory }>();
 const emit = defineEmits<{
-  saved: [category: StatusCategory];
+  saved: [name: string];
   removed: [];
   /** Somebody else deleted it. */
   gone: [];

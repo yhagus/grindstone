@@ -36,7 +36,7 @@ const hasNoWorkspaces = computed(() => loadedList.value?.total === 0);
         {{ messages.create.submit }}
       </NuxtLink>
     </div>
-    <PagedList :name="LIST_NAME" :load="load" :empty="messages.mine.empty">
+    <PagedList :name="LIST_NAME" :load="load" :empty="messages.mine.empty" refresh-on-return>
       <template #empty>
         <div class="space-y-4 rounded-lg border bg-card p-6 text-card-foreground">
           <UsersRound aria-hidden="true" class="size-8 text-primary" />

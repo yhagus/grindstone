@@ -44,6 +44,7 @@ const (
 	AuditWorkspaceInvitationIssue    AuditAction = "workspace.invitation_issue"
 	AuditWorkspaceInvitationWithdraw AuditAction = "workspace.invitation_withdraw"
 	AuditWorkspaceInvitationAccept   AuditAction = "workspace.invitation_accept"
+	AuditWorkspaceTransferOwnership  AuditAction = "workspace.transfer_ownership"
 )
 
 // AuditOutcome says whether an audited operation succeeded.

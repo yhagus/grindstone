@@ -1068,7 +1068,7 @@
         ]
       },
       "delete": {
-        "description": "Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.",
+        "description": "Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left, and with 409 WORKSPACE_OWNER_PROTECTED for a user who owns a workspace.",
         "operationId": "UserService_DeleteUser",
         "responses": {
           "204": {
@@ -1136,7 +1136,7 @@
     "/api/v1/users/{id}/identities/{identityType}": {
       "put": {
         "summary": "SetUserIdentity enables or disables one identity of a user.",
-        "description": "Enables or disables an identity and adds it when the user lacks it. Its roles stay. Disabling voids the access tokens of sessions that act under it at once. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.",
+        "description": "Enables or disables an identity and adds it when the user lacks it. Its roles stay. Disabling voids the access tokens of sessions that act under it at once. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left, and with 409 WORKSPACE_OWNER_PROTECTED for the staff identity of a user who owns a workspace.",
         "operationId": "UserService_SetUserIdentity",
         "responses": {
           "200": {
@@ -1728,6 +1728,46 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/transfer-ownership": {
+      "post": {
+        "description": "Makes another member the owner, as the owner, who stays a member. Fails with 409 WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and 404 NOT_FOUND for anyone who is not a member.",
+        "operationId": "WorkspaceService_TransferOwnership",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkspaceServiceTransferOwnershipBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkspaceService"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "HealthService_Check",
@@ -1939,6 +1979,19 @@
       "required": [
         "id",
         "name"
+      ]
+    },
+    "WorkspaceServiceTransferOwnershipBody": {
+      "type": "object",
+      "properties": {
+        "successorId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The user ID of the member who becomes the owner."
+        }
+      },
+      "required": [
+        "successorId"
       ]
     },
     "WorkspaceServiceUpdateWorkspaceBody": {
@@ -3337,6 +3390,7 @@
             "WORKSPACE_OWNER_PROTECTED",
             "WORKSPACE_MEMBER_EXISTS",
             "WORKSPACE_INVITATION_CLOSED",
+            "WORKSPACE_SUCCESSOR_INELIGIBLE",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

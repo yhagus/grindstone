@@ -264,7 +264,7 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - Transitions are grants for one target each, so "Select all" leaves them out. `<RoleTransitionOption>` adds one by its workflow and removes it, and `<TransitionGrantList>` shows them without controls. Both name them with `useTransitionNames()`, which asks for the workflows only when the user may read them. Everyone else, and everyone until the names are there, sees "A transition". Never show the IDs of a target.
 - Names of permissions, groups and conditions are in `app/messages/workspacePermissions.ts`. After the API adds a permission, `pnpm typecheck` fails until it has a text in every language.
 - The API answers `ROLE_CHANGED` when somebody changed the role since the edit started. `<WorkspaceRoleForm>` then loads the current role, puts the edit on top and leaves the decision to save to the user.
-- `<LeaveConfirmation>` asks before the user leaves a page with unsaved edits, such as a role, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended. A page with several forms holds one, with `collectUnsavedEdits()`, and each form calls `reportUnsavedEdits()`, also one that creates something. `<EditControls>` has the buttons that save and discard an edit.
+- `<LeaveConfirmation>` asks before the user leaves a page with unsaved edits, such as a role, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended. A page with several forms holds one, with `collectUnsavedEdits()`, and each form calls `reportUnsavedEdits()`, also one that creates something. Where the address of the open thing can change, `is-same-place` tells that from leaving. `<EditControls>` has the buttons that save and discard an edit.
 - Those with `membership.assign_roles` see the roles of each member at `/atlas/members` and change them there. `<MemberRolesForm>` can show the effect first, which the API works out without storing anything. It sends the roles that the edit started from as `expectedRoleIds`. When the API answers `ASSIGNMENTS_CHANGED`, the form loads the current roles and puts the edit on top, like `<WorkspaceRoleForm>`.
 - The same people choose which roles an invitation confers. The preset Member is selected until they choose otherwise. The other inviters confer none. Projects and folders where the inviter assigns roles can be added, and `?scope=<id>` names one to start with. The preset Member is then no longer selected by default, because it would show the person more than that place.
 - `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it. For roles in a project or folder, pass an `AssignmentScope`, which names it and what the user may do there. `<MemberRolesEditor>` and `<MemberRolesForm>` take the same. `<ScopeMembers>` puts them together for a project or folder: who holds roles in it, changing and removing these, and a first role for somebody else.
@@ -275,9 +275,24 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 `/atlas/workflows/categories` shows the status categories of the workspace in their order to every member, each with its color, its flag and how reports count it. With `workflow.manage` they are also created, edited, deleted and arranged. `/atlas/workflows` links here.
 
-- `useStatusCategories(workspaceId)` holds the categories in one shared answer, and `useStatusCategoryRequests()` changes them. Pass the state after a change to `show()`, which also takes care of an older answer that is still on its way.
+- The page is a [catalog](#catalogs), `useStatusCategories(workspaceId)`, whose slots add the effect to the fields and the label.
 - The API has three flags, of which at most one is set. The forms offer the four effects instead, and `toCategoryFlags()` translates the choice. Say how a category counts from its `effect`, never from its name.
-- When the API answers `STATUS_CATEGORY_CHANGED`, `<StatusCategoryForm>` loads the current categories, and `useRebasedEdit()` puts the edit on top. `useStatusCategoryOrder()` does the same with an order that is not saved yet.
+
+### Catalogs
+
+A catalog is a short list that work items or workflows choose from: status categories, work item types, priorities and the labels of a project. They share their components, their texts and how they handle a conflict:
+
+- A composable such as `useWorkItemTypes()` returns a `Catalog`, described in `app/composables/useCatalog.ts`: the entries in one shared answer, the requests that change them, the limit and the codes of the API. Without `arrange`, users cannot order the entries. Pass the state after a change to `show()`, which also takes care of an older answer that is still on its way.
+- `<CatalogSection>` shows all of it, and without `can-manage` only the entries. `<CatalogList>` and `<CatalogCreation>` are its parts. Their slots `label` and `fields` take what a catalog has beyond a name, a color, an icon and a description.
+- `describeCatalogInEnglish()` and `describeCatalogInIndonesian()` in `app/messages/catalogs.ts` write the texts from the name of an entry. Replace single ones where a catalog has more to say.
+- When the API answers that an entry or the order changed, the form or list loads the current state, and `useRebasedEdit()` or `useCatalogOrder()` puts the edit on top.
+- `<CatalogLabel>` shows an entry, wherever somebody chooses one.
+
+### Work item settings
+
+`/atlas/work-item-settings` holds the types and `/atlas/work-item-settings/priorities` the priorities of the workspace. Every member may read them, and those with `work_item.configure` change them and find the page in the navigation. The order of the priorities is their rank. `app/pages/[workspace]/work-item-settings.vue` is the frame: to add a page, put it into the directory beside it and give it a line in `screens`.
+
+The settings of a project choose which types it offers, hold its labels and preview the choices. `useProjectWorkItemSettings()` loads all of that in one answer, `useTypeSelection()` edits the selection and `useProjectLabels()` is the catalog of the labels. The selection shares the `updatedAt` of the project with the other settings, so `<ProjectWorkItemSettings>` loads the one again after a change of the other.
 
 ### Workflows
 
@@ -486,7 +501,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. `<ColorField>` chooses a color with the picker of the browser or by its code, and `<ColorMark>` shows one beside the text that says the same. `<SectionNavigation>` links the pages of one thing, such as a project or a workflow. `<ArrangeableList>` puts items in order with buttons, and `<OrderControls>` below it saves or discards that order. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<TextAreaField>` the same for several lines, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. `<ColorField>` chooses a color with the picker of the browser or by its code, and `<ColorMark>` shows one beside the text that says the same. `<SectionNavigation>` links the pages of one thing, such as a project or a workflow. `<ArrangeableList>` puts items in order with buttons, unless it `is-fixed`, and `<OrderControls>` below it saves or discards that order. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

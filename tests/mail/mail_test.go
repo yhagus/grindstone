@@ -10,6 +10,7 @@ func TestMail(t *testing.T) {
 	t.Run("outbox", func(t *testing.T) { testOutbox(t, s) })
 	t.Run("delivery", func(t *testing.T) { testDelivery(t, s) })
 	t.Run("registration", func(t *testing.T) { testRegistration(t, s) })
+	t.Run("language", func(t *testing.T) { testLanguage(t, s) })
 	t.Run("admission during an outage", func(t *testing.T) { testAdmissionOutage(t, s) })
 	t.Run("password recovery", func(t *testing.T) { testPasswordRecovery(t, s) })
 	t.Run("audit", func(t *testing.T) { testAudit(t, s) })

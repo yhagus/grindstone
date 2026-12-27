@@ -230,7 +230,8 @@ func (uc WorkflowUsecase) ArrangeStatuses(ctx context.Context, actor Actor, work
 // AddTransition draws an edge between two different statuses of the workflow with id.
 // No role grants it yet, whoever asks. from is as for AddStatus. AddTransition returns
 // WorkflowChanged as Update does, UnknownFromStatus and UnknownToStatus for a status
-// of another workflow, TransitionToItself and TransitionExists.
+// of another workflow, TransitionToItself, TransitionExists and
+// WorkflowTransitionLimit.
 func (uc WorkflowUsecase) AddTransition(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, fromStatusID, toStatusID string) (Workflow, error) {
 	fromStatusID, toStatusID = strings.ToLower(fromStatusID), strings.ToLower(toStatusID)
 	details := map[string]any{"from_status_id": fromStatusID, "to_status_id": toStatusID}
@@ -256,6 +257,9 @@ func (uc WorkflowUsecase) AddTransition(ctx context.Context, actor Actor, worksp
 			}
 			if slices.ContainsFunc(wf.Transitions, func(t Transition) bool { return t.Target() == added.Target() }) {
 				return TransitionExists
+			}
+			if len(wf.Transitions) >= maxWorkflowTransitions {
+				return WorkflowTransitionLimit
 			}
 			details["transition_id"] = added.ID
 			return w.InsertTransition(ctx, *wf, added)

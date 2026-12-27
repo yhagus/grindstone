@@ -7,6 +7,9 @@ import (
 	"github.com/google/uuid"
 )
 
+// maxWorkflowTransitions is how many transitions a workflow can have.
+const maxWorkflowTransitions = 1000
+
 // Transition is an edge of a workflow from one status to another. The way back is a
 // transition of its own. Drawing one gives no role a grant for it.
 type Transition struct{ ID, FromStatusID, ToStatusID string }

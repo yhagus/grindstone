@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { transitionRequirementMessages } from "~/messages/transitionRequirements";
 import { transitionMessages } from "~/messages/transitions";
 
 /**
@@ -9,10 +10,13 @@ const props = defineProps<{
   transitions: readonly NamedTransition[];
   selectedId: string | undefined;
   roles: ReadonlyMap<string, TransitionRole[]> | undefined;
+  /** The transitions whose requirements the user changed without saving. */
+  editedIds: ReadonlySet<string>;
 }>();
 const emit = defineEmits<{ select: [transitionId: string] }>();
 
 const messages = useMessages(transitionMessages);
+const requirementTexts = useMessages(transitionRequirementMessages);
 const frame = useTemplateRef("frame");
 
 function findButton(transitionId: string): HTMLElement | null | undefined {
@@ -45,7 +49,7 @@ defineExpose({
   <p v-if="transitions.length === 0" class="text-sm">{{ messages.list.empty }}</p>
   <div v-else ref="frame" class="max-h-[60dvh] overflow-y-auto rounded-md border p-1">
     <ul class="divide-y">
-      <li v-for="{ id, name } in transitions" :key="id">
+      <li v-for="{ id, name, transition } in transitions" :key="id">
         <button
           type="button"
           :data-transition="id"
@@ -58,6 +62,15 @@ defineExpose({
             <span v-if="roles" class="block wrap-anywhere text-muted-foreground">{{
               describeRoles(id)
             }}</span>
+            <span
+              v-if="transition.requirements.length > 0 || editedIds.has(id)"
+              class="block text-muted-foreground"
+            >
+              {{ requirementTexts.count(transition.requirements.length) }}
+              <span v-if="editedIds.has(id)" class="font-medium text-foreground">
+                · {{ messages.list.unsaved }}
+              </span>
+            </span>
           </span>
           <!-- aria-pressed says the same to readers of screens. -->
           <span v-if="id === selectedId" aria-hidden="true" class="text-xs font-medium">{{

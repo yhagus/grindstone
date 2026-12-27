@@ -11,6 +11,8 @@ export type ListWorkflow = components["schemas"]["v1ListWorkflowView"];
 
 /** What users edit of a workflow itself. */
 export type WorkflowDetails = Pick<Workflow, "name" | "description">;
+/** What a change of a workflow itself can contain. */
+export type WorkflowSettings = WorkflowDetails & Pick<Workflow, "childrenPolicy">;
 /** What users edit of a status. */
 export type WorkflowStatusContent = Pick<WorkflowStatus, "name" | "color" | "categoryId">;
 

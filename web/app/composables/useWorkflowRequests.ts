@@ -7,10 +7,12 @@ interface WorkflowRequests {
     limit?: number;
   }): Promise<components["schemas"]["v1ListWorkflowsResponse"]>;
   loadWorkflow(workflowId: string): Promise<Workflow>;
+  /** The workflow that counts in a list. Whoever reaches the list may ask, also without `loadWorkflow`. */
+  loadListWorkflow(listId: string): Promise<ListWorkflow>;
   createWorkflow(details: WorkflowDetails, statuses: WorkflowStatusContent[]): Promise<Workflow>;
   deleteWorkflow(workflowId: string): Promise<void>;
   /** This and the changes below start from `workflow` as it is there, and answer the whole one after it. */
-  changeDetails(workflow: Workflow, edits: Partial<WorkflowDetails>): Promise<Workflow>;
+  changeDetails(workflow: Workflow, edits: Partial<WorkflowSettings>): Promise<Workflow>;
   /** Adds a status as the last one. */
   addStatus(workflow: Workflow, content: WorkflowStatusContent): Promise<Workflow>;
   changeStatus(
@@ -23,6 +25,14 @@ interface WorkflowRequests {
   addTransition(workflow: Workflow, ends: TransitionEnds): Promise<Workflow>;
   /** Takes the transition from every role too. It succeeds as well when the transition is gone already. */
   deleteTransition(workflow: Workflow, transitionId: string): Promise<Workflow>;
+  /** Replaces all requirements of a transition. */
+  changeRequirements(
+    workflow: Workflow,
+    transitionId: string,
+    requirements: RequirementContent[],
+  ): Promise<Workflow>;
+  /** Judges a work item that exists only in the request. It stores nothing. */
+  checkTransition(workflowId: string, proposed: ProposedTransition): Promise<TransitionCheck>;
   loadTransitionGrants(workflowId: string): Promise<TransitionGrants>;
   /** Makes all `changes` or none. */
   changeTransitionGrants(
@@ -46,6 +56,12 @@ export function useWorkflowRequests(workspaceId: string): WorkflowRequests {
       return unwrap($api.GET("/api/v1/workspaces/{workspaceId}/workflows", { params }));
     },
     loadWorkflow,
+    loadListWorkflow(listId) {
+      const params = { path: { workspaceId, listId } };
+      return unwrap(
+        $api.GET("/api/v1/workspaces/{workspaceId}/lists/{listId}/workflow", { params }),
+      );
+    },
     createWorkflow(details, statuses) {
       const params = { path: { workspaceId } };
       const body = { ...details, statuses };
@@ -98,6 +114,18 @@ export function useWorkflowRequests(workspaceId: string): WorkflowRequests {
         if (!isRefusal(error, "NOT_FOUND")) throw error;
       }
       return loadWorkflow(id);
+    },
+    changeRequirements({ id, updatedAt }, transitionId, requirements) {
+      const params = { path: { workspaceId, workflowId: id, transitionId } };
+      const body = { requirements, updatedAt };
+      const path =
+        "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}/requirements";
+      return unwrap($api.PUT(path, { params, body }));
+    },
+    checkTransition(workflowId, proposed) {
+      const params = { path: { workspaceId, workflowId } };
+      const path = "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transition-checks";
+      return unwrap($api.POST(path, { params, body: proposed }));
     },
     loadTransitionGrants(workflowId) {
       const params = { path: { workspaceId, workflowId } };

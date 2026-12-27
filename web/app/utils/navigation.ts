@@ -1,0 +1,48 @@
+import type { Component } from "vue";
+
+import type { components } from "../generated/api";
+
+export type Permission = components["schemas"]["v1UserView"]["permissions"][number];
+
+/** A screen that the navigation of a dashboard leads to. */
+export interface Destination {
+  /** Stays the same for good, because stored choices of users refer to it. */
+  id: string;
+  /** In a workspace, the part after the address of the workspace. */
+  path: string;
+  /** Also the title of the screen, except for the first one of a dashboard or workspace. */
+  label: Record<Locale, string>;
+  icon: Component;
+  /** Whether it is in the navigation along the bottom of a narrow screen, which has room for four. */
+  isFrequent?: boolean;
+  /**
+   * Who gets to see it. Everyone on the dashboard, when absent. This only keeps the navigation short:
+   * the screen and the API check the access themselves.
+   */
+  visibleTo?: Permission | "workspace-owner";
+}
+
+export interface DestinationSection {
+  /** Stays the same for good, like the ID of a destination. */
+  id: string;
+  /** Users can fold a section with a title. */
+  title?: Record<Locale, string>;
+  destinations: Destination[];
+}
+
+/** A destination as the user sees it: in their language, with its whole path. */
+export type NavigationLink = Pick<Destination, "id" | "path" | "icon" | "isFrequent"> & {
+  label: string;
+};
+
+export interface NavigationSection {
+  id: string;
+  title?: string;
+  links: NavigationLink[];
+}
+
+/** One step on the way to the open screen. A section has no path, because it is not a screen. */
+export interface Breadcrumb {
+  label: string;
+  path?: string;
+}

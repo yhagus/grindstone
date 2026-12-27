@@ -65,7 +65,10 @@ export const workspaceMessages = defineMessages({
         "The address may be wrong, or you may not be a member. Ask the owner of the workspace for access.",
     },
     settings: {
-      title: "Name and address",
+      title: "Settings",
+      purpose: (workspace: string) => `What ${workspace} is called and where it is found.`,
+      ownerOnly: "Only the owner of this workspace can change its settings.",
+      formTitle: "Name and address",
       detail: "Links to the former address keep working after a change.",
       submit: "Save changes",
       submitting: "Saving changes",
@@ -139,7 +142,10 @@ export const workspaceMessages = defineMessages({
         "Alamatnya mungkin salah, atau Anda bukan anggotanya. Minta akses kepada pemilik ruang kerja.",
     },
     settings: {
-      title: "Nama dan alamat",
+      title: "Pengaturan",
+      purpose: (workspace: string) => `Nama ${workspace} dan alamat untuk membukanya.`,
+      ownerOnly: "Hanya pemilik ruang kerja ini yang dapat mengubah pengaturannya.",
+      formTitle: "Nama dan alamat",
       detail: "Tautan ke alamat sebelumnya tetap berfungsi setelah perubahan.",
       submit: "Simpan perubahan",
       submitting: "Menyimpan perubahan",

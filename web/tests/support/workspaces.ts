@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@playwright/test";
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import type { components } from "../../app/generated/api";
 import { asAdministrator, asUser, findUserId, newAccount } from "./accounts";
@@ -105,6 +105,13 @@ export const [ENGLISH] = LANGUAGES;
 /** An address that no other test uses. Nothing is there yet. */
 export function uniqueSlug(): string {
   return `atlas-${randomUUID().slice(0, 13)}`;
+}
+
+/** The link above a page of the workspace `name`, which leads to its home. */
+export function breadcrumb(page: Page, name: string): Locator {
+  return page
+    .getByRole("navigation", { name: /^(Breadcrumbs|Jejak halaman)$/ })
+    .getByRole("link", { name, exact: true });
 }
 
 /** Creates a workspace as the administrator, who gets no access to it. */

@@ -83,7 +83,7 @@ const (
 	// has the action.
 	PermissionUnavailable Failure = "PERMISSION_UNAVAILABLE"
 	// DelegationExceeded rejects a change that would give somebody a grant that
-	// the actor does not hold in the same scope.
+	// the actor may not hand out in the same scope.
 	DelegationExceeded Failure = "DELEGATION_EXCEEDED"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"

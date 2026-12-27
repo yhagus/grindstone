@@ -167,7 +167,8 @@ func (uc MembershipUsecase) Invitations(ctx context.Context, actor Actor, worksp
 // accept, whatever address it has by then. Invite returns WorkspaceMemberExists
 // when a member has the address, NotFound for a scope as WorkspaceRoleUsecase.Assignments does,
 // UnknownRole for a role of another workspace and DelegationExceeded when the
-// roles together grant anything, in any scope, that the actor does not hold there.
+// roles together exceed what the actor may hand out, as WorkspaceRoleUsecase
+// describes.
 func (uc MembershipUsecase) Invite(ctx context.Context, actor Actor, workspaceID, email string, assign []ScopeRoles) (_ WorkspaceInvitation, err error) {
 	assign = canonicalScopes(assign)
 	details := map[string]any{}
@@ -224,9 +225,7 @@ func (uc MembershipUsecase) confer(ctx context.Context, w MembershipWriter, acto
 	if err != nil {
 		return nil, err
 	}
-	// The owner may assign any role in the whole workspace, so the limit applies
-	// to what the invitation adds to that.
-	exempt, after := state, state
+	after := state
 	var assignments []InvitationAssignment
 	for _, a := range assign {
 		if err := requireAssigner(ctx, w, uc.Catalog, actor, workspaceID, a.ScopeID); err != nil {
@@ -237,12 +236,9 @@ func (uc MembershipUsecase) confer(ctx context.Context, w MembershipWriter, acto
 		}
 		to := Assignee{UserID: invitationID, ScopeID: a.ScopeID}
 		after = after.withAssignment(to, a.RoleIDs)
-		if state.Decide(actor.UserID, a.ScopeID).Recovery {
-			exempt = exempt.withAssignment(to, a.RoleIDs)
-		}
 		assignments = append(assignments, InvitationAssignment{Scope: state.Scopes[a.ScopeID], Roles: after.assigned(invitationID, a.ScopeID)})
 	}
-	return assignments, requireDelegable(exempt, after, actor.UserID, []string{invitationID})
+	return assignments, requireDelegable(state, after, actor.UserID, []string{invitationID})
 }
 
 // canonicalScopes returns assign with canonical IDs, in the order of the scopes.

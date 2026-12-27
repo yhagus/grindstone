@@ -203,6 +203,99 @@ func testOwnerRecovery(t *testing.T, a identityAdmin) {
 	})
 }
 
+// testOwnerLimit shows that the owner is exempt from the limit only for what
+// people gain through the scope of the whole workspace. It needs a server where
+// every permission is available.
+func testOwnerLimit(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "limiting")
+	owner := s.roles(t)["Owner"]
+	project := a.state.InsertScope(t, s.w.ID, s.w.ID, "project", false)
+	restricted := a.state.InsertScope(t, s.w.ID, project, "folder", true)
+	managing, viewing := all("membership.assign_roles"), []roleGrant{grant("view", "ALL", "")}
+	// refused lets the owner try both grants on a role.
+	refused := func(t *testing.T, r workspaceRole) {
+		t.Helper()
+		held := s.state.ScopedRoles(t, s.w.ID)
+		for _, grants := range [][]roleGrant{managing, viewing} {
+			s.edit(t, s.owner, r, `"name":"Broader","grants":`+jsonOf(grants), 403, "DELEGATION_EXCEEDED")
+		}
+		s.requireRole(t, r)
+		s.requireHeld(t, held...)
+	}
+
+	t.Run("a role held in a restricted folder", func(t *testing.T) {
+		id, token := s.member(t, "limiting-insider")
+		inside := s.role(t, "Inside")
+		a.state.AssignRole(t, s.w.ID, restricted, id, inside.ID)
+		item := a.state.InsertFixtureItem(t, s.w.ID, restricted, s.w.OwnerID)
+		refused(t, inside)
+		// Holding it in the whole workspace as well does not open the folder.
+		s.assign(t, s.w.ID, id, inside)
+		refused(t, inside)
+		apiHTTP(t, a.base, "GET", s.itemPath(item), "", token, 404, "NOT_FOUND")
+		s.requireManages(t, token, restricted, false)
+	})
+	t.Run("the owner holds the role there", func(t *testing.T) {
+		folder := a.state.InsertScope(t, s.w.ID, project, "folder", true)
+		own := s.role(t, "Own")
+		a.state.AssignRole(t, s.w.ID, folder, s.w.OwnerID, own.ID)
+		item := a.state.InsertFixtureItem(t, s.w.ID, folder, s.w.OwnerID)
+		refused(t, own)
+		apiHTTP(t, a.base, "GET", s.itemPath(item), "", s.owner, 404, "NOT_FOUND")
+		s.requireManages(t, s.owner, folder, false)
+	})
+	t.Run("the owner holds the grants there", func(t *testing.T) {
+		folder := a.state.InsertScope(t, s.w.ID, project, "folder", true)
+		id, token := s.member(t, "limiting-covered")
+		covered := s.role(t, "Covered")
+		a.state.AssignRole(t, s.w.ID, folder, id, covered.ID)
+		a.state.AssignRole(t, s.w.ID, folder, s.w.OwnerID, owner.ID)
+		s.edit(t, s.owner, covered, `"grants":`+jsonOf(managing), 200, "")
+		s.requireManages(t, token, folder, true)
+	})
+
+	assigning, updating, empty := s.role(t, "Assigning", managing...), s.role(t, "Updating", all("workspace.update")...), s.role(t, "Empty")
+	invited := s.role(t, "Invited")
+	s.confer(t, s.owner, "limiting-invited", 201, "", conferred{project, []workspaceRole{invited}})
+	// From here on the owner holds membership.assign_roles in the project and
+	// nothing in the whole workspace.
+	s.assign(t, project, s.w.OwnerID, assigning)
+	s.replace(t, s.owner, s.w.ID, s.w.OwnerID, nil, []workspaceRole{owner}, 200, "")
+
+	t.Run("a role held only in the whole workspace", func(t *testing.T) {
+		id, token := s.member(t, "limiting-member")
+		wide := s.role(t, "Wide")
+		s.assign(t, s.w.ID, id, wide)
+		item := a.state.InsertFixtureItem(t, s.w.ID, project, s.w.OwnerID)
+		s.edit(t, s.owner, wide, `"grants":`+jsonOf(append(slices.Clone(managing), viewing...)), 200, "")
+		apiHTTP(t, a.base, "GET", s.itemPath(item), "", token, 200, "")
+	})
+	t.Run("a role of an invitation into the project", func(t *testing.T) {
+		s.edit(t, s.owner, invited, `"grants":`+jsonOf(viewing), 403, "DELEGATION_EXCEEDED")
+		s.requireRole(t, invited)
+	})
+	t.Run("assignments and proposals", func(t *testing.T) {
+		id, _ := s.member(t, "limiting-assigned")
+		propose := func(scopeID string, r workspaceRole, status int, code string) {
+			t.Helper()
+			apiHTTP(t, a.base, "POST", s.path("members/"+id+"/effective-permissions"), proposalBody("project", project, scopeID, r), s.owner, status, code)
+		}
+		propose(project, updating, 403, "DELEGATION_EXCEEDED")
+		s.replace(t, s.owner, project, id, []workspaceRole{updating}, nil, 403, "DELEGATION_EXCEEDED")
+		propose(s.w.ID, updating, 200, "")
+		s.assign(t, s.w.ID, id, updating)
+		s.assign(t, project, id, empty)
+		// Now the assignment in the whole workspace decides again.
+		s.replace(t, s.owner, project, id, nil, []workspaceRole{empty}, 200, "")
+	})
+	t.Run("recovery through a new role", func(t *testing.T) {
+		fresh := s.role(t, "Fresh", all("workspace.update", "membership.invite")...)
+		s.assign(t, s.w.ID, s.w.OwnerID, fresh)
+		apiHTTP(t, a.base, "GET", s.path("invitations"), "", s.owner, 200, "")
+		apiHTTP(t, a.base, "PATCH", "workspaces/"+s.w.ID, changeBody(s.w, `"name":"Recovered"`), s.owner, 200, "")
+	})
+}
+
 func testTransferredPresets(t *testing.T, a identityAdmin) {
 	t.Run("move with the ownership", func(t *testing.T) {
 		s := a.newTeam(t, "handing-over")

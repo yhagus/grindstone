@@ -39,6 +39,8 @@ const content = useTemplateRef("content");
 const hasUnsavedEdits = collectUnsavedEdits();
 const openItem = useOpenWorkItem(props.workspace.id, () => props.itemKey);
 const { item, isUnavailable, finishSaving } = openItem;
+/** For changes of several work items in the list, which can include this one. */
+defineExpose({ openItem });
 
 const name = computed(() => {
   if (item.value) return nameWorkItem(item.value);

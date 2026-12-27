@@ -259,6 +259,41 @@ test("pages through the users that match", async ({ page, request }) => {
   await expect(page.getByText("No users match.")).toBeVisible();
 });
 
+test("steps back when the last page disappears", async ({ page, request }) => {
+  const name = `Step ${randomUUID()}`;
+  await signInAsAdministrator(page, await createUser(request, ["admin"]));
+  const removedIds: string[] = [];
+  await asAdministrator(request, async (headers) => {
+    for (let index = 0; index < 22; index += 1) {
+      const data = { ...newAccount(), name, emailVerified: true };
+      const creation = await request.post(`${apiUrl}/api/v1/users`, { headers, data });
+      expect(creation.status()).toBe(201);
+    }
+    const list = await request.get(`${apiUrl}/api/v1/users`, { headers, params: { search: name } });
+    const { items }: components["schemas"]["v1ListUsersResponse"] = await list.json();
+    removedIds.push(...items.slice(0, 2).map(({ id }) => id));
+  });
+  await openPage(page, "Identities");
+  await page.getByLabel("Name or email").fill(name);
+  await page.getByLabel("Name or email").press("Enter");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await pages.getByRole("button", { name: "Next" }).click();
+  await expect(pages).toContainText("Page 2 of 2");
+  await expect(page.getByText(name)).toHaveCount(2);
+
+  await asAdministrator(request, async (headers) => {
+    for (const id of removedIds) {
+      expect((await request.delete(`${apiUrl}/api/v1/users/${id}`, { headers })).status()).toBe(
+        204,
+      );
+    }
+  });
+  await confirmAction(page.getByRole("main").getByRole("listitem").first(), "Disable Staff");
+
+  await expect(page.getByText(name)).toHaveCount(20);
+  await expect(pages).toBeHidden();
+});
+
 test("filters the users by identity", async ({ page, request }) => {
   const staff = await createUser(request, ["user"]);
   await signInAsAdministrator(page, await createUser(request, ["admin"]));

@@ -28,25 +28,16 @@ export const invitationMessages = defineMessages({
       title: "All invitations",
       detail:
         "Links are not shown again. When one is lost, invite the address again. The earlier link then stops working.",
-      loading: "Loading the invitations",
       empty: "Nobody has been invited yet.",
       statuses: { open: "Open", expired: "Expired", accepted: "Accepted", revoked: "Revoked" },
       expiresAt: (date: string) => `Expires ${date}`,
       expiredAt: (date: string) => `Since ${date}`,
       happenedAt: (date: string) => `On ${date}`,
-      pages: "Pages of invitations",
-      pageOf: (page: number, count: number) => `Page ${page} of ${count}`,
-      newer: "Newer",
-      older: "Older",
     },
     revoke: {
-      start: "Revoke",
-      startFor: (email: string) => `Revoke the invitation for ${email}`,
+      submit: "Revoke",
       question: (email: string) =>
         `Revoke the invitation for ${email}? Its link stops working at once.`,
-      confirm: "Revoke invitation",
-      submitting: "Revoking",
-      cancel: "Keep it",
       noLongerOpen: "This invitation was no longer open.",
     },
     accept: {
@@ -128,7 +119,6 @@ export const invitationMessages = defineMessages({
       title: "Semua undangan",
       detail:
         "Tautan tidak ditampilkan lagi. Jika hilang, undang alamat itu sekali lagi. Tautan sebelumnya lalu tidak berlaku lagi.",
-      loading: "Memuat undangan",
       empty: "Belum ada yang diundang.",
       statuses: {
         open: "Terbuka",
@@ -139,19 +129,11 @@ export const invitationMessages = defineMessages({
       expiresAt: (date: string) => `Berlaku sampai ${date}`,
       expiredAt: (date: string) => `Sejak ${date}`,
       happenedAt: (date: string) => `Pada ${date}`,
-      pages: "Halaman undangan",
-      pageOf: (page: number, count: number) => `Halaman ${page} dari ${count}`,
-      newer: "Lebih baru",
-      older: "Lebih lama",
     },
     revoke: {
-      start: "Cabut",
-      startFor: (email: string) => `Cabut undangan untuk ${email}`,
+      submit: "Cabut",
       question: (email: string) =>
         `Cabut undangan untuk ${email}? Tautannya langsung tidak berlaku lagi.`,
-      confirm: "Cabut undangan",
-      submitting: "Mencabut",
-      cancel: "Batal",
       noLongerOpen: "Undangan ini sudah tidak terbuka.",
     },
     accept: {

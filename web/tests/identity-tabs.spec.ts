@@ -110,6 +110,7 @@ for (const text of LANGUAGES) {
       await revokeSessions(request, account);
       await listUsers(first);
       for (const tab of tabs) {
+        await expect(tab.getByRole("heading", { name: text.signIn })).toBeVisible();
         await expect(tab.getByRole("main").getByRole("status")).toHaveText(text.expired);
         await expect(tab.getByText(account.email)).toBeHidden();
       }
@@ -121,6 +122,7 @@ for (const text of LANGUAGES) {
       await first.getByRole("button", { name: text.signOut }).click();
 
       for (const tab of [first, second]) {
+        await expect(tab.getByRole("heading", { name: text.signIn })).toBeVisible();
         await expect(tab.getByRole("main").getByRole("status")).toHaveText(text.signedOut);
         await expect(tab.getByText(account.email)).toBeHidden();
         expect(await listUsers(tab)).toBe(401);

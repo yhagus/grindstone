@@ -24,6 +24,10 @@ async function handleIssued(
   await list.value?.showFirstPage();
 }
 
+async function revoke(id: string): Promise<void> {
+  await unwrap($api.DELETE("/api/v1/invitations/{id}", { params: { path: { id } } }));
+}
+
 function handleClosed(invitationId: string): void {
   if (issued.value?.invitation.id === invitationId) issued.value = undefined;
 }
@@ -56,6 +60,8 @@ function handleClosed(invitationId: string): void {
       >
         <InvitationItem
           :invitation="invitation"
+          :question="messages.revoke.question(invitation.email)"
+          :revoke="() => revoke(invitation.id)"
           :reload="reload"
           @closed="handleClosed(invitation.id)"
         />

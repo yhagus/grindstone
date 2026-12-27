@@ -66,6 +66,7 @@ for (const text of LANGUAGES) {
       await tabTo(page, page.getByRole("button", { name: text.signOut }));
       await page.keyboard.press("Enter");
 
+      await expect(page.getByRole("heading", { name: text.signIn })).toBeVisible();
       await expect(main.getByRole("status")).toHaveText(text.signedOut);
       await expect(main).toBeFocused();
       await expectToFit(page);

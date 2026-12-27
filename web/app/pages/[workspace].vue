@@ -19,6 +19,7 @@ const router = useRouter();
 const common = useMessages(commonMessages);
 const messages = useMessages(workspaceMessages);
 const { workspace, isUnavailable, failure, reload } = useWorkspaceAddress();
+useWorkspaceAccess(workspace, reload);
 
 useHead({
   title: () => (isUnavailable.value ? messages.value.unavailable.title : workspace.value?.name),

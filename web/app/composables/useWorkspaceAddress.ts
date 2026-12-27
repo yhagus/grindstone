@@ -20,17 +20,23 @@ interface WorkspaceAddress {
  * because its address can change.
  */
 export function useWorkspaceAddress(): WorkspaceAddress {
-  const { $api } = useNuxtApp();
+  const { $api, payload } = useNuxtApp();
   const route = useRoute();
   const address = computed(() => String(route.params.workspace));
 
   const { data, error, refresh } = useAsyncData(
-    () => `workspace-address:${address.value}`,
+    () => addressKey(address.value),
     async () => {
       const slug = address.value;
       const params = { path: { slug } };
-      const workspace = await unwrap($api.GET("/api/v1/workspace-addresses/{slug}", { params }));
-      return { address: slug, workspace };
+      try {
+        const workspace = await unwrap($api.GET("/api/v1/workspace-addresses/{slug}", { params }));
+        return { address: slug, workspace };
+      } catch (failure) {
+        // Nuxt would keep the previous answer in its payload, also after the user lost access.
+        delete payload.data[addressKey(slug)];
+        throw failure;
+      }
     },
   );
 
@@ -60,4 +66,8 @@ export function useWorkspaceAddress(): WorkspaceAddress {
       data.value = { address: address.value, workspace: changed };
     },
   };
+}
+
+function addressKey(slug: string): string {
+  return `workspace-address:${slug}`;
 }

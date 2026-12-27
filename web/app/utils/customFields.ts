@@ -34,6 +34,8 @@ export type CustomFieldContent = CatalogContent & {
 /** How many custom fields a workspace can have, and options a field. */
 export const MOST_CUSTOM_FIELDS = 200;
 export const MOST_FIELD_OPTIONS = 100;
+/** How many work items a value can refer to. */
+export const MOST_REFERENCES = 20;
 /** How many decimals a number can have at most. */
 export const MOST_DECIMALS = 6;
 const LONGEST_KEY = 64;
@@ -56,6 +58,16 @@ export function hasOptions(type: CustomFieldType): boolean {
 
 export function isNumeric(type: CustomFieldType): boolean {
   return type === "number" || type === "currency" || type === "percentage";
+}
+
+/** Whether a value of this type is a list of IDs. */
+export function holdsSeveral(type: CustomFieldType): boolean {
+  return type === "multi_select" || type === "users" || type === "work_items";
+}
+
+/** Whether a user chooses the whole value of this type at once, instead of typing it. */
+export function isSingleChoice(type: CustomFieldType): boolean {
+  return type === "select" || type === "checkbox" || type === "user";
 }
 
 /** Whether a project or list can give new work items a value of this type. */

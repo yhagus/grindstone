@@ -43,6 +43,23 @@ func (s *Store) Ancestors(ctx context.Context, workspaceID, itemID string) ([]st
 	return ids, err
 }
 
+// Descendants implements biz.WorkItemSnapshot.
+func (s *Store) Descendants(ctx context.Context, workspaceID string, ids []string) ([]string, error) {
+	var below []string
+	err := s.db.WithContext(ctx).Raw(`WITH RECURSIVE below AS (
+			SELECT id, project_id FROM work_items WHERE workspace_id = @workspace AND parent_id = ANY(CAST(@ids AS uuid[])) AND deletion_id IS NULL
+			UNION
+			SELECT child.id, child.project_id FROM work_items AS child JOIN below ON child.parent_id = below.id AND child.project_id = below.project_id
+			WHERE child.workspace_id = @workspace AND child.deletion_id IS NULL
+		)
+		SELECT id FROM below`, map[string]any{"workspace": workspaceID, "ids": anyOf(ids)}).Scan(&below).Error
+	return below, err
+}
+
+func (w workspaceWriter) Descendants(ctx context.Context, workspaceID string, ids []string) ([]string, error) {
+	return (&Store{db: w.tx}).Descendants(ctx, workspaceID, ids)
+}
+
 func (w workspaceWriter) SubItems(ctx context.Context, workspaceID, itemID string) ([]biz.SubItem, error) {
 	return (&Store{db: w.tx}).SubItems(ctx, workspaceID, itemID)
 }

@@ -44,6 +44,9 @@ type hierarchyReader interface {
 	// Ancestors returns the IDs of the work items above the one with itemID, also of those in
 	// the Trash, which can return.
 	Ancestors(ctx context.Context, workspaceID, itemID string) ([]string, error)
+	// Descendants returns the IDs of the work items below those with ids at any depth, the
+	// archived ones too. It leaves out one in the Trash with everything below it.
+	Descendants(ctx context.Context, workspaceID string, ids []string) ([]string, error)
 }
 
 // hierarchyWriter changes how work items are nested.

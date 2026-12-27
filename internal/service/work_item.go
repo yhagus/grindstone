@@ -165,7 +165,7 @@ func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 		return nil, err
 	}
 	if !i.Viewable() {
-		return &v1.WorkItemView{Id: i.ID, UpdatedAt: timestamppb.New(i.UpdatedAt)}, nil
+		return blindWorkItemView(i), nil
 	}
 	view := workItemView(i)
 	view.CustomFields = &structpb.Struct{Fields: map[string]*structpb.Value{}}
@@ -175,6 +175,11 @@ func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 		}
 	}
 	return view, nil
+}
+
+// blindWorkItemView is for whoever changed a work item that they may not view.
+func blindWorkItemView(i biz.ReachedWorkItem) *v1.WorkItemView {
+	return &v1.WorkItemView{Id: i.ID, UpdatedAt: timestamppb.New(i.UpdatedAt)}
 }
 
 // workItemView leaves out every field that the caller may not view, and all custom fields.

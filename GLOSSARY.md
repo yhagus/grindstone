@@ -56,7 +56,7 @@ _Avoid_ Tenant
 
 _Avoid_ Issue, ticket, task
 
-**Work Item Key** — A project's identifier paired with a sequence number, such as `VLD-42`. An item keeps its key within the project. After a move to another project, the former key remains a permanent reference to the same item. No key is given twice.
+**Work Item Key** — A project's identifier paired with a sequence number, such as `VLD-42`. An item keeps its key within the project. After a move to another project, the former key remains a permanent reference to the same item, which takes it again when it returns. No key is given twice.
 
 **Sub-item** — A work item with a parent work item of the same project. It has its own key, assignees, dates, priority and status.
 

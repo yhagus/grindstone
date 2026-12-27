@@ -307,10 +307,18 @@ var (
 	workItemActivities = object(map[string]shape{
 		"nextCursor?": id,
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "parent_changed"), "at": instant,
+			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "parent_changed", "moved"), "at": instant,
 			"actor":   *object(map[string]shape{"kind": oneOf("user"), "id?": id, "name?": text}),
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
+	})
+	replacedChoice = func(kind string) shape {
+		return arrayOf(*object(map[string]shape{kind: id, "name": text, "items": integer, "replacementIds": arrayOf(id)}))
+	}
+	moveImpactView = object(map[string]shape{
+		"revision": text, "statuses": replacedChoice("statusId"), "types": replacedChoice("typeId"), "hiddenDiscarded": integer,
+		"fields":    arrayOf(*object(map[string]shape{"key": text, "name": text, "isRequired": boolean, "items": integer})),
+		"discarded": arrayOf(*object(map[string]shape{"key": text, "name": text, "items": integer})),
 	})
 	newOrder           = object(map[string]shape{"ids": arrayOf(id), "expectedIds": arrayOf(id)})
 	workflowStatusView = object(map[string]shape{"id": id, "name": text, "color": text, "categoryId": id, "effect": categoryEffect})
@@ -383,7 +391,7 @@ var (
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
-			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH",
+			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
@@ -607,6 +615,12 @@ var operations = map[string]operation{
 	"WorkItemService_ListSubItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/sub-items", status: 200,
 		reply: object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "page": integer, "limit": integer, "hiddenCount": integer, "finishedCount": integer}),
 		query: map[string]shape{"page": integer, "limit": integer}},
+	"WorkItemMoveService_PreviewWorkItemMove": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-moves/preview", status: 200, reply: moveImpactView,
+		request: object(map[string]shape{"listId": id, "itemIds": arrayOf(id)})},
+	"WorkItemMoveService_MoveWorkItems": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-moves", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*workItemView), "movedCount": integer}),
+		request: object(map[string]shape{"revision": text, "listId": id, "items": arrayOf(*object(map[string]shape{"id": id, "updatedAt": instant})), "statusReplacements?": statusReplacements,
+			"typeReplacements?": arrayOf(*object(map[string]shape{"typeId": id, "replacementId": id})), "fieldValues?": mapOf(anyValue), "acceptDiscarded?": boolean})},
 	"WorkItemService_ListWorkItemActivities": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/activities", status: 200, reply: workItemActivities,
 		query: map[string]shape{"cursor": id, "limit": integer}},
 
@@ -1345,6 +1359,31 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkItemService_ChangeWorkItemParent", request{token: owner, params: nestedID, body: changing(freed, `"parentId":"`+nestedID[1]+`"`)}, 409, "WORK_ITEM_CYCLE")
 	c.fail(t, "WorkItemService_ChangeWorkItemParent", request{token: owner, params: nestedID}, 400, "VALIDATION_FAILED", "parentId", "updatedAt")
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
+
+	// A move to another project, with every decision that one can need.
+	moveField, _ := c.ok(t, "CustomFieldService_CreateCustomField", request{token: owner, params: workspaceID, body: `{"key":"phase","name":"Phase","type":"text"}`})
+	moveTypes, _ := c.ok(t, "WorkItemTypeService_ListWorkItemTypes", request{token: owner, params: workspaceID})
+	moveType := field(t, moveTypes.([]any)[1], "id")
+	arriving, _ := c.ok(t, "WorkflowService_CreateWorkflow", request{token: owner, params: workspaceID, body: `{"name":"Arriving","statuses":[` + newStatus("Here", "#3e63dd", order[0]) + `]}`})
+	moveProject, _ := c.ok(t, "ProjectService_CreateProject", request{token: owner, params: workspaceID, body: `{"name":"Moved","identifier":"MOVED","workflowId":"` + field(t, arriving, "id") + `"}`})
+	moveProjectID := []string{workspaceID[0], field(t, moveProject, "id")}
+	c.ok(t, "ProjectWorkItemService_SelectWorkItemTypes", request{token: owner, params: moveProjectID, body: changing(moveProject, `"restricted":true,"typeIds":["`+moveType+`"]`)})
+	moveList, _ := c.ok(t, "TreeService_CreateList", request{token: owner, params: moveProjectID, body: `{"name":"Moved"}`})
+	moveListID := []string{workspaceID[0], field(t, moveList, "id")}
+	unfilled, _ = c.ok(t, "FieldActivationService_GetListFields", request{token: owner, params: moveListID})
+	c.ok(t, "FieldActivationService_ReplaceListFields", request{token: owner, params: moveListID, body: `{"revision":"` + field(t, unfilled, "revision") + `","fields":[{"fieldId":"` + field(t, moveField, "id") + `","isEnabled":true,"isRequired":true}]}`})
+	traveller, _ := c.ok(t, "WorkItemService_CreateWorkItem", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","title":"Traveller","labelIds":["` + field(t, itemLabel, "id") + `"]}`})
+	moveImpact, _ := c.ok(t, "WorkItemMoveService_PreviewWorkItemMove", request{token: owner, params: workspaceID, body: `{"listId":"` + moveListID[1] + `","itemIds":["` + field(t, traveller, "id") + `"]}`})
+	c.fail(t, "WorkItemMoveService_PreviewWorkItemMove", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "itemIds", "listId")
+	moveRequest := `{"revision":"` + field(t, moveImpact, "revision") + `","listId":"` + moveListID[1] + `","items":[{"id":"` + field(t, traveller, "id") + `","updatedAt":"` + field(t, traveller, "updatedAt") + `"}]`
+	c.fail(t, "WorkItemMoveService_MoveWorkItems", request{token: owner, params: workspaceID, body: moveRequest + `}`}, 409, "MOVE_MAPPING_REQUIRED",
+		"acceptDiscarded", "fieldValues.phase", "statusReplacements", "typeReplacements")
+	moving := request{token: owner, params: workspaceID, body: moveRequest + `,"statusReplacements":[{"statusId":"` + field(t, traveller, "statusId") + `","replacementId":"` + field(t, arriving.(map[string]any)["statuses"].([]any)[0], "id") +
+		`"}],"typeReplacements":[{"typeId":"` + field(t, traveller, "typeId") + `","replacementId":"` + moveType + `"}],"fieldValues":{"phase":"One"},"acceptDiscarded":true}`}
+	c.ok(t, "WorkItemMoveService_MoveWorkItems", moving)
+	c.fail(t, "WorkItemMoveService_MoveWorkItems", moving, 409, "WORK_ITEM_CHANGED")
+	c.fail(t, "WorkItemMoveService_MoveWorkItems", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "items", "listId", "revision")
+	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: []string{workspaceID[0], field(t, traveller, "id")}, query: "?limit=1"})
 
 	// Workflows, chosen for a project and a list.
 	newWorkflow := request{token: owner, params: workspaceID, body: `{"name":"Delivery","description":"Ours","statuses":[` + newStatus("Open", "#3e63dd", order[0]) + `]}`}

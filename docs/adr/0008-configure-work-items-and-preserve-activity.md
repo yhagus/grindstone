@@ -30,9 +30,15 @@ Work items in different projects can be related within one workspace. Reject lin
 
 ## Moves between projects
 
-Check the user's permissions in both projects and require mappings for incompatible statuses, types and custom fields. The destination project assigns a new key. Preserve comments, attachments and activity history on the same work item.
+Check the user's permissions in both projects and require mappings for incompatible statuses, types and custom fields. A status keeps its [effect](0007-reuse-workflows-and-configure-status-categories.md#changes-and-moves). The destination project assigns a new key. Preserve comments, attachments and activity history on the same work item.
 
 For example, when `VLD-142` moves to Nutrisee and becomes `NTR-87`, the original key permanently redirects to the item under its current key. Never reuse the old key. A user following an old link must still have access to the destination item.
+
+A work item that returns to a project takes its former key there again. That key can belong to nobody else, so when `NTR-87` goes back to Velodiva it is `VLD-142` once more, and `NTR-87` still leads to it. A second key in the same project would only give it one more name.
+
+Sub-items at every depth come along and stay nested, because a hierarchy never spans projects. The moved item becomes top-level. A sub-item that the user may not view stops the move, so that nobody moves work without knowing it. Sub-items in the Trash stay in their project and lose their parent.
+
+A move can take something away: labels of the former project, assignees without access to the new place, and values in custom fields that it does not use. The user sees these before the move and has to accept them. Of fields they may not view they learn only how many lose something. The history keeps every value with its name. Moving a selection succeeds or fails as a whole.
 
 ## Recurring work
 

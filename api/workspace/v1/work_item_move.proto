@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "api/workspace/v1/workflow.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// WorkItemMoveService moves work items to another list, of the same project or another one.
+service WorkItemMoveService {
+  rpc PreviewWorkItemMove(PreviewWorkItemMoveRequest) returns (WorkItemMoveImpact) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-moves/preview" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc MoveWorkItems(MoveWorkItemsRequest) returns (MoveWorkItemsResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-moves" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message PreviewWorkItemMoveRequest {
+  string workspace_id = 1;
+  // The destination.
+  string list_id = 2 [(buf.validate.field).string.uuid = true];
+  repeated string item_ids = 3 [
+    (buf.validate.field).repeated = {min_items: 1 max_items: 100 items: {string: {uuid: true}}},
+    (buf.validate.field).cel = {
+      id: "item_ids.unique"
+      message: "Name each work item once"
+      expression: "this.map(id, id.lowerAscii()).unique()"
+    }
+  ];
+}
+
+// WorkItemMoveImpact is what a move asks for and takes away. The sub-items that come along
+// count too.
+message WorkItemMoveImpact {
+  // Status is one that the destination does not have.
+  message Status {
+    string status_id = 1;
+    string name = 2;
+    int32 items = 3;
+    // The statuses that the caller may choose instead, in the order of the workflow.
+    repeated string replacement_ids = 4;
+  }
+  // Type is one that the project of the destination does not offer.
+  message Type {
+    string type_id = 1;
+    string name = 2;
+    int32 items = 3;
+    // The types that it offers, in the order of the workspace.
+    repeated string replacement_ids = 4;
+  }
+  // MissingField is a custom field in which the destination requires a value that the work items
+  // lack and that has no default.
+  message MissingField {
+    string key = 1;
+    string name = 2;
+    bool is_required = 3;
+    int32 items = 4;
+  }
+  // Discarded is something that the work items lose.
+  message Discarded {
+    // labels, assignees or the key of a custom field.
+    string key = 1;
+    // Of the label, the person or the custom field.
+    string name = 2;
+    int32 items = 3;
+  }
+  // Another one as soon as anything that decides about the move changes.
+  string revision = 1;
+  // By name.
+  repeated Status statuses = 2;
+  // By name.
+  repeated Type types = 3;
+  // In the order of the destination.
+  repeated MissingField fields = 4;
+  // Labels, assignees and custom fields, each by name.
+  repeated Discarded discarded = 5;
+  // In how many more fields, which the caller may not view, work items lose something.
+  int32 hidden_discarded = 6;
+}
+
+message MoveWorkItemsRequest {
+  // Item is a work item as the caller saw it.
+  message Item {
+    string id = 1 [(buf.validate.field).string.uuid = true];
+    google.protobuf.Timestamp updated_at = 2 [(buf.validate.field).required = true];
+  }
+  // TypeReplacement gives the work items of one type another one.
+  message TypeReplacement {
+    string type_id = 1 [(buf.validate.field).string.uuid = true];
+    string replacement_id = 2 [(buf.validate.field).string.uuid = true];
+  }
+  string workspace_id = 1;
+  // That of the WorkItemMoveImpact that the caller saw.
+  string revision = 2 [(buf.validate.field).string = {min_len: 1 max_len: 128}];
+  // The destination.
+  string list_id = 3 [(buf.validate.field).string.uuid = true];
+  repeated Item items = 4 [
+    (buf.validate.field).repeated = {min_items: 1 max_items: 100},
+    (buf.validate.field).cel = {
+      id: "items.unique"
+      message: "Name each work item once"
+      expression: "this.map(i, i.id.lowerAscii()).unique()"
+    }
+  ];
+  StatusReplacements status_replacements = 5;
+  repeated TypeReplacement type_replacements = 6 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).cel = {
+      id: "type_replacements.unique"
+      message: "Name each type once"
+      expression: "this.map(r, r.type_id.lowerAscii()).unique()"
+    }
+  ];
+  // A value for the work items that lack one, by the key of each field in the impact.
+  map<string, google.protobuf.Value> field_values = 7 [(buf.validate.field).map = {
+    max_pairs: 200
+    keys: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
+  // Whether the caller accepts what the work items lose.
+  optional bool accept_discarded = 8;
+}
+message MoveWorkItemsResponse {
+  // The named work items as a list shows them, in the order of the request. One that the
+  // caller may not view any more has only its id and updated_at.
+  repeated WorkItemView items = 1;
+  // How many work items moved, with the sub-items that came along.
+  int32 moved_count = 2;
+}

@@ -6,8 +6,8 @@ modules:
 lint:
   use: [STANDARD]
   ignore_only:
-    RPC_RESPONSE_STANDARD_NAME: [api/auth/v1/auth.proto, api/auth/v1/preferences.proto, api/auth/v1/user.proto, api/invitation/v1/invitation.proto, api/role/v1/role.proto, api/settings/v1/settings.proto, api/workspace/v1/membership.proto, api/workspace/v1/navigation.proto, api/workspace/v1/project.proto, api/workspace/v1/role.proto, api/workspace/v1/trash.proto, api/workspace/v1/tree.proto, api/workspace/v1/workspace.proto]
-    RPC_REQUEST_RESPONSE_UNIQUE: [api/auth/v1/auth.proto, api/auth/v1/preferences.proto, api/auth/v1/user.proto, api/invitation/v1/invitation.proto, api/role/v1/role.proto, api/settings/v1/settings.proto, api/workspace/v1/membership.proto, api/workspace/v1/navigation.proto, api/workspace/v1/project.proto, api/workspace/v1/role.proto, api/workspace/v1/trash.proto, api/workspace/v1/tree.proto, api/workspace/v1/workspace.proto]
+    RPC_RESPONSE_STANDARD_NAME: [api/auth/v1/auth.proto, api/auth/v1/preferences.proto, api/auth/v1/user.proto, api/invitation/v1/invitation.proto, api/role/v1/role.proto, api/settings/v1/settings.proto, api/workspace/v1/membership.proto, api/workspace/v1/navigation.proto, api/workspace/v1/project.proto, api/workspace/v1/role.proto, api/workspace/v1/status_category.proto, api/workspace/v1/trash.proto, api/workspace/v1/tree.proto, api/workspace/v1/workflow.proto, api/workspace/v1/workspace.proto]
+    RPC_REQUEST_RESPONSE_UNIQUE: [api/auth/v1/auth.proto, api/auth/v1/preferences.proto, api/auth/v1/user.proto, api/invitation/v1/invitation.proto, api/role/v1/role.proto, api/settings/v1/settings.proto, api/workspace/v1/membership.proto, api/workspace/v1/navigation.proto, api/workspace/v1/project.proto, api/workspace/v1/role.proto, api/workspace/v1/status_category.proto, api/workspace/v1/trash.proto, api/workspace/v1/tree.proto, api/workspace/v1/workflow.proto, api/workspace/v1/workspace.proto]
   ignore: [internal/conf, third_party, cmd/server/internal/resourcefixture]
 breaking:
   use: [FILE]

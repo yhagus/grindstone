@@ -14,9 +14,11 @@ import (
 type node struct {
 	ID, Kind, ProjectID, ParentID, Name, Icon string
 	Restricted                                *bool
-	Permissions                               []string
-	Ancestors                                 []nodeAncestor
-	CreatedAt, UpdatedAt                      time.Time
+	// WorkflowID is absent for a folder, and empty for a list that follows its project.
+	WorkflowID           *string
+	Permissions          []string
+	Ancestors            []nodeAncestor
+	CreatedAt, UpdatedAt time.Time
 }
 
 type nodeAncestor struct {
@@ -243,14 +245,14 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 	want := `{"projects":[{"id":"` + p.ID + `","pathOnly":false,"name":"Atlas","identifier":"ATL","icon":"map","visibility":"workspace","updatedAt":"` + written(p.UpdatedAt) + `","permissions":` + may + `,"listCount":2,
 		"features":[{"key":"intake","enabled":true,"available":false},{"key":"work_items","enabled":true,"available":false},{"key":"cycles","enabled":false,"available":false},
 			{"key":"modules","enabled":true,"available":false},{"key":"views","enabled":true,"available":false},{"key":"analytics","enabled":true,"available":false}]}],
-		"nodes":[{"id":"` + general.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"","pathOnly":false,"name":"General","icon":"","updatedAt":"` + written(general.UpdatedAt) + `","permissions":` + may + `},
+		"nodes":[{"id":"` + general.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"","pathOnly":false,"name":"General","icon":"","updatedAt":"` + written(general.UpdatedAt) + `","permissions":` + may + `,"workflowId":""},
 		{"id":"` + f.ID + `","kind":"folder","projectId":"` + p.ID + `","parentId":"","pathOnly":false,"name":"Design","icon":"palette","restricted":false,"updatedAt":"` + written(f.UpdatedAt) + `","permissions":` + may + `,"listCount":1},
-		{"id":"` + l.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"` + f.ID + `","pathOnly":false,"name":"Sketches","icon":"","updatedAt":"` + written(l.UpdatedAt) + `","permissions":` + may + `}]}`
+		{"id":"` + l.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"` + f.ID + `","pathOnly":false,"name":"Sketches","icon":"","updatedAt":"` + written(l.UpdatedAt) + `","permissions":` + may + `,"workflowId":""}]}`
 	if !sameJSON(t, b, want) {
 		t.Errorf("the tree is %s, want %s", b, want)
 	}
 	_, b = s.node(t, guest, l, 200, "")
-	want = `{"id":"` + l.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"` + f.ID + `","name":"Sketches","icon":"","permissions":` + may + `,
+	want = `{"id":"` + l.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"` + f.ID + `","name":"Sketches","icon":"","workflowId":"","permissions":` + may + `,
 		"ancestors":[{"id":"` + p.ID + `","kind":"project","pathOnly":false,"name":"Atlas","identifier":"ATL"},{"id":"` + f.ID + `","kind":"folder","pathOnly":false,"name":"Design"}],
 		"createdAt":"` + written(l.CreatedAt) + `","updatedAt":"` + written(l.UpdatedAt) + `"}`
 	if !sameJSON(t, b, want) {

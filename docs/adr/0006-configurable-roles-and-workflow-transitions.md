@@ -29,7 +29,9 @@ The role editor groups permissions by workspace, project, folder, list, work ite
 
 Each [workflow](0007-reuse-workflows-and-configure-status-categories.md) defines directed transitions. A transition permission identifies both the source and destination status. A role can grant a transition without granting general editing rights. The same rule applies through the work item form, board, bulk operations and API.
 
-The visual workflow designer and the role permission matrix edit the same transition grants. New transitions start with no ordinary role grants. Renaming a status preserves its transitions and their permissions.
+The visual workflow designer and the role permission matrix edit the same transition grants. New transitions start with no ordinary role grants. Renaming a status preserves its transitions and their permissions. Deleting a transition removes its grants from every role, so drawing it again starts without any. A role can receive a grant only for a transition that exists.
+
+The role holds the grant, as any other. The matrix stores nothing of its own, and changing it is subject to the same delegation rules as editing the role, also for several roles at once. Managing workflows does not include granting their transitions. Meeting every [requirement](0007-reuse-workflows-and-configure-status-categories.md#transition-requirements) of a transition does not replace its grant.
 
 Consider a Developer with read access and only the **Pending → Ready to Test** transition in Velodiva.
 

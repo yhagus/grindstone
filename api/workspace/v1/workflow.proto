@@ -1,0 +1,445 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// WorkflowService manages the workflows that the projects and lists of a workspace
+// can use. TreeService tells which one a list has.
+service WorkflowService {
+  rpc ListWorkflows(ListWorkflowsRequest) returns (ListWorkflowsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/workflows"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateWorkflow(CreateWorkflowRequest) returns (WorkflowView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/workflows" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetWorkflow(GetWorkflowRequest) returns (WorkflowView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateWorkflow(UpdateWorkflowRequest) returns (WorkflowView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteWorkflow(DeleteWorkflowRequest) returns (DeleteWorkflowResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc AddWorkflowStatus(AddWorkflowStatusRequest) returns (WorkflowView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/statuses" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateWorkflowStatus(UpdateWorkflowStatusRequest) returns (WorkflowView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/statuses/{status_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ArrangeWorkflowStatuses(ArrangeWorkflowStatusesRequest) returns (WorkflowView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/status-order" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // PreviewStatusRetirement tells what retiring statuses would touch, and changes
+  // nothing.
+  rpc PreviewStatusRetirement(PreviewStatusRetirementRequest) returns (WorkflowImpact) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/retirement-preview" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc RetireStatuses(RetireStatusesRequest) returns (WorkflowView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/retirement" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc AddWorkflowTransition(AddWorkflowTransitionRequest) returns (WorkflowView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteWorkflowTransition(DeleteWorkflowTransitionRequest) returns (DeleteWorkflowTransitionResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateTransitionRequirements(UpdateTransitionRequirementsRequest) returns (WorkflowView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}/requirements" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // CheckTransition judges a work item that exists only in the request, and stores
+  // nothing.
+  rpc CheckTransition(CheckTransitionRequest) returns (TransitionCheckView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transition-checks" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetTransitionGrants(GetTransitionGrantsRequest) returns (TransitionGrantsView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/grants"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateTransitionGrants(UpdateTransitionGrantsRequest) returns (TransitionGrantsView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/grants" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// TransitionRequirementView is something that a work item needs before it takes a
+// transition.
+message TransitionRequirementView {
+  string id = 1;
+  // field for every kind of field when is_hidden is set.
+  string kind = 2;
+  // The field or the kind of relationship. Absent for the kinds without one.
+  optional string key = 3;
+  // Of a custom field.
+  optional string name = 4;
+  // Whether the caller may not view the field. It has no key and no name then.
+  bool is_hidden = 5;
+}
+
+message WorkflowView {
+  // Status is a stage of the work. Its ID stays when anything else about it changes.
+  message Status {
+    string id = 1;
+    string name = 2;
+    string color = 3;
+    string category_id = 4;
+    // That of the category.
+    string effect = 5;
+  }
+  // Transition leads from one status to another. The way back is a transition of its
+  // own. Its ID stays when anything about the statuses changes.
+  message Transition {
+    string id = 1;
+    string from_status_id = 2;
+    string to_status_id = 3;
+    repeated TransitionRequirementView requirements = 4;
+  }
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  // In their order.
+  repeated Status statuses = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // Later after every change of the workflow, its statuses and transitions included.
+  google.protobuf.Timestamp updated_at = 6;
+  // From the oldest to the newest.
+  repeated Transition transitions = 7;
+  // What happens when a work item is completed while some of its sub-items are not
+  // finished: allow, warn or block.
+  string children_policy = 8;
+}
+
+message ListWorkflowsRequest {
+  string workspace_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListWorkflowsResponse {
+  repeated WorkflowView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message CreateWorkflowRequest {
+  message Status {
+    string name = 1 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+    string color = 2 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+    string category_id = 3 [(buf.validate.field).string.uuid = true];
+  }
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 3 [(buf.validate.field).string.max_len = 2000];
+  // In their order.
+  repeated Status statuses = 4 [(buf.validate.field).repeated.max_items = 100];
+}
+message GetWorkflowRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+}
+message UpdateWorkflowRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  // updated_at of the WorkflowView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 5 [(buf.validate.field).string.max_len = 2000];
+  optional string children_policy = 6 [(buf.validate.field).string = {in: ["allow", "warn", "block"]}];
+}
+message DeleteWorkflowRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+}
+message DeleteWorkflowResponse {}
+message AddWorkflowStatusRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  // updated_at of the WorkflowView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  string color = 5 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+  string category_id = 6 [(buf.validate.field).string.uuid = true];
+}
+message UpdateWorkflowStatusRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  string status_id = 3;
+  // updated_at of the WorkflowView that the edit started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  optional string name = 5 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string color = 6 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+  optional string category_id = 7 [(buf.validate.field).string.uuid = true];
+}
+// WorkflowStatusIds has room for every status that a workflow can have.
+message WorkflowStatusIds {
+  repeated string values = 1 [(buf.validate.field).repeated = {unique: true max_items: 100 items: {string: {uuid: true}}}];
+}
+message ArrangeWorkflowStatusesRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  // updated_at of the WorkflowView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // Every status once, in the new order.
+  WorkflowStatusIds ids = 4 [(buf.validate.field).required = true];
+}
+// WorkflowImpact is what retiring statuses, or giving a project or list another workflow,
+// touches. What is in the Trash and what the caller may not see is only counted.
+message WorkflowImpact {
+  // Place is a project or list.
+  message Place {
+    string id = 1;
+    string name = 2;
+  }
+  // Status is one that the work in the lists loses.
+  message Status {
+    string status_id = 1;
+    string name = 2;
+    // The work items in it, wherever they are.
+    int32 items = 3;
+  }
+  // Transition is one that the work in the lists loses.
+  message Transition {
+    string id = 1;
+    string from_status_id = 2;
+    string to_status_id = 3;
+    // The names of the roles that grant it. Empty for a caller who may not see the
+    // grants of the workspace.
+    repeated string roles = 4;
+  }
+  // Another one as soon as anything here changes, also what is only counted.
+  string impact_revision = 1;
+  // By name.
+  repeated Place projects = 2;
+  int32 hidden_projects = 3;
+  // By name.
+  repeated Place lists = 4;
+  int32 hidden_lists = 5;
+  // In the order of the workflow.
+  repeated Status statuses = 6;
+  repeated Transition transitions = 7;
+}
+// StatusReplacements name each status once.
+message StatusReplacements {
+  repeated StatusReplacement values = 1 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).cel = {
+      id: "status_replacements.unique"
+      message: "Name each status once"
+      expression: "this.map(r, r.status_id.lowerAscii()).unique()"
+    }
+  ];
+}
+// StatusReplacement moves the work items in one status to another.
+message StatusReplacement {
+  string status_id = 1 [(buf.validate.field).string.uuid = true];
+  string replacement_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message PreviewStatusRetirementRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  repeated string status_ids = 3 [
+    (buf.validate.field).repeated = {min_items: 1 max_items: 100 items: {string: {uuid: true}}},
+    (buf.validate.field).cel = {
+      id: "status_ids.unique"
+      message: "Name each status once"
+      expression: "this.map(id, id.lowerAscii()).unique()"
+    }
+  ];
+}
+message RetireStatusesRequest {
+  message Status {
+    string status_id = 1 [(buf.validate.field).string.uuid = true];
+    // A status of the workflow that stays. Needed when work items are in the retired one.
+    optional string replacement_id = 2 [(buf.validate.field).string.uuid = true];
+  }
+  string workspace_id = 1;
+  string workflow_id = 2;
+  // updated_at of the WorkflowView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // That of the WorkflowImpact that the caller saw.
+  string impact_revision = 4 [(buf.validate.field).string = {min_len: 1 max_len: 128}];
+  repeated Status statuses = 5 [
+    (buf.validate.field).repeated = {min_items: 1 max_items: 100},
+    (buf.validate.field).cel = {
+      id: "statuses.unique"
+      message: "Name each status once"
+      expression: "this.map(s, s.status_id.lowerAscii()).unique()"
+    }
+  ];
+}
+message AddWorkflowTransitionRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  // updated_at of the WorkflowView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  string from_status_id = 4 [(buf.validate.field).string.uuid = true];
+  string to_status_id = 5 [(buf.validate.field).string.uuid = true];
+}
+message DeleteWorkflowTransitionRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  string transition_id = 3;
+}
+message DeleteWorkflowTransitionResponse {}
+// TransitionRequirement is one requirement to store. The server checks key and name,
+// which depend on the kind.
+message TransitionRequirement {
+  string kind = 1 [(buf.validate.field).string = {in: ["field", "custom_field", "relationship", "review_link", "children_finished"]}];
+  optional string key = 2;
+  optional string name = 3;
+}
+message TransitionRequirements {
+  repeated TransitionRequirement values = 1 [
+    (buf.validate.field).repeated.max_items = 50,
+    (buf.validate.field).cel = {
+      id: "requirements.unique"
+      message: "Name each kind and key together once"
+      expression: "this.map(r, r.kind + ':' + r.key).unique()"
+    }
+  ];
+}
+message UpdateTransitionRequirementsRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  string transition_id = 3;
+  // updated_at of the WorkflowView that the change started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  // All of them. Those that are not named end.
+  TransitionRequirements requirements = 5 [(buf.validate.field).required = true];
+}
+
+message CheckTransitionRequest {
+  message SubItem {
+    string title = 1 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
+    // A status of the workflow.
+    string status_id = 2 [(buf.validate.field).string.uuid = true];
+  }
+  // Item describes a work item. A value that is absent or blank does not count.
+  message Item {
+    // The values of standard fields by key.
+    map<string, string> fields = 1 [(buf.validate.field).map = {
+      keys: {string: {in: ["description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date"]}}
+      values: {string: {max_len: 10000}}
+    }];
+    map<string, string> custom_fields = 2 [(buf.validate.field).map = {
+      max_pairs: 100
+      keys: {string: {pattern: "^[A-Za-z0-9_-]{1,64}$"}}
+      values: {string: {max_len: 10000}}
+    }];
+    // The kinds of relationships that the item has.
+    repeated string relationships = 3 [(buf.validate.field).repeated = {
+      unique: true
+      items: {string: {in: ["blocks", "blocked_by", "relates_to", "duplicates", "duplicated_by", "depends_on", "required_by"]}}
+    }];
+    // Counts as an absolute http or https URL. The server does not open it.
+    optional string review_link = 4 [(buf.validate.field).string.max_len = 2048];
+    repeated SubItem children = 5 [(buf.validate.field).repeated.max_items = 500];
+    // Whether the caller created the item, for grants with CREATED_BY_ME.
+    optional bool is_created_by_me = 6;
+    // Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME.
+    optional bool is_assigned_to_me = 7;
+  }
+  string workspace_id = 1;
+  string workflow_id = 2;
+  string from_status_id = 3 [(buf.validate.field).string.uuid = true];
+  string to_status_id = 4 [(buf.validate.field).string.uuid = true];
+  // A list whose effective workflow this is. The grants of the caller there count,
+  // and without a list those in the whole workspace.
+  optional string list_id = 5 [(buf.validate.field).string.uuid = true];
+  // Whether the caller accepts unfinished sub-items.
+  optional bool confirmed = 6;
+  Item item = 7 [(buf.validate.field).required = true];
+}
+// TransitionCheckView explains the whole decision, also when one part of it already
+// refuses the transition. It permits nothing: a submission is decided again.
+message TransitionCheckView {
+  // Requirement is a TransitionRequirementView with whether the item meets it.
+  message Requirement {
+    string id = 1;
+    string kind = 2;
+    optional string key = 3;
+    optional string name = 4;
+    bool is_met = 5;
+    bool is_hidden = 6;
+  }
+  // allowed, confirmation_required or refused.
+  string outcome = 1;
+  // Whether the workflow has the transition.
+  bool has_transition = 2;
+  // Whether a grant of the caller allows it.
+  bool is_granted = 3;
+  repeated Requirement requirements = 4;
+  // Absent unless the transition enters a completed status from another one.
+  optional string children_policy = 5;
+  // The titles of the sub-items that are neither completed nor cancelled, when the
+  // policy or a requirement asks for them.
+  repeated string unfinished_children = 6;
+}
+
+// TransitionGrantsView tells which roles grant which transitions of a workflow. The
+// roles themselves hold the grants, see WorkspaceRoleView.
+message TransitionGrantsView {
+  message Role {
+    string id = 1;
+    string name = 2;
+    // As in WorkspaceRoleView.
+    string preset = 3;
+  }
+  message Grant {
+    string role_id = 1;
+    string transition_id = 2;
+    repeated string conditions = 3;
+  }
+  // Every role of the workspace, by name.
+  repeated Role roles = 1;
+  // One entry for each role and transition with at least one condition.
+  repeated Grant grants = 2;
+}
+message GetTransitionGrantsRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+}
+// GrantConditions are those under which a role grants one transition, none when it
+// does not.
+message GrantConditions {
+  repeated string values = 1 [(buf.validate.field).repeated = {unique: true max_items: 3 items: {string: {in: ["ALL", "CREATED_BY_ME", "ASSIGNED_TO_ME"]}}}];
+}
+message UpdateTransitionGrantsRequest {
+  // Change makes conditions the only ones of the role for the transition.
+  message Change {
+    string role_id = 1 [(buf.validate.field).string.uuid = true];
+    string transition_id = 2 [(buf.validate.field).string.uuid = true];
+    GrantConditions conditions = 3 [(buf.validate.field).required = true];
+    // The conditions that the role had when the change started.
+    GrantConditions expected_conditions = 4 [(buf.validate.field).required = true];
+  }
+  string workspace_id = 1;
+  string workflow_id = 2;
+  repeated Change changes = 3 [
+    (buf.validate.field).repeated = {min_items: 1 max_items: 500},
+    (buf.validate.field).cel = {
+      id: "changes.unique"
+      message: "Name each role and transition together once"
+      expression: "this.map(c, (c.role_id + c.transition_id).lowerAscii()).unique()"
+    }
+  ];
+}

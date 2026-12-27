@@ -1,5 +1,7 @@
 package biz
 
+import "fmt"
+
 // Failure identifies an application failure independently of the transport.
 // Its text is the error code clients receive.
 type Failure string
@@ -115,6 +117,90 @@ const (
 	// UnknownFeatures rejects settings that do not name every feature of a project
 	// once.
 	UnknownFeatures Failure = "UNKNOWN_FEATURES"
+	// StatusCategoryChanged rejects an edit that started from an earlier state of the
+	// category, and an order that started from another one.
+	StatusCategoryChanged Failure = "STATUS_CATEGORY_CHANGED"
+	// StatusCategoryNameTaken rejects a name that another category of the workspace
+	// has.
+	StatusCategoryNameTaken Failure = "STATUS_CATEGORY_NAME_TAKEN"
+	// StatusCategoryLimit rejects one more category than a workspace can have.
+	StatusCategoryLimit Failure = "STATUS_CATEGORY_LIMIT"
+	// AmbiguousCategory rejects a category that would count in more than one way.
+	AmbiguousCategory Failure = "AMBIGUOUS_CATEGORY"
+	// IncompleteCategoryOrder rejects an order that does not name every category of
+	// the workspace once.
+	IncompleteCategoryOrder Failure = "INCOMPLETE_CATEGORY_ORDER"
+	// StatusCategoryInUse stops deleting a category that a status is in.
+	StatusCategoryInUse Failure = "STATUS_CATEGORY_IN_USE"
+	// WorkflowChanged rejects a change that started from an earlier state of the
+	// workflow, its statuses, its transitions or their requirements.
+	WorkflowChanged Failure = "WORKFLOW_CHANGED"
+	// WorkflowNameTaken rejects a name that another workflow of the workspace has.
+	WorkflowNameTaken Failure = "WORKFLOW_NAME_TAKEN"
+	// WorkflowInUse stops deleting a workflow that a project or list names, also
+	// one in the Trash.
+	WorkflowInUse Failure = "WORKFLOW_IN_USE"
+	// StatusNameTaken rejects a name that another status of the workflow has.
+	StatusNameTaken Failure = "STATUS_NAME_TAKEN"
+	// WorkflowStatusLimit rejects one more status than a workflow can have.
+	WorkflowStatusLimit Failure = "WORKFLOW_STATUS_LIMIT"
+	// IncompleteStatusOrder rejects an order that does not name every status of the
+	// workflow once.
+	IncompleteStatusOrder Failure = "INCOMPLETE_STATUS_ORDER"
+	// UnknownWorkflow rejects the choice of a workflow that the workspace does not
+	// have.
+	UnknownWorkflow Failure = "UNKNOWN_WORKFLOW"
+	// UnknownStatusCategory rejects a status in a category that the workspace does
+	// not have.
+	UnknownStatusCategory Failure = "UNKNOWN_STATUS_CATEGORY"
+	// TransitionExists rejects a second edge between two statuses in one direction.
+	TransitionExists Failure = "TRANSITION_EXISTS"
+	// UnknownFromStatus rejects an edge from a status that the workflow does not have.
+	UnknownFromStatus Failure = "UNKNOWN_FROM_STATUS"
+	// UnknownToStatus rejects an edge to a status that the workflow does not have.
+	UnknownToStatus Failure = "UNKNOWN_TO_STATUS"
+	// TransitionToItself rejects an edge from a status to the same one.
+	TransitionToItself Failure = "TRANSITION_TO_ITSELF"
+	// WorkflowTransitionLimit rejects one more transition than a workflow can have.
+	WorkflowTransitionLimit Failure = "WORKFLOW_TRANSITION_LIMIT"
+	// ImpactChanged rejects a change whose impact is no longer the one that the actor
+	// saw, as WorkflowImpact.Revision tells.
+	ImpactChanged Failure = "IMPACT_CHANGED"
+	// StatusReplacementRequired rejects a change that would leave a work item in a status
+	// that its list no longer offers.
+	StatusReplacementRequired Failure = "STATUS_REPLACEMENT_REQUIRED"
+	// UnknownStatus rejects the preview for a status that the workflow does not have.
+	UnknownStatus Failure = "UNKNOWN_STATUS"
+	// InvalidRetirement rejects retiring a status that the workflow does not have, and a
+	// replacement that it does not have or that is retired itself.
+	InvalidRetirement Failure = "INVALID_RETIREMENT"
+	// InvalidStatusReplacement rejects a replacement unless it leads from a status of the
+	// former workflow to one of the next.
+	InvalidStatusReplacement Failure = "INVALID_STATUS_REPLACEMENT"
+	// StatusChanged rejects a transition of a work item that left the status from which
+	// the actor started.
+	StatusChanged Failure = "STATUS_CHANGED"
+	// TransitionRequirementsUnmet rejects a transition of a work item that lacks
+	// something. UnmetRequirements says what.
+	TransitionRequirementsUnmet Failure = "TRANSITION_REQUIREMENTS_UNMET"
+	// ConfirmationRequired rejects a transition until the actor accepts that some
+	// sub-items are not finished.
+	ConfirmationRequired Failure = "TRANSITION_CONFIRMATION_REQUIRED"
+	// OtherWorkflow rejects a check at a list that has another effective workflow.
+	OtherWorkflow Failure = "OTHER_WORKFLOW"
+	// UnknownSubItemStatus rejects a sub-item in a status that the workflow does not
+	// have.
+	UnknownSubItemStatus Failure = "UNKNOWN_SUB_ITEM_STATUS"
+	// InvalidRequirementKey rejects a requirement whose key does not fit its kind.
+	InvalidRequirementKey Failure = "INVALID_REQUIREMENT_KEY"
+	// InvalidRequirementName rejects a requirement whose name does not fit its kind.
+	InvalidRequirementName Failure = "INVALID_REQUIREMENT_NAME"
+	// UnknownTransition rejects a grant for an edge that the workflow does not have.
+	UnknownTransition Failure = "UNKNOWN_TRANSITION"
+	// UnknownGrantedRole rejects a grant for a role that the workspace does not have.
+	UnknownGrantedRole Failure = "UNKNOWN_GRANTED_ROLE"
+	// RoleGrantLimit rejects more grants than a role can have.
+	RoleGrantLimit Failure = "ROLE_GRANT_LIMIT"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.
@@ -145,3 +231,38 @@ const (
 	// Unavailable reports that a dependency the operation needs is down.
 	Unavailable Failure = "SERVICE_UNAVAILABLE"
 )
+
+// EntryKind names a list of a request whose entries can be refused one by one.
+type EntryKind string
+
+const (
+	// StatusEntry is a status of a new workflow.
+	StatusEntry EntryKind = "status"
+	// GrantChangeEntry is one of several changes of grants.
+	GrantChangeEntry EntryKind = "change"
+	// RequirementEntry is one of several requirements to store.
+	RequirementEntry EntryKind = "requirement"
+	// SubItemEntry is a sub-item of a proposed work item.
+	SubItemEntry EntryKind = "sub-item"
+)
+
+// RefusedEntry is what is wrong with one entry of a list in a request.
+type RefusedEntry struct {
+	Kind EntryKind
+	// Index is the place of the entry in the list, from 0.
+	Index int
+	// Err is a Failure, or several joined.
+	Err error
+}
+
+func (e RefusedEntry) Error() string { return fmt.Sprintf("%s %d: %s", e.Kind, e.Index, e.Err) }
+func (e RefusedEntry) Unwrap() error { return e.Err }
+
+// UnmetRequirements is TransitionRequirementsUnmet with what the work item lacks, as
+// the actor may read it.
+type UnmetRequirements struct{ Requirements []Requirement }
+
+func (e UnmetRequirements) Error() string {
+	return fmt.Sprintf("%s: %v", TransitionRequirementsUnmet, e.Requirements)
+}
+func (e UnmetRequirements) Unwrap() error { return TransitionRequirementsUnmet }

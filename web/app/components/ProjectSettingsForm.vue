@@ -12,14 +12,19 @@ const props = defineProps<{
   workspaceId: string;
   project: Project;
   members: readonly WorkspaceMember[];
+  workflows: readonly Workflow[];
+  /** Loads `workflows` again. */
+  reloadWorkflows: () => Promise<void>;
 }>();
 /** The API reported a state of the project that the page may not show yet. */
 const emit = defineEmits<{ changed: [project: Project] }>();
 
 const { $api } = useNuxtApp();
+const { loadProjectImpact } = useWorkflowRequests(props.workspaceId);
 const messages = useMessages(projectMessages);
 const generalId = useId();
 const peopleId = useId();
+const workflowId = useId();
 const accessId = useId();
 const featuresId = useId();
 
@@ -42,6 +47,15 @@ const availableFeatures = computed(() =>
   props.project.features.filter(({ available }) => available).map(({ key }) => key),
 );
 
+const workflowSwitch = useWorkflowSwitch(props.workspaceId, {
+  readChoice: () => edits.value.workflowId,
+  readUpdatedAt: () => original.value.updatedAt,
+  loadImpact: (chosenId) => loadProjectImpact(props.project.id, chosenId),
+  findNextWorkflowId: async (chosenId) => chosenId,
+  reloadWorkflows: () => props.reloadWorkflows(),
+});
+const { canSave } = workflowSwitch;
+
 // The page loads the project again from time to time. An edit in progress keeps its own start, so that
 // the API can tell when it is out of date.
 watch(
@@ -61,14 +75,15 @@ function continueFrom(project: Project, before: ProjectSettings): void {
 }
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
-  if (!isEdited.value) return;
+  if (!isEdited.value || !canSave.value) return;
   isSaved.value = false;
   const params = { path: { workspaceId: props.workspaceId, projectId: props.project.id } };
   const sent = entered.value;
   const body = { ...edits.value, updatedAt: original.value.updatedAt };
   try {
-    const saved = await unwrap(
-      $api.PATCH("/api/v1/workspaces/{workspaceId}/projects/{projectId}", { params, body }),
+    const path = "/api/v1/workspaces/{workspaceId}/projects/{projectId}";
+    const saved = await workflowSwitch.send((fields) =>
+      unwrap($api.PATCH(path, { params, body: { ...body, ...fields } })),
     );
     // The user may have gone on while the request was on its way.
     continueFrom(saved, sent);
@@ -91,6 +106,7 @@ const {
   timeZone: timeZoneError,
   lead: leadError,
   defaultAssignee: defaultAssigneeError,
+  workflow: workflowError,
   problem,
 } = useProjectFormErrors(error, () => settings.value.visibility);
 
@@ -143,6 +159,19 @@ function discard(): void {
       />
     </section>
 
+    <section :aria-labelledby="workflowId" class="space-y-5">
+      <h2 :id="workflowId" class="text-xl font-semibold">{{ messages.settings.workflow }}</h2>
+      <WorkflowField
+        v-model="settings.workflowId"
+        :name="messages.fields.workflow"
+        :none="messages.fields.noWorkflow"
+        :workflows="workflows"
+        :hint="messages.fields.workflowHint"
+        :error="workflowError"
+      />
+      <WorkflowSwitchImpact :workflow-switch="workflowSwitch" />
+    </section>
+
     <section :aria-labelledby="accessId" class="space-y-5">
       <h2 :id="accessId" class="text-xl font-semibold">{{ messages.settings.access }}</h2>
       <ChoiceGroup
@@ -179,7 +208,7 @@ function discard(): void {
         <Button
           type="submit"
           class="touch-target aria-disabled:opacity-50"
-          :aria-disabled="isSubmitting || !isEdited"
+          :aria-disabled="isSubmitting || !isEdited || !canSave"
         >
           {{ isSubmitting ? messages.settings.submitting : messages.settings.submit }}
         </Button>

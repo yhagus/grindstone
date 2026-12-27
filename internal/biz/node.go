@@ -36,6 +36,9 @@ type Node struct {
 	// ParentID is the folder that holds the node, empty at the root.
 	ParentID   string
 	Name, Icon string
+	// WorkflowID is the workflow that a list has instead of that of its project,
+	// empty for none and for a folder.
+	WorkflowID string
 	CreatedBy  string
 	CreatedAt  time.Time
 	// UpdatedAt is later after every change of the node itself, a move included.
@@ -61,14 +64,20 @@ func (n Node) ScopeID() string {
 	return n.HolderID()
 }
 
+// nodeReader reads one node. One in the Trash does not exist for it.
+type nodeReader interface {
+	// Node returns the node of that kind with id of the workspace, or NotFound.
+	Node(ctx context.Context, workspaceID string, kind NodeKind, id string) (Node, error)
+}
+
 // treeReader reads the trees of a workspace and what decides access to them. What
 // is in the Trash does not exist for it. It does not ask whether the caller may see
 // the rest.
 type treeReader interface {
 	ProjectReader
 	navigationReader
-	// Node returns the node of that kind with id of the workspace, or NotFound.
-	Node(ctx context.Context, workspaceID string, kind NodeKind, id string) (Node, error)
+	workflowReader
+	nodeReader
 	// Nodes returns the nodes of the project, or of the whole workspace when
 	// projectID is empty. Those with the same parent are in their order.
 	Nodes(ctx context.Context, workspaceID, projectID string) ([]Node, error)
@@ -77,6 +86,7 @@ type treeReader interface {
 // TreeSnapshot reads trees and what decides access to them at one moment.
 type TreeSnapshot interface {
 	treeReader
+	impactReader
 	memberWorkspaceReader
 	// AllProjects returns every project of the workspace by name.
 	AllProjects(ctx context.Context, workspaceID string) ([]Project, error)
@@ -99,9 +109,10 @@ type nodeInserter interface {
 type TreeWriter interface {
 	peopleLocker
 	treeReader
+	impactWriter
 	restrictionWriter
 	nodeInserter
-	// UpdateNode stores the name and the icon of n.
+	// UpdateNode stores the name, the icon and the workflow of n.
 	UpdateNode(ctx context.Context, n Node) error
 	nodePlacer
 }

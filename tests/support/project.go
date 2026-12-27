@@ -69,6 +69,13 @@ func (s *State) InsertWorkspaceScope(t *testing.T, workspaceID string) {
 	s.exec(t, "INSERT INTO access_scopes(id, workspace_id, kind) VALUES ($1, $1, 'workspace')", workspaceID)
 }
 
+// MarkPresetsSeeded records that the workspace received its presets, which
+// InsertWorkspace leaves out because the oldest schemas have none.
+func (s *State) MarkPresetsSeeded(t *testing.T, workspaceID string) {
+	t.Helper()
+	s.exec(t, "UPDATE workspaces SET presets_seeded_at = now() WHERE id = $1", workspaceID)
+}
+
 // StoredRole is a role of a workspace as an earlier release left it.
 type StoredRole struct {
 	ID, Name string
@@ -97,6 +104,17 @@ func (s *State) RolePermissions(t *testing.T, roleID string) []string {
 		t.Fatal(err)
 	}
 	return split(list)
+}
+
+// InsertProject stores a project with one list at its root, as they were before
+// projects had workflows.
+func (s *State) InsertProject(t *testing.T, workspaceID, id, identifier, listID, listName string) {
+	t.Helper()
+	s.exec(t, "INSERT INTO access_scopes(id, workspace_id, kind, parent_id) VALUES ($1, $2, 'project', $2)", id, workspaceID)
+	s.exec(t, "INSERT INTO projects(id, workspace_id, name, time_zone) VALUES ($1, $2, $3, 'UTC')", id, workspaceID, identifier)
+	s.exec(t, "INSERT INTO project_identifiers(workspace_id, identifier, project_id, is_current) VALUES ($1, $2, $3, true)", workspaceID, identifier, id)
+	s.exec(t, `INSERT INTO project_nodes(id, workspace_id, project_id, kind, position, name)
+		VALUES ($1, $2, $3, 'list', 0, $4)`, listID, workspaceID, id, listName)
 }
 
 // InsertNavigation stores a sidebar of the member that is width pixels wide, as

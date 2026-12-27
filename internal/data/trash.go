@@ -90,7 +90,7 @@ func (s *Store) ExpiredDeletions(ctx context.Context, now time.Time, after strin
 }
 
 func (w workspaceWriter) TrashRetention(ctx context.Context, workspaceID string) (int, error) {
-	return (&Store{w.tx}).TrashRetention(ctx, workspaceID)
+	return (&Store{db: w.tx}).TrashRetention(ctx, workspaceID)
 }
 
 func (w workspaceWriter) SetTrashRetention(ctx context.Context, workspaceID string, days int) error {
@@ -156,7 +156,8 @@ func contents(tx *gorm.DB, d biz.Deletion, all bool) ([]string, error) {
 	return ids, err
 }
 
-// anyOf writes ids as one parameter for ?::uuid[], mostly in ANY. A branch can
+// anyOf writes ids as one parameter for ?::uuid[], mostly in ANY. It also writes
+// pairs of IDs for ?::text[], but escapes nothing. A branch can
 // have more nodes than a statement may have parameters.
 func anyOf(ids []string) string { return "{" + strings.Join(ids, ",") + "}" }
 

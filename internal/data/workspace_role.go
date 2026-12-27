@@ -96,6 +96,11 @@ func (s *Store) WorkspaceRoles(ctx context.Context, workspaceID string, offset, 
 	return roles, count, err
 }
 
+// AllWorkspaceRoles implements the reading of all roles in biz.WorkflowSnapshot.
+func (s *Store) AllWorkspaceRoles(ctx context.Context, workspaceID string) ([]biz.WorkspaceRole, error) {
+	return findWorkspaceRoles(s.db.WithContext(ctx).Where("workspace_id = ?", workspaceID).Order("name, id"))
+}
+
 func (s *Store) ScopeAssignments(ctx context.Context, workspaceID, scopeID string, offset, limit int) ([]biz.ScopeAssignment, int64, error) {
 	db := s.db.WithContext(ctx)
 	holders := db.Table("users").Where("id IN (SELECT user_id FROM user_roles WHERE workspace_id = ? AND scope_id = ?)", workspaceID, scopeID).
@@ -135,10 +140,11 @@ func findAssignments(query *gorm.DB, scopeID string) ([]biz.ScopeAssignment, err
 	return assignments, nil
 }
 
-// UnseededWorkspace implements biz.PresetRepo.
+// UnseededWorkspace implements biz.WorkspaceSeedRepo.
 func (s *Store) UnseededWorkspace(ctx context.Context) (biz.Workspace, bool, error) {
 	var w biz.Workspace
-	found := currentWorkspaces(s.db.WithContext(ctx)).Where("workspaces.presets_seeded_at IS NULL").Order("workspaces.id").Limit(1).Find(&w)
+	found := currentWorkspaces(s.db.WithContext(ctx)).
+		Where("workspaces.presets_seeded_at IS NULL OR workspaces.categories_seeded_at IS NULL").Order("workspaces.id").Limit(1).Find(&w)
 	return w, found.RowsAffected == 1, found.Error
 }
 
@@ -150,6 +156,10 @@ func (s *Store) WithWorkspaceRoleTransaction(ctx context.Context, fn func(biz.Wo
 
 func (w workspaceWriter) WorkspaceRole(ctx context.Context, workspaceID, id string) (biz.WorkspaceRole, error) {
 	return takeWorkspaceRole(w.tx.WithContext(ctx), workspaceID, id)
+}
+
+func (w workspaceWriter) AllWorkspaceRoles(ctx context.Context, workspaceID string) ([]biz.WorkspaceRole, error) {
+	return (&Store{db: w.tx}).AllWorkspaceRoles(ctx, workspaceID)
 }
 
 func (w workspaceWriter) InsertWorkspaceRole(ctx context.Context, r biz.WorkspaceRole) error {

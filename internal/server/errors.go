@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -17,8 +18,8 @@ type problem struct {
 	Message string   `json:"message"`
 }
 
-// fieldFailures are the failures that concern one field of a request, with what the
-// client is told about it.
+// fieldFailures are the failures that concern fields of a request, with what the
+// client is told about each. A failure has one entry per field.
 var fieldFailures = []struct {
 	failure        biz.Failure
 	field, message string
@@ -33,18 +34,57 @@ var fieldFailures = []struct {
 	{biz.ProjectAssigneeIneligible, "defaultAssigneeId", "Name a member who can see the project"},
 	{biz.UnknownFeatures, "features", "Name every feature once"},
 	{biz.UnknownParent, "parentId", "Name a folder of the project that you can open"},
+	{biz.AmbiguousCategory, "isStarted", "Set at most one of the flags"},
+	{biz.AmbiguousCategory, "isCompleted", "Set at most one of the flags"},
+	{biz.AmbiguousCategory, "isCancelled", "Set at most one of the flags"},
+	{biz.StatusCategoryLimit, "name", "The workspace has as many categories as it can"},
+	{biz.IncompleteCategoryOrder, "ids", "Name every category once"},
+	{biz.WorkflowStatusLimit, "name", "The workflow has as many statuses as it can"},
+	{biz.IncompleteStatusOrder, "ids", "Name every status once"},
+	{biz.UnknownStatus, "statusIds", "Name statuses of the workflow"},
+	{biz.InvalidRetirement, "statuses", "Name statuses of the workflow, each with a replacement that stays"},
+	{biz.InvalidStatusReplacement, "statusReplacements", "Lead from a status of the former workflow to one of the next"},
+	{biz.UnknownWorkflow, "workflowId", "Name a workflow of the workspace"},
+	{biz.UnknownStatusCategory, "categoryId", "Name a category of the workspace"},
+	{biz.UnknownFromStatus, "fromStatusId", "Name a status of the workflow"},
+	{biz.UnknownToStatus, "toStatusId", "Name a status of the workflow"},
+	{biz.TransitionToItself, "toStatusId", "Name another status than the first"},
+	{biz.WorkflowTransitionLimit, "toStatusId", "The workflow has as many transitions as it can"},
+	{biz.OtherWorkflow, "listId", "Name a list with this effective workflow"},
+	{biz.UnknownSubItemStatus, "statusId", "Name a status of the workflow"},
+	{biz.InvalidRequirementKey, "key", "Name what this kind of requirement is about, or nothing when it needs no key"},
+	{biz.InvalidRequirementName, "name", "Name a custom field in up to 100 characters, and nothing else"},
+	{biz.UnknownTransition, "transitionId", "Name a transition of the workflow"},
+	{biz.UnknownGrantedRole, "roleId", "Name a role of the workspace"},
+	{biz.RoleGrantLimit, "conditions", "The role has as many grants as it can"},
 }
 
-// asViolations returns err, or what it says about a field of the request.
+// entryLists are the paths of the lists in a request that a biz.RefusedEntry is about.
+var entryLists = map[biz.EntryKind]string{
+	biz.StatusEntry:      "statuses",
+	biz.GrantChangeEntry: "changes",
+	biz.RequirementEntry: "requirements",
+	biz.SubItemEntry:     "item.children",
+}
+
+// asViolations returns err, or what it says about fields of the request.
 func asViolations(err error) error {
 	// It wraps UnknownPermission, which concerns another field.
 	if _, ok := errors.AsType[biz.UnknownGrant](err); ok {
 		return violations{"grants": {"Unknown permission, condition or target"}}
 	}
+	prefix := ""
+	if refused, ok := errors.AsType[biz.RefusedEntry](err); ok {
+		prefix = fmt.Sprintf("%s.%d.", entryLists[refused.Kind], refused.Index)
+	}
+	found := violations{}
 	for _, f := range fieldFailures {
 		if errors.Is(err, f.failure) {
-			return violations{f.field: {f.message}}
+			found.add(prefix+f.field, f.message)
 		}
+	}
+	if len(found) > 0 {
+		return found
 	}
 	return err
 }
@@ -58,6 +98,9 @@ func describe(err error) problem {
 	var failure biz.Failure
 	errors.As(err, &failure)
 	p := problem{Code: string(failure)}
+	if unmet, ok := errors.AsType[biz.UnmetRequirements](err); ok {
+		p.Details = requirementDetails(unmet.Requirements)
+	}
 	switch failure {
 	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword:
 		p.Status, p.Message = 400, "Bad request"
@@ -74,7 +117,10 @@ func describe(err error) problem {
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,
 		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
-		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable:
+		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
+		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
+		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired,
+		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"
@@ -84,6 +130,32 @@ func describe(err error) problem {
 		p.Status, p.Code, p.Message = 500, "INTERNAL_ERROR", "Internal server error"
 	}
 	return p
+}
+
+// requirementDetails names each unmet requirement in words and as the client can show it
+// in its own language.
+func requirementDetails(unmet []biz.Requirement) []detail {
+	details := make([]detail, len(unmet))
+	for i, r := range unmet {
+		var message string
+		switch {
+		case r.Hidden:
+			message = "Fill in a field that you may not view"
+		case r.Kind == biz.RequiredField:
+			message = "Fill in the field " + r.Key
+		case r.Kind == biz.RequiredCustomField:
+			message = "Fill in " + r.Name
+		case r.Kind == biz.RequiredRelationship:
+			message = "Add a relationship of the kind " + r.Key
+		case r.Kind == biz.RequiredReviewLink:
+			message = "Add a link to the review"
+		case r.Kind == biz.ChildrenFinished:
+			message = "Finish all sub-items"
+		}
+		details[i] = detail{Field: "statusId", Errors: []string{message},
+			Requirement: &unmetRequirement{ID: r.ID, Kind: string(r.Kind), Key: r.Key, Name: r.Name, IsHidden: r.Hidden}}
+	}
+	return details
 }
 
 // respond describes err for a response and logs an internal error, the one

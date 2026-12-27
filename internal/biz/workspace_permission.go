@@ -30,6 +30,7 @@ const (
 	UpdateList            = "list.update"
 	DeleteList            = "list.delete"
 	PurgeTrash            = "trash.purge"
+	ManageWorkflows       = "workflow.manage"
 	ViewPage              = "page.view"
 	CreatePage            = "page.create"
 	CreateComment         = "comment.create"
@@ -51,6 +52,21 @@ const (
 	ConditionAssignedToMe GrantCondition = "ASSIGNED_TO_ME"
 )
 
+// everyCondition holds the conditions in the order in which clients see them.
+var everyCondition = []GrantCondition{ConditionAll, ConditionCreatedByMe, ConditionAssignedToMe}
+
+// orderedConditions returns those of conditions that exist, once and in the order of
+// everyCondition, never nil.
+func orderedConditions(conditions []GrantCondition) []GrantCondition {
+	ordered := []GrantCondition{}
+	for _, c := range everyCondition {
+		if slices.Contains(conditions, c) {
+			ordered = append(ordered, c)
+		}
+	}
+	return ordered
+}
+
 // TargetRule says whether a grant of a permission names one target.
 type TargetRule string
 
@@ -63,8 +79,8 @@ const (
 )
 
 var (
-	fieldTarget      = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	transitionTarget = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}:[A-Za-z0-9_-]{1,64}$`)
+	fieldTarget    = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	transitionPair = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}:[A-Za-z0-9_-]{1,64}$`)
 )
 
 func (r TargetRule) permits(target string) bool {
@@ -72,7 +88,7 @@ func (r TargetRule) permits(target string) bool {
 	case OptionalTarget:
 		return target == "" || fieldTarget.MatchString(target)
 	case RequiredTarget:
-		return transitionTarget.MatchString(target)
+		return transitionPair.MatchString(target)
 	default:
 		return target == ""
 	}
@@ -142,7 +158,7 @@ type WorkspaceCatalog []WorkspacePermission
 // NewWorkspaceCatalog returns the catalog of the product.
 func NewWorkspaceCatalog() WorkspaceCatalog {
 	always := []GrantCondition{ConditionAll}
-	conditional := []GrantCondition{ConditionAll, ConditionCreatedByMe, ConditionAssignedToMe}
+	conditional := everyCondition
 	whole := []ResourceKind{WorkspaceResource}
 	projects := []ResourceKind{WorkspaceResource, ProjectResource}
 	scopes := []ResourceKind{WorkspaceResource, ProjectResource, FolderResource}
@@ -164,6 +180,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: UpdateList, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: DeleteList, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: PurgeTrash, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: ManageWorkflows, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items},
@@ -173,7 +190,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: CreateWorkItem, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: EditItemRelationships, Conditions: conditional, Target: NoTarget, On: items},
 		{Name: EditSubItems, Conditions: conditional, Target: NoTarget, On: items},
-		{Name: TransitionWorkItem, Conditions: conditional, Target: RequiredTarget, On: items},
+		{Name: TransitionWorkItem, Conditions: conditional, Target: RequiredTarget, On: items, Available: true},
 	}
 }
 

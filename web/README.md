@@ -129,7 +129,7 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 
 - To add a screen, add its destination there. A screen for one item of a list, such as a role, needs none: its address continues that of the list, which the breadcrumbs then link to. The page adds its own steps after that with `announceBreadcrumbs()`. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
-- `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. It only leaves the link out. The page still has to explain a refusal, because its address can be opened directly.
+- `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. `visibleAnywhereTo` lists those that are enough in a single project, folder or list too. Both only leave the link out. The page still has to explain a refusal, because its address can be opened directly.
 - `isFrequent` puts it into the bottom navigation, which has room for four.
 - Give links and buttons of the frame and of the pages of a workspace the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger. Fields and drop-down lists have it already.
 
@@ -261,14 +261,59 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 `/atlas/roles` lists the roles of the workspace for those who manage roles or invite, and for those who assign roles anywhere, also in a single folder. With `workspace.manage_roles` they are also created, duplicated, edited and deleted. An owner can always do that, even without a role.
 
 - `<RoleGrantEditor>` edits the grants of a role from the catalog that `useWorkspaceCatalog()` loads. A permission with `available: false` is shown but cannot be added. One that the role has already can be removed. `<RoleGrantSummary>` shows grants without controls.
+- Transitions are grants for one target each, so "Select all" leaves them out. `<RoleTransitionOption>` adds one by its workflow and removes it, and `<TransitionGrantList>` shows them without controls. Both name them with `useTransitionNames()`, which asks for the workflows only when the user may read them. Everyone else, and everyone until the names are there, sees "A transition". Never show the IDs of a target.
 - Names of permissions, groups and conditions are in `app/messages/workspacePermissions.ts`. After the API adds a permission, `pnpm typecheck` fails until it has a text in every language.
 - The API answers `ROLE_CHANGED` when somebody changed the role since the edit started. `<WorkspaceRoleForm>` then loads the current role, puts the edit on top and leaves the decision to save to the user.
-- `<RoleLeaveConfirmation>` asks before the user leaves a role with unsaved edits, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended.
+- `<LeaveConfirmation>` asks before the user leaves a page with unsaved edits, such as a role, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended. A page with several forms holds one, with `collectUnsavedEdits()`, and each form calls `reportUnsavedEdits()`, also one that creates something. `<EditControls>` has the buttons that save and discard an edit.
 - Those with `membership.assign_roles` see the roles of each member at `/atlas/members` and change them there. `<MemberRolesForm>` can show the effect first, which the API works out without storing anything. It sends the roles that the edit started from as `expectedRoleIds`. When the API answers `ASSIGNMENTS_CHANGED`, the form loads the current roles and puts the edit on top, like `<WorkspaceRoleForm>`.
 - The same people choose which roles an invitation confers. The preset Member is selected until they choose otherwise. The other inviters confer none. Projects and folders where the inviter assigns roles can be added, and `?scope=<id>` names one to start with. The preset Member is then no longer selected by default, because it would show the person more than that place.
 - `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it. For roles in a project or folder, pass an `AssignmentScope`, which names it and what the user may do there. `<MemberRolesEditor>` and `<MemberRolesForm>` take the same. `<ScopeMembers>` puts them together for a project or folder: who holds roles in it, changing and removing these, and a first role for somebody else.
 - `/atlas/access` explains what a member may do with a resource and which roles decide that. Without `membership.assign_roles`, members see only their own access. The chosen member is in the address as `?member=<id>`, so that a reload and Back show the same person. The resource is the workspace or a project or folder from the tree, in the address as `?resource=<id>`. Those who assign roles in only some places see the access of others there. `useAccessPlaces()` lists the places, says where the user assigns roles and gives `useAssignerList()` what it needs for them.
 - A grant for one field without a key yet has the target `UNNAMED_FIELD`, which the API refuses, because an empty target means every field.
+
+### Status categories
+
+`/atlas/workflows/categories` shows the status categories of the workspace in their order to every member, each with its color, its flag and how reports count it. With `workflow.manage` they are also created, edited, deleted and arranged. `/atlas/workflows` links here.
+
+- `useStatusCategories(workspaceId)` holds the categories in one shared answer, and `useStatusCategoryRequests()` changes them. Pass the state after a change to `show()`, which also takes care of an older answer that is still on its way.
+- The API has three flags, of which at most one is set. The forms offer the four effects instead, and `toCategoryFlags()` translates the choice. Say how a category counts from its `effect`, never from its name.
+- When the API answers `STATUS_CATEGORY_CHANGED`, `<StatusCategoryForm>` loads the current categories, and `useRebasedEdit()` puts the edit on top. `useStatusCategoryOrder()` does the same with an order that is not saved yet.
+
+### Workflows
+
+`/atlas/workflows` lists the workflows of the workspace, `/atlas/workflows/<id>` is the designer of one with its statuses and transitions, `/atlas/workflows/<id>/permissions` the matrix of who may use the transitions, and `/atlas/workflows/<id>/check` checks one with a work item that nobody stores. With `workflow.manage` they are also created, changed and deleted. `WORKFLOW_READING_PERMISSIONS` in `app/utils/workflows.ts` names who else may read them, and `useWorkflowReading()` tells whether the user may.
+
+- `app/pages/[workspace]/workflows/[workflow].vue` finds the workflow for every page in the directory beside it. A page there receives `workspace`, `workflow`, `change` and `reload`. To add one, give it a line in `screens` there, which the links between the pages and the breadcrumbs follow.
+- One `updatedAt` covers a workflow with everything in it, and each change of a part answers the whole. `useWorkflow()` therefore holds the open workflow in one place. Every section of the designer is a component that receives `workflow` and `change`. It sends its requests with `change((current) => ...)`, one after the other, and never keeps an `updatedAt` itself.
+- When the API answers `WORKFLOW_CHANGED`, `change` loads the current workflow. `useRebasedEdit()` puts the unsaved edit of a form on top and tells which fields somebody else changed too. `useArrangement()` does the same with an order.
+- A status keeps its ID when it is renamed. Say how it counts from its `effect`, next to its color.
+- A project has a default workflow, in its settings and when it is created, or none. "Choose workflow" in the list of actions gives a list its own, or lets it follow the project again. `useWorkflowList()` loads the choices for `<WorkflowField>`.
+- Every page of a list shows the workflow that counts there with `<ListWorkflowSummary>`. It asks at the list, because not everybody who reaches a list may read `/workflows`. `<ListTransitions>` in it says which transitions the user may make there, from the `conditions` that the API adds to each.
+
+`<WorkflowTransitions>` holds the parts of the designer that are about transitions:
+
+- `<WorkflowDiagram>` draws them. `layOutWorkflow()` in `app/utils/workflowDiagram.ts` places the statuses in their order, with transitions to a later status on the right and to an earlier one on the left. Nothing of the layout is stored. `useTransitionDrag()` draws a new one with a mouse, or with a finger from the handle of a status, because a finger scrolls elsewhere.
+- Readers of screens skip the drawing, so whatever it can do needs an equal beside it: `<WorkflowTransitionCreation>` adds a transition with two lists, and `<WorkflowTransitionList>` selects one.
+- `<WorkflowTransitionPanel>` shows the selected transition. More about a transition belongs in its slot, as a section of its own, like `<TransitionRequirements>`.
+- `useRequirementEdits()` holds the unsaved requirements of every transition, so that the user can select another one in between. The API replaces all requirements of a transition at once and gives them new IDs, so tell them apart with `toRequirementSubject()`.
+- A new transition belongs to no role, not even a preset. The panel says so and leads to the matrix.
+
+A change that takes statuses away from work items first shows its impact and asks for replacements. That is the removal of statuses in the designer, another default workflow in the settings of a project, and another workflow for a list:
+
+- `useImpactPreview()` loads the impact, always anew. `<WorkflowImpactSummary>` shows it, and `<StatusReplacementFields>` chooses a replacement for each status with work items, one by one or the same for all. What the user cannot open is only a number.
+- The replacements are stored as the user chose them. Read them with `readReplacement()` and `listReplacements()` in `app/utils/workflowImpact.ts`, which leave out what is no longer possible. The choices therefore survive every reload of the impact.
+- Send the `impactRevision` of the impact that the user saw. When the API answers `IMPACT_CHANGED` or `STATUS_REPLACEMENT_REQUIRED`, load the impact again, explain it with `useImpactRefusals()` and wait for a new confirmation.
+- `<WorkflowStatusRetirement>` removes statuses. When the workflow changes while it is open, it loads the impact again. Unsaved edits elsewhere in the designer stay, except those of what was removed.
+- `useWorkflowSwitch()` does all of this for the choice of a workflow, with `<WorkflowSwitchImpact>` below the `<WorkflowField>`. That shows nothing when no list gets other statuses. A list with work items cannot end without a workflow, so `canSave` is false then. When the chosen workflow turns out to be deleted, it loads the offered ones again.
+
+Requirements and decisions about a transition read the same for a temporary and a real work item:
+
+- `useRequirementTexts()` puts a requirement into words, and `<TransitionRequirementList>` shows several, with whether each is met. The texts are in `app/messages/transitionRequirements.ts`. Never show the `errors` of the API, which are in English only.
+- When the API refuses a change of a status with `TRANSITION_REQUIREMENTS_UNMET`, `readUnmetRequirements()` reads what is missing for that list.
+- `<TransitionOutcome>` explains a whole decision. A hidden requirement is "a field you may not view", without its key.
+- The page `check` offers only what the chosen transition asks for, and marks its result as outdated once something is different. A confirmation is a check of its own with `confirmed`. With a list, `useCheckedWorkflow()` asks what counts there. Whoever may not read the workflows opens the page from a list, as `check?list=<id>`.
+
+`<TransitionMatrix>` changes the grants of all roles and saves them together, up to `MOST_GRANT_CHANGES` at once. "Set several at once" applies to what the lists above the matrix leave in it, so to one role, one transition or everything. The designer, the matrix and the editor of a role change the same grants. `useTransitionGrants()` loads them for the first two. When the API answers `ROLE_CHANGED`, the page loads the current grants, and `useRebasedEdit()` puts the edits on top. `DELEGATION_EXCEEDED` also meets the owner, who has to give a transition to a role of their own first, and save that before passing it on.
 
 ### Projects
 
@@ -296,7 +341,7 @@ A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both add
 
 - `tree.find(id)`, `childrenOf(id)` and `ancestorsOf(id)` look things up. Keep the ID, never an entry, because each answer replaces the whole tree and with it drops what is gone.
 - An entry with `isPathOnly` only leads to something that the user may see. It has no name and no address. `nameEntry()` of `useTreeNames()` calls it "Project" or "Folder" in the language of the user.
-- `useTreeUpdates()` loads the tree again when the user goes to another page of the workspace or comes back to the tab, after each change of a project, folder, list, role or assignment and of the Trash, and when the API refuses something as hidden or forbidden. The request of such a change ends only after that. A component therefore needs no code to refresh the tree or to restore it after a refusal. When a change below another path matters to the tree, add the path to `TREE_CHANGE_PATHS` there. When the tree could not be loaded after a change, `isOutdated` says so and `<TreeNotice>` offers to try again.
+- `useTreeUpdates()` loads the tree again when the user goes to another page of the workspace or comes back to the tab, after each change of a project, folder, list, role or assignment and of the Trash, after a change of the grants of a workflow and a deletion of its transitions or statuses, which takes them from the roles, and when the API refuses something as hidden or forbidden. The request of such a change ends only after that. A component therefore needs no code to refresh the tree or to restore it after a refusal. When a change below another path matters to the tree, add the path to `TREE_CHANGE_PATHS` there. When the tree could not be loaded after a change, `isOutdated` says so and `<TreeNotice>` offers to try again.
 - `useTreeRequests()` creates, changes and moves, and `useTreeErrors()` explains the refusals. A form that changes an entry sends itself with `useTreeSubmission()`, which keeps the `updatedAt` that the edit started from. Where no form is open for that, `<TreeNotice>` shows what `useTreeNotice()` was told, and reads out what worked. A notice belongs to one workspace and never shows in another. For something that can end after the user has left, pass the ID of its workspace.
 - `useTreeMemory()` holds what no answer of the API has: moves on their way, notices and the branches that a page opened. `app/plugins/identity-data.ts` drops it when the session ends or changes its identity, and what the user has seen of a workspace when they leave that.
 - `useTreeActions()` lists what the user can do with an entry. The menu in the tree, the buttons and the menu on its page, and the commands for the open page all show this one list. To offer something new, add it there. `isFrequent` gives it a button of its own on the page. `<TreeDialog>`, which `openTreeDialog()` opens, holds the forms. The open page stays after each of them, except when it goes to the Trash with an entry: `moveToTrash()` of `useTreeTrash()` then returns the address of the nearest thing above it that is still there.
@@ -441,7 +486,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. `<ColorField>` chooses a color with the picker of the browser or by its code, and `<ColorMark>` shows one beside the text that says the same. `<SectionNavigation>` links the pages of one thing, such as a project or a workflow. `<ArrangeableList>` puts items in order with buttons, and `<OrderControls>` below it saves or discards that order. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

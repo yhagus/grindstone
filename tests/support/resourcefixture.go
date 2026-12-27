@@ -12,7 +12,7 @@ func (s *State) CreateFixtureItems(t *testing.T) {
 	t.Helper()
 	t.Cleanup(func() {
 		// t's context has ended.
-		if _, err := s.db.Exec("DROP TABLE IF EXISTS fixture_item_jobs, fixture_item_links, fixture_item_assignees, fixture_items"); err != nil {
+		if _, err := s.db.Exec("DROP TABLE IF EXISTS fixture_item_history, fixture_item_jobs, fixture_item_links, fixture_item_assignees, fixture_items"); err != nil {
 			t.Error(err)
 		}
 	})
@@ -24,6 +24,11 @@ func (s *State) CreateFixtureItems(t *testing.T) {
 		title text NOT NULL DEFAULT 'Untouched',
 		estimate integer NOT NULL DEFAULT 1,
 		status text NOT NULL DEFAULT 'pending',
+		list_id uuid,
+		fields jsonb NOT NULL DEFAULT '{}',
+		custom_fields jsonb NOT NULL DEFAULT '{}',
+		relationships jsonb NOT NULL DEFAULT '[]',
+		review_link text NOT NULL DEFAULT '',
 		FOREIGN KEY (workspace_id, scope_id) REFERENCES access_scopes (workspace_id, id) ON DELETE CASCADE)`)
 	s.exec(t, `CREATE TABLE fixture_item_assignees (
 		item_id uuid NOT NULL REFERENCES fixture_items ON DELETE CASCADE,
@@ -34,6 +39,12 @@ func (s *State) CreateFixtureItems(t *testing.T) {
 		kind text NOT NULL,
 		other_id uuid NOT NULL,
 		PRIMARY KEY (item_id, kind, other_id))`)
+	s.exec(t, `CREATE TABLE fixture_item_history (
+		item_id uuid NOT NULL REFERENCES fixture_items ON DELETE CASCADE,
+		from_status text NOT NULL,
+		to_status text NOT NULL,
+		actor_id uuid NOT NULL,
+		changed_at timestamptz NOT NULL)`)
 	s.exec(t, "CREATE TABLE fixture_item_jobs (id uuid PRIMARY KEY)")
 }
 
@@ -135,4 +146,20 @@ func (s *State) DelayEvents(t *testing.T, kind string) {
 		}
 	})
 	s.exec(t, "CREATE TRIGGER delay_event BEFORE INSERT ON outbox_events FOR EACH ROW WHEN (NEW.kind = '"+kind+"') EXECUTE FUNCTION delay_event()")
+}
+
+// PlaceFixtureItem puts an item into a list of its scope, in a status of a workflow.
+func (s *State) PlaceFixtureItem(t *testing.T, id, listID, statusID string) {
+	t.Helper()
+	s.exec(t, "UPDATE fixture_items SET list_id = $2, status = $3 WHERE id = $1", id, listID, statusID)
+}
+
+// FixtureContent is what transitions can require of an item. The values are JSON.
+type FixtureContent struct{ Fields, CustomFields, Relationships, ReviewLink string }
+
+// DescribeFixtureItem replaces what transitions can require of an item.
+func (s *State) DescribeFixtureItem(t *testing.T, id string, c FixtureContent) {
+	t.Helper()
+	s.exec(t, "UPDATE fixture_items SET fields = $2, custom_fields = $3, relationships = $4, review_link = $5 WHERE id = $1",
+		id, c.Fields, c.CustomFields, c.Relationships, c.ReviewLink)
 }

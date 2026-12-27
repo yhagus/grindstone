@@ -5,6 +5,7 @@ package cmd.server.internal.resourcefixture;
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "cmd/server/internal/resourcefixture;resourcefixture";
 
@@ -22,6 +23,16 @@ service FixtureService {
   }
   rpc ChangeItem(ChangeItemRequest) returns (ChangeItemResponse) {
     option (google.api.http) = {patch: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // SubmitTransition moves an item to another status of the workflow of its list.
+  rpc SubmitTransition(SubmitTransitionRequest) returns (SubmitTransitionResponse) {
+    option (google.api.http) = {post: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/transitions" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // GetItemHistory lists the changes of the status of an item, the oldest first.
+  rpc GetItemHistory(GetItemHistoryRequest) returns (GetItemHistoryResponse) {
+    option (google.api.http) = {get: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/history"};
     option (api.policy.v1.access) = {staff: true};
   }
   // QueueChange lets a worker make the change for the caller. It checks nothing
@@ -98,6 +109,32 @@ message ChangeItemRequest {
 }
 // ChangeItemResponse is empty, because a caller can change what they cannot read.
 message ChangeItemResponse {}
+
+message SubmitTransitionRequest {
+  string workspace_id = 1;
+  string id = 2;
+  // The status that the caller saw.
+  string expected_status_id = 3 [(buf.validate.field).string.uuid = true];
+  string status_id = 4 [(buf.validate.field).string.uuid = true];
+  // Whether the caller accepts unfinished sub-items.
+  optional bool confirmed = 5;
+}
+message SubmitTransitionResponse {}
+
+message GetItemHistoryRequest {
+  string workspace_id = 1;
+  string id = 2;
+}
+message GetItemHistoryResponse {
+  // Entry names the statuses as they were called then.
+  message Entry {
+    string from_status = 1;
+    string to_status = 2;
+    string actor_id = 3;
+    google.protobuf.Timestamp changed_at = 4;
+  }
+  repeated Entry items = 1;
+}
 
 message QueueChangeResponse { string event_id = 1; }
 

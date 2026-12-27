@@ -21,6 +21,8 @@ type Workspace struct {
 	UpdatedAt time.Time
 	// PresetsSeededAt is nil until the workspace received its presets.
 	PresetsSeededAt *time.Time
+	// CategoriesSeededAt is nil until the workspace received its status categories.
+	CategoriesSeededAt *time.Time
 }
 
 // sameRevision reports whether a change that started from the state dated from meets
@@ -90,7 +92,7 @@ type WorkspaceRepo interface {
 type WorkspaceWriter interface {
 	workspaceLocker
 	memberChecker
-	presetWriter
+	workspaceSeeder
 	// Presets returns the IDs of the presets that the workspace still has.
 	Presets(ctx context.Context, workspaceID string) (map[Preset]string, error)
 	// UnassignRole takes the role from what the user holds at the scope, if they
@@ -121,10 +123,10 @@ type WorkspaceUsecase struct {
 	Audit   *Auditor
 }
 
-// Create stores a workspace with its presets and its owner as the first member,
-// who holds the preset for owners. The owner is the user with the address
-// ownerEmail or, when that is empty, the creator, who then has to act as Staff:
-// an Administrator gets WorkspaceOwnerRequired. Create returns
+// Create stores a workspace with its presets, its status categories and its owner
+// as the first member, who holds the preset for owners. The owner is the user with
+// the address ownerEmail or, when that is empty, the creator, who then has to act
+// as Staff: an Administrator gets WorkspaceOwnerRequired. Create returns
 // WorkspaceOwnerIneligible unless the owner has an enabled Staff identity, and
 // WorkspaceSlugReserved or WorkspaceSlugTaken for an address that is not free.
 // Naming another owner gives the creator no access.
@@ -155,7 +157,7 @@ func (uc WorkspaceUsecase) Create(ctx context.Context, creator Actor, name, slug
 		if err != nil {
 			return err
 		}
-		return seedPresets(ctx, w, saved, uc.Catalog)
+		return seedWorkspace(ctx, w, saved, uc.Catalog)
 	})
 	if err != nil {
 		return Workspace{}, err

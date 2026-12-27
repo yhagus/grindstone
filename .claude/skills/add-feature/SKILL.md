@@ -39,7 +39,8 @@ works under, to the `permissions` enum in `configs/openapi.yaml` and to the expe
 
 A permission of a workspace goes into `NewWorkspaceCatalog` in `internal/biz/workspace_permission.go`,
 the `workspacePermission` enum in `configs/openapi.yaml` and the expectations in `tests/migration`
-instead. Existing workspaces do not receive it: their members add it to the roles they choose.
+instead. Existing workspaces do not receive it: their members add it to the roles they choose, unless a migration
+adds it to the presets, as `migrations/00016_workflows.sql` does.
 
 ## New error code
 

@@ -3,6 +3,7 @@ syntax = "proto3";
 package api.workspace.v1;
 
 import "api/policy/v1/policy.proto";
+import "api/workspace/v1/workflow.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
@@ -30,6 +31,12 @@ service ProjectService {
   }
   rpc UpdateProject(UpdateProjectRequest) returns (ProjectView) {
     option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/projects/{project_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // GetProjectWorkflowImpact tells what another default workflow would touch, and changes
+  // nothing.
+  rpc GetProjectWorkflowImpact(GetProjectWorkflowImpactRequest) returns (WorkflowImpact) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/workflow-impact"};
     option (api.policy.v1.access) = {staff: true};
   }
   rpc ArchiveProject(ArchiveProjectRequest) returns (ProjectView) {
@@ -71,6 +78,8 @@ message ProjectView {
   optional google.protobuf.Timestamp archived_at = 12;
   google.protobuf.Timestamp created_at = 13;
   google.protobuf.Timestamp updated_at = 14;
+  // What lists without a workflow of their own have. Empty for none.
+  string workflow_id = 15;
 }
 
 message ListProjectsRequest {
@@ -101,6 +110,8 @@ message CreateProjectRequest {
     not_in: ["Local", "Factory"]
   }];
   optional string list_name = 10 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  // A workflow of the workspace. Empty for none.
+  optional string workflow_id = 11 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }
 message GetProjectRequest {
   string workspace_id = 1;
@@ -129,6 +140,21 @@ message UpdateProjectRequest {
     not_in: ["Local", "Factory"]
   }];
   FeatureSettings features = 12;
+  // A workflow of the workspace. Empty for none.
+  optional string workflow_id = 13 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // Where the work items go whose status the new workflow does not have.
+  StatusReplacements status_replacements = 14;
+  // That of the WorkflowImpact that the caller saw.
+  optional string impact_revision = 15 [(buf.validate.field).string = {min_len: 1 max_len: 128}];
+}
+message GetProjectWorkflowImpactRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  // A workflow of the workspace. Empty for none.
+  optional string workflow_id = 3 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"
+  ];
 }
 
 message ArchiveProjectRequest {

@@ -695,7 +695,7 @@ export interface paths {
         delete: operations["TrashService_DeleteList"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with 409 TREE_CHANGED when the list changed after the edit started. */
+        /** @description Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with 409 TREE_CHANGED when the list changed after the edit started, and with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace. Work items follow to another workflow as they do when the default of a project changes, with the same failures. */
         patch: operations["TreeService_UpdateList"];
         trace?: never;
     };
@@ -710,6 +710,44 @@ export interface paths {
         put?: never;
         /** @description Moves a list to a place in the same project, as a folder is moved. Needs list.update at the parent it leaves, and list.create at another parent. */
         post: operations["TreeService_MoveList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/workflow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the workflow that counts for the work in a list, and whether it is that of the list or the default of its project, with the conditions under which the caller may take each transition in the list. Needs no more than seeing the list. Answers 404 NOT_FOUND as the list itself does. */
+        get: operations["TreeService_GetListWorkflow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/workflow-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetListWorkflowImpact tells what another workflow for the list would touch, and
+         *     changes nothing.
+         * @description Shows what another workflow for the list would touch, as the impact on a project does. Changes nothing. Needs list.update at the folder or project that holds the list. Fails with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace.
+         */
+        get: operations["TreeService_GetListWorkflowImpact"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -830,7 +868,7 @@ export interface paths {
         /** @description Lists the projects of a workspace by name, only those where the caller may view all folders, pages or work items. The total counts no others. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member. */
         get: operations["ProjectService_ListProjects"];
         put?: never;
-        /** @description Creates a project with one list at its root. Needs project.create in the whole workspace, and membership.assign_roles there as well for a private project. The caller leads the project unless leadId names somebody else or is empty. In a private project the caller holds the roles that decide for them in the workspace, and nobody else has access. Fails with 409 PROJECT_IDENTIFIER_TAKEN for an identifier that another project of the workspace has or had, and with 400 VALIDATION_FAILED on leadId or defaultAssigneeId for anyone but a member with an enabled Staff identity who may see the project. */
+        /** @description Creates a project with one list at its root. Needs project.create in the whole workspace, and membership.assign_roles there as well for a private project. No setting needs more, the workflowId included. The caller leads the project unless leadId names somebody else or is empty. In a private project the caller holds the roles that decide for them in the workspace, and nobody else has access. Fails with 409 PROJECT_IDENTIFIER_TAKEN for an identifier that another project of the workspace has or had, and with 400 VALIDATION_FAILED on leadId or defaultAssigneeId for anyone but a member with an enabled Staff identity who may see the project, and on workflowId unless it is a workflow of the workspace. */
         post: operations["ProjectService_CreateProject"];
         delete?: never;
         options?: never;
@@ -853,7 +891,7 @@ export interface paths {
         delete: operations["TrashService_DeleteProject"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does. */
+        /** @description Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does. With another workflowId, work items in a status that the new workflow does not have move as statusReplacements says. Fails with 409 STATUS_REPLACEMENT_REQUIRED when one is missing, with 409 IMPACT_CHANGED when the impact is no longer the one of impactRevision, and with 400 VALIDATION_FAILED on statusReplacements unless each leads from a status of the former workflow to one of the next. */
         patch: operations["ProjectService_UpdateProject"];
         trace?: never;
     };
@@ -901,7 +939,7 @@ export interface paths {
         /** @description Lists the lists of a project that the caller may see at any depth, in the order of the tree. The total counts no others. Answers 404 NOT_FOUND as the project itself does. */
         get: operations["TreeService_ListProjectLists"];
         put?: never;
-        /** @description Creates a list as a folder is created. Needs list.create at the parent. */
+        /** @description Creates a list as a folder is created. Needs list.create at the parent, and list.update there as well for a workflow of its own. Fails with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace. */
         post: operations["TreeService_CreateList"];
         delete?: never;
         options?: never;
@@ -920,6 +958,27 @@ export interface paths {
         put?: never;
         /** @description Ends the archiving of the project. Needs project.update in the project. Fails with 409 PROJECT_CHANGED when the project changed after the edit started. */
         post: operations["ProjectService_UnarchiveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/workflow-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetProjectWorkflowImpact tells what another default workflow would touch, and changes
+         *     nothing.
+         * @description Shows what another default workflow would touch: the lists that follow the project, the work items in each status of the former workflow, and its transitions with the roles that grant them. Changes nothing. Needs project.update in the project. Fails with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace.
+         */
+        get: operations["ProjectService_GetProjectWorkflowImpact"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1012,6 +1071,59 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/status-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists all status categories of a workspace in their order, at most 100. The flags alone decide how the work in a category counts, and effect says it in one word. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["StatusCategoryService_ListStatusCategories"];
+        put?: never;
+        /** @description Adds a category as the last one. Needs workflow.manage. Fails with 400 VALIDATION_FAILED on the three flags when more than one is true and on name when the workspace has 100 categories, and with 409 STATUS_CATEGORY_NAME_TAKEN. */
+        post: operations["StatusCategoryService_CreateStatusCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/status-categories/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Gives the categories another order, which leaves their updatedAt as it is. Needs workflow.manage. Fails with 409 STATUS_CATEGORY_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless it names every category once. */
+        put: operations["StatusCategoryService_ArrangeStatusCategories"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/status-categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a category. Needs workflow.manage. Fails with 409 STATUS_CATEGORY_IN_USE while a status of any workflow is in it. */
+        delete: operations["StatusCategoryService_DeleteStatusCategory"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. Needs workflow.manage. Fails with 400 VALIDATION_FAILED on the three flags when the result has more than one, with 409 STATUS_CATEGORY_CHANGED when the category changed after the edit started and with 409 STATUS_CATEGORY_NAME_TAKEN. */
+        patch: operations["StatusCategoryService_UpdateStatusCategory"];
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/transfer-ownership": {
@@ -1117,6 +1229,222 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list. */
+        get: operations["WorkflowService_ListWorkflows"];
+        put?: never;
+        /** @description Creates a workflow with its statuses in the given order. Needs workflow.manage. Fails with 409 WORKFLOW_NAME_TAKEN, with 409 STATUS_NAME_TAKEN when two statuses share a name, and with 400 VALIDATION_FAILED on the categoryId of the first status whose category the workspace does not have. */
+        post: operations["WorkflowService_CreateWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Needs what the list of workflows needs. */
+        get: operations["WorkflowService_GetWorkflow"];
+        put?: never;
+        post?: never;
+        /** @description Deletes a workflow with its statuses. Needs workflow.manage. Fails with 409 WORKFLOW_IN_USE while a project or list names it, also one in the Trash. */
+        delete: operations["WorkflowService_DeleteWorkflow"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED when the workflow, one of its statuses or its transitions changed after the edit started, and with 409 WORKFLOW_NAME_TAKEN. */
+        patch: operations["WorkflowService_UpdateWorkflow"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows which roles grant which transitions of the workflow. Needs workspace.manage_roles or workflow.manage in the whole workspace. */
+        get: operations["WorkflowService_GetTransitionGrants"];
+        /** @description Changes grants in one or more roles, all of them or none, and answers as the GET does. Needs workspace.manage_roles, and fails with 403 DELEGATION_EXCEEDED as a change of the role itself does. Fails with 409 ROLE_CHANGED when a role grants a transition under other conditions than expected, and with 400 VALIDATION_FAILED on a role that is not one of the workspace, a transition that is not one of the workflow and conditions that give a role more than 1000 grants. */
+        put: operations["WorkflowService_UpdateTransitionGrants"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/retirement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Removes statuses, all of them or none, and returns the workflow. The work items in one move to its replacement, and their history records it. The transitions of a retired status end with their grants, and the replacement receives neither. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 IMPACT_CHANGED when the impact is no longer the one of impactRevision, with 409 STATUS_REPLACEMENT_REQUIRED for a status with work items and no replacement, and with 400 VALIDATION_FAILED on statuses for a status or replacement that the workflow does not have, and for a replacement that is retired too. */
+        post: operations["WorkflowService_RetireStatuses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/retirement-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PreviewStatusRetirement tells what retiring statuses would touch, and changes
+         *     nothing.
+         * @description Shows what retiring statuses of the workflow would touch: the projects and lists that use it, the work items in each status, and the transitions that end, with the roles that grant them. Changes nothing. Needs workflow.manage. Fails with 400 VALIDATION_FAILED on statusIds for a status of another workflow.
+         */
+        post: operations["WorkflowService_PreviewStatusRetirement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/status-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Gives the statuses another order and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, and with 400 VALIDATION_FAILED on ids unless it names every status once. */
+        put: operations["WorkflowService_ArrangeWorkflowStatuses"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/statuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds a status as the last one and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 STATUS_NAME_TAKEN, and with 400 VALIDATION_FAILED on categoryId unless it is a category of the workspace and on name when the workflow has 100 statuses. */
+        post: operations["WorkflowService_AddWorkflowStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/statuses/{statusId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields of a status, whose ID stays, and returns the workflow. Needs workflow.manage. Fails as adding a status does, and with 404 NOT_FOUND for a status of another workflow. */
+        patch: operations["WorkflowService_UpdateWorkflowStatus"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transition-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * CheckTransition judges a work item that exists only in the request, and stores
+         *     nothing.
+         * @description Judges a transition of a work item that exists only in the request, and explains every part of the decision. It stores nothing and permits nothing, because a submission is decided again. With a listId the grants of the caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on listId unless this is the effective workflow of the list, and on every status that the workflow does not have.
+         */
+        post: operations["WorkflowService_CheckTransition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds a transition from one status of the workflow to another and returns the workflow. No role grants it yet, and the way back is a transition of its own. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 TRANSITION_EXISTS, and with 400 VALIDATION_FAILED on fromStatusId and toStatusId unless they are two different statuses of the workflow, and on toStatusId when the workflow has 1000 transitions. */
+        post: operations["WorkflowService_AddWorkflowTransition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a transition and its grants in every role. Needs workflow.manage. Answers 404 NOT_FOUND for a transition of another workflow. */
+        delete: operations["WorkflowService_DeleteWorkflowTransition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition of another workflow, and with 400 VALIDATION_FAILED on the key or name that does not fit the kind. */
+        put: operations["WorkflowService_UpdateTransitionRequirements"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1169,9 +1497,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Item describes a work item. A value that is absent or blank does not count. */
+        CheckTransitionRequestItem: {
+            /** @description Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date. */
+            fields?: {
+                [key: string]: string;
+            };
+            customFields?: {
+                [key: string]: string;
+            };
+            /** @description The kinds of relationships that the item has. */
+            relationships?: ("blocks" | "blocked_by" | "relates_to" | "duplicates" | "duplicated_by" | "depends_on" | "required_by")[];
+            /** @description Counts as an absolute http or https URL. The server does not open it. */
+            reviewLink?: string;
+            children?: components["schemas"]["CheckTransitionRequestSubItem"][];
+            /** @description Whether the caller created the item, for grants with CREATED_BY_ME. */
+            isCreatedByMe?: boolean;
+            /** @description Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME. */
+            isAssignedToMe?: boolean;
+        };
+        CheckTransitionRequestSubItem: {
+            title: string;
+            /**
+             * Format: uuid
+             * @description A status of the workflow.
+             */
+            statusId: string;
+        };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -1187,6 +1542,38 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
+        };
+        /** @description Workflow is a WorkflowView with what the caller may do in the list. */
+        ListWorkflowViewWorkflow: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            statuses: components["schemas"]["v1WorkflowViewStatus"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            transitions: components["schemas"]["ListWorkflowViewWorkflowTransition"][];
+            /**
+             * @description What happens when a work item is completed while some of its sub-items are neither completed nor cancelled.
+             * @enum {string}
+             */
+            childrenPolicy: "allow" | "warn" | "block";
+        };
+        /**
+         * @description Transition is one of WorkflowView with the conditions of the grants that the
+         *     caller has for it at the list, none when they have no grant.
+         */
+        ListWorkflowViewWorkflowTransition: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
+            conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
+            requirements: components["schemas"]["v1TransitionRequirementView"][];
         };
         MembershipServiceIssueWorkspaceInvitationBody: {
             /** Format: email */
@@ -1253,6 +1640,8 @@ export interface components {
             timeZone?: string;
             /** @description The name of the first list. Defaults to General. */
             listName?: string;
+            /** @description The ID of a workflow of the workspace. Lists without their own use it. Empty for none. */
+            workflowId?: string;
         };
         ProjectServiceUnarchiveProjectBody: {
             /**
@@ -1285,6 +1674,11 @@ export interface components {
             /** @description An IANA time zone such as Asia/Jakarta. */
             timeZone?: string;
             features?: components["schemas"]["v1FeatureSettings"];
+            /** @description The ID of a workflow of the workspace. Lists without their own use it. Empty for none. */
+            workflowId?: string;
+            statusReplacements?: components["schemas"]["v1StatusReplacements"];
+            /** @description That of the WorkflowImpact that the caller saw. */
+            impactRevision?: string;
         };
         /** @description Feature is a part of the project that its members can open. */
         ProjectViewFeature: {
@@ -1304,6 +1698,52 @@ export interface components {
             name?: string;
             description?: string;
             permissions?: components["schemas"]["v1Permissions"];
+        };
+        StatusCategoryServiceArrangeStatusCategoriesBody: {
+            ids: components["schemas"]["v1StatusCategoryIds"];
+            expectedIds: components["schemas"]["v1StatusCategoryIds"];
+        };
+        StatusCategoryServiceCreateStatusCategoryBody: {
+            name: string;
+            /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
+            color: string;
+            isStarted?: boolean;
+            isCompleted?: boolean;
+            isCancelled?: boolean;
+        };
+        StatusCategoryServiceUpdateStatusCategoryBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the category that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
+            color?: string;
+            isStarted?: boolean;
+            isCompleted?: boolean;
+            isCancelled?: boolean;
+        };
+        /** @description Requirement is a TransitionRequirementView with whether the item meets it. */
+        TransitionCheckViewRequirement: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description A field that the caller may not view has the kind field, whatever it is.
+             * @enum {string}
+             */
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            key?: string;
+            name?: string;
+            isMet: boolean;
+            isHidden: boolean;
+        };
+        TransitionGrantsViewGrant: {
+            /** Format: uuid */
+            roleId: string;
+            /** Format: uuid */
+            transitionId: string;
+            conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
         };
         TrashServiceRestoreDeletionBody: {
             /**
@@ -1331,12 +1771,14 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
              */
             listCount?: number;
+            /** @description The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder and a path. */
+            workflowId?: string;
         };
         TreeProject: {
             /** Format: uuid */
@@ -1352,7 +1794,7 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
@@ -1379,6 +1821,8 @@ export interface components {
             icon?: string;
             /** @description The ID of a folder of the project. Empty or absent for its root. */
             parentId?: string;
+            /** @description The ID of a workflow of the workspace. Empty while the list uses the default of its project. */
+            workflowId?: string;
         };
         TreeServiceMoveFolderBody: {
             /**
@@ -1436,6 +1880,20 @@ export interface components {
             name?: string;
             /** @description The name of an icon. Empty for the default one. */
             icon?: string;
+            /** @description The ID of a workflow of the workspace. Empty while the list uses the default of its project. */
+            workflowId?: string;
+            statusReplacements?: components["schemas"]["v1StatusReplacements"];
+            /** @description That of the WorkflowImpact that the caller saw. */
+            impactRevision?: string;
+        };
+        /** @description Change makes conditions the only ones of the role for the transition. */
+        UpdateTransitionGrantsRequestChange: {
+            /** Format: uuid */
+            roleId: string;
+            /** Format: uuid */
+            transitionId: string;
+            conditions: components["schemas"]["v1GrantConditions"];
+            expectedConditions: components["schemas"]["v1GrantConditions"];
         };
         UserServiceSetUserIdentityBody: {
             enabled: boolean;
@@ -1453,6 +1911,114 @@ export interface components {
             identityType: "administrator" | "staff";
             enabled: boolean;
             roles: components["schemas"]["v1UserViewRole"][];
+        };
+        /** @description Place is a project or list. */
+        WorkflowImpactPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        WorkflowServiceAddWorkflowStatusBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
+             */
+            updatedAt: string;
+            name: string;
+            /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
+            color: string;
+            /** Format: uuid */
+            categoryId: string;
+        };
+        WorkflowServiceAddWorkflowTransitionBody: {
+            /**
+             * Format: date-time
+             * @description updated_at of the WorkflowView that the change started from.
+             */
+            updatedAt: string;
+            /** Format: uuid */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
+        };
+        WorkflowServiceArrangeWorkflowStatusesBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
+             */
+            updatedAt: string;
+            ids: components["schemas"]["v1WorkflowStatusIds"];
+        };
+        WorkflowServiceCheckTransitionBody: {
+            /** Format: uuid */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
+            /**
+             * Format: uuid
+             * @description A list whose effective workflow this is. The grants of the caller there count,
+             *     and without a list those in the whole workspace.
+             */
+            listId?: string;
+            /** @description Whether the caller accepts unfinished sub-items. */
+            confirmed?: boolean;
+            item: components["schemas"]["CheckTransitionRequestItem"];
+        };
+        WorkflowServiceCreateWorkflowBody: {
+            name: string;
+            description?: string;
+            /** @description The statuses in their order, up to 100. */
+            statuses?: components["schemas"]["v1CreateWorkflowRequestStatus"][];
+        };
+        WorkflowServicePreviewStatusRetirementBody: {
+            statusIds: string[];
+        };
+        WorkflowServiceRetireStatusesBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description That of the WorkflowImpact that the caller saw. */
+            impactRevision: string;
+            statuses: components["schemas"]["v1RetireStatusesRequestStatus"][];
+        };
+        WorkflowServiceUpdateTransitionGrantsBody: {
+            changes: components["schemas"]["UpdateTransitionGrantsRequestChange"][];
+        };
+        WorkflowServiceUpdateTransitionRequirementsBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
+             */
+            updatedAt: string;
+            requirements: components["schemas"]["v1TransitionRequirements"];
+        };
+        WorkflowServiceUpdateWorkflowBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            description?: string;
+            /**
+             * @description What happens when a work item is completed while some of its sub-items are neither completed nor cancelled.
+             * @enum {string}
+             */
+            childrenPolicy?: "allow" | "warn" | "block";
+        };
+        WorkflowServiceUpdateWorkflowStatusBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
+            color?: string;
+            /** Format: uuid */
+            categoryId?: string;
         };
         WorkspaceInvitationViewAssignmentRole: {
             /** Format: uuid */
@@ -1545,6 +2111,13 @@ export interface components {
             roleIds?: components["schemas"]["v1RoleIds"];
             emailVerified?: boolean;
         };
+        v1CreateWorkflowRequestStatus: {
+            name: string;
+            /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
+            color: string;
+            /** Format: uuid */
+            categoryId: string;
+        };
         v1CreateWorkspaceRequest: {
             name: string;
             /** @description The address of the workspace in lower-case letters, digits and single dashes, such as atlas-team. */
@@ -1618,6 +2191,7 @@ export interface components {
             registrationMode: "closed" | "invitation_only" | "open" | "approved_domains";
             localSignInEnabled: boolean;
         };
+        v1GrantConditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
         /**
          * @description InstallationWorkspaceView is what an Administrator sees of a workspace,
          *     whose content and members stay private.
@@ -1757,6 +2331,24 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        /** @description ListWorkflowView is the workflow that counts for the work in a list. */
+        v1ListWorkflowView: {
+            /**
+             * @description list for a workflow of its own, project for the default of its project, none without either.
+             * @enum {string}
+             */
+            source: "list" | "project" | "none";
+            workflow?: components["schemas"]["ListWorkflowViewWorkflow"];
+        };
+        v1ListWorkflowsResponse: {
+            items: components["schemas"]["v1WorkflowView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListWorkspaceInvitationsResponse: {
             items: components["schemas"]["v1WorkspaceInvitationView"][];
             /** Format: int32 */
@@ -1831,7 +2423,7 @@ export interface components {
             collapsedGroups: string[];
             hiddenSections: string[];
             sectionOrder: string[];
-            /** @description What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it. */
+            /** @description What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it. */
             favorites: components["schemas"]["v1Favorite"][];
             /** @description The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller. */
             expandedBranches: string[];
@@ -1856,13 +2448,15 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
             /** @description From the project down to the parent. */
             ancestors: components["schemas"]["NodeViewAncestor"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder. */
+            workflowId?: string;
         };
         v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
         v1Preferences: {
@@ -1930,7 +2524,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -1940,6 +2534,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The ID of a workflow of the workspace. Lists without their own use it. Empty for none. */
+            workflowId: string;
         };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
@@ -1967,6 +2563,15 @@ export interface components {
         v1ResetPasswordRequest: {
             token: string;
             password: string;
+        };
+        v1RetireStatusesRequestStatus: {
+            /** Format: uuid */
+            statusId: string;
+            /**
+             * Format: uuid
+             * @description A status of the workflow that stays. Needed when work items are in the retired one.
+             */
+            replacementId?: string;
         };
         v1RoleIds: string[];
         v1RoleView: {
@@ -2036,6 +2641,35 @@ export interface components {
              */
             activeIdentity: "" | "administrator" | "staff";
         };
+        v1StatusCategories: components["schemas"]["v1StatusCategoryView"][];
+        v1StatusCategoryIds: string[];
+        v1StatusCategoryView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            color: string;
+            /** @description At most one of the three is true. */
+            isStarted: boolean;
+            isCompleted: boolean;
+            isCancelled: boolean;
+            /**
+             * @description What the flags mean for reports, whatever the name says.
+             * @enum {string}
+             */
+            effect: "not_started" | "in_progress" | "completed" | "cancelled";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description StatusReplacement moves the work items in one status to another. */
+        v1StatusReplacement: {
+            /** Format: uuid */
+            statusId: string;
+            /** Format: uuid */
+            replacementId: string;
+        };
+        v1StatusReplacements: components["schemas"]["v1StatusReplacement"][];
         v1TokenPair: {
             accessToken: string;
             refreshToken: string;
@@ -2054,6 +2688,84 @@ export interface components {
             /** @description Identities the session can act under. */
             availableIdentities: ("administrator" | "staff")[];
         };
+        /**
+         * @description TransitionCheckView explains the whole decision, also when one part of it already
+         *     refuses the transition. It permits nothing: a submission is decided again.
+         */
+        v1TransitionCheckView: {
+            /**
+             * @description allowed, confirmation_required or refused.
+             * @enum {string}
+             */
+            outcome: "allowed" | "confirmation_required" | "refused";
+            /** @description Whether the workflow has the transition. */
+            hasTransition: boolean;
+            /** @description Whether a grant of the caller allows it. */
+            isGranted: boolean;
+            requirements: components["schemas"]["TransitionCheckViewRequirement"][];
+            /**
+             * @description Absent unless the transition enters a completed status from one that is not.
+             * @enum {string}
+             */
+            childrenPolicy?: "allow" | "warn" | "block";
+            /**
+             * @description The titles of the sub-items that are neither completed nor cancelled, when the
+             *     policy or a requirement asks for them.
+             */
+            unfinishedChildren: string[];
+        };
+        /**
+         * @description TransitionGrantsView tells which roles grant which transitions of a workflow. The
+         *     roles themselves hold the grants, see WorkspaceRoleView.
+         */
+        v1TransitionGrantsView: {
+            /** @description Every role of the workspace, by name. */
+            roles: components["schemas"]["v1TransitionGrantsViewRole"][];
+            /** @description One entry for each role and transition with at least one condition. */
+            grants: components["schemas"]["TransitionGrantsViewGrant"][];
+        };
+        v1TransitionGrantsViewRole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * @description As in WorkspaceRoleView.
+             * @enum {string}
+             */
+            preset: "" | "owner" | "admin" | "member" | "guest";
+        };
+        /**
+         * @description TransitionRequirement is one requirement to store. The server checks key and name,
+         *     which depend on the kind.
+         */
+        v1TransitionRequirement: {
+            /** @enum {string} */
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            /** @description For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field up to 64 letters, digits, underscores and hyphens. For relationship one of blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds. */
+            key?: string;
+            /** @description What people call the custom field, 1 to 100 characters. Absent for the other kinds. */
+            name?: string;
+        };
+        /**
+         * @description TransitionRequirementView is something that a work item needs before it takes a
+         *     transition.
+         */
+        v1TransitionRequirementView: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description A field that the caller may not view has the kind field, whatever it is.
+             * @enum {string}
+             */
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            /** @description The field or the kind of relationship. Absent for the kinds without one. */
+            key?: string;
+            /** @description Of a custom field. */
+            name?: string;
+            /** @description Whether the caller may not view the field. It has no key and no name then. */
+            isHidden: boolean;
+        };
+        v1TransitionRequirements: components["schemas"]["v1TransitionRequirement"][];
         /** @description TrashItem is one deletion, with everything that went to the Trash in it. */
         v1TrashItem: {
             /**
@@ -2217,9 +2929,106 @@ export interface components {
         v1VerifyEmailRequest: {
             token: string;
         };
+        /**
+         * @description WorkflowImpact is what retiring statuses, or giving a project or list another workflow,
+         *     touches. What is in the Trash and what the caller may not see is only counted.
+         */
+        v1WorkflowImpact: {
+            /** @description Another one as soon as anything here changes, also what is only counted. */
+            impactRevision: string;
+            /** @description By name. */
+            projects: components["schemas"]["WorkflowImpactPlace"][];
+            /**
+             * Format: int32
+             * @description How many more there are that the caller may not see or that are in the Trash.
+             */
+            hiddenProjects: number;
+            /** @description By name. */
+            lists: components["schemas"]["WorkflowImpactPlace"][];
+            /**
+             * Format: int32
+             * @description How many more there are that the caller may not see or that are in the Trash.
+             */
+            hiddenLists: number;
+            /** @description In the order of the workflow. */
+            statuses: components["schemas"]["v1WorkflowImpactStatus"][];
+            transitions: components["schemas"]["v1WorkflowImpactTransition"][];
+        };
+        /** @description Status is one that the work in the lists loses. */
+        v1WorkflowImpactStatus: {
+            /** Format: uuid */
+            statusId: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description The work items in the status, wherever they are.
+             */
+            items: number;
+        };
+        /** @description Transition is one that the work in the lists loses. */
+        v1WorkflowImpactTransition: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
+            /** @description The names of the roles that grant it. Empty for a caller without workspace.manage_roles and workflow.manage. */
+            roles: string[];
+        };
+        v1WorkflowStatusIds: string[];
+        v1WorkflowView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            /** @description In their order. */
+            statuses: components["schemas"]["v1WorkflowViewStatus"][];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Later after every change of the workflow, its statuses and transitions included.
+             */
+            updatedAt: string;
+            /** @description From the oldest to the newest. */
+            transitions: components["schemas"]["v1WorkflowViewTransition"][];
+            /**
+             * @description What happens when a work item is completed while some of its sub-items are neither completed nor cancelled.
+             * @enum {string}
+             */
+            childrenPolicy: "allow" | "warn" | "block";
+        };
+        /** @description Status is a stage of the work. Its ID stays when anything else about it changes. */
+        v1WorkflowViewStatus: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            color: string;
+            /** Format: uuid */
+            categoryId: string;
+            /**
+             * @description That of the category.
+             * @enum {string}
+             */
+            effect: "not_started" | "in_progress" | "completed" | "cancelled";
+        };
+        /**
+         * @description Transition leads from one status to another. The way back is a transition of its
+         *     own. Its ID stays when anything about the statuses changes.
+         */
+        v1WorkflowViewTransition: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
+            requirements: components["schemas"]["v1TransitionRequirementView"][];
+        };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -2263,7 +3072,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -2307,13 +3116,32 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
-            /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
+            /** @description One entry per failing field for VALIDATION_FAILED, and one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET. Absent otherwise. */
             details?: {
-                /** @description Dotted path of the property. */
+                /** @description Dotted path of the property. Always statusId for an unmet requirement. */
                 field: string;
                 errors: string[];
+                /** @description The unmet requirement. Present only for TRANSITION_REQUIREMENTS_UNMET. */
+                requirement?: {
+                    /**
+                     * Format: uuid
+                     * @description Absent when the policy of the workflow asks for finished sub-items and no requirement does.
+                     */
+                    id?: string;
+                    /**
+                     * @description A field that the caller may not view has the kind field, whatever it is.
+                     * @enum {string}
+                     */
+                    kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+                    /** @description The field or the kind of relationship. Absent for the kinds without one and for a hidden field. */
+                    key?: string;
+                    /** @description Of a custom field. Absent for a hidden one. */
+                    name?: string;
+                    /** @description Whether the caller may not view the field. */
+                    isHidden: boolean;
+                };
             }[];
         };
     };
@@ -4255,6 +5083,73 @@ export interface operations {
             };
         };
     };
+    TreeService_GetListWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                listId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TreeService_GetListWorkflowImpact: {
+        parameters: {
+            query: {
+                /** @description The ID of the workflow to choose. Empty to follow the project. */
+                workflowId: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                listId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowImpact"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     MembershipService_ListMembers: {
         parameters: {
             query?: {
@@ -4873,6 +5768,41 @@ export interface operations {
             };
         };
     };
+    ProjectService_GetProjectWorkflowImpact: {
+        parameters: {
+            query: {
+                /** @description The ID of the workflow to choose. Empty for none. */
+                workflowId: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowImpact"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkspaceRoleService_ListWorkspaceRoles: {
         parameters: {
             query?: {
@@ -5152,6 +6082,173 @@ export interface operations {
             };
         };
     };
+    StatusCategoryService_ListStatusCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1StatusCategories"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StatusCategoryService_CreateStatusCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusCategoryServiceCreateStatusCategoryBody"];
+            };
+        };
+        responses: {
+            /** @description The category was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1StatusCategoryView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StatusCategoryService_ArrangeStatusCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusCategoryServiceArrangeStatusCategoriesBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1StatusCategories"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StatusCategoryService_DeleteStatusCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StatusCategoryService_UpdateStatusCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusCategoryServiceUpdateStatusCategoryBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1StatusCategoryView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkspaceService_TransferOwnership: {
         parameters: {
             query?: never;
@@ -5371,6 +6468,564 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1Tree"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_ListWorkflows: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Workflows per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWorkflowsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_CreateWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceCreateWorkflowBody"];
+            };
+        };
+        responses: {
+            /** @description The workflow was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_GetWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_DeleteWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_UpdateWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceUpdateWorkflowBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_GetTransitionGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TransitionGrantsView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_UpdateTransitionGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceUpdateTransitionGrantsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TransitionGrantsView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_RetireStatuses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceRetireStatusesBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_PreviewStatusRetirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServicePreviewStatusRetirementBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowImpact"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_ArrangeWorkflowStatuses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceArrangeWorkflowStatusesBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_AddWorkflowStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceAddWorkflowStatusBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_UpdateWorkflowStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+                statusId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceUpdateWorkflowStatusBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_CheckTransition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceCheckTransitionBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TransitionCheckView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_AddWorkflowTransition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceAddWorkflowTransitionBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_DeleteWorkflowTransition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+                transitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_UpdateTransitionRequirements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+                transitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceUpdateTransitionRequirementsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

@@ -115,43 +115,6 @@ func seedPresets(ctx context.Context, w presetWriter, workspace Workspace, catal
 	return w.MarkPresetsSeeded(ctx, workspace.ID)
 }
 
-// PresetRepo finds the workspaces that are older than the presets.
-type PresetRepo interface {
-	// UnseededWorkspace returns a workspace that never received its presets, if
-	// there is one.
-	UnseededWorkspace(ctx context.Context) (w Workspace, found bool, err error)
-	WithWorkspaceTransaction(context.Context, func(WorkspaceWriter) error) error
-}
-
-// SeedWorkspacePresets adds the presets to every workspace that never received
-// them, each in a transaction of its own. It leaves all other workspaces as
-// their members customized them.
-func SeedWorkspacePresets(ctx context.Context, repo PresetRepo, catalog WorkspaceCatalog) error {
-	for {
-		next, found, err := repo.UnseededWorkspace(ctx)
-		if err != nil || !found {
-			return err
-		}
-		err = repo.WithWorkspaceTransaction(ctx, func(w WorkspaceWriter) error {
-			if err := w.LockUsers(ctx, next.OwnerID); err != nil {
-				return err
-			}
-			workspace, err := w.LockWorkspace(ctx, next.ID, next.OwnerID)
-			if err != nil {
-				return err
-			}
-			// Another seed or a transfer came first, so look again.
-			if workspace.PresetsSeededAt != nil || workspace.OwnerID != next.OwnerID {
-				return nil
-			}
-			return seedPresets(ctx, w, workspace, catalog)
-		})
-		if err != nil {
-			return err
-		}
-	}
-}
-
 // workspaceRoleReader reads one role of a workspace.
 type workspaceRoleReader interface {
 	// WorkspaceRole returns the role with id of the workspace, or NotFound.
@@ -170,6 +133,7 @@ type WorkspaceRoleRepo interface {
 	// ScopeAssignments returns limit users who hold roles at the scope itself
 	// after offset, by name, and how many there are.
 	ScopeAssignments(ctx context.Context, workspaceID, scopeID string, offset, limit int) ([]ScopeAssignment, int64, error)
+	WithWorkflowSnapshot(context.Context, func(WorkflowSnapshot) error) error
 	WithWorkspaceRoleTransaction(context.Context, func(WorkspaceRoleWriter) error) error
 }
 
@@ -179,12 +143,19 @@ type WorkspaceRoleWriter interface {
 	workspaceAccessReader
 	memberChecker
 	workspaceRoleReader
+	transitionGrantReader
+	// ExistingTransitions returns those of targets, each written as
+	// Transition.Target does, that a workflow of the workspace has.
+	ExistingTransitions(ctx context.Context, workspaceID string, targets []string) ([]string, error)
 	// InsertWorkspaceRole stores r. It returns RoleNameTaken when the workspace
 	// has a role of that name.
 	InsertWorkspaceRole(ctx context.Context, r WorkspaceRole) error
 	// UpdateWorkspaceRole stores the name, description and grants of r. It fails
 	// as InsertWorkspaceRole does.
 	UpdateWorkspaceRole(ctx context.Context, r WorkspaceRole) error
+	// ChangeTransitionGrants removes and adds grants of TransitionWorkItem, and makes
+	// the UpdatedAt of each role that they name later. It leaves all other grants alone.
+	ChangeTransitionGrants(ctx context.Context, workspaceID string, removed, added []RoleGrant) error
 	DeleteWorkspaceRole(ctx context.Context, workspaceID, id string) error
 	// ReplaceAssignment makes roleIDs the only roles of the holder.
 	ReplaceAssignment(ctx context.Context, workspaceID string, to RoleHolder, roleIDs []string) error

@@ -199,7 +199,7 @@ var (
 	projectFeatures   = arrayOf(*object(map[string]shape{"key": featureKey, "enabled": boolean, "available": boolean}))
 	projectView       = object(map[string]shape{
 		"id": id, "name": text, "identifier": text, "description": text, "icon": text, "visibility": projectVisibility,
-		"leadId": text, "defaultAssigneeId": text, "timeZone": text,
+		"leadId": text, "defaultAssigneeId": text, "timeZone": text, "workflowId": text,
 		"features":    projectFeatures,
 		"permissions": arrayOf(workspacePermission), "archivedAt?": instant, "createdAt": instant, "updatedAt": instant,
 	})
@@ -208,7 +208,7 @@ var (
 	})
 	nodeKind = oneOf("folder", "list")
 	nodeView = object(map[string]shape{
-		"id": id, "kind": nodeKind, "projectId": id, "parentId": text, "name": text, "icon": text, "restricted?": boolean,
+		"id": id, "kind": nodeKind, "projectId": id, "parentId": text, "name": text, "icon": text, "restricted?": boolean, "workflowId?": text,
 		"permissions": arrayOf(workspacePermission), "createdAt": instant, "updatedAt": instant,
 		"ancestors": arrayOf(*object(map[string]shape{"id": id, "kind": oneOf("project", "folder"), "pathOnly": boolean, "name?": text, "identifier?": text})),
 	})
@@ -222,7 +222,7 @@ var (
 		})),
 		"nodes": arrayOf(*object(map[string]shape{
 			"id": id, "kind": nodeKind, "projectId": id, "parentId": text, "pathOnly": boolean, "name?": text, "icon?": text, "restricted?": boolean,
-			"updatedAt?": instant, "permissions": arrayOf(workspacePermission), "listCount?": integer,
+			"updatedAt?": instant, "permissions": arrayOf(workspacePermission), "listCount?": integer, "workflowId?": text,
 		})),
 	})
 	trashPage = object(map[string]shape{
@@ -233,18 +233,29 @@ var (
 		})),
 		"total": integer, "page": integer, "limit": integer,
 	})
+	categoryEffect     = oneOf("not_started", "in_progress", "completed", "cancelled")
 	statusCategoryView = object(map[string]shape{
 		"id": id, "name": text, "color": text, "isStarted": boolean, "isCompleted": boolean, "isCancelled": boolean,
-		"effect": oneOf("not_started", "in_progress", "completed", "cancelled"), "createdAt": instant, "updatedAt": instant,
+		"effect": categoryEffect, "createdAt": instant, "updatedAt": instant,
 	})
 	statusCategories = new(arrayOf(*statusCategoryView))
-	trashSettings    = object(map[string]shape{"retentionDays": integer})
-	revision         = object(map[string]shape{"updatedAt": instant})
-	newNode          = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})
-	nodePatch        = object(map[string]shape{"updatedAt": instant, "name?": text, "icon?": text})
-	nodePlace        = object(map[string]shape{"updatedAt": instant, "parentId": text, "beforeId?": id})
-	restriction      = object(map[string]shape{"updatedAt": instant, "restricted": boolean})
-	healthy          = object(map[string]shape{"status": oneOf("ok")})
+	workflowView     = object(map[string]shape{
+		"id": id, "name": text, "description": text, "createdAt": instant, "updatedAt": instant,
+		"statuses": arrayOf(*object(map[string]shape{"id": id, "name": text, "color": text, "categoryId": id, "effect": categoryEffect})),
+	})
+	workflowPage = object(map[string]shape{
+		"items": arrayOf(*workflowView), "total": integer, "page": integer, "limit": integer,
+	})
+	newWorkflowStatus = object(map[string]shape{"name": text, "color": text, "categoryId": id})
+	trashSettings     = object(map[string]shape{"retentionDays": integer})
+	revision          = object(map[string]shape{"updatedAt": instant})
+	newNode           = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})
+	newList           = object(map[string]shape{"name": text, "icon?": text, "parentId?": text, "workflowId?": text})
+	nodePatch         = object(map[string]shape{"updatedAt": instant, "name?": text, "icon?": text})
+	listPatch         = object(map[string]shape{"updatedAt": instant, "name?": text, "icon?": text, "workflowId?": text})
+	nodePlace         = object(map[string]shape{"updatedAt": instant, "parentId": text, "beforeId?": id})
+	restriction       = object(map[string]shape{"updatedAt": instant, "restricted": boolean})
+	healthy           = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
 		"statusCode": integer,
@@ -258,7 +269,8 @@ var (
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
-			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
+			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -380,11 +392,11 @@ var operations = map[string]operation{
 	"TreeService_ListProjectLists": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/lists", status: 200, reply: nodePage,
 		query: map[string]shape{"page": integer, "limit": integer}},
 	"TreeService_CreateFolder":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/folders", status: 201, reply: nodeView, request: newNode},
-	"TreeService_CreateList":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/lists", status: 201, reply: nodeView, request: newNode},
+	"TreeService_CreateList":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/lists", status: 201, reply: nodeView, request: newList},
 	"TreeService_GetFolder":      {method: "GET", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 200, reply: nodeView},
 	"TreeService_GetList":        {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 200, reply: nodeView},
 	"TreeService_UpdateFolder":   {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 200, reply: nodeView, request: nodePatch},
-	"TreeService_UpdateList":     {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 200, reply: nodeView, request: nodePatch},
+	"TreeService_UpdateList":     {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 200, reply: nodeView, request: listPatch},
 	"TreeService_MoveFolder":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}/move", status: 200, reply: nodeView, request: nodePlace},
 	"TreeService_RestrictFolder": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}/restriction", status: 200, reply: nodeView, request: restriction},
 	"TreeService_MoveList":       {method: "POST", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/move", status: 200, reply: nodeView, request: nodePlace},
@@ -409,18 +421,35 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"ids": arrayOf(id), "expectedIds": arrayOf(id)})},
 	"StatusCategoryService_DeleteStatusCategory": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/status-categories/{categoryId}", status: 204},
 
+	"WorkflowService_ListWorkflows": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/workflows", status: 200, reply: workflowPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"WorkflowService_CreateWorkflow": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/workflows", status: 201, reply: workflowView,
+		request: object(map[string]shape{"name": text, "description?": text, "statuses?": arrayOf(*newWorkflowStatus)})},
+	"WorkflowService_GetWorkflow": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}", status: 200, reply: workflowView},
+	"WorkflowService_UpdateWorkflow": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}", status: 200, reply: workflowView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text})},
+	"WorkflowService_DeleteWorkflow": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}", status: 204},
+	"WorkflowService_AddWorkflowStatus": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/statuses", status: 200, reply: workflowView,
+		request: object(map[string]shape{"updatedAt": instant, "name": text, "color": text, "categoryId": id})},
+	"WorkflowService_UpdateWorkflowStatus": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/statuses/{statusId}", status: 200, reply: workflowView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "color?": text, "categoryId?": id})},
+	"WorkflowService_ArrangeWorkflowStatuses": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/status-order", status: 200, reply: workflowView,
+		request: object(map[string]shape{"updatedAt": instant, "ids": arrayOf(id)})},
+	"TreeService_GetListWorkflow": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/workflow", status: 200,
+		reply: object(map[string]shape{"source": oneOf("list", "project", "none"), "workflow?": *workflowView})},
+
 	"ProjectService_ArchiveProject":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/archive", status: 200, reply: projectView, request: revision},
 	"ProjectService_UnarchiveProject": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/unarchive", status: 200, reply: projectView, request: revision},
 	"ProjectService_ListProjects": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects", status: 200, reply: projectPage,
 		query: map[string]shape{"archived": boolean, "page": integer, "limit": integer}},
 	"ProjectService_CreateProject": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects", status: 201, reply: projectView,
 		request: object(map[string]shape{"name": text, "identifier": text, "description?": text, "icon?": text, "visibility?": projectVisibility,
-			"leadId?": text, "defaultAssigneeId?": text, "timeZone?": text, "listName?": text})},
+			"leadId?": text, "defaultAssigneeId?": text, "timeZone?": text, "listName?": text, "workflowId?": text})},
 	"ProjectService_GetProject":  {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}", status: 200, reply: projectView},
 	"ProjectService_FindProject": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/project-addresses/{identifier}", status: 200, reply: projectView},
 	"ProjectService_UpdateProject": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}", status: 200, reply: projectView,
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "identifier?": text, "description?": text, "icon?": text,
-			"visibility?": projectVisibility, "leadId?": text, "defaultAssigneeId?": text, "timeZone?": text,
+			"visibility?": projectVisibility, "leadId?": text, "defaultAssigneeId?": text, "timeZone?": text, "workflowId?": text,
 			"features?": arrayOf(*object(map[string]shape{"key": featureKey, "enabled": boolean}))})},
 
 	"NavigationService_GetNavigation": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/navigation", status: 200, reply: navigationView},
@@ -945,6 +974,43 @@ func testResponses(t *testing.T, base, inbox string) {
 	arranging := request{token: owner, params: workspaceID, body: orderBody(turned, order)}
 	c.ok(t, "StatusCategoryService_ArrangeStatusCategories", arranging)
 	c.fail(t, "StatusCategoryService_ArrangeStatusCategories", arranging, 409, "STATUS_CATEGORY_CHANGED")
+
+	// Workflows, chosen for a project and a list.
+	newWorkflow := request{token: owner, params: workspaceID, body: `{"name":"Delivery","description":"Ours","statuses":[` + newStatus("Open", "#3e63dd", order[0]) + `]}`}
+	designed, _ := c.ok(t, "WorkflowService_CreateWorkflow", newWorkflow)
+	c.fail(t, "WorkflowService_CreateWorkflow", newWorkflow, 409, "WORKFLOW_NAME_TAKEN")
+	c.fail(t, "WorkflowService_CreateWorkflow", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "name")
+	workflowID := []string{workspaceID[0], field(t, designed, "id")}
+	adding := request{token: owner, params: workflowID, body: changing(designed, `"name":"Done","color":"#30a46c","categoryId":"`+order[0]+`"`)}
+	designed, _ = c.ok(t, "WorkflowService_AddWorkflowStatus", adding)
+	c.fail(t, "WorkflowService_AddWorkflowStatus", adding, 409, "WORKFLOW_CHANGED")
+	c.fail(t, "WorkflowService_AddWorkflowStatus", request{token: owner, params: workflowID, body: changing(designed, `"name":"Done","color":"#30a46c","categoryId":"`+order[0]+`"`)}, 409, "STATUS_NAME_TAKEN")
+	c.fail(t, "StatusCategoryService_DeleteStatusCategory", request{token: owner, params: []string{workspaceID[0], order[0]}}, 409, "STATUS_CATEGORY_IN_USE")
+	var statusIDs []string
+	for _, item := range designed.(map[string]any)["statuses"].([]any) {
+		statusIDs = append(statusIDs, field(t, item, "id"))
+	}
+	slices.Reverse(statusIDs)
+	designed, _ = c.ok(t, "WorkflowService_ArrangeWorkflowStatuses", request{token: owner, params: workflowID, body: changing(designed, `"ids":`+jsonList(statusIDs))})
+	c.fail(t, "WorkflowService_ArrangeWorkflowStatuses", request{token: owner, params: workflowID, body: changing(designed, `"ids":[]`)}, 400, "VALIDATION_FAILED", "ids")
+	statusID := append(slices.Clone(workflowID), statusIDs[0])
+	designed, _ = c.ok(t, "WorkflowService_UpdateWorkflowStatus", request{token: owner, params: statusID, body: changing(designed, `"name":"Closed","categoryId":"`+order[1]+`"`)})
+	c.fail(t, "WorkflowService_UpdateWorkflowStatus", request{token: owner, params: statusID, body: changing(designed, `"categoryId":"`+unknown+`"`)}, 400, "VALIDATION_FAILED", "categoryId")
+	c.ok(t, "WorkflowService_UpdateWorkflow", request{token: owner, params: workflowID, body: changing(designed, `"name":"Renamed"`)})
+	c.ok(t, "WorkflowService_ListWorkflows", request{token: owner, params: workspaceID, query: "?page=1&limit=1"})
+	c.ok(t, "WorkflowService_GetWorkflow", request{token: owner, params: workflowID})
+	c.fail(t, "WorkflowService_GetWorkflow", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	flowing, _ := c.ok(t, "ProjectService_CreateProject", request{token: owner, params: workspaceID, body: `{"name":"Flowing","identifier":"FLOW","workflowId":"` + workflowID[1] + `"}`})
+	flowingID := []string{workspaceID[0], field(t, flowing, "id")}
+	c.fail(t, "WorkflowService_DeleteWorkflow", request{token: owner, params: workflowID}, 409, "WORKFLOW_IN_USE")
+	flowingList, _ := c.ok(t, "TreeService_CreateList", request{token: owner, params: flowingID, body: `{"name":"Own","workflowId":"` + workflowID[1] + `"}`})
+	flowingListID := []string{workspaceID[0], field(t, flowingList, "id")}
+	c.ok(t, "TreeService_GetListWorkflow", request{token: owner, params: flowingListID})
+	c.ok(t, "TreeService_UpdateList", request{token: owner, params: flowingListID, body: changing(flowingList, `"workflowId":""`)})
+	c.ok(t, "ProjectService_UpdateProject", request{token: owner, params: flowingID, body: changing(flowing, `"workflowId":""`)})
+	c.ok(t, "TreeService_GetListWorkflow", request{token: owner, params: flowingListID})
+	c.fail(t, "TreeService_GetListWorkflow", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "WorkflowService_DeleteWorkflow", request{token: owner, params: workflowID})
 
 	// Members, invited by the owner.
 	guest, _ := c.ok(t, "UserService_CreateUser", request{token: admin,

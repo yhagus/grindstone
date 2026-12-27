@@ -21,6 +21,7 @@ const OperationTreeServiceCreateFolder = "/api.workspace.v1.TreeService/CreateFo
 const OperationTreeServiceCreateList = "/api.workspace.v1.TreeService/CreateList"
 const OperationTreeServiceGetFolder = "/api.workspace.v1.TreeService/GetFolder"
 const OperationTreeServiceGetList = "/api.workspace.v1.TreeService/GetList"
+const OperationTreeServiceGetListWorkflow = "/api.workspace.v1.TreeService/GetListWorkflow"
 const OperationTreeServiceGetTree = "/api.workspace.v1.TreeService/GetTree"
 const OperationTreeServiceListProjectLists = "/api.workspace.v1.TreeService/ListProjectLists"
 const OperationTreeServiceMoveFolder = "/api.workspace.v1.TreeService/MoveFolder"
@@ -34,6 +35,7 @@ type TreeServiceHTTPServer interface {
 	CreateList(context.Context, *CreateListRequest) (*NodeView, error)
 	GetFolder(context.Context, *GetFolderRequest) (*NodeView, error)
 	GetList(context.Context, *GetListRequest) (*NodeView, error)
+	GetListWorkflow(context.Context, *GetListWorkflowRequest) (*ListWorkflowView, error)
 	GetTree(context.Context, *GetTreeRequest) (*Tree, error)
 	ListProjectLists(context.Context, *ListProjectListsRequest) (*ListProjectListsResponse, error)
 	MoveFolder(context.Context, *MoveFolderRequest) (*NodeView, error)
@@ -51,6 +53,7 @@ func RegisterTreeServiceHTTPServer(s *http.Server, srv TreeServiceHTTPServer) {
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/lists", _TreeService_CreateList0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/folders/{folder_id}", _TreeService_GetFolder0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/lists/{list_id}", _TreeService_GetList0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/lists/{list_id}/workflow", _TreeService_GetListWorkflow0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/folders/{folder_id}", _TreeService_UpdateFolder0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/lists/{list_id}", _TreeService_UpdateList0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/folders/{folder_id}/move", _TreeService_MoveFolder0_HTTP_Handler(srv))
@@ -190,6 +193,28 @@ func _TreeService_GetList0_HTTP_Handler(srv TreeServiceHTTPServer) func(ctx http
 	}
 }
 
+func _TreeService_GetListWorkflow0_HTTP_Handler(srv TreeServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetListWorkflowRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTreeServiceGetListWorkflow)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetListWorkflow(ctx, req.(*GetListWorkflowRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListWorkflowView)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _TreeService_UpdateFolder0_HTTP_Handler(srv TreeServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in UpdateFolderRequest
@@ -305,6 +330,7 @@ type TreeServiceHTTPClient interface {
 	CreateList(ctx context.Context, req *CreateListRequest, opts ...http.CallOption) (rsp *NodeView, err error)
 	GetFolder(ctx context.Context, req *GetFolderRequest, opts ...http.CallOption) (rsp *NodeView, err error)
 	GetList(ctx context.Context, req *GetListRequest, opts ...http.CallOption) (rsp *NodeView, err error)
+	GetListWorkflow(ctx context.Context, req *GetListWorkflowRequest, opts ...http.CallOption) (rsp *ListWorkflowView, err error)
 	GetTree(ctx context.Context, req *GetTreeRequest, opts ...http.CallOption) (rsp *Tree, err error)
 	ListProjectLists(ctx context.Context, req *ListProjectListsRequest, opts ...http.CallOption) (rsp *ListProjectListsResponse, err error)
 	MoveFolder(ctx context.Context, req *MoveFolderRequest, opts ...http.CallOption) (rsp *NodeView, err error)
@@ -379,6 +405,22 @@ func (c *TreeServiceHTTPClientImpl) GetList(ctx context.Context, in *GetListRequ
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationTreeServiceGetList),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *TreeServiceHTTPClientImpl) GetListWorkflow(ctx context.Context, in *GetListWorkflowRequest, opts ...http.CallOption) (*ListWorkflowView, error) {
+	var out ListWorkflowView
+	pattern := "/api/v1/workspaces/{workspace_id}/lists/{list_id}/workflow"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationTreeServiceGetListWorkflow),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

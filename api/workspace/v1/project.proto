@@ -71,6 +71,8 @@ message ProjectView {
   optional google.protobuf.Timestamp archived_at = 12;
   google.protobuf.Timestamp created_at = 13;
   google.protobuf.Timestamp updated_at = 14;
+  // What lists without a workflow of their own have. Empty for none.
+  string workflow_id = 15;
 }
 
 message ListProjectsRequest {
@@ -101,6 +103,8 @@ message CreateProjectRequest {
     not_in: ["Local", "Factory"]
   }];
   optional string list_name = 10 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  // A workflow of the workspace. Empty for none.
+  optional string workflow_id = 11 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }
 message GetProjectRequest {
   string workspace_id = 1;
@@ -129,6 +133,8 @@ message UpdateProjectRequest {
     not_in: ["Local", "Factory"]
   }];
   FeatureSettings features = 12;
+  // A workflow of the workspace. Empty for none.
+  optional string workflow_id = 13 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }
 
 message ArchiveProjectRequest {

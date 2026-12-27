@@ -30,14 +30,15 @@ func TestWorkflowUpgrade(t *testing.T) {
 	state.InsertWorkspaceScope(t, workspaceID)
 	state.MarkPresetsSeeded(t, workspaceID)
 	roles := []support.StoredRole{
-		{ID: "01930000-0000-7000-8000-0000000000e1", Name: "Boss", Preset: "owner", Permissions: []string{"workspace.manage_roles", "workspace.update"}},
+		{ID: "01930000-0000-7000-8000-0000000000e1", Name: "Boss", Preset: "owner",
+			Permissions: []string{"folder.view", "list.update", "project.update", "workspace.manage_roles", "workspace.update"}},
 		{ID: "01930000-0000-7000-8000-0000000000e2", Name: "Admin", Preset: "admin", Permissions: []string{"workspace.update"}},
 		{ID: "01930000-0000-7000-8000-0000000000e3", Name: "Member", Preset: "member", Permissions: []string{"folder.view", "workspace.update"}},
 		// A custom role is no preset, whatever it grants.
 		{ID: "01930000-0000-7000-8000-0000000000e4", Name: "Editor", Permissions: []string{"workspace.update"}},
 	}
 	upgraded := map[string][]string{
-		"Boss": {"workflow.manage", "workspace.manage_roles", "workspace.update"}, "Admin": {"workflow.manage", "workspace.update"},
+		"Boss": {"folder.view", "list.update", "project.update", "workflow.manage", "workspace.manage_roles", "workspace.update"}, "Admin": {"workflow.manage", "workspace.update"},
 		"Member": {"folder.view", "workspace.update"}, "Editor": {"workspace.update"},
 	}
 	for _, r := range roles {
@@ -51,7 +52,13 @@ func TestWorkflowUpgrade(t *testing.T) {
 	state.MarkPresetsSeeded(t, customizedID)
 	state.InsertWorkspaceRole(t, customizedID, support.StoredRole{ID: customizedRole, Name: "Admin", Preset: "admin", Permissions: []string{"membership.invite"}})
 
-	migrate := olderMigrations(t, "00016_workflows.sql")
+	// A project with its list from before workflows.
+	existing := project{ID: "01930000-0000-7000-8000-0000000000d1", Identifier: "LEGACY"}
+	existingList := node{ID: "01930000-0000-7000-8000-0000000000d2", Kind: "list", Name: "Existing"}
+	state.InsertProject(t, workspaceID, existing.ID, existing.Identifier, existingList.ID, existingList.Name)
+
+	const migration = "00016_workflows.sql"
+	migrate := olderMigrations(t, migration)
 	requireState := func(when string, migrated bool) {
 		t.Helper()
 		for _, r := range roles {
@@ -66,8 +73,13 @@ func TestWorkflowUpgrade(t *testing.T) {
 		if got := state.RolePermissions(t, customizedRole); !slices.Equal(got, []string{"membership.invite"}) {
 			t.Errorf("%s the customized preset grants %v, want membership.invite", when, got)
 		}
-		if got := state.HasTable(t, "status_categories"); got != migrated {
-			t.Errorf("%s the table status_categories exists = %t, want %t", when, got, migrated)
+		for _, table := range []string{"status_categories", "workflows", "workflow_statuses"} {
+			if got := state.HasTable(t, table); got != migrated {
+				t.Errorf("%s the table %s exists = %t, want %t", when, table, got, migrated)
+			}
+		}
+		if got := state.ProjectNodes(t, existing.ID); !slices.Equal(got, []string{"list root Existing"}) {
+			t.Errorf("%s the project holds %q, want its list", when, got)
 		}
 		if got := state.WorkspaceRows(t); got != (support.WorkspaceRows{Workspaces: 2, Memberships: 2, Slugs: 2}) {
 			t.Errorf("%s the records are %+v, want both workspaces with their owner", when, got)
@@ -75,20 +87,47 @@ func TestWorkflowUpgrade(t *testing.T) {
 	}
 	migrate("up")
 	requireState("after the upgrade", true)
+	// serve starts the server for the owner of the existing workspace.
+	serve := func() (s team, stop func() string) {
+		t.Helper()
+		addr, _, stop := startServer(t, generousLimits...)
+		a := identityAdmin{base: "http://" + addr, state: state}
+		return team{identityAdmin: a, w: workspace{ID: workspaceID}, owner: a.signIn(t, "legacy-owner").AccessToken}, stop
+	}
+	// requireUnselected requires that neither the project nor its list has a workflow.
+	requireUnselected := func(s team) {
+		t.Helper()
+		b, _ := apiHTTP(t, s.base, "GET", s.path("projects/"+existing.ID), "", s.owner, 200, "")
+		if got := decoded[project](t, b); got.WorkflowID != "" || got.Identifier != existing.Identifier {
+			t.Errorf("the project is %s, want LEGACY without a workflow", b)
+		}
+		s.requireEffective(t, s.owner, existingList, "none", nil)
+	}
+	// The rollback also has to remove workflows that are in use.
+	rollBack := migrateAll(t, migration)
+	func() {
+		s, stop := serve()
+		defer stop()
+		requireUnselected(s)
+		s.category(t, s.owner, `{"name":"Used","color":"#123abc"}`, 201, "")
+		w, _ := s.design(t, s.owner, `{"name":"Used","statuses":[`+newStatus("Open", "#3e63dd", s.categories(t)[0].ID)+`]}`, 201, "")
+		b, _ := apiHTTP(t, s.base, "GET", s.path("projects/"+existing.ID), "", s.owner, 200, "")
+		s.patch(t, s.owner, decoded[project](t, b), selects(w.ID), 200, "")
+		list, _ := s.node(t, s.owner, existingList, 200, "")
+		s.change(t, s.owner, list, selects(w.ID), 200, "")
+	}()
+	rollBack()
 	// The former release would not know the permission in a custom role either.
 	state.AddGrant(t, roles[3].ID, "workflow.manage", "ALL", "")
 	migrate("down")
 	requireState("after the rollback", false)
 	migrate("up")
 	requireState("after the second upgrade", true)
-	// The server needs the later migrations too.
-	if out, err := exec.CommandContext(t.Context(), "make", "db-migrate").CombinedOutput(); err != nil {
-		t.Fatalf("migrate: %v\n%s", err, out)
-	}
+	migrateAll(t, migration)
 
-	addr, _, _ := startServer(t, generousLimits...)
-	a := identityAdmin{base: "http://" + addr, state: state}
-	s := team{identityAdmin: a, w: workspace{ID: workspaceID}, owner: a.signIn(t, "legacy-owner").AccessToken}
+	s, _ := serve()
+	a := s.identityAdmin
+	requireUnselected(s)
 	seed := func() {
 		t.Helper()
 		if out, err := exec.CommandContext(t.Context(), "make", "db-seed").CombinedOutput(); err != nil {

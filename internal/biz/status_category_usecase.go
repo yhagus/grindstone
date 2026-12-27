@@ -174,7 +174,8 @@ func loweredIDs(ids []string) []string {
 	return lowered
 }
 
-// Delete removes the category with id.
+// Delete removes the category with id. It returns StatusCategoryInUse while a status
+// of any workflow is in it.
 func (uc StatusCategoryUsecase) Delete(ctx context.Context, actor Actor, workspaceID, id string) (err error) {
 	id = strings.ToLower(id)
 	event := AuditEvent{Action: AuditStatusCategoryDelete, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"category_id": id}}
@@ -185,6 +186,13 @@ func (uc StatusCategoryUsecase) Delete(ctx context.Context, actor Actor, workspa
 			return err
 		}
 		event.Details["name"] = c.Name
+		used, err := w.StatusCategoryInUse(ctx, workspaceID, id)
+		if err != nil {
+			return err
+		}
+		if used {
+			return StatusCategoryInUse
+		}
 		return w.DeleteStatusCategory(ctx, workspaceID, id)
 	})
 }

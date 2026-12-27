@@ -618,7 +618,7 @@ project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
 | Operation | Permission | Does |
 | --- | --- | --- |
 | `GET …/projects?archived=false` | Member | Lists the projects that the caller reaches, by name |
-| `POST …/projects` with `{"name": "Atlas", "identifier": "ATL"}` | `project.create` in the whole workspace | Creates a project with the list General |
+| `POST …/projects` with `{"name": "Atlas", "identifier": "ATL"}` | `project.create` in the whole workspace, and `membership.assign_roles` there for a private one | Creates a project with the list General |
 | `GET …/projects/{projectId}` | Reaching it | Shows a project |
 | `GET …/project-addresses/{identifier}` | Reaching it | Finds a project by its current or a former identifier, in any case |
 | `PATCH …/projects/{projectId}` with `{"updatedAt": "<updatedAt>", "name": "Atlas"}` | `project.update` in the project, and `membership.assign_roles` there for `visibility` | Changes the given fields |

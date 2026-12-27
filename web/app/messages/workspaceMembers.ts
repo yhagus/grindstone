@@ -10,6 +10,7 @@ export const workspaceMemberMessages = defineMessages({
       owner: "Owner",
     },
     ownershipLost: "Nothing was changed. You no longer own this workspace.",
+    permissionLost: "Nothing was changed. You no longer have the permission for this.",
     transfer: {
       submit: "Transfer ownership",
       onlyMember:
@@ -70,6 +71,7 @@ export const workspaceMemberMessages = defineMessages({
       owner: "Pemilik",
     },
     ownershipLost: "Tidak ada yang diubah. Anda bukan lagi pemilik ruang kerja ini.",
+    permissionLost: "Tidak ada yang diubah. Anda tidak lagi memiliki izin untuk ini.",
     transfer: {
       submit: "Alihkan kepemilikan",
       onlyMember:

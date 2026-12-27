@@ -34,6 +34,8 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.lastAdministrator;
         case "WORKSPACE_OWNER_PROTECTED":
           return messages.value.workspaceOwnerProtected;
+        case "DELEGATION_EXCEEDED":
+          return messages.value.delegationExceeded;
         case "NOT_FOUND":
           return messages.value.notFound;
         default:

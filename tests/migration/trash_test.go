@@ -915,30 +915,44 @@ func testTrashCleanup(t *testing.T, a identityAdmin) {
 			}
 		}
 	})
-	t.Run("a restore before the task runs", func(t *testing.T) {
-		g := a.newGrove(t, "trash-rescued")
-		plans := aged(t, g, "folder", g.plans.ID, 31*day)
-		release := a.state.HoldRow(t, "workspaces", g.w.ID)
-		restored := make(chan error, 1)
-		go func() {
-			status, _, err := tryHTTP(t.Context(), a.base, "POST", g.path("trash/"+plans+"/restore"), "", g.owner)
-			if err == nil && status != 204 {
-				err = fmt.Errorf("restore = %d, want 204", status)
+	// Each change waits for the workspace, and the task behind it finds that there is
+	// nothing left to purge.
+	for name, change := range map[string]struct {
+		method, path, body string
+		want               int
+	}{
+		"a restore before the task runs":          {"POST", "trash/{deletion}/restore", "", 204},
+		"a longer retention before the task runs": {"PATCH", "trash-settings", `{"retentionDays":60}`, 200},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := a.newGrove(t, fmt.Sprintf("trash-rescued-%d", change.want))
+			plans := aged(t, g, "folder", g.plans.ID, 31*day)
+			release := a.state.HoldRow(t, "workspaces", g.w.ID)
+			changed := make(chan error, 1)
+			go func() {
+				path := g.path(strings.Replace(change.path, "{deletion}", plans, 1))
+				status, _, err := tryHTTP(t.Context(), a.base, change.method, path, change.body, g.owner)
+				if err == nil && status != change.want {
+					err = fmt.Errorf("%s = %d, want %d", path, status, change.want)
+				}
+				changed <- err
+			}()
+			a.state.AwaitBlocked(t, 1)
+			stop := cleaning(t)
+			a.state.AwaitBlocked(t, 2)
+			release()
+			if err := <-changed; err != nil {
+				t.Error(err)
 			}
-			restored <- err
-		}()
-		a.state.AwaitBlocked(t, 1)
-		stop := cleaning(t)
-		a.state.AwaitBlocked(t, 2)
-		release()
-		if err := <-restored; err != nil {
-			t.Error(err)
-		}
-		marked(t, g)
-		g.node(t, g.owner, g.alpha, 200, "")
-		if got := expired(t, g); len(got) != 1 {
-			t.Errorf("audited %q, want the marker alone", got)
-		}
-		stop()
-	})
+			marked(t, g)
+			if held(g, plans) {
+				g.restore(t, g.owner, plans, "", 204, "")
+			}
+			g.node(t, g.owner, g.alpha, 200, "")
+			if got := expired(t, g); len(got) != 1 {
+				t.Errorf("audited %q, want the marker alone", got)
+			}
+			stop()
+		})
+	}
 }

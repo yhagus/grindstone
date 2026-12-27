@@ -628,6 +628,10 @@ project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
   404 `NOT_FOUND`, like an unknown one. `Decision.Reaches` in `internal/biz/access.go`
   is the only place that decides this.
 - `permissions` names what the caller may do in the project without a condition.
+- `POST …/projects/{projectId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` set a project
+  aside and end that. Both need `project.update` in the project. An archived project stays readable and
+  never expires. Every change in it answers 409 `PROJECT_ARCHIVED`, except a deletion and an assignment of
+  roles. `Project.requireActive` in `internal/biz/project.go` is the check for a new operation.
 - An identifier has 2 to 10 capital letters and digits and starts with a letter. One that
   another project of the workspace has or had answers 409 `PROJECT_IDENTIFIER_TAKEN`.
   Another workspace can use the same.
@@ -678,6 +682,35 @@ A project arranges its lists in folders of any depth. The paths follow
 - `updatedAt` says what an edit, move or restriction started from. The conflict is 409 `TREE_CHANGED`,
   also for a `beforeId` that the caller does not see at the destination. A move
   changes `updatedAt` of what moved, not of its neighbors.
+
+#### Trash
+
+A deletion moves a project, folder or list to the Trash with everything in it. It can be restored until the
+retention of the workspace is over or somebody purges it. The paths follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `DELETE …/projects/{projectId}`, `…/folders/{folderId}`, `…/lists/{listId}` | `project.delete`, `folder.delete` or `list.delete` there | Moves it to the Trash |
+| `GET …/trash` | Member | Lists the deletions that the caller may restore or purge, the latest first |
+| `POST …/trash/{deletionId}/restore` with `{"parentId": "<folder ID>"}` | That of the deletion, and `folder.create` or `list.create` at the parent | Brings it back. Without `parentId` it returns to its former place |
+| `DELETE …/trash/{deletionId}` | `trash.purge` there | Removes it for good |
+| `GET …/trash-settings` | Member | Shows for how many days the workspace keeps deletions, 30 at first |
+| `PATCH …/trash-settings` with `{"retentionDays": 14}` | `trash.purge` in the whole workspace | Changes that, 1 to 3650 days, also for what is in the Trash already |
+
+- What is in the Trash answers 404 `NOT_FOUND` everywhere else. It is in no tree, list, count or favorite, and an
+  invitation that names it confers nothing there. The roles assigned in it stay and decide who finds it
+  in the Trash, so a role that only somebody there holds is still 409 `ROLE_IN_USE`.
+- One deletion takes what was not in the Trash yet. What was deleted earlier keeps a deletion of its own, so a
+  restore brings back exactly what went together, with its IDs, order, roles and restriction.
+- Something returns between its former neighbors, also when others were added or moved since. With another
+  `parentId`, which can be empty for the root, it becomes the last there.
+- While the parent is in the Trash too, a restore answers 409 `RESTORE_PARENT_UNAVAILABLE` and
+  needs another folder of the same project.
+- A purge also removes what was deleted earlier inside. Only then are the identifiers of a project free again.
+- `purgeAt` is when the cleanup removes it, see [Cleanup of the Trash](#cleanup-of-the-trash).
+
+A query on projects starts at `currentProjects` and one on folders and lists at `projectNodes`, in
+`internal/data`. Both leave the Trash out, and so do `actorAccess` and `VisibleRecords`.
 
 ## Health and caching
 
@@ -888,6 +921,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `AUTH_THROTTLE_RESET` | `10/15m` | Password resets per IP |
 | `WORKER_CONCURRENCY` | `10` | Background jobs a worker process runs at once, 1–1000 |
 | `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending events are handed to Redis, 1s–1h |
+| `TRASH_CLEANUP_INTERVAL` | `1h` | How often expired deletions are looked for, 1s–24h |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
@@ -924,7 +958,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -933,7 +967,8 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id` and the others as `folder_id` and `list_id`. So does
+project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`. The cleanup
+records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as
 `previous_owner_id` and `new_owner_id`; a refused one names only the requested
 `new_owner_id`. A failed write is
@@ -1327,6 +1362,13 @@ effect under the event ID. `cmd/server/fixture.go` is an example that only
 `tests/queue` builds, with the tag `eventfixture`. An external system can deduplicate only if it accepts that
 ID: SMTP does not, so a crash at the wrong moment sends a mail twice.
 
+### Cleanup of the Trash
+
+Every `TRASH_CLEANUP_INTERVAL` a worker looks in PostgreSQL for [deletions](#trash) whose retention is over
+and hands their IDs to Redis. The task locks the workspace, checks again and purges in one transaction. A
+repeated task therefore does nothing, and a lost one is replaced in the next round. An archived project is no
+deletion and never expires. `jobs_total` counts the tasks as `trash_purge`.
+
 ### Redis and queued work
 
 The Redis container writes every change to an append-only file, so queued jobs
@@ -1338,5 +1380,5 @@ policy `volatile-lru` evicts only keys with a lifetime, which jobs do not have.
 A Redis of your own needs persistence and the policy `volatile-lru` or
 `noeviction`. A worker logs `Redis can evict queued jobs` when it finds an
 `allkeys-` policy. An evicted job is not lost, because its event returns to the
-queue, but only after five minutes.
+queue, but only after five minutes. A purge returns in the next round of the cleanup.
 

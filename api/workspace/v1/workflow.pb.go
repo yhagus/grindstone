@@ -1435,7 +1435,7 @@ func (*DeleteWorkflowTransitionResponse) Descriptor() ([]byte, []int) {
 }
 
 // TransitionRequirement is one requirement to store. The server checks key and name,
-// which depend on the kind.
+// which depend on the kind. The name of a custom field comes from the field.
 type TransitionRequirement struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`

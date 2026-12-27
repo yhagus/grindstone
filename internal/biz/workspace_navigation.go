@@ -78,6 +78,8 @@ func (f Favorite) openTo(member favoriteAccess) bool {
 			return state.readsWorkflows(userID)
 		case "work-item-settings":
 			return state.Decide(userID, state.WorkspaceID).Allows(ConfigureWorkItems)
+		case "custom-fields":
+			return state.Decide(userID, state.WorkspaceID).Allows(ManageFields)
 		case "settings":
 			return state.Decide(userID, state.WorkspaceID).Allows(UpdateWorkspace)
 		}

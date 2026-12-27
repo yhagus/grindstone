@@ -93,6 +93,7 @@ func (s team) mover(t *testing.T, name string, w workflow, edges ...transition) 
 
 func testMissingValues(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "check-missing")
+	s.requirable(t)
 	w, edge := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
 	w = s.require(t, w, edge, needsQA, needsCriteria, `{"kind":"field","key":"description"}`, needsBlocking, needsReview)
 	_, token := s.mover(t, "check-missing-developer", w, edge)
@@ -299,6 +300,7 @@ func testCheckAtList(t *testing.T, a identityAdmin) {
 
 func testHiddenChecks(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "check-hiding")
+	s.requirable(t)
 	w, edge := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
 	w = s.require(t, w, edge, needsQA, needsPriority, needsReview, needsBlocking)
 	reader := s.role(t, "Reader", all("project.create")...)

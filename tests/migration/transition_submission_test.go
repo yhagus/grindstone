@@ -199,6 +199,7 @@ func requireUnmet(t *testing.T, body []byte, want ...unmetDetail) {
 
 func testUnmetRequirements(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "submitting-incomplete")
+	s.requirable(t)
 	w, edge := s.draw(t, s.delivery(t, "Delivery"), "Pending", "Ready to Test")
 	w = s.require(t, w, edge, needsQA, needsCriteria, needsPriority, needsBlocking, needsReview)
 	l := s.itemsIn(t, "INCOMPLETE", w)

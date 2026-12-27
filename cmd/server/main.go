@@ -125,6 +125,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	types := &service.WorkItemTypeService{Types: biz.WorkItemChoiceUsecase{Kind: biz.TypeChoice, Repo: store, Audit: audit}}
 	priorities := &service.WorkItemPriorityService{Priorities: biz.WorkItemChoiceUsecase{Kind: biz.PriorityChoice, Repo: store, Audit: audit}}
 	projectWorkItems := &service.ProjectWorkItemService{Settings: biz.WorkItemSettingsUsecase{Repo: store, Audit: audit}}
+	customFields := &service.CustomFieldService{Fields: biz.CustomFieldUsecase{Repo: store, Audit: audit}}
+	activations := &service.FieldActivationService{Activations: biz.FieldActivationUsecase{Repo: store, Audit: audit}}
 	workflows := &service.WorkflowService{Workflows: biz.WorkflowUsecase{Repo: store, Audit: audit}, Roles: workspaceRoles.Roles, Tree: trees.Tree}
 	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
 	preferences := &service.PreferencesService{Preferences: biz.PreferencesUsecase{Repo: store}}
@@ -141,7 +143,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, ProjectWorkItems: projectWorkItems, Workflows: workflows, Navigations: navigations, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, Workflows: workflows, Navigations: navigations, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		transports := server.NewTransports(cfg, services, guard, observer)

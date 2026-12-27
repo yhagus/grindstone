@@ -9,14 +9,21 @@ const props = defineProps<{
 const emit = defineEmits<{ add: [requirement: RequirementContent] }>();
 
 const messages = useMessages(transitionRequirementMessages);
-const { nameField, nameRelationship } = useRequirementTexts();
+const { nameField } = useRequirementTexts(props.workspaceId);
 const form = useTemplateRef("form");
 const {
   entries: customFields,
   failure: customFieldsFailure,
   reload: reloadCustomFields,
 } = useCustomFields(props.workspaceId);
-onScopeDispose(onTabReturn(() => void reloadCustomFields()));
+const {
+  entries: relationshipKinds,
+  failure: relationshipKindsFailure,
+  reload: reloadRelationshipKinds,
+} = useRelationshipKinds(props.workspaceId);
+onScopeDispose(
+  onTabReturn(() => void Promise.all([reloadCustomFields(), reloadRelationshipKinds()])),
+);
 
 const kind = ref<RequirementKind>("field");
 /** The kind that the form started with, which is that of the last requirement added. */
@@ -49,7 +56,10 @@ function listKeys(): [key: string, name: string][] {
     case "field":
       return STANDARD_FIELDS.map((each) => [each, nameField(each)]);
     case "relationship":
-      return RELATIONSHIP_KINDS.map((each) => [each, nameRelationship(each)]);
+      return listReadings(relationshipKinds.value ?? []).map((reading) => [
+        reading.key,
+        reading.name,
+      ]);
     case "custom_field":
       return (customFields.value ?? []).map((field) => [field.key, `${field.name} (${field.key})`]);
     default:
@@ -68,10 +78,32 @@ const hasChoices = computed(() => Object.keys(choices.value).length > 0);
 
 const keyHint = computed(() => {
   if (hasChoices.value) return undefined;
-  const { noCustomFields, allUsed } = messages.value.edit;
-  return kind.value === "custom_field" && customFields.value?.length === 0
-    ? noCustomFields
-    : allUsed;
+  if (listKeys().length > 0) return messages.value.edit.allUsed;
+  const { noCustomFields, noRelationships } = messages.value.edit;
+  return kind.value === "custom_field" ? noCustomFields : noRelationships;
+});
+
+/** How far the choices that the workspace defines are loaded. `undefined` for the kinds without any. */
+const loading = computed(() => {
+  const { loadingCustomFields, loadingRelationships } = messages.value.edit;
+  switch (kind.value) {
+    case "custom_field":
+      return {
+        isDone: customFields.value !== undefined,
+        text: loadingCustomFields,
+        failure: customFieldsFailure.value,
+        retry: reloadCustomFields,
+      };
+    case "relationship":
+      return {
+        isDone: relationshipKinds.value !== undefined,
+        text: loadingRelationships,
+        failure: relationshipKindsFailure.value,
+        retry: reloadRelationshipKinds,
+      };
+    default:
+      return undefined;
+  }
 });
 
 const keyName = computed(() => {
@@ -84,7 +116,7 @@ const keyName = computed(() => {
 const problem = computed(() => {
   const { exists, incomplete } = messages.value.edit;
   if (isUsed.value) return exists;
-  // A chosen field can be deleted before the user adds it.
+  // A chosen field or kind of relationship can be deleted before the user adds it.
   const isMissing = described.value.key !== undefined && !(key.value in choices.value);
   return isMissing ? incomplete : undefined;
 });
@@ -118,17 +150,9 @@ async function handleSubmit(): Promise<void> {
     @submit.prevent="handleSubmit"
   >
     <SelectField v-model="kind" :name="messages.edit.kind" :options="messages.kinds" />
-    <LoadFailure
-      v-if="kind === 'custom_field' && customFieldsFailure"
-      :error="customFieldsFailure"
-      @retry="reloadCustomFields"
-    />
-    <p
-      v-else-if="kind === 'custom_field' && !customFields"
-      role="status"
-      class="text-sm text-muted-foreground"
-    >
-      {{ messages.edit.loadingCustomFields }}
+    <LoadFailure v-if="loading?.failure" :error="loading.failure" @retry="loading.retry" />
+    <p v-else-if="loading && !loading.isDone" role="status" class="text-sm text-muted-foreground">
+      {{ loading.text }}
     </p>
     <SelectField
       v-else-if="described.key !== undefined"

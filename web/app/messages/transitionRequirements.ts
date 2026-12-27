@@ -1,7 +1,6 @@
 import type { TransitionCheck } from "~/utils/transitionChecks";
 import type {
   ChildrenPolicy,
-  RelationshipKind,
   RequirementKind,
   StandardField,
 } from "~/utils/transitionRequirements";
@@ -26,27 +25,6 @@ const fields = defineMessages<Record<StandardField, string>>({
     primary_assignee: "Penerima tugas utama",
     start_date: "Tanggal mulai",
     due_date: "Tenggat",
-  },
-});
-
-const relationships = defineMessages<Record<RelationshipKind, string>>({
-  en: {
-    blocks: "Blocks",
-    blocked_by: "Blocked by",
-    relates_to: "Relates to",
-    duplicates: "Duplicates",
-    duplicated_by: "Duplicated by",
-    depends_on: "Depends on",
-    required_by: "Required by",
-  },
-  id: {
-    blocks: "Memblokir",
-    blocked_by: "Diblokir oleh",
-    relates_to: "Berkaitan dengan",
-    duplicates: "Menduplikasi",
-    duplicated_by: "Diduplikasi oleh",
-    depends_on: "Bergantung pada",
-    required_by: "Diperlukan oleh",
   },
 });
 
@@ -124,13 +102,15 @@ export const transitionRequirementMessages = defineMessages({
     none: "This transition has no requirements.",
     count: (count: number) => (count === 1 ? "1 requirement" : `${count} requirements`),
     fields: fields.en,
-    relationships: relationships.en,
+    /** For a kind of relationship that is not loaded. */
+    unnamedRelationship: "Name not available",
     kinds: kinds.en,
     /** Each says what has to be there. */
     needs: {
       field: (field: string) => `A value in ${field}`,
       customField: (field: string) => `A value in the custom field ${field}`,
       relationship: (relationship: string) => `A relationship of the kind “${relationship}”`,
+      unnamedRelationship: "A relationship of a certain kind",
       reviewLink: "A review link that starts with http:// or https://",
       childrenFinished: "Every sub-item is completed or cancelled",
       hidden: "A field you may not view",
@@ -144,6 +124,8 @@ export const transitionRequirementMessages = defineMessages({
       customField: "Custom field",
       loadingCustomFields: "Loading the custom fields",
       noCustomFields: "The workspace has no custom fields yet.",
+      loadingRelationships: "Loading the kinds of relationships",
+      noRelationships: "The workspace has no kinds of relationships.",
       incomplete: "Choose one first.",
       exists: "This transition requires this already.",
       allUsed: "This transition requires every one of these already.",
@@ -160,7 +142,7 @@ export const transitionRequirementMessages = defineMessages({
       unsaved: "The requirements have unsaved changes.",
       discard: "Discard changes",
       invalid:
-        "Nothing was saved, because the workspace does not accept one of the requirements. A custom field may have been deleted in the meantime. Remove its requirement, then save again.",
+        "Nothing was saved, because the workspace does not accept one of the requirements. A custom field or a kind of relationship may have been deleted in the meantime. Remove its requirement, then save again.",
     },
     policy: {
       title: "Unfinished sub-items",
@@ -198,12 +180,13 @@ export const transitionRequirementMessages = defineMessages({
     none: "Transisi ini tidak memiliki persyaratan.",
     count: (count: number) => `${count} persyaratan`,
     fields: fields.id,
-    relationships: relationships.id,
+    unnamedRelationship: "Nama tidak tersedia",
     kinds: kinds.id,
     needs: {
       field: (field: string) => `Nilai di ${field}`,
       customField: (field: string) => `Nilai di bidang khusus ${field}`,
       relationship: (relationship: string) => `Hubungan berjenis “${relationship}”`,
+      unnamedRelationship: "Hubungan berjenis tertentu",
       reviewLink: "Tautan tinjauan yang diawali http:// atau https://",
       childrenFinished: "Setiap subitem selesai atau dibatalkan",
       hidden: "Bidang yang tidak boleh Anda lihat",
@@ -217,6 +200,8 @@ export const transitionRequirementMessages = defineMessages({
       customField: "Bidang khusus",
       loadingCustomFields: "Memuat bidang khusus",
       noCustomFields: "Ruang kerja ini belum memiliki bidang khusus.",
+      loadingRelationships: "Memuat jenis hubungan",
+      noRelationships: "Ruang kerja ini tidak memiliki jenis hubungan.",
       incomplete: "Pilih satu terlebih dahulu.",
       exists: "Transisi ini sudah mensyaratkannya.",
       allUsed: "Transisi ini sudah mensyaratkan semuanya.",
@@ -234,7 +219,7 @@ export const transitionRequirementMessages = defineMessages({
       unsaved: "Ada perubahan persyaratan yang belum disimpan.",
       discard: "Buang perubahan",
       invalid:
-        "Tidak ada yang disimpan, karena ruang kerja tidak menerima salah satu persyaratan. Mungkin sebuah bidang khusus sudah dihapus sementara itu. Hapus persyaratannya, lalu simpan lagi.",
+        "Tidak ada yang disimpan, karena ruang kerja tidak menerima salah satu persyaratan. Mungkin sebuah bidang khusus atau jenis hubungan sudah dihapus sementara itu. Hapus persyaratannya, lalu simpan lagi.",
     },
     policy: {
       title: "Subitem yang belum selesai",

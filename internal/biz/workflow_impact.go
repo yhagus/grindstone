@@ -369,8 +369,9 @@ func (m statusMove) details(lost []ImpactedStatus, offered []WorkflowStatus) []m
 // carryOut moves the work items of a, in the transaction that takes the statuses or the
 // workflow away. It returns m.refused, ImpactChanged when the impact is no longer the one
 // that the actor saw, StatusReplacementRequired when a work item would stay in a status
-// that is gone, and StatusEffectMismatch as mayReplaceStatus decides. The history of each work item gets an entry, which outbox announces.
-// record receives the details of m once the names are known.
+// that is gone, and StatusEffectMismatch as mayReplaceStatus decides. The history of each
+// work item gets an entry, which outbox announces. record receives the details of m once
+// the names are known.
 func (a affectedWork) carryOut(ctx context.Context, w impactWriter, outbox *Outbox, actor Actor, m statusMove, record func([]map[string]any)) error {
 	mapped, err := a.mapping(m)
 	if err != nil {

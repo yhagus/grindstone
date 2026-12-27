@@ -3,7 +3,12 @@ import { SunMoon } from "@lucide/vue";
 
 import { appearanceMessages } from "~/messages/appearance";
 
-/** The button that opens the choices of how the interface looks, and the dialog with them. */
+/**
+ * The button that opens the choices of how the interface looks, and the dialog with them. The slot
+ * replaces the button.
+ */
+defineSlots<{ default?(): unknown }>();
+
 const { appearance, setAppearance } = useAppearance();
 const messages = useMessages(appearanceMessages);
 </script>
@@ -11,9 +16,11 @@ const messages = useMessages(appearanceMessages);
 <template>
   <Dialog>
     <DialogTrigger as-child>
-      <Button variant="outline" size="icon-sm" :aria-label="messages.title">
-        <SunMoon aria-hidden="true" />
-      </Button>
+      <slot>
+        <Button variant="outline" size="icon-sm" :aria-label="messages.title">
+          <SunMoon aria-hidden="true" />
+        </Button>
+      </slot>
     </DialogTrigger>
     <DialogContent>
       <div class="space-y-2">

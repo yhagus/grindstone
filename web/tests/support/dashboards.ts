@@ -21,6 +21,7 @@ export const ENGLISH = {
   switchToStaff: "Switch to Staff",
   workspaceSwitcher: "Workspace switcher",
   workspace: "Workspace:",
+  account: "Account:",
   switchToAdministrator: "Switch to Administrator",
   unavailable: "You cannot open that dashboard with this sign-in. Ask an administrator for access.",
   choiceRequired: "Choose a dashboard before you continue.",
@@ -39,6 +40,7 @@ const INDONESIAN = {
   switchToStaff: "Beralih ke Staf",
   workspaceSwitcher: "Pemilih ruang kerja",
   workspace: "Ruang kerja:",
+  account: "Akun:",
   switchToAdministrator: "Beralih ke Administrator",
   unavailable:
     "Anda tidak dapat membuka dasbor itu dengan sesi masuk ini. Minta akses kepada administrator.",
@@ -60,6 +62,11 @@ export async function signInWithBothIdentities(
   await submitSignInForm(page, account, text);
   await expect(page.getByRole("heading", { name: text.choose })).toBeVisible();
   return account;
+}
+
+/** Opens the menu of the signed-in user in the header of a dashboard, in either language. */
+export async function openUserMenu(page: Page): Promise<void> {
+  await page.getByRole("button", { name: /^(Account|Akun):/, expanded: false }).click();
 }
 
 /** Presses the button `name` and returns the access token that the choice of an identity gave. */

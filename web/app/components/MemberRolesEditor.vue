@@ -44,7 +44,7 @@ function handleSaved(): void {
     role="group"
     tabindex="-1"
     :aria-label="messages.roles.title(user.email)"
-    class="w-full rounded-md border p-3 outline-none"
+    class="w-full rounded-md border p-3"
     @keydown.esc="close"
   >
     <MemberRolesForm

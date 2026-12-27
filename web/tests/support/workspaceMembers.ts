@@ -21,6 +21,7 @@ export const MEMBER_LANGUAGES = [
     oneMember: "1 member",
     twoMembers: "2 members",
     owner: "Owner",
+    held: (roles: string) => `Roles: ${roles}`,
     remove: "Remove",
     removeQuestion: (email: string) =>
       `Remove ${email} from this workspace? They lose access to it at once.`,
@@ -79,6 +80,7 @@ export const MEMBER_LANGUAGES = [
     oneMember: "1 anggota",
     twoMembers: "2 anggota",
     owner: "Pemilik",
+    held: (roles: string) => `Peran: ${roles}`,
     remove: "Keluarkan",
     removeQuestion: (email: string) =>
       `Keluarkan ${email} dari ruang kerja ini? Aksesnya langsung hilang.`,

@@ -170,7 +170,7 @@ async function retry(): Promise<void> {
       ref="effectRegion"
       tabindex="-1"
       :aria-labelledby="effectTitleId"
-      class="space-y-4 outline-none"
+      class="space-y-4"
     >
       <h3 :id="effectTitleId" class="font-semibold">{{ messages.roles.effect }}</h3>
       <EffectiveAccessSummary :access="effect" :catalog="catalog" />

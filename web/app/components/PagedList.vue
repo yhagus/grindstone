@@ -56,6 +56,14 @@ function goToPage(page: number): void {
 async function reload(): Promise<void> {
   await refresh();
 }
+
+/** Loads the list again from the start, where a new item appears when the newest come first. */
+async function showFirstPage(): Promise<void> {
+  if (requestedPage.value === 1) await reload();
+  else requestedPage.value = 1;
+}
+
+defineExpose({ showFirstPage });
 </script>
 
 <template>

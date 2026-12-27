@@ -25,7 +25,6 @@ const ENGLISH = {
   accepted: "Accepted",
   revoked: "Revoked",
   revoke: "Revoke",
-  confirmRevocation: "Revoke invitation",
   accept: "Accept your invitation",
   name: "Name",
   createAccount: "Create account",
@@ -50,7 +49,6 @@ const INDONESIAN: typeof ENGLISH = {
   accepted: "Diterima",
   revoked: "Dicabut",
   revoke: "Cabut",
-  confirmRevocation: "Cabut undangan",
   accept: "Terima undangan Anda",
   name: "Nama",
   createAccount: "Buat akun",
@@ -135,8 +133,9 @@ for (const text of [ENGLISH, INDONESIAN]) {
       const invitation = invitationsFor(page, email);
       await invitation.getByRole("button", { name: text.revoke }).click();
       await expect(invitation).toContainText(text.open);
-      await invitation.getByRole("button", { name: text.confirmRevocation, exact: true }).click();
+      await invitation.getByRole("group").getByRole("button", { name: text.revoke }).click();
       await expect(invitation).toContainText(text.revoked);
+      await expect(invitation.getByText(email).locator("..")).toBeFocused();
       await expect(invitation.getByRole("button")).toHaveCount(0);
       await expect(page.getByRole("textbox", { name: text.link })).toBeHidden();
 
@@ -300,22 +299,26 @@ test("says when an invitation was used before it could be revoked", async ({ pag
   const token = new URL(link).hash.replace("#token=", "");
   const data = { token, name: "Grace Hopper", password: PASSWORD };
   expect((await request.post(ACCEPT_URL, { data })).status()).toBe(201);
-  await invitation.getByRole("button", { name: "Revoke invitation", exact: true }).click();
+  await invitation.getByRole("group").getByRole("button", { name: "Revoke" }).click();
 
   await expect(invitation).toContainText("Accepted");
   await expect(invitation).toContainText("This invitation was no longer open.");
 });
 
-test("reaches older invitations", async ({ page, request }) => {
+test("reaches older invitations and returns to a new one", async ({ page, request }) => {
   const [oldest, ...newer] = Array.from({ length: 21 }, uniqueEmail);
   await issueInvitations(request, [oldest ?? "", ...newer]);
   await openInvitations(page);
   await expect(invitationsFor(page, newer.at(-1) ?? "")).toBeVisible();
   await expect(invitationsFor(page, oldest ?? "")).toBeHidden();
 
-  await page.getByRole("button", { name: "Older" }).click();
-
+  await page.getByRole("button", { name: "Next" }).click();
   await expect(invitationsFor(page, oldest ?? "")).toBeVisible();
+
+  // A new invitation shows at once, although it is on another page.
+  const latest = uniqueEmail();
+  await issueOnPage(page, latest);
+  await expect(invitationsFor(page, latest)).toBeVisible();
 });
 
 test("corrects a rejected password and keeps the link usable", async ({ page, request }) => {

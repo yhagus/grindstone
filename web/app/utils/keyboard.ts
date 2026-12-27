@@ -1,6 +1,10 @@
 /** What takes keys for itself: text, a choice from a list or its own shortcuts. */
 const FIELD = "input, textarea, select, [role=textbox], [role=searchbox], [role=combobox]";
-const DIALOG = "dialog[open], [role=dialog], [role=alertdialog], [role=menu]";
+/** An open work item can be a dialog too. The shortcuts are about it then. */
+const DIALOG =
+  "dialog[open], [role=dialog]:not([data-keeps-shortcuts]), [role=alertdialog], [role=menu]";
+/** What Enter activates by itself. */
+const CONTROL = "a[href], button, summary, [role=button]";
 
 /** The key that an input method reports in place of the real one, in browsers without `isComposing`. */
 const COMPOSING_KEY_CODE = 229;
@@ -24,6 +28,11 @@ export function isMenuPress(event: KeyboardEvent): boolean {
 /** Whether the press goes to anything that the user types or chooses in. */
 export function isInField(event: KeyboardEvent): boolean {
   return isInEditor(event) || Boolean(readTarget(event)?.closest(FIELD));
+}
+
+/** Whether the press goes to a link or button, which Enter activates. */
+export function isOnControl(event: KeyboardEvent): boolean {
+  return Boolean(readTarget(event)?.closest(CONTROL));
 }
 
 /** A menu counts too, because letters choose something in it. */

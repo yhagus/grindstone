@@ -5,7 +5,6 @@ import { workItemMessages } from "~/messages/workItems";
 const props = defineProps<{ workspaceId: string; item: WorkItem }>();
 
 const messages = useMessages(workItemMessages);
-const titleId = useId();
 const { entries: customFields } = useCustomFields(props.workspaceId);
 const { entries, failure, isLoading, hasEarlier, loadEarlier, reload } = useWorkItemHistory(
   props.workspaceId,
@@ -14,8 +13,7 @@ const { entries, failure, isLoading, hasEarlier, loadEarlier, reload } = useWork
 </script>
 
 <template>
-  <section :aria-labelledby="titleId" class="space-y-4">
-    <h2 :id="titleId" class="text-xl font-semibold">{{ messages.history.title }}</h2>
+  <WorkItemSection :workspace-id="workspaceId" name="history" :title="messages.history.title">
     <LoadFailure v-if="failure" :error="failure" @retry="reload" />
     <p v-if="!entries && !failure" role="status" class="text-sm text-muted-foreground">
       {{ messages.history.loading }}
@@ -42,5 +40,5 @@ const { entries, failure, isLoading, hasEarlier, loadEarlier, reload } = useWork
     >
       {{ messages.history.earlier }}
     </Button>
-  </section>
+  </WorkItemSection>
 </template>

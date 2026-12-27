@@ -25,6 +25,7 @@ defineSlots<{
 
 const messages = useMessages(workItemMessages);
 const { describeApiError } = useApiErrorMessages();
+const revealSection = useSectionReveal();
 const frame = useTemplateRef("frame");
 const { content, stored, isEdited, contested, isContested, error, commit } = props.edit;
 
@@ -46,8 +47,14 @@ function handleFocusOut({ relatedTarget }: FocusEvent): void {
   void commit();
 }
 
-// A disclosure hides its controls until it is open.
-props.edit.registerControls((field) => {
+// Nobody should miss that an edit is not saved.
+watch(problem, (text) => {
+  if (text) void revealSection();
+});
+
+// A folded section and a disclosure hide the controls until they are open.
+props.edit.registerControls(async (field) => {
+  await revealSection();
   const disclosure = frame.value?.querySelector("details");
   if (disclosure) disclosure.open = true;
   const control =

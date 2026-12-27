@@ -26,7 +26,12 @@ const messages = useMessages(navigationMessages);
           aria-hidden="true"
           class="size-4 shrink-0 text-muted-foreground in-aria-[current=page]:text-primary"
         />
-        <span class="min-w-0 wrap-anywhere">{{ link.label }}</span>
+        <span class="min-w-0 wrap-anywhere">
+          {{ link.label }}
+          <span v-if="link.detail" class="block text-xs font-normal text-muted-foreground">
+            {{ link.detail }}
+          </span>
+        </span>
       </NuxtLink>
       <!-- Hidden only until a mouse is on the row, and never where a finger may be used too. -->
       <button

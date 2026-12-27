@@ -12,7 +12,7 @@ const items = computed(() =>
     id: entry.id,
     kind: messages.value.kinds[entry.kind],
     name: nameEntry(entry),
-    icon: TREE_ICONS[entry.kind],
+    icon: findEntryIcon(entry),
     path: findEntryPath(props.workspaceSlug, entry),
   })),
 );

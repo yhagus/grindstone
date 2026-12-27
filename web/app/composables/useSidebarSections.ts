@@ -3,14 +3,16 @@ interface SidebarSections {
   shown: ComputedRef<NavigationSection[]>;
   /** Every section that the user can hide and order, hidden ones included, in their order. */
   arrangeable: ComputedRef<NavigationSection[]>;
-  /** The pinned links that the user can open, in their order. */
+  /** The pinned screens, projects, folders and lists that the user can open, in their order. */
   favorites: ComputedRef<NavigationLink[]>;
   isHidden(sectionId: string): boolean;
   toggleHidden(sectionId: string): void;
-  toggleFavorite(destinationId: string): void;
+  isPinned(favoriteId: string): boolean;
+  /** Pins a destination or an entry of the tree as the last favorite, or takes it away. */
+  toggleFavorite(favoriteId: string): void;
   /** These put something in the place of its neighbour, which is `step` places further on. */
   moveSection(sectionId: string, step: -1 | 1): void;
-  moveFavorite(destinationId: string, step: -1 | 1): void;
+  moveFavorite(favoriteId: string, step: -1 | 1): void;
 }
 
 /**
@@ -21,6 +23,9 @@ interface SidebarSections {
 export function useSidebarSections(identity: DashboardIdentity): SidebarSections {
   const { sections } = useNavigation(identity);
   const { sidebar, changeSidebar } = useSidebar(identity);
+  const { tree } = useWorkspaceTree();
+  const { findLink } = useTreeLinks();
+  const { reportProblem } = useTreeNotice();
 
   /** Sections that the user never moved follow the others, in the order of the registry. */
   const arrangeable = computed(() => {
@@ -36,11 +41,19 @@ export function useSidebarSections(identity: DashboardIdentity): SidebarSections
 
   const links = computed(() => sections.value.flatMap((section) => section.links));
   const favorites = computed(() =>
-    sidebar.value.favorites.flatMap(({ id }) => links.value.filter((link) => link.id === id)),
+    sidebar.value.favorites.flatMap(({ type, id }) => {
+      const link =
+        type === "destination" ? links.value.find((known) => known.id === id) : findLink(id);
+      return link ?? [];
+    }),
   );
 
   function isHidden(sectionId: string): boolean {
     return sidebar.value.hiddenSections.includes(sectionId);
+  }
+
+  function isPinned(favoriteId: string): boolean {
+    return sidebar.value.favorites.some(({ id }) => id === favoriteId);
   }
 
   return {
@@ -51,13 +64,19 @@ export function useSidebarSections(identity: DashboardIdentity): SidebarSections
     toggleHidden(sectionId) {
       changeSidebar({ hiddenSections: toggleItem(sidebar.value.hiddenSections, sectionId) });
     },
-    toggleFavorite(destinationId) {
+    isPinned,
+    toggleFavorite(favoriteId) {
       const pinned = sidebar.value.favorites;
-      const others = pinned.filter(({ id }) => id !== destinationId);
-      const isPinned = others.length < pinned.length;
-      changeSidebar({
-        favorites: isPinned ? others : [...pinned, { type: "destination", id: destinationId }],
-      });
+      if (isPinned(favoriteId)) {
+        changeSidebar({ favorites: pinned.filter(({ id }) => id !== favoriteId) });
+        return;
+      }
+      if (pinned.length >= MOST_FAVORITES) {
+        reportProblem({ kind: "favorites-full" });
+        return;
+      }
+      const type = tree.value?.find(favoriteId)?.kind ?? "destination";
+      changeSidebar({ favorites: [...pinned, { type, id: favoriteId }] });
     },
     moveSection(sectionId, step) {
       const visible = arrangeable.value.map(({ id }) => id);
@@ -67,11 +86,11 @@ export function useSidebarSections(identity: DashboardIdentity): SidebarSections
       const neighbour = visible[visible.indexOf(sectionId) + step];
       if (neighbour) changeSidebar({ sectionOrder: swapItems(all, sectionId, neighbour) });
     },
-    moveFavorite(destinationId, step) {
+    moveFavorite(favoriteId, step) {
       const visible = favorites.value.map(({ id }) => id);
-      const neighbour = visible[visible.indexOf(destinationId) + step];
+      const neighbour = visible[visible.indexOf(favoriteId) + step];
       const pinned = sidebar.value.favorites;
-      const favorite = pinned.find(({ id }) => id === destinationId);
+      const favorite = pinned.find(({ id }) => id === favoriteId);
       const other = pinned.find(({ id }) => id === neighbour);
       if (favorite && other) changeSidebar({ favorites: swapItems(pinned, favorite, other) });
     },

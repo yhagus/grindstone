@@ -34,6 +34,7 @@ const isOpen = computed(() => openDialog.value === "commands");
 const words = computed(() => query.value.toLocaleLowerCase().split(/\s+/).filter(Boolean));
 const matches = computed(() =>
   props.groups
+    .filter(({ isSearchOnly }) => !isSearchOnly || words.value.length > 0)
     .map((group) => ({ ...group, commands: group.commands.filter(isMatch) }))
     .filter(({ commands }) => commands.length > 0),
 );

@@ -103,6 +103,11 @@ const (
 	RoleNameTaken Failure = "ROLE_NAME_TAKEN"
 	// RoleProtected stops renaming or deleting a system role.
 	RoleProtected Failure = "ROLE_PROTECTED"
+	// UnknownFavorite rejects a favorite that does not exist or that the member
+	// may not open. It does not say which.
+	UnknownFavorite Failure = "UNKNOWN_FAVORITE"
+	// UnknownTimeZone rejects a time zone that does not exist.
+	UnknownTimeZone Failure = "UNKNOWN_TIME_ZONE"
 	// UnknownPermission rejects a grant outside the permission catalog.
 	UnknownPermission Failure = "UNKNOWN_PERMISSION"
 	// RateLimited rejects a request over its throttle limit.

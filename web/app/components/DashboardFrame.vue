@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { CircleAlert, PanelLeft } from "@lucide/vue";
+import { CircleAlert, PanelLeft, Search } from "@lucide/vue";
 
+import { commandMessages } from "~/messages/commands";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
 
@@ -16,8 +17,9 @@ const { isSignedIn, activeIdentity } = useNuxtApp().$session;
 const { appName } = useRuntimeConfig().public;
 const dashboards = useMessages(dashboardMessages);
 const messages = useMessages(navigationMessages);
+const commands = useMessages(commandMessages);
 const sidebarId = useId();
-const identityProblem = ref<string>();
+const { problem: identityProblem } = useIdentitySelection();
 
 // Hides the page at once when the session leaves its identity, however long the next one takes to load.
 const isOpen = computed(
@@ -25,24 +27,10 @@ const isOpen = computed(
 );
 
 loadProfileForEachPage(props.identity);
-const { sections, breadcrumbs, currentSectionId } = useNavigation(props.identity);
-
-const openWorkspace = useOpenWorkspace();
-const isOpeningWorkspace = useIsOpeningWorkspace();
-const sidebarScope = computed<SidebarScope | undefined>(() => {
-  if (props.identity === "administrator") return props.identity;
-  return openWorkspace.value?.id ?? (isOpeningWorkspace.value ? undefined : props.identity);
-});
-const { sidebar, changeSidebar, toggleGroup } = useSidebar(sidebarScope);
-
-// The open screen is always in sight in the navigation.
-watch(
-  currentSectionId,
-  (id) => {
-    if (id && !sidebar.value.expandedGroups.includes(id)) toggleGroup(id);
-  },
-  { immediate: true },
-);
+loadSidebar(props.identity);
+const { breadcrumbs } = useNavigation(props.identity);
+const { sidebar, changeSidebar, toggleSidebar } = useSidebar(props.identity);
+const { showDialog } = useFrameDialogs();
 </script>
 
 <template>
@@ -58,25 +46,25 @@ watch(
           :home-path="HOME_PATHS[identity]"
           class="md:hidden"
         >
-          <NavigationSections
-            :sections="sections"
-            :expanded-groups="sidebar.expandedGroups"
-            @toggle="toggleGroup"
-          />
+          <CreateSection :identity="identity" />
+          <NavigationPanel :identity="identity" />
         </NavigationDrawer>
         <Button
           variant="ghost"
           size="icon-sm"
           class="hidden touch-target md:inline-flex"
           :aria-label="messages.sidebar"
-          :aria-expanded="!sidebar.isCollapsed"
+          :aria-expanded="!sidebar.collapsed"
           :aria-controls="sidebarId"
-          @click="changeSidebar({ isCollapsed: !sidebar.isCollapsed })"
+          @click="toggleSidebar"
         >
           <PanelLeft aria-hidden="true" />
         </Button>
       </template>
-      <NuxtLink :to="HOME_PATHS[identity]" class="hidden rounded-sm font-semibold md:block">
+      <NuxtLink
+        :to="HOME_PATHS[identity]"
+        class="hidden touch-target shrink-0 items-center rounded-sm font-semibold md:flex"
+      >
         {{ appName }}
       </NuxtLink>
       <!-- A narrow bar has room for only one of them, and the context says more. -->
@@ -85,25 +73,38 @@ watch(
       </span>
       <slot v-if="isOpen" name="context" />
       <div class="ml-auto flex shrink-0 items-center gap-3">
+        <Button
+          v-if="isOpen"
+          variant="outline"
+          size="sm"
+          class="touch-target"
+          aria-haspopup="dialog"
+          @click="showDialog('commands')"
+        >
+          <Search aria-hidden="true" />
+          <span class="max-lg:sr-only">{{ commands.title }}</span>
+          <KeyNames
+            :keys="nameModifiedPress(COMMANDS_KEY)"
+            aria-hidden="true"
+            class="max-lg:hidden"
+          />
+        </Button>
+        <CreateMenu v-if="isOpen" :identity="identity" class="max-md:hidden" />
         <LanguageSwitcher class="hidden md:block" />
-        <UserMenu :identity="identity" @problem="identityProblem = $event" />
+        <UserMenu :identity="identity" />
       </div>
     </header>
 
     <div class="flex flex-1">
       <DashboardSidebar
         v-if="isOpen"
-        v-show="!sidebar.isCollapsed"
+        v-show="!sidebar.collapsed"
         :id="sidebarId"
-        :width="sidebar.width"
-        @resize="changeSidebar({ width: $event })"
+        :width="sidebar.sidebarWidth"
+        @resize="changeSidebar({ sidebarWidth: $event })"
       >
         <nav :aria-label="messages.sections[identity]">
-          <NavigationSections
-            :sections="sections"
-            :expanded-groups="sidebar.expandedGroups"
-            @toggle="toggleGroup"
-          />
+          <NavigationPanel :identity="identity" />
         </nav>
       </DashboardSidebar>
 
@@ -119,6 +120,7 @@ watch(
       </div>
     </div>
 
-    <BottomNavigation v-if="isOpen" :sections="sections" />
+    <BottomNavigation v-if="isOpen" :identity="identity" />
+    <CommandCenter v-if="isOpen" :identity="identity" />
   </div>
 </template>

@@ -77,6 +77,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("workspaces", testWorkspaces)
 	t.Run("memberships", testMemberships)
 	t.Run("ownership", testOwnership)
+	t.Run("preferences", testPreferences)
 	t.Run("workspace roles", testWorkspaceRoles)
 	t.Run("effective permissions", testEffectivePermissions)
 	t.Run("access to resources", testResourceAccess)

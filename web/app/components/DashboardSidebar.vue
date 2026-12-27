@@ -49,7 +49,7 @@ function handleKey(event: KeyboardEvent): void {
 <template>
   <div
     :id="id"
-    class="sticky top-14 hidden h-[calc(100dvh-var(--spacing)*14)] shrink-0 flex-col border-r md:flex"
+    class="sticky top-14 hidden h-[calc(100dvh-var(--spacing)*14)] shrink-0 flex-col border-r bg-sidebar md:flex"
     :style="{ width: `${width}px` }"
   >
     <div class="min-h-0 flex-1 overflow-y-auto p-3"><slot /></div>

@@ -48,7 +48,7 @@ function handleSaved(): void {
     ref="trigger"
     type="button"
     :aria-label="`${messages.roles.change}: ${user.email}`"
-    :class="buttonVariants({ variant: 'outline', size: 'sm' })"
+    :class="buttonVariants({ variant: 'outline', size: 'sm', class: 'touch-target' })"
     @click="open"
   >
     {{ messages.roles.change }}

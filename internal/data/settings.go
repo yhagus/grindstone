@@ -61,7 +61,7 @@ func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, rule b
 //  3. sessions
 //  4. roles
 //  5. workspaces, before their memberships, addresses, invitations, scopes,
-//     roles and the assignments of those
+//     roles, the assignments of those and navigations
 //  6. invitations to the installation
 //
 // A transaction that locks several users locks them by ID. One that changes who

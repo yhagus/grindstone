@@ -2,14 +2,15 @@
 import { navigationMessages } from "~/messages/navigation";
 
 /**
- * The frequent destinations of `sections` along the bottom of a narrow screen. It takes a place of its
+ * The frequent destinations of `identity`, without hidden sections, along the bottom of a narrow screen. It takes a place of its
  * own after the page, so the end of a page is never behind it.
  */
-const props = defineProps<{ sections: NavigationSection[] }>();
+const props = defineProps<{ identity: DashboardIdentity }>();
 
 const messages = useMessages(navigationMessages);
+const { shown } = useSidebarSections(props.identity);
 const links = computed(() =>
-  props.sections.flatMap((section) => section.links).filter(({ isFrequent }) => isFrequent),
+  shown.value.flatMap((section) => section.links).filter(({ isFrequent }) => isFrequent),
 );
 </script>
 

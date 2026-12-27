@@ -73,7 +73,7 @@ function handleChange(changed: WorkspaceRole): void {
     <div v-if="isMissing" class="space-y-4">
       <h1 class="text-3xl font-semibold tracking-tight">{{ messages.role.missing }}</h1>
       <p class="text-muted-foreground">{{ messages.role.missingDetail }}</p>
-      <NuxtLink :to="`/${workspace.slug}/roles`" :class="buttonVariants()">
+      <NuxtLink :to="`/${workspace.slug}/roles`" :class="buttonVariants({ class: 'touch-target' })">
         {{ messages.role.backToList }}
       </NuxtLink>
     </div>

@@ -1,24 +1,26 @@
 <script setup lang="ts">
-import { ArrowLeftRight, CircleUser, SunMoon } from "@lucide/vue";
+import { ArrowLeftRight, CircleUser, Keyboard, Settings2 } from "@lucide/vue";
 
 import { buttonVariants } from "~/components/ui/button";
-import { appearanceMessages } from "~/messages/appearance";
+import { commandMessages } from "~/messages/commands";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
+import { preferenceMessages } from "~/messages/preferences";
 
 /** What belongs to the signed-in user in the dashboard of `identity`, and the way to their other one. */
 const props = defineProps<{ identity: DashboardIdentity }>();
-/** Why the other dashboard did not open. `undefined` once the user tries again. */
-const emit = defineEmits<{ problem: [problem: string | undefined] }>();
 
 const ITEM_CLASS = "touch-target w-full justify-start";
 
 const { availableIdentities } = useNuxtApp().$session;
 const { isSelecting, problem, selectIdentity } = useIdentitySelection();
 const profile = useLoadedProfile();
-const appearance = useMessages(appearanceMessages);
 const dashboards = useMessages(dashboardMessages);
 const messages = useMessages(navigationMessages);
+const preferences = useMessages(preferenceMessages);
+const commands = useMessages(commandMessages);
+const { showDialog, useDialogModel } = useFrameDialogs();
+const isPreferencesOpen = useDialogModel("preferences");
 
 const contentId = useId();
 const menu = useTemplateRef("menu");
@@ -30,7 +32,6 @@ const otherIdentity = computed(() =>
 );
 
 watch(problem, (reason) => {
-  emit("problem", reason);
   if (reason) close();
 });
 </script>
@@ -47,7 +48,7 @@ watch(problem, (reason) => {
     >
       <CircleUser aria-hidden="true" />
       <span class="sr-only">{{ messages.account }}</span>
-      <span class="max-w-40 truncate max-md:sr-only">{{ profile?.name }}</span>
+      <span class="max-w-40 truncate max-lg:sr-only">{{ profile?.name }}</span>
     </button>
 
     <div
@@ -68,12 +69,21 @@ watch(problem, (reason) => {
         <ArrowLeftRight aria-hidden="true" />
         {{ dashboards[otherIdentity].switchTo }}
       </Button>
-      <AppearanceDialog>
+      <PreferencesDialog v-model:open="isPreferencesOpen">
         <Button variant="ghost" :class="ITEM_CLASS">
-          <SunMoon aria-hidden="true" />
-          {{ appearance.title }}
+          <Settings2 aria-hidden="true" />
+          {{ preferences.title }}
         </Button>
-      </AppearanceDialog>
+      </PreferencesDialog>
+      <Button
+        variant="ghost"
+        :class="ITEM_CLASS"
+        aria-haspopup="dialog"
+        @click="showDialog('shortcuts')"
+      >
+        <Keyboard aria-hidden="true" />
+        {{ commands.shortcuts.title }}
+      </Button>
       <SignOutButton variant="ghost" :class="ITEM_CLASS" />
     </div>
   </div>

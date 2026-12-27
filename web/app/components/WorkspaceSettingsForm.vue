@@ -89,7 +89,11 @@ const { name: nameError, address: addressError, problem } = useWorkspaceFormErro
         :name-error="nameError"
         :address-error="addressError"
       />
-      <Button type="submit" class="aria-disabled:opacity-50" :aria-disabled="isSubmitting">
+      <Button
+        type="submit"
+        class="touch-target aria-disabled:opacity-50"
+        :aria-disabled="isSubmitting"
+      >
         {{ isSubmitting ? messages.settings.submitting : messages.settings.submit }}
       </Button>
       <p v-if="isSaved" role="status" class="text-sm">{{ messages.settings.saved }}</p>

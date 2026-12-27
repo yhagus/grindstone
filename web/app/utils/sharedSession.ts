@@ -18,7 +18,6 @@ export interface IdentityRecord {
   generation: number;
 }
 
-const RECORD_KEY = "session";
 const IDENTITY_KEY = "session-identity";
 const REFRESH_STARTED_KEY = "session-refresh-started";
 const LOCK_NAME = "session";
@@ -36,13 +35,19 @@ const ABANDONED_REFRESH_CHECK_MS = 50;
 const REFRESH_CLAIM_MS = 100;
 
 export function readSessionRecord(): SessionRecord | undefined {
-  const value = readJson(RECORD_KEY);
+  const value = readJson(SESSION_RECORD_KEY);
   return isSessionRecord(value) ? value : undefined;
+}
+
+/** The sign-in that is open in this browser, as far as any tab knows. */
+export function readOpenSessionId(): string | undefined {
+  const record = readSessionRecord();
+  return record?.status === "open" ? record.id : undefined;
 }
 
 /** The other tabs learn about it through `onSessionRecordChange`. */
 export function writeSessionRecord({ id, status }: SessionRecord): void {
-  writeItem(RECORD_KEY, JSON.stringify({ id, status }));
+  writeItem(SESSION_RECORD_KEY, JSON.stringify({ id, status }));
 }
 
 /**
@@ -70,7 +75,7 @@ let earlierTurns: Promise<unknown> = Promise.resolve();
 /** Calls `listener` after another tab wrote the record or the identity, or may have done so unnoticed. */
 export function onSessionRecordChange(listener: () => void): void {
   window.addEventListener("storage", (event) => {
-    if (event.key === RECORD_KEY || event.key === IDENTITY_KEY) listener();
+    if (event.key === SESSION_RECORD_KEY || event.key === IDENTITY_KEY) listener();
   });
   // A page that the back button brings back from memory was not told what changed meanwhile.
   window.addEventListener("pageshow", (event) => {

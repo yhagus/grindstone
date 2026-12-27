@@ -15,6 +15,10 @@
       "name": "SessionService"
     },
     {
+      "name": "PreferencesService",
+      "description": "PreferencesService keeps how the caller likes the application to look and to\nwrite dates, on every device and under every identity."
+    },
+    {
       "name": "UserService"
     },
     {
@@ -38,6 +42,10 @@
     {
       "name": "MembershipService",
       "description": "MembershipService invites Staff users into workspaces and ends their\nmembership."
+    },
+    {
+      "name": "NavigationService",
+      "description": "NavigationService keeps how each member arranged the sidebar of a workspace."
     },
     {
       "name": "WorkspaceRoleService",
@@ -357,6 +365,60 @@
         ],
         "tags": [
           "AuthService"
+        ]
+      }
+    },
+    "/api/v1/auth/me/preferences": {
+      "get": {
+        "description": "How the caller likes the application to look and to write dates. Needs no choice of an identity.",
+        "operationId": "PreferencesService_GetPreferences",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Preferences"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "PreferencesService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields and leaves the others as they are, so devices can save different fields at the same time. An empty language or time zone leaves the choice to the device.",
+        "operationId": "PreferencesService_UpdatePreferences",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Preferences"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/v1UpdatePreferencesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PreferencesService"
         ]
       }
     },
@@ -1834,6 +1896,76 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/navigation": {
+      "get": {
+        "description": "How the caller arranged the sidebar of the workspace. Leaves out favorites that the caller may not open now. Needs the Staff identity, and fails with 404 for anyone who is not a member.",
+        "operationId": "NavigationService_GetNavigation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Navigation"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "NavigationService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields and leaves the others as they are, so devices can save different fields at the same time. A list replaces the former one. Fails with 400 VALIDATION_FAILED on favorites for one that does not exist or that the caller may not open.",
+        "operationId": "NavigationService_UpdateNavigation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Navigation"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/NavigationServiceUpdateNavigationBody"
+            }
+          }
+        ],
+        "tags": [
+          "NavigationService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/permissions": {
       "get": {
         "description": "Lists what roles of the workspace can grant, for its members. A permission that is not available yet cannot be added to a role.",
@@ -2435,6 +2567,34 @@
         "email"
       ]
     },
+    "NavigationServiceUpdateNavigationBody": {
+      "type": "object",
+      "properties": {
+        "sidebarWidth": {
+          "type": "integer",
+          "format": "int32",
+          "description": "In CSS pixels.",
+          "maximum": 480,
+          "minimum": 200
+        },
+        "collapsed": {
+          "type": "boolean"
+        },
+        "collapsedGroups": {
+          "$ref": "#/definitions/v1NavigationNames"
+        },
+        "hiddenSections": {
+          "$ref": "#/definitions/v1NavigationNames"
+        },
+        "sectionOrder": {
+          "$ref": "#/definitions/v1NavigationNames"
+        },
+        "favorites": {
+          "$ref": "#/definitions/v1Favorites",
+          "description": "What the caller pinned, in their order. Destinations are home, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace."
+        }
+      }
+    },
     "PreviewAssignmentRequestProposed": {
       "type": "object",
       "properties": {
@@ -2979,6 +3139,32 @@
       "items": {
         "type": "string",
         "format": "uuid"
+      }
+    },
+    "v1Favorite": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "destination"
+          ]
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "description": "Favorite points to something the member pinned. The server decides which\ntypes and IDs exist and whether the member may open them.",
+      "required": [
+        "type",
+        "id"
+      ]
+    },
+    "v1Favorites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1Favorite"
       }
     },
     "v1ForgotPasswordRequest": {
@@ -3603,6 +3789,61 @@
         "email"
       ]
     },
+    "v1Navigation": {
+      "type": "object",
+      "properties": {
+        "sidebarWidth": {
+          "type": "integer",
+          "format": "int32",
+          "description": "In CSS pixels.",
+          "maximum": 480,
+          "minimum": 200
+        },
+        "collapsed": {
+          "type": "boolean"
+        },
+        "collapsedGroups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hiddenSections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sectionOrder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "favorites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Favorite"
+          },
+          "description": "What the caller pinned, in their order. Destinations are home, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace."
+        }
+      },
+      "required": [
+        "sidebarWidth",
+        "collapsed",
+        "collapsedGroups",
+        "hiddenSections",
+        "sectionOrder",
+        "favorites"
+      ]
+    },
+    "v1NavigationNames": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "v1Permissions": {
       "type": "array",
       "items": {
@@ -3627,6 +3868,122 @@
           "workspaces:create"
         ]
       }
+    },
+    "v1Preferences": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "string",
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ],
+          "description": "The colors of the interface. system follows the device."
+        },
+        "accent": {
+          "type": "string",
+          "enum": [
+            "indigo",
+            "violet",
+            "blue",
+            "teal",
+            "green",
+            "orange",
+            "rose"
+          ],
+          "description": "The color of primary controls."
+        },
+        "density": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "standard",
+            "comfortable"
+          ],
+          "description": "The space between and inside controls."
+        },
+        "fontSize": {
+          "type": "string",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "motion": {
+          "type": "string",
+          "enum": [
+            "system",
+            "reduced"
+          ],
+          "description": "reduced leaves out transitions. system follows the device."
+        },
+        "sidebarAppearance": {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "accent"
+          ]
+        },
+        "language": {
+          "type": "string",
+          "enum": [
+            "",
+            "en",
+            "id"
+          ],
+          "description": "The language of the interface and of mail to the user. Empty while the device decides."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "An IANA time zone such as Asia/Jakarta. Empty while the device decides.",
+          "maxLength": 64
+        },
+        "dateFormat": {
+          "type": "string",
+          "enum": [
+            "medium",
+            "dmy",
+            "mdy",
+            "iso"
+          ],
+          "description": "medium names the month, as in 31 Dec 2026. dmy is 31/12/2026, mdy 12/31/2026 and iso 2026-12-31."
+        },
+        "timeFormat": {
+          "type": "string",
+          "enum": [
+            "24h",
+            "12h"
+          ]
+        },
+        "firstWeekday": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "saturday",
+            "sunday"
+          ]
+        },
+        "singleKeyShortcuts": {
+          "type": "boolean",
+          "description": "Whether a single key without a modifier runs a command."
+        }
+      },
+      "required": [
+        "theme",
+        "accent",
+        "density",
+        "fontSize",
+        "motion",
+        "sidebarAppearance",
+        "language",
+        "timeZone",
+        "dateFormat",
+        "timeFormat",
+        "firstWeekday",
+        "singleKeyShortcuts"
+      ]
     },
     "v1ReceivedInvitationView": {
       "type": "object",
@@ -4013,6 +4370,108 @@
         "approvedDomains",
         "localSignInEnabled"
       ]
+    },
+    "v1UpdatePreferencesRequest": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "string",
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ],
+          "description": "The colors of the interface. system follows the device."
+        },
+        "accent": {
+          "type": "string",
+          "enum": [
+            "indigo",
+            "violet",
+            "blue",
+            "teal",
+            "green",
+            "orange",
+            "rose"
+          ],
+          "description": "The color of primary controls."
+        },
+        "density": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "standard",
+            "comfortable"
+          ],
+          "description": "The space between and inside controls."
+        },
+        "fontSize": {
+          "type": "string",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "motion": {
+          "type": "string",
+          "enum": [
+            "system",
+            "reduced"
+          ],
+          "description": "reduced leaves out transitions. system follows the device."
+        },
+        "sidebarAppearance": {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "accent"
+          ]
+        },
+        "language": {
+          "type": "string",
+          "enum": [
+            "",
+            "en",
+            "id"
+          ],
+          "description": "The language of the interface and of mail to the user. Empty while the device decides."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "An IANA time zone such as Asia/Jakarta. Empty while the device decides.",
+          "maxLength": 64
+        },
+        "dateFormat": {
+          "type": "string",
+          "enum": [
+            "medium",
+            "dmy",
+            "mdy",
+            "iso"
+          ],
+          "description": "medium names the month, as in 31 Dec 2026. dmy is 31/12/2026, mdy 12/31/2026 and iso 2026-12-31."
+        },
+        "timeFormat": {
+          "type": "string",
+          "enum": [
+            "24h",
+            "12h"
+          ]
+        },
+        "firstWeekday": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "saturday",
+            "sunday"
+          ]
+        },
+        "singleKeyShortcuts": {
+          "type": "boolean",
+          "description": "Whether a single key without a modifier runs a command."
+        }
+      }
     },
     "v1UpdateProfileRequest": {
       "type": "object",

@@ -19,6 +19,8 @@ interface SignedInTab {
 
 export interface Session {
   readonly isSignedIn: ComputedRef<boolean>;
+  /** Tells one sign-in from the next. `undefined` when nobody is signed in. */
+  readonly id: ComputedRef<string | undefined>;
   readonly endedBy: ComputedRef<SessionEnd | undefined>;
   /**
    * What the session acts under, as the API last said. `undefined` when nobody is signed in, and
@@ -368,6 +370,7 @@ export function createSession(authApi: ApiClient): SessionParts {
   const session: Session = {
     check,
     isSignedIn: computed(() => state.value.isSignedIn),
+    id: computed(() => (state.value.isSignedIn ? state.value.id : undefined)),
     endedBy: computed(() => (state.value.isSignedIn ? undefined : state.value.endedBy)),
 
     activeIdentity: computed(readActiveIdentity),

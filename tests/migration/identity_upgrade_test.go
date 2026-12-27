@@ -169,6 +169,12 @@ func TestIdentityUpgrade(t *testing.T) {
 			t.Errorf("the owner reads %+v, want %+v", got, created)
 		}
 	})
+	t.Run("an earlier account has preferences", func(t *testing.T) {
+		a := identityAdmin{base: base}
+		member := signInAs(t, base, "member@legacy.test", legacyPassword).AccessToken
+		a.requirePreferences(t, member, defaultPreferences)
+		a.prefer(t, member, `{"theme":"dark"}`, with(t, defaultPreferences, `{"theme":"dark"}`))
+	})
 	for _, account := range legacyAccounts {
 		t.Run(account.name, func(t *testing.T) {
 			b, _ := authHTTP(t, base, "POST", "refresh", `{"refreshToken":"legacy-session-`+account.name+`"}`, "", 200, "")

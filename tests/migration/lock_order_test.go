@@ -41,10 +41,9 @@ func testLockOrder(t *testing.T) {
 		}
 		return nil
 	}
-	// meet starts first, then second, while the row with id is held.
-	meet := func(t *testing.T, table, id string, first, second func() error) {
+	// meetAt starts first, then second, before it releases the row both need.
+	meetAt := func(t *testing.T, release func(), first, second func() error) {
 		t.Helper()
-		release := a.state.HoldRow(t, table, id)
 		results := make(chan error, 2)
 		for i, change := range []func() error{first, second} {
 			go func() { results <- change() }()
@@ -56,6 +55,11 @@ func testLockOrder(t *testing.T) {
 				t.Error(err)
 			}
 		}
+	}
+	// meet is meetAt for the row of table with id.
+	meet := func(t *testing.T, table, id string, first, second func() error) {
+		t.Helper()
+		meetAt(t, a.state.HoldRow(t, table, id), first, second)
 	}
 	const rounds = 3
 
@@ -151,6 +155,38 @@ func testLockOrder(t *testing.T) {
 				}
 			}
 			a.requireMembers(t, hostToken, w.ID, host)
+		})
+		// A deletion ends the membership without the workspace, which a save locks.
+		t.Run("the end of an account and a save of its navigation", func(t *testing.T) {
+			host := fmt.Sprintf("arranged-%d", round)
+			a.create(t, host)
+			w := a.newWorkspace(t, host, host)
+			for _, saved := range []bool{false, true} {
+				for _, deletionFirst := range []bool{false, true} {
+					guest := fmt.Sprintf("arranging-%t-%t-%d", saved, deletionFirst, round)
+					u := a.create(t, guest)
+					a.state.AddMember(t, w.ID, u.ID)
+					token := a.signIn(t, guest).AccessToken
+					save := func(want int) func() error {
+						return request("PATCH", navigationPath(w.ID), `{"collapsed":true}`, token, want)
+					}
+					end := request("DELETE", "users/"+u.ID, "", a.token, 204)
+					hold := func() (release func()) {
+						return a.state.HoldRow(t, "workspace_memberships", a.state.MembershipID(t, w.ID, u.ID))
+					}
+					if saved {
+						if err := save(200)(); err != nil {
+							t.Fatal(err)
+						}
+						hold = func() (release func()) { return a.state.HoldNavigation(t, w.ID, u.ID) }
+					}
+					if deletionFirst {
+						meetAt(t, hold(), end, save(404))
+					} else {
+						meetAt(t, hold(), save(200), end)
+					}
+				}
+			}
 		})
 		t.Run("a first grant, then an invitation between two holders", func(t *testing.T) {
 			b, _ := apiHTTP(t, a.base, "POST", "roles", fmt.Sprintf(`{"name":"holding%d","permissions":[]}`, round), a.token, 201, "")

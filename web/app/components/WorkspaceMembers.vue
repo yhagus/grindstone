@@ -4,11 +4,12 @@ import { workspaceMemberMessages } from "~/messages/workspaceMembers";
 
 type Member = components["schemas"]["v1MemberView"];
 type Workspace = components["schemas"]["v1WorkspaceView"];
-type Outcome = "removed" | "transferred" | "ineligible";
+type Outcome = "removed" | "transferred" | "ineligible" | "rolesSaved";
 
 /**
  * Everyone in the workspace. Those who may can remove each of them but the owner, and the owner can
- * make each of them the owner. Nobody removes themself here, because they can leave.
+ * make each of them the owner. Nobody removes themself here, because they can leave. Those who assign roles
+ * see and change what everybody holds.
  */
 const props = defineProps<{ workspace: Workspace }>();
 /** Somebody else owns the workspace now. */
@@ -16,7 +17,17 @@ const emit = defineEmits<{ transferred: [workspace: Workspace] }>();
 
 const { $api } = useNuxtApp();
 const messages = useMessages(workspaceMemberMessages);
-const { can, isOwner, userId } = useWorkspacePermissions(() => props.workspace);
+const {
+  can,
+  isOwner,
+  userId,
+  reload: reloadPermissions,
+} = useWorkspacePermissions(() => props.workspace);
+const {
+  items: assignments,
+  failure: assignmentsFailure,
+  reload: reloadAssignments,
+} = useWorkspaceAssignments(() => props.workspace);
 const titleId = useId();
 const listKey = `workspace:${props.workspace.id}:members`;
 
@@ -27,6 +38,7 @@ const noticeText = computed(() => {
   if (!outcome.value) return undefined;
   const { kind, email } = outcome.value;
   if (kind === "removed") return messages.value.remove.removed(email);
+  if (kind === "rolesSaved") return messages.value.roles.saved(email);
   return messages.value.transfer[kind](email);
 });
 
@@ -39,6 +51,21 @@ watch(
 function load(page: number) {
   const params = { path: { workspaceId: props.workspace.id }, query: { page } };
   return unwrap($api.GET("/api/v1/workspaces/{workspaceId}/members", { params }));
+}
+
+function rolesOf({ user }: Member) {
+  return assignments.value?.find((assignment) => assignment.user.id === user.id)?.roles ?? [];
+}
+
+function describeRoles(member: Member): string {
+  const names = rolesOf(member).map(({ name }) => name);
+  return names.length > 0 ? messages.value.roles.held(names.join(", ")) : messages.value.roles.none;
+}
+
+async function handleRolesSaved({ user }: Member): Promise<void> {
+  // One's own permissions follow from the roles, and the assignments are loaded again with them.
+  await (user.id === userId.value ? reloadPermissions() : reloadAssignments());
+  await showOutcome("rolesSaved", user.email);
 }
 
 async function remove({ user }: Member, reload: () => Promise<void>): Promise<void> {
@@ -91,6 +118,11 @@ async function showOutcome(kind: Outcome, email: string): Promise<void> {
     >
       {{ noticeText }}
     </p>
+    <LoadFailure
+      v-if="can('membership.assign_roles') && assignmentsFailure"
+      :error="assignmentsFailure"
+      @retry="reloadAssignments"
+    />
     <PagedList :name="listKey" :load="load" :empty="messages.list.empty">
       <template #summary="{ total }">
         <p class="text-sm text-muted-foreground">{{ messages.list.count(total) }}</p>
@@ -103,16 +135,25 @@ async function showOutcome(kind: Outcome, email: string): Promise<void> {
             {{ messages.list.owner }}
           </p>
         </div>
-        <div v-if="!member.isOwner" class="flex flex-wrap items-start gap-2 empty:hidden">
+        <p v-if="assignments" class="text-sm wrap-anywhere">{{ describeRoles(member) }}</p>
+        <div class="flex flex-wrap items-start gap-2 empty:hidden">
+          <MemberRolesEditor
+            v-if="assignments"
+            :workspace="workspace"
+            :user="member.user"
+            :held="rolesOf(member)"
+            :reload="reloadAssignments"
+            @saved="handleRolesSaved(member)"
+          />
           <RowAction
-            v-if="isOwner"
+            v-if="isOwner && !member.isOwner"
             :label="messages.transfer.submit"
             :subject="member.user.email"
             :question="messages.transfer.question(member.user.name, member.user.email)"
             :run="() => transfer(member, reload)"
           />
           <RowAction
-            v-if="can('membership.remove') && member.user.id !== userId"
+            v-if="can('membership.remove') && !member.isOwner && member.user.id !== userId"
             :label="messages.remove.submit"
             :subject="member.user.email"
             :question="messages.remove.question(member.user.email)"

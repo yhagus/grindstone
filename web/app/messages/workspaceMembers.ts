@@ -11,12 +11,29 @@ export const workspaceMemberMessages = defineMessages({
     },
     ownershipLost: "Nothing was changed. You no longer own this workspace.",
     permissionLost: "Nothing was changed. You no longer have the permission for this.",
+    roles: {
+      held: (roles: string) => `Roles: ${roles}`,
+      none: "No roles",
+      change: "Change roles",
+      title: (email: string) => `Roles of ${email}`,
+      loading: "Loading the roles",
+      preview: "See the effect",
+      previewing: "Working out the effect",
+      effect: "With these roles",
+      submit: "Save roles",
+      submitting: "Saving roles",
+      saved: (email: string) => `The roles of ${email} are saved.`,
+      changedMeanwhile:
+        "Somebody changed the roles of this member in the meantime, so nothing is saved yet. The list now shows the current roles with your changes on top. Check it, then save again.",
+      rejected:
+        "Nothing was changed. A selected role was deleted in the meantime, or you selected more than 50. The list now shows the current roles.",
+    },
     transfer: {
       submit: "Transfer ownership",
       onlyMember:
         "Nobody else is a member yet. Somebody has to join before you can transfer the ownership.",
       question: (name: string, email: string) =>
-        `Make ${name} (${email}) the owner of this workspace? From then on only they can manage it. You stay a member and can leave, but you cannot take the ownership back yourself.`,
+        `Make ${name} (${email}) the owner of this workspace? They receive the preset Owner and you get the preset Member in its place, if the workspace still has them. All other roles stay. You can leave afterwards, but you cannot take the ownership back yourself.`,
       transferred: (email: string) =>
         `${email} now owns this workspace. You are still a member and can leave.`,
       ineligible: (email: string) =>
@@ -33,6 +50,7 @@ export const workspaceMemberMessages = defineMessages({
       email: "Email",
       hint: "The address of the account they sign in with.",
       alreadyMember: "This person is already a member.",
+      roles: "Roles they get when they accept",
       submit: "Invite",
       submitting: "Inviting",
       issued: (email: string) =>
@@ -43,6 +61,12 @@ export const workspaceMemberMessages = defineMessages({
     invitations: {
       title: "Invitations",
       empty: "Nobody has been invited yet.",
+      rolesIn: {
+        workspace: (roles: string) => `Roles: ${roles}`,
+        project: (roles: string) => `Roles in a project: ${roles}`,
+        folder: (roles: string) => `Roles in a folder: ${roles}`,
+      },
+      noRoles: "No roles",
       revokeQuestion: (email: string) =>
         `Revoke the invitation for ${email}? They can then no longer accept it.`,
     },
@@ -72,12 +96,29 @@ export const workspaceMemberMessages = defineMessages({
     },
     ownershipLost: "Tidak ada yang diubah. Anda bukan lagi pemilik ruang kerja ini.",
     permissionLost: "Tidak ada yang diubah. Anda tidak lagi memiliki izin untuk ini.",
+    roles: {
+      held: (roles: string) => `Peran: ${roles}`,
+      none: "Tanpa peran",
+      change: "Ubah peran",
+      title: (email: string) => `Peran ${email}`,
+      loading: "Memuat peran",
+      preview: "Lihat dampaknya",
+      previewing: "Menghitung dampaknya",
+      effect: "Dengan peran ini",
+      submit: "Simpan peran",
+      submitting: "Menyimpan peran",
+      saved: (email: string) => `Peran ${email} sudah disimpan.`,
+      changedMeanwhile:
+        "Seseorang sudah mengubah peran anggota ini sementara itu, jadi belum ada yang disimpan. Daftar sekarang menampilkan peran terbaru dengan perubahan Anda di atasnya. Periksa dahulu, lalu simpan lagi.",
+      rejected:
+        "Tidak ada yang diubah. Salah satu peran yang dipilih sudah dihapus, atau Anda memilih lebih dari 50. Daftar sekarang menampilkan peran terbaru.",
+    },
     transfer: {
       submit: "Alihkan kepemilikan",
       onlyMember:
         "Belum ada anggota lain. Seseorang harus bergabung dahulu sebelum Anda dapat mengalihkan kepemilikan.",
       question: (name: string, email: string) =>
-        `Jadikan ${name} (${email}) pemilik ruang kerja ini? Setelah itu hanya pemilik baru yang dapat mengelolanya. Anda tetap anggota dan dapat keluar, tetapi tidak dapat mengambil kembali kepemilikannya sendiri.`,
+        `Jadikan ${name} (${email}) pemilik ruang kerja ini? Orang itu menerima preset Pemilik dan Anda mendapat preset Anggota sebagai gantinya, jika ruang kerja ini masih memilikinya. Semua peran lain tetap. Setelah itu Anda dapat keluar, tetapi tidak dapat mengambil kembali kepemilikannya sendiri.`,
       transferred: (email: string) =>
         `${email} sekarang memiliki ruang kerja ini. Anda tetap anggota dan dapat keluar.`,
       ineligible: (email: string) =>
@@ -94,6 +135,7 @@ export const workspaceMemberMessages = defineMessages({
       email: "Email",
       hint: "Alamat akun yang dipakai orang itu untuk masuk.",
       alreadyMember: "Orang ini sudah menjadi anggota.",
+      roles: "Peran yang diterima saat undangan disetujui",
       submit: "Undang",
       submitting: "Mengundang",
       issued: (email: string) =>
@@ -104,6 +146,12 @@ export const workspaceMemberMessages = defineMessages({
     invitations: {
       title: "Undangan",
       empty: "Belum ada yang diundang.",
+      rolesIn: {
+        workspace: (roles: string) => `Peran: ${roles}`,
+        project: (roles: string) => `Peran di sebuah proyek: ${roles}`,
+        folder: (roles: string) => `Peran di sebuah folder: ${roles}`,
+      },
+      noRoles: "Tanpa peran",
       revokeQuestion: (email: string) =>
         `Cabut undangan untuk ${email}? Undangan itu lalu tidak dapat diterima lagi.`,
     },

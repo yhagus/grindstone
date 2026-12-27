@@ -22,16 +22,17 @@ function rolesUrl(workspace: Workspace): string {
   return `${apiUrl}/api/v1/workspaces/${workspace.id}/roles`;
 }
 
-/** Creates a role as `actor`, usually the owner. */
+/** Creates a role as `actor`, usually the owner. A permission alone is a grant for everything. */
 export async function createRole(
   request: APIRequestContext,
   workspace: Workspace,
   actor: Account,
   name: string,
-  permissions: Permission[] = [],
+  permissions: (Permission | Grant)[] = [],
 ): Promise<Role> {
   return asUser(request, actor, async (headers) => {
-    const data = { name, grants: permissions.map(grantOf) };
+    const grants = permissions.map((each) => (typeof each === "string" ? grantOf(each) : each));
+    const data = { name, grants };
     const creation = await request.post(rolesUrl(workspace), { headers, data });
     expect(creation.status()).toBe(201);
     return creation.json();
@@ -104,13 +105,31 @@ export async function assignRoles(
   });
 }
 
+/** The names of the roles that `member` holds in the whole workspace, as its owner reads them. */
+export async function readHeldRoles(
+  request: APIRequestContext,
+  workspace: Workspace,
+  owner: Account,
+  member: Account,
+): Promise<string[]> {
+  return asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${workspace.id}/scopes/${workspace.id}/assignments`;
+    const list = await request.get(url, { headers });
+    expect(list.status()).toBe(200);
+    const { items }: Assignments = await list.json();
+    return (
+      items.find(({ user }) => user.email === member.email)?.roles.map(({ name }) => name) ?? []
+    );
+  });
+}
+
 /** Adds `member` to the workspace with a role of these permissions, and returns that role. */
 export async function addMemberWith(
   request: APIRequestContext,
   workspace: Workspace,
   owner: Account,
   member: Account,
-  permissions: Permission[],
+  permissions: (Permission | Grant)[],
 ): Promise<Role> {
   await addMember(request, workspace, owner, member);
   const role = await createRole(request, workspace, owner, `Role of ${member.email}`, permissions);

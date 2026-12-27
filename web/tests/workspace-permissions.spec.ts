@@ -43,7 +43,12 @@ for (const text of MEMBER_LANGUAGES) {
       await expect(page.getByRole("region", { name: text.invitations })).toHaveCount(0);
       await expect(
         page.getByRole("navigation", { name: navigationText.staffNavigation }).getByRole("link"),
-      ).toHaveText([navigationText.home, navigationText.members, navigationText.settings]);
+      ).toHaveText([
+        navigationText.home,
+        navigationText.members,
+        navigationText.access,
+        navigationText.settings,
+      ]);
       await confirmAction(memberRow(page, member.email, text), text.remove);
       await expect(page.getByText(text.removed(member.email))).toBeVisible();
 
@@ -74,7 +79,12 @@ for (const text of MEMBER_LANGUAGES) {
       await expect(page.getByRole("button", { name: text.transfer })).toHaveCount(0);
       await expect(
         page.getByRole("navigation", { name: navigationText.staffNavigation }).getByRole("link"),
-      ).toHaveText([navigationText.home, navigationText.members, navigationText.roles]);
+      ).toHaveText([
+        navigationText.home,
+        navigationText.members,
+        navigationText.roles,
+        navigationText.access,
+      ]);
 
       await page.goto(`/${workspace.slug}/settings`);
       await expect(page.getByText(text.settingsNotPermitted)).toBeVisible();
@@ -130,7 +140,12 @@ for (const text of MEMBER_LANGUAGES) {
       await expect(page.getByLabel(text.email)).toHaveCount(0);
       await expect(
         page.getByRole("navigation", { name: navigationText.staffNavigation }).getByRole("link"),
-      ).toHaveText([navigationText.home, navigationText.members, navigationText.roles]);
+      ).toHaveText([
+        navigationText.home,
+        navigationText.members,
+        navigationText.roles,
+        navigationText.access,
+      ]);
     });
   });
 }

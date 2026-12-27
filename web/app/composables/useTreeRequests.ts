@@ -16,9 +16,14 @@ interface TreeRequests {
   changeEntry(entry: ReachedEntry, changes: EntryChanges): Promise<{ name: string }>;
   /**
    * Gives `list` a workflow of its own, or with an empty `workflowId` lets it follow its project again.
-   * `updatedAt` is that of the list when the edit started.
+   * `updatedAt` is that of the list when the edit started, and `fields` come from `useWorkflowSwitch()`.
    */
-  chooseWorkflow(list: ReachedNode, updatedAt: string, workflowId: string): Promise<SavedNode>;
+  chooseWorkflow(
+    list: ReachedNode,
+    updatedAt: string,
+    workflowId: string,
+    fields: WorkflowSwitchFields,
+  ): Promise<SavedNode>;
   /** Puts `node` into `container`, directly before `beforeId` or else at the end. */
   moveNode(node: ReachedNode, container: ReachedEntry, beforeId?: string): Promise<SavedNode>;
   /**
@@ -66,10 +71,10 @@ export function useTreeRequests(workspace: MaybeRefOrGetter<string>): TreeReques
         $api.PATCH("/api/v1/workspaces/{workspaceId}/lists/{listId}", { params, body }),
       );
     },
-    async chooseWorkflow({ id }, updatedAt, workflowId) {
+    async chooseWorkflow({ id }, updatedAt, workflowId, fields) {
       const params = { path: { workspaceId: toValue(workspace), listId: id } };
       const path = "/api/v1/workspaces/{workspaceId}/lists/{listId}";
-      return unwrap($api.PATCH(path, { params, body: { updatedAt, workflowId } }));
+      return unwrap($api.PATCH(path, { params, body: { ...fields, updatedAt, workflowId } }));
     },
     async restrictFolder({ id }, updatedAt, restricted) {
       const params = { path: { workspaceId: toValue(workspace), folderId: id } };

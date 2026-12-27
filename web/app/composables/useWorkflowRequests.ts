@@ -31,6 +31,21 @@ interface WorkflowRequests {
     transitionId: string,
     requirements: RequirementContent[],
   ): Promise<Workflow>;
+  /** What removing the statuses would touch. It changes nothing. */
+  previewRetirement(workflowId: string, statusIds: string[]): Promise<WorkflowImpact>;
+  /**
+   * Removes all `statuses` with their transitions, or none, and moves their work items. `impactRevision` is
+   * that of the impact that the user confirmed.
+   */
+  retireStatuses(
+    workflow: Workflow,
+    impactRevision: string,
+    statuses: RetiredStatus[],
+  ): Promise<Workflow>;
+  /** What another default workflow for a project would touch. An empty `workflowId` stands for none. */
+  loadProjectImpact(projectId: string, workflowId: string): Promise<WorkflowImpact>;
+  /** The same for a list. With an empty `workflowId` it follows its project. */
+  loadListImpact(listId: string, workflowId: string): Promise<WorkflowImpact>;
   /** Judges a work item that exists only in the request. It stores nothing. */
   checkTransition(workflowId: string, proposed: ProposedTransition): Promise<TransitionCheck>;
   loadTransitionGrants(workflowId: string): Promise<TransitionGrants>;
@@ -121,6 +136,27 @@ export function useWorkflowRequests(workspaceId: string): WorkflowRequests {
       const path =
         "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}/requirements";
       return unwrap($api.PUT(path, { params, body }));
+    },
+    previewRetirement(workflowId, statusIds) {
+      const params = { path: { workspaceId, workflowId } };
+      const path = "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/retirement-preview";
+      return unwrap($api.POST(path, { params, body: { statusIds } }));
+    },
+    retireStatuses({ id, updatedAt }, impactRevision, statuses) {
+      const params = { path: { workspaceId, workflowId: id } };
+      const body = { updatedAt, impactRevision, statuses };
+      const path = "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/retirement";
+      return unwrap($api.POST(path, { params, body }));
+    },
+    loadProjectImpact(projectId, workflowId) {
+      const params = { path: { workspaceId, projectId }, query: { workflowId } };
+      const path = "/api/v1/workspaces/{workspaceId}/projects/{projectId}/workflow-impact";
+      return unwrap($api.GET(path, { params }));
+    },
+    loadListImpact(listId, workflowId) {
+      const params = { path: { workspaceId, listId }, query: { workflowId } };
+      const path = "/api/v1/workspaces/{workspaceId}/lists/{listId}/workflow-impact";
+      return unwrap($api.GET(path, { params }));
     },
     checkTransition(workflowId, proposed) {
       const params = { path: { workspaceId, workflowId } };

@@ -115,6 +115,22 @@ func lockStaff(tx *gorm.DB, condition, arg string) (id string, eligible bool, er
 	return row.ID, enabled > 0, err
 }
 
+// protectOwner returns biz.WorkspaceOwnerProtected when the user owns a
+// workspace. Call it with the user locked for update, before changing anything:
+// whoever makes them an owner locks them too, through lockStaff, so they cannot
+// become one before tx ends. A workspace that a transfer is just handing over
+// still counts as theirs.
+func protectOwner(tx *gorm.DB, userID string) error {
+	var owned int64
+	if err := tx.Model(&workspace{}).Where("owner_id = ?", userID).Count(&owned).Error; err != nil {
+		return err
+	}
+	if owned > 0 {
+		return biz.WorkspaceOwnerProtected
+	}
+	return nil
+}
+
 func (w workspaceWriter) LockWorkspace(ctx context.Context, id, userID string) (biz.Workspace, error) {
 	tx := w.tx.WithContext(ctx)
 	var locked workspace
@@ -137,6 +153,15 @@ func (w workspaceWriter) InsertWorkspace(ctx context.Context, created biz.Worksp
 		return biz.Workspace{}, err
 	}
 	return takeWorkspace(currentWorkspaces(tx).Where("workspaces.id = ?", created.ID))
+}
+
+func (w workspaceWriter) SetOwner(ctx context.Context, id, ownerID string) (biz.Workspace, error) {
+	tx := w.tx.WithContext(ctx)
+	changes := map[string]any{"owner_id": ownerID, "updated_at": time.Now().UTC()}
+	if err := tx.Model(&workspace{}).Where("id = ?", id).Updates(changes).Error; err != nil {
+		return biz.Workspace{}, err
+	}
+	return takeWorkspace(currentWorkspaces(tx).Where("workspaces.id = ?", id))
 }
 
 func (w workspaceWriter) UpdateWorkspace(ctx context.Context, changed biz.Workspace) (biz.Workspace, error) {

@@ -379,6 +379,10 @@ An Administrator manages other users with these operations. A Staff session gets
   Enabling it again revives no earlier access token.
 - Disabling both identities deactivates the account.
 - An identity added this way has no roles, so it grants nothing yet.
+- The owner of a workspace stays: deleting that user or disabling their `staff`
+  identity answers 409 `WORKSPACE_OWNER_PROTECTED` and changes nothing until they
+  [transfer the ownership](#ownership). Changing roles never takes the `staff`
+  identity away, and the `administrator` identity of an owner can be disabled.
 
 The last active Administrator stays. Deleting that user, taking the `admin` role,
 disabling the identity or marking the address unverified answers 409
@@ -405,6 +409,7 @@ as `atlas`.
 | `GET /api/v1/workspaces` | Staff | Lists the workspaces the caller is a member of, by name |
 | `GET /api/v1/workspaces/{workspaceId}` | Member | Shows a workspace |
 | `PATCH /api/v1/workspaces/{workspaceId}` with `{"name": "Atlas", "slug": "atlas"}` | Owner | Changes the given fields |
+| `POST /api/v1/workspaces/{workspaceId}/transfer-ownership` with `{"successorId": "<user ID>"}` | Owner | [Makes another member the owner](#ownership) and returns the workspace |
 | `GET /api/v1/workspace-addresses/{slug}` | Member | Finds a workspace by its current or a former address |
 | `GET /api/v1/admin/workspaces` | `workspaces:read` | Lists every workspace with its owner, without content or members |
 
@@ -457,6 +462,19 @@ can be a member of several workspaces.
 - Removing a member and leaving take effect on the next request and revoke the
   open invitations into the workspace for that person. Other memberships stay.
 - The owner cannot leave or be removed: 409 `WORKSPACE_OWNER_PROTECTED`.
+
+#### Ownership
+
+A workspace has exactly one owner. Their authority comes from the workspace
+itself, so no role gives it, takes it away or moves it, whatever the role is called.
+
+- Only the owner can transfer the ownership. The successor is a member with an
+  enabled `staff` identity, named by user ID. Anyone else, and the owner, answers 409
+  `WORKSPACE_SUCCESSOR_INELIGIBLE`.
+- The former owner stays a member without authority over the workspace, and can
+  then leave, be removed, be disabled or be deleted. Invitations they issued stay open.
+- Of two transfers at the same moment one succeeds. The other gets 403
+  `AUTH_FORBIDDEN`, because its caller is no longer the owner.
 
 A new operation on a workspace declares `staff: true` as its access and
 checks membership itself: start reads at `memberWorkspaces` in
@@ -710,7 +728,10 @@ outcome and failure code, the actor, session, target, client IP, request
 ID and trace ID. Details carry only safe values such as permission names or
 changed field names and approved domains, never passwords, tokens or links. Changes of
 members and invitations of a workspace, such as `workspace.member_remove` and
-`workspace.invitation_accept`, have the workspace as their target. A failed write is
+`workspace.invitation_accept`, have the workspace as their target. So does
+`workspace.transfer_ownership`, whose details name both parties as
+`previous_owner_id` and `new_owner_id`; a refused one names only the requested
+`new_owner_id`. A failed write is
 logged and never fails the request. Rows have no foreign keys, so they
 outlive the users and roles they name; nothing deletes them, so archive or
 prune old rows to suit your retention policy.

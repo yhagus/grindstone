@@ -115,10 +115,13 @@ openapiOptions:
         description: >-
           Enables or disables an identity and adds it when the user lacks it. Its roles stay.
           Disabling voids the access tokens of sessions that act under it at once. Fails with
-          409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.
+          409 USER_LAST_ADMINISTRATOR when no active Administrator would be left, and with 409
+          WORKSPACE_OWNER_PROTECTED for the staff identity of a user who owns a workspace.
     - method: api.auth.v1.UserService.DeleteUser
       option:
-        description: Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.
+        description: >-
+          Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left, and
+          with 409 WORKSPACE_OWNER_PROTECTED for a user who owns a workspace.
         responses: *empty
     - method: api.invitation.v1.InvitationService.IssueInvitation
       option:
@@ -164,6 +167,13 @@ openapiOptions:
           Changes the given fields, as the owner. A former address keeps leading to the workspace. Fails with
           403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409
           WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN.
+    - method: api.workspace.v1.WorkspaceService.TransferOwnership
+      option:
+        description: >-
+          Makes another member the owner, as the owner, who stays a member. Fails with 409
+          WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled
+          Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and
+          404 NOT_FOUND for anyone who is not a member.
     - method: api.workspace.v1.WorkspaceService.FindWorkspace
       option:
         description: >-
@@ -291,6 +301,8 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name, slug, ownerId, createdAt, updatedAt]}}
     - message: api.workspace.v1.CreateWorkspaceRequest
       option: {jsonSchema: {required: [name, slug]}}
+    - message: api.workspace.v1.TransferOwnershipRequest
+      option: {jsonSchema: {required: [successorId]}}
     - message: api.workspace.v1.ListWorkspacesResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.InstallationWorkspaceView
@@ -588,6 +600,10 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.UpdateWorkspaceRequest.workspace_id
       option: *uuid
+    - field: api.workspace.v1.TransferOwnershipRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.TransferOwnershipRequest.successor_id
+      option: {description: The user ID of the member who becomes the owner., format: uuid}
     - field: api.workspace.v1.InstallationWorkspaceView.id
       option: *uuid
     - field: api.workspace.v1.InstallationWorkspaceView.Owner.id

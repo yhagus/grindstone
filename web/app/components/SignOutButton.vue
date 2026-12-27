@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { LogOut } from "@lucide/vue";
+
+import type { ButtonVariants } from "~/components/ui/button";
 import { dashboardMessages } from "~/messages/dashboards";
+
+const { variant = "outline" } = defineProps<{ variant?: ButtonVariants["variant"] }>();
 
 const { $session } = useNuxtApp();
 const messages = useMessages(dashboardMessages);
@@ -16,11 +21,12 @@ async function handleSignOut(): Promise<void> {
 
 <template>
   <Button
-    variant="outline"
+    :variant="variant"
     class="aria-disabled:opacity-50"
     :aria-disabled="isSigningOut"
     @click="handleSignOut"
   >
+    <LogOut aria-hidden="true" />
     {{ isSigningOut ? messages.signingOut : messages.signOut }}
   </Button>
 </template>

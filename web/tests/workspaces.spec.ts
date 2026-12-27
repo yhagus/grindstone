@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
+import { openUserMenu } from "./support/dashboards";
 import { apiUrl } from "./support/environment";
 import { holdAnswer } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
 import {
+  breadcrumb,
   createUserWithPermission,
   createWorkspace,
   ENGLISH,
@@ -51,6 +53,7 @@ for (const text of LANGUAGES) {
       await expect(row).toContainText(`/${slug}`);
       await expect(row).toContainText(owner.email);
 
+      await openUserMenu(page);
       await page.getByRole("button", { name: text.switchToStaff }).click();
       await expect(page.getByText(text.noWorkspaces)).toBeVisible();
       await page.goto(`/${slug}`);
@@ -73,7 +76,7 @@ for (const text of LANGUAGES) {
         await createUserWithPermission(request, "workspaces:create"),
         text,
       );
-      await page.getByRole("link", { name: text.create }).click();
+      await page.getByRole("main").getByRole("link", { name: text.create }).click();
       await expect(page).toHaveURL("/workspaces/new");
 
       await page.getByLabel(text.name, { exact: true }).fill("Borealis");
@@ -137,15 +140,15 @@ for (const text of LANGUAGES) {
       const owner = await createUser(request, ["user"]);
       const workspace = await createWorkspace(request, owner);
       const renamed = uniqueSlug();
-      await page.goto(`/${workspace.slug}`);
+      await page.goto(`/${workspace.slug}/settings`);
       await submitSignInForm(page, owner, text);
 
       await page.getByLabel(text.name, { exact: true }).fill("Borealis");
       await page.getByRole("textbox", { name: text.address }).fill(renamed);
       await page.getByRole("button", { name: text.save }).click();
       await expect(page.getByText(text.saved)).toBeVisible();
-      await expect(page).toHaveURL(`/${renamed}`);
-      await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
+      await expect(page).toHaveURL(`/${renamed}/settings`);
+      await expect(breadcrumb(page, "Borealis")).toBeVisible();
 
       await page.goto(`/${workspace.slug}?from=bookmark#main-content`);
       await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
@@ -276,7 +279,7 @@ test("shows nothing of the previous workspace in the next one", async ({ page, r
   const owner = await createUser(request, ["user"]);
   const first = await createWorkspace(request, owner);
   const second = await createWorkspace(request, owner);
-  await page.goto(`/${first.slug}`);
+  await page.goto(`/${first.slug}/settings`);
   await submitSignInForm(page, owner);
   const address = page.getByRole("textbox", { name: ENGLISH.address });
   await expect(address).toHaveValue(first.slug);
@@ -284,7 +287,7 @@ test("shows nothing of the previous workspace in the next one", async ({ page, r
 
   await page.evaluate(async (path) => {
     await window.useNuxtApp().$router.push(path);
-  }, `/${second.slug}`);
+  }, `/${second.slug}/settings`);
   await answer.answered;
   await expect(page.getByText("Loading the workspace")).toBeVisible();
   await expect(address).toBeHidden();
@@ -301,7 +304,12 @@ test("fits a narrow screen", async ({ page, request }) => {
   await submitSignInForm(page, creator);
   await expect(page.getByRole("heading", { name: ENGLISH.staff })).toBeVisible();
 
-  for (const path of ["/", "/workspaces/new", `/${workspace.slug}`, `/${workspace.slug}/members`]) {
+  for (const path of [
+    "/",
+    "/workspaces/new",
+    `/${workspace.slug}/members`,
+    `/${workspace.slug}/settings`,
+  ]) {
     await page.goto(path);
     await expect(
       page

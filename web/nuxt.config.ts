@@ -39,6 +39,8 @@ export default defineNuxtConfig({
     head: {
       title: appName,
       htmlAttrs: { lang: "en" },
+      // Lets main.css and the bars of a dashboard keep clear of the rounded corners themselves.
+      viewport: "width=device-width, initial-scale=1, viewport-fit=cover",
       // An emailed link carries a token in its address. No request may repeat that address as its
       // referrer, so this comes before the first file that the page loads.
       meta: [{ name: "referrer", content: "strict-origin", tagPriority: 0 }],

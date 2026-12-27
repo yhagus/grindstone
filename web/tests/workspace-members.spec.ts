@@ -73,8 +73,8 @@ for (const text of MEMBER_LANGUAGES) {
       await expect(page.getByRole("region", { name: text.invitations })).toHaveCount(0);
       expect(managerRequests).toEqual([]);
 
-      await page.getByRole("link", { name: "Atlas" }).click();
-      await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
+      await page.goto(`/${workspace.slug}/settings`);
+      await expect(page.getByText(text.settingsForOwner)).toBeVisible();
       await expect(page.getByRole("textbox", { name: text.address })).toHaveCount(0);
     });
 

@@ -19,6 +19,8 @@ export const ENGLISH = {
   profile: "Your profile",
   choose: "Choose a dashboard",
   switchToStaff: "Switch to Staff",
+  workspaceSwitcher: "Workspace switcher",
+  workspace: "Workspace:",
   switchToAdministrator: "Switch to Administrator",
   unavailable: "You cannot open that dashboard with this sign-in. Ask an administrator for access.",
   choiceRequired: "Choose a dashboard before you continue.",
@@ -35,6 +37,8 @@ const INDONESIAN = {
   profile: "Profil Anda",
   choose: "Pilih dasbor",
   switchToStaff: "Beralih ke Staf",
+  workspaceSwitcher: "Pemilih ruang kerja",
+  workspace: "Ruang kerja:",
   switchToAdministrator: "Beralih ke Administrator",
   unavailable:
     "Anda tidak dapat membuka dasbor itu dengan sesi masuk ini. Minta akses kepada administrator.",

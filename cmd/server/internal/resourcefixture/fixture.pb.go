@@ -24,13 +24,15 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ItemView leaves out the fields that the caller may not view, and the links to
+// items that they may not view.
 type ItemView struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	ScopeId       string                 `protobuf:"bytes,2,opt,name=scope_id,json=scopeId,proto3" json:"scope_id,omitempty"`
-	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
-	Estimate      int32                  `protobuf:"varint,4,opt,name=estimate,proto3" json:"estimate,omitempty"`
-	Status        string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	Title         *string                `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Estimate      *int32                 `protobuf:"varint,4,opt,name=estimate,proto3,oneof" json:"estimate,omitempty"`
+	Status        *string                `protobuf:"bytes,5,opt,name=status,proto3,oneof" json:"status,omitempty"`
 	RelatedIds    []string               `protobuf:"bytes,6,rep,name=related_ids,json=relatedIds,proto3" json:"related_ids,omitempty"`
 	SubItemIds    []string               `protobuf:"bytes,7,rep,name=sub_item_ids,json=subItemIds,proto3" json:"sub_item_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -82,22 +84,22 @@ func (x *ItemView) GetScopeId() string {
 }
 
 func (x *ItemView) GetTitle() string {
-	if x != nil {
-		return x.Title
+	if x != nil && x.Title != nil {
+		return *x.Title
 	}
 	return ""
 }
 
 func (x *ItemView) GetEstimate() int32 {
-	if x != nil {
-		return x.Estimate
+	if x != nil && x.Estimate != nil {
+		return *x.Estimate
 	}
 	return 0
 }
 
 func (x *ItemView) GetStatus() string {
-	if x != nil {
-		return x.Status
+	if x != nil && x.Status != nil {
+		return *x.Status
 	}
 	return ""
 }
@@ -168,6 +170,185 @@ func (x *GetItemRequest) GetId() string {
 	return ""
 }
 
+type ListItemsRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Title       *string                `protobuf:"bytes,2,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Estimate    *int32                 `protobuf:"varint,3,opt,name=estimate,proto3,oneof" json:"estimate,omitempty"`
+	Status      *string                `protobuf:"bytes,4,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	// The field to sort by, from high to low after a "-".
+	Sort *string `protobuf:"bytes,5,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
+	// The field to group by. Items come in the order of their groups.
+	Group         *string `protobuf:"bytes,6,opt,name=group,proto3,oneof" json:"group,omitempty"`
+	Page          *int32  `protobuf:"varint,7,opt,name=page,proto3,oneof" json:"page,omitempty"`
+	Limit         *int32  `protobuf:"varint,8,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListItemsRequest) Reset() {
+	*x = ListItemsRequest{}
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListItemsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListItemsRequest) ProtoMessage() {}
+
+func (x *ListItemsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListItemsRequest.ProtoReflect.Descriptor instead.
+func (*ListItemsRequest) Descriptor() ([]byte, []int) {
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListItemsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ListItemsRequest) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *ListItemsRequest) GetEstimate() int32 {
+	if x != nil && x.Estimate != nil {
+		return *x.Estimate
+	}
+	return 0
+}
+
+func (x *ListItemsRequest) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+func (x *ListItemsRequest) GetSort() string {
+	if x != nil && x.Sort != nil {
+		return *x.Sort
+	}
+	return ""
+}
+
+func (x *ListItemsRequest) GetGroup() string {
+	if x != nil && x.Group != nil {
+		return *x.Group
+	}
+	return ""
+}
+
+func (x *ListItemsRequest) GetPage() int32 {
+	if x != nil && x.Page != nil {
+		return *x.Page
+	}
+	return 0
+}
+
+func (x *ListItemsRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+type ListItemsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*ItemView            `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Total int32                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	Page  int32                  `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
+	Limit int32                  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	// The groups of all matching items, not only of this page.
+	Groups        []*ListItemsResponse_Group `protobuf:"bytes,5,rep,name=groups,proto3" json:"groups,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListItemsResponse) Reset() {
+	*x = ListItemsResponse{}
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListItemsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListItemsResponse) ProtoMessage() {}
+
+func (x *ListItemsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListItemsResponse.ProtoReflect.Descriptor instead.
+func (*ListItemsResponse) Descriptor() ([]byte, []int) {
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListItemsResponse) GetItems() []*ItemView {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListItemsResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListItemsResponse) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListItemsResponse) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListItemsResponse) GetGroups() []*ListItemsResponse_Group {
+	if x != nil {
+		return x.Groups
+	}
+	return nil
+}
+
 type ItemIds struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
@@ -177,7 +358,7 @@ type ItemIds struct {
 
 func (x *ItemIds) Reset() {
 	*x = ItemIds{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[2]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -189,7 +370,7 @@ func (x *ItemIds) String() string {
 func (*ItemIds) ProtoMessage() {}
 
 func (x *ItemIds) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[2]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -202,7 +383,7 @@ func (x *ItemIds) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemIds.ProtoReflect.Descriptor instead.
 func (*ItemIds) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{2}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ItemIds) GetValues() []string {
@@ -228,7 +409,7 @@ type ChangeItemRequest struct {
 
 func (x *ChangeItemRequest) Reset() {
 	*x = ChangeItemRequest{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[3]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -240,7 +421,7 @@ func (x *ChangeItemRequest) String() string {
 func (*ChangeItemRequest) ProtoMessage() {}
 
 func (x *ChangeItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[3]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -253,7 +434,7 @@ func (x *ChangeItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeItemRequest.ProtoReflect.Descriptor instead.
 func (*ChangeItemRequest) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{3}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ChangeItemRequest) GetWorkspaceId() string {
@@ -314,7 +495,7 @@ type ChangeItemResponse struct {
 
 func (x *ChangeItemResponse) Reset() {
 	*x = ChangeItemResponse{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[4]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -326,7 +507,7 @@ func (x *ChangeItemResponse) String() string {
 func (*ChangeItemResponse) ProtoMessage() {}
 
 func (x *ChangeItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[4]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -339,7 +520,51 @@ func (x *ChangeItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeItemResponse.ProtoReflect.Descriptor instead.
 func (*ChangeItemResponse) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{4}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{6}
+}
+
+type QueueChangeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueueChangeResponse) Reset() {
+	*x = QueueChangeResponse{}
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueueChangeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueueChangeResponse) ProtoMessage() {}
+
+func (x *QueueChangeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueueChangeResponse.ProtoReflect.Descriptor instead.
+func (*QueueChangeResponse) Descriptor() ([]byte, []int) {
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *QueueChangeResponse) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
 }
 
 type DeleteItemRequest struct {
@@ -352,7 +577,7 @@ type DeleteItemRequest struct {
 
 func (x *DeleteItemRequest) Reset() {
 	*x = DeleteItemRequest{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[5]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -364,7 +589,7 @@ func (x *DeleteItemRequest) String() string {
 func (*DeleteItemRequest) ProtoMessage() {}
 
 func (x *DeleteItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[5]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -377,7 +602,7 @@ func (x *DeleteItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteItemRequest.ProtoReflect.Descriptor instead.
 func (*DeleteItemRequest) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{5}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DeleteItemRequest) GetWorkspaceId() string {
@@ -402,7 +627,7 @@ type DeleteItemResponse struct {
 
 func (x *DeleteItemResponse) Reset() {
 	*x = DeleteItemResponse{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[6]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -414,7 +639,7 @@ func (x *DeleteItemResponse) String() string {
 func (*DeleteItemResponse) ProtoMessage() {}
 
 func (x *DeleteItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[6]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -427,7 +652,7 @@ func (x *DeleteItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteItemResponse.ProtoReflect.Descriptor instead.
 func (*DeleteItemResponse) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{6}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{9}
 }
 
 type GetNavigationRequest struct {
@@ -439,7 +664,7 @@ type GetNavigationRequest struct {
 
 func (x *GetNavigationRequest) Reset() {
 	*x = GetNavigationRequest{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[7]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -451,7 +676,7 @@ func (x *GetNavigationRequest) String() string {
 func (*GetNavigationRequest) ProtoMessage() {}
 
 func (x *GetNavigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[7]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -464,7 +689,7 @@ func (x *GetNavigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationRequest.ProtoReflect.Descriptor instead.
 func (*GetNavigationRequest) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{7}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetNavigationRequest) GetWorkspaceId() string {
@@ -483,7 +708,7 @@ type GetNavigationResponse struct {
 
 func (x *GetNavigationResponse) Reset() {
 	*x = GetNavigationResponse{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[8]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -495,7 +720,7 @@ func (x *GetNavigationResponse) String() string {
 func (*GetNavigationResponse) ProtoMessage() {}
 
 func (x *GetNavigationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[8]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -508,7 +733,7 @@ func (x *GetNavigationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationResponse.ProtoReflect.Descriptor instead.
 func (*GetNavigationResponse) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{8}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetNavigationResponse) GetItems() []*GetNavigationResponse_Scope {
@@ -516,6 +741,59 @@ func (x *GetNavigationResponse) GetItems() []*GetNavigationResponse_Scope {
 		return x.Items
 	}
 	return nil
+}
+
+type ListItemsResponse_Group struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Absent for items without a value that the caller may view.
+	Value         *string `protobuf:"bytes,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	Count         int32   `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListItemsResponse_Group) Reset() {
+	*x = ListItemsResponse_Group{}
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListItemsResponse_Group) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListItemsResponse_Group) ProtoMessage() {}
+
+func (x *ListItemsResponse_Group) ProtoReflect() protoreflect.Message {
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListItemsResponse_Group.ProtoReflect.Descriptor instead.
+func (*ListItemsResponse_Group) Descriptor() ([]byte, []int) {
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{3, 0}
+}
+
+func (x *ListItemsResponse_Group) GetValue() string {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return ""
+}
+
+func (x *ListItemsResponse_Group) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
 }
 
 type GetNavigationResponse_Scope struct {
@@ -531,7 +809,7 @@ type GetNavigationResponse_Scope struct {
 
 func (x *GetNavigationResponse_Scope) Reset() {
 	*x = GetNavigationResponse_Scope{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[9]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -543,7 +821,7 @@ func (x *GetNavigationResponse_Scope) String() string {
 func (*GetNavigationResponse_Scope) ProtoMessage() {}
 
 func (x *GetNavigationResponse_Scope) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[9]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -556,7 +834,7 @@ func (x *GetNavigationResponse_Scope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationResponse_Scope.ProtoReflect.Descriptor instead.
 func (*GetNavigationResponse_Scope) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{8, 0}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{11, 0}
 }
 
 func (x *GetNavigationResponse_Scope) GetId() string {
@@ -591,20 +869,49 @@ var File_cmd_server_internal_resourcefixture_fixture_proto protoreflect.FileDesc
 
 const file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc = "" +
 	"\n" +
-	"1cmd/server/internal/resourcefixture/fixture.proto\x12#cmd.server.internal.resourcefixture\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\xc2\x01\n" +
+	"1cmd/server/internal/resourcefixture/fixture.proto\x12#cmd.server.internal.resourcefixture\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\xf3\x01\n" +
 	"\bItemView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
-	"\bscope_id\x18\x02 \x01(\tR\ascopeId\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1a\n" +
-	"\bestimate\x18\x04 \x01(\x05R\bestimate\x12\x16\n" +
-	"\x06status\x18\x05 \x01(\tR\x06status\x12\x1f\n" +
+	"\bscope_id\x18\x02 \x01(\tR\ascopeId\x12\x19\n" +
+	"\x05title\x18\x03 \x01(\tH\x00R\x05title\x88\x01\x01\x12\x1f\n" +
+	"\bestimate\x18\x04 \x01(\x05H\x01R\bestimate\x88\x01\x01\x12\x1b\n" +
+	"\x06status\x18\x05 \x01(\tH\x02R\x06status\x88\x01\x01\x12\x1f\n" +
 	"\vrelated_ids\x18\x06 \x03(\tR\n" +
 	"relatedIds\x12 \n" +
 	"\fsub_item_ids\x18\a \x03(\tR\n" +
-	"subItemIds\"C\n" +
+	"subItemIdsB\b\n" +
+	"\x06_titleB\v\n" +
+	"\t_estimateB\t\n" +
+	"\a_status\"C\n" +
 	"\x0eGetItemRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\"4\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"\xae\x03\n" +
+	"\x10ListItemsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x19\n" +
+	"\x05title\x18\x02 \x01(\tH\x00R\x05title\x88\x01\x01\x12\x1f\n" +
+	"\bestimate\x18\x03 \x01(\x05H\x01R\bestimate\x88\x01\x01\x12\x1b\n" +
+	"\x06status\x18\x04 \x01(\tH\x02R\x06status\x88\x01\x01\x12S\n" +
+	"\x04sort\x18\x05 \x01(\tB:\xbaH7r5R\x05titleR\x06-titleR\bestimateR\t-estimateR\x06statusR\a-statusH\x03R\x04sort\x88\x01\x01\x129\n" +
+	"\x05group\x18\x06 \x01(\tB\x1e\xbaH\x1br\x19R\x05titleR\bestimateR\x06statusH\x04R\x05group\x88\x01\x01\x12 \n" +
+	"\x04page\x18\a \x01(\x05B\a\xbaH\x04\x1a\x02(\x01H\x05R\x04page\x88\x01\x01\x12$\n" +
+	"\x05limit\x18\b \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x06R\x05limit\x88\x01\x01B\b\n" +
+	"\x06_titleB\v\n" +
+	"\t_estimateB\t\n" +
+	"\a_statusB\a\n" +
+	"\x05_sortB\b\n" +
+	"\x06_groupB\a\n" +
+	"\x05_pageB\b\n" +
+	"\x06_limit\"\xb2\x02\n" +
+	"\x11ListItemsResponse\x12C\n" +
+	"\x05items\x18\x01 \x03(\v2-.cmd.server.internal.resourcefixture.ItemViewR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\x12T\n" +
+	"\x06groups\x18\x05 \x03(\v2<.cmd.server.internal.resourcefixture.ListItemsResponse.GroupR\x06groups\x1aB\n" +
+	"\x05Group\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\tH\x00R\x05value\x88\x01\x01\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05countB\b\n" +
+	"\x06_value\"4\n" +
 	"\aItemIds\x12)\n" +
 	"\x06values\x18\x01 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x102\x18\x01\"\x05r\x03\xb0\x01\x01R\x06values\"\x80\x03\n" +
 	"\x11ChangeItemRequest\x12!\n" +
@@ -621,7 +928,9 @@ const file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc = "" +
 	"\x06_titleB\v\n" +
 	"\t_estimateB\t\n" +
 	"\a_status\"\x14\n" +
-	"\x12ChangeItemResponse\"F\n" +
+	"\x12ChangeItemResponse\"0\n" +
+	"\x13QueueChangeResponse\x12\x19\n" +
+	"\bevent_id\x18\x01 \x01(\tR\aeventId\"F\n" +
 	"\x11DeleteItemRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x14\n" +
@@ -634,11 +943,13 @@ const file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1b\n" +
 	"\tparent_id\x18\x03 \x01(\tR\bparentId\x12\x1b\n" +
-	"\tpath_only\x18\x04 \x01(\bR\bpathOnly2\x96\x06\n" +
+	"\tpath_only\x18\x04 \x01(\bR\bpathOnly2\xa3\t\n" +
 	"\x0eFixtureService\x12\xb1\x01\n" +
-	"\aGetItem\x123.cmd.server.internal.resourcefixture.GetItemRequest\x1a-.cmd.server.internal.resourcefixture.ItemView\"B\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x026\x124/api/v1/fixture/workspaces/{workspace_id}/items/{id}\x12\xc4\x01\n" +
+	"\aGetItem\x123.cmd.server.internal.resourcefixture.GetItemRequest\x1a-.cmd.server.internal.resourcefixture.ItemView\"B\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x026\x124/api/v1/fixture/workspaces/{workspace_id}/items/{id}\x12\xb9\x01\n" +
+	"\tListItems\x125.cmd.server.internal.resourcefixture.ListItemsRequest\x1a6.cmd.server.internal.resourcefixture.ListItemsResponse\"=\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x021\x12//api/v1/fixture/workspaces/{workspace_id}/items\x12\xc4\x01\n" +
 	"\n" +
-	"ChangeItem\x126.cmd.server.internal.resourcefixture.ChangeItemRequest\x1a7.cmd.server.internal.resourcefixture.ChangeItemResponse\"E\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x029:\x01*24/api/v1/fixture/workspaces/{workspace_id}/items/{id}\x12\xbb\x01\n" +
+	"ChangeItem\x126.cmd.server.internal.resourcefixture.ChangeItemRequest\x1a7.cmd.server.internal.resourcefixture.ChangeItemResponse\"E\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x029:\x01*24/api/v1/fixture/workspaces/{workspace_id}/items/{id}\x12\xce\x01\n" +
+	"\vQueueChange\x126.cmd.server.internal.resourcefixture.ChangeItemRequest\x1a8.cmd.server.internal.resourcefixture.QueueChangeResponse\"M\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02A:\x01*\"</api/v1/fixture/workspaces/{workspace_id}/items/{id}/changes\x12\xbb\x01\n" +
 	"\n" +
 	"DeleteItem\x126.cmd.server.internal.resourcefixture.DeleteItemRequest\x1a7.cmd.server.internal.resourcefixture.DeleteItemResponse\"<\x82\xd3\xe4\x93\x026*4/api/v1/fixture/workspaces/{workspace_id}/items/{id}\x12\xca\x01\n" +
 	"\rGetNavigation\x129.cmd.server.internal.resourcefixture.GetNavigationRequest\x1a:.cmd.server.internal.resourcefixture.GetNavigationResponse\"B\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x026\x124/api/v1/fixture/workspaces/{workspace_id}/navigationB5Z3cmd/server/internal/resourcefixture;resourcefixtureb\x06proto3"
@@ -655,36 +966,46 @@ func file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP() []byte
 	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescData
 }
 
-var file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_cmd_server_internal_resourcefixture_fixture_proto_goTypes = []any{
 	(*ItemView)(nil),                    // 0: cmd.server.internal.resourcefixture.ItemView
 	(*GetItemRequest)(nil),              // 1: cmd.server.internal.resourcefixture.GetItemRequest
-	(*ItemIds)(nil),                     // 2: cmd.server.internal.resourcefixture.ItemIds
-	(*ChangeItemRequest)(nil),           // 3: cmd.server.internal.resourcefixture.ChangeItemRequest
-	(*ChangeItemResponse)(nil),          // 4: cmd.server.internal.resourcefixture.ChangeItemResponse
-	(*DeleteItemRequest)(nil),           // 5: cmd.server.internal.resourcefixture.DeleteItemRequest
-	(*DeleteItemResponse)(nil),          // 6: cmd.server.internal.resourcefixture.DeleteItemResponse
-	(*GetNavigationRequest)(nil),        // 7: cmd.server.internal.resourcefixture.GetNavigationRequest
-	(*GetNavigationResponse)(nil),       // 8: cmd.server.internal.resourcefixture.GetNavigationResponse
-	(*GetNavigationResponse_Scope)(nil), // 9: cmd.server.internal.resourcefixture.GetNavigationResponse.Scope
+	(*ListItemsRequest)(nil),            // 2: cmd.server.internal.resourcefixture.ListItemsRequest
+	(*ListItemsResponse)(nil),           // 3: cmd.server.internal.resourcefixture.ListItemsResponse
+	(*ItemIds)(nil),                     // 4: cmd.server.internal.resourcefixture.ItemIds
+	(*ChangeItemRequest)(nil),           // 5: cmd.server.internal.resourcefixture.ChangeItemRequest
+	(*ChangeItemResponse)(nil),          // 6: cmd.server.internal.resourcefixture.ChangeItemResponse
+	(*QueueChangeResponse)(nil),         // 7: cmd.server.internal.resourcefixture.QueueChangeResponse
+	(*DeleteItemRequest)(nil),           // 8: cmd.server.internal.resourcefixture.DeleteItemRequest
+	(*DeleteItemResponse)(nil),          // 9: cmd.server.internal.resourcefixture.DeleteItemResponse
+	(*GetNavigationRequest)(nil),        // 10: cmd.server.internal.resourcefixture.GetNavigationRequest
+	(*GetNavigationResponse)(nil),       // 11: cmd.server.internal.resourcefixture.GetNavigationResponse
+	(*ListItemsResponse_Group)(nil),     // 12: cmd.server.internal.resourcefixture.ListItemsResponse.Group
+	(*GetNavigationResponse_Scope)(nil), // 13: cmd.server.internal.resourcefixture.GetNavigationResponse.Scope
 }
 var file_cmd_server_internal_resourcefixture_fixture_proto_depIdxs = []int32{
-	2, // 0: cmd.server.internal.resourcefixture.ChangeItemRequest.related_ids:type_name -> cmd.server.internal.resourcefixture.ItemIds
-	2, // 1: cmd.server.internal.resourcefixture.ChangeItemRequest.sub_item_ids:type_name -> cmd.server.internal.resourcefixture.ItemIds
-	9, // 2: cmd.server.internal.resourcefixture.GetNavigationResponse.items:type_name -> cmd.server.internal.resourcefixture.GetNavigationResponse.Scope
-	1, // 3: cmd.server.internal.resourcefixture.FixtureService.GetItem:input_type -> cmd.server.internal.resourcefixture.GetItemRequest
-	3, // 4: cmd.server.internal.resourcefixture.FixtureService.ChangeItem:input_type -> cmd.server.internal.resourcefixture.ChangeItemRequest
-	5, // 5: cmd.server.internal.resourcefixture.FixtureService.DeleteItem:input_type -> cmd.server.internal.resourcefixture.DeleteItemRequest
-	7, // 6: cmd.server.internal.resourcefixture.FixtureService.GetNavigation:input_type -> cmd.server.internal.resourcefixture.GetNavigationRequest
-	0, // 7: cmd.server.internal.resourcefixture.FixtureService.GetItem:output_type -> cmd.server.internal.resourcefixture.ItemView
-	4, // 8: cmd.server.internal.resourcefixture.FixtureService.ChangeItem:output_type -> cmd.server.internal.resourcefixture.ChangeItemResponse
-	6, // 9: cmd.server.internal.resourcefixture.FixtureService.DeleteItem:output_type -> cmd.server.internal.resourcefixture.DeleteItemResponse
-	8, // 10: cmd.server.internal.resourcefixture.FixtureService.GetNavigation:output_type -> cmd.server.internal.resourcefixture.GetNavigationResponse
-	7, // [7:11] is the sub-list for method output_type
-	3, // [3:7] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	0,  // 0: cmd.server.internal.resourcefixture.ListItemsResponse.items:type_name -> cmd.server.internal.resourcefixture.ItemView
+	12, // 1: cmd.server.internal.resourcefixture.ListItemsResponse.groups:type_name -> cmd.server.internal.resourcefixture.ListItemsResponse.Group
+	4,  // 2: cmd.server.internal.resourcefixture.ChangeItemRequest.related_ids:type_name -> cmd.server.internal.resourcefixture.ItemIds
+	4,  // 3: cmd.server.internal.resourcefixture.ChangeItemRequest.sub_item_ids:type_name -> cmd.server.internal.resourcefixture.ItemIds
+	13, // 4: cmd.server.internal.resourcefixture.GetNavigationResponse.items:type_name -> cmd.server.internal.resourcefixture.GetNavigationResponse.Scope
+	1,  // 5: cmd.server.internal.resourcefixture.FixtureService.GetItem:input_type -> cmd.server.internal.resourcefixture.GetItemRequest
+	2,  // 6: cmd.server.internal.resourcefixture.FixtureService.ListItems:input_type -> cmd.server.internal.resourcefixture.ListItemsRequest
+	5,  // 7: cmd.server.internal.resourcefixture.FixtureService.ChangeItem:input_type -> cmd.server.internal.resourcefixture.ChangeItemRequest
+	5,  // 8: cmd.server.internal.resourcefixture.FixtureService.QueueChange:input_type -> cmd.server.internal.resourcefixture.ChangeItemRequest
+	8,  // 9: cmd.server.internal.resourcefixture.FixtureService.DeleteItem:input_type -> cmd.server.internal.resourcefixture.DeleteItemRequest
+	10, // 10: cmd.server.internal.resourcefixture.FixtureService.GetNavigation:input_type -> cmd.server.internal.resourcefixture.GetNavigationRequest
+	0,  // 11: cmd.server.internal.resourcefixture.FixtureService.GetItem:output_type -> cmd.server.internal.resourcefixture.ItemView
+	3,  // 12: cmd.server.internal.resourcefixture.FixtureService.ListItems:output_type -> cmd.server.internal.resourcefixture.ListItemsResponse
+	6,  // 13: cmd.server.internal.resourcefixture.FixtureService.ChangeItem:output_type -> cmd.server.internal.resourcefixture.ChangeItemResponse
+	7,  // 14: cmd.server.internal.resourcefixture.FixtureService.QueueChange:output_type -> cmd.server.internal.resourcefixture.QueueChangeResponse
+	9,  // 15: cmd.server.internal.resourcefixture.FixtureService.DeleteItem:output_type -> cmd.server.internal.resourcefixture.DeleteItemResponse
+	11, // 16: cmd.server.internal.resourcefixture.FixtureService.GetNavigation:output_type -> cmd.server.internal.resourcefixture.GetNavigationResponse
+	11, // [11:17] is the sub-list for method output_type
+	5,  // [5:11] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_cmd_server_internal_resourcefixture_fixture_proto_init() }
@@ -692,14 +1013,17 @@ func file_cmd_server_internal_resourcefixture_fixture_proto_init() {
 	if File_cmd_server_internal_resourcefixture_fixture_proto != nil {
 		return
 	}
-	file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[3].OneofWrappers = []any{}
+	file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[0].OneofWrappers = []any{}
+	file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[2].OneofWrappers = []any{}
+	file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[5].OneofWrappers = []any{}
+	file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc), len(file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

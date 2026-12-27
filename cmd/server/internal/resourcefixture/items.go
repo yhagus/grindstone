@@ -3,6 +3,8 @@ package resourcefixture
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 
 	"gorm.io/gorm"
 
@@ -40,6 +42,28 @@ type itemLink struct {
 
 func (itemLink) TableName() string { return "fixture_item_links" }
 
+// finishedJob marks a queued change as made, so that a second delivery of its
+// event changes nothing.
+type finishedJob struct{ ID string }
+
+func (finishedJob) TableName() string { return "fixture_item_jobs" }
+
+// itemAccess tells what decides who may view an item and its fields.
+var itemAccess = data.RecordAccess{
+	Table: "fixture_items", View: biz.ViewWorkItem,
+	Creator: "record.creator_id", Assignees: "SELECT user_id FROM fixture_item_assignees WHERE item_id = record.id",
+	ViewField: biz.ViewWorkItemField,
+	Fields:    map[string]string{"title": "record.title", "estimate": "record.estimate", "status": "record.status"},
+}
+
+// visibleItem is an item as an actor sees it. The fields that they may not view
+// are nil.
+type visibleItem struct {
+	ID, ScopeID   string
+	Title, Status *string
+	Estimate      *int32
+}
+
 // Items finds fixture items for the preview of effective permissions.
 type Items struct{ Store *data.Store }
 
@@ -69,10 +93,30 @@ func findItem(tx *gorm.DB, workspaceID, id string) (item, biz.Resource, error) {
 	return found, resource, err
 }
 
-func findLinks(tx *gorm.DB, itemID string, kind linkKind) ([]string, error) {
-	var ids []string
-	err := tx.Model(&itemLink{}).Where("item_id = ? AND kind = ?", itemID, kind).Order("other_id").Pluck("other_id", &ids).Error
-	return ids, err
+// viewItems returns the reply for each of items. visible are all items that the
+// actor may view, and links to others are left out.
+func viewItems(tx, visible *gorm.DB, items []visibleItem) ([]*ItemView, error) {
+	views := make([]*ItemView, len(items))
+	byID := map[string]*ItemView{}
+	for i, found := range items {
+		views[i] = &ItemView{Id: found.ID, ScopeId: found.ScopeID, Title: found.Title, Estimate: found.Estimate, Status: found.Status}
+		byID[found.ID] = views[i]
+	}
+	var links []itemLink
+	err := tx.Table("fixture_item_links AS link").Select("link.*").Joins("JOIN (?) AS other ON other.id = link.other_id", visible).
+		Where("link.item_id IN ?", slices.Collect(maps.Keys(byID))).Order("link.other_id").Scan(&links).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, link := range links {
+		view := byID[link.ItemID]
+		if link.Kind == relationship {
+			view.RelatedIds = append(view.RelatedIds, link.OtherID)
+		} else {
+			view.SubItemIds = append(view.SubItemIds, link.OtherID)
+		}
+	}
+	return views, nil
 }
 
 // replaceLinks makes others the only links of that kind.

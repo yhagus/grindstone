@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"strings"
 	"time"
@@ -133,7 +134,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	var servers []transport.Server
 	if role != roleWorker {
 		transports := server.NewTransports(cfg, services, guard, observer)
-		registerResourceFixture(transports, store)
+		registerResourceFixture(transports, store, outbox)
 		servers = append(servers, transports...)
 	}
 	if role != roleAPI {
@@ -181,6 +182,7 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 		send = smtp.Send
 	}
 	handlers := fixtureHandlers(store)
+	maps.Copy(handlers, resourceFixtureHandlers(store, outbox))
 	for _, kind := range mail.Kinds() {
 		handlers[kind] = send
 	}

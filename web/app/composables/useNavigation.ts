@@ -37,9 +37,10 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
     return isOpeningWorkspace.value ? [] : STAFF_SECTIONS;
   });
 
-  function isVisible({ visibleTo, isForEveryAssigner }: Destination): boolean {
+  function isVisible({ visibleTo, visibleAnywhereTo }: Destination): boolean {
     if (!visibleTo) return true;
-    if (isForEveryAssigner && tree.value && canAssignSomewhere(tree.value)) return true;
+    if (visibleAnywhereTo && tree.value && holdsSomewhere(tree.value, visibleAnywhereTo))
+      return true;
     if (typeof visibleTo !== "string") return visibleTo.some(can);
     return profile.value?.permissions.includes(visibleTo) ?? false;
   }

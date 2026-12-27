@@ -30,6 +30,7 @@ const hasConflict = ref(false);
 
 const edits = computed(() => findCategoryEdits(original.value, content.value));
 const isEdited = computed(() => Object.values(edits.value).some((edit) => edit !== undefined));
+reportUnsavedEdits(isEdited);
 
 // An edit in progress keeps its own start, so that the API can tell when it is out of date.
 watch(

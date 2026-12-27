@@ -15,11 +15,21 @@ export type ProjectSettings = Pick<
   | "defaultAssigneeId"
   | "timeZone"
   | "visibility"
+  | "workflowId"
 > & { features: components["schemas"]["v1FeatureSetting"][] };
 
 export function readProjectSettings(project: Project): ProjectSettings {
-  const { name, identifier, description, icon, leadId, defaultAssigneeId, timeZone, visibility } =
-    project;
+  const {
+    name,
+    identifier,
+    description,
+    icon,
+    leadId,
+    defaultAssigneeId,
+    timeZone,
+    visibility,
+    workflowId,
+  } = project;
   return {
     name,
     identifier,
@@ -29,6 +39,7 @@ export function readProjectSettings(project: Project): ProjectSettings {
     defaultAssigneeId,
     timeZone,
     visibility,
+    workflowId,
     features: project.features.map(({ key, enabled }) => ({ key, enabled })),
   };
 }
@@ -53,6 +64,7 @@ export function findProjectEdits(
     defaultAssigneeId: changed("defaultAssigneeId"),
     timeZone: changed("timeZone"),
     visibility: changed("visibility"),
+    workflowId: changed("workflowId"),
     features: changed("features"),
   });
 }

@@ -227,6 +227,26 @@ func testLockOrder(t *testing.T) {
 			}
 			s.requireHeld(t, host+" "+s.w.ID+" Owner")
 		})
+		// Both change every folder and list that the user created.
+		t.Run("the end of an account and a purge of its work", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("purging-host-%d", round))
+			for i, deletionFirst := range []bool{false, true} {
+				id, author := s.member(t, fmt.Sprintf("purged-%t-%d", deletionFirst, round), s.roles(t)["Admin"])
+				p, _ := s.project(t, author, fmt.Sprintf("GONE%d", i), "", 201, "")
+				var last node
+				for range 5 {
+					last, _ = s.add(t, author, "list", p.ID, "Work", "", 201, "")
+				}
+				path := s.path("trash/" + s.discard(t, author, "project", p.ID))
+				end, purge := request("DELETE", "users/"+id, "", a.token, 204), request("DELETE", path, "", s.owner, 204)
+				if deletionFirst {
+					meet(t, "project_nodes", last.ID, end, purge)
+				} else {
+					meet(t, "project_nodes", last.ID, purge, end)
+				}
+			}
+			s.requireTree(t, s.owner)
+		})
 		t.Run("a new holder, then a first grant", func(t *testing.T) {
 			name := fmt.Sprintf("joining%d", round)
 			b, _ := apiHTTP(t, a.base, "POST", "roles", `{"name":"`+name+`","permissions":[]}`, a.token, 201, "")

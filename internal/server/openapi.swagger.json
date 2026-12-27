@@ -56,6 +56,10 @@
       "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     },
     {
+      "name": "TrashService",
+      "description": "TrashService deletes projects, folders and lists, brings them back and removes\nthem for good."
+    },
+    {
       "name": "TreeService",
       "description": "TreeService arranges the projects of a workspace into folders and lists, and\nshows each to those who may see its content."
     }
@@ -1605,6 +1609,40 @@
           "TreeService"
         ]
       },
+      "delete": {
+        "description": "Moves the folder to the Trash with everything in it, also what the caller may not see. What was in the Trash before stays a deletion of its own. Needs folder.delete at the folder.",
+        "operationId": "TrashService_DeleteFolder",
+        "responses": {
+          "204": {
+            "description": "It is in the Trash."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      },
       "patch": {
         "description": "Changes the given fields. Needs folder.update at the folder. Fails with 409 TREE_CHANGED when the folder changed after the edit started.",
         "operationId": "TreeService_UpdateFolder",
@@ -1932,6 +1970,40 @@
         ],
         "tags": [
           "TreeService"
+        ]
+      },
+      "delete": {
+        "description": "Moves the list to the Trash. Needs list.delete at the folder or project that holds it.",
+        "operationId": "TrashService_DeleteList",
+        "responses": {
+          "204": {
+            "description": "It is in the Trash."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TrashService"
         ]
       },
       "patch": {
@@ -2484,6 +2556,40 @@
           "ProjectService"
         ]
       },
+      "delete": {
+        "description": "Moves the project to the Trash with everything in it. It is in no list and answers 404 NOT_FOUND until it is restored, and keeps its identifiers and roles. Needs project.delete in the project.",
+        "operationId": "TrashService_DeleteProject",
+        "responses": {
+          "204": {
+            "description": "It is in the Trash."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      },
       "patch": {
         "description": "Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does.",
         "operationId": "ProjectService_UpdateProject",
@@ -2522,6 +2628,53 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/ProjectServiceUpdateProjectBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/archive": {
+      "post": {
+        "description": "Sets the project aside. It stays readable, and never expires. Every change of it, its folders and its lists fails with 409 PROJECT_ARCHIVED until it is unarchived, except a deletion and an assignment of roles. Needs project.update in the project. Fails with 409 PROJECT_CHANGED when the project changed after the edit started.",
+        "operationId": "ProjectService_ArchiveProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProjectView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectServiceArchiveProjectBody"
             }
           }
         ],
@@ -2674,6 +2827,53 @@
         ],
         "tags": [
           "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/unarchive": {
+      "post": {
+        "description": "Ends the archiving of the project. Needs project.update in the project. Fails with 409 PROJECT_CHANGED when the project changed after the edit started.",
+        "operationId": "ProjectService_UnarchiveProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProjectView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectServiceUnarchiveProjectBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectService"
         ]
       }
     },
@@ -3077,6 +3277,202 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/trash": {
+      "get": {
+        "description": "Lists the deletions of a workspace, the latest first. The caller finds what they could see before and may delete or purge, and the total counts no others. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "TrashService_ListTrash",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTrashResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/trash-settings": {
+      "get": {
+        "description": "How many days the workspace keeps what was deleted. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "TrashService_GetTrashSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TrashSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      },
+      "patch": {
+        "description": "Changes how many days the workspace keeps what was deleted. It counts for everything in the Trash at once. Needs trash.purge in the whole workspace.",
+        "operationId": "TrashService_UpdateTrashSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TrashSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TrashServiceUpdateTrashSettingsBody"
+            }
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/trash/{deletionId}": {
+      "delete": {
+        "description": "Removes what was deleted for good, with everything that is still in it, also deletions of their own. Needs trash.purge there. Answers 404 NOT_FOUND for what the caller may not see.",
+        "operationId": "TrashService_PurgeDeletion",
+        "responses": {
+          "204": {
+            "description": "It is gone."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "deletionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/trash/{deletionId}/restore": {
+      "post": {
+        "description": "Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see.",
+        "operationId": "TrashService_RestoreDeletion",
+        "responses": {
+          "204": {
+            "description": "It is back."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "deletionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/TrashServiceRestoreDeletionBody"
+            }
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/tree": {
       "get": {
         "description": "Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -3370,6 +3766,19 @@
         "roleIds"
       ]
     },
+    "ProjectServiceArchiveProjectBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the ProjectView that the change started from."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
     "ProjectServiceCreateProjectBody": {
       "type": "object",
       "properties": {
@@ -3425,6 +3834,19 @@
       "required": [
         "name",
         "identifier"
+      ]
+    },
+    "ProjectServiceUnarchiveProjectBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the ProjectView that the change started from."
+        }
+      },
+      "required": [
+        "updatedAt"
       ]
     },
     "ProjectServiceUpdateProjectBody": {
@@ -3545,6 +3967,27 @@
           "$ref": "#/definitions/v1Permissions"
         }
       }
+    },
+    "TrashServiceRestoreDeletionBody": {
+      "type": "object",
+      "properties": {
+        "parentId": {
+          "type": "string",
+          "description": "Another folder of the same project, or empty for its root. Without it a folder\nor list returns to where it was. A project has no parent."
+        }
+      }
+    },
+    "TrashServiceUpdateTrashSettingsBody": {
+      "type": "object",
+      "properties": {
+        "retentionDays": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "retentionDays"
+      ]
     },
     "TreeNode": {
       "type": "object",
@@ -3699,12 +4142,29 @@
           "type": "integer",
           "format": "int32",
           "description": "The lists that the caller sees at any depth."
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ProjectViewFeature"
+          },
+          "description": "In the order of the project. Empty for a path."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "private"
+          ],
+          "description": "Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it."
         }
       },
       "required": [
         "id",
         "pathOnly",
-        "permissions"
+        "permissions",
+        "features"
       ]
     },
     "TreeServiceCreateFolderBody": {
@@ -4866,6 +5326,36 @@
         "limit"
       ]
     },
+    "v1ListTrashResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TrashItem"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListUserSessionsResponse": {
       "type": "array",
       "items": {
@@ -5885,6 +6375,100 @@
         "availableIdentities"
       ]
     },
+    "v1TrashItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The ID of the deletion."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "list"
+          ],
+          "description": "What was deleted."
+        },
+        "resourceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectName": {
+          "type": "string",
+          "description": "Absent when the caller may not see the project."
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deletedBy": {
+          "$ref": "#/definitions/v1TrashItemUser",
+          "description": "Absent once the user is deleted."
+        },
+        "purgeAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the cleanup removes it for good, by the current retention."
+        },
+        "canRestore": {
+          "type": "boolean",
+          "description": "Whether the caller has the rights to restore it, to some place at least."
+        },
+        "canPurge": {
+          "type": "boolean"
+        }
+      },
+      "description": "TrashItem is one deletion, with everything that went to the Trash in it.",
+      "required": [
+        "id",
+        "kind",
+        "resourceId",
+        "name",
+        "projectId",
+        "deletedAt",
+        "purgeAt",
+        "canRestore",
+        "canPurge"
+      ]
+    },
+    "v1TrashItemUser": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1TrashSettings": {
+      "type": "object",
+      "properties": {
+        "retentionDays": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "retentionDays"
+      ]
+    },
     "v1Tree": {
       "type": "object",
       "properties": {
@@ -6600,9 +7184,11 @@
             "DELEGATION_EXCEEDED",
             "PROJECT_IDENTIFIER_TAKEN",
             "PROJECT_CHANGED",
+            "PROJECT_ARCHIVED",
             "TREE_CHANGED",
             "MOVE_INTO_DESCENDANT",
             "MOVE_OUTSIDE_PROJECT",
+            "RESTORE_PARENT_UNAVAILABLE",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

@@ -82,6 +82,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("projects", testProjects)
 	t.Run("tree", testTree)
 	t.Run("sharing", testSharing)
+	t.Run("trash", testTrash)
 	t.Run("effective permissions", testEffectivePermissions)
 	t.Run("access to resources", testResourceAccess)
 	t.Run("invited roles", testInvitedRoles)

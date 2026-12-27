@@ -19,6 +19,7 @@ func TestQueue(t *testing.T) {
 	in := install(t)
 	t.Run("production image", func(t *testing.T) { testMail(t, in) })
 	t.Run("redis", func(t *testing.T) { testRedis(t, in) })
+	t.Run("trash", func(t *testing.T) { testTrash(t, in) })
 	t.Run("test event", func(t *testing.T) { testEvent(t, in) })
 }
 
@@ -151,6 +152,66 @@ func testRedis(t *testing.T, in *installation) {
 			}
 		}
 	})
+}
+
+// testTrash loses the tasks of the cleanup together with the worker that ran one.
+// Only PostgreSQL knows then what has to be purged.
+func testTrash(t *testing.T, in *installation) {
+	compose(t, "stop", "worker")
+	replace(t, []string{"api"}, "EMAIL_VERIFICATION_ENABLED=false")
+	ada := in.register(t)
+	var admin, session struct{ AccessToken string }
+	post(t, "login", adminLogin, 200, &admin)
+	post(t, "login", `{"email":"`+ada.Email+`","password":"correct-horse"}`, 200, &session)
+	create := func(token, path, body string) string {
+		t.Helper()
+		var created struct{ ID string }
+		request(t, "POST", path, body, token, 201, &created)
+		return created.ID
+	}
+	workspaceID := create(admin.AccessToken, "workspaces", `{"name":"Cleaning","slug":"cleaning","ownerEmail":"`+ada.Email+`"}`)
+	workspace := "workspaces/" + workspaceID
+	project := create(session.AccessToken, workspace+"/projects", `{"name":"Atlas","identifier":"ATL"}`)
+	trash := func() []string {
+		t.Helper()
+		var page struct{ Items []struct{ ID, Name string } }
+		request(t, "GET", workspace+"/trash", "", session.AccessToken, 200, &page)
+		var found []string
+		for _, i := range page.Items {
+			found = append(found, i.Name+" "+i.ID)
+		}
+		return found
+	}
+	deletion := func(name string) string {
+		t.Helper()
+		list := create(session.AccessToken, workspace+"/projects/"+project+"/lists", `{"name":"`+name+`"}`)
+		request(t, "DELETE", workspace+"/lists/"+list, "", session.AccessToken, 204, nil)
+		_, id, _ := strings.Cut(trash()[0], " ")
+		return id
+	}
+	kept, expired := deletion("Kept"), deletion("Expired")
+	in.state.BackdateDeletion(t, expired, 31*24*time.Hour)
+
+	release := in.state.HoldRow(t, "workspaces", workspaceID)
+	cleaning := []string{"TRASH_CLEANUP_INTERVAL=1s", "WORKER_CONCURRENCY=1"}
+	replace(t, []string{"worker"}, cleaning...)
+	in.state.AwaitBlocked(t, 1)
+	client := openRedis(t)
+	support.Poll(t, deliveryLimit, "a second task", func() bool {
+		waiting, err := client.LLen(t.Context(), "asynq:{default}:pending").Result()
+		return err == nil && waiting > 0
+	})
+	compose(t, "kill", "worker")
+	if err := client.FlushAll(t.Context()).Err(); err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if got, want := trash(), []string{"Kept " + kept, "Expired " + expired}; !slices.Equal(got, want) {
+		t.Fatalf("the Trash holds %q, want %q", got, want)
+	}
+
+	replace(t, []string{"worker"}, cleaning...)
+	support.Poll(t, deliveryLimit, "the purge", func() bool { return slices.Equal(trash(), []string{"Kept " + kept}) })
 }
 
 // testEvent follows an event that is not mail. Each account records one, whose

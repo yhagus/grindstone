@@ -73,6 +73,10 @@ func TestWorkspaceRoleUpgrade(t *testing.T) {
 		t.Error("the rollback left the scopes")
 	}
 	migrate("up")
+	// The server needs the later migrations too.
+	if out, err := exec.CommandContext(t.Context(), "make", "db-migrate").CombinedOutput(); err != nil {
+		t.Fatalf("migrate: %v\n%s", err, out)
+	}
 
 	addr, _, _ := startServer(t, generousLimits...)
 	a := identityAdmin{base: "http://" + addr, state: state}

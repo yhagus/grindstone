@@ -116,7 +116,8 @@ type EffectiveAccessRepo interface {
 	accessReader
 	memberWorkspaceReader
 	workspaceAccessReader
-	// Scope returns the scope with id of the workspace, or NotFound.
+	// Scope returns the scope with id of the workspace, or NotFound, also for one in
+	// the Trash.
 	Scope(ctx context.Context, workspaceID, id string) (Scope, error)
 }
 

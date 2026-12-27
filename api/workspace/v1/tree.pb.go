@@ -1124,7 +1124,10 @@ type Tree_Project struct {
 	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3,oneof" json:"updated_at,omitempty"`
 	Permissions []string               `protobuf:"bytes,8,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	// The lists that the caller sees at any depth.
-	ListCount     *int32 `protobuf:"varint,9,opt,name=list_count,json=listCount,proto3,oneof" json:"list_count,omitempty"`
+	ListCount *int32 `protobuf:"varint,9,opt,name=list_count,json=listCount,proto3,oneof" json:"list_count,omitempty"`
+	// In the order of the project. Empty for a path.
+	Features      []*ProjectView_Feature `protobuf:"bytes,10,rep,name=features,proto3" json:"features,omitempty"`
+	Visibility    *string                `protobuf:"bytes,11,opt,name=visibility,proto3,oneof" json:"visibility,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1220,6 +1223,20 @@ func (x *Tree_Project) GetListCount() int32 {
 		return *x.ListCount
 	}
 	return 0
+}
+
+func (x *Tree_Project) GetFeatures() []*ProjectView_Feature {
+	if x != nil {
+		return x.Features
+	}
+	return nil
+}
+
+func (x *Tree_Project) GetVisibility() string {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return ""
 }
 
 type Tree_Node struct {
@@ -1352,7 +1369,7 @@ var File_api_workspace_v1_tree_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_tree_proto_rawDesc = "" +
 	"\n" +
-	"\x1bapi/workspace/v1/tree.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc5\x04\n" +
+	"\x1bapi/workspace/v1/tree.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1eapi/workspace/v1/project.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc5\x04\n" +
 	"\bNodeView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1d\n" +
@@ -1381,10 +1398,10 @@ const file_api_workspace_v1_tree_proto_rawDesc = "" +
 	"identifier\x88\x01\x01B\a\n" +
 	"\x05_nameB\r\n" +
 	"\v_identifierB\r\n" +
-	"\v_restricted\"\xbe\a\n" +
+	"\v_restricted\"\xb5\b\n" +
 	"\x04Tree\x12:\n" +
 	"\bprojects\x18\x01 \x03(\v2\x1e.api.workspace.v1.Tree.ProjectR\bprojects\x121\n" +
-	"\x05nodes\x18\x02 \x03(\v2\x1b.api.workspace.v1.Tree.NodeR\x05nodes\x1a\xa4\x03\n" +
+	"\x05nodes\x18\x02 \x03(\v2\x1b.api.workspace.v1.Tree.NodeR\x05nodes\x1a\x9b\x04\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tpath_only\x18\x02 \x01(\bR\bpathOnly\x12\x17\n" +
@@ -1399,13 +1416,19 @@ const file_api_workspace_v1_tree_proto_rawDesc = "" +
 	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampH\x04R\tupdatedAt\x88\x01\x01\x12 \n" +
 	"\vpermissions\x18\b \x03(\tR\vpermissions\x12\"\n" +
 	"\n" +
-	"list_count\x18\t \x01(\x05H\x05R\tlistCount\x88\x01\x01B\a\n" +
+	"list_count\x18\t \x01(\x05H\x05R\tlistCount\x88\x01\x01\x12A\n" +
+	"\bfeatures\x18\n" +
+	" \x03(\v2%.api.workspace.v1.ProjectView.FeatureR\bfeatures\x12#\n" +
+	"\n" +
+	"visibility\x18\v \x01(\tH\x06R\n" +
+	"visibility\x88\x01\x01B\a\n" +
 	"\x05_nameB\r\n" +
 	"\v_identifierB\a\n" +
 	"\x05_iconB\x0e\n" +
 	"\f_archived_atB\r\n" +
 	"\v_updated_atB\r\n" +
-	"\v_list_count\x1a\x9f\x03\n" +
+	"\v_list_countB\r\n" +
+	"\v_visibility\x1a\x9f\x03\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1d\n" +
@@ -1571,6 +1594,7 @@ var file_api_workspace_v1_tree_proto_goTypes = []any{
 	(*Tree_Project)(nil),             // 15: api.workspace.v1.Tree.Project
 	(*Tree_Node)(nil),                // 16: api.workspace.v1.Tree.Node
 	(*timestamppb.Timestamp)(nil),    // 17: google.protobuf.Timestamp
+	(*ProjectView_Feature)(nil),      // 18: api.workspace.v1.ProjectView.Feature
 }
 var file_api_workspace_v1_tree_proto_depIdxs = []int32{
 	14, // 0: api.workspace.v1.NodeView.ancestors:type_name -> api.workspace.v1.NodeView.Ancestor
@@ -1586,34 +1610,35 @@ var file_api_workspace_v1_tree_proto_depIdxs = []int32{
 	17, // 10: api.workspace.v1.RestrictFolderRequest.updated_at:type_name -> google.protobuf.Timestamp
 	17, // 11: api.workspace.v1.Tree.Project.archived_at:type_name -> google.protobuf.Timestamp
 	17, // 12: api.workspace.v1.Tree.Project.updated_at:type_name -> google.protobuf.Timestamp
-	17, // 13: api.workspace.v1.Tree.Node.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 14: api.workspace.v1.TreeService.GetTree:input_type -> api.workspace.v1.GetTreeRequest
-	3,  // 15: api.workspace.v1.TreeService.ListProjectLists:input_type -> api.workspace.v1.ListProjectListsRequest
-	5,  // 16: api.workspace.v1.TreeService.CreateFolder:input_type -> api.workspace.v1.CreateFolderRequest
-	6,  // 17: api.workspace.v1.TreeService.CreateList:input_type -> api.workspace.v1.CreateListRequest
-	7,  // 18: api.workspace.v1.TreeService.GetFolder:input_type -> api.workspace.v1.GetFolderRequest
-	8,  // 19: api.workspace.v1.TreeService.GetList:input_type -> api.workspace.v1.GetListRequest
-	9,  // 20: api.workspace.v1.TreeService.UpdateFolder:input_type -> api.workspace.v1.UpdateFolderRequest
-	10, // 21: api.workspace.v1.TreeService.UpdateList:input_type -> api.workspace.v1.UpdateListRequest
-	11, // 22: api.workspace.v1.TreeService.MoveFolder:input_type -> api.workspace.v1.MoveFolderRequest
-	13, // 23: api.workspace.v1.TreeService.RestrictFolder:input_type -> api.workspace.v1.RestrictFolderRequest
-	12, // 24: api.workspace.v1.TreeService.MoveList:input_type -> api.workspace.v1.MoveListRequest
-	1,  // 25: api.workspace.v1.TreeService.GetTree:output_type -> api.workspace.v1.Tree
-	4,  // 26: api.workspace.v1.TreeService.ListProjectLists:output_type -> api.workspace.v1.ListProjectListsResponse
-	0,  // 27: api.workspace.v1.TreeService.CreateFolder:output_type -> api.workspace.v1.NodeView
-	0,  // 28: api.workspace.v1.TreeService.CreateList:output_type -> api.workspace.v1.NodeView
-	0,  // 29: api.workspace.v1.TreeService.GetFolder:output_type -> api.workspace.v1.NodeView
-	0,  // 30: api.workspace.v1.TreeService.GetList:output_type -> api.workspace.v1.NodeView
-	0,  // 31: api.workspace.v1.TreeService.UpdateFolder:output_type -> api.workspace.v1.NodeView
-	0,  // 32: api.workspace.v1.TreeService.UpdateList:output_type -> api.workspace.v1.NodeView
-	0,  // 33: api.workspace.v1.TreeService.MoveFolder:output_type -> api.workspace.v1.NodeView
-	0,  // 34: api.workspace.v1.TreeService.RestrictFolder:output_type -> api.workspace.v1.NodeView
-	0,  // 35: api.workspace.v1.TreeService.MoveList:output_type -> api.workspace.v1.NodeView
-	25, // [25:36] is the sub-list for method output_type
-	14, // [14:25] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	18, // 13: api.workspace.v1.Tree.Project.features:type_name -> api.workspace.v1.ProjectView.Feature
+	17, // 14: api.workspace.v1.Tree.Node.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 15: api.workspace.v1.TreeService.GetTree:input_type -> api.workspace.v1.GetTreeRequest
+	3,  // 16: api.workspace.v1.TreeService.ListProjectLists:input_type -> api.workspace.v1.ListProjectListsRequest
+	5,  // 17: api.workspace.v1.TreeService.CreateFolder:input_type -> api.workspace.v1.CreateFolderRequest
+	6,  // 18: api.workspace.v1.TreeService.CreateList:input_type -> api.workspace.v1.CreateListRequest
+	7,  // 19: api.workspace.v1.TreeService.GetFolder:input_type -> api.workspace.v1.GetFolderRequest
+	8,  // 20: api.workspace.v1.TreeService.GetList:input_type -> api.workspace.v1.GetListRequest
+	9,  // 21: api.workspace.v1.TreeService.UpdateFolder:input_type -> api.workspace.v1.UpdateFolderRequest
+	10, // 22: api.workspace.v1.TreeService.UpdateList:input_type -> api.workspace.v1.UpdateListRequest
+	11, // 23: api.workspace.v1.TreeService.MoveFolder:input_type -> api.workspace.v1.MoveFolderRequest
+	13, // 24: api.workspace.v1.TreeService.RestrictFolder:input_type -> api.workspace.v1.RestrictFolderRequest
+	12, // 25: api.workspace.v1.TreeService.MoveList:input_type -> api.workspace.v1.MoveListRequest
+	1,  // 26: api.workspace.v1.TreeService.GetTree:output_type -> api.workspace.v1.Tree
+	4,  // 27: api.workspace.v1.TreeService.ListProjectLists:output_type -> api.workspace.v1.ListProjectListsResponse
+	0,  // 28: api.workspace.v1.TreeService.CreateFolder:output_type -> api.workspace.v1.NodeView
+	0,  // 29: api.workspace.v1.TreeService.CreateList:output_type -> api.workspace.v1.NodeView
+	0,  // 30: api.workspace.v1.TreeService.GetFolder:output_type -> api.workspace.v1.NodeView
+	0,  // 31: api.workspace.v1.TreeService.GetList:output_type -> api.workspace.v1.NodeView
+	0,  // 32: api.workspace.v1.TreeService.UpdateFolder:output_type -> api.workspace.v1.NodeView
+	0,  // 33: api.workspace.v1.TreeService.UpdateList:output_type -> api.workspace.v1.NodeView
+	0,  // 34: api.workspace.v1.TreeService.MoveFolder:output_type -> api.workspace.v1.NodeView
+	0,  // 35: api.workspace.v1.TreeService.RestrictFolder:output_type -> api.workspace.v1.NodeView
+	0,  // 36: api.workspace.v1.TreeService.MoveList:output_type -> api.workspace.v1.NodeView
+	26, // [26:37] is the sub-list for method output_type
+	15, // [15:26] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_tree_proto_init() }
@@ -1621,6 +1646,7 @@ func file_api_workspace_v1_tree_proto_init() {
 	if File_api_workspace_v1_tree_proto != nil {
 		return
 	}
+	file_api_workspace_v1_project_proto_init()
 	file_api_workspace_v1_tree_proto_msgTypes[0].OneofWrappers = []any{}
 	file_api_workspace_v1_tree_proto_msgTypes[3].OneofWrappers = []any{}
 	file_api_workspace_v1_tree_proto_msgTypes[5].OneofWrappers = []any{}

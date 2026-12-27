@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// TrashService deletes projects, folders and lists, brings them back and removes
+// them for good.
+service TrashService {
+  rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/projects/{project_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/folders/{folder_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteList(DeleteListRequest) returns (DeleteListResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/lists/{list_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListTrash(ListTrashRequest) returns (ListTrashResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/trash"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc RestoreDeletion(RestoreDeletionRequest) returns (RestoreDeletionResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/trash/{deletion_id}/restore" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc PurgeDeletion(PurgeDeletionRequest) returns (PurgeDeletionResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/trash/{deletion_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetTrashSettings(GetTrashSettingsRequest) returns (TrashSettings) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/trash-settings"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateTrashSettings(UpdateTrashSettingsRequest) returns (TrashSettings) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/trash-settings" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// TrashItem is one deletion, with everything that went to the Trash in it.
+message TrashItem {
+  message User {
+    string id = 1;
+    string name = 2;
+  }
+  // The ID of the deletion.
+  string id = 1;
+  // What was deleted.
+  string kind = 2;
+  string resource_id = 3;
+  string name = 4;
+  string project_id = 5;
+  // Absent when the caller may not see the project.
+  optional string project_name = 6;
+  google.protobuf.Timestamp deleted_at = 7;
+  // Absent once the user is deleted.
+  optional User deleted_by = 8;
+  // When the cleanup removes it for good, by the current retention.
+  google.protobuf.Timestamp purge_at = 9;
+  // Whether the caller has the rights to restore it, to some place at least.
+  bool can_restore = 10;
+  bool can_purge = 11;
+}
+
+message TrashSettings { int32 retention_days = 1; }
+
+message DeleteProjectRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+}
+message DeleteProjectResponse {}
+message DeleteFolderRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+}
+message DeleteFolderResponse {}
+message DeleteListRequest {
+  string workspace_id = 1;
+  string list_id = 2;
+}
+message DeleteListResponse {}
+message ListTrashRequest {
+  string workspace_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListTrashResponse {
+  repeated TrashItem items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message RestoreDeletionRequest {
+  string workspace_id = 1;
+  string deletion_id = 2;
+  // Another folder of the same project, or empty for its root. Without it a folder
+  // or list returns to where it was. A project has no parent.
+  optional string parent_id = 3 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+}
+message RestoreDeletionResponse {}
+message PurgeDeletionRequest {
+  string workspace_id = 1;
+  string deletion_id = 2;
+}
+message PurgeDeletionResponse {}
+message GetTrashSettingsRequest { string workspace_id = 1; }
+message UpdateTrashSettingsRequest {
+  string workspace_id = 1;
+  optional int32 retention_days = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).int32 = {gte: 1 lte: 3650}
+  ];
+}

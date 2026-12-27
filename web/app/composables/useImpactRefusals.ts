@@ -8,9 +8,11 @@ export function useImpactRefusals(): {
 
   return {
     describeImpactRefusal(error) {
-      const { impactChanged, replacementRequired, replacementGone } = messages.value.refusals;
+      const { impactChanged, replacementRequired, replacementGone, effectMismatch } =
+        messages.value.refusals;
       if (isRefusal(error, "IMPACT_CHANGED")) return impactChanged;
       if (isRefusal(error, "STATUS_REPLACEMENT_REQUIRED")) return replacementRequired;
+      if (isRefusal(error, "STATUS_EFFECT_MISMATCH")) return effectMismatch;
       return isReplacementRejected(error) ? replacementGone : undefined;
     },
   };

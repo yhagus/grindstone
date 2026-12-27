@@ -8,12 +8,14 @@ import { commonMessages } from "~/messages/common";
  * Asks before the user leaves a page whose edits are not saved, for another page and when the tab
  * closes. `detail` says what is lost. It asks nobody whom the session no longer lets see the page. Another dialog of the frame can
  * take the place of the question. The user then stays. `isSamePlace` tells whether another address still
- * shows what the page is about, for something whose address can change.
+ * shows what the page is about, for something whose address can change. `finishSaving` saves what a page
+ * without a button for that still can, so that it asks only about the rest.
  */
 const props = defineProps<{
   isEdited: boolean;
   detail: string;
   isSamePlace?: (to: RouteLocationNormalized) => boolean;
+  finishSaving?: () => Promise<void>;
 }>();
 
 const { isSignedIn, activeIdentity, isReloading } = useNuxtApp().$session;
@@ -33,11 +35,18 @@ watch(isAsking, (isStillAsking) => {
   if (!isStillAsking) answer(false);
 });
 
-function confirmLeaving(from: RouteLocationNormalized): boolean | Promise<boolean> {
+async function confirmLeaving(from: RouteLocationNormalized): Promise<boolean> {
   // The route guard closes the page then.
   const isIdentityChanged =
     activeIdentity.value !== undefined && activeIdentity.value !== from.meta.dashboard;
   if (!props.isEdited || !isSignedIn.value || isIdentityChanged) return true;
+
+  if (props.finishSaving) {
+    await props.finishSaving();
+    // The page tells this component what is left only then.
+    await nextTick();
+    if (!props.isEdited) return true;
+  }
 
   // A second navigation takes the place of the one that waits.
   answer(false);

@@ -22,6 +22,7 @@ export const PROJECT_FEATURES: Record<ProjectFeatureKey, FeatureEntry> = {
   work_items: {
     label: defineMessages({ en: "All work items", id: "Semua item kerja" }),
     icon: LayoutList,
+    path: "/work-items",
   },
   cycles: { label: defineMessages({ en: "Cycles", id: "Siklus" }), icon: RefreshCw },
   modules: { label: defineMessages({ en: "Modules", id: "Modul" }), icon: Package },

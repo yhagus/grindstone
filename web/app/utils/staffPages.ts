@@ -4,6 +4,7 @@ import {
   House,
   KeyRound,
   LayoutDashboard,
+  ListTodo,
   Settings,
   Shapes,
   ShieldCheck,
@@ -75,6 +76,13 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         isFrequent: true,
       },
       {
+        id: "work-items",
+        path: "/work-items",
+        label: defineMessages({ en: "Work items", id: "Item kerja" }),
+        icon: ListTodo,
+        isFrequent: true,
+      },
+      {
         id: "projects",
         path: "/projects",
         label: defineMessages({ en: "Projects", id: "Proyek" }),
@@ -141,7 +149,6 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         path: "/settings",
         label: defineMessages({ en: "Settings", id: "Pengaturan" }),
         icon: Settings,
-        isFrequent: true,
         visibleTo: ["workspace.update"],
       },
       {

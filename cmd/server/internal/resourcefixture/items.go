@@ -17,8 +17,6 @@ type item struct {
 	ID, WorkspaceID, ScopeID, CreatorID string
 	Title, Status                       string
 	Estimate                            int32
-	// ListID is nil for an item that no test put into a list.
-	ListID *string
 }
 
 func (item) TableName() string { return "fixture_items" }

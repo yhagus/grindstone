@@ -822,7 +822,8 @@ no migration. The paths follow `/api/v1/workspaces/{workspaceId}`.
 | `PUT …/projects/{projectId}/fields`, `PUT …/lists/{listId}/fields` with `{"revision": "<revision>", "fields": [{"fieldId": "<field ID>", "isEnabled": true, "isRequired": true, "defaultValue": "<option ID>"}]}` | `project.update` or `list.update` there | Replaces what the project or list itself decides |
 
 - The `key` names the field in grants, requirements and values. It has up to 64 lower-case letters, digits and
-  underscores, starts with a letter and is none of a standard field. Like `type` it never changes. A workspace has up to
+  underscores, starts with a letter and is none under which every work item shows something, such as `priority` or
+  `parent`. Like `type` it never changes. A workspace has up to
   200 fields.
 - `config` holds the `options` of `select` and `multi_select`, the `currency` of `currency`, and `decimals`, `min` and `max`
   of `number`, `currency` and `percentage`. Anything else answers 400 `VALIDATION_FAILED` on that member. An option sent
@@ -914,6 +915,29 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`.
 - While one of the two is in the [Trash](#trash), the relationship is not there and meets no requirement. It returns with the
   work item, and a purge ends it.
 
+#### Sub-items
+
+A work item can be nested below another one of its project, in any list and at any depth. Each keeps its own key, list,
+fields, status and assignees. The paths follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `POST …/work-items` with `{"listId": "<list ID>", "title": "Sign in fails", "parentId": "<item ID>"}` | That of the creation, and `work_item.edit_sub_items` on the parent | Creates a sub-item |
+| `PUT …/work-items/{itemId}/parent` with `{"updatedAt": "<updatedAt>", "parentId": "<item ID>"}` | `work_item.edit_sub_items` on the work item, its present parent and the next one | Nests the work item with everything below it. An empty `parentId` ends the parent |
+| `GET …/work-items/{itemId}/sub-items` | `work_item.view` | Lists the direct sub-items that the caller may view, the oldest first |
+
+- A work item shows its `parent` with `id`, `key` and `title`, or only `{"isHidden": true}` when the caller may not view it.
+- In a list of sub-items, `hiddenCount` tells how many more there are and `finishedCount` how many of all are completed or
+  cancelled. Archived ones are among them.
+- A parent of another project and one that the caller may not view answer 400 `VALIDATION_FAILED` on `parentId`, like an
+  unknown one. The work item itself and those below it answer 409 `WORK_ITEM_CYCLE`.
+- The work item and both parents get a later `updatedAt` and an entry `parent_changed` in their history, with the field `parent`
+  or `sub_items`.
+- While the parent is in the [Trash](#trash), a work item shows none, and has it again when it is restored. It still counts for
+  a cycle, because it can return. Any change of the parent ends the former one, which needs no right there. A purge makes
+  what remains top-level, with an entry in its history.
+- Unfinished sub-items decide about completing their parent, see `childrenPolicy` under [Workflows](#workflows).
+
 #### Workflows
 
 A workflow is an ordered set of statuses that projects and lists of the workspace can use together. The paths
@@ -1004,7 +1028,9 @@ follow `/api/v1/workspaces/{workspaceId}`.
   left the status that the caller saw, 403 without the transition or its grant, 409 `TRANSITION_REQUIREMENTS_UNMET` with
   one entry in `details` for each unmet requirement, and 409 `TRANSITION_CONFIRMATION_REQUIRED`. A policy that blocks
   counts as an unmet `children_finished` without an `id`. A [work item](#work-items) submits one with its other changes.
-  Work items have no sub-items yet, so none is unfinished.
+- Only direct [sub-items](#sub-items) count, each by the `effect` of its status in the workflow of its own list, whoever may
+  view it. Archived ones count, and those in the Trash do not. The entry about them in `details` has `unfinishedSubItems` with
+  the `items` that the caller may view and a `hiddenCount`.
 - A name that another workflow of the workspace has answers 409 `WORKFLOW_NAME_TAKEN`, and one that another
   status of the workflow has 409 `STATUS_NAME_TAKEN`.
 - A workflow that a project or list names cannot be deleted, also when that is in the [Trash](#trash), because it can
@@ -1140,9 +1166,9 @@ function returns.
 Two entry points are still missing. No operation issues storage links yet, so
 `tests/storage` requests them from a fixture that calls `internal/storage`.
 When the attachment operations exist, test the links through those instead.
-Work items have no sub-items yet, so `tests/migration` checks these, a change of
-several parts at once, filters by hidden fields and background changes against a
-server built with the tag `resourcefixture`. Its operations are in
+No operation on work items changes several parts such as relationships and sub-items at
+once, filters by hidden fields or works in the background, so `tests/migration` checks
+these against a server built with the tag `resourcefixture`. Its operations are in
 `cmd/server/internal/resourcefixture`, and the test creates their tables.
 
 `make tests-check` finds only mistakes visible in the source, such as
@@ -1266,7 +1292,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships, such as `work_item.link` with an `other_item_id`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup

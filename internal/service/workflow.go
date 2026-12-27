@@ -198,7 +198,10 @@ func (s *WorkflowService) CheckTransition(ctx context.Context, in *v1.CheckTrans
 		return nil, err
 	}
 	out := &v1.TransitionCheckView{Outcome: string(check.Outcome), HasTransition: check.HasTransition, IsGranted: check.Granted,
-		ChildrenPolicy: optional(string(check.Policy)), UnfinishedChildren: check.Unfinished}
+		ChildrenPolicy: optional(string(check.Policy))}
+	for _, child := range check.Unfinished {
+		out.UnfinishedChildren = append(out.UnfinishedChildren, child.Title)
+	}
 	for _, r := range check.Requirements {
 		out.Requirements = append(out.Requirements, &v1.TransitionCheckView_Requirement{Id: r.ID, Kind: string(r.Kind), Key: optional(r.Key),
 			Name: optional(r.Name), IsMet: r.Met, IsHidden: r.Hidden})

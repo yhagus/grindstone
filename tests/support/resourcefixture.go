@@ -24,7 +24,6 @@ func (s *State) CreateFixtureItems(t *testing.T) {
 		title text NOT NULL DEFAULT 'Untouched',
 		estimate integer NOT NULL DEFAULT 1,
 		status text NOT NULL DEFAULT 'pending',
-		list_id uuid,
 		FOREIGN KEY (workspace_id, scope_id) REFERENCES access_scopes (workspace_id, id) ON DELETE CASCADE)`)
 	s.exec(t, `CREATE TABLE fixture_item_assignees (
 		item_id uuid NOT NULL REFERENCES fixture_items ON DELETE CASCADE,
@@ -136,10 +135,4 @@ func (s *State) DelayEvents(t *testing.T, kind string) {
 		}
 	})
 	s.exec(t, "CREATE TRIGGER delay_event BEFORE INSERT ON outbox_events FOR EACH ROW WHEN (NEW.kind = '"+kind+"') EXECUTE FUNCTION delay_event()")
-}
-
-// PlaceFixtureItem puts an item into a list of its scope, in a status of a workflow.
-func (s *State) PlaceFixtureItem(t *testing.T, id, listID, statusID string) {
-	t.Helper()
-	s.exec(t, "UPDATE fixture_items SET list_id = $2, status = $3 WHERE id = $1", id, listID, statusID)
 }

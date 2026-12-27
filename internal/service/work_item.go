@@ -58,17 +58,21 @@ func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItem
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.ListWorkItemsResponse{Page: page, Limit: limit, Total: int32(total)}
-	for _, i := range items {
-		view := workItemView(i)
-		view.Description = nil
-		out.Items = append(out.Items, view)
+	return &v1.ListWorkItemsResponse{Items: listedWorkItems(items), Page: page, Limit: limit, Total: int32(total)}, nil
+}
+
+// listedWorkItems returns the replies for work items in a list.
+func listedWorkItems(items []biz.ReachedWorkItem) []*v1.WorkItemView {
+	views := make([]*v1.WorkItemView, len(items))
+	for n, i := range items {
+		views[n] = workItemView(i)
+		views[n].Description = nil
 	}
-	return out, nil
+	return views
 }
 
 func (s *WorkItemService) CreateWorkItem(ctx context.Context, in *v1.CreateWorkItemRequest) (*v1.WorkItemView, error) {
-	created, err := s.Items.Create(ctx, CurrentActor(ctx), in.WorkspaceId, biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, WorkItemValues: biz.WorkItemValues{
+	created, err := s.Items.Create(ctx, CurrentActor(ctx), in.WorkspaceId, biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, ParentID: in.GetParentId(), WorkItemValues: biz.WorkItemValues{
 		Title: &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
 		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}})
 	return workItemReply(created, err)
@@ -87,6 +91,20 @@ func (s *WorkItemService) UpdateWorkItem(ctx context.Context, in *v1.UpdateWorkI
 		Title: in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
 		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}}
 	return workItemReply(s.Items.Update(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, patch))
+}
+
+func (s *WorkItemService) ChangeWorkItemParent(ctx context.Context, in *v1.ChangeWorkItemParentRequest) (*v1.WorkItemView, error) {
+	return workItemReply(s.Items.ChangeParent(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.UpdatedAt.AsTime(), in.GetParentId()))
+}
+
+func (s *WorkItemService) ListSubItems(ctx context.Context, in *v1.ListSubItemsRequest) (*v1.ListSubItemsResponse, error) {
+	page, limit := in.GetPage(), in.GetLimit()
+	found, err := s.Items.SubItems(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, int(page-1)*int(limit), int(limit))
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ListSubItemsResponse{Items: listedWorkItems(found.Items), Page: page, Limit: limit, Total: int32(found.Total),
+		HiddenCount: int32(found.Hidden), FinishedCount: int32(found.Finished)}, nil
 }
 
 func (s *WorkItemService) ListWorkItemActivities(ctx context.Context, in *v1.ListWorkItemActivitiesRequest) (*v1.ListWorkItemActivitiesResponse, error) {
@@ -166,6 +184,11 @@ func workItemView(i biz.ReachedWorkItem) *v1.WorkItemView {
 		EditableFields: &v1.WorkItemView_FieldKeys{Values: i.EditableFields()}, Transitions: &v1.WorkItemView_Transitions{}, CreatedAt: timestamppb.New(i.CreatedAt), UpdatedAt: timestamppb.New(i.UpdatedAt)}
 	for _, t := range i.GrantedTransitions() {
 		out.Transitions.Values = append(out.Transitions.Values, &v1.WorkItemView_Transition{Id: t.ID, ToStatusId: t.ToStatusID})
+	}
+	if parent, hidden := i.VisibleParent(); parent != nil {
+		out.Parent = &v1.WorkItemView_Parent{Id: &parent.ID, Key: &parent.Key, Title: &parent.Title}
+	} else if hidden {
+		out.Parent = &v1.WorkItemView_Parent{IsHidden: true}
 	}
 	if i.CreatedBy.ID != "" {
 		out.CreatedBy = &v1.WorkItemView_Person{Id: i.CreatedBy.ID, Name: i.CreatedBy.Name}

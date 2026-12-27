@@ -58,7 +58,7 @@ _Avoid_ Issue, ticket, task
 
 **Work Item Key** — A project's identifier paired with a sequence number, such as `VLD-42`. An item keeps its key within the project. After a move to another project, the former key remains a permanent reference to the same item. No key is given twice.
 
-**Sub-item** — A work item with a parent work item. It has its own key, assignees, dates, priority and status.
+**Sub-item** — A work item with a parent work item of the same project. It has its own key, assignees, dates, priority and status.
 
 **Work Item Type** — A classification for the kind of work an item represents, such as a Bug or Feature. The workspace defines the types, and a project can restrict itself to some of them.
 

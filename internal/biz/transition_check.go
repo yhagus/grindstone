@@ -29,9 +29,8 @@ type TransitionCheck struct {
 	// Policy is empty unless it counts: when the item enters a completed status from
 	// another one.
 	Policy ChildrenPolicy
-	// Unfinished are the titles of the sub-items that the policy or a requirement asks
-	// to finish.
-	Unfinished []string
+	// Unfinished are the sub-items that the policy or a requirement asks to finish.
+	Unfinished []SubItem
 }
 
 // CheckedRequirement is a requirement with whether the work item meets it.
@@ -194,6 +193,7 @@ type transitionReader interface {
 	ProjectReader
 	workflowReader
 	nodeReader
+	itemReferenceReader
 }
 
 // SubmittedTransition is a change of the status of a stored work item. Everything but
@@ -218,7 +218,7 @@ type SubmittedTransition struct {
 //   - Forbidden without the edge in the effective workflow or without its grant,
 //   - ProjectArchived,
 //   - UnmetRequirements, and
-//   - ConfirmationRequired.
+//   - UnconfirmedSubItems.
 func RequireTransition(ctx context.Context, r transitionReader, actor Actor, workspaceID string, t SubmittedTransition) (WorkflowStatus, error) {
 	t.ExpectedStatusID, t.ToStatusID = strings.ToLower(t.ExpectedStatusID), strings.ToLower(t.ToStatusID)
 	state, err := r.ActorAccess(ctx, actor, workspaceID, t.Resource.ScopeID)
@@ -261,10 +261,42 @@ func RequireTransition(ctx context.Context, r transitionReader, actor Actor, wor
 		to, _ := wf.status(t.ToStatusID)
 		return to, nil
 	case NeedsConfirmation:
-		return WorkflowStatus{}, ConfirmationRequired
+		unfinished, err := readUnfinished(ctx, r, actor, workspaceID, rights, check.Unfinished)
+		if err != nil {
+			return WorkflowStatus{}, err
+		}
+		return WorkflowStatus{}, UnconfirmedSubItems{unfinished}
 	case TransitionRefused:
-		return WorkflowStatus{}, UnmetRequirements{Requirements: state.readRequirements(actor.UserID, t.Resource, check.unmet())}
+		unmet := check.unmet()
+		refusal := UnmetRequirements{Requirements: state.readRequirements(actor.UserID, t.Resource, unmet)}
+		if slices.ContainsFunc(unmet, func(r Requirement) bool { return r.Kind == ChildrenFinished }) {
+			if refusal.Unfinished, err = readUnfinished(ctx, r, actor, workspaceID, rights, check.Unfinished); err != nil {
+				return WorkflowStatus{}, err
+			}
+		}
+		return WorkflowStatus{}, refusal
 	default:
 		return WorkflowStatus{}, errors.New("undecided transition")
 	}
+}
+
+// UnfinishedSubItems are those of a work item, as one user may know them.
+type UnfinishedSubItems struct {
+	// Visible are in the order of their creation, and Hidden is how many more there are.
+	Visible []ItemReference
+	Hidden  int
+}
+
+// readUnfinished returns the sub-items as the actor, who has rights on their parent, may
+// know them. Without a view of the parent they learn only how many there are.
+func readUnfinished(ctx context.Context, r itemReferenceReader, actor Actor, workspaceID string, rights Decision, subItems []SubItem) (UnfinishedSubItems, error) {
+	if !rights.Allows(ViewWorkItem) {
+		return UnfinishedSubItems{Hidden: len(subItems)}, nil
+	}
+	ids := make([]string, len(subItems))
+	for i, s := range subItems {
+		ids[i] = s.ID
+	}
+	visible, err := r.ItemReferences(ctx, actor, workspaceID, ids)
+	return UnfinishedSubItems{Visible: visible, Hidden: len(ids) - len(visible)}, err
 }

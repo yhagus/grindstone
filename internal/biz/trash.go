@@ -116,6 +116,7 @@ type TrashWriter interface {
 	trashReader
 	treeReader
 	nodePlacer
+	OutboxWriter
 	// DeletionWorkspace returns the ID of the workspace that has the deletion, or
 	// NotFound.
 	DeletionWorkspace(ctx context.Context, id string) (string, error)
@@ -130,6 +131,11 @@ type TrashWriter interface {
 	Trash(ctx context.Context, d Deletion) error
 	// Untrash ends d. Everything it took is back at its former place.
 	Untrash(ctx context.Context, d Deletion) error
+	// EndParents makes each work item top-level that stays after the purge of d while its
+	// parent does not, also one that is in the Trash because of another deletion. Each gets a
+	// later UpdatedAt and an entry in its history. actorID is empty for nobody. Call it before
+	// Purge.
+	EndParents(ctx context.Context, d Deletion, actorID string, at time.Time) ([]RecordedActivity, error)
 	// Purge removes what d deleted and everything below for good, also what was
 	// deleted there earlier, with the scopes and all that refers to them.
 	Purge(ctx context.Context, d Deletion) error

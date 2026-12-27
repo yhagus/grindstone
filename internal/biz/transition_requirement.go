@@ -188,23 +188,9 @@ type TransitionItem struct {
 	SubItems      []SubItem
 }
 
-// SubItem is a sub-item of a TransitionItem.
-type SubItem struct {
-	Title, StatusID string
-	// Effect is that of the category of its status, in whatever workflow that is.
-	Effect CategoryEffect
-}
-
-// unfinished returns the titles of the sub-items that are neither completed nor
-// cancelled.
-func (i TransitionItem) unfinished() []string {
-	var titles []string
-	for _, s := range i.SubItems {
-		if s.Effect != EffectCompleted && s.Effect != EffectCancelled {
-			titles = append(titles, s.Title)
-		}
-	}
-	return titles
+// unfinished returns the sub-items that are neither completed nor cancelled.
+func (i TransitionItem) unfinished() []SubItem {
+	return slices.DeleteFunc(slices.Clone(i.SubItems), SubItem.finished)
 }
 
 // meets reports whether the item has what r asks for. It cannot tell for a hidden r,

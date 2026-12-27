@@ -551,6 +551,7 @@ openapiOptions:
           or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent
           one, without a status the first in which work can start, without assignees the default one of the project, if they could
           view it, and without a value in a custom field its default. These defaults need no right, and doing without one does.
+          A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there.
           A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not
           reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that
           the list or its project does not offer, on assignees also for a primary assignee who is none of them. A
@@ -576,6 +577,22 @@ openapiOptions:
           the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the
           transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may
           stay without access, and so do work items in a custom field that the caller may not view.
+    - method: api.workspace.v1.WorkItemService.ChangeWorkItemParent
+      option:
+        description: >-
+          Nests a work item below another one of its project, in any list, or below none. Its own sub-items come along. Needs
+          work_item.edit_sub_items on the work item, its present parent and the next one. The history of all three gets an entry
+          and all get a later updatedAt. The present parent again is no change and needs no right. Answers 404 NOT_FOUND for a
+          work item that the caller may not view, unless they hold the right there. They get only its id and updatedAt then.
+          Fails with 409 WORK_ITEM_CHANGED when the work item changed after the edit started, with 409 PROJECT_ARCHIVED, with
+          400 VALIDATION_FAILED on parentId for a work item of another project or one that the caller may not view, like an
+          unknown one, and with 409 WORK_ITEM_CYCLE for the work item itself and those below it.
+    - method: api.workspace.v1.WorkItemService.ListSubItems
+      option:
+        description: >-
+          Lists the direct sub-items of a work item that the caller may view, the oldest first, without their descriptions.
+          Archived ones are among them, and those in the Trash are not. The total counts no hidden ones, which hiddenCount
+          does. finishedCount is about all of them. Answers 404 NOT_FOUND for a work item that the caller may not view.
     - method: api.workspace.v1.WorkItemService.ListWorkItemActivities
       option:
         description: >-
@@ -1062,6 +1079,8 @@ openapiOptions:
       option: {jsonSchema: {required: [revision, fields]}}
     - message: api.workspace.v1.WorkItemView
       option: {jsonSchema: {required: [id, key, title, listId, projectId, statusId, status, createdAt, updatedAt, editableFields, transitions]}}
+    - message: api.workspace.v1.WorkItemView.Parent
+      option: {jsonSchema: {required: [isHidden]}}
     - message: api.workspace.v1.WorkItemView.Transition
       option: {jsonSchema: {required: [id, toStatusId]}}
     - message: api.workspace.v1.WorkItemDisplay
@@ -1084,6 +1103,10 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name, email]}}
     - message: api.workspace.v1.ListWorkItemsResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.ListSubItemsResponse
+      option: {jsonSchema: {required: [items, total, page, limit, hiddenCount, finishedCount]}}
+    - message: api.workspace.v1.ChangeWorkItemParentRequest
+      option: {jsonSchema: {required: [updatedAt, parentId]}}
     - message: api.workspace.v1.CreateWorkItemRequest
       option: {jsonSchema: {required: [listId, title]}}
     - message: api.workspace.v1.UpdateWorkItemRequest
@@ -1437,7 +1460,7 @@ openapiOptions:
         description: >-
           transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow.
           linked and unlinked are about a relationship.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked]
+        enum: [created, updated, transitioned, status_replaced, linked, unlinked, parent_changed]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
@@ -2317,6 +2340,16 @@ openapiOptions:
     - field: api.workspace.v1.ReplaceWorkItemDisplayRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemActivitiesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.Parent.id
+      option: *uuid
+    - field: api.workspace.v1.ChangeWorkItemParentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ChangeWorkItemParentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListSubItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListSubItemsRequest.item_id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemActivitiesRequest.item_id
       option: *uuid

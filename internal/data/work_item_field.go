@@ -139,7 +139,7 @@ func itemFieldValues(db *gorm.DB, itemID string) ([]biz.ItemFieldValue, error) {
 // Trash.
 func keyedWorkItems(db *gorm.DB) *gorm.DB {
 	return db.Session(&gorm.Session{NewDB: true}).Table("work_items").
-		Select("work_items.id, work_items.title, project_identifiers.identifier || '-' || work_item_keys.number AS key").
+		Select("work_items.id, work_items.title, work_items.deletion_id IS NOT NULL AS trashed, project_identifiers.identifier || '-' || work_item_keys.number AS key").
 		Joins("JOIN work_item_keys ON work_item_keys.item_id = work_items.id AND work_item_keys.is_current").
 		Joins("JOIN project_identifiers ON project_identifiers.project_id = work_items.project_id AND project_identifiers.is_current")
 }

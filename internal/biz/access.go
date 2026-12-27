@@ -283,7 +283,9 @@ func RequireActions(ctx context.Context, r accessReader, actor Actor, workspaceI
 
 // requireDelegable returns DelegationExceeded when the change from before to
 // after gives one of the users with userIDs a grant in any scope that neither
-// they nor the actor held there. Both states have to cover the workspace.
+// they nor the actor held there. The owner is exempt where the assignment in the
+// scope of the whole workspace decides after the change, and nowhere else. Both
+// states have to cover the workspace.
 func requireDelegable(before, after AccessState, actorID string, userIDs []string) error {
 	// sources are the scopes that decide for the user before and after, and for
 	// the actor. Scopes with the same sources have the same answer.
@@ -296,6 +298,9 @@ func requireDelegable(before, after AccessState, actorID string, userIDs []strin
 				continue
 			}
 			checked[from] = true
+			if actorID == before.OwnerID && from.after == before.WorkspaceID {
+				continue
+			}
 			had, own := rolesGrant(before.assigned(userID, from.before)), rolesGrant(before.assigned(actorID, from.actor))
 			for grant := range rolesGrant(after.assigned(userID, from.after)) {
 				if !had.covers(grant) && !own.covers(grant) {

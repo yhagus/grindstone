@@ -487,7 +487,9 @@ called. The ownership itself gives the owner only this:
 
 - Transferring the ownership, and protection from being removed.
 - Managing roles, and assigning any role in the scope of the whole workspace. An
-  owner without roles assigns one to themselves this way.
+  owner without roles assigns one to themselves this way. This ends at the
+  workspace: where roles assigned at a project or folder decide, the owner hands
+  out no more than they hold there, also when editing a role that is held there.
 
 Everything else, such as renaming the workspace, inviting and removing members,
 takes a [role](#roles-of-a-workspace) as it does for others.
@@ -535,7 +537,8 @@ Neither kind can be assigned as the other, and equal names mean nothing.
   `PERMISSION_UNAVAILABLE`.
 - Nobody hands out more than they hold. When a change would give anyone, in any
   scope, a grant that neither they nor the caller hold there, it answers 403
-  `DELEGATION_EXCEEDED` and changes nothing. That includes editing a role that others
+  `DELEGATION_EXCEEDED` and changes nothing. The owner is exempt only
+  [within the whole workspace](#ownership). That includes editing a role that others
   hold, removing roles that kept a member from inheriting more, and inviting. An open
   invitation counts as somebody who holds its roles already.
 - A project or folder where the caller has no permission at all answers 404

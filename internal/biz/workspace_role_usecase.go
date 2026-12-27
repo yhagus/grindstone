@@ -14,8 +14,9 @@ import (
 //
 // No change gives anyone a grant in a scope that they did not have there, unless
 // the actor holds it there too: it returns DelegationExceeded and changes
-// nothing. Only the owner is exempt, when managing roles and assigning them in
-// the scope of the whole workspace, to recover a workspace nobody can manage.
+// nothing. The owner is exempt from this only in the grants that a role may
+// name, and in what people gain where their assignment in the scope of the whole
+// workspace decides, to recover a workspace nobody can manage.
 type WorkspaceRoleUsecase struct {
 	Repo    WorkspaceRoleRepo
 	Catalog WorkspaceCatalog
@@ -316,9 +317,6 @@ func (s AccessState) reassign(actorID string, to Assignee, roleIDs []string) (Ac
 		return AccessState{}, err
 	}
 	after := s.withAssignment(to, roleIDs)
-	if s.Decide(actorID, to.ScopeID).Recovery {
-		return after, nil
-	}
 	return after, requireDelegable(s, after, actorID, []string{to.UserID})
 }
 
@@ -346,7 +344,7 @@ func (s AccessState) holders(roleID string) []string {
 
 // requireOwnGrants returns DelegationExceeded when a role that granted before is
 // to grant something new that the actor does not hold in the whole workspace,
-// also while nobody holds the role.
+// also while nobody holds the role. The owner may name any grant.
 func requireOwnGrants(state AccessState, actor Actor, before, after []Grant) error {
 	decision := state.Decide(actor.UserID, state.WorkspaceID)
 	if decision.Recovery {
@@ -364,9 +362,6 @@ func requireOwnGrants(state AccessState, actor Actor, before, after []Grant) err
 // requireRoleChange returns DelegationExceeded unless the actor may change a role
 // that granted before to changed, given everyone who holds it and where.
 func requireRoleChange(state AccessState, actor Actor, before []Grant, changed WorkspaceRole) error {
-	if state.Decide(actor.UserID, state.WorkspaceID).Recovery {
-		return nil
-	}
 	if err := requireOwnGrants(state, actor, before, changed.Grants); err != nil {
 		return err
 	}

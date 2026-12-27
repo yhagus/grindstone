@@ -131,9 +131,15 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 - `isFrequent` puts it into the bottom navigation, which has room for four.
 - Give links and buttons of the frame the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger.
 
-`useSidebar()` holds the width, whether the sidebar is collapsed and which sections are unfolded, separately for each workspace, for Staff outside a workspace and for administration. The choices are in local storage under `sidebar:<scope>`, where the scope of a workspace is its ID. The section of the open page always unfolds.
+The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay in local storage under `sidebar:<identity>`.
 
-The menu of the user holds the switch to the other dashboard, the appearance and sign-out, and on a narrow screen the language. Content that opens from a button in the header closes the same way everywhere with `useDropdown()`.
+- In a workspace, a section with a title can be hidden and moved. `<SidebarSettings>` does that with buttons, which work with a mouse, a finger and the keyboard. The star beside a link makes it a favorite.
+- Hiding a section takes it out of the sidebar, the drawer and the bottom navigation, never out of reach: its screens stay open at their address, and the search of the sidebar still finds them. It changes no permission.
+- The API leaves out favorites that the user may no longer open. When it refuses a list with such a favorite, the application loads the list again and keeps the rest of the change.
+- The section of the page that opens is always unfolded, without changing what is saved.
+- A destination that members can pin needs its `id` in `Favorite.openTo` in `../internal/biz/navigation.go` too. Without it, the API refuses the favorite.
+
+The menu of the user holds the switch to the other dashboard, the preferences and sign-out, and on a narrow screen the language. Content that opens from a button in the header closes the same way everywhere with `useDropdown()`.
 
 The frame loads the profile again for every page. A page reads it with `useProfile()` and offers `refresh` when that failed.
 
@@ -221,7 +227,7 @@ A new page directly in `app/pages` hides a workspace of the same name, so add it
 
 ## Languages
 
-The interface is in English and Bahasa Indonesia. It starts in the language chosen before, else in the first language of the browser that has a translation, else in English. The choice is in local storage under `language`, and `<html lang>` follows it. Every request to the API names it in `Accept-Language`, so that the emails which a request causes are in the same language.
+The interface is in English and Bahasa Indonesia. The language of the account decides, else the one chosen on this device without signing in, else the first language of the browser that has a translation, else English. `<html lang>` follows it. Every request to the API names it in `Accept-Language`, so that the emails which a request causes are in the same language.
 
 Messages are in `app/messages`, one file for each part of the interface, with every language side by side. To add some, extend a file or write a new one:
 
@@ -249,22 +255,29 @@ useHead({ title: () => messages.value.title });
 - English sets the shape. A message that another language lacks fails `pnpm typecheck`.
 - `messages` is a computed value. Read it in a template, a `computed` or a function, so that the text follows a change of language. Never copy it into a constant.
 - `useApiErrorMessages()` explains the failures that any request can have. Put the codes of one page in that page's own messages.
-- Pass `useLocale().locale` to `toLocaleDateString` and the like.
+- Write dates with `useDates()`, which follows the language, the time zone and the formats of the user. Never call `toLocaleDateString` and the like in a page.
 - `app/messages/startup.ts` holds what the browser shows before the application runs. `nuxt.config.ts` writes it into the HTML shell.
 - To add a language, add it to `LOCALE_NAMES` and to `defineMessages` in `app/utils/locale.ts`. The type check then lists every file to translate.
 
-## Appearance
+## Preferences
 
-A dialog holds the choice of theme, density, font size and motion. It opens from the menu of the user in a dashboard and from the button beside the language on every other page, without signing in. `useAppearance()` holds the choices and changes them:
+A dialog holds the preferences of the user. It opens from the menu of the user in a dashboard and from the button beside the language on every other page. Without signing in it offers only the appearance. `usePreferences()` holds them and changes them, and `useLocale()` the language:
 
 ```ts
-const { appearance, setAppearance } = useAppearance();
-setAppearance({ theme: "dark" });
+const { preferences, setPreferences } = usePreferences();
+setPreferences({ theme: "dark" });
 ```
 
-- The choices are attributes of `<html>`, such as `data-theme` and `data-font-size`, and `app/assets/css/main.css` turns them into tokens. No page needs a class for any of them.
-- They are in local storage under `appearance`. A script in the head of the HTML shell, from `app/utils/startupScript.ts`, applies them before the first paint, so that no other theme flashes.
-- Colors come from the tokens in `main.css`, each as `light-dark(<light>, <dark>)`. `--primary` is the accent color. Text needs a contrast of 4.5:1. Borders of controls, which use `--input`, and the outline of the focus need 3:1. `findFaintParts` in `tests/support/contrast.ts` measures a page.
+- Signed in, they follow the account. The choices of a visitor stay on the device, in local storage under `preferences`, and never move to an account.
+- `createAccountSettings()` in `app/utils/accountSettings.ts` keeps preferences and workspace sidebars in line with the account. A change applies at once and is saved after a moment, or when the user leaves the page. Only changed fields are sent. The settings load at sign-in and when the user comes back to the tab.
+- Local storage has a copy below `account:`, for the first paint and the other tabs. It names its sign-in, counts for no other one and is removed when that ends. It also holds changes that are not saved yet.
+- When saving fails, the choice stays and `<UnsavedNotice>` offers to try again. It floats over the page, so a dialog that changes settings needs one of its own, with `is-inline`. The next change, a return to the tab and a reload try again too. After a reload, a field that changed elsewhere in the meantime wins.
+
+### Appearance
+
+- The choices of the appearance are attributes of `<html>`, such as `data-theme` and `data-font-size`, and `app/assets/css/main.css` turns them into tokens. No page needs a class for any of them.
+- A script in the head of the HTML shell, from `app/utils/startupScript.ts`, applies them before the first paint, so that no other theme flashes.
+- Colors come from the tokens in `main.css`, each as `light-dark(<light>, <dark>)`. `--primary` is the accent color, with a value for each `data-accent`. `--sidebar` is behind the sidebar. Text needs a contrast of 4.5:1. Borders of controls, which use `--input`, and the outline of the focus need 3:1. `findFaintParts` in `tests/support/contrast.ts` measures a page.
 - The outline of the focus is set once for all elements. Do not replace it in a component.
 - `dark:` and `motion-reduce:` follow the choice as well as the system setting.
 - Inter is part of the build. No font comes from another server.
@@ -326,7 +339,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons and `<NativeSelect>` a drop-down list. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons and `<SelectField>` a labelled drop-down list. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

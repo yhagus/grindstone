@@ -192,6 +192,12 @@ for (const text of LANGUAGES) {
 }
 
 test("retries a failed save with one press and after a reload", async ({ page, request }) => {
+  // As when the browser ends the page without a word, so nothing is saved on the way out.
+  await page.addInitScript(() => {
+    for (const name of ["pagehide", "visibilitychange"]) {
+      window.addEventListener(name, (event) => event.stopImmediatePropagation(), true);
+    }
+  });
   const account = await createUser(request, ["user"]);
   await page.goto("/login");
   await submitSignInForm(page, account);
@@ -213,6 +219,9 @@ test("retries a failed save with one press and after a reload", async ({ page, r
   await block();
   await chooseLanguage(page, "English");
   await expect(notice).toContainText("Your latest choices are not saved yet.");
+  await page.reload();
+  await expect(notice).toContainText("Your latest choices are not saved yet.");
+  expect((await readPreferences(request, account)).language).toBe("id");
   await page.unroute(PREFERENCES_URL);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Staff dashboard" })).toBeVisible();

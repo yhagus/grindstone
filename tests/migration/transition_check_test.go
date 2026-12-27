@@ -314,8 +314,14 @@ func testHiddenChecks(t *testing.T, a identityAdmin) {
 	// On their own item they may view the field.
 	s.requireCheck(t, token, w, "Pending", "Ready to Test", "", `{"isCreatedByMe":true}`,
 		"refused; -custom_field qa_engineer QA engineer; -field priority; -field hidden; -relationship blocks")
-	s.requireCheck(t, token, w, "Pending", "Ready to Test", "", `{"fields":{"priority":"High"},"customFields":{"qa_engineer":"Ada"},"relationships":["blocks"],"reviewLink":"https://example.test"}`,
-		"allowed; +field hidden; +field priority; +field hidden; +relationship blocks")
+	// A guessed key or a link changes nothing, so the answer does not tell what is required.
+	for _, guess := range []string{``, `,"customFields":{"qa_engineer":"Ada"}`, `,"customFields":{"qa_engineer":"Ada"},"reviewLink":"https://example.test"`} {
+		s.requireCheck(t, token, w, "Pending", "Ready to Test", "", `{"fields":{"priority":"High"},"relationships":["blocks"]`+guess+`}`,
+			"refused; -field hidden; +field priority; -field hidden; +relationship blocks")
+	}
+	// It counts where they may view the field.
+	s.requireCheck(t, token, w, "Pending", "Ready to Test", "", `{"isCreatedByMe":true,"customFields":{"qa_engineer":"Ada"}}`,
+		"refused; +custom_field qa_engineer QA engineer; -field priority; -field hidden; -relationship blocks")
 	_, designer := s.member(t, "check-hiding-designer", s.role(t, "Designer", all("workflow.manage")...))
 	s.requireCheck(t, designer, w, "Pending", "Ready to Test", "", `{}`,
 		"refused; no grant; -custom_field qa_engineer QA engineer; -field priority; -review_link; -relationship blocks")

@@ -234,6 +234,7 @@ func testUnmetRequirements(t *testing.T, a identityAdmin) {
 	requireUnmet(t, s.refuseSubmission(t, limited, own, edge, "", 409, "TRANSITION_REQUIREMENTS_UNMET"), missing...)
 
 	a.state.DescribeFixtureItem(t, item, support.FixtureContent{Fields: `{"priority":"High"}`, CustomFields: `{"qa_engineer":"Ada","acceptance_criteria":"It works"}`, Relationships: `["blocks"]`, ReviewLink: "https://example.test/pull/1"})
+	// The stored values count, also those that the user may not view.
 	s.submit(t, limited, item, edge, "", 200, "")
 	if got := a.state.FixtureItem(t, item); got != "Untouched 1 "+edge.ToStatusID {
 		t.Errorf("the item is %q, want it Ready to Test", got)

@@ -171,6 +171,41 @@ openapiOptions:
           recognize a former one. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member.
     - method: api.workspace.v1.WorkspaceService.ListInstallationWorkspaces
       option: {description: "Lists every workspace of the installation with its owner, by name."}
+    - method: api.workspace.v1.MembershipService.ListMembers
+      option: {description: "Lists the members of a workspace by name. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member."}
+    - method: api.workspace.v1.MembershipService.RemoveMember
+      option:
+        description: >-
+          Ends a membership and revokes the open invitations for that user, as the owner. Fails with
+          409 WORKSPACE_OWNER_PROTECTED for the owner, 404 NOT_FOUND for a user who is not a member
+          and 403 AUTH_FORBIDDEN when the caller is another member.
+        responses: *empty
+    - method: api.workspace.v1.MembershipService.LeaveWorkspace
+      option:
+        description: >-
+          Ends the caller's own membership and revokes the open invitations for them. Fails with
+          409 WORKSPACE_OWNER_PROTECTED for the owner.
+        responses: *empty
+    - method: api.workspace.v1.MembershipService.ListWorkspaceInvitations
+      option: {description: "Lists the invitations into a workspace with the newest first, for its owner."}
+    - method: api.workspace.v1.MembershipService.IssueWorkspaceInvitation
+      option:
+        description: >-
+          Invites a Staff user, as the owner, and revokes the open invitation for the same
+          address. No mail is sent. The answer does not tell whether the address has an account. Fails with
+          409 WORKSPACE_MEMBER_EXISTS when a member has the address.
+        responses:
+          "201": {description: The invitation was issued., schema: {jsonSchema: {ref: .api.workspace.v1.WorkspaceInvitationView}}}
+    - method: api.workspace.v1.MembershipService.WithdrawWorkspaceInvitation
+      option: {description: "Ends an open invitation, as the owner. Any other answers 404 NOT_FOUND.", responses: *empty}
+    - method: api.workspace.v1.MembershipService.ListReceivedInvitations
+      option: {description: "Lists the open invitations the caller can accept, the newest first. Needs the Staff identity."}
+    - method: api.workspace.v1.MembershipService.AcceptWorkspaceInvitation
+      option:
+        description: >-
+          Makes the caller a member and returns the workspace. Fails with 409
+          WORKSPACE_INVITATION_CLOSED once the invitation was accepted, revoked or expired, and
+          with 404 NOT_FOUND for anyone it is not meant for.
     - method: api.role.v1.RoleService.CreateRole
       option:
         responses:
@@ -264,10 +299,30 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name, email]}}
     - message: api.workspace.v1.ListInstallationWorkspacesResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.MemberView
+      option: {jsonSchema: {required: [id, user, isOwner, joinedAt]}}
+    - message: api.workspace.v1.MemberView.User
+      option: {jsonSchema: {required: [id, name, email]}}
+    - message: api.workspace.v1.ListMembersResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.WorkspaceInvitationView
+      option: {jsonSchema: {required: [id, email, status, createdAt, expiresAt, acceptedAt, revokedAt]}}
+    - message: api.workspace.v1.ListWorkspaceInvitationsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.IssueWorkspaceInvitationRequest
+      option: {jsonSchema: {required: [email]}}
+    - message: api.workspace.v1.ReceivedInvitationView
+      option: {jsonSchema: {required: [id, workspace, createdAt, expiresAt]}}
+    - message: api.workspace.v1.ReceivedInvitationView.Workspace
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.ListReceivedInvitationsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
 
   field:
     - field: api.invitation.v1.InvitationView.status
-      option: {description: Only an open invitation can be accepted or revoked., enum: [open, expired, accepted, revoked]}
+      option: &invitationStatus {description: Only an open invitation can be accepted or revoked., enum: [open, expired, accepted, revoked]}
+    - field: api.workspace.v1.WorkspaceInvitationView.status
+      option: *invitationStatus
     - field: api.auth.v1.GetAdmissionResponse.registration_mode
       option:
         description: >-
@@ -344,6 +399,10 @@ openapiOptions:
       option: *nullable
     - field: api.invitation.v1.InvitationView.revoked_at
       option: *nullable
+    - field: api.workspace.v1.WorkspaceInvitationView.accepted_at
+      option: *nullable
+    - field: api.workspace.v1.WorkspaceInvitationView.revoked_at
+      option: *nullable
 
     - field: api.auth.v1.UserView.permissions
       option: &permissions
@@ -394,6 +453,12 @@ openapiOptions:
     - field: api.workspace.v1.CreateWorkspaceRequest.owner_email
       option: {description: The address of the owner's account. Required for an Administrator., format: email}
     - field: api.workspace.v1.InstallationWorkspaceView.Owner.email
+      option: *email
+    - field: api.workspace.v1.MemberView.User.email
+      option: *email
+    - field: api.workspace.v1.WorkspaceInvitationView.email
+      option: *email
+    - field: api.workspace.v1.IssueWorkspaceInvitationRequest.email
       option: *email
 
     - field: api.auth.v1.RegisterRequest.password
@@ -460,6 +525,18 @@ openapiOptions:
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.workspace.v1.ListInstallationWorkspacesRequest.limit
       option: {description: Workspaces per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListMembersRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListMembersRequest.limit
+      option: {description: Members per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListWorkspaceInvitationsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListWorkspaceInvitationsRequest.limit
+      option: {description: Invitations per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListReceivedInvitationsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListReceivedInvitationsRequest.limit
+      option: {description: Invitations per page from 1 to 100. Defaults to 20.}
 
     - field: api.auth.v1.UserView.id
       option: &uuid {format: uuid}
@@ -514,4 +591,32 @@ openapiOptions:
     - field: api.workspace.v1.InstallationWorkspaceView.id
       option: *uuid
     - field: api.workspace.v1.InstallationWorkspaceView.Owner.id
+      option: *uuid
+    - field: api.workspace.v1.MemberView.id
+      option: *uuid
+    - field: api.workspace.v1.MemberView.User.id
+      option: *uuid
+    - field: api.workspace.v1.ListMembersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveMemberRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveMemberRequest.user_id
+      option: *uuid
+    - field: api.workspace.v1.LeaveWorkspaceRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WorkspaceInvitationView.id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkspaceInvitationsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.IssueWorkspaceInvitationRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawWorkspaceInvitationRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawWorkspaceInvitationRequest.invitation_id
+      option: *uuid
+    - field: api.workspace.v1.ReceivedInvitationView.id
+      option: *uuid
+    - field: api.workspace.v1.ReceivedInvitationView.Workspace.id
+      option: *uuid
+    - field: api.workspace.v1.AcceptWorkspaceInvitationRequest.invitation_id
       option: *uuid

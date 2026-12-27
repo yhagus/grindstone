@@ -49,7 +49,8 @@ func describe(err error) problem {
 		p.Status, p.Message = 404, "Not found"
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.LastAdministrator, biz.RoleProtected,
 		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable,
-		biz.WorkspaceOwnerIneligible, biz.WorkspaceSlugReserved, biz.WorkspaceSlugTaken:
+		biz.WorkspaceOwnerIneligible, biz.WorkspaceSlugReserved, biz.WorkspaceSlugTaken,
+		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

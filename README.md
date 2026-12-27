@@ -426,6 +426,38 @@ as `atlas`.
   changes. No other workspace can take it, so it answers 409 `WORKSPACE_SLUG_TAKEN`
   there. The workspace itself can return to it.
 
+#### Members and invitations
+
+The owner invites Staff users, who then join under their own account. One person
+can be a member of several workspaces.
+
+| Operation | Who | Does |
+| --- | --- | --- |
+| `GET /api/v1/workspaces/{workspaceId}/members` | Member | Lists the members by name |
+| `DELETE /api/v1/workspaces/{workspaceId}/members/{userId}` | Owner | Removes a member |
+| `POST /api/v1/workspaces/{workspaceId}/leave` | Member | Ends the caller's own membership |
+| `GET /api/v1/workspaces/{workspaceId}/invitations` | Owner | Lists the invitations, the newest first, as `open`, `expired`, `accepted` or `revoked` |
+| `POST /api/v1/workspaces/{workspaceId}/invitations` with `{"email": "colleague@example.com"}` | Owner | Invites a person |
+| `DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId}` | Owner | Withdraws an open invitation |
+| `GET /api/v1/workspace-invitations` | Staff | Lists the open invitations the caller can accept |
+| `POST /api/v1/workspace-invitations/{invitationId}/accept` | The invited user | Joins the workspace and returns it |
+
+- No mail is sent, in any `MAIL_MODE`: invited users find the invitation after
+  signing in. Somebody without an account first joins the installation, through
+  [registration](#admission) or a [private invitation](#invitations).
+- When an account has the address, only that account can accept, even after its
+  address changes. Deleting the account deletes the invitation. Otherwise the
+  invitation is for the address: a user who has it can accept once it is
+  verified, or when a private invitation created their account. Anyone else gets
+  404 `NOT_FOUND`. The answer to the owner never tells whether there is an account.
+- An invitation works once and expires after `INVITATION_TTL` (7d). Another one for
+  the same workspace and address revokes the earlier one. The invited user gets
+  409 `WORKSPACE_INVITATION_CLOSED` for one that no longer works.
+- Inviting a member answers 409 `WORKSPACE_MEMBER_EXISTS`.
+- Removing a member and leaving take effect on the next request and revoke the
+  open invitations into the workspace for that person. Other memberships stay.
+- The owner cannot leave or be removed: 409 `WORKSPACE_OWNER_PROTECTED`.
+
 A new operation on a workspace declares `staff: true` as its access and
 checks membership itself: start reads at `memberWorkspaces` in
 `internal/data/workspace.go` and changes at `LockWorkspace`.
@@ -624,7 +656,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `EMAIL_VERIFICATION_ENABLED` | `true` | Refuse login until the email is verified |
 | `EMAIL_VERIFICATION_TTL` | `24h` | Verification link lifetime |
 | `PASSWORD_RESET_TTL` | `1h` | Reset link lifetime |
-| `INVITATION_TTL` | `7d` | Lifetime of an [invitation](#invitations) |
+| `INVITATION_TTL` | `7d` | Lifetime of an [invitation](#invitations) to the installation or [into a workspace](#members-and-invitations) |
 | `CSRF_ENABLED` | `true` | Deny cross-site browser mutations |
 | `CORS_ORIGINS` | `http://localhost:8000` | Comma-separated browser origins allowed to call the API from another address than its own |
 | `TRUST_PROXY` | `false` | Take the client IP from `X-Forwarded-For`; enable only behind your proxy |
@@ -671,12 +703,14 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
 ID and trace ID. Details carry only safe values such as permission names or
-changed field names and approved domains, never passwords, tokens or links. A failed write is
+changed field names and approved domains, never passwords, tokens or links. Changes of
+members and invitations of a workspace, such as `workspace.member_remove` and
+`workspace.invitation_accept`, have the workspace as their target. A failed write is
 logged and never fails the request. Rows have no foreign keys, so they
 outlive the users and roles they name; nothing deletes them, so archive or
 prune old rows to suit your retention policy.

@@ -1,3 +1,6 @@
+/** Makes the changes that lead from `before` to `edited` in `stored`. */
+export type Rebase<Content> = (before: Content, edited: Content, stored: Content) => Content;
+
 interface RebasedEdit<Content> {
   /** What the form shows. Replace it to edit. */
   content: Ref<Content>;
@@ -17,10 +20,12 @@ interface RebasedEdit<Content> {
 
 /**
  * Edits a copy of the stored state that `readStored` gives. Whenever that changes, the edit moves on top
- * of the new state, so that nobody loses what they typed.
+ * of the new state, so that nobody loses what they typed. `rebase` does that for content with a field
+ * whose parts two people can change without a conflict, such as a list.
  */
-export function useRebasedEdit<Content extends Record<string, string>>(
+export function useRebasedEdit<Content extends object>(
   readStored: () => Content,
+  rebase: Rebase<Content> = rebaseContent,
 ): RebasedEdit<Content> {
   const original: Ref<Content> = shallowRef(readStored());
   const content: Ref<Content> = shallowRef(original.value);
@@ -36,14 +41,10 @@ export function useRebasedEdit<Content extends Record<string, string>>(
     return stored;
   });
 
-  /** Shows the stored state, with what the user changed since `before` on top. A field that is gone goes. */
+  /** Shows the stored state, with what the user changed since `before` on top. */
   function continueFrom(before: Content): void {
     const stored = readStored();
-    const changed = findDifferences(before, content.value);
-    for (const field in changed) {
-      if (!(field in stored)) delete changed[field];
-    }
-    content.value = { ...stored, ...changed };
+    content.value = rebase(before, content.value, stored);
     original.value = stored;
   }
 

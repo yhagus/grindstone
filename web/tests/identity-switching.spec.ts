@@ -133,10 +133,16 @@ test("withdraws administration on a switch to Staff", async ({ page, request }) 
   await expectStaffDashboard(page);
 
   expect((await request.get(USERS_URL, { headers })).status()).toBe(401);
+  // Counted by a route of its own: when the route of the refusal ends, Chromium can lose the events
+  // of a request sent at that moment.
+  let refreshes = 0;
+  await page.route(REFRESH_URL, (route) => {
+    refreshes++;
+    return route.continue();
+  });
   await refuseOnce(page, USERS_URL, 401, "AUTH_UNAUTHENTICATED");
-  const refreshed = page.waitForResponse(REFRESH_URL);
   expect(await listUsers(page)).toBe(403);
-  await refreshed;
+  expect(refreshes).toBe(1);
   await expectStaffDashboard(page);
 });
 

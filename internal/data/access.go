@@ -76,6 +76,10 @@ func (w workspaceWriter) ActorAccess(ctx context.Context, actor biz.Actor, works
 	return actorAccess(w.tx.WithContext(ctx), actor, workspaceID, scopeID)
 }
 
+func (w workspaceWriter) ActorWorkspaceAccess(ctx context.Context, actor biz.Actor, workspaceID string) (biz.AccessState, error) {
+	return actorAccess(w.tx.WithContext(ctx), actor, workspaceID, "")
+}
+
 // eligibleActor holds when the actor may have rights in the workspace: they act as
 // Staff, the identity is enabled and they are a member. Rows of user_roles alone
 // do not say so.

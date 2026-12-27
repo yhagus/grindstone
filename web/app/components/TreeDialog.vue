@@ -27,9 +27,13 @@ const createdKind = computed<NodeKind | undefined>(() => {
   if (subject.value?.task === "create-folder") return "folder";
   return subject.value?.task === "create-list" ? "list" : undefined;
 });
+const archiveTask = computed(() => {
+  const task = subject.value?.task;
+  return task === "archive" || task === "unarchive" ? task : undefined;
+});
 
 const texts = computed(() => {
-  const { create, rename, icon, move, share, restrict, unrestrict, errors } = messages.value;
+  const { create, rename, icon, move, share, restrict, unrestrict, trash, errors } = messages.value;
   if (createdKind.value && entry.value) {
     return { title: create[createdKind.value], detail: create.detail(nameEntry(entry.value)) };
   }
@@ -50,6 +54,13 @@ const texts = computed(() => {
   }
   if (subject.value?.task === "unrestrict" && node.value) {
     return { title: unrestrict.title(node.value.name), detail: unrestrict.detail };
+  }
+  if (archiveTask.value && entry.value) {
+    const { title, detail } = messages.value[archiveTask.value];
+    return { title: title(entry.value.name), detail };
+  }
+  if (subject.value?.task === "trash" && entry.value) {
+    return { title: trash.title(entry.value.name), detail: trash.detail[entry.value.kind] };
   }
   return { title: errors.goneTitle, detail: errors.gone };
 });
@@ -131,6 +142,22 @@ watch(isOpen, (isOpening) => {
           :folder="node"
           :task="subject.task"
           @changed="finish(messages[subject.task].done(node.name))"
+        />
+        <TreeArchiveForm
+          v-else-if="archiveTask"
+          :key="archiveTask"
+          :workspace-id="tree.workspaceId"
+          :project="entry"
+          :task="archiveTask"
+          @changed="finish(messages[archiveTask].done(entry.name))"
+        />
+        <!-- The entry is gone before the request ends, and this form with it, so no event could arrive. -->
+        <TreeTrashForm
+          v-else-if="subject?.task === 'trash'"
+          :key="entry.id"
+          :tree="tree"
+          :entry="entry"
+          :finish="(name) => finish(messages.trash.done(name))"
         />
       </template>
     </DialogContent>

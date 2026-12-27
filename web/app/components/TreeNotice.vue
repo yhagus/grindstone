@@ -13,6 +13,7 @@ const { isInline = false } = defineProps<{ isInline?: boolean }>();
 const common = useMessages(commonMessages);
 const messages = useMessages(treeMessages);
 const { announcement, problem, clearNotice } = useTreeNotice();
+const { reload } = useWorkspaceTree();
 
 // The session has left the dashboard. The next user learns nothing of it.
 onScopeDispose(() => {
@@ -27,6 +28,9 @@ const {
   destination: destinationProblem,
   problem: otherProblem,
 } = useTreeErrors(error, () => messages.value.notice.changedMeanwhile);
+const explanation = computed(
+  () => nameProblem.value ?? destinationProblem.value ?? otherProblem.value,
+);
 
 const texts = computed(() => {
   if (!problem.value) return undefined;
@@ -36,11 +40,15 @@ const texts = computed(() => {
       return { title: notice.favoritesFull, detail: notice.favoritesFullDetail(MOST_FAVORITES) };
     case "project-lost":
       return { title: notice.projectLost(problem.value.name), detail: notice.projectLostDetail };
-    default: {
-      const { kind, name } = problem.value;
-      const title = kind === "not-moved" ? notice.notMoved(name) : notice.notRenamed(name);
-      const detail = nameProblem.value ?? destinationProblem.value ?? otherProblem.value;
-      return { title, detail };
+    case "not-refreshed":
+      return { title: notice.notRefreshed, detail: notice.notRefreshedDetail };
+    case "not-renamed":
+      return { title: notice.notRenamed(problem.value.name), detail: explanation.value };
+    case "not-moved": {
+      const { name, dropped } = problem.value;
+      const reason = explanation.value ?? notice.changedMeanwhile;
+      const others = dropped.length > 0 ? ` ${notice.droppedMoves(dropped.join(", "))}` : "";
+      return { title: notice.notMoved(name), detail: reason + others };
     }
   }
 });
@@ -58,7 +66,18 @@ const texts = computed(() => {
   >
     <CircleAlert aria-hidden="true" />
     <AlertTitle class="line-clamp-none wrap-anywhere">{{ texts.title }}</AlertTitle>
-    <AlertDescription>{{ texts.detail }}</AlertDescription>
+    <AlertDescription class="space-y-2">
+      <p>{{ texts.detail }}</p>
+      <Button
+        v-if="problem?.kind === 'not-refreshed'"
+        variant="outline"
+        size="sm"
+        class="touch-target text-foreground"
+        @click="reload"
+      >
+        {{ common.tryAgain }}
+      </Button>
+    </AlertDescription>
     <Button
       variant="ghost"
       size="icon-sm"

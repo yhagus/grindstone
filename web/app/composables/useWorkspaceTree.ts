@@ -1,10 +1,18 @@
+/** An answer of the API, or the previous one when it could not be asked. */
+interface TreeState {
+  tree: WorkspaceTree;
+  isOutdated: boolean;
+}
+
 interface LoadedTree {
   /** What the user finds in the open workspace, or `undefined` until the API says so. */
   tree: ComputedRef<WorkspaceTree | undefined>;
-  /** A move that the API has not answered yet. The tree shows its result already. */
-  pendingMove: Ref<TreeMove | undefined>;
+  /** The moves that the API has not answered yet, the first one sent. The tree shows their result already. */
+  pendingMoves: Ref<readonly TreeMove[]>;
   /** Whether an answer is on its way, also while the tree from the previous one is there. */
   isLoading: ComputedRef<boolean>;
+  /** Whether the API could not be asked the last time, so that the tree may miss a change. */
+  isOutdated: ComputedRef<boolean>;
   /** Why there is no tree, for `<LoadFailure>`. */
   failure: ComputedRef<unknown>;
   /** Asks the API again. The tree stays while this runs, and when the API gives no verdict. */
@@ -23,50 +31,35 @@ export function useWorkspaceTree(): LoadedTree {
 
   const { data, error, status, refresh } = useAsyncData(
     () => `workspace:${workspaceId.value ?? "none"}:tree`,
-    async (): Promise<WorkspaceTree | undefined> => {
+    async (): Promise<TreeState | undefined> => {
       if (!workspaceId.value) return undefined;
-      return keepWithoutVerdict(loadTree(workspaceId.value), () => savedTree.value);
+      return keepWithoutVerdict(loadTree(workspaceId.value), () =>
+        saved.value ? { tree: saved.value.tree, isOutdated: true } : undefined,
+      );
     },
     { dedupe: "defer", enabled: () => Boolean(workspaceId.value) },
   );
 
-  async function loadTree(id: string): Promise<WorkspaceTree> {
+  async function loadTree(id: string): Promise<TreeState> {
     const params = { path: { workspaceId: id } };
-    const [answer, projects] = await Promise.all([
-      unwrap($api.GET("/api/v1/workspaces/{workspaceId}/tree", { params })),
-      loadProjects(id),
-    ]);
-    return buildWorkspaceTree(id, answer, projects);
-  }
-
-  /** The tree does not say which projects are private and what their features are. Their lists do. */
-  async function loadProjects(id: string): Promise<Project[]> {
-    const lists = await Promise.all(
-      [false, true].map((archived) =>
-        loadEveryPage((page) => {
-          const params = { path: { workspaceId: id }, query: { ...page, archived } };
-          return unwrap($api.GET("/api/v1/workspaces/{workspaceId}/projects", { params }));
-        }),
-      ),
-    );
-    return lists.flat();
+    const answer = await unwrap($api.GET("/api/v1/workspaces/{workspaceId}/tree", { params }));
+    return { tree: buildWorkspaceTree(id, answer), isOutdated: false };
   }
 
   // Nuxt keeps the answer for the previous workspace until the next one arrives.
-  const savedTree = computed(() =>
-    data.value?.workspaceId === workspaceId.value ? data.value : undefined,
+  const saved = computed(() =>
+    data.value?.tree.workspaceId === workspaceId.value ? data.value : undefined,
   );
-  const pendingMove = useState<TreeMove | undefined>("pending-tree-move", () => undefined);
-  const tree = computed(() =>
-    savedTree.value && pendingMove.value
-      ? previewMove(savedTree.value, pendingMove.value)
-      : savedTree.value,
+  const pendingMoves = useState<readonly TreeMove[]>("pending-tree-moves", () => []);
+  const tree = computed(
+    () => saved.value && pendingMoves.value.reduce(previewMove, saved.value.tree),
   );
 
   return {
     tree,
-    pendingMove,
+    pendingMoves,
     isLoading: computed(() => status.value === "pending"),
+    isOutdated: computed(() => saved.value?.isOutdated ?? false),
     failure: computed(() => (tree.value ? undefined : error.value?.cause)),
     async reload() {
       // An answer that is on its way may be from before the change.

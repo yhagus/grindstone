@@ -17,7 +17,7 @@ The folder presets start with the following permissions. Changing a preset or a 
 | Create pages and subfolders | Yes | Yes | No |
 | Manage access and delete the folder | Yes | No | No |
 
-The existing [installation seeder](../../internal/biz/seed.go#L30-L45) restores the entire [permission catalog](../../internal/biz/role.go#L20-L27) to the system `admin` role. Installation seeding must exclude project content permissions and preserve customized workspace, project and folder grants.
+Creating a workspace adds the presets. The [seed command](../../cmd/seed/main.go) adds them once to workspaces that never received them and then leaves those alone. The [installation seeder](../../internal/biz/seed.go) restores only the [catalog of the installation](../../internal/biz/role.go) to the system `admin` role, which is separate from the [catalog of workspaces](../../internal/biz/workspace_permission.go).
 
 ## Permissions and conditions
 

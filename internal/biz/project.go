@@ -58,26 +58,6 @@ type ReachedProject struct {
 	Permissions []string
 }
 
-// NodeKind tells what a node in the tree of a project is.
-type NodeKind string
-
-const (
-	FolderNode NodeKind = "folder"
-	ListNode   NodeKind = "list"
-)
-
-// Node is a folder or list in the tree of a project.
-type Node struct {
-	ID, WorkspaceID, ProjectID string
-	Kind                       NodeKind
-	// ParentID is the folder that holds the node, empty at the root.
-	ParentID string
-	// Position orders the nodes with the same parent.
-	Position   int
-	Name, Icon string
-	CreatedBy  string
-}
-
 // ProjectReader reads the projects of a workspace. It does not ask whether the
 // caller may see them.
 type ProjectReader interface {
@@ -111,7 +91,8 @@ type ProjectWriter interface {
 	workspaceLocker
 	restrictionWriter
 	ProjectReader
-	// InsertScope stores the scope of a new project or folder.
+	// InsertScope stores the scope of a new project. InsertNode does it for a
+	// folder.
 	InsertScope(ctx context.Context, workspaceID string, s Scope) error
 	// InsertProject stores p, whose scope exists, with its identifier. It returns
 	// ProjectIdentifierTaken when another project of the workspace has or had the
@@ -121,6 +102,5 @@ type ProjectWriter interface {
 	// identifier the current one, keeping the former. It fails as InsertProject
 	// does.
 	UpdateProject(ctx context.Context, p Project) error
-	// InsertNode adds a folder or list to the tree of a project.
-	InsertNode(ctx context.Context, n Node) error
+	nodeInserter
 }

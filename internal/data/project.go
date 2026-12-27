@@ -37,16 +37,6 @@ type projectIdentifier struct {
 	IsCurrent                          bool
 }
 
-type projectNode struct {
-	ID, WorkspaceID, ProjectID string
-	Kind                       biz.NodeKind
-	ParentID                   *string
-	Position                   int
-	Name, Icon                 string
-	CreatedBy                  *string
-	CreatedAt, UpdatedAt       time.Time
-}
-
 // currentProject is a project with its current identifier and its scope.
 type currentProject struct {
 	Project    project `gorm:"embedded"`
@@ -138,6 +128,19 @@ func (s *Store) Projects(ctx context.Context, workspaceID string, ids []string, 
 	return projects, count, nil
 }
 
+// AllProjects implements biz.TreeSnapshot.
+func (s *Store) AllProjects(ctx context.Context, workspaceID string) ([]biz.Project, error) {
+	var rows []currentProject
+	if err := currentProjects(s.db.WithContext(ctx), workspaceID).Order("projects.name, projects.id").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	projects := make([]biz.Project, len(rows))
+	for i, row := range rows {
+		projects[i] = row.entity()
+	}
+	return projects, nil
+}
+
 func (w workspaceWriter) Project(ctx context.Context, workspaceID, id string) (biz.Project, error) {
 	return (&Store{w.tx}).Project(ctx, workspaceID, id)
 }
@@ -201,11 +204,6 @@ func insertIdentifier(tx *gorm.DB, p biz.Project) error {
 		return biz.ProjectIdentifierTaken
 	}
 	return err
-}
-
-func (w workspaceWriter) InsertNode(ctx context.Context, n biz.Node) error {
-	return w.tx.WithContext(ctx).Create(&projectNode{ID: n.ID, WorkspaceID: n.WorkspaceID, ProjectID: n.ProjectID, Kind: n.Kind,
-		ParentID: nullable(n.ParentID), Position: n.Position, Name: n.Name, Icon: n.Icon, CreatedBy: nullable(n.CreatedBy)}).Error
 }
 
 func (w workspaceWriter) SetRestricted(ctx context.Context, workspaceID, scopeID string, restricted bool) error {

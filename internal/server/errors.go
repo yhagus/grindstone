@@ -48,6 +48,9 @@ func describe(err error) problem {
 	if errors.Is(err, biz.UnknownFeatures) {
 		err = violations{"features": {"Name every feature once"}}
 	}
+	if errors.Is(err, biz.UnknownParent) {
+		err = violations{"parentId": {"Name a folder of the project that you can open"}}
+	}
 	var fields violations
 	if errors.As(err, &fields) {
 		return problem{fields.details(), 400, "VALIDATION_FAILED", fields.Error()}
@@ -70,7 +73,8 @@ func describe(err error) problem {
 		biz.WorkspaceChanged, biz.WorkspaceOwnerIneligible, biz.WorkspaceSlugReserved, biz.WorkspaceSlugTaken,
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,
 		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,
-		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged:
+		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged,
+		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

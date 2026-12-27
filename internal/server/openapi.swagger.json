@@ -54,6 +54,10 @@
     {
       "name": "WorkspaceRoleService",
       "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
+    },
+    {
+      "name": "TreeService",
+      "description": "TreeService arranges the projects of a workspace into folders and lists, and\nshows each to those who may see its content."
     }
   ],
   "consumes": [
@@ -1563,6 +1567,137 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/folders/{folderId}": {
+      "get": {
+        "description": "Answers 404 NOT_FOUND for a folder that the caller may not see, like an unknown one, also when it is part of a path.",
+        "operationId": "TreeService_GetFolder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1NodeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs folder.update at the folder. Fails with 409 TREE_CHANGED when the folder changed after the edit started.",
+        "operationId": "TreeService_UpdateFolder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1NodeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TreeServiceUpdateFolderBody"
+            }
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/folders/{folderId}/move": {
+      "post": {
+        "description": "Moves a folder with everything in it to a place in the same project. IDs stay, and so do the roles assigned in it, while inherited access follows the new place. Needs folder.update at the folder and at the parent it leaves, and folder.create at another parent. Fails with 400 VALIDATION_FAILED on parentId unless it is a folder that the caller may see, with 409 MOVE_OUTSIDE_PROJECT when that is in another project, MOVE_INTO_DESCENDANT when it is the folder itself or below it, and TREE_CHANGED when the folder changed after the move started or beforeId is not at the destination.",
+        "operationId": "TreeService_MoveFolder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1NodeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TreeServiceMoveFolderBody"
+            }
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/invitations": {
       "get": {
         "description": "Lists the invitations into a workspace with the newest first. Needs membership.invite.",
@@ -1711,6 +1846,137 @@
         ],
         "tags": [
           "MembershipService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}": {
+      "get": {
+        "description": "Answers 404 NOT_FOUND for a list that the caller may not see, like an unknown one.",
+        "operationId": "TreeService_GetList",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1NodeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with 409 TREE_CHANGED when the list changed after the edit started.",
+        "operationId": "TreeService_UpdateList",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1NodeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TreeServiceUpdateListBody"
+            }
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/move": {
+      "post": {
+        "description": "Moves a list to a place in the same project, as a folder is moved. Needs list.update at the parent it leaves, and list.create at another parent.",
+        "operationId": "TreeService_MoveList",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1NodeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TreeServiceMoveListBody"
+            }
+          }
+        ],
+        "tags": [
+          "TreeService"
         ]
       }
     },
@@ -2217,6 +2483,153 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/folders": {
+      "post": {
+        "description": "Creates a folder, last among those with the same parent. Needs folder.create at the parent, which is the project without parentId. Fails with 400 VALIDATION_FAILED on parentId unless it is a folder of the project that the caller may see.",
+        "operationId": "TreeService_CreateFolder",
+        "responses": {
+          "201": {
+            "description": "The folder or list was created.",
+            "schema": {
+              "$ref": "#/definitions/v1NodeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TreeServiceCreateFolderBody"
+            }
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/lists": {
+      "get": {
+        "description": "Lists the lists of a project that the caller may see at any depth, in the order of the tree. The total counts no others. Answers 404 NOT_FOUND as the project itself does.",
+        "operationId": "TreeService_ListProjectLists",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListProjectListsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Lists per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      },
+      "post": {
+        "description": "Creates a list as a folder is created. Needs list.create at the parent.",
+        "operationId": "TreeService_CreateList",
+        "responses": {
+          "201": {
+            "description": "The folder or list was created.",
+            "schema": {
+              "$ref": "#/definitions/v1NodeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TreeServiceCreateListBody"
+            }
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/roles": {
       "get": {
         "description": "Lists the roles of a workspace by name. Needs workspace.manage_roles or membership.invite in the whole workspace, or membership.assign_roles in any scope of it.",
@@ -2617,6 +3030,38 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/tree": {
+      "get": {
+        "description": "Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "TreeService_GetTree",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Tree"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "HealthService_Check",
@@ -2822,6 +3267,40 @@
         }
       }
     },
+    "NodeViewAncestor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder"
+          ]
+        },
+        "pathOnly": {
+          "type": "boolean",
+          "description": "Whether the caller may know no more than its place."
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent for a path."
+        },
+        "identifier": {
+          "type": "string",
+          "description": "Absent for a path and for a folder."
+        }
+      },
+      "description": "Ancestor is the project or a folder that contains the node.",
+      "required": [
+        "id",
+        "kind",
+        "pathOnly"
+      ]
+    },
     "PreviewAssignmentRequestProposed": {
       "type": "object",
       "properties": {
@@ -3015,6 +3494,303 @@
           "$ref": "#/definitions/v1Permissions"
         }
       }
+    },
+    "TreeNode": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "folder",
+            "list"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "pathOnly": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "restricted": {
+          "type": "boolean",
+          "description": "Absent for a list."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "workspace.update",
+              "workspace.manage_roles",
+              "membership.invite",
+              "membership.remove",
+              "membership.assign_roles",
+              "project.create",
+              "project.update",
+              "project.delete",
+              "folder.view",
+              "folder.create",
+              "folder.update",
+              "folder.delete",
+              "list.create",
+              "list.update",
+              "list.delete",
+              "trash.purge",
+              "page.view",
+              "page.create",
+              "comment.create",
+              "work_item.view",
+              "work_item.view_field",
+              "work_item.edit_field",
+              "work_item.create",
+              "work_item.edit_relationships",
+              "work_item.edit_sub_items",
+              "work_item.transition"
+            ]
+          }
+        },
+        "listCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The lists that the caller sees at any depth. Absent for a list."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "projectId",
+        "parentId",
+        "pathOnly",
+        "permissions"
+      ]
+    },
+    "TreeProject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "pathOnly": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "identifier": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "archivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the project is archived."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "workspace.update",
+              "workspace.manage_roles",
+              "membership.invite",
+              "membership.remove",
+              "membership.assign_roles",
+              "project.create",
+              "project.update",
+              "project.delete",
+              "folder.view",
+              "folder.create",
+              "folder.update",
+              "folder.delete",
+              "list.create",
+              "list.update",
+              "list.delete",
+              "trash.purge",
+              "page.view",
+              "page.create",
+              "comment.create",
+              "work_item.view",
+              "work_item.view_field",
+              "work_item.edit_field",
+              "work_item.create",
+              "work_item.edit_relationships",
+              "work_item.edit_sub_items",
+              "work_item.transition"
+            ]
+          }
+        },
+        "listCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The lists that the caller sees at any depth."
+        }
+      },
+      "required": [
+        "id",
+        "pathOnly",
+        "permissions"
+      ]
+    },
+    "TreeServiceCreateFolderBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "parentId": {
+          "type": "string",
+          "description": "The ID of a folder of the project. Empty or absent for its root."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "TreeServiceCreateListBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "parentId": {
+          "type": "string",
+          "description": "The ID of a folder of the project. Empty or absent for its root."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "TreeServiceMoveFolderBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the folder that the move started from. Send it exactly as received."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "The ID of a folder of the same project. Empty for its root."
+        },
+        "beforeId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The ID of the folder or list at the destination that the folder goes before. Absent for the last place."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "parentId"
+      ]
+    },
+    "TreeServiceMoveListBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the list that the move started from. Send it exactly as received."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "The ID of a folder of the same project. Empty for its root."
+        },
+        "beforeId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The ID of the folder or list at the destination that the list goes before. Absent for the last place."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "parentId"
+      ]
+    },
+    "TreeServiceUpdateFolderBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the folder that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TreeServiceUpdateListBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the list that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
     },
     "UserServiceSetUserIdentityBody": {
       "type": "object",
@@ -3853,6 +4629,36 @@
         ]
       }
     },
+    "v1ListProjectListsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1NodeView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListProjectsResponse": {
       "type": "object",
       "properties": {
@@ -4276,6 +5082,105 @@
       "items": {
         "type": "string"
       }
+    },
+    "v1NodeView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "folder",
+            "list"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parentId": {
+          "type": "string",
+          "description": "The folder that holds the node. Empty at the root of the project."
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Empty for the default icon."
+        },
+        "restricted": {
+          "type": "boolean",
+          "description": "Absent for a list, which follows the folder or project it is in."
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "workspace.update",
+              "workspace.manage_roles",
+              "membership.invite",
+              "membership.remove",
+              "membership.assign_roles",
+              "project.create",
+              "project.update",
+              "project.delete",
+              "folder.view",
+              "folder.create",
+              "folder.update",
+              "folder.delete",
+              "list.create",
+              "list.update",
+              "list.delete",
+              "trash.purge",
+              "page.view",
+              "page.create",
+              "comment.create",
+              "work_item.view",
+              "work_item.view_field",
+              "work_item.edit_field",
+              "work_item.create",
+              "work_item.edit_relationships",
+              "work_item.edit_sub_items",
+              "work_item.transition"
+            ]
+          },
+          "description": "What the caller may do there without a condition. For a list, in the folder\nor project it is in."
+        },
+        "ancestors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/NodeViewAncestor"
+          },
+          "description": "From the project down to the parent."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "NodeView is a folder or list.",
+      "required": [
+        "id",
+        "kind",
+        "projectId",
+        "parentId",
+        "name",
+        "icon",
+        "permissions",
+        "ancestors",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "v1Permissions": {
       "type": "array",
@@ -4889,6 +5794,32 @@
         "tokenType",
         "activeIdentity",
         "availableIdentities"
+      ]
+    },
+    "v1Tree": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TreeProject"
+          },
+          "description": "By name, with the paths last."
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TreeNode"
+          },
+          "description": "Each below its parent, and those with the same parent in their order."
+        }
+      },
+      "description": "Tree holds what the caller finds in a workspace. A project or folder that only\nleads to something they may see is a path, without the optional fields.",
+      "required": [
+        "projects",
+        "nodes"
       ]
     },
     "v1UpdateAdmissionSettingsRequest": {
@@ -5580,6 +6511,9 @@
             "DELEGATION_EXCEEDED",
             "PROJECT_IDENTIFIER_TAKEN",
             "PROJECT_CHANGED",
+            "TREE_CHANGED",
+            "MOVE_INTO_DESCENDANT",
+            "MOVE_OUTSIDE_PROJECT",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

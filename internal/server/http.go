@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/go-kratos/kratos/v3/transport"
@@ -41,6 +42,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterWorkspaceServiceHTTPServer(srv, services.Workspaces)
 	workspacev1.RegisterMembershipServiceHTTPServer(srv, services.Memberships)
 	workspacev1.RegisterProjectServiceHTTPServer(srv, services.Projects)
+	workspacev1.RegisterTreeServiceHTTPServer(srv, services.Trees)
 	workspacev1.RegisterNavigationServiceHTTPServer(srv, services.Navigations)
 	workspacev1.RegisterWorkspaceRoleServiceHTTPServer(srv, services.WorkspaceRoles)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
@@ -52,6 +54,11 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	}
 	return srv
 }
+
+// creations are the operations that answer 201 although others answer a POST
+// with the same view and 200.
+var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, workspacev1.OperationProjectServiceCreateProject,
+	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList}
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
@@ -84,10 +91,9 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
-	case *workspacev1.WorkspaceView, *workspacev1.ProjectView:
-		// Other operations answer a POST with a workspace or project that exists already.
-		if tr, ok := transport.FromServerContext(r.Context()); ok &&
-			(tr.Operation() == workspacev1.OperationWorkspaceServiceCreateWorkspace || tr.Operation() == workspacev1.OperationProjectServiceCreateProject) {
+	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView:
+		// Other operations answer a POST with something that exists already.
+		if tr, ok := transport.FromServerContext(r.Context()); ok && slices.Contains(creations, tr.Operation()) {
 			w.WriteHeader(http.StatusCreated)
 		}
 	}

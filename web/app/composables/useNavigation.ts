@@ -59,6 +59,7 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
       label: destination.label[locale.value],
       icon: destination.icon,
       isFrequent: destination.isFrequent,
+      canBeFavorite: destination.canBeFavorite,
     }));
   }
 

@@ -1283,7 +1283,7 @@ export interface components {
             collapsedGroups: string[];
             hiddenSections: string[];
             sectionOrder: string[];
-            /** @description What the caller pinned, in their order. Destinations are home, members and, for the owner, settings. */
+            /** @description What the caller pinned, in their order. Destinations are home, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace. */
             favorites: components["schemas"]["v1Favorite"][];
         };
         v1NavigationNames: string[];

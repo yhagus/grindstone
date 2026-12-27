@@ -571,7 +571,7 @@ openapiOptions:
     - field: api.workspace.v1.UpdateNavigationRequest.sidebar_width
       option: *sidebarWidth
     - field: api.workspace.v1.Navigation.favorites
-      option: &favorites {description: "What the caller pinned, in their order. Destinations are home, members and, for the owner, settings."}
+      option: &favorites {description: "What the caller pinned, in their order. Destinations are home, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace."}
     - field: api.workspace.v1.UpdateNavigationRequest.favorites
       option: *favorites
     - field: api.workspace.v1.Favorite.type

@@ -12,7 +12,8 @@ import (
 // TestPreferencesUpgrade takes the migration that adds personal settings
 // forward, back and forward again, first on an empty installation and then on
 // one with a member, whose records must survive. TestIdentityUpgrade reads and
-// saves the settings of an account that is older than the migration.
+// saves the settings of an account that is older than the migration. At the end
+// the migration before it, which adds the roles of workspaces, goes back too.
 func TestPreferencesUpgrade(t *testing.T) {
 	db := support.StartDatabase(t)
 	for key, value := range db.Env {
@@ -63,4 +64,15 @@ func TestPreferencesUpgrade(t *testing.T) {
 			t.Errorf("after %s: records = %+v, want the workspace with its owner and address", command, got)
 		}
 	}
+	if !state.HasTable(t, "access_scopes") {
+		t.Error("the schema has no scopes below the preferences")
+	}
+	migrate("down")
+	requireTables(false)
+	migrate("down")
+	if state.HasTable(t, "access_scopes") {
+		t.Error("the second rollback left the scopes")
+	}
+	migrate("up")
+	requireTables(true)
 }

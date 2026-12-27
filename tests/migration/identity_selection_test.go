@@ -154,7 +154,7 @@ func testIdentitySelection(t *testing.T, base, token string) {
 	t.Run("the audit trail names both identities", func(t *testing.T) {
 		u := createDual(t, base, token, state, "audited@selection.test", dualPassword)
 		login := signInAs(t, base, "audited@selection.test", dualPassword)
-		since := state.Now(t)
+		since := support.AuditStart()
 		administrator := selected(t, base, login.AccessToken, "administrator")
 		selected(t, base, administrator.AccessToken, "staff")
 		authHTTP(t, base, "POST", "identity", `{"identityType":"administrator"}`, administrator.AccessToken, 401, "AUTH_UNAUTHENTICATED")

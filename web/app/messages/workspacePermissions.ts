@@ -40,6 +40,7 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       "work_item.edit_relationships": "Edit relationships",
       "work_item.edit_sub_items": "Edit sub-items",
       "work_item.transition": "Change the status",
+      "workflow.manage": "Manage workflows",
       "trash.purge": "Delete permanently from the Trash",
     },
     groups: {
@@ -51,6 +52,7 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       page: "Pages",
       comment: "Comments",
       work_item: "Work items",
+      workflow: "Workflows",
       trash: "Trash",
     },
     conditions: {
@@ -89,6 +91,7 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       "work_item.edit_relationships": "Mengubah hubungan",
       "work_item.edit_sub_items": "Mengubah subitem",
       "work_item.transition": "Mengubah status",
+      "workflow.manage": "Mengelola alur kerja",
       "trash.purge": "Menghapus permanen dari Sampah",
     },
     groups: {
@@ -100,6 +103,7 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       page: "Halaman",
       comment: "Komentar",
       work_item: "Item kerja",
+      workflow: "Alur kerja",
       trash: "Sampah",
     },
     conditions: {

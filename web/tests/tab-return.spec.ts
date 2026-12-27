@@ -29,6 +29,7 @@ test("signs out a tab whose session was revoked meanwhile", async ({ page, reque
 
   await returnToTab(page);
 
+  await expectSignedOut(page);
   await expect(page.getByRole("main").getByRole("status")).toHaveText(ENGLISH.expired);
   await expect(page.getByText(account.email)).toBeHidden();
 });

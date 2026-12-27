@@ -77,7 +77,9 @@ test("signs out every tab", async ({ context, request }) => {
 
   await first.getByRole("button", { name: "Sign out" }).click();
 
+  await expectSignedOut(first);
   await expect(first.getByRole("main").getByRole("status")).toHaveText("You are signed out.");
+  await expectSignedOut(second);
   await expect(second.getByRole("main").getByRole("status")).toHaveText("You are signed out.");
   await expectSignedOutForGood(first);
   await expectSignedOutForGood(second);
@@ -94,7 +96,9 @@ test("ends access in every tab once the session is revoked elsewhere", async ({
   await openPublicPage(first);
   await first.getByRole("link", { name: "Dashboard" }).click();
 
+  await expectSignedOut(first);
   await expect(first.getByRole("main").getByRole("status")).toContainText("session has ended");
+  await expectSignedOut(second);
   await expect(second.getByRole("main").getByRole("status")).toContainText("session has ended");
   await expectSignedOutForGood(first);
   await expectSignedOutForGood(second);
@@ -109,9 +113,11 @@ test("ignores a refresh that answers after the sign-out", async ({ context, requ
   await refresh.answered;
 
   await first.getByRole("button", { name: "Sign out" }).click();
+  await expectSignedOut(first);
   await expect(first.getByRole("main").getByRole("status")).toHaveText("You are signed out.");
   refresh.release();
 
+  await expectSignedOut(second);
   await expect(second.getByRole("main").getByRole("status")).toHaveText("You are signed out.");
   await expectSignedOutForGood(second);
   await expectSignedOut(first);
@@ -150,6 +156,7 @@ test("stays signed out when the API did not confirm it, until the next sign-in",
   await signIn(page, account);
   await page.route(LOGOUT_URL, (route) => route.abort());
   await page.getByRole("button", { name: "Sign out" }).click();
+  await expectSignedOut(page);
   await expect(page.getByRole("main").getByRole("status")).toContainText("may still be active");
 
   await expectSignedOutForGood(page);

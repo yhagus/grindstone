@@ -11,6 +11,10 @@ export const apiErrorMessages = defineMessages({
     identityRequired: "Choose a dashboard before you continue.",
     lastAdministrator:
       "This is the last active administrator. Give someone else active Administrator access first.",
+    workspaceOwnerProtected:
+      "The owner of a workspace has to transfer its ownership to somebody else first.",
+    workspaceInvitationClosed:
+      "This invitation is no longer open. Ask the owner of the workspace for a new one.",
     notFound: "This no longer exists. Reload the page to see what is there now.",
     unexpected: "Something went wrong on the server. Try again later.",
     invalidEmail: "Enter a valid email address, such as name@example.com.",
@@ -27,6 +31,10 @@ export const apiErrorMessages = defineMessages({
     identityRequired: "Pilih dasbor sebelum melanjutkan.",
     lastAdministrator:
       "Ini administrator aktif terakhir. Beri dahulu orang lain akses Administrator yang aktif.",
+    workspaceOwnerProtected:
+      "Pemilik ruang kerja harus mengalihkan kepemilikannya kepada orang lain terlebih dahulu.",
+    workspaceInvitationClosed:
+      "Undangan ini sudah tidak terbuka. Minta undangan baru kepada pemilik ruang kerja.",
     notFound: "Data ini sudah tidak ada. Muat ulang halaman untuk melihat keadaan terbaru.",
     unexpected: "Terjadi kesalahan pada server. Coba lagi nanti.",
     invalidEmail: "Masukkan alamat email yang valid, misalnya nama@example.com.",

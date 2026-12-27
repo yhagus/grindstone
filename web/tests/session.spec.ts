@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { administrator, apiUrl } from "./support/environment";
-import { openPublicPage } from "./support/session";
+import { openPublicPage, expectSignedOut } from "./support/session";
 import { signIn, submitSignInForm } from "./support/signIn";
 
 const AUTH_URL = `${apiUrl}/api/v1/auth`;
@@ -98,6 +98,7 @@ test("ends access in the browser and on the API when signing out", async ({ page
   await openPublicPage(page);
   await page.getByRole("link", { name: "Dashboard" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
+  await expectSignedOut(page);
   await expect(page.getByRole("main").getByRole("status")).toHaveText("You are signed out.");
 
   await page.goBack();
@@ -115,6 +116,7 @@ test("warns when the API did not confirm the sign-out", async ({ page }) => {
   await page.route(`${AUTH_URL}/logout`, (route) => route.abort());
   await page.getByRole("button", { name: "Sign out" }).click();
 
+  await expectSignedOut(page);
   await expect(page.getByRole("main").getByRole("status")).toContainText(
     "your session may still be active",
   );
@@ -129,6 +131,7 @@ test("asks for a new sign-in when the session was revoked elsewhere", async ({ p
 
   await page.getByRole("link", { name: "Dashboard" }).click();
 
+  await expectSignedOut(page);
   await expect(page.getByRole("main").getByRole("status")).toContainText("session has ended");
   await submitSignInForm(page, administrator);
   await expect(page).toHaveURL("/admin");

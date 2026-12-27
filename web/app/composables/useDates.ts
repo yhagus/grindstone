@@ -1,4 +1,6 @@
 interface Dates {
+  /** A day without a time, such as "2026-12-31", which is the same in every time zone. */
+  formatCalendarDate(day: string): string;
   /** The day of a timestamp of the API, such as "31 Dec 2026". */
   formatDate(timestamp: string): string;
   /** The day and the time of a timestamp of the API, such as "31 Dec 2026, 18:05". */
@@ -16,6 +18,8 @@ export function useDates(): Dates {
   }
 
   return {
+    formatCalendarDate: (day) =>
+      formatDay(new Date(day), locale.value, preferences.value.dateFormat, "UTC"),
     formatDate,
     formatDateTime(timestamp) {
       const { timeFormat, timeZone } = preferences.value;

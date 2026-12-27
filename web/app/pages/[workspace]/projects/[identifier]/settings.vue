@@ -16,6 +16,7 @@ useHead({ title: () => messages.value.settings.titleOf(props.project.name) });
 const hasUnsavedEdits = collectUnsavedEdits();
 
 const { replaceProject } = useProjectAddress(props.workspace.id);
+const { can } = useWorkspacePermissions(() => props.workspace);
 const canUpdate = computed(() => props.project.permissions.includes("project.update"));
 const {
   data: members,
@@ -86,6 +87,13 @@ async function retry(): Promise<void> {
         :workspace-id="workspace.id"
         :project="project"
         :settings="workItemSettings"
+      />
+      <FieldSettings
+        :key="project.id"
+        :workspace-id="workspace.id"
+        :definitions-path="can('field.manage') ? `/${workspace.slug}/custom-fields` : undefined"
+        :place="{ kind: 'project', id: project.id }"
+        can-edit
       />
     </template>
     <ProjectLifecycle v-if="treeEntry" :project="treeEntry" />

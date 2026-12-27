@@ -7,6 +7,7 @@ import {
   Settings,
   Shapes,
   ShieldCheck,
+  TextCursorInput,
   Trash2,
   UsersRound,
   Workflow,
@@ -121,6 +122,13 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         label: defineMessages({ en: "Work item settings", id: "Pengaturan item kerja" }),
         icon: Shapes,
         visibleTo: ["work_item.configure"],
+      },
+      {
+        id: "custom-fields",
+        path: "/custom-fields",
+        label: defineMessages({ en: "Custom fields", id: "Bidang khusus" }),
+        icon: TextCursorInput,
+        visibleTo: ["field.manage"],
       },
       {
         id: "access",

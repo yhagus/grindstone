@@ -1,11 +1,11 @@
 <script setup lang="ts" generic="Value extends string">
 /**
- * A labelled drop-down list. `options` holds the text of each value, in the order shown. `error`
+ * A labelled drop-down list. `options` holds the text of each value on offer, in the order shown. `error`
  * replaces `hint`.
  */
 const props = defineProps<{
   name: string;
-  options: Record<Value, string>;
+  options: Partial<Record<Value, string>>;
   hint?: string;
   error?: string;
 }>();

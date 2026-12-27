@@ -183,7 +183,10 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           icon: ArchiveRestore,
           group: "lifecycle",
           opensDialog: true,
-          isOffered: entry.archivedAt !== undefined && entry.permissions.includes("project.update"),
+          isOffered:
+            entry.kind === "project" &&
+            entry.archivedAt !== undefined &&
+            entry.permissions.includes("project.update"),
           run: () => openTreeDialog("unarchive", entryId),
         },
         {

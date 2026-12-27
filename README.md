@@ -108,7 +108,9 @@ Afterwards an administrator [chooses who may register](#admission).
 Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before the first seed.
 This creates a verified account with the Administrator identity alone. Reruns
 restore the admin grants and verification, preserving passwords and edits to
-the user role. Seeding fails if a custom role occupies a system name, or if the
+the user role. A seed also adds the [starting roles](#roles-of-a-workspace) to
+workspaces that are older than these, so run it once after such an upgrade: until
+then not even the owner can rename the workspace or invite. Seeding fails if a custom role occupies a system name, or if the
 email belongs to an account without an enabled Administrator identity that
 holds the admin role.
 
@@ -408,7 +410,7 @@ as `atlas`.
 | `POST /api/v1/workspaces` with `{"name": "Atlas", "slug": "atlas", "ownerEmail": "owner@example.com"}` | `workspaces:create` | Creates a workspace with its owner as the first member |
 | `GET /api/v1/workspaces` | Staff | Lists the workspaces the caller is a member of, by name |
 | `GET /api/v1/workspaces/{workspaceId}` | Member | Shows a workspace |
-| `PATCH /api/v1/workspaces/{workspaceId}` with `{"updatedAt": "<updatedAt>", "name": "Atlas", "slug": "atlas"}` | Owner | Changes the given fields, unless [somebody changed the workspace](#concurrent-edits) |
+| `PATCH /api/v1/workspaces/{workspaceId}` with `{"updatedAt": "<updatedAt>", "name": "Atlas", "slug": "atlas"}` | `workspace.update` | Changes the given fields, unless [somebody changed the workspace](#concurrent-edits) |
 | `POST /api/v1/workspaces/{workspaceId}/transfer-ownership` with `{"successorId": "<user ID>"}` | Owner | [Makes another member the owner](#ownership) and returns the workspace |
 | `GET /api/v1/workspace-addresses/{slug}` | Member | Finds a workspace by its current or a former address |
 | `GET /api/v1/admin/workspaces` | `workspaces:read` | Lists every workspace with its owner, without content or members |
@@ -422,7 +424,8 @@ as `atlas`.
   owner need a session under `staff`: under `administrator`, member operations
   answer 403 `AUTH_FORBIDDEN`, even to somebody who is also a member.
 - To anyone who is not a member, a workspace answers 404 `NOT_FOUND`, like one that does
-  not exist. A member who is not the owner gets 403 `AUTH_FORBIDDEN` for a change.
+  not exist. A member without the [permission](#roles-of-a-workspace) gets 403
+  `AUTH_FORBIDDEN`.
 - An address has 2 to 40 lower-case letters, digits and single dashes between them.
   Names of pages and server routes answer 409 `WORKSPACE_SLUG_RESERVED`: add
   the first path segment of a new page or route to `reservedSlugs` in
@@ -442,17 +445,17 @@ another attempt. A request without `updatedAt` answers 400 `VALIDATION_FAILED`.
 
 #### Members and invitations
 
-The owner invites Staff users, who then join under their own account. One person
-can be a member of several workspaces.
+Members with `membership.invite` invite Staff users, who then join under their own
+account. One person can be a member of several workspaces.
 
 | Operation | Who | Does |
 | --- | --- | --- |
 | `GET /api/v1/workspaces/{workspaceId}/members` | Member | Lists the members by name |
-| `DELETE /api/v1/workspaces/{workspaceId}/members/{userId}` | Owner | Removes a member |
+| `DELETE /api/v1/workspaces/{workspaceId}/members/{userId}` | `membership.remove` | Removes a member |
 | `POST /api/v1/workspaces/{workspaceId}/leave` | Member | Ends the caller's own membership |
-| `GET /api/v1/workspaces/{workspaceId}/invitations` | Owner | Lists the invitations, the newest first, as `open`, `expired`, `accepted` or `revoked` |
-| `POST /api/v1/workspaces/{workspaceId}/invitations` with `{"email": "colleague@example.com"}` | Owner | Invites a person |
-| `DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId}` | Owner | Withdraws an open invitation |
+| `GET /api/v1/workspaces/{workspaceId}/invitations` | `membership.invite` | Lists the invitations, the newest first, as `open`, `expired`, `accepted` or `revoked` |
+| `POST /api/v1/workspaces/{workspaceId}/invitations` with `{"email": "colleague@example.com"}` | `membership.invite` | Invites a person |
+| `DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId}` | `membership.invite` | Withdraws an open invitation |
 | `GET /api/v1/workspace-invitations` | Staff | Lists the open invitations the caller can accept |
 | `POST /api/v1/workspace-invitations/{invitationId}/accept` | The invited user | Joins the workspace and returns it |
 
@@ -463,32 +466,81 @@ can be a member of several workspaces.
   address changes. Deleting the account deletes the invitation. Otherwise the
   invitation is for the address: a user who has it can accept once it is
   verified, or when their account came from a private invitation for that same
-  address. Anyone else gets 404 `NOT_FOUND`. The answer to the owner never tells
+  address. Anyone else gets 404 `NOT_FOUND`. The answer to the issuer never tells
   whether there is an account.
 - An invitation works once and expires after `INVITATION_TTL` (7d). Another one for
   the same workspace and address revokes the earlier one. The invited user gets
   409 `WORKSPACE_INVITATION_CLOSED` for one that no longer works.
 - Inviting a member answers 409 `WORKSPACE_MEMBER_EXISTS`.
-- Removing a member and leaving take effect on the next request and revoke the
-  open invitations into the workspace for that person. Other memberships stay.
+- Removing a member and leaving take effect on the next request, end every role
+  of that person in the workspace and revoke the open invitations into it for them.
+  Other memberships stay. Somebody who joins again starts without roles.
 - The owner cannot leave or be removed: 409 `WORKSPACE_OWNER_PROTECTED`.
 
 #### Ownership
 
-A workspace has exactly one owner. Their authority comes from the workspace
-itself, so no role gives it, takes it away or moves it, whatever the role is called.
+A workspace has exactly one owner, whom no role makes or replaces, whatever it is
+called. The ownership itself gives the owner only this:
+
+- Transferring the ownership, and protection from being removed.
+- Managing roles, and assigning any role in the scope of the whole workspace. An
+  owner without roles assigns one to themselves this way.
+
+Everything else, such as renaming the workspace, inviting and removing members,
+takes a [role](#roles-of-a-workspace) as it does for others.
 
 - Only the owner can transfer the ownership. The successor is a member with an
   enabled `staff` identity, named by user ID. Anyone else, and the owner, answers 409
   `WORKSPACE_SUCCESSOR_INELIGIBLE`.
-- The former owner stays a member without authority over the workspace, and can
-  then leave, be removed, be disabled or be deleted. Invitations they issued stay open.
+- The successor receives the preset role for owners in the whole workspace, and the
+  former owner the one for members instead. Their other roles stay. When the
+  workspace deleted its preset for owners, no role changes.
+- The former owner stays a member and can then leave, be removed, be disabled or
+  be deleted. Invitations they issued stay open.
 - Of two transfers at the same moment one succeeds. The other gets 403
   `AUTH_FORBIDDEN`, because its caller is no longer the owner.
 
+#### Roles of a workspace
+
+Each workspace has its own roles, apart from [those of the installation](#roles-and-identities).
+Neither kind can be assigned as the other, and equal names mean nothing.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET /api/v1/workspaces/{workspaceId}/permissions` | Member | Lists what roles can grant |
+| `GET /api/v1/workspaces/{workspaceId}/roles`, `GET …/roles/{roleId}` | `workspace.manage_roles`, `membership.assign_roles` or `membership.invite` | Shows the roles by name |
+| `POST …/roles` with `{"name": "Developer", "grants": [{"permission": "membership.invite", "condition": "ALL", "target": ""}]}` | `workspace.manage_roles` | Adds a role |
+| `POST …/roles/{roleId}/duplicate` with `{"name": "QA"}` | `workspace.manage_roles` | Copies a role |
+| `PATCH …/roles/{roleId}` with `{"updatedAt": "<updatedAt>", "name": "Engineer"}` | `workspace.manage_roles` | Changes the given fields for everyone who holds the role |
+| `DELETE …/roles/{roleId}` | `workspace.manage_roles` | Deletes a role nobody holds, otherwise 409 `ROLE_IN_USE` |
+| `GET …/scopes/{scopeId}/assignments` | `membership.assign_roles` at the scope | Lists who holds roles there |
+| `PUT …/scopes/{scopeId}/assignments/{userId}` with `{"roleIds": ["<role ID>"], "expectedRoleIds": []}` | `membership.assign_roles` at the scope | Replaces the roles of a member there |
+
+- A new workspace starts with the presets Owner, Admin, Member and Guest and
+  assigns Owner to its owner. They are ordinary roles that can be edited, renamed
+  and deleted. `make db-seed` adds them once to workspaces from before they
+  existed, and never changes a workspace that received them.
+- A scope is the whole workspace, a project or a folder. That of the whole workspace has
+  the ID of the workspace. The nearest scope where a member holds roles decides
+  alone, with the grants of all roles there. A role without grants therefore denies.
+  Above a restricted folder nothing counts.
+- A grant has a condition, `ALL`, `CREATED_BY_ME` or `ASSIGNED_TO_ME`, and may name one
+  target, such as a field. A permission with `"available": false` belongs to an action
+  that does not exist yet: a role that has it keeps it, and adding it answers 409
+  `PERMISSION_UNAVAILABLE`.
+- Nobody hands out more than they hold. When a change would give anyone, in any
+  scope, a grant that neither they nor the caller hold there, it answers 403
+  `DELEGATION_EXCEEDED` and changes nothing. That includes editing a role that others
+  hold and removing roles that kept a member from inheriting more.
+- `updatedAt` and `expectedRoleIds` say what a change started from. When somebody else
+  was faster, the answer is 409 `ROLE_CHANGED` or `ASSIGNMENTS_CHANGED`.
+
 A new operation on a workspace declares `staff: true` as its access and
-checks membership itself: start reads at `memberWorkspaces` in
-`internal/data/workspace.go` and changes at `LockWorkspace`.
+checks the rest itself. Start reads at `memberWorkspaces` in
+`internal/data/workspace.go` and changes at `lockWorkspaceFor` in
+`internal/biz/workspace.go`, with a permission from
+`internal/biz/workspace_permission.go`. Decisions read the database each time, so
+a change of roles counts on the next request. Do not cache them.
 
 ## Health and caching
 

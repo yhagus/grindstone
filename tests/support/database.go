@@ -53,7 +53,7 @@ func StartDatabase(t *testing.T) Database {
 type User struct {
 	ID, Email, Name, PasswordDigest string
 	EmailVerified                   bool
-	// RoleIDs lists the assigned roles in ID order.
+	// RoleIDs lists the assigned roles of the installation in ID order.
 	RoleIDs []string
 }
 
@@ -72,7 +72,8 @@ func (s *State) User(t *testing.T, email string) (User, bool) {
 	var u User
 	var roles sql.NullString
 	err := s.db.QueryRowContext(t.Context(), `SELECT id, email, name, password_digest, email_verified,
-		(SELECT string_agg(DISTINCT role_id::text, ',' ORDER BY role_id::text) FROM user_roles WHERE user_id = users.id)
+		(SELECT string_agg(DISTINCT role_id::text, ',' ORDER BY role_id::text) FROM user_roles
+			WHERE user_id = users.id AND to_jsonb(user_roles) ->> 'workspace_id' IS NULL)
 		FROM users WHERE email = $1`, email).Scan(&u.ID, &u.Email, &u.Name, &u.PasswordDigest, &u.EmailVerified, &roles)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, false
@@ -90,7 +91,9 @@ func (s *State) SetEmailVerified(t *testing.T, email string, verified bool) {
 	s.exec(t, "UPDATE users SET email_verified = $1 WHERE email = $2", verified, email)
 }
 
-// Role is a stored role.
+// Role is a stored role of the installation. The queries below read the column
+// workspace_id through to_jsonb, because upgrades run them on schemas that do
+// not have it yet.
 type Role struct {
 	ID       string
 	IsSystem bool
@@ -104,20 +107,20 @@ func (s *State) InsertRole(t *testing.T, id, name string) {
 	s.exec(t, "INSERT INTO roles(id, name) VALUES ($1, $2)", id, name)
 }
 
-// DeleteRole removes the role named name.
+// DeleteRole removes the role of the installation named name.
 func (s *State) DeleteRole(t *testing.T, name string) {
 	t.Helper()
-	s.exec(t, "DELETE FROM roles WHERE name = $1", name)
+	s.exec(t, "DELETE FROM roles WHERE name = $1 AND to_jsonb(roles) ->> 'workspace_id' IS NULL", name)
 }
 
-// Role returns the role named name.
+// Role returns the role of the installation named name.
 func (s *State) Role(t *testing.T, name string) (Role, bool) {
 	t.Helper()
 	var r Role
 	var grants sql.NullString
 	err := s.db.QueryRowContext(t.Context(), `SELECT id, is_system,
 		(SELECT string_agg(permission, ',' ORDER BY permission) FROM role_permissions WHERE role_id = roles.id)
-		FROM roles WHERE name = $1`, name).Scan(&r.ID, &r.IsSystem, &grants)
+		FROM roles WHERE name = $1 AND to_jsonb(roles) ->> 'workspace_id' IS NULL`, name).Scan(&r.ID, &r.IsSystem, &grants)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Role{}, false
 	}
@@ -128,12 +131,13 @@ func (s *State) Role(t *testing.T, name string) (Role, bool) {
 	return r, true
 }
 
-// ReplaceGrants sets the permissions of the role named name.
+// ReplaceGrants sets the permissions of the role of the installation named name.
 func (s *State) ReplaceGrants(t *testing.T, name string, permissions ...string) {
 	t.Helper()
-	s.exec(t, "DELETE FROM role_permissions WHERE role_id = (SELECT id FROM roles WHERE name = $1)", name)
+	role, _ := s.Role(t, name)
+	s.exec(t, "DELETE FROM role_permissions WHERE role_id = $1", role.ID)
 	for _, p := range permissions {
-		s.exec(t, "INSERT INTO role_permissions(role_id, permission) SELECT id, $2 FROM roles WHERE name = $1", name, p)
+		s.exec(t, "INSERT INTO role_permissions(role_id, permission) VALUES ($1, $2)", role.ID, p)
 	}
 }
 

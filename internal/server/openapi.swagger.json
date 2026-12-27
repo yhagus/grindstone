@@ -38,6 +38,10 @@
     {
       "name": "MembershipService",
       "description": "MembershipService invites Staff users into workspaces and ends their\nmembership."
+    },
+    {
+      "name": "WorkspaceRoleService",
+      "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     }
   ],
   "consumes": [
@@ -1455,7 +1459,7 @@
         ]
       },
       "patch": {
-        "description": "Changes the given fields, as the owner. A former address keeps leading to the workspace. Fails with 403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409 WORKSPACE_CHANGED when the workspace changed after the edit started, 409 WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN.",
+        "description": "Changes the given fields. Needs workspace.update. A former address keeps leading to the workspace. Fails with 403 AUTH_FORBIDDEN without the permission, 404 NOT_FOUND for anyone else, 409 WORKSPACE_CHANGED when the workspace changed after the edit started, 409 WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN.",
         "operationId": "WorkspaceService_UpdateWorkspace",
         "responses": {
           "200": {
@@ -1495,7 +1499,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/invitations": {
       "get": {
-        "description": "Lists the invitations into a workspace with the newest first, for its owner.",
+        "description": "Lists the invitations into a workspace with the newest first. Needs membership.invite.",
         "operationId": "MembershipService_ListWorkspaceInvitations",
         "responses": {
           "200": {
@@ -1541,7 +1545,7 @@
         ]
       },
       "post": {
-        "description": "Invites a Staff user, as the owner, and revokes the open invitation for the same address. No mail is sent. The answer does not tell whether the address has an account. Fails with 409 WORKSPACE_MEMBER_EXISTS when a member has the address.",
+        "description": "Invites a Staff user and revokes the open invitation for the same address. Needs membership.invite. No mail is sent. The answer does not tell whether the address has an account. Fails with 409 WORKSPACE_MEMBER_EXISTS when a member has the address.",
         "operationId": "MembershipService_IssueWorkspaceInvitation",
         "responses": {
           "201": {
@@ -1581,7 +1585,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}": {
       "delete": {
-        "description": "Ends an open invitation, as the owner. Any other answers 404 NOT_FOUND.",
+        "description": "Ends an open invitation. Needs membership.invite. Any other answers 404 NOT_FOUND.",
         "operationId": "MembershipService_WithdrawWorkspaceInvitation",
         "responses": {
           "204": {
@@ -1617,7 +1621,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/leave": {
       "post": {
-        "description": "Ends the caller's own membership and revokes the open invitations for them. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner.",
+        "description": "Ends the caller's own membership with its roles and revokes the open invitations for them. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner.",
         "operationId": "MembershipService_LeaveWorkspace",
         "responses": {
           "204": {
@@ -1694,7 +1698,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/members/{userId}": {
       "delete": {
-        "description": "Ends a membership and revokes the open invitations for that user, as the owner. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner, 404 NOT_FOUND for a user who is not a member and 403 AUTH_FORBIDDEN when the caller is another member.",
+        "description": "Ends a membership with its roles and revokes the open invitations for that user. Needs membership.remove. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner, 404 NOT_FOUND for a user who is not a member and 403 AUTH_FORBIDDEN without the permission.",
         "operationId": "MembershipService_RemoveMember",
         "responses": {
           "204": {
@@ -1728,9 +1732,401 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/permissions": {
+      "get": {
+        "description": "Lists what roles of the workspace can grant, for its members. A permission that is not available yet cannot be added to a role.",
+        "operationId": "WorkspaceRoleService_ListWorkspacePermissions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkspacePermissionsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkspaceRoleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/roles": {
+      "get": {
+        "description": "Lists the roles of a workspace by name. Needs workspace.manage_roles, membership.assign_roles or membership.invite.",
+        "operationId": "WorkspaceRoleService_ListWorkspaceRoles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkspaceRolesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Roles per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WorkspaceRoleService"
+        ]
+      },
+      "post": {
+        "description": "Adds a role to the workspace. Needs workspace.manage_roles. Fails with 403 DELEGATION_EXCEEDED for a grant that the caller does not hold, 409 PERMISSION_UNAVAILABLE for one that is not available yet and 409 ROLE_NAME_TAKEN.",
+        "operationId": "WorkspaceRoleService_CreateWorkspaceRole",
+        "responses": {
+          "201": {
+            "description": "The role was created.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceRoleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkspaceRoleServiceCreateWorkspaceRoleBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkspaceRoleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/roles/{roleId}": {
+      "get": {
+        "description": "Needs workspace.manage_roles, membership.assign_roles or membership.invite.",
+        "operationId": "WorkspaceRoleService_GetWorkspaceRole",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceRoleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkspaceRoleService"
+        ]
+      },
+      "delete": {
+        "description": "Needs workspace.manage_roles. Fails with 409 ROLE_IN_USE while somebody holds the role.",
+        "operationId": "WorkspaceRoleService_DeleteWorkspaceRole",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkspaceRoleService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields, for everyone who holds the role. Needs workspace.manage_roles. Fails with 409 ROLE_CHANGED when the role changed after the edit started, 403 DELEGATION_EXCEEDED when somebody would gain a grant that the caller does not hold there, 409 PERMISSION_UNAVAILABLE for a new grant that is not available yet and 409 ROLE_NAME_TAKEN.",
+        "operationId": "WorkspaceRoleService_UpdateWorkspaceRole",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceRoleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkspaceRoleServiceUpdateWorkspaceRoleBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkspaceRoleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/roles/{roleId}/duplicate": {
+      "post": {
+        "description": "Adds a custom role with the description and grants of another one. Needs workspace.manage_roles. Fails with 403 DELEGATION_EXCEEDED when the role grants more than the caller holds and 409 ROLE_NAME_TAKEN.",
+        "operationId": "WorkspaceRoleService_DuplicateWorkspaceRole",
+        "responses": {
+          "201": {
+            "description": "The role was created.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkspaceRoleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkspaceRoleServiceDuplicateWorkspaceRoleBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkspaceRoleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/scopes/{scopeId}/assignments": {
+      "get": {
+        "description": "Lists who holds roles at a scope itself, by name. Needs membership.assign_roles there. The scope of a whole workspace has the ID of the workspace.",
+        "operationId": "WorkspaceRoleService_ListScopeAssignments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListScopeAssignmentsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scopeId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Users per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WorkspaceRoleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/scopes/{scopeId}/assignments/{userId}": {
+      "put": {
+        "description": "Makes roleIds the only roles of a member at the scope. Other scopes stay as they are. Without roles the member inherits from the scope above. Needs membership.assign_roles at the scope. Fails with 409 ASSIGNMENTS_CHANGED unless the member holds expectedRoleIds now, 403 DELEGATION_EXCEEDED when they would gain a grant that the caller does not hold there, and 404 NOT_FOUND for a user who is not a member.",
+        "operationId": "WorkspaceRoleService_ReplaceScopeAssignment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScopeAssignmentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scopeId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkspaceRoleServiceReplaceScopeAssignmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkspaceRoleService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/transfer-ownership": {
       "post": {
-        "description": "Makes another member the owner, as the owner, who stays a member. Fails with 409 WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and 404 NOT_FOUND for anyone who is not a member.",
+        "description": "Makes another member the owner, as the owner, who stays a member. While the workspace has its owner preset, the successor receives it and the former owner the member preset instead. Fails with 409 WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and 404 NOT_FOUND for anyone who is not a member.",
         "operationId": "WorkspaceService_TransferOwnership",
         "responses": {
           "200": {
@@ -1955,7 +2351,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/UserViewRole"
+            "$ref": "#/definitions/v1UserViewRole"
           }
         }
       },
@@ -1965,20 +2361,72 @@
         "roles"
       ]
     },
-    "UserViewRole": {
+    "WorkspaceRoleServiceCreateWorkspaceRoleBody": {
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
+        "name": {
+          "type": "string"
         },
+        "description": {
+          "type": "string"
+        },
+        "grants": {
+          "$ref": "#/definitions/v1WorkspaceGrants"
+        }
+      },
+      "required": [
+        "name",
+        "grants"
+      ]
+    },
+    "WorkspaceRoleServiceDuplicateWorkspaceRoleBody": {
+      "type": "object",
+      "properties": {
         "name": {
           "type": "string"
         }
       },
       "required": [
-        "id",
         "name"
+      ]
+    },
+    "WorkspaceRoleServiceReplaceScopeAssignmentBody": {
+      "type": "object",
+      "properties": {
+        "roleIds": {
+          "$ref": "#/definitions/v1AssignedRoleIds",
+          "description": "An empty list removes the assignment."
+        },
+        "expectedRoleIds": {
+          "$ref": "#/definitions/v1ExpectedRoleIds",
+          "description": "The roles the user had at this scope when the change started."
+        }
+      },
+      "required": [
+        "roleIds",
+        "expectedRoleIds"
+      ]
+    },
+    "WorkspaceRoleServiceUpdateWorkspaceRoleBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the WorkspaceRoleView that the edit started from."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "grants": {
+          "$ref": "#/definitions/v1WorkspaceGrants"
+        }
+      },
+      "required": [
+        "updatedAt"
       ]
     },
     "WorkspaceServiceTransferOwnershipBody": {
@@ -2070,6 +2518,13 @@
         "approvedDomains",
         "localSignInEnabled"
       ]
+    },
+    "v1AssignedRoleIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
     },
     "v1ChangePasswordRequest": {
       "type": "object",
@@ -2180,6 +2635,13 @@
       "type": "array",
       "items": {
         "type": "string"
+      }
+    },
+    "v1ExpectedRoleIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
       }
     },
     "v1ForgotPasswordRequest": {
@@ -2482,6 +2944,36 @@
         "$ref": "#/definitions/v1RoleView"
       }
     },
+    "v1ListScopeAssignmentsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeAssignmentView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListSessionsResponse": {
       "type": "object",
       "properties": {
@@ -2557,6 +3049,43 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1WorkspaceInvitationView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListWorkspacePermissionsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkspacePermissionView"
+      }
+    },
+    "v1ListWorkspaceRolesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkspaceRoleView"
           }
         },
         "total": {
@@ -2897,6 +3426,63 @@
         "updatedAt"
       ]
     },
+    "v1ScopeAssignmentView": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "$ref": "#/definitions/v1ScopeAssignmentViewUser"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeAssignmentViewRole"
+          }
+        }
+      },
+      "description": "ScopeAssignmentView is what one user holds at one scope, without what they\ninherit from the scopes above it.",
+      "required": [
+        "user",
+        "roles"
+      ]
+    },
+    "v1ScopeAssignmentViewRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1ScopeAssignmentViewUser": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
     "v1SelectIdentityRequest": {
       "type": "object",
       "properties": {
@@ -3188,7 +3774,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/UserViewRole"
+            "$ref": "#/definitions/v1UserViewRole"
           }
         },
         "permissions": {
@@ -3266,6 +3852,22 @@
         "availableIdentities"
       ]
     },
+    "v1UserViewRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
     "v1VerifyEmailRequest": {
       "type": "object",
       "properties": {
@@ -3276,6 +3878,58 @@
       "required": [
         "token"
       ]
+    },
+    "v1WorkspaceGrant": {
+      "type": "object",
+      "properties": {
+        "permission": {
+          "type": "string",
+          "enum": [
+            "workspace.update",
+            "workspace.manage_roles",
+            "membership.invite",
+            "membership.remove",
+            "membership.assign_roles",
+            "folder.view",
+            "folder.create",
+            "folder.delete",
+            "page.view",
+            "page.create",
+            "comment.create",
+            "work_item.view",
+            "work_item.view_field",
+            "work_item.edit_field",
+            "work_item.create",
+            "work_item.edit_relationships",
+            "work_item.edit_sub_items",
+            "work_item.transition"
+          ]
+        },
+        "condition": {
+          "type": "string",
+          "enum": [
+            "ALL",
+            "CREATED_BY_ME",
+            "ASSIGNED_TO_ME"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "description": "Empty for every target, otherwise a field key or \"<from status>:<to status>\"."
+        }
+      },
+      "required": [
+        "permission",
+        "condition",
+        "target"
+      ]
+    },
+    "v1WorkspaceGrants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkspaceGrant"
+      }
     },
     "v1WorkspaceInvitationView": {
       "type": "object",
@@ -3326,6 +3980,118 @@
         "expiresAt",
         "acceptedAt",
         "revokedAt"
+      ]
+    },
+    "v1WorkspacePermissionView": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": [
+            "workspace.update",
+            "workspace.manage_roles",
+            "membership.invite",
+            "membership.remove",
+            "membership.assign_roles",
+            "folder.view",
+            "folder.create",
+            "folder.delete",
+            "page.view",
+            "page.create",
+            "comment.create",
+            "work_item.view",
+            "work_item.view_field",
+            "work_item.edit_field",
+            "work_item.create",
+            "work_item.edit_relationships",
+            "work_item.edit_sub_items",
+            "work_item.transition"
+          ]
+        },
+        "group": {
+          "type": "string"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "CREATED_BY_ME",
+              "ASSIGNED_TO_ME"
+            ]
+          }
+        },
+        "target": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "OPTIONAL",
+            "REQUIRED"
+          ],
+          "description": "Whether a grant names one target."
+        },
+        "available": {
+          "type": "boolean"
+        }
+      },
+      "description": "WorkspacePermissionView is an action that roles of a workspace can grant.",
+      "required": [
+        "name",
+        "group",
+        "conditions",
+        "target",
+        "available"
+      ]
+    },
+    "v1WorkspaceRoleView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "preset": {
+          "type": "string",
+          "enum": [
+            "",
+            "owner",
+            "admin",
+            "member",
+            "guest"
+          ],
+          "description": "The preset the workspace started with, whatever its name is now. Empty for\na custom role."
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkspaceGrant"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "preset",
+        "grants",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "v1WorkspaceView": {
@@ -3400,6 +4166,11 @@
             "WORKSPACE_MEMBER_EXISTS",
             "WORKSPACE_INVITATION_CLOSED",
             "WORKSPACE_SUCCESSOR_INELIGIBLE",
+            "ROLE_CHANGED",
+            "ROLE_IN_USE",
+            "ASSIGNMENTS_CHANGED",
+            "PERMISSION_UNAVAILABLE",
+            "DELEGATION_EXCEEDED",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

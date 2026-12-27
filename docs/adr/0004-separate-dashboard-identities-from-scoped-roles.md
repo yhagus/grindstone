@@ -8,6 +8,8 @@ A user may manage the installation and also work on projects for independent org
 - A workspace is the tenant boundary. Users may belong to multiple workspaces with independent roles.
 - An installation Administrator can create a workspace and designate an eligible Staff member as its first owner. A Staff user needs explicit installation permission to create a workspace. Creating it as Administrator confers no Staff access to its content.
 - Each workspace has one designated owner with protected transfer and recovery authority. Transfer ownership before the owner can leave or be removed. Renaming, deleting or assigning a role called Owner leaves that relationship intact. The owner's everyday permissions follow the same rules as other members.
+- Recovery means that the owner can always manage the workspace's roles and assign any of them in the scope of the whole workspace, without the limit on [delegation](#delegation). It gives no access to content and no authority to assign roles in a project or folder.
+- A transfer gives the successor the workspace's Owner preset, if it still exists. The former owner loses that preset in the scope of the whole workspace and receives the Member preset, if it exists. All their other roles stay.
 - Use the same `identity_type` values, `administrator` and `staff`, for `user_identities` and `user_roles`. Keep the provider separate. A sign-in can activate only the identities [available through that provider](0003-share-one-frontend-and-sign-in.md).
 - Use `user_roles` for assignments at installation, workspace, project and folder scope. Evaluate the [configured permissions](0006-configurable-roles-and-workflow-transitions.md) for the active identity and the requested resource. Project management rights confer no installation privileges.
 - Changing the role for one folder must preserve assignments in other folders, projects and workspaces.
@@ -34,6 +36,8 @@ Sharing a [reporting dashboard](0014-evaluate-reports-with-viewer-permissions.md
 
 People managing roles can delegate only permissions they hold within the relevant scope and conditions. Apply this rule to role creation, edits, assignments and invitations. A person limited to changing their own assigned items cannot grant someone permission to change every item.
 
+A change may give nobody, in any scope, a grant they did not have there unless the person making it holds that grant in the same scope. This covers everyone who holds or inherits a changed role. It also covers removing an assignment, because the member may inherit more without it. A change that exceeds the limit is refused as a whole.
+
 ## Central authorization
 
 Keep the Protobuf operation policy as the entry check. A shared Go authorization component evaluates the active identity, operation, membership, resource scope, applicable role grants and field conditions. The use case also enforces [workflow requirements](0007-reuse-workflows-and-configure-status-categories.md#transition-requirements) before changing state.
@@ -42,4 +46,4 @@ For example, a Developer allowed to move assigned items from Pending to Ready to
 
 ## Consequences for the existing service
 
-The [original user-role key](../../migrations/00002_users.sql#L12-L17) permits only one assignment of a given role per user. The [profile loader and replacement operation](../../internal/data/user.go#L31-L85) combine permissions and replace assignments across the entire account. Both behaviors must change before the service can enforce scoped roles. The [current API permission check](../../internal/server/access.go#L29-L51) also needs a resource-level decision for scoped operations.
+Roles of the installation and of workspaces share the tables `roles`, `role_permissions` and `user_roles`, where a missing workspace marks those of the installation. Every query on them has to say which kind it means. The [API permission check](../../internal/server/access.go) covers the installation and the active identity. Operations on a workspace add the [scoped decision](../../internal/biz/access.go) themselves.

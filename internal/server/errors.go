@@ -17,8 +17,8 @@ type problem struct {
 	Message string   `json:"message"`
 }
 
-// fieldFailures are the failures that concern one field of a request, with what the
-// client is told about it.
+// fieldFailures are the failures that concern fields of a request, with what the
+// client is told about each. A failure has one entry per field.
 var fieldFailures = []struct {
 	failure        biz.Failure
 	field, message string
@@ -33,18 +33,27 @@ var fieldFailures = []struct {
 	{biz.ProjectAssigneeIneligible, "defaultAssigneeId", "Name a member who can see the project"},
 	{biz.UnknownFeatures, "features", "Name every feature once"},
 	{biz.UnknownParent, "parentId", "Name a folder of the project that you can open"},
+	{biz.AmbiguousCategory, "isStarted", "Set at most one of the flags"},
+	{biz.AmbiguousCategory, "isCompleted", "Set at most one of the flags"},
+	{biz.AmbiguousCategory, "isCancelled", "Set at most one of the flags"},
+	{biz.StatusCategoryLimit, "name", "The workspace has as many categories as it can"},
+	{biz.IncompleteCategoryOrder, "ids", "Name every category once"},
 }
 
-// asViolations returns err, or what it says about a field of the request.
+// asViolations returns err, or what it says about fields of the request.
 func asViolations(err error) error {
 	// It wraps UnknownPermission, which concerns another field.
 	if _, ok := errors.AsType[biz.UnknownGrant](err); ok {
 		return violations{"grants": {"Unknown permission, condition or target"}}
 	}
+	found := violations{}
 	for _, f := range fieldFailures {
 		if errors.Is(err, f.failure) {
-			return violations{f.field: {f.message}}
+			found.add(f.field, f.message)
 		}
+	}
+	if len(found) > 0 {
+		return found
 	}
 	return err
 }
@@ -74,7 +83,8 @@ func describe(err error) problem {
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,
 		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
-		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable:
+		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
+		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

@@ -714,6 +714,31 @@ A query on projects starts at `currentProjects` and one on folders and lists at 
 `internal/data`. Both leave the Trash out, and so do `ActorAccess`, `ActorWorkspaceAccess` and
 `VisibleRecords`. `actorAccess` below them does so only when its condition says it.
 
+#### Status categories
+
+The status categories of a workspace group the statuses of its workflows for reports. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/status-categories` | Member | Lists all categories as `items`, in their order |
+| `POST …/status-categories` with `{"name": "Verification", "color": "#0091ff", "isStarted": true}` | `workflow.manage` | Adds a category as the last one |
+| `PATCH …/status-categories/{categoryId}` with `{"updatedAt": "<updatedAt>", "name": "Review"}` | `workflow.manage` | Changes the given fields |
+| `PUT …/status-categories/order` with `{"ids": ["<category ID>"], "expectedIds": ["<category ID>"]}` | `workflow.manage` | Orders them. Both lists name every category once |
+| `DELETE …/status-categories/{categoryId}` | `workflow.manage` | Deletes a category |
+
+- The flags `isStarted`, `isCompleted` and `isCancelled` alone decide how work counts, never the name.
+  `effect` says it in one word: `in_progress`, `completed`, `cancelled`, or `not_started` without a flag.
+  At most one can be true. Otherwise the answer is 400 `VALIDATION_FAILED` on all three, for a change judged on
+  its result.
+- A new workspace starts with Backlog, Unstarted, Started, Completed and Cancelled. They can be edited, ordered and
+  deleted like any other. `make db-seed` adds them once to workspaces from before they existed, and never
+  changes the categories of a workspace that received them.
+- A workspace has up to 100 categories. One more answers 400 `VALIDATION_FAILED` on `name`. A name that
+  another category has answers 409 `STATUS_CATEGORY_NAME_TAKEN`.
+- `updatedAt` and `expectedIds` say what a change started from. The conflict is 409 `STATUS_CATEGORY_CHANGED`. An order
+  leaves the `updatedAt` of the categories as it is.
+
 ## Health and caching
 
 Use `/livez` to check the process and `/readyz` to route traffic.
@@ -862,7 +887,8 @@ For updates, use optional scalars and wrap each repeated field in a message
 with a single repeated field called `values`. HTTP clients send a plain array.
 Omitting the field leaves it unchanged. Sending `[]` clears it.
 
-Responses containing only a repeated `items` field become bare JSON arrays.
+Responses containing only a repeated `items` field become bare JSON arrays, except the
+[status categories](#status-categories), which stay an object.
 Use wrapper types for nullable fields. HTTP failures include `statusCode`,
 `errorCode` and `message`. Validation adds `details` sorted by field path.
 
@@ -960,7 +986,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -969,7 +995,8 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`. The cleanup
+project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, and of status categories, such as
+`status_category.update` with a `category_id`. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as
 `previous_owner_id` and `new_owner_id`; a refused one names only the requested

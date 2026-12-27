@@ -135,10 +135,11 @@ func findAssignments(query *gorm.DB, scopeID string) ([]biz.ScopeAssignment, err
 	return assignments, nil
 }
 
-// UnseededWorkspace implements biz.PresetRepo.
+// UnseededWorkspace implements biz.WorkspaceSeedRepo.
 func (s *Store) UnseededWorkspace(ctx context.Context) (biz.Workspace, bool, error) {
 	var w biz.Workspace
-	found := currentWorkspaces(s.db.WithContext(ctx)).Where("workspaces.presets_seeded_at IS NULL").Order("workspaces.id").Limit(1).Find(&w)
+	found := currentWorkspaces(s.db.WithContext(ctx)).
+		Where("workspaces.presets_seeded_at IS NULL OR workspaces.categories_seeded_at IS NULL").Order("workspaces.id").Limit(1).Find(&w)
 	return w, found.RowsAffected == 1, found.Error
 }
 

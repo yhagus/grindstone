@@ -4,11 +4,12 @@ import { CircleAlert } from "@lucide/vue";
 import { dashboardMessages } from "~/messages/dashboards";
 
 /**
- * The page frame of the dashboard of `identity`, with the switch to the other one. `sidebar` holds
- * the navigation between its pages.
+ * The page frame of the dashboard of `identity`, with the switch to the other one. `context` says
+ * what the page is about, beside the name of the dashboard. `sidebar` holds the navigation between its
+ * pages.
  */
 const props = defineProps<{ identity: DashboardIdentity }>();
-defineSlots<{ default(): unknown; sidebar?(): unknown }>();
+defineSlots<{ default(): unknown; context?(): unknown; sidebar?(): unknown }>();
 
 const { isSignedIn, activeIdentity, availableIdentities } = useNuxtApp().$session;
 const { isSelecting, problem, selectIdentity } = useIdentitySelection();
@@ -26,6 +27,9 @@ const otherIdentity = computed(() =>
 
 <template>
   <PageFrame :home-path="HOME_PATHS[identity]" :dashboard-name="messages[identity].name">
+    <template v-if="$slots.context && isOpen" #context>
+      <slot name="context" />
+    </template>
     <template #navigation>
       <Button
         v-if="otherIdentity"

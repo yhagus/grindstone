@@ -62,7 +62,8 @@ watch(
 );
 
 /** Another page or workspace has commands of its own. The new address of a workspace is neither. */
-const stopFollowing = useRouter().afterEach((to, from) => {
+const stopFollowing = useRouter().afterEach((to, from, failure) => {
+  if (failure) return;
   const isSameWorkspace =
     to.params.workspace === from.params.workspace ||
     to.params.workspace === openWorkspace.value?.slug;

@@ -6,6 +6,8 @@ import type { HTMLAttributes } from "vue";
 
 import { commonMessages } from "~/messages/common";
 
+defineOptions({ inheritAttrs: false });
+
 const props = defineProps<{ class?: HTMLAttributes["class"] }>();
 /** Sent before the focus goes back. Prevent it to put the focus elsewhere. */
 const emit = defineEmits<{ closeAutoFocus: [event: Event] }>();
@@ -17,6 +19,7 @@ const messages = useMessages(commonMessages);
   <DialogPortal>
     <DialogOverlay data-slot="dialog-overlay" class="fixed inset-0 z-50 bg-black/50" />
     <DialogContent
+      v-bind="$attrs"
       data-slot="dialog-content"
       :class="
         cn(

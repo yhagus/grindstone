@@ -1,5 +1,5 @@
-/** The dialogs that a command can open, wherever their buttons are. */
-export type FrameDialog = "commands" | "shortcuts" | "preferences" | "sidebar";
+/** The dialogs that a command can open, wherever their buttons are. "leave" asks about unsaved edits. */
+export type FrameDialog = "commands" | "shortcuts" | "preferences" | "sidebar" | "leave";
 
 interface FrameDialogs {
   /** At most one is open, so that none covers another. */
@@ -22,7 +22,8 @@ export function useFrameDialogs(): FrameDialogs {
 
   function showDialog(dialog: FrameDialog): void {
     const { activeElement } = document;
-    if (!openDialog.value) {
+    // A dialog that is closing still has the focus, and `origin` is where it was before that one.
+    if (!openDialog.value && !origin.value?.isConnected) {
       const hasFocus = activeElement instanceof HTMLElement && activeElement !== document.body;
       origin.value = hasFocus ? activeElement : undefined;
     }
@@ -48,10 +49,14 @@ export function useFrameDialogs(): FrameDialogs {
     returnFocus(event) {
       // The dialog that took the place of this one has the focus.
       if (openDialog.value) return event.preventDefault();
-      // Otherwise Reka UI knows the button that opened it.
-      if (!origin.value?.isConnected) return;
+      const element = origin.value;
+      origin.value = undefined;
+      // Nothing had the focus.
+      if (!element) return;
       event.preventDefault();
-      origin.value.focus();
+      if (element.isConnected) element.focus();
+      // It is gone, for example with the drawer that held it.
+      else document.getElementById("main-content")?.focus({ preventScroll: true });
     },
   };
 }

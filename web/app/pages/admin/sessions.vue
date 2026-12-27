@@ -8,7 +8,7 @@ type UserSession = components["schemas"]["v1UserSessionView"];
 definePageMeta({ layout: "administrator", dashboard: "administrator" });
 
 const { $api, $session } = useNuxtApp();
-const { locale } = useLocale();
+const { formatDateTime } = useDates();
 const messages = useMessages(accessManagementMessages);
 const dashboards = useMessages(dashboardMessages);
 useHead({ title: () => messages.value.sessions.title });
@@ -34,10 +34,7 @@ function describe(session: UserSession): { term: string; description: string }[]
     { term: text.address, description: ip || text.unknown },
     {
       term: text.lastUsed,
-      description: new Date(lastUsedAt).toLocaleString(locale.value, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }),
+      description: formatDateTime(lastUsedAt),
     },
   ];
 }

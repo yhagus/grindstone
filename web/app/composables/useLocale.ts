@@ -1,18 +1,23 @@
 interface LocaleControl {
-  locale: Readonly<Ref<Locale>>;
-  /** Changes the language of the interface and remembers it in this browser. */
+  locale: ComputedRef<Locale>;
+  /** Changes the language of the interface and remembers it, see `usePreferences()`. */
   setLocale(locale: Locale): void;
 }
 
-/** The language of the interface. */
+/** The language of the interface. The account decides, then this device, then the browser. */
 export function useLocale(): LocaleControl {
-  const locale = useState<Locale>("locale", readPreferredLocale);
+  const { devicePreferences } = useNuxtApp().$settings;
+  const { preferences, setPreferences } = usePreferences();
 
   return {
-    locale: readonly(locale),
-    setLocale(chosen) {
-      locale.value = chosen;
-      storeLocale(chosen);
+    locale: computed(
+      () =>
+        preferences.value.language ||
+        devicePreferences.current.value.language ||
+        readBrowserLocale(),
+    ),
+    setLocale(language) {
+      setPreferences({ language });
     },
   };
 }

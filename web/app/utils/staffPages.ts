@@ -27,7 +27,7 @@ export const STAFF_SECTIONS: DestinationSection[] = [
 /** The screens of a workspace, in the order of docs/adr/0016. Later specs add theirs here. */
 export const WORKSPACE_SECTIONS: DestinationSection[] = [
   {
-    id: "workspace",
+    id: "start",
     destinations: [
       {
         id: "home",
@@ -36,6 +36,12 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         icon: House,
         isFrequent: true,
       },
+    ],
+  },
+  {
+    id: "team",
+    title: defineMessages({ en: "Team", id: "Tim" }),
+    destinations: [
       {
         id: "members",
         path: "/members",
@@ -43,6 +49,12 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         icon: UsersRound,
         isFrequent: true,
       },
+    ],
+  },
+  {
+    id: "management",
+    title: defineMessages({ en: "Management", id: "Pengelolaan" }),
+    destinations: [
       {
         id: "settings",
         path: "/settings",

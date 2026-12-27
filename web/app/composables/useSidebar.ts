@@ -1,50 +1,89 @@
 interface SidebarControl {
   sidebar: ComputedRef<SidebarState>;
-  /** Applies `change` at once and remembers it in this browser. */
-  changeSidebar(change: Partial<SidebarState>): void;
-  toggleGroup(id: string): void;
+  /** Applies `changes` at once and remembers them. */
+  changeSidebar(changes: Partial<SidebarState>): void;
+  /** Shows or hides the whole sidebar of a wide screen. */
+  toggleSidebar(): void;
+  /** Whether the user can hide, order and pin what is in it. Only in a workspace. */
+  isPersonal: ComputedRef<boolean>;
 }
 
 /**
- * The sidebar of `scope`: its width, whether it is collapsed and which sections are unfolded. While
- * `scope` is `undefined`, because the workspace is not known yet, it stays as it was last.
+ * The sidebar of the open workspace, or else of the dashboard of `identity`. While the workspace is not
+ * known yet, it stays as it was last. The frame of the dashboard loads it with `loadSidebar()`.
  */
-export function useSidebar(scope: Ref<SidebarScope | undefined>): SidebarControl {
-  const lastScope = useState("sidebar-last-scope", readLastSidebarScope);
-  const states = useState<Record<SidebarScope, SidebarState>>("sidebars", () => ({}));
+export function useSidebar(identity: DashboardIdentity): SidebarControl {
+  const { dashboardSidebars, workspaceSidebars } = useNuxtApp().$settings;
+  const scope = useSidebarScope(identity);
+  const lastScope = useLastSidebarScope();
+  const shownScope = computed(() => scope.value ?? lastScope.value ?? identity);
 
-  watch(
-    scope,
-    (current) => {
-      if (!current) return;
-      lastScope.value = current;
-      storeLastSidebarScope(current);
-    },
-    { immediate: true },
+  const sidebar = computed(() =>
+    isDashboardScope(shownScope.value)
+      ? dashboardSidebars[shownScope.value].current.value
+      : (workspaceSidebars.get(shownScope.value)?.values.value ?? DEFAULT_SIDEBAR),
   );
 
-  const shownScope = computed(() => scope.value ?? lastScope.value ?? "");
-  const sidebar = computed(
-    () => states.value[shownScope.value] ?? readStoredSidebar(shownScope.value),
-  );
-
-  function changeSidebar(change: Partial<SidebarState>): void {
-    const changed = { ...sidebar.value, ...change };
-    changed.width = limitSidebarWidth(changed.width);
-    states.value = { ...states.value, [shownScope.value]: changed };
-    storeSidebar(shownScope.value, changed);
+  function changeSidebar(changes: Partial<SidebarState>): void {
+    const { sidebarWidth = sidebar.value.sidebarWidth } = changes;
+    const limited = { ...changes, sidebarWidth: limitSidebarWidth(sidebarWidth) };
+    if (isDashboardScope(shownScope.value)) {
+      dashboardSidebars[shownScope.value].update((latest) => ({ ...latest, ...limited }));
+    } else {
+      workspaceSidebars.get(shownScope.value)?.change(limited);
+    }
   }
 
   return {
     sidebar,
     changeSidebar,
-    toggleGroup(id) {
-      const { expandedGroups } = sidebar.value;
-      changeSidebar({
-        expandedGroups: expandedGroups.includes(id)
-          ? expandedGroups.filter((group) => group !== id)
-          : [...expandedGroups, id],
-      });
+    toggleSidebar() {
+      changeSidebar({ collapsed: !sidebar.value.collapsed });
     },
+    isPersonal: computed(() => scope.value !== undefined && !isDashboardScope(scope.value)),
   };
+}
+
+/**
+ * Asks the account for the sidebar of each workspace that opens, and again when the user comes back to
+ * the tab. Only the frame of a dashboard calls this.
+ */
+export function loadSidebar(identity: DashboardIdentity): void {
+  const { openWorkspaceSidebar } = useNuxtApp().$settings;
+  const scope = useSidebarScope(identity);
+  const lastScope = useLastSidebarScope();
+
+  function load(): void {
+    const shown = scope.value ?? lastScope.value;
+    if (!shown || isDashboardScope(shown)) return;
+    const sidebar = openWorkspaceSidebar(shown);
+    if (scope.value) void sidebar.refresh();
+  }
+
+  watch(
+    scope,
+    (current) => {
+      if (current) {
+        lastScope.value = current;
+        storeLastSidebarScope(current);
+      }
+      load();
+    },
+    { immediate: true },
+  );
+  onScopeDispose(onTabReturn(load));
+}
+
+/** `undefined` while the workspace is not known yet. */
+function useSidebarScope(identity: DashboardIdentity): ComputedRef<SidebarScope | undefined> {
+  const openWorkspace = useOpenWorkspace();
+  const isOpeningWorkspace = useIsOpeningWorkspace();
+  return computed(() => {
+    if (identity === "administrator") return identity;
+    return openWorkspace.value?.id ?? (isOpeningWorkspace.value ? undefined : identity);
+  });
+}
+
+function useLastSidebarScope(): Ref<SidebarScope | undefined> {
+  return useState("sidebar-last-scope", readLastSidebarScope);
 }

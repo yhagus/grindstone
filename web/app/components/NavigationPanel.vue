@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import { navigationMessages } from "~/messages/navigation";
+
+/**
+ * What the sidebar and the drawer of `identity` hold: a search, the favorites and the sections. The
+ * search covers everything that the user can open, so it also finds what they have hidden.
+ */
+const props = defineProps<{ identity: DashboardIdentity }>();
+
+const FAVORITES_ID = "favorites";
+
+const route = useRoute();
+const messages = useMessages(navigationMessages);
+const { sections, currentSectionId } = useNavigation(props.identity);
+const { sidebar, changeSidebar, isPersonal } = useSidebar(props.identity);
+const { shown, favorites, toggleFavorite } = useSidebarSections(props.identity);
+
+const searchId = useId();
+const query = ref("");
+const search = computed(() => query.value.trim().toLocaleLowerCase());
+const links = computed(() => sections.value.flatMap((section) => section.links));
+const results = computed(() =>
+  links.value.filter(({ label }) => label.toLocaleLowerCase().includes(search.value)),
+);
+
+const favoriteIds = computed(() =>
+  isPersonal.value ? sidebar.value.favorites.map(({ id }) => id) : undefined,
+);
+/** The favorites follow the sections without a title, which are always at the top. */
+const sectionsWithFavorites = computed(() => {
+  if (favorites.value.length === 0) return shown.value;
+  const pinned = {
+    id: FAVORITES_ID,
+    title: messages.value.favorites.title,
+    links: favorites.value,
+  };
+  return [
+    ...shown.value.filter(({ title }) => !title),
+    pinned,
+    ...shown.value.filter(({ title }) => title),
+  ];
+});
+
+/** The section of the page that opened last. It stays in sight until the user folds it. */
+const openedSectionId = ref<string>();
+const collapsedGroups = computed(() =>
+  sidebar.value.collapsedGroups.filter((id) => id !== openedSectionId.value),
+);
+
+function toggleSection(id: string): void {
+  const isCollapsed = collapsedGroups.value.includes(id);
+  const others = sidebar.value.collapsedGroups.filter((other) => other !== id);
+  if (id === openedSectionId.value) openedSectionId.value = undefined;
+  changeSidebar({ collapsedGroups: isCollapsed ? others : [...others, id] });
+}
+
+async function handleToggleFavorite(id: string): Promise<void> {
+  toggleFavorite(id);
+  await nextTick();
+  // The star had the focus and is gone with its row of the favorites.
+  if (document.activeElement === document.body) document.getElementById(searchId)?.focus();
+}
+
+async function openFirstResult(): Promise<void> {
+  const first = results.value[0];
+  if (search.value && first) await navigateTo(first.path);
+}
+
+/** Only an empty search leaves Escape to the drawer. */
+function handleEscape(event: KeyboardEvent): void {
+  if (!query.value) return;
+  event.stopPropagation();
+  query.value = "";
+}
+
+watch(
+  currentSectionId,
+  (id) => {
+    openedSectionId.value = id;
+  },
+  { immediate: true },
+);
+watch(
+  () => route.path,
+  () => {
+    query.value = "";
+  },
+);
+</script>
+
+<template>
+  <div class="space-y-4 text-sm">
+    <!-- A single link needs no search. -->
+    <Input
+      v-if="links.length > 1"
+      :id="searchId"
+      v-model="query"
+      type="search"
+      autocomplete="off"
+      class="h-8 touch-target"
+      :aria-label="messages.search.label"
+      :placeholder="messages.search.label"
+      @keydown.enter="openFirstResult"
+      @keydown.esc="handleEscape"
+    />
+
+    <template v-if="search">
+      <p role="status" :class="results.length > 0 ? 'sr-only' : 'px-2 text-muted-foreground'">
+        {{
+          results.length > 0
+            ? messages.search.found(results.length)
+            : messages.search.nothing(query.trim())
+        }}
+      </p>
+      <NavigationLinks
+        v-if="results.length > 0"
+        :aria-label="messages.search.results"
+        :links="results"
+        :favorite-ids="favoriteIds"
+        @toggle-favorite="handleToggleFavorite"
+      />
+    </template>
+    <NavigationSections
+      v-else
+      :sections="sectionsWithFavorites"
+      :collapsed-groups="collapsedGroups"
+      :favorite-ids="favoriteIds"
+      @toggle="toggleSection"
+      @toggle-favorite="handleToggleFavorite"
+    />
+
+    <SidebarSettings v-if="isPersonal" :identity="identity" />
+  </div>
+</template>

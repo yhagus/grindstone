@@ -45,3 +45,9 @@ func WithIdentity(ctx context.Context, id biz.Identity) context.Context {
 func Current(ctx context.Context) biz.Identity {
 	return ctx.Value(identityKey{}).(biz.Identity)
 }
+
+// currentActor returns the caller as the use cases of workspaces know them.
+func currentActor(ctx context.Context) biz.Actor {
+	caller := Current(ctx)
+	return biz.Actor{UserID: caller.Profile.ID, Identity: caller.Active}
+}

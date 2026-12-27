@@ -164,6 +164,33 @@ func testLockOrder(t *testing.T) {
 				request("PATCH", "roles/"+role, `{"permissions":["users:read"]}`, a.token, 200),
 				request("POST", "workspaces/"+w.ID+"/invitations", `{"email":"`+guest+`@people.test"}`, a.signIn(t, host).AccessToken, 201))
 		})
+		// The former owner is the older one, whom the grant locks first.
+		t.Run("a first grant, then a transfer between two holders", func(t *testing.T) {
+			b, _ := apiHTTP(t, a.base, "POST", "roles", fmt.Sprintf(`{"name":"succeeding%d","permissions":[]}`, round), a.token, 201, "")
+			role := decoded[account](t, b).ID
+			former, heir := fmt.Sprintf("succeeding-former-%d", round), fmt.Sprintf("succeeding-heir-%d", round)
+			owner, successor := a.create(t, former, role), a.create(t, heir, role)
+			w := a.newWorkspace(t, former, former)
+			a.state.AddMember(t, w.ID, successor.ID)
+			meet(t, "users", owner.ID,
+				request("PATCH", "roles/"+role, `{"permissions":["users:read"]}`, a.token, 200),
+				request("POST", "workspaces/"+w.ID+"/transfer-ownership", successorBody(successor.ID), a.signIn(t, former).AccessToken, 200))
+		})
+		t.Run("the end of an account and an assignment for it", func(t *testing.T) {
+			host := fmt.Sprintf("assigning-host-%d", round)
+			s := a.newTeam(t, host)
+			body := assignmentBody([]workspaceRole{s.roles(t)["Guest"]}, nil)
+			for _, deletionFirst := range []bool{false, true} {
+				id, _ := s.member(t, fmt.Sprintf("assigned-%t-%d", deletionFirst, round))
+				path, end := s.path("scopes/"+s.w.ID+"/assignments/"+id), request("DELETE", "users/"+id, "", a.token, 204)
+				if deletionFirst {
+					meet(t, "users", id, end, request("PUT", path, body, s.owner, 404))
+				} else {
+					meet(t, "users", id, request("PUT", path, body, s.owner, 200), end)
+				}
+			}
+			s.requireHeld(t, host+" "+s.w.ID+" Owner")
+		})
 		t.Run("a new holder, then a first grant", func(t *testing.T) {
 			name := fmt.Sprintf("joining%d", round)
 			b, _ := apiHTTP(t, a.base, "POST", "roles", `{"name":"`+name+`","permissions":[]}`, a.token, 201, "")

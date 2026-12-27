@@ -553,7 +553,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Changes the given fields, as the owner. A former address keeps leading to the workspace. Fails with 403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409 WORKSPACE_CHANGED when the workspace changed after the edit started, 409 WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN. */
+        /** @description Changes the given fields. Needs workspace.update. A former address keeps leading to the workspace. Fails with 403 AUTH_FORBIDDEN without the permission, 404 NOT_FOUND for anyone else, 409 WORKSPACE_CHANGED when the workspace changed after the edit started, 409 WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN. */
         patch: operations["WorkspaceService_UpdateWorkspace"];
         trace?: never;
     };
@@ -564,10 +564,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the invitations into a workspace with the newest first, for its owner. */
+        /** @description Lists the invitations into a workspace with the newest first. Needs membership.invite. */
         get: operations["MembershipService_ListWorkspaceInvitations"];
         put?: never;
-        /** @description Invites a Staff user, as the owner, and revokes the open invitation for the same address. No mail is sent. The answer does not tell whether the address has an account. Fails with 409 WORKSPACE_MEMBER_EXISTS when a member has the address. */
+        /** @description Invites a Staff user and revokes the open invitation for the same address. Needs membership.invite. No mail is sent. The answer does not tell whether the address has an account. Fails with 409 WORKSPACE_MEMBER_EXISTS when a member has the address. */
         post: operations["MembershipService_IssueWorkspaceInvitation"];
         delete?: never;
         options?: never;
@@ -585,7 +585,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description Ends an open invitation, as the owner. Any other answers 404 NOT_FOUND. */
+        /** @description Ends an open invitation. Needs membership.invite. Any other answers 404 NOT_FOUND. */
         delete: operations["MembershipService_WithdrawWorkspaceInvitation"];
         options?: never;
         head?: never;
@@ -601,7 +601,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Ends the caller's own membership and revokes the open invitations for them. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner. */
+        /** @description Ends the caller's own membership with its roles and revokes the open invitations for them. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner. */
         post: operations["MembershipService_LeaveWorkspace"];
         delete?: never;
         options?: never;
@@ -636,8 +636,113 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description Ends a membership and revokes the open invitations for that user, as the owner. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner, 404 NOT_FOUND for a user who is not a member and 403 AUTH_FORBIDDEN when the caller is another member. */
+        /** @description Ends a membership with its roles and revokes the open invitations for that user. Needs membership.remove. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner, 404 NOT_FOUND for a user who is not a member and 403 AUTH_FORBIDDEN without the permission. */
         delete: operations["MembershipService_RemoveMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists what roles of the workspace can grant, for its members. A permission that is not available yet cannot be added to a role. */
+        get: operations["WorkspaceRoleService_ListWorkspacePermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the roles of a workspace by name. Needs workspace.manage_roles, membership.assign_roles or membership.invite. */
+        get: operations["WorkspaceRoleService_ListWorkspaceRoles"];
+        put?: never;
+        /** @description Adds a role to the workspace. Needs workspace.manage_roles. Fails with 403 DELEGATION_EXCEEDED for a grant that the caller does not hold, 409 PERMISSION_UNAVAILABLE for one that is not available yet and 409 ROLE_NAME_TAKEN. */
+        post: operations["WorkspaceRoleService_CreateWorkspaceRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Needs workspace.manage_roles, membership.assign_roles or membership.invite. */
+        get: operations["WorkspaceRoleService_GetWorkspaceRole"];
+        put?: never;
+        post?: never;
+        /** @description Needs workspace.manage_roles. Fails with 409 ROLE_IN_USE while somebody holds the role. */
+        delete: operations["WorkspaceRoleService_DeleteWorkspaceRole"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields, for everyone who holds the role. Needs workspace.manage_roles. Fails with 409 ROLE_CHANGED when the role changed after the edit started, 403 DELEGATION_EXCEEDED when somebody would gain a grant that the caller does not hold there, 409 PERMISSION_UNAVAILABLE for a new grant that is not available yet and 409 ROLE_NAME_TAKEN. */
+        patch: operations["WorkspaceRoleService_UpdateWorkspaceRole"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/roles/{roleId}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds a custom role with the description and grants of another one. Needs workspace.manage_roles. Fails with 403 DELEGATION_EXCEEDED when the role grants more than the caller holds and 409 ROLE_NAME_TAKEN. */
+        post: operations["WorkspaceRoleService_DuplicateWorkspaceRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/scopes/{scopeId}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists who holds roles at a scope itself, by name. Needs membership.assign_roles there. The scope of a whole workspace has the ID of the workspace. */
+        get: operations["WorkspaceRoleService_ListScopeAssignments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/scopes/{scopeId}/assignments/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Makes roleIds the only roles of a member at the scope. Other scopes stay as they are. Without roles the member inherits from the scope above. Needs membership.assign_roles at the scope. Fails with 409 ASSIGNMENTS_CHANGED unless the member holds expectedRoleIds now, 403 DELEGATION_EXCEEDED when they would gain a grant that the caller does not hold there, and 404 NOT_FOUND for a user who is not a member. */
+        put: operations["WorkspaceRoleService_ReplaceScopeAssignment"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -652,7 +757,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Makes another member the owner, as the owner, who stays a member. Fails with 409 WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and 404 NOT_FOUND for anyone who is not a member. */
+        /** @description Makes another member the owner, as the owner, who stays a member. While the workspace has its owner preset, the successor receives it and the former owner the member preset instead. Fails with 409 WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and 404 NOT_FOUND for anyone who is not a member. */
         post: operations["WorkspaceService_TransferOwnership"];
         delete?: never;
         options?: never;
@@ -748,12 +853,29 @@ export interface components {
             /** @enum {string} */
             identityType: "administrator" | "staff";
             enabled: boolean;
-            roles: components["schemas"]["UserViewRole"][];
+            roles: components["schemas"]["v1UserViewRole"][];
         };
-        UserViewRole: {
-            /** Format: uuid */
-            id: string;
+        WorkspaceRoleServiceCreateWorkspaceRoleBody: {
             name: string;
+            description?: string;
+            grants: components["schemas"]["v1WorkspaceGrants"];
+        };
+        WorkspaceRoleServiceDuplicateWorkspaceRoleBody: {
+            name: string;
+        };
+        WorkspaceRoleServiceReplaceScopeAssignmentBody: {
+            roleIds: components["schemas"]["v1AssignedRoleIds"];
+            expectedRoleIds: components["schemas"]["v1ExpectedRoleIds"];
+        };
+        WorkspaceRoleServiceUpdateWorkspaceRoleBody: {
+            /**
+             * Format: date-time
+             * @description updated_at of the WorkspaceRoleView that the edit started from.
+             */
+            updatedAt: string;
+            name?: string;
+            description?: string;
+            grants?: components["schemas"]["v1WorkspaceGrants"];
         };
         WorkspaceServiceTransferOwnershipBody: {
             /**
@@ -783,6 +905,7 @@ export interface components {
             approvedDomains: string[];
             localSignInEnabled: boolean;
         };
+        v1AssignedRoleIds: string[];
         v1ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
@@ -815,6 +938,7 @@ export interface components {
             ownerEmail?: string;
         };
         v1EmailDomains: string[];
+        v1ExpectedRoleIds: string[];
         v1ForgotPasswordRequest: {
             /** Format: email */
             email: string;
@@ -906,6 +1030,15 @@ export interface components {
             limit: number;
         };
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
+        v1ListScopeAssignmentsResponse: {
+            items: components["schemas"]["v1ScopeAssignmentView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListSessionsResponse: {
             items: components["schemas"]["v1UserSessionView"][];
             /** Format: int32 */
@@ -927,6 +1060,16 @@ export interface components {
         };
         v1ListWorkspaceInvitationsResponse: {
             items: components["schemas"]["v1WorkspaceInvitationView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListWorkspacePermissionsResponse: components["schemas"]["v1WorkspacePermissionView"][];
+        v1ListWorkspaceRolesResponse: {
+            items: components["schemas"]["v1WorkspaceRoleView"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -1019,6 +1162,26 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /**
+         * @description ScopeAssignmentView is what one user holds at one scope, without what they
+         *     inherit from the scopes above it.
+         */
+        v1ScopeAssignmentView: {
+            user: components["schemas"]["v1ScopeAssignmentViewUser"];
+            roles: components["schemas"]["v1ScopeAssignmentViewRole"][];
+        };
+        v1ScopeAssignmentViewRole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        v1ScopeAssignmentViewUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
         };
         v1SelectIdentityRequest: {
             /** @enum {string} */
@@ -1119,7 +1282,7 @@ export interface components {
             email: string;
             name: string;
             emailVerified: boolean;
-            roles: components["schemas"]["UserViewRole"][];
+            roles: components["schemas"]["v1UserViewRole"][];
             permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
             /** Format: date-time */
             createdAt: string;
@@ -1134,9 +1297,23 @@ export interface components {
             /** @description Identities the caller's own session can act under. Empty when viewing a user as an administrator. */
             availableIdentities: ("administrator" | "staff")[];
         };
+        v1UserViewRole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         v1VerifyEmailRequest: {
             token: string;
         };
+        v1WorkspaceGrant: {
+            /** @enum {string} */
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "folder.view" | "folder.create" | "folder.delete" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            /** @enum {string} */
+            condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
+            /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
+            target: string;
+        };
+        v1WorkspaceGrants: components["schemas"]["v1WorkspaceGrant"][];
         /**
          * @description WorkspaceInvitationView is what a manager of the workspace sees. It does not
          *     tell whether the address has an account.
@@ -1160,6 +1337,36 @@ export interface components {
             /** Format: date-time */
             revokedAt: string | null;
         };
+        /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
+        v1WorkspacePermissionView: {
+            /** @enum {string} */
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "folder.view" | "folder.create" | "folder.delete" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            group: string;
+            conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
+            /**
+             * @description Whether a grant names one target.
+             * @enum {string}
+             */
+            target: "NONE" | "OPTIONAL" | "REQUIRED";
+            available: boolean;
+        };
+        v1WorkspaceRoleView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            /**
+             * @description The preset the workspace started with, whatever its name is now. Empty for
+             *     a custom role.
+             * @enum {string}
+             */
+            preset: "" | "owner" | "admin" | "member" | "guest";
+            grants: components["schemas"]["v1WorkspaceGrant"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         v1WorkspaceView: {
             /** Format: uuid */
             id: string;
@@ -1177,7 +1384,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
             details?: {
@@ -2813,6 +3020,316 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_ListWorkspacePermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWorkspacePermissionsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_ListWorkspaceRoles: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Roles per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWorkspaceRolesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_CreateWorkspaceRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceRoleServiceCreateWorkspaceRoleBody"];
+            };
+        };
+        responses: {
+            /** @description The role was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkspaceRoleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_GetWorkspaceRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkspaceRoleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_DeleteWorkspaceRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_UpdateWorkspaceRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceRoleServiceUpdateWorkspaceRoleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkspaceRoleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_DuplicateWorkspaceRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceRoleServiceDuplicateWorkspaceRoleBody"];
+            };
+        };
+        responses: {
+            /** @description The role was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkspaceRoleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_ListScopeAssignments: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Users per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                scopeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListScopeAssignmentsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_ReplaceScopeAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scopeId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceRoleServiceReplaceScopeAssignmentBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ScopeAssignmentView"];
+                };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

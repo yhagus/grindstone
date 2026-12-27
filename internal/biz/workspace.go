@@ -19,6 +19,8 @@ type Workspace struct {
 	CreatedAt time.Time
 	// UpdatedAt is later after every change, so it tells two states apart.
 	UpdatedAt time.Time
+	// PresetsSeededAt is nil until the workspace received its presets.
+	PresetsSeededAt *time.Time
 }
 
 // InstalledWorkspace is a workspace with the owner an Administrator can turn to.
@@ -27,32 +29,21 @@ type InstalledWorkspace struct {
 	OwnerName, OwnerEmail string
 }
 
-// requireManager returns Forbidden unless the member with userID may change
-// the workspace and who takes part in it. Only the owner may, whatever roles
-// anyone holds. This is interim: once workspaces have roles, Spec 04 lets
-// permissions decide, as the glossary says under "Workspace Owner".
-func (w Workspace) requireManager(userID string) error {
-	if w.OwnerID != userID {
-		return Forbidden
-	}
-	return nil
-}
-
-// workspaceLocker is what WorkspaceWriter and MembershipWriter share to begin a
-// change of a workspace.
+// workspaceLocker is what the writers share to begin a change of a workspace.
 type workspaceLocker interface {
+	accessReader
 	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
 }
 
-// lockManagedWorkspace returns the workspace with id, locked until the
-// transaction ends, to its manager with userID. It returns NotFound to anyone
-// who is not a member and Forbidden to other members.
-func lockManagedWorkspace(ctx context.Context, w workspaceLocker, id, userID string) (Workspace, error) {
-	workspace, err := w.LockWorkspace(ctx, id, userID)
+// lockWorkspaceFor returns the workspace with id, locked until the transaction
+// ends, to an actor who holds the permission in the whole workspace. It returns
+// NotFound to anyone who is not a member and Forbidden to other members.
+func lockWorkspaceFor(ctx context.Context, w workspaceLocker, actor Actor, id, permission string) (Workspace, error) {
+	workspace, err := w.LockWorkspace(ctx, id, actor.UserID)
 	if err != nil {
 		return Workspace{}, err
 	}
-	return workspace, workspace.requireManager(userID)
+	return workspace, requirePermission(ctx, w, actor, workspace.ID, workspace.ID, permission)
 }
 
 // reservedSlugs are the first path segments of the pages of web/ and of the
@@ -92,6 +83,17 @@ type WorkspaceRepo interface {
 // WorkspaceWriter changes workspaces inside one transaction. Users are locked
 // before workspaces.
 type WorkspaceWriter interface {
+	accessReader
+	presetWriter
+	// Presets returns the IDs of the presets that the workspace still has.
+	Presets(ctx context.Context, workspaceID string) (map[Preset]string, error)
+	// UnassignRole takes the role from what the user holds at the scope, if they
+	// hold it.
+	UnassignRole(ctx context.Context, to Assignee, roleID string) error
+
+	// LockUsers keeps the users with ids from being deleted before the
+	// transaction ends. Lock everyone whose assignments change.
+	LockUsers(ctx context.Context, ids ...string) error
 	// LockStaff reports whether the user with id has an enabled Staff identity.
 	// Neither the user nor the identity can go before the transaction ends.
 	LockStaff(ctx context.Context, id string) (eligible bool, err error)
@@ -102,8 +104,8 @@ type WorkspaceWriter interface {
 	// transaction ends. It returns NotFound to anyone else. Every change of a
 	// workspace, its members or its owner starts here.
 	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
-	// InsertWorkspace stores w with its owner as the only member, under
-	// membershipID, and returns it as saved. It returns WorkspaceSlugTaken when
+	// InsertWorkspace stores w with its scope and its owner as the only member,
+	// under membershipID, and returns it as saved. It returns WorkspaceSlugTaken when
 	// another workspace has or had the address.
 	InsertWorkspace(ctx context.Context, w Workspace, membershipID string) (Workspace, error)
 	// IsMember reports whether the user is a member of the workspace.
@@ -119,24 +121,20 @@ type WorkspaceWriter interface {
 
 // WorkspaceUsecase changes workspaces.
 type WorkspaceUsecase struct {
-	Repo  WorkspaceRepo
-	Audit *Auditor
+	Repo WorkspaceRepo
+	// Catalog decides what the presets of a new workspace grant.
+	Catalog WorkspaceCatalog
+	Audit   *Auditor
 }
 
-// WorkspaceCreator is the caller who creates a workspace.
-type WorkspaceCreator struct {
-	UserID string
-	// Identity is the one the caller acts under.
-	Identity IdentityType
-}
-
-// Create stores a workspace with its owner as the first member. The owner is
-// the user with the address ownerEmail or, when that is empty, the creator, who
-// then has to act as Staff: an Administrator gets WorkspaceOwnerRequired.
-// Create returns WorkspaceOwnerIneligible unless the owner has an enabled Staff
-// identity, and WorkspaceSlugReserved or WorkspaceSlugTaken for an address that
-// is not free. Naming another owner gives the creator no access.
-func (uc WorkspaceUsecase) Create(ctx context.Context, creator WorkspaceCreator, name, slug, ownerEmail string) (_ Workspace, err error) {
+// Create stores a workspace with its presets and its owner as the first member,
+// who holds the preset for owners. The owner is the user with the address
+// ownerEmail or, when that is empty, the creator, who then has to act as Staff:
+// an Administrator gets WorkspaceOwnerRequired. Create returns
+// WorkspaceOwnerIneligible unless the owner has an enabled Staff identity, and
+// WorkspaceSlugReserved or WorkspaceSlugTaken for an address that is not free.
+// Naming another owner gives the creator no access.
+func (uc WorkspaceUsecase) Create(ctx context.Context, creator Actor, name, slug, ownerEmail string) (_ Workspace, err error) {
 	event := AuditEvent{Action: AuditWorkspaceCreate, TargetType: TargetWorkspace, Details: map[string]any{"name": name, "slug": slug}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if ownerEmail == "" && creator.Identity != StaffIdentity {
@@ -160,7 +158,10 @@ func (uc WorkspaceUsecase) Create(ctx context.Context, creator WorkspaceCreator,
 			return err
 		}
 		saved, err = w.InsertWorkspace(ctx, Workspace{ID: id.String(), Name: name, Slug: slug, OwnerID: ownerID}, membershipID.String())
-		return err
+		if err != nil {
+			return err
+		}
+		return seedPresets(ctx, w, saved, uc.Catalog)
 	})
 	if err != nil {
 		return Workspace{}, err
@@ -197,18 +198,17 @@ type WorkspacePatch struct {
 	Name, Slug *string
 }
 
-// Update applies patch to the workspace with id in the name of the user with
-// userID. It returns NotFound to anyone who is not a member, Forbidden to a
-// member who is not the owner, WorkspaceChanged when the workspace is no longer
-// as the patch started from, and WorkspaceSlugReserved or WorkspaceSlugTaken for
-// an address that is not free. The former address stays with the workspace,
-// which can return to it.
-func (uc WorkspaceUsecase) Update(ctx context.Context, userID, id string, patch WorkspacePatch) (_ Workspace, err error) {
+// Update applies patch to the workspace with id. It returns NotFound to anyone
+// who is not a member, Forbidden to a member without UpdateWorkspace,
+// WorkspaceChanged when the workspace is no longer as the patch started from,
+// and WorkspaceSlugReserved or WorkspaceSlugTaken for an address that is not
+// free. The former address stays with the workspace, which can return to it.
+func (uc WorkspaceUsecase) Update(ctx context.Context, actor Actor, id string, patch WorkspacePatch) (_ Workspace, err error) {
 	event := AuditEvent{Action: AuditWorkspaceUpdate, TargetType: TargetWorkspace, TargetID: id, Details: patch.details()}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var saved Workspace
 	err = uc.Repo.WithWorkspaceTransaction(ctx, func(w WorkspaceWriter) error {
-		workspace, err := lockManagedWorkspace(ctx, w, id, userID)
+		workspace, err := lockWorkspaceFor(ctx, w, actor, id, UpdateWorkspace)
 		if err != nil {
 			return err
 		}
@@ -240,7 +240,9 @@ func (uc WorkspaceUsecase) Update(ctx context.Context, userID, id string, patch 
 // to anyone who is not a member and Forbidden to a member who is not the owner,
 // also when they were until a transfer that came first. It returns
 // WorkspaceSuccessorIneligible unless the successor is another member with an
-// enabled Staff identity.
+// enabled Staff identity. While the workspace has its preset for owners, the
+// successor receives it and the former owner the one for members instead. Other
+// roles of both stay.
 func (uc WorkspaceUsecase) Transfer(ctx context.Context, userID, id, successorID string) (_ Workspace, err error) {
 	event := AuditEvent{Action: AuditWorkspaceTransferOwnership, TargetType: TargetWorkspace, TargetID: id, Details: map[string]any{"new_owner_id": successorID}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
@@ -248,12 +250,18 @@ func (uc WorkspaceUsecase) Transfer(ctx context.Context, userID, id, successorID
 	err = uc.Repo.WithWorkspaceTransaction(ctx, func(w WorkspaceWriter) error {
 		// Users are locked before workspaces. What this finds counts only once
 		// the caller turns out to be the owner.
+		if err := w.LockUsers(ctx, userID, successorID); err != nil {
+			return err
+		}
 		eligible, err := w.LockStaff(ctx, successorID)
 		if err != nil {
 			return err
 		}
-		if before, err = lockManagedWorkspace(ctx, w, id, userID); err != nil {
+		if before, err = w.LockWorkspace(ctx, id, userID); err != nil {
 			return err
+		}
+		if before.OwnerID != userID {
+			return Forbidden
 		}
 		member, err := w.IsMember(ctx, id, successorID)
 		if err != nil {
@@ -263,14 +271,41 @@ func (uc WorkspaceUsecase) Transfer(ctx context.Context, userID, id, successorID
 		if !eligible || !member || strings.EqualFold(successorID, before.OwnerID) {
 			return WorkspaceSuccessorIneligible
 		}
-		after, err = w.SetOwner(ctx, id, successorID)
-		return err
+		if after, err = w.SetOwner(ctx, id, successorID); err != nil {
+			return err
+		}
+		return handOverPresets(ctx, w, before, after)
 	})
 	if err != nil {
 		return Workspace{}, err
 	}
 	event.Details = map[string]any{"previous_owner_id": before.OwnerID, "new_owner_id": after.OwnerID}
 	return after, nil
+}
+
+// handOverPresets moves the preset for owners from the owner before to the one
+// after, and gives the former the preset for members. Without a preset for owners
+// it changes nothing.
+func handOverPresets(ctx context.Context, w WorkspaceWriter, before, after Workspace) error {
+	presets, err := w.Presets(ctx, after.ID)
+	if err != nil {
+		return err
+	}
+	ownerRole, found := presets[OwnerPreset]
+	if !found {
+		return nil
+	}
+	former := Assignee{UserID: before.OwnerID, ScopeID: after.ID}
+	if err := w.AssignRole(ctx, after.ID, Assignee{UserID: after.OwnerID, ScopeID: after.ID}, ownerRole); err != nil {
+		return err
+	}
+	if err := w.UnassignRole(ctx, former, ownerRole); err != nil {
+		return err
+	}
+	if memberRole, found := presets[MemberPreset]; found {
+		return w.AssignRole(ctx, after.ID, former, memberRole)
+	}
+	return nil
 }
 
 // details lists the changes p requests for the audit trail.

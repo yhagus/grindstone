@@ -103,9 +103,10 @@ func (s *Store) WithMembershipTransaction(ctx context.Context, fn func(biz.Membe
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
 }
 
-func (w workspaceWriter) LockUser(ctx context.Context, id string) error {
-	var row user
-	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id").Where("id = ?", id).Limit(1).Find(&row).Error
+func (w workspaceWriter) LockUsers(ctx context.Context, ids ...string) error {
+	var rows []user
+	// In the order in which moveAssignments locks several users.
+	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id").Where("id IN ?", ids).Order("id").Find(&rows).Error
 }
 
 func (w workspaceWriter) LockInvitee(ctx context.Context, issuerID, email string) (string, error) {

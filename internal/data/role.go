@@ -23,6 +23,8 @@ func (s *Store) WithRoleTransaction(ctx context.Context, fn func(biz.RoleWriter)
 
 type roleWriter struct{ tx *gorm.DB }
 
+// role is a role of the installation. workspaceRole is one of a workspace in the
+// same table.
 type role struct {
 	CreatedAt, UpdatedAt time.Time
 	ID                   string
@@ -30,6 +32,10 @@ type role struct {
 	Description          string
 	IsSystem             bool
 }
+
+// installationRoles limits a query on roles to those of the installation, which
+// belong to no workspace.
+func installationRoles(db *gorm.DB) *gorm.DB { return db.Where("roles.workspace_id IS NULL") }
 
 type rolePermission struct {
 	RoleID     string
@@ -56,7 +62,7 @@ func (s *Store) Roles(ctx context.Context, id string) ([]biz.Role, error) {
 }
 
 func readRoles(db *gorm.DB, id string) ([]biz.Role, error) {
-	q := db.Table("roles").Select("roles.*, role_permissions.permission").Joins("LEFT JOIN role_permissions ON roles.id = role_permissions.role_id").Order("roles.name, role_permissions.permission")
+	q := installationRoles(db.Table("roles")).Select("roles.*, role_permissions.permission").Joins("LEFT JOIN role_permissions ON roles.id = role_permissions.role_id").Order("roles.name, role_permissions.permission")
 	if id != "" {
 		q = q.Where("roles.id = ?", id)
 	}
@@ -94,7 +100,7 @@ func roleWriteError(err error) error {
 
 func (w roleWriter) Role(id string) (biz.Role, error) {
 	var row role
-	err := w.tx.Where("id = ?", id).Take(&row).Error
+	err := installationRoles(w.tx).Where("id = ?", id).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.Role{}, biz.NotFound
 	}
@@ -111,9 +117,9 @@ func (w roleWriter) MoveAssignments(id string, to biz.IdentityType) error {
 }
 
 func (w roleWriter) UpdateRole(r biz.Role) error {
-	return roleWriteError(w.tx.Model(&role{}).Where("id = ?", r.ID).Updates(map[string]any{"name": r.Name, "description": r.Description}).Error)
+	return roleWriteError(installationRoles(w.tx.Model(&role{})).Where("id = ?", r.ID).Updates(map[string]any{"name": r.Name, "description": r.Description}).Error)
 }
 
 func (w roleWriter) DeleteRole(id string) error {
-	return w.tx.Where("id = ?", id).Delete(&role{}).Error
+	return installationRoles(w.tx).Where("id = ?", id).Delete(&role{}).Error
 }

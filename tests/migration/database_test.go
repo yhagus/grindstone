@@ -77,6 +77,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("workspaces", testWorkspaces)
 	t.Run("memberships", testMemberships)
 	t.Run("ownership", testOwnership)
+	t.Run("workspace roles", testWorkspaceRoles)
 	t.Run("lock order", testLockOrder)
 	t.Run("invitations", testInvitations)
 	t.Run("browser and abuse controls", func(t *testing.T) { testSecurity(t, redis) })

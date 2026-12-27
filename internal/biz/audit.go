@@ -45,6 +45,11 @@ const (
 	AuditWorkspaceInvitationWithdraw AuditAction = "workspace.invitation_withdraw"
 	AuditWorkspaceInvitationAccept   AuditAction = "workspace.invitation_accept"
 	AuditWorkspaceTransferOwnership  AuditAction = "workspace.transfer_ownership"
+	AuditWorkspaceRoleCreate         AuditAction = "workspace.role_create"
+	AuditWorkspaceRoleDuplicate      AuditAction = "workspace.role_duplicate"
+	AuditWorkspaceRoleUpdate         AuditAction = "workspace.role_update"
+	AuditWorkspaceRoleDelete         AuditAction = "workspace.role_delete"
+	AuditWorkspaceAssignmentsReplace AuditAction = "workspace.assignments_replace"
 )
 
 // AuditOutcome says whether an audited operation succeeded.

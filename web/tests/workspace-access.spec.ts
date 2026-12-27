@@ -201,6 +201,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(listedPermissions(page, ENGLISH.accessOf("Grace Hopper"))).toHaveText([
       ENGLISH.permissions.invite,
     ]);
+    await page.keyboard.press("Tab");
     expect(await overflow(page)).toBe(0);
     expect(await findFaintParts(page)).toEqual([]);
     expect(await countSmallTargets(page)).toBe(0);

@@ -59,6 +59,7 @@ for (const text of NAVIGATION_LANGUAGES) {
         text.home,
         text.members,
         text.roles,
+        text.access,
         text.settings,
       ]);
       await expectPlace(page, home, text);

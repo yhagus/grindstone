@@ -123,8 +123,8 @@ func testOwnerStays(t *testing.T, a identityAdmin) {
 	})
 }
 
-// testTransfer hands a workspace over, after which the former owner is a
-// member like any other.
+// testTransfer hands a workspace over, after which the former owner holds the
+// Member preset like others.
 func testTransfer(t *testing.T, a identityAdmin) {
 	// ends lists every way for a former owner to go, with what is left of them.
 	type end struct {
@@ -263,7 +263,7 @@ func testTransferAuthority(t *testing.T, a identityAdmin) {
 }
 
 // testOwnerWithoutRoles shows that neither the authority of the owner nor who
-// it is depends on a role, whatever a role is called.
+// it is depends on a role of the installation, whatever a role is called.
 func testOwnerWithoutRoles(t *testing.T, a identityAdmin) {
 	b, _ := apiHTTP(t, a.base, "POST", "roles", `{"name":"deputy","permissions":[]}`, a.token, 201, "")
 	role := decoded[account](t, b).ID
@@ -451,17 +451,8 @@ func testTransferRaces(t *testing.T, a identityAdmin) {
 	})
 	t.Run("a transfer, then the deletion of the former owner", func(t *testing.T) {
 		w, token := contested(t, "departing")
-		release := a.state.HoldRow(t, "workspaces", w.ID)
-		result := make(chan error, 1)
-		go func() { result <- send(transfer(w, token, one.ID, 200)) }()
-		a.state.AwaitBlocked(t, 1)
-		// It does not wait for a transfer that may still fail.
-		apiHTTP(t, a.base, "DELETE", "users/"+w.OwnerID, "", a.token, 409, "WORKSPACE_OWNER_PROTECTED")
-		release()
-		if err := <-result; err != nil {
-			t.Error(err)
-		}
-		apiHTTP(t, a.base, "DELETE", "users/"+w.OwnerID, "", a.token, 204, "")
+		inOrder(t, "workspaces", w.ID, transfer(w, token, one.ID, 200),
+			change{method: "DELETE", path: "users/" + w.OwnerID, token: a.token, want: 204})
 	})
 }
 

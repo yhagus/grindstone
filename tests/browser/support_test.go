@@ -181,6 +181,17 @@ func (a *app) serveStatic(t *testing.T, g group) site {
 	return a.static
 }
 
+// serveResourceFixture is serveStatic with a server built with the tag
+// resourcefixture, where every permission is available. Its operations on work
+// items have no tables here.
+func (a *app) serveResourceFixture(t *testing.T, g group) site {
+	t.Helper()
+	fixture := *a
+	fixture.server = filepath.Join(t.TempDir(), "server")
+	a.run(t, "go", "build", "-tags", "resourcefixture", "-o", fixture.server, "./cmd/server")
+	return fixture.serveStatic(t, g)
+}
+
 // serveAPI runs the API and the worker with settings on a port of 127.0.0.1
 // until t ends, and returns their log. When t fails, the log is kept in the
 // directory name of results.

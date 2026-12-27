@@ -127,6 +127,17 @@ var (
 		})),
 		"total": integer, "page": integer, "limit": integer,
 	})
+	workspaceInvitationView = object(map[string]shape{
+		"id": id, "email": email, "status": oneOf("open", "expired", "accepted", "revoked"),
+		"createdAt": instant, "expiresAt": instant, "acceptedAt": nullableInstant, "revokedAt": nullableInstant,
+		"assignments": arrayOf(*object(map[string]shape{
+			"scope": *object(map[string]shape{"id": id, "kind": oneOf("workspace", "project", "folder")}),
+			"roles": arrayOf(*object(map[string]shape{"id": id, "name": text})),
+		})),
+	})
+	workspaceInvitationPage = object(map[string]shape{
+		"items": arrayOf(*workspaceInvitationView), "total": integer, "page": integer, "limit": integer,
+	})
 	receivedInvitationPage = object(map[string]shape{
 		"items": arrayOf(*object(map[string]shape{
 			"id": id, "createdAt": instant, "expiresAt": instant,
@@ -146,6 +157,41 @@ var (
 		"sidebarWidth": integer, "collapsed": boolean, "collapsedGroups": arrayOf(text),
 		"hiddenSections": arrayOf(text), "sectionOrder": arrayOf(text), "favorites": favorites,
 	})
+	workspacePermission = oneOf(
+		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
+		"folder.view", "folder.create", "folder.delete", "page.view", "page.create", "comment.create",
+		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
+		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.transition",
+	)
+	grantCondition       = oneOf("ALL", "CREATED_BY_ME", "ASSIGNED_TO_ME")
+	workspacePermissions = arrayOf(*object(map[string]shape{
+		"name": workspacePermission, "group": text, "conditions": arrayOf(grantCondition),
+		"target": oneOf("NONE", "OPTIONAL", "REQUIRED"), "available": boolean,
+	}))
+	workspaceGrants   = arrayOf(*object(map[string]shape{"permission": workspacePermission, "condition": grantCondition, "target": text}))
+	workspaceRoleView = object(map[string]shape{
+		"id": id, "name": text, "description": text, "preset": oneOf("", "owner", "admin", "member", "guest"),
+		"grants": workspaceGrants, "createdAt": instant, "updatedAt": instant,
+	})
+	workspaceRolePage = object(map[string]shape{
+		"items": arrayOf(*workspaceRoleView), "total": integer, "page": integer, "limit": integer,
+	})
+	scopeAssignmentView = object(map[string]shape{
+		"user":  *object(map[string]shape{"id": id, "name": text, "email": email}),
+		"roles": arrayOf(*object(map[string]shape{"id": id, "name": text})),
+	})
+	scopeAssignmentPage = object(map[string]shape{
+		"items": arrayOf(*scopeAssignmentView), "total": integer, "page": integer, "limit": integer,
+	})
+	scopeKind            = oneOf("workspace", "project", "folder")
+	effectivePermissions = object(map[string]shape{
+		"userId": id, "resourceKind": scopeKind, "resourceId": id, "recovery": boolean,
+		"decidingScope?": *object(map[string]shape{"id": id, "kind": scopeKind}),
+		"roles":          arrayOf(*object(map[string]shape{"id": id, "name": text})),
+		"permissions": arrayOf(*object(map[string]shape{
+			"name": workspacePermission, "target": text, "conditions": arrayOf(grantCondition), "state": oneOf("ALLOWED", "CONDITIONAL"),
+		})),
+	})
 	healthy = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
@@ -158,7 +204,8 @@ var (
 			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
 			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE",
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
-			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
+			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -172,11 +219,13 @@ var (
 type operation struct {
 	method, path string
 	public       bool
-	query        map[string]shape // every query parameter is optional
-	request      *shape           // nil when the operation takes no body
-	status       int              // of a successful reply
-	reply        *shape           // nil when the reply is empty
-	cookie       bool             // the reply sets or clears the refresh cookie
+	query        map[string]shape
+	// queryRequired tells that every query parameter is required, not optional.
+	queryRequired bool
+	request       *shape // nil when the operation takes no body
+	status        int    // of a successful reply
+	reply         *shape // nil when the reply is empty
+	cookie        bool   // the reply sets or clears the refresh cookie
 }
 
 // operations lists the whole HTTP API by operationId, the name client
@@ -283,14 +332,34 @@ var operations = map[string]operation{
 		query: map[string]shape{"page": integer, "limit": integer}},
 	"MembershipService_RemoveMember":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/members/{userId}", status: 204},
 	"MembershipService_LeaveWorkspace": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/leave", status: 204},
-	"MembershipService_ListWorkspaceInvitations": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/invitations", status: 200, reply: invitationPage,
+	"MembershipService_ListWorkspaceInvitations": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/invitations", status: 200, reply: workspaceInvitationPage,
 		query: map[string]shape{"page": integer, "limit": integer}},
-	"MembershipService_IssueWorkspaceInvitation": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/invitations", status: 201, reply: invitationView,
-		request: object(map[string]shape{"email": email})},
+	"MembershipService_IssueWorkspaceInvitation": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/invitations", status: 201, reply: workspaceInvitationView,
+		request: object(map[string]shape{"email": email, "assignments?": arrayOf(*object(map[string]shape{"scopeId": id, "roleIds": arrayOf(id)}))})},
 	"MembershipService_WithdrawWorkspaceInvitation": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}", status: 204},
 	"MembershipService_ListReceivedInvitations": {method: "GET", path: "/api/v1/workspace-invitations", status: 200, reply: receivedInvitationPage,
 		query: map[string]shape{"page": integer, "limit": integer}},
 	"MembershipService_AcceptWorkspaceInvitation": {method: "POST", path: "/api/v1/workspace-invitations/{invitationId}/accept", status: 200, reply: workspaceView},
+
+	"WorkspaceRoleService_ListWorkspacePermissions": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/permissions", status: 200, reply: &workspacePermissions},
+	"WorkspaceRoleService_ListWorkspaceRoles": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/roles", status: 200, reply: workspaceRolePage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"WorkspaceRoleService_GetWorkspaceRole": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/roles/{roleId}", status: 200, reply: workspaceRoleView},
+	"WorkspaceRoleService_CreateWorkspaceRole": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/roles", status: 201, reply: workspaceRoleView,
+		request: object(map[string]shape{"name": text, "description?": text, "grants": workspaceGrants})},
+	"WorkspaceRoleService_DuplicateWorkspaceRole": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/roles/{roleId}/duplicate", status: 201, reply: workspaceRoleView,
+		request: object(map[string]shape{"name": text})},
+	"WorkspaceRoleService_UpdateWorkspaceRole": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/roles/{roleId}", status: 200, reply: workspaceRoleView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "grants?": workspaceGrants})},
+	"WorkspaceRoleService_DeleteWorkspaceRole": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/roles/{roleId}", status: 204},
+	"WorkspaceRoleService_ListScopeAssignments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/scopes/{scopeId}/assignments", status: 200, reply: scopeAssignmentPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"WorkspaceRoleService_ReplaceScopeAssignment": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/scopes/{scopeId}/assignments/{userId}", status: 200, reply: scopeAssignmentView,
+		request: object(map[string]shape{"roleIds": arrayOf(id), "expectedRoleIds": arrayOf(id)})},
+	"WorkspaceRoleService_GetEffectivePermissions": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions", status: 200, reply: effectivePermissions,
+		query: map[string]shape{"resourceKind": scopeKind, "resourceId": id}, queryRequired: true},
+	"WorkspaceRoleService_PreviewAssignment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions", status: 200, reply: effectivePermissions,
+		request: object(map[string]shape{"resourceKind": scopeKind, "resourceId": id, "proposed": *object(map[string]shape{"scopeId": id, "roleIds": arrayOf(id)})})},
 }
 
 // testContract compares the running API and its published description with
@@ -696,6 +765,48 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkspaceService_TransferOwnership", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "successorId")
 	open, _ = c.ok(t, "MembershipService_IssueWorkspaceInvitation", invite)
 	c.ok(t, "MembershipService_AcceptWorkspaceInvitation", request{token: guestToken, params: []string{field(t, open, "id")}})
+
+	// Roles of the workspace, managed by the owner and assigned to the guest.
+	c.ok(t, "WorkspaceRoleService_ListWorkspacePermissions", request{token: guestToken, params: workspaceID})
+	c.fail(t, "WorkspaceRoleService_ListWorkspaceRoles", request{token: guestToken, params: workspaceID}, 403, "AUTH_FORBIDDEN")
+	c.ok(t, "WorkspaceRoleService_ListWorkspaceRoles", request{token: owner, params: workspaceID, query: "?page=1&limit=4"})
+	newRole := request{token: owner, params: workspaceID,
+		body: `{"name":"Inviter","grants":[{"permission":"membership.invite","condition":"ALL","target":""},{"permission":"workspace.manage_roles","condition":"ALL"}]}`}
+	inviter, _ := c.ok(t, "WorkspaceRoleService_CreateWorkspaceRole", newRole)
+	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", newRole, 409, "ROLE_NAME_TAKEN")
+	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "grants", "name")
+	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: owner, params: workspaceID,
+		body: `{"name":"Early","grants":[{"permission":"folder.view","condition":"ALL","target":""}]}`}, 409, "PERMISSION_UNAVAILABLE")
+	inviterID := []string{workspaceID[0], field(t, inviter, "id")}
+	c.ok(t, "WorkspaceRoleService_GetWorkspaceRole", request{token: owner, params: inviterID})
+	duplicate, _ := c.ok(t, "WorkspaceRoleService_DuplicateWorkspaceRole", request{token: owner, params: inviterID, body: `{"name":"Copy"}`})
+	edit := request{token: owner, params: inviterID, body: `{"updatedAt":"` + field(t, inviter, "updatedAt") + `","description":"Invites"}`}
+	c.ok(t, "WorkspaceRoleService_UpdateWorkspaceRole", edit)
+	c.fail(t, "WorkspaceRoleService_UpdateWorkspaceRole", edit, 409, "ROLE_CHANGED")
+	assignment := request{token: owner, params: []string{workspaceID[0], workspaceID[0], field(t, guest, "id")}, body: `{"roleIds":["` + inviterID[1] + `"],"expectedRoleIds":[]}`}
+	c.ok(t, "WorkspaceRoleService_ReplaceScopeAssignment", assignment)
+	c.fail(t, "WorkspaceRoleService_ReplaceScopeAssignment", assignment, 409, "ASSIGNMENTS_CHANGED")
+	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: guestToken, params: workspaceID,
+		body: `{"name":"Broader","grants":[{"permission":"workspace.update","condition":"ALL","target":""}]}`}, 403, "DELEGATION_EXCEEDED")
+	c.ok(t, "WorkspaceRoleService_ListScopeAssignments", request{token: owner, params: assignment.params[:2], query: "?page=1&limit=2"})
+	previewed := request{token: guestToken, params: []string{workspaceID[0], field(t, guest, "id")}, query: "?resourceKind=workspace&resourceId=" + workspaceID[0]}
+	c.ok(t, "WorkspaceRoleService_GetEffectivePermissions", previewed)
+	previewed.query = "?resourceKind=project&resourceId=" + unknown
+	c.fail(t, "WorkspaceRoleService_GetEffectivePermissions", previewed, 404, "NOT_FOUND")
+	previewed.query = ""
+	c.fail(t, "WorkspaceRoleService_GetEffectivePermissions", previewed, 400, "VALIDATION_FAILED", "resourceId", "resourceKind")
+	proposal := request{token: owner, params: previewed.params, body: `{"resourceKind":"workspace","resourceId":"` + workspaceID[0] +
+		`","proposed":{"scopeId":"` + workspaceID[0] + `","roleIds":["` + inviterID[1] + `"]}}`}
+	c.ok(t, "WorkspaceRoleService_PreviewAssignment", proposal)
+	proposal.body = ""
+	c.fail(t, "WorkspaceRoleService_PreviewAssignment", proposal, 400, "VALIDATION_FAILED", "proposed", "resourceId", "resourceKind")
+	conferring := request{token: owner, params: workspaceID,
+		body: `{"email":"conferred@example.test","assignments":[{"scopeId":"` + workspaceID[0] + `","roleIds":["` + inviterID[1] + `"]}]}`}
+	c.ok(t, "MembershipService_IssueWorkspaceInvitation", conferring)
+	c.ok(t, "MembershipService_ListWorkspaceInvitations", request{token: owner, params: workspaceID, query: "?page=1&limit=1"})
+	c.fail(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: inviterID}, 409, "ROLE_IN_USE")
+	c.ok(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: []string{workspaceID[0], field(t, duplicate, "id")}})
+
 	c.ok(t, "WorkspaceService_TransferOwnership", succession)
 	c.fail(t, "WorkspaceService_TransferOwnership", succession, 403, "AUTH_FORBIDDEN")
 	c.fail(t, "UserService_DeleteUser", request{token: admin, params: []string{field(t, guest, "id")}}, 409, "WORKSPACE_OWNER_PROTECTED")
@@ -902,8 +1013,8 @@ func checkParameters(t *testing.T, doc description, got []parameter, want operat
 				t.Errorf("%s = %+v, want a required string with format %q", key, param, format)
 			}
 		case "query":
-			if param.Required || param.Type != want.query[param.Name].kind {
-				t.Errorf("%s = %+v, want an optional %s", key, param, want.query[param.Name].kind)
+			if value := want.query[param.Name]; param.Required != want.queryRequired || param.Type != value.kind || param.Format != value.format && value.format != "" {
+				t.Errorf("%s = %+v, want a %s with required %t", key, param, value.kind, want.queryRequired)
 			}
 		case "body":
 			if want.request == nil || param.Schema == nil {

@@ -12,6 +12,7 @@ let the command write the output.
 | --- | --- | --- |
 | `api/<name>/v1/<name>.proto` | `make proto` | `*.pb.go` beside it and `internal/server/openapi.swagger.json` |
 | `internal/conf/conf.proto` | `make proto` | `internal/conf/conf.pb.go` |
+| `cmd/server/internal/resourcefixture/fixture.proto` | `make proto` | `*.pb.go` beside it, and nothing in the description |
 | `configs/openapi.yaml`, `scripts/openapi.yq` | `make proto` | `internal/server/openapi.swagger.json` |
 | `internal/server/openapi.swagger.json` | `make generate` | `web/app/generated/api.ts` |
 

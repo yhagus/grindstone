@@ -51,7 +51,7 @@ func names(in *v1.NavigationNames) *[]string {
 	return &list
 }
 
-func navigation(n biz.Navigation) *v1.Navigation {
+func navigation(n biz.WorkspaceNavigation) *v1.Navigation {
 	out := &v1.Navigation{SidebarWidth: int32(n.SidebarWidth), Collapsed: n.Collapsed,
 		CollapsedGroups: n.CollapsedGroups, HiddenSections: n.HiddenSections, SectionOrder: n.SectionOrder}
 	for _, f := range n.Favorites {

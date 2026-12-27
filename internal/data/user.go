@@ -62,7 +62,7 @@ func loadProfiles(db *gorm.DB, users []user) ([]biz.Profile, error) {
 		UserID, ID, Name string
 		IdentityType     biz.IdentityType
 	}
-	if err := db.Table("user_roles").Select("user_id, identity_type, roles.id, roles.name").Joins("JOIN roles ON roles.id=user_roles.role_id").Where("user_id IN ?", ids).Order("roles.name").Find(&roles).Error; err != nil {
+	if err := installationAssignments(db.Table("user_roles")).Select("user_id, identity_type, roles.id, roles.name").Joins("JOIN roles ON roles.id=user_roles.role_id").Where("user_id IN ?", ids).Order("roles.name").Find(&roles).Error; err != nil {
 		return nil, err
 	}
 	for _, r := range roles {
@@ -73,7 +73,7 @@ func loadProfiles(db *gorm.DB, users []user) ([]biz.Profile, error) {
 		UserID, Permission string
 		IdentityType       biz.IdentityType
 	}
-	if err := db.Table("user_roles").Distinct("user_id", "identity_type", "permission").Joins("JOIN role_permissions USING (role_id)").Where("user_id IN ?", ids).Order("permission").Find(&grants).Error; err != nil {
+	if err := installationAssignments(db.Table("user_roles")).Distinct("user_id", "identity_type", "permission").Joins("JOIN role_permissions USING (role_id)").Where("user_id IN ?", ids).Order("permission").Find(&grants).Error; err != nil {
 		return nil, err
 	}
 	for _, g := range grants {

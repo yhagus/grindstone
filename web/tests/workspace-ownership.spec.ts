@@ -72,6 +72,8 @@ for (const text of MEMBER_LANGUAGES) {
       await elsewhere.goto(`/${workspace.slug}/members`);
       await submitSignInForm(elsewhere, successor, text);
       await inviteOnPage(elsewhere, newcomer.email, text);
+      await expect(memberRow(elsewhere, successor.email, text)).toContainText(text.held("Owner"));
+      await expect(memberRow(elsewhere, owner.email, text)).toContainText(text.held("Member"));
       const removeFormerOwner = `${text.remove}: ${owner.email}`;
       await expect(elsewhere.getByRole("button", { name: removeFormerOwner })).toBeVisible();
 

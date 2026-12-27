@@ -49,7 +49,7 @@ export const workspaceMessages = defineMessages({
       empty: "You are not a member of any workspace yet.",
       whatItIs: "A workspace is where a team works together. Only its members see what is in it.",
       howToJoin:
-        "To join one, ask its owner to invite the email address of your account. Open invitations are listed below.",
+        "To join one, ask a member who can invite people to invite the email address of your account. Open invitations are listed below.",
       howToCreate: "You can also create a workspace of your own.",
     },
     switcher: {
@@ -59,15 +59,16 @@ export const workspaceMessages = defineMessages({
       choose: "Choose a workspace",
     },
     loading: "Loading the workspace",
+    permissionsLoading: "Loading your permissions",
     unavailable: {
       title: "This workspace is not available",
       detail:
-        "The address may be wrong, or you may not be a member. Ask the owner of the workspace for access.",
+        "The address may be wrong, or you may not be a member. Ask somebody who can invite people to the workspace for access.",
     },
     settings: {
       title: "Settings",
       purpose: (workspace: string) => `What ${workspace} is called and where it is found.`,
-      ownerOnly: "Only the owner of this workspace can change its settings.",
+      notPermitted: "You do not have permission to change the settings of this workspace.",
       formTitle: "Name and address",
       detail: "Links to the former address keep working after a change.",
       submit: "Save changes",
@@ -127,7 +128,7 @@ export const workspaceMessages = defineMessages({
       whatItIs:
         "Ruang kerja adalah tempat sebuah tim bekerja bersama. Hanya anggotanya yang melihat isinya.",
       howToJoin:
-        "Untuk bergabung, minta pemiliknya mengundang alamat email akun Anda. Undangan yang terbuka ada di bawah ini.",
+        "Untuk bergabung, minta anggota yang dapat mengundang orang untuk mengundang alamat email akun Anda. Undangan yang terbuka ada di bawah ini.",
       howToCreate: "Anda juga dapat membuat ruang kerja sendiri.",
     },
     switcher: {
@@ -136,15 +137,16 @@ export const workspaceMessages = defineMessages({
       choose: "Pilih ruang kerja",
     },
     loading: "Memuat ruang kerja",
+    permissionsLoading: "Memuat izin Anda",
     unavailable: {
       title: "Ruang kerja ini tidak tersedia",
       detail:
-        "Alamatnya mungkin salah, atau Anda bukan anggotanya. Minta akses kepada pemilik ruang kerja.",
+        "Alamatnya mungkin salah, atau Anda bukan anggotanya. Minta akses kepada orang yang dapat mengundang ke ruang kerja itu.",
     },
     settings: {
       title: "Pengaturan",
       purpose: (workspace: string) => `Nama ${workspace} dan alamat untuk membukanya.`,
-      ownerOnly: "Hanya pemilik ruang kerja ini yang dapat mengubah pengaturannya.",
+      notPermitted: "Anda tidak memiliki izin untuk mengubah pengaturan ruang kerja ini.",
       formTitle: "Nama dan alamat",
       detail: "Tautan ke alamat sebelumnya tetap berfungsi setelah perubahan.",
       submit: "Simpan perubahan",

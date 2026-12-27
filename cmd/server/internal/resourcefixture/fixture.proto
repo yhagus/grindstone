@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package cmd.server.internal.resourcefixture;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+option go_package = "cmd/server/internal/resourcefixture;resourcefixture";
+
+// FixtureService stands in for the operations on work items until the product
+// has them. Only tests build a server with it.
+service FixtureService {
+  rpc GetItem(GetItemRequest) returns (ItemView) {
+    option (google.api.http) = {get: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ListItems filters, sorts and groups by what the caller may view of each item.
+  rpc ListItems(ListItemsRequest) returns (ListItemsResponse) {
+    option (google.api.http) = {get: "/api/v1/fixture/workspaces/{workspace_id}/items"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ChangeItem(ChangeItemRequest) returns (ChangeItemResponse) {
+    option (google.api.http) = {patch: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // QueueChange lets a worker make the change for the caller. It checks nothing
+  // itself, because their rights count when the worker runs.
+  rpc QueueChange(ChangeItemRequest) returns (QueueChangeResponse) {
+    option (google.api.http) = {post: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/changes" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // DeleteItem declares no access, so nobody may call it.
+  rpc DeleteItem(DeleteItemRequest) returns (DeleteItemResponse) {
+    option (google.api.http) = {delete: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}"};
+  }
+  rpc GetNavigation(GetNavigationRequest) returns (GetNavigationResponse) {
+    option (google.api.http) = {get: "/api/v1/fixture/workspaces/{workspace_id}/navigation"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// ItemView leaves out the fields that the caller may not view, and the links to
+// items that they may not view.
+message ItemView {
+  string id = 1;
+  string scope_id = 2;
+  optional string title = 3;
+  optional int32 estimate = 4;
+  optional string status = 5;
+  repeated string related_ids = 6;
+  repeated string sub_item_ids = 7;
+}
+
+message GetItemRequest {
+  string workspace_id = 1;
+  string id = 2;
+}
+
+message ListItemsRequest {
+  string workspace_id = 1;
+  optional string title = 2;
+  optional int32 estimate = 3;
+  optional string status = 4;
+  // The field to sort by, from high to low after a "-".
+  optional string sort = 5 [(buf.validate.field).string = {in: ["title", "-title", "estimate", "-estimate", "status", "-status"]}];
+  // The field to group by. Items come in the order of their groups.
+  optional string group = 6 [(buf.validate.field).string = {in: ["title", "estimate", "status"]}];
+  optional int32 page = 7 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 8 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListItemsResponse {
+  message Group {
+    // Absent for items without a value that the caller may view.
+    optional string value = 1;
+    int32 count = 2;
+  }
+  repeated ItemView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+  // The groups of all matching items, not only of this page.
+  repeated Group groups = 5;
+}
+
+message ItemIds {
+  repeated string values = 1 [(buf.validate.field).repeated = {unique: true max_items: 50 items: {string: {uuid: true}}}];
+}
+// ChangeItemRequest changes the parts that are present, all of them or none.
+message ChangeItemRequest {
+  string workspace_id = 1;
+  string id = 2;
+  optional string title = 3 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional int32 estimate = 4 [(buf.validate.field).int32.gte = 0];
+  optional string status = 5 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+  ItemIds related_ids = 6;
+  ItemIds sub_item_ids = 7;
+}
+// ChangeItemResponse is empty, because a caller can change what they cannot read.
+message ChangeItemResponse {}
+
+message QueueChangeResponse { string event_id = 1; }
+
+message DeleteItemRequest {
+  string workspace_id = 1;
+  string id = 2;
+}
+message DeleteItemResponse {}
+
+message GetNavigationRequest { string workspace_id = 1; }
+message GetNavigationResponse {
+  message Scope {
+    string id = 1;
+    string kind = 2;
+    string parent_id = 3;
+    // Whether the caller sees the scope only as part of the way to another one.
+    bool path_only = 4;
+  }
+  repeated Scope items = 1;
+}

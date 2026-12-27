@@ -64,7 +64,7 @@ func testPreferences(t *testing.T) {
 	t.Run("account", func(t *testing.T) { testAccountPreferences(t, a) })
 	t.Run("refused account preferences", func(t *testing.T) { testRefusedPreferences(t, a) })
 	t.Run("simultaneous saves of the account", func(t *testing.T) { testSimultaneousPreferences(t, a) })
-	t.Run("navigation", func(t *testing.T) { testNavigation(t, a) })
+	t.Run("navigation", func(t *testing.T) { testSavedNavigation(t, a) })
 	t.Run("access to navigation", func(t *testing.T) { testNavigationAccess(t, a) })
 	t.Run("refused navigation", func(t *testing.T) { testRefusedNavigation(t, a) })
 	t.Run("visibility of favorites", func(t *testing.T) { testFavoriteVisibility(t, a) })
@@ -223,7 +223,7 @@ func (a identityAdmin) arrange(t *testing.T, token, workspaceID, changes, want s
 	a.requireNavigation(t, token, workspaceID, want)
 }
 
-func testNavigation(t *testing.T, a identityAdmin) {
+func testSavedNavigation(t *testing.T, a identityAdmin) {
 	a.create(t, "nav-pilot")
 	guest := a.create(t, "nav-copilot")
 	first, second := a.newWorkspace(t, "nav-cockpit", "nav-pilot"), a.newWorkspace(t, "nav-hangar", "nav-pilot")

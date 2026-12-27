@@ -1,4 +1,12 @@
-import { FolderPlus, House, LayoutDashboard, Settings, UsersRound } from "@lucide/vue";
+import {
+  FolderPlus,
+  House,
+  KeyRound,
+  LayoutDashboard,
+  Settings,
+  ShieldCheck,
+  UsersRound,
+} from "@lucide/vue";
 
 /** The screens of the Staff dashboard outside any workspace. */
 export const STAFF_SECTIONS: DestinationSection[] = [
@@ -67,12 +75,25 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
     title: defineMessages({ en: "Management", id: "Pengelolaan" }),
     destinations: [
       {
+        id: "roles",
+        path: "/roles",
+        label: defineMessages({ en: "Roles", id: "Peran" }),
+        icon: KeyRound,
+        visibleTo: ROLE_READING_PERMISSIONS,
+      },
+      {
+        id: "access",
+        path: "/access",
+        label: defineMessages({ en: "Access", id: "Akses" }),
+        icon: ShieldCheck,
+      },
+      {
         id: "settings",
         path: "/settings",
         label: defineMessages({ en: "Settings", id: "Pengaturan" }),
         icon: Settings,
         isFrequent: true,
-        visibleTo: "workspace-owner",
+        visibleTo: ["workspace.update"],
       },
     ],
   },

@@ -13,7 +13,7 @@ export const MEMBER_LANGUAGES = [
     unavailable: "This workspace is not available",
     goToStart: "Go to the start page",
     address: "Address",
-    settingsForOwner: "Only the owner of this workspace can change its settings.",
+    settingsNotPermitted: "You do not have permission to change the settings of this workspace.",
     myWorkspaces: "Your workspaces",
     noWorkspaces: "You are not a member of any workspace yet.",
     members: "Members",
@@ -21,6 +21,7 @@ export const MEMBER_LANGUAGES = [
     oneMember: "1 member",
     twoMembers: "2 members",
     owner: "Owner",
+    held: (roles: string) => `Roles: ${roles}`,
     remove: "Remove",
     removeQuestion: (email: string) =>
       `Remove ${email} from this workspace? They lose access to it at once.`,
@@ -45,7 +46,8 @@ export const MEMBER_LANGUAGES = [
     noInvitations: "You have no open invitations.",
     expires: "Expires ",
     accept: "Accept",
-    closed: "This invitation is no longer open. Ask the owner of the workspace for a new one.",
+    closed:
+      "This invitation is no longer open. Ask somebody who can invite people to the workspace for a new one.",
     leave: "Leave workspace",
     leaveQuestion: "Leave Atlas? You lose access to it at once.",
     ownerCannotLeave:
@@ -54,7 +56,7 @@ export const MEMBER_LANGUAGES = [
       "Nobody else is a member yet. Somebody has to join before you can transfer the ownership.",
     transfer: "Transfer ownership",
     transferQuestion: (name: string, email: string) =>
-      `Make ${name} (${email}) the owner of this workspace? From then on only they can manage it. You stay a member and can leave, but you cannot take the ownership back yourself.`,
+      `Make ${name} (${email}) the owner of this workspace? They receive the preset Owner and you get the preset Member in its place, if the workspace still has them. All other roles stay. You can leave afterwards, but you cannot take the ownership back yourself.`,
     transferred: (email: string) =>
       `${email} now owns this workspace. You are still a member and can leave.`,
     successorIneligible: (email: string) =>
@@ -71,7 +73,7 @@ export const MEMBER_LANGUAGES = [
     unavailable: "Ruang kerja ini tidak tersedia",
     goToStart: "Ke halaman awal",
     address: "Alamat",
-    settingsForOwner: "Hanya pemilik ruang kerja ini yang dapat mengubah pengaturannya.",
+    settingsNotPermitted: "Anda tidak memiliki izin untuk mengubah pengaturan ruang kerja ini.",
     myWorkspaces: "Ruang kerja Anda",
     noWorkspaces: "Anda belum menjadi anggota ruang kerja mana pun.",
     members: "Anggota",
@@ -79,6 +81,7 @@ export const MEMBER_LANGUAGES = [
     oneMember: "1 anggota",
     twoMembers: "2 anggota",
     owner: "Pemilik",
+    held: (roles: string) => `Peran: ${roles}`,
     remove: "Keluarkan",
     removeQuestion: (email: string) =>
       `Keluarkan ${email} dari ruang kerja ini? Aksesnya langsung hilang.`,
@@ -103,7 +106,8 @@ export const MEMBER_LANGUAGES = [
     noInvitations: "Anda tidak memiliki undangan yang terbuka.",
     expires: "Berlaku sampai ",
     accept: "Terima",
-    closed: "Undangan ini sudah tidak terbuka. Minta undangan baru kepada pemilik ruang kerja.",
+    closed:
+      "Undangan ini sudah tidak terbuka. Minta undangan baru kepada orang yang dapat mengundang ke ruang kerja itu.",
     leave: "Keluar dari ruang kerja",
     leaveQuestion: "Keluar dari Atlas? Akses Anda langsung hilang.",
     ownerCannotLeave:
@@ -112,7 +116,7 @@ export const MEMBER_LANGUAGES = [
       "Belum ada anggota lain. Seseorang harus bergabung dahulu sebelum Anda dapat mengalihkan kepemilikan.",
     transfer: "Alihkan kepemilikan",
     transferQuestion: (name: string, email: string) =>
-      `Jadikan ${name} (${email}) pemilik ruang kerja ini? Setelah itu hanya pemilik baru yang dapat mengelolanya. Anda tetap anggota dan dapat keluar, tetapi tidak dapat mengambil kembali kepemilikannya sendiri.`,
+      `Jadikan ${name} (${email}) pemilik ruang kerja ini? Orang itu menerima preset Pemilik dan Anda mendapat preset Anggota sebagai gantinya, jika ruang kerja ini masih memilikinya. Semua peran lain tetap. Setelah itu Anda dapat keluar, tetapi tidak dapat mengambil kembali kepemilikannya sendiri.`,
     transferred: (email: string) =>
       `${email} sekarang memiliki ruang kerja ini. Anda tetap anggota dan dapat keluar.`,
     successorIneligible: (email: string) =>

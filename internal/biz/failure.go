@@ -72,6 +72,19 @@ const (
 	// WorkspaceInvitationClosed tells the invited user that the invitation was
 	// accepted, revoked or expired.
 	WorkspaceInvitationClosed Failure = "WORKSPACE_INVITATION_CLOSED"
+	// RoleChanged rejects an edit that started from an earlier state of the role.
+	RoleChanged Failure = "ROLE_CHANGED"
+	// RoleInUse stops deleting a role that somebody holds.
+	RoleInUse Failure = "ROLE_IN_USE"
+	// AssignmentsChanged rejects a change that started from other roles than the
+	// member holds at the scope now.
+	AssignmentsChanged Failure = "ASSIGNMENTS_CHANGED"
+	// PermissionUnavailable rejects adding a grant to a role before the product
+	// has the action.
+	PermissionUnavailable Failure = "PERMISSION_UNAVAILABLE"
+	// DelegationExceeded rejects a change that would give somebody a grant that
+	// the actor may not hand out in the same scope.
+	DelegationExceeded Failure = "DELEGATION_EXCEEDED"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.

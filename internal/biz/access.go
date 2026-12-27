@@ -1,0 +1,379 @@
+package biz
+
+import (
+	"context"
+	"maps"
+	"slices"
+)
+
+// Actor is the user for whom an operation runs, under one of their identities.
+type Actor struct {
+	UserID   string
+	Identity IdentityType
+}
+
+// ScopeKind tells what part of a workspace a scope is.
+type ScopeKind string
+
+const (
+	WorkspaceScope ScopeKind = "workspace"
+	ProjectScope   ScopeKind = "project"
+	FolderScope    ScopeKind = "folder"
+)
+
+// Scope is a part of a workspace where roles can be assigned. The scope of the
+// whole workspace has the ID of the workspace.
+type Scope struct {
+	ID   string
+	Kind ScopeKind
+	// ParentID is empty for the whole workspace.
+	ParentID string
+	// Restricted ends inheritance: assignments above it do not reach it.
+	Restricted bool
+}
+
+// RoleHolder is a user at one scope, where they can hold roles. The ID of an open
+// invitation stands for the user who will accept it.
+type RoleHolder struct{ UserID, ScopeID string }
+
+// AccessState is what decides access in a workspace at one moment. It may cover
+// only some scopes and users, as whoever returns it says.
+type AccessState struct {
+	WorkspaceID, OwnerID string
+	Scopes               map[string]Scope
+	Roles                map[string]WorkspaceRole
+	// Assignments holds the IDs of the assigned roles in order. A holder
+	// without roles has no entry.
+	Assignments map[RoleHolder][]string
+}
+
+// NewAccessState returns the state of a workspace without scopes, roles and
+// assignments, ready to add them.
+func NewAccessState(workspaceID, ownerID string) AccessState {
+	return AccessState{WorkspaceID: workspaceID, OwnerID: ownerID,
+		Scopes: map[string]Scope{}, Roles: map[string]WorkspaceRole{}, Assignments: map[RoleHolder][]string{}}
+}
+
+// accessReader reads the state that decides what one actor may do.
+type accessReader interface {
+	// ActorAccess returns the scope with scopeID, those above it and what the
+	// actor holds there. It returns NotFound when the workspace has no such
+	// scope, and Forbidden unless the actor is a member who acts under an enabled
+	// Staff identity.
+	ActorAccess(ctx context.Context, actor Actor, workspaceID, scopeID string) (AccessState, error)
+}
+
+// workspaceAccessReader reads the state that decides what anyone may do.
+type workspaceAccessReader interface {
+	// WorkspaceAccess returns every scope, role and assignment of the workspace,
+	// also those of users whose Staff identity is disabled. Its assignments
+	// include what the open invitations confer. All of it comes from one moment,
+	// inside a transaction only with the workspace locked.
+	WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error)
+}
+
+// workspaceLocker is what every change in a workspace starts with, inside its
+// transaction. Lock users first, in one call when there are several, and then the
+// workspace, before anything else.
+type workspaceLocker interface {
+	accessReader
+	// LockUsers keeps the users with ids from being deleted, getting another email
+	// address or losing an identity before the transaction ends. Deleting a user
+	// changes their memberships, assignments and invitations in an order that
+	// PostgreSQL chooses, so a change of these locks the user too.
+	LockUsers(ctx context.Context, ids ...string) error
+	// LockStaff reports whether the user with id exists and has an enabled Staff
+	// identity. Neither changes until the transaction ends.
+	LockStaff(ctx context.Context, id string) (eligible bool, err error)
+	// LockWorkspace returns the workspace with id to a member, locked until the
+	// transaction ends. It returns NotFound to anyone else. Whoever holds the
+	// workspace is alone in changing it, its members, invitations, roles, scopes
+	// and assignments, so these need no locks.
+	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+}
+
+// AccessWriter is what a change of something in a workspace needs to decide
+// whether the actor may make it, and to record it.
+type AccessWriter interface {
+	workspaceLocker
+	// OutboxWriter records the events of the change, so that a refused or failed
+	// one leaves none.
+	OutboxWriter
+}
+
+// ResourceKind tells what a resource is. Every ScopeKind is one too.
+type ResourceKind string
+
+const (
+	WorkspaceResource = ResourceKind(WorkspaceScope)
+	ProjectResource   = ResourceKind(ProjectScope)
+	FolderResource    = ResourceKind(FolderScope)
+	WorkItemResource  = ResourceKind("work_item")
+)
+
+// Resource is something in a workspace that actions are checked against. IDs are
+// written as PostgreSQL returns them.
+type Resource struct {
+	Kind ResourceKind
+	ID   string
+	// ScopeID is the nearest scope that contains the resource, and its own ID
+	// when the resource is a scope.
+	ScopeID string
+	// CreatorID and AssigneeIDs are empty for a scope, where no narrow condition
+	// holds. Take them from the state before a change, so that a change cannot
+	// make itself allowed.
+	CreatorID   string
+	AssigneeIDs []string
+}
+
+func scopeResource(scope Scope) Resource {
+	return Resource{Kind: ResourceKind(scope.Kind), ID: scope.ID, ScopeID: scope.ID}
+}
+
+func (r Resource) isScope() bool { return r.ID == r.ScopeID }
+
+// conditions returns those that r meets for the user.
+func (r Resource) conditions(userID string) []GrantCondition {
+	met := []GrantCondition{ConditionAll}
+	if r.CreatorID == userID {
+		met = append(met, ConditionCreatedByMe)
+	}
+	if slices.Contains(r.AssigneeIDs, userID) {
+		met = append(met, ConditionAssignedToMe)
+	}
+	return met
+}
+
+// Action is one thing to do with a resource. Target names the field or the
+// transition, as TargetRule describes. Without it the action needs a grant for
+// every target.
+type Action struct{ Permission, Target string }
+
+// Decision is what a user may do with one resource. The zero Decision permits
+// nothing.
+type Decision struct {
+	// Scope is the one whose assignment decides. It is empty when none does.
+	Scope Scope
+	// Roles are those assigned there. Any grant of one of them counts.
+	Roles []WorkspaceRole
+	// Recovery is set for the owner in the scope of the whole workspace, where
+	// they can manage and assign roles whatever they hold.
+	Recovery bool
+	// grants are those of all Roles together, and met the conditions that the
+	// resource meets for the user.
+	grants grantSet
+	met    []GrantCondition
+}
+
+// Permits reports whether one of the grants allows the action on the resource.
+func (d Decision) Permits(a Action) bool {
+	if d.Recovery && (a.Permission == ManageWorkspaceRoles || a.Permission == AssignWorkspaceRoles) {
+		return true
+	}
+	return slices.ContainsFunc(d.met, func(c GrantCondition) bool {
+		return d.grants.covers(Grant{Permission: a.Permission, Condition: c, Target: a.Target})
+	})
+}
+
+// Allows is Permits for a permission without a target.
+func (d Decision) Allows(permission string) bool { return d.Permits(Action{Permission: permission}) }
+
+func rolesGrant(roles []WorkspaceRole) grantSet {
+	set := grantSet{}
+	for _, r := range roles {
+		maps.Copy(set, newGrantSet(r.Grants))
+	}
+	return set
+}
+
+// Decide resolves the access of the user to everything in the scope with
+// scopeID, as DecideOn does.
+func (s AccessState) Decide(userID, scopeID string) Decision {
+	return s.DecideOn(userID, Resource{ID: scopeID, ScopeID: scopeID})
+}
+
+// DecideOn resolves the access of the user to the resource. The nearest scope
+// with an assignment decides alone, and a restricted one ends the search.
+// data.VisibleRecords repeats these rules for many records at once.
+func (s AccessState) DecideOn(userID string, r Resource) Decision {
+	scope := s.decidingScope(userID, r.ScopeID)
+	roles := s.assigned(userID, scope.ID)
+	return Decision{Scope: scope, Roles: roles, grants: rolesGrant(roles), met: r.conditions(userID),
+		Recovery: userID == s.OwnerID && r.isScope() && r.ID == s.WorkspaceID}
+}
+
+// decidingScope returns the empty scope when no assignment reaches scopeID.
+func (s AccessState) decidingScope(userID, scopeID string) Scope {
+	// No path is longer than the number of scopes, even if one led in a circle.
+	for range s.Scopes {
+		scope, found := s.Scopes[scopeID]
+		if !found {
+			break
+		}
+		if len(s.Assignments[RoleHolder{userID, scope.ID}]) > 0 {
+			return scope
+		}
+		if scope.Restricted {
+			break
+		}
+		scopeID = scope.ParentID
+	}
+	return Scope{}
+}
+
+func (s AccessState) assigned(userID, scopeID string) []WorkspaceRole {
+	var roles []WorkspaceRole
+	for _, id := range s.Assignments[RoleHolder{userID, scopeID}] {
+		roles = append(roles, s.Roles[id])
+	}
+	return roles
+}
+
+// withRole returns s after the role with the ID of r changed to r.
+func (s AccessState) withRole(r WorkspaceRole) AccessState {
+	s.Roles = maps.Clone(s.Roles)
+	s.Roles[r.ID] = r
+	return s
+}
+
+// withAssignment returns s after roleIDs replaced what the holder had.
+func (s AccessState) withAssignment(to RoleHolder, roleIDs []string) AccessState {
+	s.Assignments = maps.Clone(s.Assignments)
+	delete(s.Assignments, to)
+	if len(roleIDs) > 0 {
+		s.Assignments[to] = roleIDs
+	}
+	return s
+}
+
+// reassign returns s after the actor, who may assign roles at the scope, made
+// roleIDs the only ones of the holder. It returns UnknownRole for a role of
+// another workspace, and DelegationExceeded as WorkspaceRoleUsecase describes.
+func (s AccessState) reassign(actorID string, to RoleHolder, roleIDs []string) (AccessState, error) {
+	if err := s.requireRoles(roleIDs); err != nil {
+		return AccessState{}, err
+	}
+	after := s.withAssignment(to, roleIDs)
+	return after, requireDelegable(s, after, actorID, []string{to.UserID})
+}
+
+// requireRoles returns UnknownRole unless the workspace has all roles with ids.
+func (s AccessState) requireRoles(ids []string) error {
+	for _, id := range ids {
+		if _, found := s.Roles[id]; !found {
+			return UnknownRole
+		}
+	}
+	return nil
+}
+
+// requirePermission returns Forbidden unless the actor holds one of permissions
+// in the scope. It fails as accessReader.ActorAccess does.
+func requirePermission(ctx context.Context, r accessReader, actor Actor, workspaceID, scopeID string, permissions ...string) error {
+	state, err := r.ActorAccess(ctx, actor, workspaceID, scopeID)
+	if err != nil {
+		return err
+	}
+	decision := state.Decide(actor.UserID, scopeID)
+	for _, permission := range permissions {
+		if decision.Allows(permission) {
+			return nil
+		}
+	}
+	return Forbidden
+}
+
+// LockForChange locks what decides whether the actor may change something in the
+// workspace, so a revocation takes effect wholly before the change or after it.
+// It returns Forbidden unless the actor has an enabled Staff identity and acts
+// under it, and NotFound unless they are a member. Name the other users whom the
+// change affects, because all users have to be locked together. Background work
+// calls LockForChange when it runs, for the user who asked for it.
+func LockForChange(ctx context.Context, w workspaceLocker, actor Actor, workspaceID string, otherUserIDs ...string) (Workspace, error) {
+	if actor.Identity != StaffIdentity {
+		return Workspace{}, Forbidden
+	}
+	if len(otherUserIDs) > 0 {
+		if err := w.LockUsers(ctx, append([]string{actor.UserID}, otherUserIDs...)...); err != nil {
+			return Workspace{}, err
+		}
+	}
+	eligible, err := w.LockStaff(ctx, actor.UserID)
+	if err != nil {
+		return Workspace{}, err
+	}
+	if !eligible {
+		return Workspace{}, Forbidden
+	}
+	return w.LockWorkspace(ctx, workspaceID, actor.UserID)
+}
+
+// RequireActions returns nil when the actor may take every one of actions on the
+// resource, so a change made of several parts happens as a whole or not at all.
+// Otherwise, and when it names no action, it returns Forbidden. A work item that
+// the actor may not view, and where they may take none of actions, is NotFound
+// instead, like one that does not exist. It fails as accessReader.ActorAccess
+// does. Check a change after LockForChange and inside its transaction.
+func RequireActions(ctx context.Context, r accessReader, actor Actor, workspaceID string, on Resource, actions ...Action) error {
+	state, err := r.ActorAccess(ctx, actor, workspaceID, on.ScopeID)
+	if err != nil {
+		return err
+	}
+	decision := state.DecideOn(actor.UserID, on)
+	permitted := 0
+	for _, action := range actions {
+		if decision.Permits(action) {
+			permitted++
+		}
+	}
+	switch {
+	case len(actions) > 0 && permitted == len(actions):
+		return nil
+	case on.Kind == WorkItemResource && permitted == 0 && !decision.Allows(ViewWorkItem):
+		return NotFound
+	default:
+		return Forbidden
+	}
+}
+
+// requireCovered returns DelegationExceeded unless had, which was there before,
+// or own, which the actor holds, covers each of grants.
+func requireCovered(grants, had, own grantSet) error {
+	for grant := range grants {
+		if !had.covers(grant) && !own.covers(grant) {
+			return DelegationExceeded
+		}
+	}
+	return nil
+}
+
+// requireDelegable returns DelegationExceeded when the change from before to
+// after gives one of the users with userIDs a grant in any scope that neither
+// they nor the actor held there. The owner is exempt where the assignment in the
+// scope of the whole workspace decides after the change and no nearer one did
+// before, and nowhere else. Both states have to cover the workspace.
+func requireDelegable(before, after AccessState, actorID string, userIDs []string) error {
+	// sources are the scopes that decide for the user before and after, and for
+	// the actor. Scopes with the same sources have the same answer.
+	type sources struct{ before, after, actor string }
+	for _, userID := range userIDs {
+		checked := map[sources]bool{}
+		for scopeID := range before.Scopes {
+			from := sources{before.decidingScope(userID, scopeID).ID, after.decidingScope(userID, scopeID).ID, before.decidingScope(actorID, scopeID).ID}
+			if checked[from] {
+				continue
+			}
+			checked[from] = true
+			// Removing a nearer assignment is a change of a project or folder.
+			nearer := from.before != "" && from.before != before.WorkspaceID
+			if actorID == before.OwnerID && from.after == before.WorkspaceID && !nearer {
+				continue
+			}
+			had, own := rolesGrant(before.assigned(userID, from.before)), rolesGrant(before.assigned(actorID, from.actor))
+			if err := requireCovered(rolesGrant(after.assigned(userID, from.after)), had, own); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

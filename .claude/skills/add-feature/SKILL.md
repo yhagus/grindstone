@@ -37,6 +37,10 @@ Add it to `permissionCatalog` in `internal/biz/role.go` with the one or more ide
 works under, to the `permissions` enum in `configs/openapi.yaml` and to the expectations in
 `tests/migration`. `make db-seed` grants it to administrators.
 
+A permission of a workspace goes into `NewWorkspaceCatalog` in `internal/biz/workspace_permission.go`,
+the `workspacePermission` enum in `configs/openapi.yaml` and the expectations in `tests/migration`
+instead. Existing workspaces do not receive it: their members add it to the roles they choose.
+
 ## New error code
 
 Declare it in `internal/biz/failure.go`, map it to a status in `internal/server/errors.go`, and add it

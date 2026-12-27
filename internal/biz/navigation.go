@@ -1,140 +1,73 @@
 package biz
 
-import "context"
+import (
+	"cmp"
+	"context"
+	"maps"
+	"slices"
+)
 
-// Navigation is how a member arranged the sidebar of one workspace. The names
-// of groups and sections belong to the web application.
-type Navigation struct {
-	// SidebarWidth is in CSS pixels.
-	SidebarWidth                                  int
-	Collapsed                                     bool
-	CollapsedGroups, HiddenSections, SectionOrder []string
-	// Favorites are in the order of the member.
-	Favorites []Favorite
-}
-
-// DefaultNavigation returns the navigation of a member who never saved any.
-func DefaultNavigation() Navigation {
-	return Navigation{SidebarWidth: 240, CollapsedGroups: []string{}, HiddenSections: []string{}, SectionOrder: []string{}, Favorites: []Favorite{}}
-}
-
-// FavoriteType says what a favorite points to.
-type FavoriteType string
-
-// FavoriteDestination is a page of the workspace, with its name as the ID.
-const FavoriteDestination FavoriteType = "destination"
-
-// Favorite points to something a member pinned. Stored ones may point to what
-// the member can no longer open.
-type Favorite struct {
-	Type FavoriteType
+// NavigationScope is a scope that a user finds on the way to what they may see.
+type NavigationScope struct {
 	ID   string
+	Kind ScopeKind
+	// ParentID is empty for the whole workspace. The parent is part of the same
+	// navigation.
+	ParentID string
+	// PathOnly is set for a scope that the user may not look into. Show nothing
+	// about it but its place above the scopes that they reach.
+	PathOnly bool
 }
 
-// openTo reports whether the member of workspace with userID may open what f
-// points to. It is the only place that decides it: a new FavoriteType adds its
-// check here. What does not exist and what the member may not open are alike.
-func (f Favorite) openTo(userID string, workspace Workspace) bool {
-	if f.Type != FavoriteDestination {
-		return false
-	}
-	switch f.ID {
-	case "home", "members":
-		return true
-	case "settings":
-		return workspace.requireManager(userID) == nil
-	default:
-		return false
-	}
+// navigationReader reads what one actor holds in a whole workspace.
+type navigationReader interface {
+	// ActorWorkspaceAccess returns every scope of the workspace and what the actor
+	// holds there. It fails as accessReader.ActorAccess does.
+	ActorWorkspaceAccess(ctx context.Context, actor Actor, workspaceID string) (AccessState, error)
 }
 
-// visibleTo returns n without the favorites that the member of workspace with
-// userID may not open now.
-func (n Navigation) visibleTo(userID string, workspace Workspace) Navigation {
-	open := []Favorite{}
-	for _, f := range n.Favorites {
-		if f.openTo(userID, workspace) {
-			open = append(open, f)
-		}
-	}
-	n.Favorites = open
-	return n
-}
-
-// NavigationPatch holds the changes of a navigation. Nil leaves a field as it
-// is, and a list replaces the former one.
-type NavigationPatch struct {
-	SidebarWidth                                  *int
-	Collapsed                                     *bool
-	CollapsedGroups, HiddenSections, SectionOrder *[]string
-	Favorites                                     *[]Favorite
-}
-
-func (patch NavigationPatch) apply(n *Navigation) {
-	replace(&n.SidebarWidth, patch.SidebarWidth)
-	replace(&n.Collapsed, patch.Collapsed)
-	replace(&n.CollapsedGroups, patch.CollapsedGroups)
-	replace(&n.HiddenSections, patch.HiddenSections)
-	replace(&n.SectionOrder, patch.SectionOrder)
-	replace(&n.Favorites, patch.Favorites)
-}
-
-// NavigationRepo stores the navigation of members until their membership ends.
-type NavigationRepo interface {
-	// MemberWorkspace returns the workspace with id to a member and NotFound to
-	// anyone else.
-	MemberWorkspace(ctx context.Context, id, userID string) (Workspace, error)
-	// Navigation returns what the member saved, DefaultNavigation when that is
-	// nothing.
-	Navigation(ctx context.Context, workspaceID, userID string) (Navigation, error)
-	// ChangeNavigation runs change on the navigation of the member and saves it,
-	// unless change returns an error, which it passes on. The workspace stays
-	// locked meanwhile, so its owner stays the one that change sees, and each
-	// change starts from the result of the previous one. It returns NotFound to
-	// anyone who is not a member.
-	ChangeNavigation(ctx context.Context, workspaceID, userID string, change func(Workspace, *Navigation) error) error
-}
-
-// NavigationUsecase shows and changes how a member arranged a workspace. Its
-// operations return NotFound to anyone who is not a member. A navigation is
-// personal and affects nobody else, so the audit trail does not record it.
-type NavigationUsecase struct {
-	Repo NavigationRepo
-}
-
-// Navigation returns the navigation of the member with userID, without the
-// favorites they may not open now.
-func (uc NavigationUsecase) Navigation(ctx context.Context, userID, workspaceID string) (Navigation, error) {
-	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, userID)
+// Navigation returns the scopes that the actor reaches in the workspace and the
+// ancestors of these, by ID. Every other scope is left out, so that its existence
+// stays private.
+//
+// holding are the IDs of the scopes with work items that the actor may view, as
+// data.VisibleRecords finds them. They lead to an item that the actor may view
+// only because they created it or are assigned to it. Read both from one
+// snapshot. Navigation fails as navigationReader.ActorWorkspaceAccess does.
+func Navigation(ctx context.Context, r navigationReader, actor Actor, workspaceID string, holding []string) ([]NavigationScope, error) {
+	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
 	if err != nil {
-		return Navigation{}, err
+		return nil, err
 	}
-	n, err := uc.Repo.Navigation(ctx, workspaceID, userID)
-	if err != nil {
-		return Navigation{}, err
-	}
-	return n.visibleTo(userID, workspace), nil
+	return state.navigation(actor.UserID, holding), nil
 }
 
-// Update applies patch to the navigation of the member with userID and returns
-// it as Navigation does. It returns UnknownFavorite for a favorite that does
-// not exist or that the member may not open, without telling which.
-func (uc NavigationUsecase) Update(ctx context.Context, userID, workspaceID string, patch NavigationPatch) (Navigation, error) {
-	var visible Navigation
-	err := uc.Repo.ChangeNavigation(ctx, workspaceID, userID, func(workspace Workspace, n *Navigation) error {
-		if patch.Favorites != nil {
-			for _, f := range *patch.Favorites {
-				if !f.openTo(userID, workspace) {
-					return UnknownFavorite
-				}
+// navigation counts a scope as reached when the user may view all folders, pages
+// or work items in it. A narrow condition does not reach a scope. Those in
+// holding appear as part of the path to their items.
+func (s AccessState) navigation(userID string, holding []string) []NavigationScope {
+	found := map[string]NavigationScope{}
+	add := func(id string, pathOnly bool) {
+		scope := s.Scopes[id]
+		found[id] = NavigationScope{ID: scope.ID, Kind: scope.Kind, ParentID: scope.ParentID, PathOnly: pathOnly}
+	}
+	// addPath adds the scope with id and those above it that are missing.
+	addPath := func(id string) {
+		for ; id != ""; id = s.Scopes[id].ParentID {
+			if _, known := found[id]; known {
+				return // Its own ancestors are there already.
 			}
+			add(id, true)
 		}
-		patch.apply(n)
-		visible = n.visibleTo(userID, workspace)
-		return nil
-	})
-	if err != nil {
-		return Navigation{}, err
 	}
-	return visible, nil
+	for id, scope := range s.Scopes {
+		if slices.ContainsFunc([]string{ViewFolder, ViewPage, ViewWorkItem}, s.Decide(userID, id).Allows) {
+			add(id, false)
+			addPath(scope.ParentID)
+		}
+	}
+	for _, id := range holding {
+		addPath(id)
+	}
+	return slices.SortedFunc(maps.Values(found), func(a, b NavigationScope) int { return cmp.Compare(a.ID, b.ID) })
 }

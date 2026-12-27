@@ -7,12 +7,15 @@ import type { components } from "~/generated/api";
  * outlive the membership: when the user goes to another page of the workspace or comes back to the
  * tab, and when the API answers NOT_FOUND to any request about the workspace. Such an answer means either
  * that something in it is gone or that the user is no longer a member, and only `reload` tells which.
- * A refused favorite means that the user may no longer open a screen, so somebody else is the owner now.
+ * A refused favorite means that the user may no longer open a screen.
+ * The permissions of the user can also change meanwhile. `reloadPermissions` asks for them on each return to
+ * the tab and when somebody else becomes the owner, because roles change hands with that.
  * The page of the workspace calls this once, for every page below it.
  */
 export function useWorkspaceAccess(
   workspace: Ref<components["schemas"]["v1WorkspaceView"] | undefined>,
   reload: () => Promise<void>,
+  reloadPermissions: () => Promise<void>,
 ): void {
   const { $api } = useNuxtApp();
   const route = useRoute();
@@ -26,7 +29,18 @@ export function useWorkspaceAccess(
     if (address === previousAddress) check();
   });
 
-  onScopeDispose(onTabReturn(check));
+  function checkOnReturn(): void {
+    check();
+    if (workspace.value) void reloadPermissions();
+  }
+
+  onScopeDispose(onTabReturn(checkOnReturn));
+
+  watch(workspace, (current, previous) => {
+    if (current?.id === previous?.id && current?.ownerId !== previous?.ownerId) {
+      void reloadPermissions();
+    }
+  });
 
   const refusalCheck: Middleware = {
     async onResponse({ response, params }) {

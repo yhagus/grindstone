@@ -723,7 +723,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns the workflow that counts for the work in a list, and whether it is that of the list or the default of its project. Needs no more than seeing the list. Answers 404 NOT_FOUND as the list itself does. */
+        /** @description Returns the workflow that counts for the work in a list, and whether it is that of the list or the default of its project, with the conditions under which the caller may take each transition in the list. Needs no more than seeing the list. Answers 404 NOT_FOUND as the list itself does. */
         get: operations["TreeService_GetListWorkflow"];
         put?: never;
         post?: never;
@@ -1224,6 +1224,24 @@ export interface paths {
         patch: operations["WorkflowService_UpdateWorkflow"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows which roles grant which transitions of the workflow. Needs workspace.manage_roles or workflow.manage in the whole workspace. */
+        get: operations["WorkflowService_GetTransitionGrants"];
+        /** @description Changes grants in one or more roles, all of them or none, and answers as the GET does. Needs workspace.manage_roles, and fails with 403 DELEGATION_EXCEEDED as a change of the role itself does. Fails with 409 ROLE_CHANGED when a role grants a transition under other conditions than expected, and with 400 VALIDATION_FAILED on a role that is not one of the workspace, a transition that is not one of the workflow and conditions that give a role more than 1000 grants. */
+        put: operations["WorkflowService_UpdateTransitionGrants"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/status-order": {
         parameters: {
             query?: never;
@@ -1273,6 +1291,40 @@ export interface paths {
         head?: never;
         /** @description Changes the given fields of a status, whose ID stays, and returns the workflow. Needs workflow.manage. Fails as adding a status does, and with 404 NOT_FOUND for a status of another workflow. */
         patch: operations["WorkflowService_UpdateWorkflowStatus"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds a transition from one status of the workflow to another and returns the workflow. No role grants it yet, and the way back is a transition of its own. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 TRANSITION_EXISTS, and with 400 VALIDATION_FAILED on fromStatusId and toStatusId unless they are two different statuses of the workflow. */
+        post: operations["WorkflowService_AddWorkflowTransition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a transition and its grants in every role. Needs workflow.manage. Answers 404 NOT_FOUND for a transition of another workflow. */
+        delete: operations["WorkflowService_DeleteWorkflowTransition"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/health": {
@@ -1345,6 +1397,32 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
+        };
+        /** @description Workflow is a WorkflowView with what the caller may do in the list. */
+        ListWorkflowViewWorkflow: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            statuses: components["schemas"]["v1WorkflowViewStatus"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            transitions: components["schemas"]["ListWorkflowViewWorkflowTransition"][];
+        };
+        /**
+         * @description Transition is one of WorkflowView with the conditions of the grants that the
+         *     caller has for it at the list, none when they have no grant.
+         */
+        ListWorkflowViewWorkflowTransition: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
+            conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
         };
         MembershipServiceIssueWorkspaceInvitationBody: {
             /** Format: email */
@@ -1492,6 +1570,13 @@ export interface components {
             isCompleted?: boolean;
             isCancelled?: boolean;
         };
+        TransitionGrantsViewGrant: {
+            /** Format: uuid */
+            roleId: string;
+            /** Format: uuid */
+            transitionId: string;
+            conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
+        };
         TrashServiceRestoreDeletionBody: {
             /**
              * @description Another folder of the same project, or empty for its root. Without it a folder
@@ -1630,6 +1715,15 @@ export interface components {
             /** @description The ID of a workflow of the workspace. Empty while the list uses the default of its project. */
             workflowId?: string;
         };
+        /** @description Change makes conditions the only ones of the role for the transition. */
+        UpdateTransitionGrantsRequestChange: {
+            /** Format: uuid */
+            roleId: string;
+            /** Format: uuid */
+            transitionId: string;
+            conditions: components["schemas"]["v1GrantConditions"];
+            expectedConditions: components["schemas"]["v1GrantConditions"];
+        };
         UserServiceSetUserIdentityBody: {
             enabled: boolean;
         };
@@ -1659,6 +1753,17 @@ export interface components {
             /** Format: uuid */
             categoryId: string;
         };
+        WorkflowServiceAddWorkflowTransitionBody: {
+            /**
+             * Format: date-time
+             * @description updated_at of the WorkflowView that the change started from.
+             */
+            updatedAt: string;
+            /** Format: uuid */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
+        };
         WorkflowServiceArrangeWorkflowStatusesBody: {
             /**
              * Format: date-time
@@ -1672,6 +1777,9 @@ export interface components {
             description?: string;
             /** @description The statuses in their order, up to 100. */
             statuses?: components["schemas"]["v1CreateWorkflowRequestStatus"][];
+        };
+        WorkflowServiceUpdateTransitionGrantsBody: {
+            changes: components["schemas"]["UpdateTransitionGrantsRequestChange"][];
         };
         WorkflowServiceUpdateWorkflowBody: {
             /**
@@ -1865,6 +1973,7 @@ export interface components {
             registrationMode: "closed" | "invitation_only" | "open" | "approved_domains";
             localSignInEnabled: boolean;
         };
+        v1GrantConditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
         /**
          * @description InstallationWorkspaceView is what an Administrator sees of a workspace,
          *     whose content and members stay private.
@@ -2011,7 +2120,7 @@ export interface components {
              * @enum {string}
              */
             source: "list" | "project" | "none";
-            workflow?: components["schemas"]["v1WorkflowView"];
+            workflow?: components["schemas"]["ListWorkflowViewWorkflow"];
         };
         v1ListWorkflowsResponse: {
             items: components["schemas"]["v1WorkflowView"][];
@@ -2344,6 +2453,26 @@ export interface components {
             /** @description Identities the session can act under. */
             availableIdentities: ("administrator" | "staff")[];
         };
+        /**
+         * @description TransitionGrantsView tells which roles grant which transitions of a workflow. The
+         *     roles themselves hold the grants, see WorkspaceRoleView.
+         */
+        v1TransitionGrantsView: {
+            /** @description Every role of the workspace, by name. */
+            roles: components["schemas"]["v1TransitionGrantsViewRole"][];
+            /** @description One entry for each role and transition with at least one condition. */
+            grants: components["schemas"]["TransitionGrantsViewGrant"][];
+        };
+        v1TransitionGrantsViewRole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * @description As in WorkspaceRoleView.
+             * @enum {string}
+             */
+            preset: "" | "owner" | "admin" | "member" | "guest";
+        };
         /** @description TrashItem is one deletion, with everything that went to the Trash in it. */
         v1TrashItem: {
             /**
@@ -2519,9 +2648,11 @@ export interface components {
             createdAt: string;
             /**
              * Format: date-time
-             * @description Later after every change of the workflow, its statuses included.
+             * @description Later after every change of the workflow, its statuses and transitions included.
              */
             updatedAt: string;
+            /** @description From the oldest to the newest. */
+            transitions: components["schemas"]["v1WorkflowViewTransition"][];
         };
         /** @description Status is a stage of the work. Its ID stays when anything else about it changes. */
         v1WorkflowViewStatus: {
@@ -2536,6 +2667,18 @@ export interface components {
              * @enum {string}
              */
             effect: "not_started" | "in_progress" | "completed" | "cancelled";
+        };
+        /**
+         * @description Transition leads from one status to another. The way back is a transition of its
+         *     own. Its ID stays when anything about the statuses changes.
+         */
+        v1WorkflowViewTransition: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
@@ -2627,7 +2770,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
             details?: {
@@ -6072,6 +6215,74 @@ export interface operations {
             };
         };
     };
+    WorkflowService_GetTransitionGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TransitionGrantsView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_UpdateTransitionGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceUpdateTransitionGrantsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TransitionGrantsView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkflowService_ArrangeWorkflowStatuses: {
         parameters: {
             query?: never;
@@ -6169,6 +6380,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1WorkflowView"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_AddWorkflowTransition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceAddWorkflowTransitionBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_DeleteWorkflowTransition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+                transitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

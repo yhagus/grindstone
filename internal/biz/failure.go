@@ -153,6 +153,20 @@ const (
 	// UnknownStatusCategory rejects a status in a category that the workspace does
 	// not have.
 	UnknownStatusCategory Failure = "UNKNOWN_STATUS_CATEGORY"
+	// TransitionExists rejects a second edge between two statuses in one direction.
+	TransitionExists Failure = "TRANSITION_EXISTS"
+	// UnknownFromStatus rejects an edge from a status that the workflow does not have.
+	UnknownFromStatus Failure = "UNKNOWN_FROM_STATUS"
+	// UnknownToStatus rejects an edge to a status that the workflow does not have.
+	UnknownToStatus Failure = "UNKNOWN_TO_STATUS"
+	// TransitionToItself rejects an edge from a status to the same one.
+	TransitionToItself Failure = "TRANSITION_TO_ITSELF"
+	// UnknownTransition rejects a grant for an edge that the workflow does not have.
+	UnknownTransition Failure = "UNKNOWN_TRANSITION"
+	// UnknownGrantedRole rejects a grant for a role that the workspace does not have.
+	UnknownGrantedRole Failure = "UNKNOWN_GRANTED_ROLE"
+	// RoleGrantLimit rejects more grants than a role can have.
+	RoleGrantLimit Failure = "ROLE_GRANT_LIMIT"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.
@@ -193,3 +207,13 @@ type RefusedStatus struct {
 
 func (e RefusedStatus) Error() string { return fmt.Sprintf("status %d: %s", e.Index, e.Failure) }
 func (e RefusedStatus) Unwrap() error { return e.Failure }
+
+// RefusedGrantChange is a Failure that concerns one of several changes of grants.
+type RefusedGrantChange struct {
+	// Index is the place of the change in the request, from 0.
+	Index   int
+	Failure Failure
+}
+
+func (e RefusedGrantChange) Error() string { return fmt.Sprintf("change %d: %s", e.Index, e.Failure) }
+func (e RefusedGrantChange) Unwrap() error { return e.Failure }

@@ -86,14 +86,15 @@ func (uc TreeUsecase) Node(ctx context.Context, actor Actor, workspaceID string,
 }
 
 // Workflow returns the effective workflow of the list with id. Whoever reaches the
-// list may see it, because the work there depends on it.
+// list may see it, because the work there depends on it, with the transitions that
+// their own grants allow there.
 func (uc TreeUsecase) Workflow(ctx context.Context, actor Actor, workspaceID, id string) (effective EffectiveWorkflow, err error) {
 	err = uc.Repo.WithTreeSnapshot(ctx, func(r TreeSnapshot) error {
 		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
 		if err != nil {
 			return err
 		}
-		_, project, list, err := uc.node(ctx, r, actor, workspace.ID, ListNode, id)
+		tree, project, list, err := uc.node(ctx, r, actor, workspace.ID, ListNode, id)
 		if err != nil {
 			return err
 		}
@@ -103,7 +104,17 @@ func (uc TreeUsecase) Workflow(ctx context.Context, actor Actor, workspaceID, id
 			return nil
 		}
 		effective.Workflow, err = r.Workflow(ctx, workspace.ID, workflowID)
-		return err
+		if err != nil {
+			return err
+		}
+		held := tree.access.Decide(actor.UserID, list.ScopeID()).grants
+		effective.Granted = map[string][]GrantCondition{}
+		for _, t := range effective.Workflow.Transitions {
+			if conditions := held.transitionConditions(t.Target()); len(conditions) > 0 {
+				effective.Granted[t.ID] = conditions
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return EffectiveWorkflow{}, err

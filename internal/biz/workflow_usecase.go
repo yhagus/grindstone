@@ -124,7 +124,7 @@ func (uc WorkflowUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		details["description_changed"] = true
 	}
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
-		from: patch.From, action: AuditWorkflowUpdate, details: details,
+		from: &patch.From, action: AuditWorkflowUpdate, details: details,
 		apply: func(_ WorkflowWriter, wf *Workflow) error {
 			replace(&wf.Name, patch.Name)
 			replace(&wf.Description, patch.Description)
@@ -139,7 +139,7 @@ func (uc WorkflowUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 func (uc WorkflowUsecase) AddStatus(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, s WorkflowStatus) (Workflow, error) {
 	details := map[string]any{"name": s.Name, "color": s.Color, "category_id": strings.ToLower(s.CategoryID)}
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
-		from: from, action: AuditWorkflowStatusCreate, details: details,
+		from: &from, action: AuditWorkflowStatusCreate, details: details,
 		apply: func(w WorkflowWriter, wf *Workflow) error {
 			if len(wf.Statuses) >= maxWorkflowStatuses {
 				return WorkflowStatusLimit
@@ -177,7 +177,7 @@ func (uc WorkflowUsecase) UpdateStatus(ctx context.Context, actor Actor, workspa
 		}
 	}
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
-		from: patch.From, action: AuditWorkflowStatusUpdate, details: details,
+		from: &patch.From, action: AuditWorkflowStatusUpdate, details: details,
 		apply: func(w WorkflowWriter, wf *Workflow) error {
 			i := slices.IndexFunc(wf.Statuses, func(s WorkflowStatus) bool { return s.ID == statusID })
 			if i < 0 {
@@ -202,7 +202,7 @@ func (uc WorkflowUsecase) UpdateStatus(ctx context.Context, actor Actor, workspa
 func (uc WorkflowUsecase) ArrangeStatuses(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, ids []string) (Workflow, error) {
 	ids = loweredIDs(ids)
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
-		from: from, action: AuditWorkflowStatusReorder, details: map[string]any{"status_ids": ids},
+		from: &from, action: AuditWorkflowStatusReorder, details: map[string]any{"status_ids": ids},
 		apply: func(_ WorkflowWriter, wf *Workflow) error {
 			byID := map[string]WorkflowStatus{}
 			for _, s := range wf.Statuses {
@@ -227,7 +227,70 @@ func (uc WorkflowUsecase) ArrangeStatuses(ctx context.Context, actor Actor, work
 	})
 }
 
-// Delete removes the workflow with id and its statuses. It returns WorkflowInUse
+// AddTransition draws an edge between two different statuses of the workflow with id.
+// No role grants it yet, whoever asks. from is as for AddStatus. AddTransition returns
+// WorkflowChanged as Update does, UnknownFromStatus and UnknownToStatus for a status
+// of another workflow, TransitionToItself and TransitionExists.
+func (uc WorkflowUsecase) AddTransition(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, fromStatusID, toStatusID string) (Workflow, error) {
+	fromStatusID, toStatusID = strings.ToLower(fromStatusID), strings.ToLower(toStatusID)
+	details := map[string]any{"from_status_id": fromStatusID, "to_status_id": toStatusID}
+	return uc.change(ctx, actor, workspaceID, id, workflowChange{
+		from: &from, action: AuditWorkflowTransitionCreate, details: details,
+		apply: func(w WorkflowWriter, wf *Workflow) error {
+			var unknown error
+			if !wf.hasStatus(fromStatusID) {
+				unknown = UnknownFromStatus
+			}
+			if !wf.hasStatus(toStatusID) {
+				unknown = errors.Join(unknown, UnknownToStatus)
+			}
+			if unknown != nil {
+				return unknown
+			}
+			if fromStatusID == toStatusID {
+				return TransitionToItself
+			}
+			added, err := newTransition(fromStatusID, toStatusID)
+			if err != nil {
+				return err
+			}
+			if slices.ContainsFunc(wf.Transitions, func(t Transition) bool { return t.Target() == added.Target() }) {
+				return TransitionExists
+			}
+			details["transition_id"] = added.ID
+			return w.InsertTransition(ctx, *wf, added)
+		},
+	})
+}
+
+// DeleteTransition removes the edge with transitionID and its grants in every role.
+// Taking away needs no right over the roles. It returns NotFound for an edge of
+// another workflow.
+func (uc WorkflowUsecase) DeleteTransition(ctx context.Context, actor Actor, workspaceID, id, transitionID string) error {
+	transitionID = strings.ToLower(transitionID)
+	details := map[string]any{"transition_id": transitionID}
+	_, err := uc.change(ctx, actor, workspaceID, id, workflowChange{
+		action: AuditWorkflowTransitionDelete, details: details,
+		apply: func(w WorkflowWriter, wf *Workflow) error {
+			i := slices.IndexFunc(wf.Transitions, func(t Transition) bool { return t.ID == transitionID })
+			if i < 0 {
+				return NotFound
+			}
+			edge := wf.Transitions[i]
+			details["from_status_id"], details["to_status_id"] = edge.FromStatusID, edge.ToStatusID
+			revoked, err := w.RevokeTransitions(ctx, wf.WorkspaceID, []Transition{edge})
+			if err != nil {
+				return err
+			}
+			details["grants"] = roleGrantDetails(revoked)
+			return w.DeleteTransition(ctx, wf.WorkspaceID, edge.ID)
+		},
+	})
+	return err
+}
+
+// Delete removes the workflow with id, its statuses and its transitions with their
+// grants. It returns WorkflowInUse
 // while a project or list names it, also one in the Trash, because that can return.
 func (uc WorkflowUsecase) Delete(ctx context.Context, actor Actor, workspaceID, id string) (err error) {
 	id = strings.ToLower(id)
@@ -246,14 +309,20 @@ func (uc WorkflowUsecase) Delete(ctx context.Context, actor Actor, workspaceID, 
 		if used {
 			return WorkflowInUse
 		}
+		revoked, err := w.RevokeTransitions(ctx, workspaceID, wf.Transitions)
+		if err != nil {
+			return err
+		}
+		event.Details["grants"] = roleGrantDetails(revoked)
 		return w.DeleteWorkflow(ctx, workspaceID, id)
 	})
 }
 
 // workflowChange is a change of one workflow or of what it contains.
 type workflowChange struct {
-	// from is the UpdatedAt of the state that the change started from.
-	from   time.Time
+	// from is the UpdatedAt of the state that the change started from, nil when the
+	// request does not name one.
+	from   *time.Time
 	action AuditAction
 	// details go to the audit trail, with the ID of the workflow.
 	details map[string]any
@@ -274,7 +343,7 @@ func (uc WorkflowUsecase) change(ctx context.Context, actor Actor, workspaceID, 
 		if err != nil {
 			return err
 		}
-		if !sameRevision(c.from, wf.UpdatedAt) {
+		if c.from != nil && !sameRevision(*c.from, wf.UpdatedAt) {
 			return WorkflowChanged
 		}
 		if err := c.apply(w, &wf); err != nil {

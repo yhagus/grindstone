@@ -43,6 +43,12 @@ var fieldFailures = []struct {
 	{biz.IncompleteStatusOrder, "ids", "Name every status once"},
 	{biz.UnknownWorkflow, "workflowId", "Name a workflow of the workspace"},
 	{biz.UnknownStatusCategory, "categoryId", "Name a category of the workspace"},
+	{biz.UnknownFromStatus, "fromStatusId", "Name a status of the workflow"},
+	{biz.UnknownToStatus, "toStatusId", "Name a status of the workflow"},
+	{biz.TransitionToItself, "toStatusId", "Name another status than the first"},
+	{biz.UnknownTransition, "transitionId", "Name a transition of the workflow"},
+	{biz.UnknownGrantedRole, "roleId", "Name a role of the workspace"},
+	{biz.RoleGrantLimit, "conditions", "The role has as many grants as it can"},
 }
 
 // asViolations returns err, or what it says about fields of the request.
@@ -54,6 +60,9 @@ func asViolations(err error) error {
 	prefix := ""
 	if refused, ok := errors.AsType[biz.RefusedStatus](err); ok {
 		prefix = fmt.Sprintf("statuses.%d.", refused.Index)
+	}
+	if refused, ok := errors.AsType[biz.RefusedGrantChange](err); ok {
+		prefix = fmt.Sprintf("changes.%d.", refused.Index)
 	}
 	found := violations{}
 	for _, f := range fieldFailures {
@@ -94,7 +103,7 @@ func describe(err error) problem {
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
 		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
-		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken:
+		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

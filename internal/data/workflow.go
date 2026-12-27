@@ -27,6 +27,10 @@ type workflowStatus struct {
 	Position                                             int
 }
 
+type workflowTransition struct {
+	ID, WorkspaceID, WorkflowID, FromStatusID, ToStatusID string
+}
+
 // WithWorkflowSnapshot implements biz.WorkflowRepo.
 func (s *Store) WithWorkflowSnapshot(ctx context.Context, fn func(biz.WorkflowSnapshot) error) error {
 	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
@@ -62,7 +66,8 @@ func (s *Store) Workflows(ctx context.Context, workspaceID string, offset, limit
 	return found, count, err
 }
 
-// findWorkflows returns the workflows that query finds, with their statuses.
+// findWorkflows returns the workflows that query finds, with their statuses and
+// transitions.
 func findWorkflows(query *gorm.DB) ([]biz.Workflow, error) {
 	var rows []workflow
 	if err := query.Find(&rows).Error; err != nil || len(rows) == 0 {
@@ -89,6 +94,14 @@ func findWorkflows(query *gorm.DB) ([]biz.Workflow, error) {
 		found := &workflows[index[s.WorkflowID]]
 		found.Statuses = append(found.Statuses, biz.WorkflowStatus{ID: s.ID, Name: s.Name, Color: s.Color, CategoryID: s.CategoryID,
 			Effect: row.Category.entity().Effect()})
+	}
+	var transitions []workflowTransition
+	if err := query.Session(&gorm.Session{NewDB: true}).Where("workflow_id IN ?", ids).Order("id").Find(&transitions).Error; err != nil {
+		return nil, err
+	}
+	for _, t := range transitions {
+		found := &workflows[index[t.WorkflowID]]
+		found.Transitions = append(found.Transitions, biz.Transition{ID: t.ID, FromStatusID: t.FromStatusID, ToStatusID: t.ToStatusID})
 	}
 	return workflows, nil
 }
@@ -136,6 +149,48 @@ func nameWriteError(err error, taken biz.Failure) error {
 		return taken
 	}
 	return err
+}
+
+func (w workspaceWriter) InsertTransition(ctx context.Context, wf biz.Workflow, t biz.Transition) error {
+	return w.tx.WithContext(ctx).Create(&workflowTransition{ID: t.ID, WorkspaceID: wf.WorkspaceID, WorkflowID: wf.ID,
+		FromStatusID: t.FromStatusID, ToStatusID: t.ToStatusID}).Error
+}
+
+func (w workspaceWriter) DeleteTransition(ctx context.Context, workspaceID, id string) error {
+	return w.tx.WithContext(ctx).Where("workspace_id = ? AND id = ?", workspaceID, id).Delete(&workflowTransition{}).Error
+}
+
+func (w workspaceWriter) RevokeTransitions(ctx context.Context, workspaceID string, transitions []biz.Transition) ([]biz.RoleGrant, error) {
+	targets := make([]string, len(transitions))
+	for i, t := range transitions {
+		targets[i] = t.Target()
+	}
+	tx := w.tx.WithContext(ctx)
+	var rows []workspaceGrant
+	err := tx.Raw(`WITH revoked AS (
+			DELETE FROM role_permissions USING roles
+			WHERE roles.id = role_permissions.role_id AND roles.workspace_id = ?
+				AND role_permissions.permission = ? AND role_permissions.target = ANY(?::text[])
+			RETURNING role_permissions.*
+		)
+		SELECT * FROM revoked ORDER BY role_id, target, condition`, workspaceID, biz.TransitionWorkItem, anyOf(targets)).Scan(&rows).Error
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	revoked, roleIDs := make([]biz.RoleGrant, len(rows)), make([]string, len(rows))
+	for i, g := range rows {
+		revoked[i] = biz.RoleGrant{RoleID: g.RoleID, Grant: biz.Grant{Permission: g.Permission, Condition: g.Condition, Target: g.Target}}
+		roleIDs[i] = g.RoleID
+	}
+	return revoked, tx.Model(&workspaceRole{}).Where("id = ANY(?::uuid[])", anyOf(roleIDs)).UpdateColumn("updated_at", nextUpdate()).Error
+}
+
+func (w workspaceWriter) ExistingTransitions(ctx context.Context, workspaceID string, targets []string) ([]string, error) {
+	var existing []string
+	err := w.tx.WithContext(ctx).Raw(`SELECT target FROM (
+			SELECT from_status_id::text || ':' || to_status_id::text AS target FROM workflow_transitions WHERE workspace_id = ?
+		) AS edges WHERE target IN ?`, workspaceID, targets).Scan(&existing).Error
+	return existing, err
 }
 
 func (w workspaceWriter) WorkflowInUse(ctx context.Context, workspaceID, id string) (bool, error) {

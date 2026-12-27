@@ -2109,7 +2109,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/lists/{listId}/workflow": {
       "get": {
-        "description": "Returns the workflow that counts for the work in a list, and whether it is that of the list or the default of its project. Needs no more than seeing the list. Answers 404 NOT_FOUND as the list itself does.",
+        "description": "Returns the workflow that counts for the work in a list, and whether it is that of the list or the default of its project, with the conditions under which the caller may take each transition in the list. Needs no more than seeing the list. Answers 404 NOT_FOUND as the list itself does.",
         "operationId": "TreeService_GetListWorkflow",
         "responses": {
           "200": {
@@ -3949,6 +3949,90 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/grants": {
+      "get": {
+        "description": "Shows which roles grant which transitions of the workflow. Needs workspace.manage_roles or workflow.manage in the whole workspace.",
+        "operationId": "WorkflowService_GetTransitionGrants",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TransitionGrantsView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      },
+      "put": {
+        "description": "Changes grants in one or more roles, all of them or none, and answers as the GET does. Needs workspace.manage_roles, and fails with 403 DELEGATION_EXCEEDED as a change of the role itself does. Fails with 409 ROLE_CHANGED when a role grants a transition under other conditions than expected, and with 400 VALIDATION_FAILED on a role that is not one of the workspace, a transition that is not one of the workflow and conditions that give a role more than 1000 grants.",
+        "operationId": "WorkflowService_UpdateTransitionGrants",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TransitionGrantsView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkflowServiceUpdateTransitionGrantsBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/status-order": {
       "put": {
         "description": "Gives the statuses another order and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, and with 400 VALIDATION_FAILED on ids unless it names every status once.",
@@ -4090,6 +4174,96 @@
             "schema": {
               "$ref": "#/definitions/WorkflowServiceUpdateWorkflowStatusBody"
             }
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions": {
+      "post": {
+        "description": "Adds a transition from one status of the workflow to another and returns the workflow. No role grants it yet, and the way back is a transition of its own. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 TRANSITION_EXISTS, and with 400 VALIDATION_FAILED on fromStatusId and toStatusId unless they are two different statuses of the workflow.",
+        "operationId": "WorkflowService_AddWorkflowTransition",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkflowView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkflowServiceAddWorkflowTransitionBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}": {
+      "delete": {
+        "description": "Deletes a transition and its grants in every role. Needs workflow.manage. Answers 404 NOT_FOUND for a transition of another workflow.",
+        "operationId": "WorkflowService_DeleteWorkflowTransition",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "transitionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -4253,6 +4427,88 @@
         "id",
         "name",
         "email"
+      ]
+    },
+    "ListWorkflowViewWorkflow": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkflowViewStatus"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ListWorkflowViewWorkflowTransition"
+          }
+        }
+      },
+      "description": "Workflow is a WorkflowView with what the caller may do in the list.",
+      "required": [
+        "id",
+        "name",
+        "description",
+        "statuses",
+        "transitions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ListWorkflowViewWorkflowTransition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fromStatusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "toStatusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "CREATED_BY_ME",
+              "ASSIGNED_TO_ME"
+            ]
+          }
+        }
+      },
+      "description": "Transition is one of WorkflowView with the conditions of the grants that the\ncaller has for it at the list, none when they have no grant.",
+      "required": [
+        "id",
+        "fromStatusId",
+        "toStatusId",
+        "conditions"
       ]
     },
     "MembershipServiceIssueWorkspaceInvitationBody": {
@@ -4646,6 +4902,35 @@
         "updatedAt"
       ]
     },
+    "TransitionGrantsViewGrant": {
+      "type": "object",
+      "properties": {
+        "roleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "transitionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "CREATED_BY_ME",
+              "ASSIGNED_TO_ME"
+            ]
+          }
+        }
+      },
+      "required": [
+        "roleId",
+        "transitionId",
+        "conditions"
+      ]
+    },
     "TrashServiceRestoreDeletionBody": {
       "type": "object",
       "properties": {
@@ -5013,6 +5298,33 @@
         "updatedAt"
       ]
     },
+    "UpdateTransitionGrantsRequestChange": {
+      "type": "object",
+      "properties": {
+        "roleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "transitionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conditions": {
+          "$ref": "#/definitions/v1GrantConditions"
+        },
+        "expectedConditions": {
+          "$ref": "#/definitions/v1GrantConditions",
+          "description": "The conditions that the role had when the change started."
+        }
+      },
+      "description": "Change makes conditions the only ones of the role for the transition.",
+      "required": [
+        "roleId",
+        "transitionId",
+        "conditions",
+        "expectedConditions"
+      ]
+    },
     "UserServiceSetUserIdentityBody": {
       "type": "object",
       "properties": {
@@ -5106,6 +5418,29 @@
         "categoryId"
       ]
     },
+    "WorkflowServiceAddWorkflowTransitionBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the WorkflowView that the change started from."
+        },
+        "fromStatusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "toStatusId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "updatedAt",
+        "fromStatusId",
+        "toStatusId"
+      ]
+    },
     "WorkflowServiceArrangeWorkflowStatusesBody": {
       "type": "object",
       "properties": {
@@ -5147,6 +5482,21 @@
       },
       "required": [
         "name"
+      ]
+    },
+    "WorkflowServiceUpdateTransitionGrantsBody": {
+      "type": "object",
+      "properties": {
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/UpdateTransitionGrantsRequestChange"
+          }
+        }
+      },
+      "required": [
+        "changes"
       ]
     },
     "WorkflowServiceUpdateWorkflowBody": {
@@ -5758,6 +6108,17 @@
         "localSignInEnabled"
       ]
     },
+    "v1GrantConditions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "ALL",
+          "CREATED_BY_ME",
+          "ASSIGNED_TO_ME"
+        ]
+      }
+    },
     "v1InstallationWorkspaceView": {
       "type": "object",
       "properties": {
@@ -6244,7 +6605,7 @@
           "description": "list for a workflow of its own, project for the default of its project, none without either."
         },
         "workflow": {
-          "$ref": "#/definitions/v1WorkflowView",
+          "$ref": "#/definitions/ListWorkflowViewWorkflow",
           "description": "Absent for none."
         }
       },
@@ -7344,6 +7705,60 @@
         "availableIdentities"
       ]
     },
+    "v1TransitionGrantsView": {
+      "type": "object",
+      "properties": {
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TransitionGrantsViewRole"
+          },
+          "description": "Every role of the workspace, by name."
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TransitionGrantsViewGrant"
+          },
+          "description": "One entry for each role and transition with at least one condition."
+        }
+      },
+      "description": "TransitionGrantsView tells which roles grant which transitions of a workflow. The\nroles themselves hold the grants, see WorkspaceRoleView.",
+      "required": [
+        "roles",
+        "grants"
+      ]
+    },
+    "v1TransitionGrantsViewRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "preset": {
+          "type": "string",
+          "enum": [
+            "",
+            "owner",
+            "admin",
+            "member",
+            "guest"
+          ],
+          "description": "As in WorkspaceRoleView."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "preset"
+      ]
+    },
     "v1TrashItem": {
       "type": "object",
       "properties": {
@@ -7848,7 +8263,15 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Later after every change of the workflow, its statuses included."
+          "description": "Later after every change of the workflow, its statuses and transitions included."
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkflowViewTransition"
+          },
+          "description": "From the oldest to the newest."
         }
       },
       "required": [
@@ -7856,6 +8279,7 @@
         "name",
         "description",
         "statuses",
+        "transitions",
         "createdAt",
         "updatedAt"
       ]
@@ -7895,6 +8319,29 @@
         "color",
         "categoryId",
         "effect"
+      ]
+    },
+    "v1WorkflowViewTransition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fromStatusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "toStatusId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "description": "Transition leads from one status to another. The way back is a transition of its\nown. Its ID stays when anything about the statuses changes.",
+      "required": [
+        "id",
+        "fromStatusId",
+        "toStatusId"
       ]
     },
     "v1WorkspaceGrant": {
@@ -8251,6 +8698,7 @@
             "WORKFLOW_NAME_TAKEN",
             "WORKFLOW_IN_USE",
             "STATUS_NAME_TAKEN",
+            "TRANSITION_EXISTS",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

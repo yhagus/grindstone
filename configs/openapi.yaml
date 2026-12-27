@@ -366,6 +366,32 @@ openapiOptions:
         description: >-
           Gives the statuses another order and returns the workflow. Needs workflow.manage. Fails with 409
           WORKFLOW_CHANGED as the update does, and with 400 VALIDATION_FAILED on ids unless it names every status once.
+    - method: api.workspace.v1.WorkflowService.AddWorkflowTransition
+      option:
+        description: >-
+          Adds a transition from one status of the workflow to another and returns the workflow. No role grants it yet,
+          and the way back is a transition of its own. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the
+          update does, with 409 TRANSITION_EXISTS, and with 400 VALIDATION_FAILED on fromStatusId and toStatusId unless
+          they are two different statuses of the workflow.
+    - method: api.workspace.v1.WorkflowService.DeleteWorkflowTransition
+      option:
+        description: >-
+          Deletes a transition and its grants in every role. Needs workflow.manage. Answers 404 NOT_FOUND for a
+          transition of another workflow.
+        responses: *empty
+    - method: api.workspace.v1.WorkflowService.GetTransitionGrants
+      option:
+        description: >-
+          Shows which roles grant which transitions of the workflow. Needs workspace.manage_roles or workflow.manage in
+          the whole workspace.
+    - method: api.workspace.v1.WorkflowService.UpdateTransitionGrants
+      option:
+        description: >-
+          Changes grants in one or more roles, all of them or none, and answers as the GET does. Needs
+          workspace.manage_roles, and fails with 403 DELEGATION_EXCEEDED as a change of the role itself does. Fails with
+          409 ROLE_CHANGED when a role grants a transition under other conditions than expected, and with 400
+          VALIDATION_FAILED on a role that is not one of the workspace, a transition that is not one of the workflow and
+          conditions that give a role more than 1000 grants.
     - method: api.workspace.v1.TreeService.GetTree
       option:
         description: >-
@@ -399,7 +425,8 @@ openapiOptions:
       option:
         description: >-
           Returns the workflow that counts for the work in a list, and whether it is that of the list or the default of
-          its project. Needs no more than seeing the list. Answers 404 NOT_FOUND as the list itself does.
+          its project, with the conditions under which the caller may take each transition in the list. Needs no more than
+          seeing the list. Answers 404 NOT_FOUND as the list itself does.
     - method: api.workspace.v1.TreeService.UpdateFolder
       option:
         description: >-
@@ -673,9 +700,23 @@ openapiOptions:
     - message: api.workspace.v1.ArrangeStatusCategoriesRequest
       option: {jsonSchema: {required: [ids, expectedIds]}}
     - message: api.workspace.v1.WorkflowView
-      option: {jsonSchema: {required: [id, name, description, statuses, createdAt, updatedAt]}}
+      option: {jsonSchema: {required: [id, name, description, statuses, transitions, createdAt, updatedAt]}}
     - message: api.workspace.v1.WorkflowView.Status
       option: {jsonSchema: {required: [id, name, color, categoryId, effect]}}
+    - message: api.workspace.v1.WorkflowView.Transition
+      option: {jsonSchema: {required: [id, fromStatusId, toStatusId]}}
+    - message: api.workspace.v1.AddWorkflowTransitionRequest
+      option: {jsonSchema: {required: [updatedAt, fromStatusId, toStatusId]}}
+    - message: api.workspace.v1.TransitionGrantsView
+      option: {jsonSchema: {required: [roles, grants]}}
+    - message: api.workspace.v1.TransitionGrantsView.Role
+      option: {jsonSchema: {required: [id, name, preset]}}
+    - message: api.workspace.v1.TransitionGrantsView.Grant
+      option: {jsonSchema: {required: [roleId, transitionId, conditions]}}
+    - message: api.workspace.v1.UpdateTransitionGrantsRequest
+      option: {jsonSchema: {required: [changes]}}
+    - message: api.workspace.v1.UpdateTransitionGrantsRequest.Change
+      option: {jsonSchema: {required: [roleId, transitionId, conditions, expectedConditions]}}
     - message: api.workspace.v1.ListWorkflowsResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.CreateWorkflowRequest
@@ -692,6 +733,10 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt, ids]}}
     - message: api.workspace.v1.ListWorkflowView
       option: {jsonSchema: {required: [source]}}
+    - message: api.workspace.v1.ListWorkflowView.Workflow
+      option: {jsonSchema: {required: [id, name, description, statuses, transitions, createdAt, updatedAt]}}
+    - message: api.workspace.v1.ListWorkflowView.Workflow.Transition
+      option: {jsonSchema: {required: [id, fromStatusId, toStatusId, conditions]}}
     - message: api.workspace.v1.FeatureSetting
       option: {jsonSchema: {required: [key, enabled]}}
     - message: api.workspace.v1.NodeView
@@ -802,6 +847,12 @@ openapiOptions:
       option: &grantCondition {enum: [ALL, CREATED_BY_ME, ASSIGNED_TO_ME]}
     - field: api.workspace.v1.WorkspaceGrant.condition
       option: *grantCondition
+    - field: api.workspace.v1.TransitionGrantsView.Grant.conditions
+      option: *grantCondition
+    - field: api.workspace.v1.GrantConditions.values
+      option: *grantCondition
+    - field: api.workspace.v1.ListWorkflowView.Workflow.Transition.conditions
+      option: *grantCondition
     - field: api.workspace.v1.WorkspacePermissionView.target
       option: {description: Whether a grant names one target., enum: [NONE, OPTIONAL, REQUIRED]}
     # A query parameter is required when its own option names it.
@@ -862,7 +913,9 @@ openapiOptions:
     - field: api.workspace.v1.NodeView.Ancestor.kind
       option: {enum: [project, folder]}
     - field: api.workspace.v1.WorkspaceRoleView.preset
-      option: {enum: ["", owner, admin, member, guest]}
+      option: &rolePreset {enum: ["", owner, admin, member, guest]}
+    - field: api.workspace.v1.TransitionGrantsView.Role.preset
+      option: *rolePreset
     - field: api.auth.v1.GetAdmissionResponse.registration_mode
       option:
         description: >-
@@ -1397,6 +1450,52 @@ openapiOptions:
     - field: api.workspace.v1.UpdateWorkflowStatusRequest.category_id
       option: *uuid
     - field: api.workspace.v1.UpdateWorkflowStatusRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowView.Transition.id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowView.Transition.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowView.Transition.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkflowView.Workflow.id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkflowView.Workflow.Transition.id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkflowView.Workflow.Transition.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkflowView.Workflow.Transition.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.TransitionGrantsView.Role.id
+      option: *uuid
+    - field: api.workspace.v1.TransitionGrantsView.Grant.role_id
+      option: *uuid
+    - field: api.workspace.v1.TransitionGrantsView.Grant.transition_id
+      option: *uuid
+    - field: api.workspace.v1.AddWorkflowTransitionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AddWorkflowTransitionRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.AddWorkflowTransitionRequest.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.AddWorkflowTransitionRequest.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTransitionGrantsRequest.Change.role_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTransitionGrantsRequest.Change.transition_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkflowTransitionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkflowTransitionRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkflowTransitionRequest.transition_id
+      option: *uuid
+    - field: api.workspace.v1.GetTransitionGrantsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetTransitionGrantsRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTransitionGrantsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTransitionGrantsRequest.workflow_id
       option: *uuid
     - field: api.workspace.v1.ListWorkflowsRequest.workspace_id
       option: *uuid

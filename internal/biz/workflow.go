@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,9 +19,12 @@ type Workflow struct {
 	// CreatedBy is empty once the user is deleted.
 	CreatedBy string
 	// Statuses are in their order.
-	Statuses  []WorkflowStatus
-	CreatedAt time.Time
-	// UpdatedAt is later after every change of the workflow, its statuses included.
+	Statuses []WorkflowStatus
+	// Transitions are from the oldest to the newest.
+	Transitions []Transition
+	CreatedAt   time.Time
+	// UpdatedAt is later after every change of the workflow, its statuses and
+	// transitions included, but not of the grants, which belong to the roles.
 	UpdatedAt time.Time
 }
 
@@ -30,6 +34,10 @@ type WorkflowStatus struct {
 	ID, Name, Color, CategoryID string
 	// Effect is that of the category. Storing a workflow ignores it.
 	Effect CategoryEffect
+}
+
+func (w Workflow) hasStatus(id string) bool {
+	return slices.ContainsFunc(w.Statuses, func(s WorkflowStatus) bool { return s.ID == id })
 }
 
 // newWorkflowStatus gives a status to store a new UUIDv7.
@@ -56,6 +64,9 @@ const (
 type EffectiveWorkflow struct {
 	Source   WorkflowSource
 	Workflow Workflow
+	// Granted holds, by the ID of the transition, the conditions of the grants that
+	// the actor has for it at the list. It has no entry without a grant.
+	Granted map[string][]GrantCondition
 }
 
 // effectiveWorkflowID returns the ID of the workflow that counts in a list of p,
@@ -113,7 +124,8 @@ func requireWorkflow(ctx context.Context, r workflowReader, workspaceID, id stri
 type WorkflowSnapshot interface {
 	memberWorkspaceReader
 	navigationReader
-	workflowReader
+	accessReader
+	transitionGrantReader
 	// Workflows returns limit of the workflows of the workspace after offset, by
 	// name, and how many there are.
 	Workflows(ctx context.Context, workspaceID string, offset, limit int) ([]Workflow, int64, error)
@@ -137,13 +149,23 @@ type WorkflowWriter interface {
 	// statuses share one.
 	InsertWorkflow(ctx context.Context, w Workflow) error
 	// UpdateWorkflow stores the name and the description of w and its statuses in
-	// their order, new ones too, and makes UpdatedAt later. It removes no status, and
-	// fails as InsertWorkflow does. Call it once in a transaction: a second time
+	// their order, new ones too, and makes UpdatedAt later. It removes no status,
+	// leaves the transitions to InsertTransition and DeleteTransition, and fails as InsertWorkflow does. Call it once in a transaction: a second time
 	// PostgreSQL locks the author, whom a deletion can hold.
 	UpdateWorkflow(ctx context.Context, w Workflow) error
+	// InsertTransition stores an edge that the workflow does not have yet.
+	InsertTransition(ctx context.Context, wf Workflow, t Transition) error
+	// DeleteTransition removes an edge. Call RevokeTransitions as well.
+	DeleteTransition(ctx context.Context, workspaceID, id string) error
+	// RevokeTransitions removes every grant for one of transitions from the roles of
+	// the workspace, whose UpdatedAt becomes later, and returns what it removed by
+	// role. Without it a role would keep a grant for an edge that is gone, and have
+	// it again when somebody draws the edge again.
+	RevokeTransitions(ctx context.Context, workspaceID string, transitions []Transition) ([]RoleGrant, error)
 	// WorkflowInUse reports whether a project or list names the workflow, also one
 	// in the Trash.
 	WorkflowInUse(ctx context.Context, workspaceID, id string) (bool, error)
-	// DeleteWorkflow removes a workflow that is not in use, with its statuses.
+	// DeleteWorkflow removes a workflow that is not in use, with its statuses and
+	// transitions. Call RevokeTransitions as well.
 	DeleteWorkflow(ctx context.Context, workspaceID, id string) error
 }

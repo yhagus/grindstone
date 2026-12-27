@@ -714,6 +714,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/project-addresses/{identifier}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the project with a current or former identifier, in any case. Compare its identifier to recognize a former one. Answers 404 NOT_FOUND as the project itself does. */
+        get: operations["ProjectService_FindProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the projects of a workspace by name, only those where the caller may view all folders, pages or work items. The total counts no others. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["ProjectService_ListProjects"];
+        put?: never;
+        /** @description Creates a project with one list at its root. Needs project.create in the whole workspace. The caller leads the project unless leadId names somebody else or is empty. In a private project the caller holds the roles that decide for them in the workspace, and nobody else has access. Fails with 409 PROJECT_IDENTIFIER_TAKEN for an identifier that another project of the workspace has or had, and with 400 VALIDATION_FAILED on leadId or defaultAssigneeId for anyone but a member with an enabled Staff identity who may see the project. */
+        post: operations["ProjectService_CreateProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Answers 404 NOT_FOUND for a project that the caller may not see, like an unknown one. */
+        get: operations["ProjectService_GetProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does. */
+        patch: operations["ProjectService_UpdateProject"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/roles": {
         parameters: {
             query?: never;
@@ -873,7 +926,7 @@ export interface components {
     schemas: {
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "folder.view" | "folder.create" | "folder.delete" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -913,6 +966,61 @@ export interface components {
             /** Format: uuid */
             scopeId: string;
             roleIds: components["schemas"]["v1AssignedRoleIds"];
+        };
+        ProjectServiceCreateProjectBody: {
+            name: string;
+            /** @description Two to ten capital letters and digits that start with a letter, such as ATL. */
+            identifier: string;
+            description?: string;
+            /** @description The name of an icon. Empty for the default one. */
+            icon?: string;
+            /**
+             * @description Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it.
+             * @enum {string}
+             */
+            visibility?: "workspace" | "private";
+            /** @description The user ID of a member. Empty for no lead. Defaults to the caller. */
+            leadId?: string;
+            /** @description The user ID of a member. Empty for nobody. */
+            defaultAssigneeId?: string;
+            /** @description An IANA time zone such as Asia/Jakarta. Defaults to UTC. */
+            timeZone?: string;
+            /** @description The name of the first list. Defaults to General. */
+            listName?: string;
+        };
+        ProjectServiceUpdateProjectBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the project that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            /** @description Two to ten capital letters and digits that start with a letter, such as ATL. */
+            identifier?: string;
+            description?: string;
+            /** @description The name of an icon. Empty for the default one. */
+            icon?: string;
+            /**
+             * @description Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it.
+             * @enum {string}
+             */
+            visibility?: "workspace" | "private";
+            /** @description The user ID of a member. Empty for no lead. */
+            leadId?: string;
+            /** @description The user ID of a member. Empty for nobody. */
+            defaultAssigneeId?: string;
+            /** @description An IANA time zone such as Asia/Jakarta. */
+            timeZone?: string;
+            features?: components["schemas"]["v1FeatureSettings"];
+        };
+        /** @description Feature is a part of the project that its members can open. */
+        ProjectViewFeature: {
+            /** @enum {string} */
+            key: "work_items" | "cycles" | "modules" | "intake" | "views" | "analytics";
+            /** @description Whether the project wants the feature. */
+            enabled: boolean;
+            /** @description Whether the product has the feature yet. */
+            available: boolean;
         };
         ReceivedInvitationViewWorkspace: {
             /** Format: uuid */
@@ -1085,6 +1193,12 @@ export interface components {
             id: string;
         };
         v1Favorites: components["schemas"]["v1Favorite"][];
+        v1FeatureSetting: {
+            /** @enum {string} */
+            key: "work_items" | "cycles" | "modules" | "intake" | "views" | "analytics";
+            enabled: boolean;
+        };
+        v1FeatureSettings: components["schemas"]["v1FeatureSetting"][];
         v1ForgotPasswordRequest: {
             /** Format: email */
             email: string;
@@ -1171,6 +1285,15 @@ export interface components {
         };
         v1ListMySessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
+        v1ListProjectsResponse: {
+            items: components["schemas"]["v1ProjectView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListReceivedInvitationsResponse: {
             items: components["schemas"]["v1ReceivedInvitationView"][];
             /** Format: int32 */
@@ -1331,6 +1454,38 @@ export interface components {
             firstWeekday: "monday" | "saturday" | "sunday";
             /** @description Whether a single key without a modifier runs a command. */
             singleKeyShortcuts: boolean;
+        };
+        v1ProjectView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            identifier: string;
+            description: string;
+            /** @description Empty for the default icon. */
+            icon: string;
+            /**
+             * @description Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it.
+             * @enum {string}
+             */
+            visibility: "workspace" | "private";
+            /** @description Empty without a lead. */
+            leadId: string;
+            /** @description Empty without a default assignee. */
+            defaultAssigneeId: string;
+            timeZone: string;
+            /** @description In the order of the project. */
+            features: components["schemas"]["ProjectViewFeature"][];
+            /** @description What the caller may do in the project without a condition. */
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition")[];
+            /**
+             * Format: date-time
+             * @description Absent unless the project is archived.
+             */
+            archivedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
@@ -1560,7 +1715,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "folder.view" | "folder.create" | "folder.delete" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -1604,7 +1759,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "folder.view" | "folder.create" | "folder.delete" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -1648,7 +1803,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
             details?: {
@@ -3513,6 +3668,179 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1ListWorkspacePermissionsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProjectService_FindProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ProjectView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProjectService_ListProjects: {
+        parameters: {
+            query?: {
+                /** @description Whether to list the archived projects instead of the others. Defaults to false. */
+                archived?: boolean;
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Projects per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListProjectsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProjectService_CreateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectServiceCreateProjectBody"];
+            };
+        };
+        responses: {
+            /** @description The project was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ProjectView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProjectService_GetProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ProjectView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProjectService_UpdateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectServiceUpdateProjectBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ProjectView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

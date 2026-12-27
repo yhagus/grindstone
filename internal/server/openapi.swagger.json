@@ -48,6 +48,10 @@
       "description": "NavigationService keeps how each member arranged the sidebar of a workspace."
     },
     {
+      "name": "ProjectService",
+      "description": "ProjectService creates the projects of a workspace and shows each to those who\nmay see its content."
+    },
+    {
       "name": "WorkspaceRoleService",
       "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     }
@@ -1998,6 +2002,221 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/project-addresses/{identifier}": {
+      "get": {
+        "description": "Returns the project with a current or former identifier, in any case. Compare its identifier to recognize a former one. Answers 404 NOT_FOUND as the project itself does.",
+        "operationId": "ProjectService_FindProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProjectView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects": {
+      "get": {
+        "description": "Lists the projects of a workspace by name, only those where the caller may view all folders, pages or work items. The total counts no others. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "ProjectService_ListProjects",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListProjectsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "archived",
+            "description": "Whether to list the archived projects instead of the others. Defaults to false.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Projects per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      },
+      "post": {
+        "description": "Creates a project with one list at its root. Needs project.create in the whole workspace. The caller leads the project unless leadId names somebody else or is empty. In a private project the caller holds the roles that decide for them in the workspace, and nobody else has access. Fails with 409 PROJECT_IDENTIFIER_TAKEN for an identifier that another project of the workspace has or had, and with 400 VALIDATION_FAILED on leadId or defaultAssigneeId for anyone but a member with an enabled Staff identity who may see the project.",
+        "operationId": "ProjectService_CreateProject",
+        "responses": {
+          "201": {
+            "description": "The project was created.",
+            "schema": {
+              "$ref": "#/definitions/v1ProjectView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectServiceCreateProjectBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}": {
+      "get": {
+        "description": "Answers 404 NOT_FOUND for a project that the caller may not see, like an unknown one.",
+        "operationId": "ProjectService_GetProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProjectView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does.",
+        "operationId": "ProjectService_UpdateProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProjectView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectServiceUpdateProjectBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/roles": {
       "get": {
         "description": "Lists the roles of a workspace by name. Needs workspace.manage_roles or membership.invite in the whole workspace, or membership.assign_roles in any scope of it.",
@@ -2480,9 +2699,17 @@
             "membership.invite",
             "membership.remove",
             "membership.assign_roles",
+            "project.create",
+            "project.update",
+            "project.delete",
             "folder.view",
             "folder.create",
+            "folder.update",
             "folder.delete",
+            "list.create",
+            "list.update",
+            "list.delete",
+            "trash.purge",
             "page.view",
             "page.create",
             "comment.create",
@@ -2611,6 +2838,152 @@
       "required": [
         "scopeId",
         "roleIds"
+      ]
+    },
+    "ProjectServiceCreateProjectBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "identifier": {
+          "type": "string",
+          "description": "Two to ten capital letters and digits that start with a letter, such as ATL.",
+          "maxLength": 10,
+          "minLength": 2,
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "private"
+          ],
+          "description": "Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it."
+        },
+        "leadId": {
+          "type": "string",
+          "description": "The user ID of a member. Empty for no lead. Defaults to the caller."
+        },
+        "defaultAssigneeId": {
+          "type": "string",
+          "description": "The user ID of a member. Empty for nobody."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "An IANA time zone such as Asia/Jakarta. Defaults to UTC.",
+          "maxLength": 64
+        },
+        "listName": {
+          "type": "string",
+          "description": "The name of the first list. Defaults to General.",
+          "maxLength": 200,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name",
+        "identifier"
+      ]
+    },
+    "ProjectServiceUpdateProjectBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the project that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "identifier": {
+          "type": "string",
+          "description": "Two to ten capital letters and digits that start with a letter, such as ATL.",
+          "maxLength": 10,
+          "minLength": 2,
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "private"
+          ],
+          "description": "Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it."
+        },
+        "leadId": {
+          "type": "string",
+          "description": "The user ID of a member. Empty for no lead."
+        },
+        "defaultAssigneeId": {
+          "type": "string",
+          "description": "The user ID of a member. Empty for nobody."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "An IANA time zone such as Asia/Jakarta.",
+          "maxLength": 64
+        },
+        "features": {
+          "$ref": "#/definitions/v1FeatureSettings",
+          "description": "Every feature once, in the new order. One that is not available yet can be set in advance."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "ProjectViewFeature": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "enum": [
+            "work_items",
+            "cycles",
+            "modules",
+            "intake",
+            "views",
+            "analytics"
+          ]
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the project wants the feature."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether the product has the feature yet."
+        }
+      },
+      "description": "Feature is a part of the project that its members can open.",
+      "required": [
+        "key",
+        "enabled",
+        "available"
       ]
     },
     "ReceivedInvitationViewWorkspace": {
@@ -3167,6 +3540,36 @@
         "$ref": "#/definitions/v1Favorite"
       }
     },
+    "v1FeatureSetting": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "enum": [
+            "work_items",
+            "cycles",
+            "modules",
+            "intake",
+            "views",
+            "analytics"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "enabled"
+      ]
+    },
+    "v1FeatureSettings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1FeatureSetting"
+      }
+    },
     "v1ForgotPasswordRequest": {
       "type": "object",
       "properties": {
@@ -3449,6 +3852,36 @@
           "workspaces:create"
         ]
       }
+    },
+    "v1ListProjectsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ProjectView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
     },
     "v1ListReceivedInvitationsResponse": {
       "type": "object",
@@ -3983,6 +4416,118 @@
         "timeFormat",
         "firstWeekday",
         "singleKeyShortcuts"
+      ]
+    },
+    "v1ProjectView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "identifier": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Empty for the default icon."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "private"
+          ],
+          "description": "Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it."
+        },
+        "leadId": {
+          "type": "string",
+          "description": "Empty without a lead."
+        },
+        "defaultAssigneeId": {
+          "type": "string",
+          "description": "Empty without a default assignee."
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ProjectViewFeature"
+          },
+          "description": "In the order of the project."
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "workspace.update",
+              "workspace.manage_roles",
+              "membership.invite",
+              "membership.remove",
+              "membership.assign_roles",
+              "project.create",
+              "project.update",
+              "project.delete",
+              "folder.view",
+              "folder.create",
+              "folder.update",
+              "folder.delete",
+              "list.create",
+              "list.update",
+              "list.delete",
+              "trash.purge",
+              "page.view",
+              "page.create",
+              "comment.create",
+              "work_item.view",
+              "work_item.view_field",
+              "work_item.edit_field",
+              "work_item.create",
+              "work_item.edit_relationships",
+              "work_item.edit_sub_items",
+              "work_item.transition"
+            ]
+          },
+          "description": "What the caller may do in the project without a condition."
+        },
+        "archivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the project is archived."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "identifier",
+        "description",
+        "icon",
+        "visibility",
+        "leadId",
+        "defaultAssigneeId",
+        "timeZone",
+        "features",
+        "permissions",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "v1ReceivedInvitationView": {
@@ -4706,9 +5251,17 @@
             "membership.invite",
             "membership.remove",
             "membership.assign_roles",
+            "project.create",
+            "project.update",
+            "project.delete",
             "folder.view",
             "folder.create",
+            "folder.update",
             "folder.delete",
+            "list.create",
+            "list.update",
+            "list.delete",
+            "trash.purge",
             "page.view",
             "page.create",
             "comment.create",
@@ -4839,9 +5392,17 @@
             "membership.invite",
             "membership.remove",
             "membership.assign_roles",
+            "project.create",
+            "project.update",
+            "project.delete",
             "folder.view",
             "folder.create",
+            "folder.update",
             "folder.delete",
+            "list.create",
+            "list.update",
+            "list.delete",
+            "trash.purge",
             "page.view",
             "page.create",
             "comment.create",
@@ -5017,6 +5578,8 @@
             "ASSIGNMENTS_CHANGED",
             "PERMISSION_UNAVAILABLE",
             "DELEGATION_EXCEEDED",
+            "PROJECT_IDENTIFIER_TAKEN",
+            "PROJECT_CHANGED",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

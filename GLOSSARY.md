@@ -36,6 +36,8 @@ Grindstone helps organizations plan work, track delivery and document decisions.
 
 **Restricted Folder** — A folder that limits access to explicitly authorized people. Its descendants inherit the restriction.
 
+**Private Project** — A project that only people with a role in it, or in one of its folders, can reach. Roles in the whole workspace do not count there.
+
 ### Planning and delivery
 
 **Workspace** — The boundary for an organization's members, projects and shared information.
@@ -43,6 +45,8 @@ Grindstone helps organizations plan work, track delivery and document decisions.
 _Avoid_ Tenant
 
 **Project** — A group of related work within one workspace, with its own members, work item numbering and optional folder hierarchy.
+
+**Project Identifier** — The short name of a project in capital letters and digits, such as `ATL`. It is unique within the workspace. After a change, the former identifier remains a permanent reference to the same project.
 
 **Folder** — A named group of content within one project. It sits at the project root or inside another folder in the same project, with no fixed limit on nesting depth.
 

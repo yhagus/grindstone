@@ -417,6 +417,57 @@ openapiOptions:
         description: >-
           Deletes a label. Needs project.update in the project. Fails with 409 PROJECT_ARCHIVED.
         responses: *empty
+    - method: api.workspace.v1.CustomFieldService.ListCustomFields
+      option:
+        description: >-
+          Lists all custom fields of a workspace by name, at most 200. A definition says nothing about values, so every
+          member may read it. Answers 404 NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.CustomFieldService.GetCustomField
+      option:
+        description: Shows one custom field to the members of the workspace.
+    - method: api.workspace.v1.CustomFieldService.CreateCustomField
+      option:
+        description: >-
+          Defines a custom field. Its key and type never change. Needs field.manage. Fails with 400 VALIDATION_FAILED on key
+          for the key of a standard field, on a member of config that the type does not have or needs, and on name when the
+          workspace has 200 fields, and with 409 CUSTOM_FIELD_KEY_TAKEN.
+        responses:
+          "201": {description: The field was created., schema: {jsonSchema: {ref: .api.workspace.v1.CustomFieldView}}}
+    - method: api.workspace.v1.CustomFieldService.UpdateCustomField
+      option:
+        description: >-
+          Changes the given fields. A config replaces the whole configuration, in which an option with its id stays the same
+          option. Needs field.manage. Fails with 409 CUSTOM_FIELD_CHANGED when the field changed after the edit started, and
+          with 409 CUSTOM_FIELD_IN_USE when a value or default would no longer fit, also one in the Trash.
+    - method: api.workspace.v1.CustomFieldService.DeleteCustomField
+      option:
+        description: >-
+          Deletes a custom field. Needs field.manage. Fails with 409 CUSTOM_FIELD_IN_USE while a project or list enables
+          it, also one in the Trash, or a transition requires it.
+        responses: *empty
+    - method: api.workspace.v1.FieldActivationService.GetProjectFields
+      option:
+        description: >-
+          Shows the custom fields that a project decides about, in their order. Those that the caller may not view with
+          work_item.view_field are left out, unless they hold field.manage. Answers 404 NOT_FOUND to anyone who does not
+          reach the project.
+    - method: api.workspace.v1.FieldActivationService.ReplaceProjectFields
+      option:
+        description: &replacedFields >-
+          Replaces what the project or list itself decides about custom fields. Needs project.update or list.update there.
+          What the caller may not know stays. Fails with 409 PROJECT_ARCHIVED, with 409 FIELD_CONFIGURATION_CHANGED when
+          revision is no longer that of the configuration, and with 400 VALIDATION_FAILED on fields.0.fieldId for a field
+          that the workspace does not have or the caller may not view, and on fields.0.defaultValue for a value that does not
+          fit the field.
+    - method: api.workspace.v1.FieldActivationService.GetListFields
+      option:
+        description: >-
+          Shows the custom fields that count in a list. What the list decides itself wins over its project for that field,
+          also when it disables the field. Leaves out what the caller may not know, as for a project. Answers 404 NOT_FOUND
+          to anyone who does not reach the list.
+    - method: api.workspace.v1.FieldActivationService.ReplaceListFields
+      option:
+        description: *replacedFields
     - method: api.workspace.v1.WorkflowService.ListWorkflows
       option:
         description: >-
@@ -857,6 +908,28 @@ openapiOptions:
       option: {jsonSchema: {required: [name, color]}}
     - message: api.workspace.v1.UpdateLabelRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.CustomFieldView
+      option: {jsonSchema: {required: [id, key, name, description, type, config, createdAt, updatedAt]}}
+    - message: api.workspace.v1.CustomFieldView.Config
+      option: {jsonSchema: {required: [options]}}
+    - message: api.workspace.v1.CustomFieldView.Option
+      option: {jsonSchema: {required: [id, name, color]}}
+    - message: api.workspace.v1.CustomFieldConfig.Option
+      option: {jsonSchema: {required: [name, color]}}
+    - message: api.workspace.v1.CreateCustomFieldRequest
+      option: {jsonSchema: {required: [key, name, type]}}
+    - message: api.workspace.v1.UpdateCustomFieldRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.FieldConfiguration
+      option: {jsonSchema: {required: [revision, fields]}}
+    - message: api.workspace.v1.FieldConfiguration.Field
+      option: {jsonSchema: {required: [field, source, isEnabled, isRequired, defaultValue]}}
+    - message: api.workspace.v1.FieldActivation
+      option: {jsonSchema: {required: [fieldId, isEnabled, isRequired]}}
+    - message: api.workspace.v1.ReplaceProjectFieldsRequest
+      option: {jsonSchema: {required: [revision, fields]}}
+    - message: api.workspace.v1.ReplaceListFieldsRequest
+      option: {jsonSchema: {required: [revision, fields]}}
     - message: api.workspace.v1.WorkflowView
       option: {jsonSchema: {required: [id, name, description, childrenPolicy, statuses, transitions, createdAt, updatedAt]}}
     - message: api.workspace.v1.WorkflowView.Status
@@ -1026,7 +1099,7 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, page.view, page.create,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, page.view, page.create,
           comment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
@@ -1110,10 +1183,28 @@ openapiOptions:
       option:
         description: >-
           For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For
-          custom_field up to 64 letters, digits, underscores and hyphens. For relationship one of blocks, blocked_by,
+          custom_field the key of a custom field of the workspace. For relationship one of blocks, blocked_by,
           relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds.
     - field: api.workspace.v1.TransitionRequirement.name
-      option: {description: "What people call the custom field, 1 to 100 characters. Absent for the other kinds."}
+      option: {description: "Ignored for a custom field, which has a name already. Absent for the other kinds."}
+    - field: api.workspace.v1.CustomFieldView.type
+      option: &fieldType
+        enum: [text, long_text, url, email, number, currency, percentage, date, date_time, checkbox, select, multi_select, user, users, work_items]
+    - field: api.workspace.v1.CreateCustomFieldRequest.type
+      option: *fieldType
+    - field: api.workspace.v1.CreateCustomFieldRequest.key
+      option: {description: "Names the field in grants, requirements and values. No standard field has it.", pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    - field: api.workspace.v1.FieldConfiguration.Field.source
+      option: {enum: [project, list]}
+    - field: api.workspace.v1.FieldConfiguration.Field.default_value
+      option: &fieldValue
+        description: >-
+          null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage,
+          YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and
+          user, and an array of IDs for multi_select, users and work_items.
+        extensions: {x-nullable: true}
+    - field: api.workspace.v1.FieldActivation.default_value
+      option: *fieldValue
     - field: api.workspace.v1.TransitionCheckView.outcome
       option: {enum: [allowed, confirmation_required, refused]}
     - field: api.workspace.v1.CheckTransitionRequest.Item.relationships
@@ -1445,6 +1536,26 @@ openapiOptions:
       option: &typeDescription {maxLength: 2000}
     - field: api.workspace.v1.UpdateWorkItemTypeRequest.description
       option: *typeDescription
+    - field: api.workspace.v1.CreateCustomFieldRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateCustomFieldRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.CreateCustomFieldRequest.description
+      option: *typeDescription
+    - field: api.workspace.v1.UpdateCustomFieldRequest.description
+      option: *typeDescription
+    - field: api.workspace.v1.CustomFieldConfig.Option.name
+      option: *categoryName
+    - field: api.workspace.v1.CustomFieldConfig.Option.color
+      option: *color
+    - field: api.workspace.v1.CustomFieldConfig.decimals
+      option: {description: "How many decimals a value can have, 0 to 6. Without it 6.", minimum: 0, maximum: 6}
+    - field: api.workspace.v1.CustomFieldConfig.min
+      option: &decimalLimit {description: "A decimal string with up to 15 digits before the point, such as -2.5."}
+    - field: api.workspace.v1.CustomFieldConfig.max
+      option: *decimalLimit
+    - field: api.workspace.v1.UpdateCustomFieldRequest.updated_at
+      option: {description: The updatedAt of the field that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.CreateWorkflowRequest.name
       option: *categoryName
     - field: api.workspace.v1.UpdateWorkflowRequest.name
@@ -1790,6 +1901,46 @@ openapiOptions:
     - field: api.workspace.v1.DeleteLabelRequest.project_id
       option: *uuid
     - field: api.workspace.v1.DeleteLabelRequest.label_id
+      option: *uuid
+    - field: api.workspace.v1.CustomFieldView.id
+      option: *uuid
+    - field: api.workspace.v1.CustomFieldView.Option.id
+      option: *uuid
+    - field: api.workspace.v1.CustomFieldConfig.Option.id
+      option: *uuid
+    - field: api.workspace.v1.FieldActivation.field_id
+      option: *uuid
+    - field: api.workspace.v1.ListCustomFieldsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateCustomFieldRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetCustomFieldRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetCustomFieldRequest.field_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCustomFieldRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCustomFieldRequest.field_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCustomFieldRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCustomFieldRequest.field_id
+      option: *uuid
+    - field: api.workspace.v1.GetProjectFieldsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetProjectFieldsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetListFieldsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetListFieldsRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceProjectFieldsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceProjectFieldsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceListFieldsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceListFieldsRequest.list_id
       option: *uuid
     - field: api.workspace.v1.WorkflowView.id
       option: *uuid

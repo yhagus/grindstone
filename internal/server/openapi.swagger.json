@@ -36,6 +36,14 @@
       "description": "SettingsService holds what Administrators decide for the installation."
     },
     {
+      "name": "CustomFieldService",
+      "description": "CustomFieldService shows and changes the custom fields that a workspace defines."
+    },
+    {
+      "name": "FieldActivationService",
+      "description": "FieldActivationService shows and changes which custom fields the work items of a\nproject or list have."
+    },
+    {
       "name": "WorkspaceService",
       "description": "WorkspaceService creates workspaces and shows them to their members."
     },
@@ -1591,6 +1599,194 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/custom-fields": {
+      "get": {
+        "description": "Lists all custom fields of a workspace by name, at most 200. A definition says nothing about values, so every member may read it. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "CustomFieldService_ListCustomFields",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CustomFields"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CustomFieldService"
+        ]
+      },
+      "post": {
+        "description": "Defines a custom field. Its key and type never change. Needs field.manage. Fails with 400 VALIDATION_FAILED on key for the key of a standard field, on a member of config that the type does not have or needs, and on name when the workspace has 200 fields, and with 409 CUSTOM_FIELD_KEY_TAKEN.",
+        "operationId": "CustomFieldService_CreateCustomField",
+        "responses": {
+          "201": {
+            "description": "The field was created.",
+            "schema": {
+              "$ref": "#/definitions/v1CustomFieldView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CustomFieldServiceCreateCustomFieldBody"
+            }
+          }
+        ],
+        "tags": [
+          "CustomFieldService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/custom-fields/{fieldId}": {
+      "get": {
+        "description": "Shows one custom field to the members of the workspace.",
+        "operationId": "CustomFieldService_GetCustomField",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CustomFieldView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CustomFieldService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes a custom field. Needs field.manage. Fails with 409 CUSTOM_FIELD_IN_USE while a project or list enables it, also one in the Trash, or a transition requires it.",
+        "operationId": "CustomFieldService_DeleteCustomField",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CustomFieldService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. A config replaces the whole configuration, in which an option with its id stays the same option. Needs field.manage. Fails with 409 CUSTOM_FIELD_CHANGED when the field changed after the edit started, and with 409 CUSTOM_FIELD_IN_USE when a value or default would no longer fit, also one in the Trash.",
+        "operationId": "CustomFieldService_UpdateCustomField",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CustomFieldView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CustomFieldServiceUpdateCustomFieldBody"
+            }
+          }
+        ],
+        "tags": [
+          "CustomFieldService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/folders/{folderId}": {
       "get": {
         "description": "Answers 404 NOT_FOUND for a folder that the caller may not see, like an unknown one, also when it is part of a path.",
@@ -2069,6 +2265,90 @@
         ],
         "tags": [
           "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/fields": {
+      "get": {
+        "description": "Shows the custom fields that count in a list. What the list decides itself wins over its project for that field, also when it disables the field. Leaves out what the caller may not know, as for a project. Answers 404 NOT_FOUND to anyone who does not reach the list.",
+        "operationId": "FieldActivationService_GetListFields",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FieldConfiguration"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FieldActivationService"
+        ]
+      },
+      "put": {
+        "description": "Replaces what the project or list itself decides about custom fields. Needs project.update or list.update there. What the caller may not know stays. Fails with 409 PROJECT_ARCHIVED, with 409 FIELD_CONFIGURATION_CHANGED when revision is no longer that of the configuration, and with 400 VALIDATION_FAILED on fields.0.fieldId for a field that the workspace does not have or the caller may not view, and on fields.0.defaultValue for a value that does not fit the field.",
+        "operationId": "FieldActivationService_ReplaceListFields",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FieldConfiguration"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FieldActivationServiceReplaceListFieldsBody"
+            }
+          }
+        ],
+        "tags": [
+          "FieldActivationService"
         ]
       }
     },
@@ -2786,6 +3066,90 @@
         ],
         "tags": [
           "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/fields": {
+      "get": {
+        "description": "Shows the custom fields that a project decides about, in their order. Those that the caller may not view with work_item.view_field are left out, unless they hold field.manage. Answers 404 NOT_FOUND to anyone who does not reach the project.",
+        "operationId": "FieldActivationService_GetProjectFields",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FieldConfiguration"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FieldActivationService"
+        ]
+      },
+      "put": {
+        "description": "Replaces what the project or list itself decides about custom fields. Needs project.update or list.update there. What the caller may not know stays. Fails with 409 PROJECT_ARCHIVED, with 409 FIELD_CONFIGURATION_CHANGED when revision is no longer that of the configuration, and with 400 VALIDATION_FAILED on fields.0.fieldId for a field that the workspace does not have or the caller may not view, and on fields.0.defaultValue for a value that does not fit the field.",
+        "operationId": "FieldActivationService_ReplaceProjectFields",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FieldConfiguration"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FieldActivationServiceReplaceProjectFieldsBody"
+            }
+          }
+        ],
+        "tags": [
+          "FieldActivationService"
         ]
       }
     },
@@ -5326,6 +5690,80 @@
         "statusId"
       ]
     },
+    "CustomFieldServiceCreateCustomFieldBody": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Names the field in grants, requirements and values. No standard field has it.",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "url",
+            "email",
+            "number",
+            "currency",
+            "percentage",
+            "date",
+            "date_time",
+            "checkbox",
+            "select",
+            "multi_select",
+            "user",
+            "users",
+            "work_items"
+          ]
+        },
+        "config": {
+          "$ref": "#/definitions/v1CustomFieldConfig",
+          "description": "Needed for the options of a select and for a currency."
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "type"
+      ]
+    },
+    "CustomFieldServiceUpdateCustomFieldBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the field that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "config": {
+          "$ref": "#/definitions/v1CustomFieldConfig",
+          "description": "Replaces the whole configuration."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
     "EffectivePermissionsViewPermission": {
       "type": "object",
       "properties": {
@@ -5350,6 +5788,7 @@
             "trash.purge",
             "workflow.manage",
             "work_item.configure",
+            "field.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -5391,6 +5830,74 @@
         "target",
         "conditions",
         "state"
+      ]
+    },
+    "FieldActivationServiceReplaceListFieldsBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "That of the FieldConfiguration that the change started from."
+        },
+        "fields": {
+          "$ref": "#/definitions/v1FieldActivations",
+          "description": "All that the list decides itself, in their order. The project decides the others."
+        }
+      },
+      "required": [
+        "revision",
+        "fields"
+      ]
+    },
+    "FieldActivationServiceReplaceProjectFieldsBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "That of the FieldConfiguration that the change started from."
+        },
+        "fields": {
+          "$ref": "#/definitions/v1FieldActivations",
+          "description": "All that the project decides, in their order."
+        }
+      },
+      "required": [
+        "revision",
+        "fields"
+      ]
+    },
+    "FieldConfigurationField": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "$ref": "#/definitions/v1CustomFieldView"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "project",
+            "list"
+          ],
+          "description": "Whether the project or the list itself decides about the field."
+        },
+        "isEnabled": {
+          "type": "boolean"
+        },
+        "isRequired": {
+          "type": "boolean",
+          "description": "Whether a work item needs a value."
+        },
+        "defaultValue": {
+          "description": "null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items.",
+          "x-nullable": true
+        }
+      },
+      "required": [
+        "field",
+        "source",
+        "isEnabled",
+        "isRequired",
+        "defaultValue"
       ]
     },
     "InstallationWorkspaceViewOwner": {
@@ -6127,6 +6634,7 @@
               "trash.purge",
               "workflow.manage",
               "work_item.configure",
+              "field.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -6210,6 +6718,7 @@
               "trash.purge",
               "workflow.manage",
               "work_item.configure",
+              "field.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -7296,6 +7805,181 @@
         "slug"
       ]
     },
+    "v1CustomFieldConfig": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CustomFieldConfigOption"
+          }
+        },
+        "currency": {
+          "type": "string"
+        },
+        "decimals": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many decimals a value can have, 0 to 6. Without it 6.",
+          "maximum": 6,
+          "minimum": 0
+        },
+        "min": {
+          "type": "string",
+          "description": "A decimal string with up to 15 digits before the point, such as -2.5."
+        },
+        "max": {
+          "type": "string",
+          "description": "A decimal string with up to 15 digits before the point, such as -2.5."
+        }
+      },
+      "description": "CustomFieldConfig is a configuration to store. The server refuses a member that the\ntype does not have."
+    },
+    "v1CustomFieldConfigOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "That of an option to keep. A new one gets its ID from the server."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        }
+      },
+      "required": [
+        "name",
+        "color"
+      ]
+    },
+    "v1CustomFieldView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string",
+          "description": "Names the field in grants, requirements and values. It never changes."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "url",
+            "email",
+            "number",
+            "currency",
+            "percentage",
+            "date",
+            "date_time",
+            "checkbox",
+            "select",
+            "multi_select",
+            "user",
+            "users",
+            "work_items"
+          ]
+        },
+        "config": {
+          "$ref": "#/definitions/v1CustomFieldViewConfig"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "name",
+        "description",
+        "type",
+        "config",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1CustomFieldViewConfig": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CustomFieldViewOption"
+          },
+          "description": "In their order. Empty unless the type is select or multi_select."
+        },
+        "currency": {
+          "type": "string",
+          "description": "An ISO 4217 code, only for currency."
+        },
+        "decimals": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many decimals a value can have, for number, currency and percentage."
+        },
+        "min": {
+          "type": "string",
+          "description": "The smallest and the largest value of these types, as decimal strings."
+        },
+        "max": {
+          "type": "string"
+        }
+      },
+      "description": "Config is what a type leaves open. A member that is not set is absent.",
+      "required": [
+        "options"
+      ]
+    },
+    "v1CustomFieldViewOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "color"
+      ]
+    },
+    "v1CustomFields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1CustomFieldView"
+      }
+    },
     "v1EffectivePermissionsView": {
       "type": "object",
       "properties": {
@@ -7458,6 +8142,59 @@
         "type": "object",
         "$ref": "#/definitions/v1FeatureSetting"
       }
+    },
+    "v1FieldActivation": {
+      "type": "object",
+      "properties": {
+        "fieldId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isEnabled": {
+          "type": "boolean"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "defaultValue": {
+          "description": "null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items.",
+          "x-nullable": true
+        }
+      },
+      "required": [
+        "fieldId",
+        "isEnabled",
+        "isRequired"
+      ]
+    },
+    "v1FieldActivations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1FieldActivation"
+      }
+    },
+    "v1FieldConfiguration": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "Differs after every change of the configuration, also of what the caller may not know."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/FieldConfigurationField"
+          },
+          "description": "In their order. In a list those of the project come first."
+        }
+      },
+      "description": "FieldConfiguration tells which custom fields the work items of a project or list have,\nas far as the caller may know.",
+      "required": [
+        "revision",
+        "fields"
+      ]
     },
     "v1ForgotPasswordRequest": {
       "type": "object",
@@ -8384,6 +9121,7 @@
               "trash.purge",
               "workflow.manage",
               "work_item.configure",
+              "field.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -8644,6 +9382,7 @@
               "trash.purge",
               "workflow.manage",
               "work_item.configure",
+              "field.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -9286,14 +10025,14 @@
         },
         "key": {
           "type": "string",
-          "description": "For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field up to 64 letters, digits, underscores and hyphens. For relationship one of blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds."
+          "description": "For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship one of blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds."
         },
         "name": {
           "type": "string",
-          "description": "What people call the custom field, 1 to 100 characters. Absent for the other kinds."
+          "description": "Ignored for a custom field, which has a name already. Absent for the other kinds."
         }
       },
-      "description": "TransitionRequirement is one requirement to store. The server checks key and name,\nwhich depend on the kind.",
+      "description": "TransitionRequirement is one requirement to store. The server checks key and name,\nwhich depend on the kind. The name of a custom field comes from the field.",
       "required": [
         "kind"
       ]
@@ -10275,6 +11014,7 @@
             "trash.purge",
             "workflow.manage",
             "work_item.configure",
+            "field.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -10418,6 +11158,7 @@
             "trash.purge",
             "workflow.manage",
             "work_item.configure",
+            "field.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -10610,6 +11351,10 @@
             "WORK_ITEM_PRIORITY_NAME_TAKEN",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
+            "CUSTOM_FIELD_CHANGED",
+            "CUSTOM_FIELD_KEY_TAKEN",
+            "CUSTOM_FIELD_IN_USE",
+            "FIELD_CONFIGURATION_CHANGED",
             "WORKFLOW_CHANGED",
             "WORKFLOW_NAME_TAKEN",
             "WORKFLOW_IN_USE",

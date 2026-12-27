@@ -22,6 +22,8 @@ type Services struct {
 	WorkItemTypes      *service.WorkItemTypeService
 	WorkItemPriorities *service.WorkItemPriorityService
 	ProjectWorkItems   *service.ProjectWorkItemService
+	CustomFields       *service.CustomFieldService
+	FieldActivations   *service.FieldActivationService
 	Workflows          *service.WorkflowService
 	Navigations        *service.NavigationService
 	Preferences        *service.PreferencesService

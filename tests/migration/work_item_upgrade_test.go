@@ -37,9 +37,9 @@ func TestWorkItemUpgrade(t *testing.T) {
 	}
 	roles := []upgraded{
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e1", Name: "Boss", Preset: "owner", Permissions: []string{"folder.view", "project.update", "workspace.update"}},
-			workspaceID, []string{"folder.view", "project.update", "work_item.configure", "workspace.update"}},
+			workspaceID, []string{"field.manage", "folder.view", "project.update", "work_item.configure", "workspace.update"}},
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e2", Name: "Admin", Preset: "admin", Permissions: []string{"workspace.update"}},
-			workspaceID, []string{"work_item.configure", "workspace.update"}},
+			workspaceID, []string{"field.manage", "work_item.configure", "workspace.update"}},
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e3", Name: "Member", Preset: "member", Permissions: []string{"work_item.create", "workspace.update"}},
 			workspaceID, []string{"work_item.create", "workspace.update"}},
 		// A custom role is no preset, whatever it grants.
@@ -53,8 +53,8 @@ func TestWorkItemUpgrade(t *testing.T) {
 		state.InsertWorkspaceRole(t, r.workspaceID, r.StoredRole)
 	}
 	state.AssignRole(t, workspaceID, workspaceID, owner.ID, roles[0].ID)
-	const projectID = "01930000-0000-7000-8000-0000000000d1"
-	state.InsertProject(t, workspaceID, projectID, "LEGACY", "01930000-0000-7000-8000-0000000000d2", "Existing")
+	const projectID, listID = "01930000-0000-7000-8000-0000000000d1", "01930000-0000-7000-8000-0000000000d2"
+	state.InsertProject(t, workspaceID, projectID, "LEGACY", listID, "Existing")
 
 	const migration = "00017_work_items.sql"
 	migrate := olderMigrations(t, migration)
@@ -69,7 +69,7 @@ func TestWorkItemUpgrade(t *testing.T) {
 				t.Errorf("%s %s grants %v, want %v", when, r.Name, got, want)
 			}
 		}
-		for _, table := range []string{"work_item_types", "work_item_priorities", "project_work_item_types", "project_labels"} {
+		for _, table := range []string{"work_item_types", "work_item_priorities", "project_work_item_types", "project_labels", "custom_fields", "field_activations"} {
 			if got := state.HasTable(t, table); got != migrated {
 				t.Errorf("%s the table %s exists = %t, want %t", when, table, got, migrated)
 			}
@@ -95,10 +95,12 @@ func TestWorkItemUpgrade(t *testing.T) {
 		s.choice(t, priorityCatalog, s.owner, `{"name":"Used","color":"#123abc"}`, 201, "")
 		s.restrictTypes(t, s.owner, projectID, s.offers(t, projectID).UpdatedAt, []string{used.ID}, 200, "")
 		s.label(t, s.owner, projectID, `{"name":"Used","color":"#123abc"}`, 201, "")
+		s.enable(t, "projects/"+projectID, activation(s.field(t, "used", "Used", "text", ""), true, true, `"Used"`))
 	}()
 	rollBack()
-	// The former release would not know the permission in a custom role either.
+	// The former release would not know the permissions in a custom role either.
 	state.AddGrant(t, roles[3].ID, "work_item.configure", "ALL", "")
+	state.AddGrant(t, roles[3].ID, "field.manage", "ALL", "")
 	migrate("down")
 	requireState("after the rollback", false)
 	migrate("up")
@@ -115,6 +117,8 @@ func TestWorkItemUpgrade(t *testing.T) {
 	if got := s.offers(t, projectID); got.Restricted || len(got.Types)+len(got.Priorities)+len(got.Labels) != 0 {
 		t.Errorf("the project offers %+v before the seed, want nothing and no restriction", got)
 	}
+	s.requireCustomFields(t)
+	s.requireFieldsOf(t, s.owner, "lists/"+listID)
 	// Somebody can be faster than the seed, which then keeps their type.
 	early, _ := s.choice(t, typeCatalog, s.owner, `{"name":"Bug","color":"#123abc"}`, 201, "")
 	seed()

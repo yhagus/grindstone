@@ -155,9 +155,15 @@ func (w workspaceWriter) InsertWorkspace(ctx context.Context, created biz.Worksp
 	return takeWorkspace(currentWorkspaces(tx).Where("workspaces.id = ?", created.ID))
 }
 
+// nextUpdate dates a change of a workspace now, or right after the previous one
+// when the clock is not past that. Clients recognize a change by its date.
+func nextUpdate() clause.Expr {
+	return gorm.Expr("GREATEST(?, updated_at + interval '1 microsecond')", time.Now().UTC())
+}
+
 func (w workspaceWriter) SetOwner(ctx context.Context, id, ownerID string) (biz.Workspace, error) {
 	tx := w.tx.WithContext(ctx)
-	changes := map[string]any{"owner_id": ownerID, "updated_at": time.Now().UTC()}
+	changes := map[string]any{"owner_id": ownerID, "updated_at": nextUpdate()}
 	if err := tx.Model(&workspace{}).Where("id = ?", id).Updates(changes).Error; err != nil {
 		return biz.Workspace{}, err
 	}
@@ -166,7 +172,7 @@ func (w workspaceWriter) SetOwner(ctx context.Context, id, ownerID string) (biz.
 
 func (w workspaceWriter) UpdateWorkspace(ctx context.Context, changed biz.Workspace) (biz.Workspace, error) {
 	tx := w.tx.WithContext(ctx)
-	changes := map[string]any{"name": changed.Name, "updated_at": time.Now().UTC()}
+	changes := map[string]any{"name": changed.Name, "updated_at": nextUpdate()}
 	if err := tx.Model(&workspace{}).Where("id = ?", changed.ID).Updates(changes).Error; err != nil {
 		return biz.Workspace{}, err
 	}

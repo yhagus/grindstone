@@ -68,6 +68,8 @@ message ListWorkspacesResponse {
 message GetWorkspaceRequest { string workspace_id = 1; }
 message UpdateWorkspaceRequest {
   string workspace_id = 1;
+  // updated_at of the WorkspaceView that the edit started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
   optional string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
   optional string slug = 3 [(buf.validate.field).string = {min_len: 2 max_len: 40 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
 }

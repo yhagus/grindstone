@@ -117,7 +117,8 @@ func testOwnerStays(t *testing.T, a identityAdmin) {
 			if got := decoded[account](t, a.read(t, owner)).held(); got != change.held {
 				t.Errorf("after %s the owner holds %s, want %s", change.body, got, change.held)
 			}
-			apiHTTP(t, a.base, "PATCH", "workspaces/"+w.ID, `{"name":"harbour"}`, token, 200, "")
+			b, _ := apiHTTP(t, a.base, "PATCH", "workspaces/"+w.ID, changeBody(w, `"name":"harbour"`), token, 200, "")
+			w = decoded[workspace](t, b)
 		}
 	})
 }
@@ -171,7 +172,7 @@ func testTransfer(t *testing.T, a identityAdmin) {
 			a.requireOwner(t, token, w.ID, "heir")
 
 			for _, c := range []struct{ method, path, body string }{
-				{"PATCH", "", `{"name":"Mine again"}`},
+				{"PATCH", "", changeBody(got, `"name":"Mine again"`)},
 				{"GET", "/invitations", ""},
 				{"POST", "/invitations", `{"email":"crony@people.test"}`},
 				{"DELETE", "/members/" + heir.ID, ""},
@@ -179,7 +180,7 @@ func testTransfer(t *testing.T, a identityAdmin) {
 			} {
 				apiHTTP(t, a.base, c.method, "workspaces/"+w.ID+c.path, c.body, token, 403, "AUTH_FORBIDDEN")
 			}
-			apiHTTP(t, a.base, "PATCH", "workspaces/"+w.ID, `{"name":"Inherited"}`, heirToken, 200, "")
+			apiHTTP(t, a.base, "PATCH", "workspaces/"+w.ID, changeBody(got, `"name":"Inherited"`), heirToken, 200, "")
 			apiHTTP(t, a.base, "POST", "workspaces/"+w.ID+"/leave", "", heirToken, 409, "WORKSPACE_OWNER_PROTECTED")
 			apiHTTP(t, a.base, "DELETE", "users/"+heir.ID, "", a.token, 409, "WORKSPACE_OWNER_PROTECTED")
 
@@ -293,9 +294,10 @@ func testOwnerWithoutRoles(t *testing.T, a identityAdmin) {
 				deputyToken = selected(t, a.base, deputyToken, "staff").AccessToken
 			}
 			a.transfer(t, deputyToken, w.ID, deputy.ID, 403, "AUTH_FORBIDDEN")
-			apiHTTP(t, a.base, "PATCH", path, `{"name":"Deputised"}`, deputyToken, 403, "AUTH_FORBIDDEN")
+			apiHTTP(t, a.base, "PATCH", path, changeBody(w, `"name":"Deputised"`), deputyToken, 403, "AUTH_FORBIDDEN")
 
-			apiHTTP(t, a.base, "PATCH", path, `{"name":"roleless"}`, token, 200, "")
+			b, _ := apiHTTP(t, a.base, "PATCH", path, changeBody(w, `"name":"roleless"`), token, 200, "")
+			w = decoded[workspace](t, b)
 			i := a.invite(t, token, w.ID, "deputy-guest")
 			apiHTTP(t, a.base, "GET", path+"/invitations", "", token, 200, "")
 			apiHTTP(t, a.base, "DELETE", path+"/invitations/"+i.ID, "", token, 204, "")

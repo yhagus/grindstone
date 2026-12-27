@@ -48,6 +48,9 @@ const (
 	// InvitationUnavailable rejects issuing and accepting invitations outside
 	// local mail mode.
 	InvitationUnavailable Failure = "INVITATION_UNAVAILABLE"
+	// WorkspaceChanged rejects an edit that started from an earlier state of the
+	// workspace.
+	WorkspaceChanged Failure = "WORKSPACE_CHANGED"
 	// WorkspaceOwnerRequired rejects a workspace that an Administrator creates
 	// without naming its owner.
 	WorkspaceOwnerRequired Failure = "WORKSPACE_OWNER_REQUIRED"

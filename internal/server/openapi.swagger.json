@@ -1455,7 +1455,7 @@
         ]
       },
       "patch": {
-        "description": "Changes the given fields, as the owner. A former address keeps leading to the workspace. Fails with 403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409 WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN.",
+        "description": "Changes the given fields, as the owner. A former address keeps leading to the workspace. Fails with 403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409 WORKSPACE_CHANGED when the workspace changed after the edit started, 409 WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN.",
         "operationId": "WorkspaceService_UpdateWorkspace",
         "responses": {
           "200": {
@@ -1482,7 +1482,7 @@
           {
             "name": "body",
             "in": "body",
-            "required": false,
+            "required": true,
             "schema": {
               "$ref": "#/definitions/WorkspaceServiceUpdateWorkspaceBody"
             }
@@ -1997,6 +1997,11 @@
     "WorkspaceServiceUpdateWorkspaceBody": {
       "type": "object",
       "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the workspace that the edit started from. Send it exactly as received."
+        },
         "name": {
           "type": "string",
           "maxLength": 200,
@@ -2009,7 +2014,10 @@
           "minLength": 2,
           "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
         }
-      }
+      },
+      "required": [
+        "updatedAt"
+      ]
     },
     "v1AcceptInvitationRequest": {
       "type": "object",
@@ -3384,6 +3392,7 @@
             "REGISTRATION_MODE_UNAVAILABLE",
             "SIGN_IN_PROVIDER_REQUIRED",
             "INVITATION_UNAVAILABLE",
+            "WORKSPACE_CHANGED",
             "WORKSPACE_OWNER_INELIGIBLE",
             "WORKSPACE_SLUG_RESERVED",
             "WORKSPACE_SLUG_TAKEN",

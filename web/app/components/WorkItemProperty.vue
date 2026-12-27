@@ -46,6 +46,16 @@ function handleFocusOut({ relatedTarget }: FocusEvent): void {
   void commit();
 }
 
+// A disclosure hides its controls until it is open.
+props.edit.registerControls((field) => {
+  const disclosure = frame.value?.querySelector("details");
+  if (disclosure) disclosure.open = true;
+  const control =
+    frame.value?.querySelector<HTMLElement>(`[name="${field}"]`) ??
+    frame.value?.querySelector<HTMLElement>("summary, input, select, textarea, button");
+  control?.focus();
+});
+
 /** Runs what a button of the notice does. The notice, and the focus in it, can be gone afterwards. */
 async function decide(run: () => unknown): Promise<void> {
   await run();

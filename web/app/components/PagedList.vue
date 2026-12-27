@@ -56,14 +56,6 @@ async function loadRequestedPage() {
   return answer.page > lastPage ? props.load(lastPage) : answer;
 }
 
-function countPages({ total, limit }: { total: number; limit: number }): number {
-  return Math.max(1, Math.ceil(total / limit));
-}
-
-function goToPage(page: number): void {
-  if (page >= 1 && page <= pages.value) requestedPage.value = page;
-}
-
 async function reload(): Promise<void> {
   await refresh();
 }
@@ -107,31 +99,7 @@ defineExpose({ showFirstPage, checkAgain });
 
   <div v-else-if="list" class="space-y-4">
     <slot name="summary" :total="list.total" />
-    <nav
-      v-if="pages > 1"
-      :aria-label="messages.paging.name"
-      class="flex flex-wrap items-center gap-3 text-sm"
-    >
-      <Button
-        variant="outline"
-        size="sm"
-        class="aria-disabled:opacity-50"
-        :aria-disabled="list.page === 1"
-        @click="goToPage(list.page - 1)"
-      >
-        {{ messages.paging.previous }}
-      </Button>
-      <p role="status">{{ messages.paging.position(list.page, pages) }}</p>
-      <Button
-        variant="outline"
-        size="sm"
-        class="aria-disabled:opacity-50"
-        :aria-disabled="list.page === pages"
-        @click="goToPage(list.page + 1)"
-      >
-        {{ messages.paging.next }}
-      </Button>
-    </nav>
+    <PageNavigation :page="list.page" :pages="pages" @go="requestedPage = $event" />
 
     <slot v-if="list.items.length === 0" name="empty">
       <p role="status" class="text-muted-foreground">{{ empty }}</p>

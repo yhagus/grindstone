@@ -35,9 +35,9 @@ type WorkItemActivity struct {
 type FieldChange struct {
 	// Field is the key that ViewWorkItemField names, or that of the title or the status.
 	Field string
-	// Before and After are nil for no value, a string, a NamedReference or a
-	// []NamedReference. A stored one is what encoding/json reads of these. They hold the
-	// names of the time of the change.
+	// Before and After are nil for no value, a string, a bool, a NamedReference, a
+	// []NamedReference or a []ItemReference. A stored one is what encoding/json reads of
+	// these. They hold the names of the time of the change.
 	Before, After any
 }
 
@@ -51,7 +51,7 @@ func newItemActivity(kind ActivityKind, i WorkItem, actor Actor, changes []Field
 		At: time.Now().UTC(), Changes: changes}, nil
 }
 
-// itemFieldValues are the fields that the history follows, in the order in which people see
+// itemFieldValues are the fields that the history follows besides custom ones, in the order in which people see
 // them. A field without a value is nil.
 var itemFieldValues = []struct {
 	key   string
@@ -91,7 +91,7 @@ func referencesValue(references []NamedReference) any {
 	return references
 }
 
-// itemChanges returns the fields in which after differs from before.
+// itemChanges returns the fields in which after differs from before, the custom ones last.
 func itemChanges(before, after WorkItem) []FieldChange {
 	var changes []FieldChange
 	for _, f := range itemFieldValues {
@@ -99,7 +99,7 @@ func itemChanges(before, after WorkItem) []FieldChange {
 			changes = append(changes, FieldChange{Field: f.key, Before: was, After: is})
 		}
 	}
-	return changes
+	return append(changes, customChanges(before, after)...)
 }
 
 // activityWriter adds to the history of work items.
@@ -166,12 +166,33 @@ func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspace
 		for n := range page {
 			page[n].Changes = slices.DeleteFunc(page[n].Changes, func(c FieldChange) bool { return !reached.Views(c.Field) })
 		}
-		return nil
+		return hideActivityItems(ctx, r, actor, workspace.ID, page)
 	})
 	if err != nil {
 		return nil, false, err
 	}
 	return page, more, nil
+}
+
+// hideActivityItems leaves out of entries what they tell about work items that the actor may
+// not view now.
+func hideActivityItems(ctx context.Context, r itemReferenceReader, actor Actor, workspaceID string, entries []WorkItemActivity) error {
+	var ids []string
+	for _, e := range entries {
+		for _, c := range e.Changes {
+			ids = slices.Concat(ids, itemIDsIn(c.Before), itemIDsIn(c.After))
+		}
+	}
+	hides, err := hiddenItems(ctx, r, actor, workspaceID, ids)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		for n, c := range e.Changes {
+			e.Changes[n].Before, e.Changes[n].After = withoutItems(c.Before, hides), withoutItems(c.After, hides)
+		}
+	}
+	return nil
 }
 
 // WorkItemChangedEvent tells the consumers of the outbox about a new entry in the history of a

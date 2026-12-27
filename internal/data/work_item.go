@@ -122,7 +122,8 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 	return items, nil
 }
 
-// takeWorkItem returns the only work item for which the condition holds, or biz.NotFound.
+// takeWorkItem returns the only work item for which the condition holds, with its custom
+// fields, or biz.NotFound.
 func takeWorkItem(db *gorm.DB, condition string, args ...any) (biz.WorkItem, error) {
 	found, err := findWorkItems(db, condition, args...)
 	if err != nil {
@@ -131,7 +132,8 @@ func takeWorkItem(db *gorm.DB, condition string, args ...any) (biz.WorkItem, err
 	if len(found) == 0 {
 		return biz.WorkItem{}, biz.NotFound
 	}
-	return found[0], nil
+	found[0].CustomFields, err = itemFieldValues(db.Session(&gorm.Session{NewDB: true}), found[0].ID)
+	return found[0], err
 }
 
 // WithWorkItemSnapshot implements biz.WorkItemRepo.
@@ -222,8 +224,13 @@ func (w workspaceWriter) WorkItem(ctx context.Context, workspaceID, id string) (
 }
 
 func (w workspaceWriter) MemberNames(ctx context.Context, workspaceID string, ids []string) ([]biz.NamedReference, error) {
+	return (&Store{db: w.tx}).MemberNames(ctx, workspaceID, ids)
+}
+
+// MemberNames implements biz.WorkItemSnapshot.
+func (s *Store) MemberNames(ctx context.Context, workspaceID string, ids []string) ([]biz.NamedReference, error) {
 	var names []biz.NamedReference
-	err := w.tx.WithContext(ctx).Table("workspace_memberships").Select("users.id, users.name").Joins("JOIN users ON users.id = workspace_memberships.user_id").
+	err := s.db.WithContext(ctx).Table("workspace_memberships").Select("users.id, users.name").Joins("JOIN users ON users.id = workspace_memberships.user_id").
 		Where("workspace_memberships.workspace_id = ? AND users.id = ANY(?::uuid[])", workspaceID, anyOf(ids)).Order("users.name, users.id").Scan(&names).Error
 	return names, err
 }
@@ -256,7 +263,7 @@ func (w workspaceWriter) InsertWorkItem(ctx context.Context, i biz.WorkItem) err
 func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem) error {
 	tx := w.tx.WithContext(ctx)
 	row := newWorkItemRow(i)
-	changes := map[string]any{"type_id": row.TypeID, "priority_id": row.PriorityID, "title": row.Title, "description": row.Description,
+	changes := map[string]any{"status_id": row.StatusID, "type_id": row.TypeID, "priority_id": row.PriorityID, "title": row.Title, "description": row.Description,
 		"start_date": row.StartDate, "due_date": row.DueDate, "review_link": row.ReviewLink, "updated_at": nextUpdate()}
 	if err := tx.Model(&workItem{}).Where("workspace_id = ? AND id = ?", i.WorkspaceID, i.ID).UpdateColumns(changes).Error; err != nil {
 		return err

@@ -20,6 +20,9 @@ type WorkItemValues struct {
 	PrimaryAssigneeID *string
 	// StartDate and DueDate are written as YYYY-MM-DD.
 	StartDate, DueDate, ReviewLink *string
+	// CustomFields are values by the key of a custom field, as encoding/json reads them. One
+	// that is none takes the present value away.
+	CustomFields map[string]FieldValue
 }
 
 // canonical returns v with its IDs as PostgreSQL writes them.
@@ -34,13 +37,14 @@ func (v WorkItemValues) canonical() WorkItemValues {
 	return v
 }
 
-// people returns the IDs of the users that v names.
+// people returns the IDs of the users that v names. Any ID in a custom field can be that of
+// a user.
 func (v WorkItemValues) people() []string {
 	var primary string
 	var assignees []string
 	replace(&primary, v.PrimaryAssigneeID)
 	replace(&assignees, v.AssigneeIDs)
-	return append(named(primary), assignees...)
+	return slices.Concat(named(primary), assignees, namedIDs(v.CustomFields))
 }
 
 // namedField is a field that a WorkItemValues names.
@@ -50,9 +54,9 @@ type namedField struct {
 	differs bool
 }
 
-// named returns the fields that v names, in their order, compared with those of i. v is
-// canonical.
-func (v WorkItemValues) named(i WorkItem) []namedField {
+// standardNamed returns the fields that v names, except custom ones, in their order,
+// compared with those of i. v is canonical.
+func (v WorkItemValues) standardNamed(i WorkItem) []namedField {
 	var fields []namedField
 	text := func(key string, value *string, present string) {
 		if value != nil {
@@ -102,16 +106,19 @@ func (p itemPlace) fields() FieldPlace {
 // itemValuesReader reads what decides whether a work item can have some values.
 type itemValuesReader interface {
 	accessReader
-	// MemberNames is that of WorkItemWriter.
+	itemReferenceReader
+	// MemberNames returns those of the users with ids who are members of the workspace,
+	// by name.
 	MemberNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
 }
 
-// valued returns i, in the list at p, with the values of v, which is canonical. settings
+// valued returns i, in the list at p, with the values of v, which is canonical, those in the
+// custom fields with keys included. settings
 // are those of the project. What i has already may stay, also when it could not be chosen
 // any more. valued returns every failure about v joined: UnavailableType, UnknownPriority,
-// UnknownLabel, AssigneeIneligible, UnassignedPrimary, InvalidStartDate, InvalidDueDate and
-// InvalidReviewLink.
-func (v WorkItemValues) valued(ctx context.Context, r itemValuesReader, p itemPlace, settings WorkItemSettings, i WorkItem) (WorkItem, error) {
+// UnknownLabel, AssigneeIneligible, UnassignedPrimary, InvalidStartDate, InvalidDueDate,
+// InvalidReviewLink and what itemFieldEditor.fill does.
+func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p itemPlace, settings WorkItemSettings, i WorkItem, keys []string) (WorkItem, error) {
 	var refused error
 	replace(&i.Title, v.Title)
 	replace(&i.Description, v.Description)
@@ -145,8 +152,13 @@ func (v WorkItemValues) valued(ctx context.Context, r itemValuesReader, p itemPl
 		}
 	}
 	refused = errors.Join(refused, v.schedule(&i))
-	err := v.assign(ctx, r, p, &i)
+	err := v.assign(ctx, custom.reader, p, &i)
 	if err != nil && !errors.Is(err, AssigneeIneligible) && !errors.Is(err, UnassignedPrimary) {
+		return WorkItem{}, err
+	}
+	refused = errors.Join(refused, err)
+	i, err = custom.fill(ctx, i, v.CustomFields, keys)
+	if _, invalid := errors.AsType[RefusedValues](err); err != nil && !invalid {
 		return WorkItem{}, err
 	}
 	return i, errors.Join(refused, err)

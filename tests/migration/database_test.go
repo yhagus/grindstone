@@ -90,6 +90,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("project work items", testProjectWorkItems)
 	t.Run("work items", testWorkItems)
 	t.Run("work item edits", testWorkItemEdits)
+	t.Run("work item fields", testWorkItemFields)
 	t.Run("found work items", testFoundWorkItems)
 	t.Run("field activations", testFieldActivations)
 	t.Run("tree", testTree)

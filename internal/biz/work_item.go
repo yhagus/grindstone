@@ -32,6 +32,9 @@ type WorkItem struct {
 	StartDate, DueDate string
 	// ReviewLink is an http or https URL, empty for none.
 	ReviewLink string
+	// CustomFields are the values in custom fields, in any order. They are missing in a list
+	// of work items.
+	CustomFields []ItemFieldValue
 	// CreatedBy is empty once the user is deleted.
 	CreatedBy NamedReference
 	// ArchivedAt is nil unless the work item is set aside.
@@ -102,19 +105,78 @@ var editableItemFields = []string{titleField, DescriptionField, TypeItemField, P
 type ReachedWorkItem struct {
 	WorkItem
 	rights Decision
+	// fields are the custom fields that the work item has: those that count in its list,
+	// enabled or not. They are missing in a list of work items.
+	fields []ConfiguredField
+	// transitions are those of the workflow that lead from the present status.
+	transitions []Transition
+	// hides reports whether the user may not view the work item with an ID, which has to be
+	// one to which this one refers. It is missing in a list of work items.
+	hides func(id string) bool
 }
+
+// Viewable reports whether the user may view the work item at all. Otherwise tell them
+// nothing about it but its ID and UpdatedAt, after a change that they could make.
+func (i ReachedWorkItem) Viewable() bool { return i.rights.Allows(ViewWorkItem) }
 
 // Views reports whether the user may view the field with key. Whoever may view the work
 // item sees its title, key, status, place, creator and dates without asking. Leave out any
 // other field of which Views says no, without a trace.
-func (i ReachedWorkItem) Views(key string) bool { return i.rights.viewsItemField(key) }
+func (i ReachedWorkItem) Views(key string) bool { return i.Viewable() && i.rights.viewsItemField(key) }
 
-// EditableFields returns the keys of the fields that the user may edit, in their order.
+// VisibleValues returns the value of each custom field that the user may view, by key: of
+// those that the list enables, nil for none, and of every other one with a value. A work
+// item that the user may not view is left out of the value that refers to it.
+func (i ReachedWorkItem) VisibleValues() map[string]FieldValue {
+	values := map[string]FieldValue{}
+	for _, c := range i.visibleFields() {
+		v, _ := i.seen(i.hides).customValue(c.Key)
+		values[c.Key] = v.Value
+	}
+	return values
+}
+
+// visibleFields returns the custom fields that the list enables and those with a value, as
+// far as the user may view them.
+func (i ReachedWorkItem) visibleFields() []CustomField {
+	var visible []CustomField
+	for _, c := range i.fields {
+		if c.Enabled && i.Views(c.Field.Key) {
+			visible = append(visible, c.Field)
+		}
+	}
+	for _, v := range i.CustomFields {
+		if c, _ := fieldKeyed(i.fields, v.Field.Key); !c.Enabled && i.Views(v.Field.Key) {
+			visible = append(visible, v.Field)
+		}
+	}
+	return visible
+}
+
+// GrantedTransitions returns the transitions from the present status for which the user
+// holds a grant. The work item can still lack what one requires.
+func (i ReachedWorkItem) GrantedTransitions() []Transition {
+	var granted []Transition
+	for _, t := range i.transitions {
+		if i.rights.Permits(Action{Permission: TransitionWorkItem, Target: t.Target()}) {
+			granted = append(granted, t)
+		}
+	}
+	return granted
+}
+
+// EditableFields returns the keys of the fields that the user may edit, in their order. A
+// custom field that they may not view is not among them, because its key would disclose it.
 func (i ReachedWorkItem) EditableFields() []string {
 	editable := []string{}
 	for _, key := range editableItemFields {
 		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: key}) {
 			editable = append(editable, key)
+		}
+	}
+	for _, f := range i.visibleFields() {
+		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: f.Key}) {
+			editable = append(editable, f.Key)
 		}
 	}
 	return editable
@@ -140,6 +202,20 @@ type workItemReader interface {
 	WorkItem(ctx context.Context, workspaceID, id string) (WorkItem, error)
 }
 
+// transitionsReader reads where work items can go.
+type transitionsReader interface {
+	// TransitionsFrom returns the transitions of the workspace that lead from one of the
+	// statuses, without their requirements, in the order of the statuses that they lead to.
+	TransitionsFrom(ctx context.Context, workspaceID string, statusIDs []string) ([]Transition, error)
+}
+
+// itemDetailReader reads what a user may do with a work item.
+type itemDetailReader interface {
+	fieldActivationReader
+	itemReferenceReader
+	transitionsReader
+}
+
 // itemPlaceReader reads the lists of work items and what work items there can be.
 type itemPlaceReader interface {
 	fieldPlaceReader
@@ -153,6 +229,8 @@ type WorkItemSnapshot interface {
 	workspaceAccessReader
 	navigationReader
 	itemPlaceReader
+	itemValuesReader
+	itemDetailReader
 	workItemReader
 	// WorkItemAt returns the work item with a current or former key, whose identifier is
 	// written in capitals, or NotFound.
@@ -178,16 +256,19 @@ type WorkItemRepo interface {
 type WorkItemWriter interface {
 	peopleLocker
 	itemPlaceReader
+	itemValuesReader
+	itemDetailReader
 	workItemReader
-	// MemberNames returns those of the users with ids who are members of the workspace,
-	// by name.
-	MemberNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
 	// InsertWorkItem stores i under the next key of its project, which nobody had before.
-	// It ignores the key of i.
+	// It ignores the key of i and its custom fields.
 	InsertWorkItem(ctx context.Context, i WorkItem) error
-	// UpdateWorkItem stores what EditWorkItemField can change and makes UpdatedAt later.
-	// Call it with the users locked whom PeopleAround returns, and those newly assigned.
+	// UpdateWorkItem stores the status of i and what EditWorkItemField can change, except
+	// custom fields, and makes UpdatedAt later. Call it with the users locked whom
+	// PeopleAround returns, and those newly assigned.
 	UpdateWorkItem(ctx context.Context, i WorkItem) error
+	// SaveFieldValues makes the values of i its only ones in the custom fields with keys.
+	// Lock the users to whom they refer first, as for UpdateWorkItem.
+	SaveFieldValues(ctx context.Context, i WorkItem, keys []string) error
 	activityWriter
 	OutboxWriter
 }
@@ -240,7 +321,11 @@ func (uc WorkItemUsecase) find(ctx context.Context, actor Actor, workspaceID str
 		if err != nil {
 			return err
 		}
-		found, err = reachWorkItem(ctx, r, actor, i)
+		reached, err := reachWorkItem(ctx, r, actor, i)
+		if err != nil {
+			return err
+		}
+		found, err = reached.detailed(ctx, r, actor)
 		return err
 	})
 	if err != nil {
@@ -260,7 +345,30 @@ func reachWorkItem(ctx context.Context, r accessReader, actor Actor, i WorkItem)
 	if !rights.Allows(ViewWorkItem) {
 		return ReachedWorkItem{}, NotFound
 	}
-	return ReachedWorkItem{i, rights}, nil
+	return ReachedWorkItem{WorkItem: i, rights: rights}, nil
+}
+
+// detailed returns i, whose rights are those of the actor, with everything else that a
+// ReachedWorkItem tells.
+func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor Actor) (ReachedWorkItem, error) {
+	fields, err := r.CustomFields(ctx, i.WorkspaceID)
+	if err != nil {
+		return ReachedWorkItem{}, err
+	}
+	if i.fields, err = placedFields(ctx, r, i.place(), fields); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	var referred []string
+	for _, v := range i.CustomFields {
+		for _, item := range v.Items {
+			referred = append(referred, item.ID)
+		}
+	}
+	if i.hides, err = hiddenItems(ctx, r, actor, i.WorkspaceID, referred); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	i.transitions, err = r.TransitionsFrom(ctx, i.WorkspaceID, []string{i.Status.ID})
+	return i, err
 }
 
 // WorkItems returns limit of the work items that match and that the actor may view after
@@ -280,8 +388,22 @@ func (uc WorkItemUsecase) WorkItems(ctx context.Context, actor Actor, workspaceI
 			return err
 		}
 		total = count
+		var statuses []string
 		for _, i := range items {
-			page = append(page, ReachedWorkItem{i, state.DecideOn(actor.UserID, i.resource())})
+			statuses = append(statuses, i.Status.ID)
+		}
+		transitions, err := r.TransitionsFrom(ctx, workspace.ID, statuses)
+		if err != nil {
+			return err
+		}
+		for _, i := range items {
+			reached := ReachedWorkItem{WorkItem: i, rights: state.DecideOn(actor.UserID, i.resource())}
+			for _, t := range transitions {
+				if t.FromStatusID == i.Status.ID {
+					reached.transitions = append(reached.transitions, t)
+				}
+			}
+			page = append(page, reached)
 		}
 		return nil
 	})

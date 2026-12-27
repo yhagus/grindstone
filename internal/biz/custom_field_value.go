@@ -43,6 +43,13 @@ type fieldReferences struct {
 // and limits of f or references do not allow. It is the only place that decides what a
 // custom field can hold.
 func (f CustomField) value(ctx context.Context, raw FieldValue, references fieldReferences) (FieldValue, error) {
+	if ids, stored := raw.([]string); stored {
+		entries := make([]any, len(ids))
+		for i, id := range ids {
+			entries[i] = id
+		}
+		raw = entries
+	}
 	switch raw := raw.(type) {
 	case nil:
 		return nil, nil

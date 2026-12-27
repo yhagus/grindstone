@@ -110,8 +110,9 @@ func (uc AccountUsecase) admit(policy AdmissionPolicy, email string) error {
 // VerifyOnRegister is set, its verification mail, all in one transaction. It
 // returns RegistrationClosed before the seed and while visitors need an
 // invitation, EmailDomainNotAllowed outside the approved domains and
-// LocalSignInDisabled when the account could not sign in.
-func (uc AccountUsecase) Register(ctx context.Context, email, password, name string) (Profile, error) {
+// LocalSignInDisabled when the account could not sign in. language is what the
+// request asks for, as in every operation here that sends mail.
+func (uc AccountUsecase) Register(ctx context.Context, email, password, name string, language Language) (Profile, error) {
 	email = NormalizeEmail(email)
 	initialized, err := uc.Repo.Initialized(ctx)
 	if err != nil {
@@ -150,7 +151,7 @@ func (uc AccountUsecase) Register(ctx context.Context, email, password, name str
 			return err
 		}
 		if uc.VerifyOnRegister {
-			if err := uc.mailVerification(ctx, w, u); err != nil {
+			if err := uc.mailVerification(ctx, w, u, language); err != nil {
 				return err
 			}
 		}
@@ -163,13 +164,13 @@ func (uc AccountUsecase) Register(ctx context.Context, email, password, name str
 // ResendVerification mails a new verification link, voiding earlier ones,
 // when email belongs to an unverified account, and silently does nothing
 // otherwise so callers cannot probe for accounts.
-func (uc AccountUsecase) ResendVerification(ctx context.Context, email string) error {
+func (uc AccountUsecase) ResendVerification(ctx context.Context, email string, language Language) error {
 	return uc.Repo.WithAccountTransaction(ctx, func(w AccountWriter) error {
 		u, found, err := w.LockUserByEmail(ctx, NormalizeEmail(email))
 		if err != nil || !found || u.EmailVerified {
 			return err
 		}
-		return uc.mailVerification(ctx, w, u)
+		return uc.mailVerification(ctx, w, u, language)
 	})
 }
 
@@ -189,7 +190,7 @@ func (uc AccountUsecase) VerifyEmail(ctx context.Context, token string) error {
 // email belongs to an account, and silently does nothing otherwise so callers
 // cannot probe for accounts. It returns LocalSignInDisabled for every address
 // while a password lets nobody sign in.
-func (uc AccountUsecase) ForgotPassword(ctx context.Context, email string) (err error) {
+func (uc AccountUsecase) ForgotPassword(ctx context.Context, email string, language Language) (err error) {
 	event := AuditEvent{Action: AuditPasswordResetRequest}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if err := requireLocalSignIn(ctx, uc.Repo); err != nil {
@@ -205,8 +206,7 @@ func (uc AccountUsecase) ForgotPassword(ctx context.Context, email string) (err 
 		if err != nil {
 			return err
 		}
-		_, err = uc.Outbox.Record(ctx, w, NewMail(MailResetPassword, MailPayload{To: u.Email, Name: u.Name, Token: token}, expiresAt))
-		return err
+		return uc.recordMail(ctx, w, u, language, MailResetPassword, token, expiresAt)
 	})
 }
 
@@ -253,7 +253,7 @@ func (uc AccountUsecase) ResetPassword(ctx context.Context, token, password stri
 // ChangePassword replaces the signed-in user's password after checking the
 // current one, revokes their other sessions and mails them a notice. It
 // returns InvalidCurrentPassword when current is wrong.
-func (uc AccountUsecase) ChangePassword(ctx context.Context, id Identity, current, next string) (err error) {
+func (uc AccountUsecase) ChangePassword(ctx context.Context, id Identity, current, next string, language Language) (err error) {
 	event := AuditEvent{Action: AuditPasswordChange, TargetType: TargetUser, TargetID: id.Profile.ID}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	digest, err := argon2id.CreateHash(next, argon2id.DefaultParams)
@@ -286,8 +286,7 @@ func (uc AccountUsecase) ChangePassword(ctx context.Context, id Identity, curren
 			return err
 		}
 		event.Details = map[string]any{"revoked_sessions": len(revoked)}
-		_, err = uc.Outbox.Record(ctx, w, NewMail(MailPasswordChanged, MailPayload{To: u.Email, Name: u.Name}, time.Time{}))
-		return err
+		return uc.recordMail(ctx, w, u, language, MailPasswordChanged, "", time.Time{})
 	})
 	if err != nil {
 		return err
@@ -306,11 +305,18 @@ func (uc AccountUsecase) deny(ctx context.Context, sessions []string) error {
 }
 
 // mailVerification issues a verification token for u and records its mail.
-func (uc AccountUsecase) mailVerification(ctx context.Context, w AccountWriter, u User) error {
+func (uc AccountUsecase) mailVerification(ctx context.Context, w AccountWriter, u User, language Language) error {
 	token, expiresAt, err := IssueToken(ctx, w, u.ID, PurposeEmailVerification, uc.VerificationTTL)
 	if err != nil {
 		return err
 	}
-	_, err = uc.Outbox.Record(ctx, w, NewMail(MailVerifyEmail, MailPayload{To: u.Email, Name: u.Name, Token: token}, expiresAt))
+	return uc.recordMail(ctx, w, u, language, MailVerifyEmail, token, expiresAt)
+}
+
+// recordMail records one mail to u within w's transaction. It is the only
+// place that decides the language of a mail, which is the requested one.
+func (uc AccountUsecase) recordMail(ctx context.Context, w AccountWriter, u User, requested Language, kind, token string, expiresAt time.Time) error {
+	payload := MailPayload{To: u.Email, Name: u.Name, Token: token, Language: requested}
+	_, err := uc.Outbox.Record(ctx, w, NewMail(kind, payload, expiresAt))
 	return err
 }

@@ -3,8 +3,8 @@ export const LOCALE_NAMES = { en: "English", id: "Bahasa Indonesia" } as const;
 
 export type Locale = keyof typeof LOCALE_NAMES;
 
-const DEFAULT_LOCALE: Locale = "en";
-const STORAGE_KEY = "language";
+export const DEFAULT_LOCALE: Locale = "en";
+export const LOCALE_STORAGE_KEY = "language";
 
 /**
  * Declares the messages of one part of the interface in every language. English sets the shape, so a
@@ -33,7 +33,7 @@ export function readPreferredLocale(): Locale {
 
 export function storeLocale(locale: Locale): void {
   try {
-    localStorage.setItem(STORAGE_KEY, locale);
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
   } catch {
     // The browser blocks site data. The choice then lasts until the page is reloaded.
   }
@@ -41,7 +41,7 @@ export function storeLocale(locale: Locale): void {
 
 function readStoredLocale(): Locale | undefined {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
     return isLocale(stored) ? stored : undefined;
   } catch {
     return undefined;

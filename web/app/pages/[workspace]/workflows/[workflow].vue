@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
+import { transitionCheckMessages } from "~/messages/transitionChecks";
 import { transitionMessages } from "~/messages/transitions";
 import { workflowMessages } from "~/messages/workflows";
 
 /**
  * Finds the workflow at the address for every page in the directory [workflow]. Each receives it as the
  * property `workflow`, beside `workspace`, with `change` to change it and `reload` to load it again.
+ * Whoever may not read the workflows can still check a transition of the one in a list that they reach, so
+ * the address of the check may name that list.
  */
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
 const route = useRoute();
 const messages = useMessages(workflowMessages);
 const pageMessages = useMessages(transitionMessages);
+const checkMessages = useMessages(transitionCheckMessages);
 
 const {
   can,
@@ -20,12 +24,17 @@ const {
   failure: permissionsFailure,
   reload: reloadPermissions,
 } = useWorkspacePermissions(() => props.workspace);
+const { canRead, isDecided } = useWorkflowReading(() => props.workspace);
 const {
   workflow,
   failure: workflowFailure,
   reload,
   change,
-} = useWorkflow(props.workspace.id, () => String(route.params.workflow));
+} = useWorkflow(
+  props.workspace.id,
+  () => String(route.params.workflow),
+  () => (typeof route.query.list === "string" ? route.query.list : undefined),
+);
 
 // The API answers BAD_REQUEST for an address that no workflow can have.
 const isMissing = computed(
@@ -43,12 +52,17 @@ const screens = computed(() => {
   if (!workflow.value) return [];
   const path = `/${props.workspace.slug}/workflows/${workflow.value.id}`;
   return [
-    { path, label: pageMessages.value.pages.designer, isOffered: true },
+    {
+      path,
+      label: pageMessages.value.pages.designer,
+      isOffered: canRead.value || !isDecided.value,
+    },
     {
       path: `${path}/permissions`,
       label: pageMessages.value.pages.permissions,
       isOffered: can("workspace.manage_roles") || can("workflow.manage"),
     },
+    { path: `${path}/check`, label: checkMessages.value.page, isOffered: true },
   ];
 });
 const offeredScreens = computed(() => screens.value.filter(({ isOffered }) => isOffered));
@@ -57,7 +71,8 @@ announceBreadcrumbs(() => {
   const [designer, ...others] = screens.value;
   if (!workflow.value || !designer) return [];
   const current = others.filter(({ path }) => path === route.path);
-  return [{ label: workflow.value.name, path: designer.path }, ...current];
+  const path = designer.isOffered ? designer.path : undefined;
+  return [{ label: workflow.value.name, path }, ...current];
 });
 
 async function retry(): Promise<void> {

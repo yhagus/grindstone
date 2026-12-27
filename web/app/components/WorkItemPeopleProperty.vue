@@ -13,7 +13,7 @@ const messages = useMessages(workItemMessages);
 const edit = useWorkItemEdit(props.openItem, ["assignees", "primaryAssigneeId"]);
 const { content, stored, error } = edit;
 const { fields: errors, isExplained } = useWorkItemFieldErrors(error);
-const { people } = useAssignablePeople(props.workspaceId, props.item.listId);
+const { people } = useAssignablePeople(props.workspaceId, () => props.item.listId);
 const commitSoon = useDebounceFn(edit.commit, SAVING_PAUSE);
 
 const assigned = computed(() => props.item.assignees ?? []);

@@ -7,9 +7,9 @@ import type { components } from "~/generated/api";
  * outlive the membership: when the user goes to another page of the workspace or comes back to the
  * tab, and when the API answers NOT_FOUND to any request about the workspace. Such an answer means either
  * that something in it is gone or that the user is no longer a member, and only `reload` tells which.
- * A refused favorite means that the user may no longer open a screen.
  * The permissions of the user can also change meanwhile. `reloadPermissions` asks for them on each return to
- * the tab and when somebody else becomes the owner, because roles change hands with that.
+ * the tab, when somebody else becomes the owner, because roles change hands with that, and when the API
+ * refuses a favorite, because the user may then no longer open a screen.
  * The page of the workspace calls this once, for every page below it.
  */
 export function useWorkspaceAccess(
@@ -29,12 +29,12 @@ export function useWorkspaceAccess(
     if (address === previousAddress) check();
   });
 
-  function checkOnReturn(): void {
+  function checkWithPermissions(): void {
     check();
     if (workspace.value) void reloadPermissions();
   }
 
-  onScopeDispose(onTabReturn(checkOnReturn));
+  onScopeDispose(onTabReturn(checkWithPermissions));
 
   watch(workspace, (current, previous) => {
     if (current?.id === previous?.id && current?.ownerId !== previous?.ownerId) {
@@ -46,7 +46,8 @@ export function useWorkspaceAccess(
     async onResponse({ response, params }) {
       if (params.path?.workspaceId !== workspace.value?.id) return;
       const refusal = await readRefusal(response);
-      if (isRefusal(refusal, "NOT_FOUND") || rejectedFields(refusal).includes("favorites")) check();
+      if (isRefusal(refusal, "NOT_FOUND")) check();
+      if (rejectedFields(refusal).includes("favorites")) checkWithPermissions();
     },
   };
   $api.use(refusalCheck);

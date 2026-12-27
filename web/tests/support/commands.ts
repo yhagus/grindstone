@@ -14,7 +14,7 @@ export const COMMAND_LANGUAGES = [
     search: "Search commands",
     // Of the owner of the workspaces Atlas, which is open, and Borealis.
     groupsInWorkspace: {
-      "Go to": ["Home", "Members", "Settings", "Overview"],
+      "Go to": ["Home", "Members", "Roles", "Access", "Settings", "Overview"],
       Actions: [
         "Show or hide the sidebar",
         "Customize sidebar",
@@ -41,6 +41,8 @@ export const COMMAND_LANGUAGES = [
     found: "1 command",
     nothing: "No command matches “member xyz”.",
     members: "Members",
+    roles: "Roles",
+    access: "Access",
     settings: "Settings",
     switchToBorealis: "Switch to Borealis",
     switchToStaff: "Switch to Staff",
@@ -56,11 +58,11 @@ export const COMMAND_LANGUAGES = [
     openCommands: "Open commands",
     singleKeysOff: "Single-key shortcuts are off. You can turn them on in the preferences.",
     settingsRefused: "“Settings” is no longer available to you, because your access has changed.",
+    rolesRefused: "“Roles” is no longer available to you, because your access has changed.",
     switchRefused:
       "“Switch to Borealis” is no longer available to you, because your access has changed.",
     membersRefused: "“Members” is no longer available to you, because your access has changed.",
     usersRefused: "“Users” is no longer available to you, because your access has changed.",
-    settingsForOwner: "Only the owner of this workspace can change its settings.",
     unavailable: "This workspace is not available",
     workspacesFailed: "Your workspaces could not be loaded.",
   },
@@ -74,7 +76,7 @@ export const COMMAND_LANGUAGES = [
     commands: "Perintah",
     search: "Cari perintah",
     groupsInWorkspace: {
-      Buka: ["Beranda", "Anggota", "Pengaturan", "Ikhtisar"],
+      Buka: ["Beranda", "Anggota", "Peran", "Akses", "Pengaturan", "Ikhtisar"],
       Tindakan: [
         "Tampilkan atau sembunyikan bilah sisi",
         "Atur bilah sisi",
@@ -101,6 +103,8 @@ export const COMMAND_LANGUAGES = [
     found: "1 perintah",
     nothing: "Tidak ada perintah yang cocok dengan “member xyz”.",
     members: "Anggota",
+    roles: "Peran",
+    access: "Akses",
     settings: "Pengaturan",
     switchToBorealis: "Beralih ke Borealis",
     switchToStaff: "Beralih ke Staf",
@@ -118,11 +122,11 @@ export const COMMAND_LANGUAGES = [
       "Pintasan satu tombol sedang nonaktif. Anda dapat mengaktifkannya di preferensi.",
     settingsRefused:
       "“Pengaturan” tidak tersedia lagi untuk Anda, karena akses Anda sudah berubah.",
+    rolesRefused: "“Peran” tidak tersedia lagi untuk Anda, karena akses Anda sudah berubah.",
     switchRefused:
       "“Beralih ke Borealis” tidak tersedia lagi untuk Anda, karena akses Anda sudah berubah.",
     membersRefused: "“Anggota” tidak tersedia lagi untuk Anda, karena akses Anda sudah berubah.",
     usersRefused: "“Pengguna” tidak tersedia lagi untuk Anda, karena akses Anda sudah berubah.",
-    settingsForOwner: "Hanya pemilik ruang kerja ini yang dapat mengubah pengaturannya.",
     unavailable: "Ruang kerja ini tidak tersedia",
     workspacesFailed: "Ruang kerja Anda tidak dapat dimuat.",
   },

@@ -12,6 +12,8 @@ const props = defineProps<{
   workspace: { id: string; slug: string };
   canAssignRoles: boolean;
   workflows: readonly Workflow[];
+  /** Loads `workflows` again. */
+  reloadWorkflows: () => Promise<void>;
 }>();
 
 const { $api } = useNuxtApp();
@@ -40,22 +42,29 @@ watch(name, (current, previous) => {
   }
 });
 
+async function createProject(): Promise<Project> {
+  const params = { path: { workspaceId: props.workspace.id } };
+  const body = {
+    name: name.value,
+    identifier: identifier.value.toUpperCase(),
+    description: description.value,
+    icon: icon.value,
+    timeZone: timeZone.value,
+    visibility: visibility.value,
+    workflowId: workflowId.value,
+    listName: messages.value.create.firstList,
+  };
+  try {
+    return await unwrap($api.POST("/api/v1/workspaces/{workspaceId}/projects", { params, body }));
+  } catch (refusal) {
+    // The chosen workflow was deleted, so it is not offered any more.
+    if (rejectedFields(refusal).includes("workflowId")) await props.reloadWorkflows();
+    throw refusal;
+  }
+}
+
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
-  const project = await unwrap(
-    $api.POST("/api/v1/workspaces/{workspaceId}/projects", {
-      params: { path: { workspaceId: props.workspace.id } },
-      body: {
-        name: name.value,
-        identifier: identifier.value.toUpperCase(),
-        description: description.value,
-        icon: icon.value,
-        timeZone: timeZone.value,
-        visibility: visibility.value,
-        workflowId: workflowId.value,
-        listName: messages.value.create.firstList,
-      },
-    }),
-  );
+  const project = await createProject();
   await openFromHere(`/${props.workspace.slug}/projects/${project.identifier}`);
 });
 const {

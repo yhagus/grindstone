@@ -30,6 +30,8 @@ interface WorkflowSwitchOptions {
    * not know it.
    */
   findNextWorkflowId: (workflowId: string) => Promise<string | undefined>;
+  /** Loads the offered workflows again, because the chosen one turned out to be deleted. */
+  reloadWorkflows: () => Promise<void>;
 }
 
 export interface WorkflowSwitch {
@@ -54,7 +56,13 @@ export interface WorkflowSwitch {
  */
 export function useWorkflowSwitch(
   workspaceId: string,
-  { readChoice, readUpdatedAt, loadImpact, findNextWorkflowId }: WorkflowSwitchOptions,
+  {
+    readChoice,
+    readUpdatedAt,
+    loadImpact,
+    findNextWorkflowId,
+    reloadWorkflows,
+  }: WorkflowSwitchOptions,
 ): WorkflowSwitch {
   const { loadWorkflow } = useWorkflowRequests(workspaceId);
   const choices = shallowRef<ReplacementChoices>({});
@@ -62,11 +70,21 @@ export function useWorkflowSwitch(
   const { preview, failure, isLoading, load, clear } = useImpactPreview(
     async (): Promise<WorkflowSwitchPreview> => {
       const workflowId = readChoice() ?? "";
-      const impact = await loadImpact(workflowId);
+      const impact = await withCurrentWorkflows(loadImpact(workflowId));
       const isOfferNeeded = listOccupiedStatuses(impact).length > 0;
       return { impact, offer: isOfferNeeded ? await findOffer(workflowId) : { kind: "unneeded" } };
     },
   );
+
+  /** Passes on the answer or refusal of `request`, after a deleted workflow is no longer offered. */
+  async function withCurrentWorkflows<Answer>(request: Promise<Answer>): Promise<Answer> {
+    try {
+      return await request;
+    } catch (refusal) {
+      if (rejectedFields(refusal).includes("workflowId")) await reloadWorkflows();
+      throw refusal;
+    }
+  }
 
   async function findOffer(workflowId: string): Promise<ReplacementOffer> {
     const nextId = await findNextWorkflowId(workflowId);
@@ -108,7 +126,7 @@ export function useWorkflowSwitch(
     reload: load,
     async send(request) {
       try {
-        return await request(readFields());
+        return await withCurrentWorkflows(request(readFields()));
       } catch (refusal) {
         if (isImpactRefusal(refusal)) await load();
         throw refusal;

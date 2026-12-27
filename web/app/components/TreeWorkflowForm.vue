@@ -41,7 +41,15 @@ const followText = computed(() => {
   return followed ? follow(followed.name) : followUnknown;
 });
 
-const chosenId = ref(props.list.workflowId);
+/** `undefined` until the user chooses something else than what is saved. */
+const ownChoice = ref<string>();
+/** Follows the list as long as the user has not chosen, so that saving never reverts somebody else's choice. */
+const chosenId = computed({
+  get: () => ownChoice.value ?? props.list.workflowId,
+  set: (workflowId) => {
+    ownChoice.value = workflowId === props.list.workflowId ? undefined : workflowId;
+  },
+});
 const workflowSwitch = useWorkflowSwitch(workspaceId, {
   readChoice: () => (chosenId.value === props.list.workflowId ? undefined : chosenId.value),
   readUpdatedAt: () => props.list.updatedAt,
@@ -53,6 +61,7 @@ const workflowSwitch = useWorkflowSwitch(workspaceId, {
     defaultWorkflowId.value = await loadDefaultWorkflowId();
     return defaultWorkflowId.value;
   },
+  reloadWorkflows: reload,
 });
 const { canSave } = workflowSwitch;
 const { isSubmitting, error, submit } = useTreeSubmission(

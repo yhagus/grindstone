@@ -32,15 +32,15 @@ export function useWorkspaceTree(): LoadedTree {
 
   async function loadTree(id: string): Promise<WorkspaceTree> {
     const params = { path: { workspaceId: id } };
-    const [answer, features] = await Promise.all([
+    const [answer, projects] = await Promise.all([
       unwrap($api.GET("/api/v1/workspaces/{workspaceId}/tree", { params })),
-      HAS_FEATURE_SCREENS ? loadFeatures(id) : new Map<string, ProjectFeature[]>(),
+      loadProjects(id),
     ]);
-    return buildWorkspaceTree(id, answer, features);
+    return buildWorkspaceTree(id, answer, projects);
   }
 
-  /** The tree does not name the features of its projects, but the lists of projects do. */
-  async function loadFeatures(id: string): Promise<Map<string, ProjectFeature[]>> {
+  /** The tree does not say which projects are private and what their features are. Their lists do. */
+  async function loadProjects(id: string): Promise<Project[]> {
     const lists = await Promise.all(
       [false, true].map((archived) =>
         loadEveryPage((page) => {
@@ -49,14 +49,7 @@ export function useWorkspaceTree(): LoadedTree {
         }),
       ),
     );
-    return new Map(
-      lists
-        .flat()
-        .map((project) => [
-          project.id,
-          listOpenFeatures(project.features).filter(({ key }) => PROJECT_FEATURES[key].path),
-        ]),
-    );
+    return lists.flat();
   }
 
   // Nuxt keeps the answer for the previous workspace until the next one arrives.

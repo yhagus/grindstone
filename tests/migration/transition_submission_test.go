@@ -156,7 +156,7 @@ func (s team) transitionsOf(t *testing.T, token, path string) map[string]string 
 }
 
 func testAssignedDeveloper(t *testing.T, a identityAdmin) {
-	h := a.newTeam(t, "assigned").newHandoff(t, "HAND")
+	h := a.newTeam(t, "assigned-handoff").newHandoff(t, "HAND")
 	id, token, _ := h.developer(t, "assigned-developer")
 	mine := h.newItem(t, h.list.ID, "Mine", `"assignees":["`+id+`"],`+h.complete())
 	other := h.newItem(t, h.list.ID, "Other", h.complete())

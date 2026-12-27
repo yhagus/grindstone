@@ -41,6 +41,11 @@ export const projectMessages = defineMessages({
       visibility: "Who can see the project",
       visibilityHint:
         "An open project can be seen by everybody whose roles in the workspace allow it. A private project can only be seen by people with a role in the project itself. Roles in the workspace do not count there, not even those of the owner.",
+      workflow: "Default workflow",
+      workflowHint:
+        "Every list in the project uses it, except those with a workflow of their own. Without a default, the other lists have no statuses.",
+      noWorkflow: "No workflow",
+      workflowGone: "This workflow no longer exists. Choose another one.",
       personOutsidePrivate:
         "This person has no role in the project itself, so they cannot see it while it is private. Give them a role on the Members page first, or choose somebody else.",
       personWithoutAccess:
@@ -76,6 +81,7 @@ export const projectMessages = defineMessages({
       title: "Settings",
       titleOf: (project: string) => `Settings of ${project}`,
       detail: (project: string) => `How ${project} is set up for everybody in it.`,
+      loading: "Loading the settings",
       notPermitted: "You do not have permission to change the settings of this project.",
       archived: "The settings cannot change while the project is archived.",
       lifecycle: "Archive and delete",
@@ -86,6 +92,7 @@ export const projectMessages = defineMessages({
         "Links with the former identifier keep working after a change. It stays reserved for this project.",
       people: "People",
       peopleDetail: "Neither of them gets any permission from this.",
+      workflow: "Workflow",
       access: "Access",
       visibilityNotPermitted: "Only those who assign roles in this project can change this.",
       closing:
@@ -164,6 +171,11 @@ export const projectMessages = defineMessages({
       visibility: "Siapa yang dapat melihat proyek",
       visibilityHint:
         "Proyek terbuka dapat dilihat semua orang yang perannya di ruang kerja mengizinkannya. Proyek privat hanya dapat dilihat orang yang memiliki peran di proyek itu sendiri. Peran di ruang kerja tidak berlaku di sana, termasuk peran pemiliknya.",
+      workflow: "Alur kerja bawaan",
+      workflowHint:
+        "Semua daftar di proyek memakainya, kecuali yang memiliki alur kerja sendiri. Tanpa alur kerja bawaan, daftar lainnya tidak memiliki status.",
+      noWorkflow: "Tanpa alur kerja",
+      workflowGone: "Alur kerja ini sudah tidak ada. Pilih yang lain.",
       personOutsidePrivate:
         "Orang ini tidak memiliki peran di proyek itu sendiri, jadi tidak dapat melihatnya selama proyek privat. Beri dahulu peran di halaman Anggota, atau pilih orang lain.",
       personWithoutAccess:
@@ -199,6 +211,7 @@ export const projectMessages = defineMessages({
       title: "Pengaturan",
       titleOf: (project: string) => `Pengaturan ${project}`,
       detail: (project: string) => `Bagaimana ${project} diatur untuk semua orang di dalamnya.`,
+      loading: "Memuat pengaturan",
       notPermitted: "Anda tidak memiliki izin untuk mengubah pengaturan proyek ini.",
       archived: "Pengaturan tidak dapat diubah selama proyek diarsipkan.",
       lifecycle: "Arsipkan dan hapus",
@@ -209,6 +222,7 @@ export const projectMessages = defineMessages({
         "Tautan dengan kode sebelumnya tetap berfungsi setelah perubahan. Kode itu tetap dicadangkan untuk proyek ini.",
       people: "Orang",
       peopleDetail: "Keduanya tidak mendapat izin apa pun dari pilihan ini.",
+      workflow: "Alur kerja",
       access: "Akses",
       visibilityNotPermitted:
         "Hanya orang yang memberikan peran di proyek ini yang dapat mengubahnya.",

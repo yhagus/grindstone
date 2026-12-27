@@ -4,6 +4,7 @@ export type TreeTask =
   | "create-list"
   | "rename"
   | "change-icon"
+  | "choose-workflow"
   | "move"
   | "share"
   | "restrict"

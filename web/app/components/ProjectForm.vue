@@ -11,6 +11,7 @@ import { projectMessages } from "~/messages/projects";
 const props = defineProps<{
   workspace: { id: string; slug: string };
   canAssignRoles: boolean;
+  workflows: readonly Workflow[];
 }>();
 
 const { $api } = useNuxtApp();
@@ -22,6 +23,7 @@ const identifier = ref("");
 const description = ref("");
 const icon = ref("");
 const timeZone = ref(readDeviceTimeZone());
+const workflowId = ref("");
 const chosenVisibility = ref<ProjectVisibility>("workspace");
 /** The user can lose the permission after they chose. */
 const visibility = computed<ProjectVisibility>({
@@ -49,6 +51,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
         icon: icon.value,
         timeZone: timeZone.value,
         visibility: visibility.value,
+        workflowId: workflowId.value,
         listName: messages.value.create.firstList,
       },
     }),
@@ -61,6 +64,7 @@ const {
   description: descriptionError,
   timeZone: timeZoneError,
   lead: leadError,
+  workflow: workflowError,
   problem: otherProblem,
 } = useProjectFormErrors(error, () => visibility.value);
 // The form has no field for the lead, who is the user.
@@ -93,6 +97,14 @@ const problem = computed(() =>
         :name="messages.fields.timeZone"
         :options="nameTimeZones(timeZone)"
         :error="timeZoneError"
+      />
+      <WorkflowField
+        v-model="workflowId"
+        :name="messages.fields.workflow"
+        :none="messages.fields.noWorkflow"
+        :workflows="workflows"
+        :hint="messages.fields.workflowHint"
+        :error="workflowError"
       />
       <ChoiceGroup
         v-if="canAssignRoles"

@@ -7,6 +7,7 @@ interface ProjectFormErrors {
   timeZone: ComputedRef<string | undefined>;
   lead: ComputedRef<string | undefined>;
   defaultAssignee: ComputedRef<string | undefined>;
+  workflow: ComputedRef<string | undefined>;
   /** What concerns no single field. */
   problem: ComputedRef<string | undefined>;
 }
@@ -44,7 +45,9 @@ export function useProjectFormErrors(
   const lead = explain("leadId", explainPerson);
   const defaultAssignee = explain("defaultAssigneeId", explainPerson);
 
-  const fields = [name, identifier, description, timeZone, lead, defaultAssignee];
+  const workflow = explain("workflowId", () => messages.value.fields.workflowGone);
+
+  const fields = [name, identifier, description, timeZone, lead, defaultAssignee, workflow];
   const problem = computed(() => {
     if (!error.value || fields.some((field) => field.value)) return undefined;
     if (isRefusal(error.value, "PROJECT_CHANGED")) return messages.value.settings.changedMeanwhile;
@@ -53,5 +56,5 @@ export function useProjectFormErrors(
     return describeApiError(error.value);
   });
 
-  return { name, identifier, description, timeZone, lead, defaultAssignee, problem };
+  return { name, identifier, description, timeZone, lead, defaultAssignee, workflow, problem };
 }

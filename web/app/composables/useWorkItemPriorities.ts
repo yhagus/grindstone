@@ -61,6 +61,7 @@ export function useWorkItemPriorities(
     refusals: {
       changed: "WORK_ITEM_PRIORITY_CHANGED",
       nameTaken: "WORK_ITEM_PRIORITY_NAME_TAKEN",
+      inUse: "WORK_ITEM_PRIORITY_IN_USE",
     },
   };
 }

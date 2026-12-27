@@ -1,6 +1,8 @@
 interface LoadedTree {
   /** What the user finds in the open workspace, or `undefined` until the API says so. */
   tree: ComputedRef<WorkspaceTree | undefined>;
+  /** A move that the API has not answered yet. The tree shows its result already. */
+  pendingMove: Ref<TreeMove | undefined>;
   /** Whether an answer is on its way, also while the tree from the previous one is there. */
   isLoading: ComputedRef<boolean>;
   /** Why there is no tree, for `<LoadFailure>`. */
@@ -23,7 +25,7 @@ export function useWorkspaceTree(): LoadedTree {
     () => `workspace:${workspaceId.value ?? "none"}:tree`,
     async (): Promise<WorkspaceTree | undefined> => {
       if (!workspaceId.value) return undefined;
-      return keepWithoutVerdict(loadTree(workspaceId.value), () => tree.value);
+      return keepWithoutVerdict(loadTree(workspaceId.value), () => savedTree.value);
     },
     { dedupe: "defer", enabled: () => Boolean(workspaceId.value) },
   );
@@ -58,12 +60,19 @@ export function useWorkspaceTree(): LoadedTree {
   }
 
   // Nuxt keeps the answer for the previous workspace until the next one arrives.
-  const tree = computed(() =>
+  const savedTree = computed(() =>
     data.value?.workspaceId === workspaceId.value ? data.value : undefined,
+  );
+  const pendingMove = useState<TreeMove | undefined>("pending-tree-move", () => undefined);
+  const tree = computed(() =>
+    savedTree.value && pendingMove.value
+      ? previewMove(savedTree.value, pendingMove.value)
+      : savedTree.value,
   );
 
   return {
     tree,
+    pendingMove,
     isLoading: computed(() => status.value === "pending"),
     failure: computed(() => (tree.value ? undefined : error.value?.cause)),
     async reload() {

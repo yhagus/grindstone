@@ -109,6 +109,7 @@ function discard(): void {
         v-model:name="settings.name"
         v-model:identifier="settings.identifier"
         v-model:description="settings.description"
+        v-model:icon="settings.icon"
         :identifier-hint="messages.settings.identifierHint"
         :name-error="nameError"
         :identifier-error="identifierError"

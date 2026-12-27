@@ -22,7 +22,10 @@ export const navigationMessages = defineMessages({
       title: "Favorites",
       add: (name: string) => `Add ${name} to favorites`,
       remove: (name: string) => `Remove ${name} from favorites`,
-      empty: "No favorites yet. Press the star beside a screen in the sidebar to add it.",
+      pin: "Add to favorites",
+      unpin: "Remove from favorites",
+      empty:
+        "No favorites yet. Press the star beside a screen in the sidebar to add it, or use the menu beside a project, folder or list.",
     },
     customize: {
       title: "Customize sidebar",
@@ -61,8 +64,10 @@ export const navigationMessages = defineMessages({
       title: "Favorit",
       add: (name: string) => `Tambahkan ${name} ke favorit`,
       remove: (name: string) => `Hapus ${name} dari favorit`,
+      pin: "Tambahkan ke favorit",
+      unpin: "Hapus dari favorit",
       empty:
-        "Belum ada favorit. Tekan bintang di samping sebuah layar di bilah sisi untuk menambahkannya.",
+        "Belum ada favorit. Tekan bintang di samping sebuah layar di bilah sisi untuk menambahkannya, atau gunakan menu di samping proyek, folder, atau daftar.",
     },
     customize: {
       title: "Atur bilah sisi",

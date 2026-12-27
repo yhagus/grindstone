@@ -12,6 +12,7 @@ const name = defineModel<string>("name", { required: true });
 /** As the user typed it. Only its looks are in capitals, so that the cursor stays in its place. */
 const identifier = defineModel<string>("identifier", { required: true });
 const description = defineModel<string>("description", { required: true });
+const icon = defineModel<string>("icon", { required: true });
 
 const messages = useMessages(projectMessages);
 const descriptionId = useId();
@@ -51,4 +52,5 @@ const descriptionErrorId = useId();
       {{ descriptionError }}
     </p>
   </div>
+  <TreeIconField v-model="icon" kind="project" />
 </template>

@@ -44,7 +44,8 @@ announceBreadcrumbs(() => {
   const [overview, ...others] = screens.value;
   if (!project.value || !overview) return [];
   const current = others.filter(({ path }) => path === route.path);
-  return [{ label: project.value.name, path: overview.path }, ...current];
+  const icon = findTreeIcon("project", project.value.icon);
+  return [{ label: project.value.name, path: overview.path, icon }, ...current];
 });
 
 /** Puts the current identifier in place of a former one. The rest of the link stays. */

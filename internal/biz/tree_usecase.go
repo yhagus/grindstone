@@ -231,6 +231,8 @@ type nodeChange struct {
 	action AuditAction
 	// permission is needed at Node.ScopeID.
 	permission string
+	// rearranges is true for a change that also touches the neighbors of the node.
+	rearranges bool
 	// details go to the audit trail, with the IDs of the node and its project.
 	details map[string]any
 	// permit checks what the change needs besides permission. It runs before the
@@ -247,7 +249,11 @@ func (uc TreeUsecase) change(ctx context.Context, actor Actor, workspaceID strin
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var saved ReachedNode
 	err = uc.Repo.WithTreeTransaction(ctx, func(w TreeWriter) error {
-		workspace, err := LockForChange(ctx, w, actor, workspaceID)
+		lock := func() (Workspace, error) { return LockForChange(ctx, w, actor, workspaceID) }
+		if c.rearranges {
+			lock = func() (Workspace, error) { return lockAround(ctx, w, actor, workspaceID, id) }
+		}
+		workspace, err := lock()
 		if err != nil {
 			return err
 		}
@@ -349,7 +355,7 @@ func (uc TreeUsecase) Move(ctx context.Context, actor Actor, workspaceID string,
 		details["before_id"] = to.BeforeID
 	}
 	return uc.change(ctx, actor, workspaceID, kind, id, nodeChange{
-		from: to.From, action: does.move, permission: does.update, details: details,
+		from: to.From, action: does.move, permission: does.update, rearranges: true, details: details,
 		permit: func(w TreeWriter, tree actorTree, n Node) error {
 			details["former_parent_id"] = n.ParentID
 			if !tree.allows(n.HolderID(), does.update) {

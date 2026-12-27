@@ -253,7 +253,7 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 		var lead, assignee string
 		replace(&lead, patch.LeadID)
 		replace(&assignee, patch.DefaultAssigneeID)
-		workspace, err := LockForChange(ctx, w, actor, workspaceID, named(lead, assignee)...)
+		workspace, err := lockAround(ctx, w, actor, workspaceID, id, named(lead, assignee)...)
 		if err != nil {
 			return err
 		}
@@ -326,7 +326,7 @@ func (uc ProjectUsecase) setArchived(ctx context.Context, actor Actor, workspace
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var saved ReachedProject
 	err = uc.Repo.WithProjectTransaction(ctx, func(w ProjectWriter) error {
-		workspace, err := LockForChange(ctx, w, actor, workspaceID)
+		workspace, err := lockAround(ctx, w, actor, workspaceID, id)
 		if err != nil {
 			return err
 		}

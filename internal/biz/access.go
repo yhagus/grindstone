@@ -98,6 +98,17 @@ type workspaceLocker interface {
 	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
 }
 
+// peopleLocker is workspaceLocker for a change of a project that needs the users
+// named in it to stay as they are.
+type peopleLocker interface {
+	workspaceLocker
+	// PeopleAround returns the users that the project of the project, folder, list
+	// or deletion with id mentions anywhere. Deleting one of them changes the same
+	// records. A change of several of them, or one that stores such a user again,
+	// therefore locks them as LockUsers describes before the workspace.
+	PeopleAround(ctx context.Context, workspaceID, id string) ([]string, error)
+}
+
 // AccessWriter is what a change of something in a workspace needs to decide
 // whether the actor may make it, and to record it.
 type AccessWriter interface {
@@ -339,6 +350,16 @@ func LockForChange(ctx context.Context, w workspaceLocker, actor Actor, workspac
 		return Workspace{}, Forbidden
 	}
 	return w.LockWorkspace(ctx, workspaceID, actor.UserID)
+}
+
+// lockAround is LockForChange for a change of records that name users, which
+// peopleLocker.PeopleAround describes, in the project around id.
+func lockAround(ctx context.Context, w peopleLocker, actor Actor, workspaceID, id string, otherUserIDs ...string) (Workspace, error) {
+	people, err := w.PeopleAround(ctx, workspaceID, id)
+	if err != nil {
+		return Workspace{}, err
+	}
+	return LockForChange(ctx, w, actor, workspaceID, append(people, otherUserIDs...)...)
 }
 
 // RequireActions returns nil when the actor may take every one of actions on the

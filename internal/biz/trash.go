@@ -122,14 +122,10 @@ type TrashRepo interface {
 // DeletionWorkspace find what to lock. Call the other methods with the workspace
 // locked.
 type TrashWriter interface {
-	workspaceLocker
+	peopleLocker
 	trashReader
 	treeReader
 	nodePlacer
-	// PeopleAround returns the users that the project of the project, folder, list
-	// or deletion with id mentions anywhere. Deleting one of them changes the same
-	// records, so lock them as LockUsers describes before the workspace.
-	PeopleAround(ctx context.Context, workspaceID, id string) ([]string, error)
 	// DeletionWorkspace returns the ID of the workspace that has the deletion, or
 	// NotFound.
 	DeletionWorkspace(ctx context.Context, id string) (string, error)

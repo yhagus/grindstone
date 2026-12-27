@@ -40,8 +40,3 @@ export function useTreeLinks(): TreeLinks {
     },
   };
 }
-
-/** `entry` and everything below it. */
-function listBranch(tree: WorkspaceTree, entry: TreeEntry): TreeEntry[] {
-  return [entry, ...tree.childrenOf(entry.id).flatMap((child) => listBranch(tree, child))];
-}

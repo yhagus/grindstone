@@ -1,6 +1,10 @@
 import type { Middleware } from "openapi-fetch";
 
-const TREE_PATH = "/api/v1/workspaces/{workspaceId}/tree";
+/** What `useWorkspaceTree()` itself loads. To load the tree again after a refusal of these would never end. */
+const TREE_SOURCES: readonly string[] = [
+  "/api/v1/workspaces/{workspaceId}/tree",
+  "/api/v1/workspaces/{workspaceId}/projects",
+];
 
 /** A change below these paths can change what is in the tree or what the user may do there. */
 const TREE_CHANGE_PATHS =
@@ -33,11 +37,11 @@ export function useTreeUpdates(): void {
   const changeCheck: Middleware = {
     async onResponse({ request, response, params, schemaPath }) {
       if (!workspace.value || params.path?.workspaceId !== workspace.value.id) return;
-      if (schemaPath === TREE_PATH) return;
       if (request.method !== "GET" && TREE_CHANGE_PATHS.test(schemaPath)) {
         await reload();
         return;
       }
+      if (TREE_SOURCES.includes(schemaPath)) return;
       const refusal = await readRefusal(response);
       if (isRefusal(refusal, "NOT_FOUND") || isRefusal(refusal, "AUTH_FORBIDDEN")) check();
     },

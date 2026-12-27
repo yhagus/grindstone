@@ -133,7 +133,7 @@ const (
 	// StatusCategoryInUse stops deleting a category that a status is in.
 	StatusCategoryInUse Failure = "STATUS_CATEGORY_IN_USE"
 	// WorkflowChanged rejects a change that started from an earlier state of the
-	// workflow or its statuses.
+	// workflow, its statuses, its transitions or their requirements.
 	WorkflowChanged Failure = "WORKFLOW_CHANGED"
 	// WorkflowNameTaken rejects a name that another workflow of the workspace has.
 	WorkflowNameTaken Failure = "WORKFLOW_NAME_TAKEN"
@@ -232,46 +232,31 @@ const (
 	Unavailable Failure = "SERVICE_UNAVAILABLE"
 )
 
-// RefusedStatus is a Failure that concerns one status of a new workflow.
-type RefusedStatus struct {
-	// Index is the place of the status in the request, from 0.
-	Index   int
-	Failure Failure
-}
+// EntryKind names a list of a request whose entries can be refused one by one.
+type EntryKind string
 
-func (e RefusedStatus) Error() string { return fmt.Sprintf("status %d: %s", e.Index, e.Failure) }
-func (e RefusedStatus) Unwrap() error { return e.Failure }
+const (
+	// StatusEntry is a status of a new workflow.
+	StatusEntry EntryKind = "status"
+	// GrantChangeEntry is one of several changes of grants.
+	GrantChangeEntry EntryKind = "change"
+	// RequirementEntry is one of several requirements to store.
+	RequirementEntry EntryKind = "requirement"
+	// SubItemEntry is a sub-item of a proposed work item.
+	SubItemEntry EntryKind = "sub-item"
+)
 
-// RefusedGrantChange is a Failure that concerns one of several changes of grants.
-type RefusedGrantChange struct {
-	// Index is the place of the change in the request, from 0.
-	Index   int
-	Failure Failure
-}
-
-func (e RefusedGrantChange) Error() string { return fmt.Sprintf("change %d: %s", e.Index, e.Failure) }
-func (e RefusedGrantChange) Unwrap() error { return e.Failure }
-
-// RefusedRequirement is what is wrong with one of several requirements to store.
-type RefusedRequirement struct {
-	// Index is the place of the requirement in the request, from 0.
+// RefusedEntry is what is wrong with one entry of a list in a request.
+type RefusedEntry struct {
+	Kind EntryKind
+	// Index is the place of the entry in the list, from 0.
 	Index int
-	// Err is InvalidRequirementKey, InvalidRequirementName or both joined.
+	// Err is a Failure, or several joined.
 	Err error
 }
 
-func (e RefusedRequirement) Error() string { return fmt.Sprintf("requirement %d: %s", e.Index, e.Err) }
-func (e RefusedRequirement) Unwrap() error { return e.Err }
-
-// RefusedSubItem is a Failure that concerns one sub-item of a proposed work item.
-type RefusedSubItem struct {
-	// Index is the place of the sub-item in the request, from 0.
-	Index   int
-	Failure Failure
-}
-
-func (e RefusedSubItem) Error() string { return fmt.Sprintf("sub-item %d: %s", e.Index, e.Failure) }
-func (e RefusedSubItem) Unwrap() error { return e.Failure }
+func (e RefusedEntry) Error() string { return fmt.Sprintf("%s %d: %s", e.Kind, e.Index, e.Err) }
+func (e RefusedEntry) Unwrap() error { return e.Err }
 
 // UnmetRequirements is TransitionRequirementsUnmet with what the work item lacks, as
 // the actor may read it.

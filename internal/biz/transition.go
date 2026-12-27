@@ -35,11 +35,10 @@ func transitionTarget(fromStatusID, toStatusID string) string {
 	return fromStatusID + ":" + toStatusID
 }
 
-// transitionConditions returns the conditions under which s grants the transition
-// with that target, in the order of
-// everyCondition.
+// transitionConditions returns the conditions under which s grants the transition with
+// that target, in the order of everyCondition and never nil.
 func (s grantSet) transitionConditions(target string) []GrantCondition {
-	var conditions []GrantCondition
+	conditions := []GrantCondition{}
 	for _, c := range everyCondition {
 		if s[Grant{TransitionWorkItem, c, target}] {
 			conditions = append(conditions, c)

@@ -23,6 +23,13 @@ type Workspace struct {
 	PresetsSeededAt *time.Time
 }
 
+// sameRevision reports whether a change that started from the state dated from meets
+// the one dated updatedAt.
+func sameRevision(from, updatedAt time.Time) bool {
+	// PostgreSQL keeps microseconds, and a client may send more digits.
+	return from.Truncate(time.Microsecond).Equal(updatedAt)
+}
+
 // InstalledWorkspace is a workspace with the owner an Administrator can turn to.
 type InstalledWorkspace struct {
 	Workspace
@@ -199,8 +206,7 @@ func (uc WorkspaceUsecase) Update(ctx context.Context, actor Actor, id string, p
 		if err != nil {
 			return err
 		}
-		// PostgreSQL keeps microseconds, and a client may send more digits.
-		if !patch.From.Truncate(time.Microsecond).Equal(workspace.UpdatedAt) {
+		if !sameRevision(patch.From, workspace.UpdatedAt) {
 			return WorkspaceChanged
 		}
 		if patch.Name != nil {

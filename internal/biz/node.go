@@ -15,15 +15,17 @@ const (
 
 // nodeOperations are the permissions and audit actions for one kind of node.
 type nodeOperations struct {
-	create, update                 string
-	auditCreate, auditUpdate, move AuditAction
+	create, update, delete                           string
+	auditCreate, auditUpdate, auditMove, auditDelete AuditAction
 }
 
 func (k NodeKind) operations() nodeOperations {
 	if k == FolderNode {
-		return nodeOperations{create: CreateFolder, update: UpdateFolder, auditCreate: AuditFolderCreate, auditUpdate: AuditFolderUpdate, move: AuditFolderMove}
+		return nodeOperations{create: CreateFolder, update: UpdateFolder, delete: DeleteFolder,
+			auditCreate: AuditFolderCreate, auditUpdate: AuditFolderUpdate, auditMove: AuditFolderMove, auditDelete: AuditFolderDelete}
 	}
-	return nodeOperations{create: CreateList, update: UpdateList, auditCreate: AuditListCreate, auditUpdate: AuditListUpdate, move: AuditListMove}
+	return nodeOperations{create: CreateList, update: UpdateList, delete: DeleteList,
+		auditCreate: AuditListCreate, auditUpdate: AuditListUpdate, auditMove: AuditListMove, auditDelete: AuditListDelete}
 }
 
 // Node is a folder or list in the tree of a project. A folder is also a scope
@@ -95,7 +97,7 @@ type nodeInserter interface {
 // TreeWriter changes trees inside one transaction. Call its methods with the
 // workspace locked.
 type TreeWriter interface {
-	workspaceLocker
+	peopleLocker
 	treeReader
 	restrictionWriter
 	nodeInserter
@@ -108,6 +110,7 @@ type nodePlacer interface {
 	// PlaceNode stores the parent of n and moves the scope of a folder with it.
 	// siblings are the IDs of all nodes with that parent in their new order, n
 	// among them. Those in the Trash are not, and stay behind the neighbor that they
-	// followed, so that a restore returns them there.
+	// followed, so that a restore returns them there. Call it with the users locked
+	// whom PeopleAround returns, because it changes the neighbors too.
 	PlaceNode(ctx context.Context, n Node, siblings []string) error
 }

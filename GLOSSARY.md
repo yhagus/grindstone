@@ -36,7 +36,7 @@ Grindstone helps organizations plan work, track delivery and document decisions.
 
 **Restricted Folder** — A folder that limits access to explicitly authorized people. Its descendants inherit the restriction.
 
-**Private Project** — A project that only people with a role in it, or in one of its folders, can reach. Roles in the whole workspace do not count there.
+**Private Project** — A project that only people with a role in it can reach. A role in one of its folders reaches that folder alone. Roles in the whole workspace do not count there.
 
 ### Planning and delivery
 

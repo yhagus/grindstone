@@ -56,6 +56,10 @@ func testFolderRestriction(t *testing.T, a identityAdmin) {
 	requireAudit(t, a, seen, "folder.restrict", "success "+s.w.ID+` {"folder_id": "`+plans.ID+`", "project_id": "`+p.ID+`", "restricted": true, "copied_role_ids": ["`+roles["Admin"].ID+`"]}`)
 	kept := append(slices.Clone(held), "sharing-closing-admin "+plans.ID+" Admin")
 	s.requireHeld(t, kept...)
+	if again, _ := s.restrict(t, admin, closed, true, 200, ""); !reflect.DeepEqual(again, closed) {
+		t.Errorf("restricted again to %+v, want %+v as before", again, closed)
+	}
+	s.requireHeld(t, kept...)
 	s.requireTree(t, admin, "CLOSE 2", "  General", "  Outer 1", "    Plans 1", "      Budget")
 	s.requireTree(t, insider, "CLOSE 2", "  General", "  Outer 1", "    Plans 1", "      Budget")
 	for name, token := range map[string]string{"the owner": s.owner, "a member": member} {
@@ -109,6 +113,9 @@ func testFolderRestriction(t *testing.T, a identityAdmin) {
 			t.Errorf("opened to %+v, want it no longer restricted", opened)
 		}
 		requireAudit(t, a, seen, "folder.restrict", "success "+s.w.ID+` {"folder_id": "`+plans.ID+`", "project_id": "`+p.ID+`", "restricted": false}`)
+		if again, _ := s.restrict(t, admin, opened, false, 200, ""); !reflect.DeepEqual(again, opened) {
+			t.Errorf("opened again to %+v, want %+v as before", again, opened)
+		}
 		for _, token := range []string{s.owner, member} {
 			s.requireTree(t, token, "CLOSE 2", "  General", "  Outer 1", "    Plans 1", "      Budget")
 		}

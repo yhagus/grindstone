@@ -56,6 +56,7 @@ func (s *Store) WithTrashTransaction(ctx context.Context, fn func(biz.TrashWrite
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
 }
 
+// TrashedResources implements biz.TrashSnapshot.
 func (s *Store) TrashedResources(ctx context.Context, workspaceID string) ([]biz.TrashedResource, error) {
 	var rows []trashedResource
 	if err := trashedResources(s.db.WithContext(ctx), workspaceID).Order("deletions.deleted_at DESC, deletions.id DESC").Find(&rows).Error; err != nil {
@@ -68,6 +69,7 @@ func (s *Store) TrashedResources(ctx context.Context, workspaceID string) ([]biz
 	return resources, nil
 }
 
+// TrashRetention implements biz.TrashSnapshot.
 func (s *Store) TrashRetention(ctx context.Context, workspaceID string) (int, error) {
 	var days int
 	err := s.db.WithContext(ctx).Table("workspaces").Select("trash_retention_days").Where("id = ?", workspaceID).Take(&days).Error
@@ -154,8 +156,8 @@ func contents(tx *gorm.DB, d biz.Deletion, all bool) ([]string, error) {
 	return ids, err
 }
 
-// anyOf writes ids as one parameter for ANY(?::uuid[]). A branch can have more
-// nodes than a statement may have parameters.
+// anyOf writes ids as one parameter for ?::uuid[], mostly in ANY. A branch can
+// have more nodes than a statement may have parameters.
 func anyOf(ids []string) string { return "{" + strings.Join(ids, ",") + "}" }
 
 func (w workspaceWriter) Trash(ctx context.Context, d biz.Deletion) error {

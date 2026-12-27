@@ -17,40 +17,40 @@ type problem struct {
 	Message string   `json:"message"`
 }
 
-func describe(err error) problem {
-	if errors.Is(err, biz.UnknownRole) {
-		err = violations{"roleIds": {"Unknown role"}}
-	}
+// fieldFailures are the failures that concern one field of a request, with what the
+// client is told about it.
+var fieldFailures = []struct {
+	failure        biz.Failure
+	field, message string
+}{
+	{biz.UnknownRole, "roleIds", "Unknown role"},
+	{biz.UnknownPermission, "permissions", "Unknown permission"},
+	{biz.ApprovedDomainsRequired, "approvedDomains", "Add at least one domain"},
+	{biz.WorkspaceOwnerRequired, "ownerEmail", "Name the owner"},
+	{biz.UnknownFavorite, "favorites", "Unknown favorite"},
+	{biz.UnknownTimeZone, "timeZone", "Unknown time zone"},
+	{biz.ProjectLeadIneligible, "leadId", "Name a member who can see the project"},
+	{biz.ProjectAssigneeIneligible, "defaultAssigneeId", "Name a member who can see the project"},
+	{biz.UnknownFeatures, "features", "Name every feature once"},
+	{biz.UnknownParent, "parentId", "Name a folder of the project that you can open"},
+}
+
+// asViolations returns err, or what it says about a field of the request.
+func asViolations(err error) error {
+	// It wraps UnknownPermission, which concerns another field.
 	if _, ok := errors.AsType[biz.UnknownGrant](err); ok {
-		err = violations{"grants": {"Unknown permission, condition or target"}}
+		return violations{"grants": {"Unknown permission, condition or target"}}
 	}
-	if errors.Is(err, biz.UnknownPermission) {
-		err = violations{"permissions": {"Unknown permission"}}
+	for _, f := range fieldFailures {
+		if errors.Is(err, f.failure) {
+			return violations{f.field: {f.message}}
+		}
 	}
-	if errors.Is(err, biz.ApprovedDomainsRequired) {
-		err = violations{"approvedDomains": {"Add at least one domain"}}
-	}
-	if errors.Is(err, biz.WorkspaceOwnerRequired) {
-		err = violations{"ownerEmail": {"Name the owner"}}
-	}
-	if errors.Is(err, biz.UnknownFavorite) {
-		err = violations{"favorites": {"Unknown favorite"}}
-	}
-	if errors.Is(err, biz.UnknownTimeZone) {
-		err = violations{"timeZone": {"Unknown time zone"}}
-	}
-	if errors.Is(err, biz.ProjectLeadIneligible) {
-		err = violations{"leadId": {"Name a member who can see the project"}}
-	}
-	if errors.Is(err, biz.ProjectAssigneeIneligible) {
-		err = violations{"defaultAssigneeId": {"Name a member who can see the project"}}
-	}
-	if errors.Is(err, biz.UnknownFeatures) {
-		err = violations{"features": {"Name every feature once"}}
-	}
-	if errors.Is(err, biz.UnknownParent) {
-		err = violations{"parentId": {"Name a folder of the project that you can open"}}
-	}
+	return err
+}
+
+func describe(err error) problem {
+	err = asViolations(err)
 	var fields violations
 	if errors.As(err, &fields) {
 		return problem{fields.details(), 400, "VALIDATION_FAILED", fields.Error()}

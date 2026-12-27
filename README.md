@@ -545,7 +545,7 @@ navigation of their own in each workspace, which ends with the membership.
 | `expandedBranches` | `[]` | The IDs of up to 500 different projects and folders that are open in the sidebar |
 
 - A list replaces the former one, and `[]` clears it.
-- The destinations are `home`, `projects`, `members` and `access` for every member, `roles` for
+- The destinations are `home`, `projects`, `members`, `access` and `trash` for every member, `roles` for
   whoever may [read the roles](#roles-of-a-workspace), and `settings` for whoever holds
   `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
 - A project, folder or list can be a favorite of whoever can open it. A list follows the
@@ -618,7 +618,7 @@ project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
 | Operation | Permission | Does |
 | --- | --- | --- |
 | `GET …/projects?archived=false` | Member | Lists the projects that the caller reaches, by name |
-| `POST …/projects` with `{"name": "Atlas", "identifier": "ATL"}` | `project.create` in the whole workspace | Creates a project with the list General |
+| `POST …/projects` with `{"name": "Atlas", "identifier": "ATL"}` | `project.create` in the whole workspace, and `membership.assign_roles` there for a private one | Creates a project with the list General |
 | `GET …/projects/{projectId}` | Reaching it | Shows a project |
 | `GET …/project-addresses/{identifier}` | Reaching it | Finds a project by its current or a former identifier, in any case |
 | `PATCH …/projects/{projectId}` with `{"updatedAt": "<updatedAt>", "name": "Atlas"}` | `project.update` in the project, and `membership.assign_roles` there for `visibility` | Changes the given fields |
@@ -674,7 +674,8 @@ A project arranges its lists in folders of any depth. The paths follow
   follows the new place on the next request.
 - In a restricted folder and below it, only roles assigned there count. Restricting and
   opening it follow the rules for the `visibility` of [a project](#projects): whoever restricts it
-  keeps their roles, and opening it can answer 403 `DELEGATION_EXCEEDED`. To share one folder,
+  keeps their roles, and opening it can answer 403 `DELEGATION_EXCEEDED`. A folder that is as
+  asked already stays unchanged, `updatedAt` included. To share one folder,
   [assign a role](#roles-of-a-workspace) at it, or name it in an invitation.
 - A parent has to be a folder that the caller reaches, or the request answers 400
   `VALIDATION_FAILED` on `parentId`. One in another project answers 409
@@ -710,7 +711,8 @@ retention of the workspace is over or somebody purges it. The paths follow `/api
 - `purgeAt` is when the cleanup removes it, see [Cleanup of the Trash](#cleanup-of-the-trash).
 
 A query on projects starts at `currentProjects` and one on folders and lists at `projectNodes`, in
-`internal/data`. Both leave the Trash out, and so do `actorAccess` and `VisibleRecords`.
+`internal/data`. Both leave the Trash out, and so do `ActorAccess`, `ActorWorkspaceAccess` and
+`VisibleRecords`. `actorAccess` below them does so only when its condition says it.
 
 ## Health and caching
 

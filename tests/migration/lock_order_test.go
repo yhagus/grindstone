@@ -247,6 +247,56 @@ func testLockOrder(t *testing.T) {
 			}
 			s.requireTree(t, s.owner)
 		})
+		// The user is the author of what changes, and leads the project.
+		t.Run("the end of an account and a change of its work", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("changing-host-%d", round))
+			for i, c := range []struct {
+				name string
+				// change returns the table and the ID of the row that it needs, and the request.
+				change func(p project, folder, list, last node) (table, id, method, path, body string)
+			}{
+				{"move", func(_ project, _, list, last node) (table, id, method, path, body string) {
+					return "project_nodes", last.ID, "POST", "lists/" + last.ID + "/move", moveBody(last, "", list.ID)
+				}},
+				{"rename", func(_ project, _, list, _ node) (table, id, method, path, body string) {
+					return "project_nodes", list.ID, "PATCH", "lists/" + list.ID, `{"updatedAt":"` + written(list.UpdatedAt) + `","name":"Renamed","icon":"star"}`
+				}},
+				{"restrict", func(_ project, folder, _, _ node) (table, id, method, path, body string) {
+					return "project_nodes", folder.ID, "PUT", "folders/" + folder.ID + "/restriction", restrictionBody(folder, true)
+				}},
+				{"edit", func(p project, _, _, _ node) (table, id, method, path, body string) {
+					return "projects", p.ID, "PATCH", "projects/" + p.ID, `{"updatedAt":"` + written(p.UpdatedAt) + `","name":"Renamed"}`
+				}},
+				{"archive", func(p project, _, _, _ node) (table, id, method, path, body string) {
+					return "projects", p.ID, "POST", "projects/" + p.ID + "/archive", `{"updatedAt":"` + written(p.UpdatedAt) + `"}`
+				}},
+				{"unarchive", func(p project, _, _, _ node) (table, id, method, path, body string) {
+					p = s.archive(t, s.owner, p, true, 200, "")
+					return "projects", p.ID, "POST", "projects/" + p.ID + "/unarchive", `{"updatedAt":"` + written(p.UpdatedAt) + `"}`
+				}},
+			} {
+				for j, deletionFirst := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s, deletion first %t", c.name, deletionFirst), func(t *testing.T) {
+						authorID, author := s.member(t, fmt.Sprintf("changed-%s-%t-%d", c.name, deletionFirst, round), s.roles(t)["Admin"])
+						p, _ := s.project(t, author, fmt.Sprintf("WORK%d%d", i, j), `"defaultAssigneeId":"`+authorID+`"`, 201, "")
+						folder, _ := s.add(t, author, "folder", p.ID, "Folder", "", 201, "")
+						list, _ := s.add(t, author, "list", p.ID, "List", "", 201, "")
+						last, _ := s.add(t, author, "list", p.ID, "Last", "", 201, "")
+						table, id, method, path, body := c.change(p, folder, list, last)
+						end, change := request("DELETE", "users/"+authorID, "", a.token, 204), request(method, s.path(path), body, s.owner, 200)
+						if deletionFirst {
+							meet(t, table, id, end, change)
+						} else {
+							meet(t, table, id, change, end)
+						}
+						b, _ := apiHTTP(t, a.base, "GET", s.path("projects/"+p.ID), "", s.owner, 200, "")
+						if got := decoded[project](t, b); got.LeadID != "" || got.DefaultAssigneeID != "" {
+							t.Errorf("the project is led by %q and assigned to %q, want nobody", got.LeadID, got.DefaultAssigneeID)
+						}
+					})
+				}
+			}
+		})
 		t.Run("a new holder, then a first grant", func(t *testing.T) {
 			name := fmt.Sprintf("joining%d", round)
 			b, _ := apiHTTP(t, a.base, "POST", "roles", `{"name":"`+name+`","permissions":[]}`, a.token, 201, "")

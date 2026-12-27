@@ -110,9 +110,10 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	settings := &service.SettingsService{Settings: biz.SettingsUsecase{Repo: store, Audit: audit, Verification: verification}}
 	invitations := &service.InvitationService{Invitations: biz.InvitationUsecase{Repo: store, Audit: audit, SendsMail: cfg.SendsMail(),
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
-	catalog := biz.NewWorkspaceCatalog()
+	catalog := workspaceCatalog()
 	workspaces := &service.WorkspaceService{Workspaces: biz.WorkspaceUsecase{Repo: store, Catalog: catalog, Audit: audit}}
-	workspaceRoles := &service.WorkspaceRoleService{Roles: biz.WorkspaceRoleUsecase{Repo: store, Catalog: catalog, Audit: audit}}
+	workspaceRoles := &service.WorkspaceRoleService{Roles: biz.WorkspaceRoleUsecase{Repo: store, Catalog: catalog, Audit: audit},
+		Access: biz.EffectiveAccessUsecase{Repo: store, Catalog: catalog, Resources: resourceKinds(store)}}
 	memberships := &service.MembershipService{Memberships: biz.MembershipUsecase{Repo: store, Audit: audit,
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
 	guard := server.NewGuard(cfg, cache)
@@ -131,7 +132,9 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
-		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
+		transports := server.NewTransports(cfg, services, guard, observer)
+		registerResourceFixture(transports, store)
+		servers = append(servers, transports...)
 	}
 	if role != roleAPI {
 		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics)

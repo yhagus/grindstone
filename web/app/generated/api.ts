@@ -643,6 +643,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Explains what a member may do with a resource, as the operations on it decide. Members may ask about themselves. Asking about others needs membership.assign_roles in the scope of the resource. Denied permissions are left out. Fails with 404 NOT_FOUND for a resource that the workspace does not have and a user who is not a member. */
+        get: operations["WorkspaceRoleService_GetEffectivePermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/permissions": {
         parameters: {
             query?: never;
@@ -817,6 +834,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        EffectivePermissionsViewPermission: {
+            /** @enum {string} */
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "folder.view" | "folder.create" | "folder.delete" | "page.view" | "page.create" | "comment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.transition";
+            /** @description Empty for every target, otherwise as in WorkspaceGrant. */
+            target: string;
+            conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
+            /**
+             * @description CONDITIONAL covers only the work items in the scope that meet one of the conditions.
+             * @enum {string}
+             */
+            state: "ALLOWED" | "CONDITIONAL";
+        };
+        EffectivePermissionsViewScope: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "workspace" | "project" | "folder";
+        };
         InstallationWorkspaceViewOwner: {
             /** Format: uuid */
             id: string;
@@ -936,6 +971,32 @@ export interface components {
              * @description The address of the owner's account. Required for an Administrator.
              */
             ownerEmail?: string;
+        };
+        /**
+         * @description EffectivePermissionsView explains what a member may do with one resource under
+         *     the Staff identity.
+         */
+        v1EffectivePermissionsView: {
+            /** Format: uuid */
+            userId: string;
+            /** @enum {string} */
+            resourceKind: "workspace" | "project" | "folder";
+            /** Format: uuid */
+            resourceId: string;
+            decidingScope?: components["schemas"]["EffectivePermissionsViewScope"];
+            /** @description The roles held there, by name. */
+            roles: components["schemas"]["v1EffectivePermissionsViewRole"][];
+            /**
+             * @description Whether the member may manage and assign roles as the owner, whatever they
+             *     hold.
+             */
+            recovery: boolean;
+            permissions: components["schemas"]["EffectivePermissionsViewPermission"][];
+        };
+        v1EffectivePermissionsViewRole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         v1EmailDomains: string[];
         v1ExpectedRoleIds: string[];
@@ -3020,6 +3081,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceRoleService_GetEffectivePermissions: {
+        parameters: {
+            query: {
+                resourceKind: "workspace" | "project" | "folder";
+                resourceId: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1EffectivePermissionsView"];
+                };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

@@ -46,4 +46,8 @@ For example, a Developer allowed to move assigned items from Pending to Ready to
 
 ## Consequences for the existing service
 
-Roles of the installation and of workspaces share the tables `roles`, `role_permissions` and `user_roles`, where a missing workspace marks those of the installation. Every query on them has to say which kind it means. The [API permission check](../../internal/server/access.go) covers the installation and the active identity. Operations on a workspace add the [scoped decision](../../internal/biz/access.go) themselves.
+Roles of the installation and of workspaces share the tables `roles`, `role_permissions` and `user_roles`, where a missing workspace marks those of the installation. Every query on them has to say which kind it means. The [API permission check](../../internal/server/access.go) covers the installation and the active identity. Operations on a workspace add the [scoped decision](../../internal/biz/access.go) themselves. A change made of several parts is allowed only when every part is, judged by the creator and the assignees that the item had before it.
+
+The [preview of effective permissions](../../internal/biz/access_preview.go) asks the same decision, so it cannot disagree with the operations. It lists only actions that can be taken on that kind of resource. A project does not show a grant to invite members, for example, because only the assignment at the whole workspace counts for that. Any member may preview their own permissions. Previewing those of somebody else needs the right to assign roles in the scope of the resource.
+
+[Navigation](../../internal/biz/navigation.go) contains the scopes where a user may view all folders, pages or work items, and the ancestors of these with no more than their ID, kind and place. A view limited to created or assigned items does not reveal a scope.

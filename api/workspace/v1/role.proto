@@ -48,6 +48,10 @@ service WorkspaceRoleService {
     option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/scopes/{scope_id}/assignments/{user_id}" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc GetEffectivePermissions(GetEffectivePermissionsRequest) returns (EffectivePermissionsView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissions"};
+    option (api.policy.v1.access) = {staff: true};
+  }
 }
 
 // WorkspacePermissionView is an action that roles of a workspace can grant.
@@ -169,4 +173,42 @@ message ReplaceScopeAssignmentRequest {
   AssignedRoleIds role_ids = 4 [(buf.validate.field).required = true];
   // The roles the user had at this scope when the change started.
   ExpectedRoleIds expected_role_ids = 5 [(buf.validate.field).required = true];
+}
+
+message GetEffectivePermissionsRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+  string resource_kind = 3 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+  string resource_id = 4 [(buf.validate.field).string.uuid = true];
+}
+
+// EffectivePermissionsView explains what a member may do with one resource under
+// the Staff identity.
+message EffectivePermissionsView {
+  message Scope {
+    string id = 1;
+    string kind = 2;
+  }
+  message Role {
+    string id = 1;
+    string name = 2;
+  }
+  message Permission {
+    string name = 1;
+    // Empty for every target, otherwise as in WorkspaceGrant.
+    string target = 2;
+    repeated string conditions = 3;
+    string state = 4;
+  }
+  string user_id = 1;
+  string resource_kind = 2;
+  string resource_id = 3;
+  // The nearest scope where the member holds roles, absent when there is none.
+  optional Scope deciding_scope = 4;
+  // The roles held there, by name.
+  repeated Role roles = 5;
+  // Whether the member may manage and assign roles as the owner, whatever they
+  // hold.
+  bool recovery = 6;
+  repeated Permission permissions = 7;
 }

@@ -18,6 +18,8 @@ const titleElement = useTemplateRef("titleElement");
 const announcement = ref("");
 
 async function handleMove(item: Item, step: -1 | 1, event: MouseEvent): Promise<void> {
+  // The buttons at both ends stay in place for the focus, but there is nowhere to go.
+  if (!props.items[props.items.indexOf(item) + step]) return;
   const button = event.currentTarget;
   emit("move", item.id, step);
   await nextTick();
@@ -29,24 +31,30 @@ async function handleMove(item: Item, step: -1 | 1, event: MouseEvent): Promise<
 
 watch(
   () => props.items.length,
-  async (count, previous) => {
-    if (count > previous) return;
+  async () => {
+    const { activeElement } = document;
     await nextTick();
-    // The button that removed a row had the focus and is gone.
-    if (document.activeElement === document.body) titleElement.value?.focus();
+    // The button that removed a row had the focus and is gone. An open dialog then takes the focus.
+    if (activeElement && !activeElement.isConnected) titleElement.value?.focus();
   },
 );
 </script>
 
 <template>
   <section :aria-labelledby="titleId" class="min-w-0 space-y-2">
-    <h3 :id="titleId" ref="titleElement" tabindex="-1" class="font-semibold outline-none">
+    <h3 :id="titleId" ref="titleElement" tabindex="-1" class="font-semibold">
       {{ title }}
     </h3>
     <p role="status" class="sr-only">{{ announcement }}</p>
     <ul v-if="items.length > 0" class="divide-y border-y text-sm">
-      <li v-for="(item, index) in items" :key="item.id" class="flex items-center gap-1 py-1.5">
-        <span class="mr-auto min-w-0 font-medium wrap-anywhere">{{ item.label }}</span>
+      <li
+        v-for="(item, index) in items"
+        :key="item.id"
+        class="flex items-center gap-1 py-1.5 max-sm:flex-wrap"
+      >
+        <span class="mr-auto min-w-0 font-medium wrap-anywhere max-sm:basis-full">{{
+          item.label
+        }}</span>
         <Button
           variant="ghost"
           size="icon-sm"

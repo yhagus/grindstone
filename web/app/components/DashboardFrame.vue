@@ -19,7 +19,7 @@ const dashboards = useMessages(dashboardMessages);
 const messages = useMessages(navigationMessages);
 const commands = useMessages(commandMessages);
 const sidebarId = useId();
-const identityProblem = ref<string>();
+const { problem: identityProblem } = useIdentitySelection();
 
 // Hides the page at once when the session leaves its identity, however long the next one takes to load.
 const isOpen = computed(
@@ -46,6 +46,7 @@ const { showDialog } = useFrameDialogs();
           :home-path="HOME_PATHS[identity]"
           class="md:hidden"
         >
+          <CreateSection :identity="identity" />
           <NavigationPanel :identity="identity" />
         </NavigationDrawer>
         <Button
@@ -60,7 +61,10 @@ const { showDialog } = useFrameDialogs();
           <PanelLeft aria-hidden="true" />
         </Button>
       </template>
-      <NuxtLink :to="HOME_PATHS[identity]" class="hidden rounded-sm font-semibold md:block">
+      <NuxtLink
+        :to="HOME_PATHS[identity]"
+        class="hidden touch-target shrink-0 items-center rounded-sm font-semibold md:flex"
+      >
         {{ appName }}
       </NuxtLink>
       <!-- A narrow bar has room for only one of them, and the context says more. -->
@@ -78,15 +82,16 @@ const { showDialog } = useFrameDialogs();
           @click="showDialog('commands')"
         >
           <Search aria-hidden="true" />
-          <span class="max-md:sr-only">{{ commands.title }}</span>
+          <span class="max-lg:sr-only">{{ commands.title }}</span>
           <KeyNames
             :keys="nameModifiedPress(COMMANDS_KEY)"
             aria-hidden="true"
-            class="max-md:hidden"
+            class="max-lg:hidden"
           />
         </Button>
+        <CreateMenu v-if="isOpen" :identity="identity" class="max-md:hidden" />
         <LanguageSwitcher class="hidden md:block" />
-        <UserMenu :identity="identity" @problem="identityProblem = $event" />
+        <UserMenu :identity="identity" />
       </div>
     </header>
 
@@ -116,6 +121,6 @@ const { showDialog } = useFrameDialogs();
     </div>
 
     <BottomNavigation v-if="isOpen" :identity="identity" />
-    <CommandCenter v-if="isOpen" :identity="identity" @problem="identityProblem = $event" />
+    <CommandCenter v-if="isOpen" :identity="identity" />
   </div>
 </template>

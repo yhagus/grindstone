@@ -5,6 +5,8 @@ interface Navigation {
   sections: ComputedRef<NavigationSection[]>;
   /** What the user can open outside the open workspace. Empty when none is open. */
   outerSections: ComputedRef<NavigationSection[]>;
+  /** What the user can create, wherever they are in the dashboard. */
+  creations: ComputedRef<NavigationLink[]>;
   /** The way from the start of the dashboard or workspace to the open screen. */
   breadcrumbs: ComputedRef<Breadcrumb[]>;
   /** The section of the open screen. */
@@ -13,8 +15,8 @@ interface Navigation {
 
 /**
  * The navigation of the dashboard of `identity`, from the registries `ADMINISTRATION_SECTIONS`,
- * `STAFF_SECTIONS` and `WORKSPACE_SECTIONS`. The frame of the dashboard loads the profile that decides
- * what is visible.
+ * `STAFF_SECTIONS`, `WORKSPACE_SECTIONS` and `STAFF_CREATIONS`. The frame of the dashboard loads the
+ * profile that decides what is visible.
  */
 export function useNavigation(identity: DashboardIdentity): Navigation {
   const route = useRoute();
@@ -41,7 +43,21 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
     return workspace.value ? `/${workspace.value.slug}${path}` : path;
   }
 
-  /** The part of a registry that the user can open, in their language. */
+  /** The destinations that the user can open, in their language. */
+  function toLinks(
+    destinations: Destination[],
+    pathOf: (destination: Destination) => string,
+  ): NavigationLink[] {
+    return destinations.filter(isVisible).map((destination) => ({
+      id: destination.id,
+      path: pathOf(destination),
+      label: destination.label[locale.value],
+      icon: destination.icon,
+      isFrequent: destination.isFrequent,
+    }));
+  }
+
+  /** The part of a registry that the user can open. */
   function toSections(
     sectionsOfRegistry: DestinationSection[],
     pathOf: (destination: Destination) => string,
@@ -50,13 +66,7 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
       .map(({ id, title, destinations }) => ({
         id,
         title: title?.[locale.value],
-        links: destinations.filter(isVisible).map((destination) => ({
-          id: destination.id,
-          path: pathOf(destination),
-          label: destination.label[locale.value],
-          icon: destination.icon,
-          isFrequent: destination.isFrequent,
-        })),
+        links: toLinks(destinations, pathOf),
       }))
       .filter(({ links }) => links.length > 0);
   }
@@ -64,6 +74,10 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
   const sections = computed(() => toSections(registry.value, toPath));
   const outerSections = computed(() =>
     workspace.value ? toSections(STAFF_SECTIONS, ({ path }) => path) : [],
+  );
+
+  const creations = computed(() =>
+    identity === "staff" ? toLinks(STAFF_CREATIONS, ({ path }) => path) : [],
   );
 
   const currentPath = computed(() => route.path.replace(/(?<=.)\/$/, ""));
@@ -94,6 +108,7 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
   return {
     sections,
     outerSections,
+    creations,
     breadcrumbs,
     currentSectionId: computed(() => currentSection.value?.id),
   };

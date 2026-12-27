@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import { Plus } from "@lucide/vue";
+
+import { buttonVariants } from "~/components/ui/button";
+import { navigationMessages } from "~/messages/navigation";
+
+/**
+ * The menu in the top bar with what the user can create in the dashboard of `identity`. Absent when that
+ * is nothing. `<CreateSection>` has the same in the drawer of a narrow screen.
+ */
+const props = defineProps<{ identity: DashboardIdentity }>();
+
+const messages = useMessages(navigationMessages);
+const { creations } = useNavigation(props.identity);
+
+const listId = useId();
+const menu = useTemplateRef("menu");
+const toggle = useTemplateRef("toggle");
+const { isExpanded, close, handleFocusOut } = useDropdown(menu, toggle);
+</script>
+
+<template>
+  <div
+    v-if="creations.length > 0"
+    ref="menu"
+    class="relative"
+    @keydown.esc="close"
+    @focusout="handleFocusOut"
+  >
+    <button
+      ref="toggle"
+      type="button"
+      :aria-expanded="isExpanded"
+      :aria-controls="listId"
+      :class="buttonVariants({ size: 'sm', class: 'touch-target' })"
+      @click="isExpanded = !isExpanded"
+    >
+      <Plus aria-hidden="true" />
+      <span class="max-lg:sr-only">{{ messages.create }}</span>
+    </button>
+
+    <div
+      class="absolute right-0 z-10 mt-2 w-56 rounded-md border bg-popover p-2 text-sm text-popover-foreground shadow-md"
+      :class="{ hidden: !isExpanded }"
+    >
+      <NavigationLinks
+        :id="listId"
+        :aria-label="messages.create"
+        :links="creations"
+        @click="close"
+      />
+    </div>
+  </div>
+</template>

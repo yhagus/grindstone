@@ -15,10 +15,22 @@ export default defineNuxtPlugin({
       { immediate: true, flush: "sync" },
     );
 
+    watch(
+      $session.activeIdentity,
+      (identity) => {
+        $settings.activeIdentity.value = identity;
+      },
+      { immediate: true, flush: "sync" },
+    );
+
     // The API refuses a request that was on its way while the identity changed, so this asks again.
     watch(
       [$session.id, $session.activeIdentity],
-      () => void $settings.accountPreferences.refresh(),
+      () => {
+        void $settings.accountPreferences.refresh();
+        // Changes to them wait while another identity is active.
+        for (const sidebar of $settings.workspaceSidebars.values()) void sidebar.save();
+      },
       { immediate: true },
     );
     onTabReturn(() => void $settings.accountPreferences.refresh());

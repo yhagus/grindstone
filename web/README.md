@@ -125,13 +125,15 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 | `STAFF_SECTIONS`          | `app/utils/staffPages.ts`          | The Staff dashboard outside any workspace. |
 | `WORKSPACE_SECTIONS`      | `app/utils/staffPages.ts`          | A workspace, below its address.            |
 
+`STAFF_CREATIONS`, in the same file as the last two, holds what the menu "Create" in the top bar of Staff offers, also inside a workspace. On a narrow screen the drawer has the same entries. The menu is absent when `visibleTo` leaves none. To let users create something else, add an entry there, with the whole path of its page.
+
 - To add a screen, add its destination there. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
 - `visibleTo` names the permission that a destination needs, or `workspace-owner`. It only leaves the link out. The page still has to explain a refusal, because its address can be opened directly.
 - `isFrequent` puts it into the bottom navigation, which has room for four.
 - Give links and buttons of the frame the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger.
 
-The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay in local storage under `sidebar:<identity>`.
+The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay on the device, below `account:` like the copies in [Preferences](#preferences), so the next user of the device starts with the defaults.
 
 - In a workspace, a section with a title can be hidden and moved. `<SidebarSettings>` does that with buttons, which work with a mouse, a finger and the keyboard. The star beside a link makes it a favorite.
 - Hiding a section takes it out of the sidebar, the drawer and the bottom navigation, never out of reach: its screens stay open at their address, and the search of the sidebar still finds them. It changes no permission.
@@ -139,13 +141,15 @@ The links that the user may open are in `useNavigation(identity).sections`. `use
 - The section of the page that opens is always unfolded, without changing what is saved.
 - A destination that members can pin needs its `id` in `Favorite.openTo` in `../internal/biz/navigation.go` too. Without it, the API refuses the favorite.
 
+On a device that also has a touch screen, the star beside a link is always in sight. With a mouse alone it appears on the row.
+
 The menu of the user holds the switch to the other dashboard, the preferences, the help for the keyboard and sign-out, and on a narrow screen the language. Content that opens from a button in the header closes the same way everywhere with `useDropdown()`.
 
 The frame loads the profile again for every page. A page reads it with `useProfile()` and offers `refresh` when that failed.
 
 A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Give it `explain` for the codes of its page. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both. A list with `refresh-on-return` is loaded again when the user comes back to the tab, and stays as it is when that fails. Start a page of administration with `<PageHeading>`.
 
-`/choose` and the menu of the user in both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The menu offers it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
+`/choose`, the menu of the user and the commands change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. They share its `problem`, which the frame shows once. The last two offer it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
 
 ### Commands and shortcuts
 
@@ -295,8 +299,10 @@ setPreferences({ theme: "dark" });
 
 - Signed in, they follow the account. The choices of a visitor stay on the device, in local storage under `preferences`, and never move to an account.
 - `createAccountSettings()` in `app/utils/accountSettings.ts` keeps preferences and workspace sidebars in line with the account. A change applies at once and is saved after a moment, or when the user leaves the page. Only changed fields are sent. The settings load at sign-in and when the user comes back to the tab.
+- The API takes changes to a workspace sidebar only while Staff is active. In the Administrator dashboard they wait on the device, without a notice, and are saved when the user is back in Staff.
 - Local storage has a copy below `account:`, for the first paint and the other tabs. It names its sign-in, counts for no other one and is removed when that ends. It also holds changes that are not saved yet.
-- When saving fails, the choice stays and `<UnsavedNotice>` offers to try again. It floats over the page, so a dialog that changes settings needs one of its own, with `is-inline`. The next change, a return to the tab and a reload try again too. After a reload, a field that changed elsewhere in the meantime wins.
+- When saving fails, the choice stays and `<UnsavedNotice>` offers to try again. It floats over the page, so a dialog that changes settings needs one of its own, with `is-inline`. The next change, a return to the tab and a reload try again too.
+- When a page finds an unsaved change from before a reload, and the account got another value for it meanwhile, the choice stays on the screen but is not sent. `<UnsavedNotice>` then lets the user try again, so that their choice wins, or go back to the saved setting.
 
 ### Appearance
 

@@ -36,8 +36,7 @@
 :root {
   color-scheme: light dark;
 
-  /* The default accent color. The others are below. shadcn-vue's own "accent" is the hover surface. */
-  --primary: light-dark(oklch(0.511 0.262 276.966), oklch(0.673 0.182 276.935));
+  /* --primary is the accent color, below. shadcn-vue's own "accent" is the hover surface. */
   --primary-foreground: light-dark(oklch(1 0 0), oklch(0.145 0 0));
   --ring: var(--primary);
 
@@ -64,8 +63,10 @@
 
 /*
  * The accent colors. Each needs 4.5:1 against --background and --primary-foreground in both themes.
- * They also apply to a part of a page, so that the preferences can show them side by side.
+ * They also apply to a part of a page, so that the preferences can show them side by side. The first is
+ * the default.
  */
+:root,
 [data-accent="indigo"] {
   --primary: light-dark(oklch(0.511 0.262 276.966), oklch(0.673 0.182 276.935));
 }

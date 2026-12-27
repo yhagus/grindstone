@@ -74,12 +74,34 @@ export async function replaceRoles(
   roles: SeededRole[],
 ): Promise<void> {
   await asAdministrator(request, async (headers) => {
-    const search = await request.get(USERS_URL, { headers, params: { search: account.email } });
-    const { items }: components["schemas"]["v1ListUsersResponse"] = await search.json();
-    const user = items.find(({ email }) => email === account.email);
+    const id = await findUserId(request, headers, account);
     const data = { roleIds: await findRoleIds(request, headers, roles) };
-    expect((await request.patch(`${USERS_URL}/${user?.id}`, { headers, data })).status()).toBe(200);
+    expect((await request.patch(`${USERS_URL}/${id}`, { headers, data })).status()).toBe(200);
   });
+}
+
+/** Enables or disables an identity of the account, as the administrator. */
+export async function setIdentity(
+  request: APIRequestContext,
+  account: Credentials,
+  identityType: "administrator" | "staff",
+  enabled: boolean,
+): Promise<void> {
+  await asAdministrator(request, async (headers) => {
+    const id = await findUserId(request, headers, account);
+    const url = `${USERS_URL}/${id}/identities/${identityType}`;
+    expect((await request.put(url, { headers, data: { enabled } })).status()).toBe(200);
+  });
+}
+
+async function findUserId(
+  request: APIRequestContext,
+  headers: AuthorizationHeader,
+  account: Credentials,
+): Promise<string> {
+  const search = await request.get(USERS_URL, { headers, params: { search: account.email } });
+  const { items }: components["schemas"]["v1ListUsersResponse"] = await search.json();
+  return items.find(({ email }) => email === account.email)?.id ?? `no user ${account.email}`;
 }
 
 async function findRoleIds(

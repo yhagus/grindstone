@@ -17,7 +17,8 @@ const LANGUAGES = [
     save: "Save changes",
     unavailable:
       "Approved domains need a mail server and email verification. Turn on both in the deployment settings, or choose another option.",
-    byInvitation: "New accounts are by invitation only. Ask an administrator to invite you.",
+    byInvitation:
+      "You cannot create an account here yourself. Ask an administrator for an account.",
   },
   {
     locale: "id-ID",
@@ -29,7 +30,7 @@ const LANGUAGES = [
     save: "Simpan perubahan",
     unavailable:
       "Domain yang disetujui memerlukan server email dan verifikasi email. Aktifkan keduanya di pengaturan deployment, atau pilih opsi lain.",
-    byInvitation: "Akun baru hanya dengan undangan. Minta administrator mengundang Anda.",
+    byInvitation: "Anda tidak dapat membuat akun sendiri di sini. Minta akun kepada administrator.",
   },
 ];
 

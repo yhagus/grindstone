@@ -184,6 +184,26 @@ for (const text of LANGUAGES) {
       }
     });
 
+    test("offers administrators only the dashboards they left themselves", async ({
+      page,
+      request,
+    }) => {
+      const both = await createUser(request, ["admin", "user"]);
+      await page.goto("/login");
+      await submitSignInForm(page, both, text);
+      await page.getByRole("button", { name: text.administrator }).click();
+      await openPage(page, text.identities, text);
+      const row = await findUser(page, both.email, text);
+      const switchButton = page.getByRole("button", { name: text.switchToStaff });
+      await expect(switchButton).toBeVisible();
+
+      await confirmAction(row, text.disableStaff);
+      await expect(switchButton).toBeHidden();
+
+      await row.getByRole("button", { name: text.enableStaff }).click();
+      await expect(switchButton).toBeVisible();
+    });
+
     test("takes administrators who demote themselves where they may go", async ({
       page,
       request,
@@ -196,6 +216,7 @@ for (const text of LANGUAGES) {
       await confirmAction(await findUser(page, both.email, text), text.disableAdministrator);
       await expect(page.getByRole("heading", { name: text.staff })).toBeVisible();
       await expect(page).toHaveURL("/");
+      await expect(page.getByRole("button", { name: text.switchToAdministrator })).toBeHidden();
       await page.context().clearCookies();
 
       const only = await createUser(request, ["admin"]);
@@ -236,6 +257,41 @@ test("pages through the users that match", async ({ page, request }) => {
   await page.getByLabel("Name or email").fill(`${name} nobody`);
   await page.getByLabel("Name or email").press("Enter");
   await expect(page.getByText("No users match.")).toBeVisible();
+});
+
+test("steps back when the last page disappears", async ({ page, request }) => {
+  const name = `Step ${randomUUID()}`;
+  await signInAsAdministrator(page, await createUser(request, ["admin"]));
+  const removedIds: string[] = [];
+  await asAdministrator(request, async (headers) => {
+    for (let index = 0; index < 22; index += 1) {
+      const data = { ...newAccount(), name, emailVerified: true };
+      const creation = await request.post(`${apiUrl}/api/v1/users`, { headers, data });
+      expect(creation.status()).toBe(201);
+    }
+    const list = await request.get(`${apiUrl}/api/v1/users`, { headers, params: { search: name } });
+    const { items }: components["schemas"]["v1ListUsersResponse"] = await list.json();
+    removedIds.push(...items.slice(0, 2).map(({ id }) => id));
+  });
+  await openPage(page, "Identities");
+  await page.getByLabel("Name or email").fill(name);
+  await page.getByLabel("Name or email").press("Enter");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await pages.getByRole("button", { name: "Next" }).click();
+  await expect(pages).toContainText("Page 2 of 2");
+  await expect(page.getByText(name)).toHaveCount(2);
+
+  await asAdministrator(request, async (headers) => {
+    for (const id of removedIds) {
+      expect((await request.delete(`${apiUrl}/api/v1/users/${id}`, { headers })).status()).toBe(
+        204,
+      );
+    }
+  });
+  await confirmAction(page.getByRole("main").getByRole("listitem").first(), "Disable Staff");
+
+  await expect(page.getByText(name)).toHaveCount(20);
+  await expect(pages).toBeHidden();
 });
 
 test("filters the users by identity", async ({ page, request }) => {

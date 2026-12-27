@@ -40,6 +40,11 @@ export interface Session {
    * another tab finishes in the meantime is a new session, which this tab then takes over.
    */
   signOut(): Promise<void>;
+  /**
+   * Asks the API whether the session is still open and which identities it can act under. Does
+   * nothing while signed out. Never throws: without an answer, everything stays as it is.
+   */
+  check(): Promise<void>;
 }
 
 /** What the API says about a session when it hands out an access token. */
@@ -69,6 +74,9 @@ const SIGN_OUT_LIMIT_MS = 10_000;
 const ANSWER_LIMIT_MS = 30_000;
 const RENEWAL_PATIENCE_MS = 10_000;
 
+// A check holds the turn, so it must not keep a sign-out in another tab waiting for long.
+const CHECK_LIMIT_MS = 5_000;
+
 /**
  * Owns the access token. It exists only in this closure: never in storage, in a cookie or in the
  * returned objects.
@@ -83,8 +91,11 @@ const RENEWAL_PATIENCE_MS = 10_000;
 export function createSession(authApi: ApiClient): SessionParts {
   const state = shallowRef<TabState>({ isSignedIn: false });
   let renewal: Promise<void> | undefined;
+  /** The session that this tab is ending, until it knows how that went. */
+  let endingId: string | undefined;
 
   onSessionRecordChange(followRecord);
+  onTabReturn(() => void check());
 
   /** Brings this tab in line with what another tab, or this one, recorded. */
   function followRecord(): void {
@@ -93,6 +104,9 @@ export function createSession(authApi: ApiClient): SessionParts {
     const tab = state.value;
 
     if (record.status !== "open") {
+      // The record is this tab's own, and `signOut` follows it once the API has answered. Leaving the
+      // page now would strand the user on the sign-in page when another tab has just signed in.
+      if (tab.isSignedIn && record.id === endingId) return;
       if (tab.isSignedIn || tab.id === record.id) {
         state.value = { isSignedIn: false, id: record.id, endedBy: record.status };
       }
@@ -158,6 +172,54 @@ export function createSession(authApi: ApiClient): SessionParts {
     // ago, and the browser can take a while to show that here.
     if (!before) writeSessionRecord({ id, status: "open" });
     return "settled";
+  }
+
+  async function check(): Promise<void> {
+    if (!state.value.isSignedIn) return;
+    const signal = AbortSignal.timeout(CHECK_LIMIT_MS);
+    try {
+      const isUpToDate = await takeSessionTurn(() => checkInTurn(signal), signal);
+      // Pages that need a new token at the same time share this refresh.
+      if (!isUpToDate) await renew();
+    } catch {
+      // The API gave no verdict, which is no reason to sign anyone out.
+    }
+  }
+
+  /**
+   * Updates the available identities. The active one changes only with a new access token, so an
+   * answer can never bring back an earlier one. Returns `false` when the tab needs such a token.
+   */
+  async function checkInTurn(signal: AbortSignal): Promise<boolean> {
+    followRecord();
+    const tab = state.value;
+    if (!tab.isSignedIn || hasEnded(tab.id)) return true;
+
+    const user = tab.accessToken && (await readUser(tab.accessToken, signal));
+    if (!user) return false;
+    const { activeIdentity, availableIdentities } = user;
+    // With one identity left there is nothing to choose, and a refresh selects it.
+    if (!activeIdentity && availableIdentities.length === 1) return false;
+
+    const current = state.value;
+    if (current.isSignedIn && current.accessToken === tab.accessToken) {
+      state.value = { ...current, availableIdentities };
+    }
+    return true;
+  }
+
+  /** Returns `undefined` when the API refuses the access token. */
+  async function readUser(
+    accessToken: string,
+    signal: AbortSignal,
+  ): Promise<components["schemas"]["v1UserView"] | undefined> {
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    try {
+      return await unwrap(authApi.GET("/api/v1/auth/me", { headers, signal }));
+    } catch (error) {
+      if (isRefusal(error, "AUTH_UNAUTHENTICATED")) return undefined;
+      throw error;
+    }
   }
 
   /** Opens session `id` with what the API has just granted. Tells the other tabs its identity. */
@@ -298,6 +360,7 @@ export function createSession(authApi: ApiClient): SessionParts {
   }
 
   const session: Session = {
+    check,
     isSignedIn: computed(() => state.value.isSignedIn),
     endedBy: computed(() => (state.value.isSignedIn ? undefined : state.value.endedBy)),
 
@@ -335,6 +398,7 @@ export function createSession(authApi: ApiClient): SessionParts {
       if (!tab.isSignedIn) return;
       const signal = AbortSignal.timeout(SIGN_OUT_LIMIT_MS);
       let endedBy: SessionEnd = "unconfirmed-sign-out";
+      endingId = tab.id;
 
       // Recorded before the API is asked, so that the session stays closed in this browser even if
       // this tab is closed now or the API never answers. Its cookie may then still be valid.
@@ -350,6 +414,7 @@ export function createSession(authApi: ApiClient): SessionParts {
       } catch {
         // The record already says that the API did not confirm it.
       }
+      endingId = undefined;
       if (isReplaced(tab.id)) return followRecord();
       state.value = { isSignedIn: false, id: tab.id, endedBy };
     },

@@ -187,6 +187,14 @@ func (c WorkspaceCatalog) permission(g Grant) (p WorkspacePermission, known bool
 	return c[i], slices.Contains(c[i].Conditions, g.Condition) && c[i].Target.permits(g.Target)
 }
 
+// countsIn reports whether g allows anything on a scope of that kind or in it. A
+// grant to manage roles, for example, only counts in the whole workspace.
+func (c WorkspaceCatalog) countsIn(kind ScopeKind, g Grant) bool {
+	return slices.ContainsFunc(c, func(p WorkspacePermission) bool {
+		return p.Name == g.Permission && slices.Contains(p.On, ResourceKind(kind))
+	})
+}
+
 // requireAddable returns UnknownGrant when one of grants is not in the catalog
 // and PermissionUnavailable when one that before lacks is not available yet.
 func (c WorkspaceCatalog) requireAddable(before, grants []Grant) error {

@@ -380,13 +380,22 @@ func requireCovered(grants, had, own grantSet) error {
 // scope of the whole workspace decides after the change and no nearer one did
 // before, and nowhere else. Both states have to cover the workspace.
 func requireDelegable(before, after AccessState, actorID string, userIDs []string) error {
+	return requireDelegableWhere(before, after, actorID, userIDs, func(ScopeKind, Grant) bool { return true })
+}
+
+// requireDelegableWhere is requireDelegable for the grants that count in a scope of
+// the given kind. It ignores all others there.
+func requireDelegableWhere(before, after AccessState, actorID string, userIDs []string, counts func(ScopeKind, Grant) bool) error {
 	// sources are the scopes that decide for the user before and after, and for
-	// the actor. Scopes with the same sources have the same answer.
-	type sources struct{ before, after, actor string }
+	// the actor. Scopes of one kind with the same sources have the same answer.
+	type sources struct {
+		kind                 ScopeKind
+		before, after, actor string
+	}
 	for _, userID := range userIDs {
 		checked := map[sources]bool{}
-		for scopeID := range before.Scopes {
-			from := sources{before.decidingScope(userID, scopeID).ID, after.decidingScope(userID, scopeID).ID, before.decidingScope(actorID, scopeID).ID}
+		for scopeID, scope := range before.Scopes {
+			from := sources{scope.Kind, before.decidingScope(userID, scopeID).ID, after.decidingScope(userID, scopeID).ID, before.decidingScope(actorID, scopeID).ID}
 			if checked[from] {
 				continue
 			}
@@ -397,7 +406,9 @@ func requireDelegable(before, after AccessState, actorID string, userIDs []strin
 				continue
 			}
 			had, own := rolesGrant(before.assigned(userID, from.before)), rolesGrant(before.assigned(actorID, from.actor))
-			if err := requireCovered(rolesGrant(after.assigned(userID, from.after)), had, own); err != nil {
+			has := rolesGrant(after.assigned(userID, from.after))
+			maps.DeleteFunc(has, func(g Grant, _ bool) bool { return !counts(scope.Kind, g) })
+			if err := requireCovered(has, had, own); err != nil {
 				return err
 			}
 		}

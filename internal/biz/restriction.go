@@ -21,8 +21,10 @@ type restrictionWriter interface {
 // Somebody has to remain who can manage a restricted scope. An actor without
 // roles at the scope itself therefore receives those that decided for them there,
 // whose IDs setRestricted returns. Opening returns DelegationExceeded when it
-// would give anybody more than the actor holds, as requireDelegable describes.
-func setRestricted(ctx context.Context, w restrictionWriter, actorID, workspaceID, scopeID string, restricted bool) (copied []string, err error) {
+// would give anybody more than the actor holds, as requireDelegable describes. Only
+// grants that catalog gives a meaning in the scope concerned count for that, so
+// whoever restricted a scope can usually open it again.
+func setRestricted(ctx context.Context, w restrictionWriter, catalog WorkspaceCatalog, actorID, workspaceID, scopeID string, restricted bool) (copied []string, err error) {
 	before, err := w.WorkspaceAccess(ctx, workspaceID)
 	if err != nil {
 		return nil, err
@@ -37,7 +39,7 @@ func setRestricted(ctx context.Context, w restrictionWriter, actorID, workspaceI
 				return nil, err
 			}
 		}
-	} else if err := requireDelegable(before, before.withRestriction(scopeID, false), actorID, before.everyHolder()); err != nil {
+	} else if err := requireDelegableWhere(before, before.withRestriction(scopeID, false), actorID, before.everyHolder(), catalog.countsIn); err != nil {
 		return nil, err
 	}
 	return copied, w.SetRestricted(ctx, workspaceID, scopeID, restricted)

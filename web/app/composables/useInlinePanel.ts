@@ -30,7 +30,15 @@ export function useInlinePanel(
     trigger.value?.focus();
   }
 
-  onKeyStroke("Escape", close, { target: panel });
+  onKeyStroke(
+    "Escape",
+    (event) => {
+      // A dialog around the panel stays open.
+      event.preventDefault();
+      void close();
+    },
+    { target: panel },
+  );
 
   return { isOpen, open, close };
 }

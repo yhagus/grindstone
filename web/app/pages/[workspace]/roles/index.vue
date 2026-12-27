@@ -12,7 +12,16 @@ const createTitleId = useId();
 useHead({ title: () => messages.value.title });
 
 const { can, isLoaded, failure, reload } = useWorkspacePermissions(() => props.workspace);
-const canRead = computed(() => ROLE_READING_PERMISSIONS.some(can));
+const { tree, isLoading: isTreeLoading } = useWorkspaceTree();
+const canRead = computed(
+  () =>
+    ROLE_READING_PERMISSIONS.some(can) ||
+    (tree.value !== undefined && canAssignSomewhere(tree.value)),
+);
+/** The tree can still show that the user assigns roles in a project or folder. */
+const isDecided = computed(
+  () => isLoaded.value && (canRead.value || tree.value !== undefined || !isTreeLoading.value),
+);
 
 /** A new role permits nothing. Its own page then offers the permissions. */
 function create(name: string): Promise<WorkspaceRole> {
@@ -31,7 +40,7 @@ function create(name: string): Promise<WorkspaceRole> {
     </div>
 
     <LoadFailure v-if="failure" :error="failure" @retry="reload" />
-    <p v-else-if="!isLoaded" role="status" class="text-muted-foreground">
+    <p v-else-if="!isDecided" role="status" class="text-muted-foreground">
       {{ workspaces.permissionsLoading }}
     </p>
     <p v-else-if="!canRead">{{ messages.notPermitted }}</p>

@@ -7,6 +7,7 @@ import { treeMessages } from "~/messages/tree";
  */
 const messages = useMessages(treeMessages);
 const { tree } = useWorkspaceTree();
+const workspace = useOpenWorkspace();
 const { subject } = useTreeDialog();
 const { nameEntry } = useTreeNames();
 const { revealBranches } = useTreeBranches();
@@ -28,7 +29,7 @@ const createdKind = computed<NodeKind | undefined>(() => {
 });
 
 const texts = computed(() => {
-  const { create, rename, icon, move, errors } = messages.value;
+  const { create, rename, icon, move, share, restrict, unrestrict, errors } = messages.value;
   if (createdKind.value && entry.value) {
     return { title: create[createdKind.value], detail: create.detail(nameEntry(entry.value)) };
   }
@@ -40,6 +41,15 @@ const texts = computed(() => {
   }
   if (subject.value?.task === "move" && node.value) {
     return { title: move.title(node.value.name), detail: move.access[node.value.kind] };
+  }
+  if (subject.value?.task === "share" && node.value) {
+    return { title: share.title(node.value.name), detail: share.detail };
+  }
+  if (subject.value?.task === "restrict" && node.value) {
+    return { title: restrict.title(node.value.name), detail: restrict.detail };
+  }
+  if (subject.value?.task === "unrestrict" && node.value) {
+    return { title: unrestrict.title(node.value.name), detail: unrestrict.detail };
   }
   return { title: errors.goneTitle, detail: errors.gone };
 });
@@ -73,7 +83,10 @@ watch(isOpen, (isOpening) => {
 
 <template>
   <Dialog v-model:open="isOpen">
-    <DialogContent @close-auto-focus="handleCloseFocus">
+    <DialogContent
+      :class="{ 'max-w-2xl': subject?.task === 'share' }"
+      @close-auto-focus="handleCloseFocus"
+    >
       <div class="space-y-2">
         <DialogTitle class="wrap-anywhere">{{ texts.title }}</DialogTitle>
         <DialogDescription class="wrap-anywhere">{{ texts.detail }}</DialogDescription>
@@ -103,6 +116,21 @@ watch(isOpen, (isOpening) => {
           :tree="tree"
           :node="node"
           @moved="handleMoved(node.name, $event)"
+        />
+        <FolderSharing
+          v-else-if="workspace && node && subject?.task === 'share'"
+          :key="node.id"
+          :workspace="workspace"
+          :folder="node"
+          @left="closeDialog"
+        />
+        <TreeRestrictForm
+          v-else-if="node && (subject?.task === 'restrict' || subject?.task === 'unrestrict')"
+          :key="subject.task"
+          :workspace-id="tree.workspaceId"
+          :folder="node"
+          :task="subject.task"
+          @changed="finish(messages[subject.task].done(node.name))"
         />
       </template>
     </DialogContent>

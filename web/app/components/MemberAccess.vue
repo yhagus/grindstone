@@ -4,7 +4,7 @@ import { workspaceAccessMessages } from "~/messages/workspaceAccess";
 
 /**
  * Explains what the member may do with the resource. It asks again together with the permissions of the
- * signed-in user, so also when they return to the tab. Another member or resource needs another `key`.
+ * signed-in user and with the tree, so also when they return to the tab. Another member or resource needs another `key`.
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
@@ -17,6 +17,7 @@ const { $api } = useNuxtApp();
 const messages = useMessages(workspaceAccessMessages);
 const titleId = useId();
 const { permissions } = useWorkspacePermissions(() => props.workspace);
+const { tree } = useWorkspaceTree();
 const {
   data: catalog,
   error: catalogError,
@@ -43,6 +44,10 @@ const {
   },
   { watch: [permissions] },
 );
+// A refusal loads the tree again, so asking again after one would never end.
+watch(tree, () => {
+  if (!accessError.value) void refreshAccess();
+});
 const failure = computed(() => accessError.value?.cause ?? catalogError.value?.cause);
 
 async function retry(): Promise<void> {

@@ -13,6 +13,10 @@ interface AccessMessages {
   accessOf: (name: string) => string;
   /** For those who may only ask about themselves. */
   notPermitted: string;
+  /** For those who assign roles, but not at the chosen resource. */
+  notPermittedThere: string;
+  /** The chosen project or folder is gone or closed. */
+  resourceClosed: string;
   notMember: string;
   decidedBy: string;
   rolesThere: string;
@@ -35,6 +39,9 @@ export const workspaceAccessMessages = defineMessages<AccessMessages>({
     ownAccess: "Your access",
     accessOf: (name) => `Access of ${name}`,
     notPermitted: "You do not have permission to see the access of other members.",
+    notPermittedThere:
+      "You do not have permission to see the access of other members here. Choose a project or folder where you assign roles.",
+    resourceClosed: "This project or folder is gone or closed to you. Choose another one.",
     notMember: "This person is not a member of this workspace.",
     decidedBy: "Decided at",
     rolesThere: "Roles there",
@@ -55,6 +62,10 @@ export const workspaceAccessMessages = defineMessages<AccessMessages>({
     ownAccess: "Akses Anda",
     accessOf: (name) => `Akses ${name}`,
     notPermitted: "Anda tidak memiliki izin untuk melihat akses anggota lain.",
+    notPermittedThere:
+      "Anda tidak memiliki izin untuk melihat akses anggota lain di sini. Pilih proyek atau folder tempat Anda memberikan peran.",
+    resourceClosed:
+      "Proyek atau folder ini sudah tidak ada atau tertutup bagi Anda. Pilih yang lain.",
     notMember: "Orang ini bukan anggota ruang kerja ini.",
     decidedBy: "Ditentukan di",
     rolesThere: "Peran di sana",

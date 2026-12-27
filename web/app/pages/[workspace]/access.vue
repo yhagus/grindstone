@@ -13,13 +13,15 @@ const resourceFieldId = useId();
 useHead({ title: () => messages.value.title });
 
 const {
-  can,
   userId: ownId,
   isLoaded,
   failure: permissionsFailure,
   reload: reloadPermissions,
 } = useWorkspacePermissions(() => props.workspace);
-const canAssign = computed(() => can("membership.assign_roles"));
+const { tree, failure: treeFailure, reload: reloadTree } = useWorkspaceTree();
+const { places, assignerPermissions } = useAccessPlaces(() => props.workspace);
+/** Whether the user may ask about others somewhere. */
+const canAssign = computed(() => assignerPermissions.value.length > 0);
 const {
   items: members,
   failure: membersFailure,
@@ -31,6 +33,7 @@ const {
     const params = { path: { workspaceId: props.workspace.id }, query };
     return unwrap($api.GET("/api/v1/workspaces/{workspaceId}/members", { params }));
   },
+  assignerPermissions,
 );
 
 /** The member in the address, so that a reload and Back show the same one, else the user themself. */
@@ -54,22 +57,41 @@ const title = computed(() => {
   return chosenMember.value && messages.value.accessOf(chosenMember.value.name);
 });
 
-/** Later specs add projects and folders. */
-const resources = computed<[AccessResource, ...AccessResource[]]>(() => [
-  { kind: "workspace", id: props.workspace.id, name: props.workspace.name },
-]);
-const resourceId = ref(props.workspace.id);
-const resource = computed(
-  () => resources.value.find(({ id }) => id === resourceId.value) ?? resources.value[0],
-);
+/** The resource in the address, for the same reason, else the whole workspace. */
+const resourceId = computed({
+  get: () => {
+    const { resource: id } = route.query;
+    return typeof id === "string" ? id.toLowerCase() : props.workspace.id;
+  },
+  set: (id) => {
+    const chosen = id === props.workspace.id ? undefined : id;
+    void router.replace({ query: { ...route.query, resource: chosen } });
+  },
+});
+/** `undefined` when it is gone or closed to the user. */
+const resource = computed(() => places.value.find(({ id }) => id === resourceId.value));
+
+/** Why there is no access to show, if so. */
+const obstacle = computed(() => {
+  const { notMember, notPermitted, notPermittedThere, resourceClosed } = messages.value;
+  if (!title.value) return canAssign.value ? notMember : notPermitted;
+  if (!resource.value) return resourceClosed;
+  return isOwnAccess.value || resource.value.canAssign ? undefined : notPermittedThere;
+});
 
 const failure = computed(
-  () => permissionsFailure.value ?? (canAssign.value ? membersFailure.value : undefined),
+  () =>
+    permissionsFailure.value ??
+    treeFailure.value ??
+    (canAssign.value ? membersFailure.value : undefined),
 );
-const isReady = computed(() => isLoaded.value && (!canAssign.value || members.value !== undefined));
+const isReady = computed(
+  () =>
+    isLoaded.value && tree.value !== undefined && (!canAssign.value || members.value !== undefined),
+);
 
 async function retry(): Promise<void> {
-  await Promise.all([reloadPermissions(), reloadMembers()]);
+  await Promise.all([reloadPermissions(), reloadTree(), reloadMembers()]);
 }
 </script>
 
@@ -103,16 +125,14 @@ async function retry(): Promise<void> {
             v-model="resourceId"
             class="block touch-target max-w-full"
           >
-            <option v-for="{ kind, id, name } in resources" :key="id" :value="id">
-              {{ messages.resourceKinds[kind] }}: {{ name }}
-            </option>
+            <option v-for="{ id, label } in places" :key="id" :value="id">{{ label }}</option>
           </NativeSelect>
         </div>
       </div>
 
-      <p v-if="!title">{{ canAssign ? messages.notMember : messages.notPermitted }}</p>
+      <p v-if="obstacle">{{ obstacle }}</p>
       <MemberAccess
-        v-else
+        v-else-if="title && resource"
         :key="`${memberId}:${resource.kind}:${resource.id}`"
         :workspace="workspace"
         :user-id="memberId"

@@ -17,7 +17,13 @@ import {
   memberRow,
   transferOnPage,
 } from "./support/workspaceMembers";
-import { addMember, createWorkspace, removeMember, transferOwnership } from "./support/workspaces";
+import {
+  addMember,
+  breadcrumb,
+  createWorkspace,
+  removeMember,
+  transferOwnership,
+} from "./support/workspaces";
 
 for (const text of MEMBER_LANGUAGES) {
   test.describe(`with a browser in ${text.locale}`, () => {
@@ -230,7 +236,7 @@ test("takes the form from a former owner who renames the workspace", async ({ pa
   const successor = await createUser(request, ["user"]);
   const workspace = await createWorkspace(request, owner);
   await addMember(request, workspace, owner, successor);
-  await page.goto(`/${workspace.slug}`);
+  await page.goto(`/${workspace.slug}/settings`);
   await submitSignInForm(page, owner);
   const save = page.getByRole("button", { name: "Save changes" });
   await page.getByLabel("Name", { exact: true }).fill("Borealis");
@@ -241,7 +247,8 @@ test("takes the form from a former owner who renames the workspace", async ({ pa
   await expect(refusal).toHaveText("Nothing was changed. You no longer own this workspace.");
   await expect(refusal).toBeFocused();
   await expect(save).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
+  await expect(breadcrumb(page, "Atlas")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
 });
 
 test("transfers to a member on the second page", async ({ page, request }) => {

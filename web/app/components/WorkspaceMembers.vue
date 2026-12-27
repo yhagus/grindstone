@@ -63,6 +63,7 @@ function describeRoles(member: Member): string {
 }
 
 async function handleRolesSaved({ user }: Member): Promise<void> {
+  outcome.value = undefined;
   // One's own permissions follow from the roles, and the assignments are loaded again with them.
   await (user.id === userId.value ? reloadPermissions() : reloadAssignments());
   await showOutcome("rolesSaved", user.email);

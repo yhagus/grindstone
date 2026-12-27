@@ -242,7 +242,10 @@ for (const text of ACCESS_LANGUAGES) {
         await editRoles(elsewhere, manager, text);
         await roleBox(rowElsewhere, role.name)[change]();
         await rowElsewhere.getByRole("button", { name: text.save }).click();
-        await expect(elsewhere.getByText(text.saved(manager.email))).toBeVisible();
+        // The confirmation of the previous change can still be there.
+        await expect(rowElsewhere).toContainText(
+          change === "check" ? text.held(role.name) : text.noRoles,
+        );
       };
       await changeOfManager("uncheck");
       await row.getByRole("button", { name: text.seeEffect }).click();

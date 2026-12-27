@@ -36,6 +36,8 @@ export interface Command {
 export interface CommandGroup {
   id: string;
   title: string;
+  /** Shown only in answer to a search, because there can be hundreds. */
+  isSearchOnly?: boolean;
   commands: Command[];
 }
 

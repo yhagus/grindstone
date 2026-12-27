@@ -3,31 +3,14 @@ import { CircleAlert } from "@lucide/vue";
 
 import { treeMessages } from "~/messages/tree";
 
-const props = defineProps<{ workspaceId: string; node: ReachedNode }>();
+const props = defineProps<{ workspaceId: string; entry: ReachedEntry }>();
 const emit = defineEmits<{ renamed: [name: string] }>();
 
 const messages = useMessages(treeMessages);
-const { renameNode } = useTreeRequests(props.workspaceId);
-
-const name = ref(props.node.name);
-/** The state that the edit started from. The tree can load a newer one meanwhile. */
-const revision = ref(props.node.updatedAt);
-
-const { isSubmitting, error, submit } = useFormSubmission(async () => {
-  try {
-    const renamed = await renameNode(props.node, revision.value, name.value);
-    emit("renamed", renamed.name);
-  } catch (failure) {
-    if (isRefusal(failure, "TREE_CHANGED")) {
-      // The form now shows the current name, so the user can decide to replace that one.
-      await nextTick();
-      revision.value = props.node.updatedAt;
-    }
-    throw failure;
-  }
-});
-const { name: nameError, problem } = useTreeErrors(error, () =>
-  messages.value.rename.changedMeanwhile(props.node.name),
+const { name, isSubmitting, nameError, problem, submit } = useTreeRename(
+  props.workspaceId,
+  () => props.entry,
+  { onRenamed: (renamed) => emit("renamed", renamed) },
 );
 </script>
 

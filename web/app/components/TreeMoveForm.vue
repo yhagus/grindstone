@@ -17,7 +17,7 @@ const END = "end";
 
 const messages = useMessages(treeMessages);
 const { nameDestination } = useTreeNames();
-const { moveNode } = useTreeRequests(props.tree.workspaceId);
+const { moveTo } = useTreeMoves();
 
 const destinations = computed(() => listDestinations(props.tree, props.node));
 const destinationNames = computed<Record<string, string>>(() =>
@@ -70,7 +70,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   }
   const beforeId = position.value === END ? undefined : position.value;
   const name = nameDestination(props.tree, destination);
-  await moveNode(props.node, destination, beforeId);
+  await moveTo(props.node, destination, beforeId);
   emit("moved", name);
 });
 const { destination: destinationError, problem } = useTreeErrors(

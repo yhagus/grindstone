@@ -1,65 +1,140 @@
-import { FolderInput, FolderPlus, ListPlus, Pencil } from "@lucide/vue";
+import {
+  ArrowDown,
+  ArrowUp,
+  FolderInput,
+  FolderPlus,
+  ListPlus,
+  Pencil,
+  Shapes,
+  Star,
+  StarOff,
+} from "@lucide/vue";
 import type { Component } from "vue";
 
+import { navigationMessages } from "~/messages/navigation";
 import { treeMessages } from "~/messages/tree";
 
 export interface TreeAction {
   id: string;
   label: string;
   icon: Component;
-  run(): void;
+  /** A line separates the groups in a menu. */
+  group: "create" | "edit" | "place" | "personal";
+  /** Has a button of its own on the page of the entry. The menu there holds the others. */
+  isFrequent?: boolean;
+  opensDialog?: boolean;
+  run(): unknown;
+}
+
+interface TreeActionOptions {
+  /** Edits the name of an entry where it stands. Without it, a dialog opens for that. */
+  startRename?: (entryId: string) => void;
 }
 
 /**
- * What the user can do with an entry of the tree, wherever that is offered. To add an action, put it into
- * the list here. It only decides what is offered: the API checks every request itself.
+ * What the user can do with an entry of the tree: the menu in the tree, the buttons on its page and the
+ * commands all show this list. To add an action, put it in here. This only decides what is offered: the
+ * API checks every request itself.
  */
-export function useTreeActions(): { listActions(entry: TreeEntry): TreeAction[] } {
+export function useTreeActions({ startRename }: TreeActionOptions = {}): {
+  listActions(entry: TreeEntry): TreeAction[];
+} {
   const messages = useMessages(treeMessages);
+  const navigation = useMessages(navigationMessages);
   const { tree } = useWorkspaceTree();
   const { openTreeDialog } = useTreeDialog();
+  const { moveByOne } = useTreeMoves();
+  const { isPinned, toggleFavorite } = useSidebarSections("staff");
 
   return {
     listActions(entry) {
       const known = tree.value;
       if (!known || entry.isPathOnly) return [];
 
-      const canHold = entry.kind !== "list";
       const { actions } = messages.value;
-      const candidates: (Omit<TreeAction, "run"> & { id: TreeTask; isOffered: boolean })[] = [
+      const { favorites } = navigation.value;
+      const { id: entryId, kind } = entry;
+      const node = isReachedNode(entry) ? entry : undefined;
+      const canHold = kind !== "list";
+      const canChange = isPermitted(known, entry, `${kind}.update`);
+      const pinned = isPinned(entryId);
+
+      const candidates: (TreeAction & { isOffered: boolean })[] = [
         {
           id: "create-folder",
           label: actions.createFolder,
           icon: FolderPlus,
+          group: "create",
+          isFrequent: true,
+          opensDialog: true,
           isOffered: canHold && isPermitted(known, entry, "folder.create"),
+          run: () => openTreeDialog("create-folder", entryId),
         },
         {
           id: "create-list",
           label: actions.createList,
           icon: ListPlus,
+          group: "create",
+          isFrequent: true,
+          opensDialog: true,
           isOffered: canHold && isPermitted(known, entry, "list.create"),
+          run: () => openTreeDialog("create-list", entryId),
         },
         {
           id: "rename",
           label: actions.rename,
           icon: Pencil,
-          isOffered: isReachedNode(entry) && isPermitted(known, entry, `${entry.kind}.update`),
+          group: "edit",
+          isFrequent: true,
+          opensDialog: !startRename,
+          isOffered: canChange,
+          run: () => (startRename ? startRename(entryId) : openTreeDialog("rename", entryId)),
+        },
+        {
+          id: "change-icon",
+          label: actions.changeIcon,
+          icon: Shapes,
+          group: "edit",
+          opensDialog: true,
+          isOffered: canChange,
+          run: () => openTreeDialog("change-icon", entryId),
         },
         {
           id: "move",
           label: actions.move,
           icon: FolderInput,
-          isOffered: isReachedNode(entry) && canMove(known, entry),
+          group: "place",
+          isFrequent: true,
+          opensDialog: true,
+          isOffered: node !== undefined && canMove(known, node),
+          run: () => openTreeDialog("move", entryId),
+        },
+        {
+          id: "move-up",
+          label: actions.moveUp,
+          icon: ArrowUp,
+          group: "place",
+          isOffered: node !== undefined && findNeighbourPlace(known, node, -1) !== undefined,
+          run: () => moveByOne(entryId, -1),
+        },
+        {
+          id: "move-down",
+          label: actions.moveDown,
+          icon: ArrowDown,
+          group: "place",
+          isOffered: node !== undefined && findNeighbourPlace(known, node, 1) !== undefined,
+          run: () => moveByOne(entryId, 1),
+        },
+        {
+          id: "favorite",
+          label: pinned ? favorites.unpin : favorites.pin,
+          icon: pinned ? StarOff : Star,
+          group: "personal",
+          isOffered: true,
+          run: () => toggleFavorite(entryId),
         },
       ];
-      return candidates
-        .filter(({ isOffered }) => isOffered)
-        .map(({ id, label, icon }) => ({
-          id,
-          label,
-          icon,
-          run: () => openTreeDialog(id, entry.id),
-        }));
+      return candidates.filter(({ isOffered }) => isOffered);
     },
   };
 }

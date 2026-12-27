@@ -11,9 +11,16 @@ interface RowContent {
   path?: string;
   /** Absent for what never contains anything. */
   isExpanded?: boolean;
+  /** Whether there is something that the user can do with it. */
+  hasMenu: boolean;
+  /** Whether the user can put a new folder or list into it. */
+  canCreate: boolean;
   /** What the row stands for. Absent for a feature and for the note in an empty branch. */
   entry?: TreeEntry;
 }
+
+/** The menu of a row: everything that it offers, or only what can be created in it. */
+export type TreeMenuKind = "all" | "create";
 
 /** One line of the tree in the navigation. */
 export interface TreeRow extends RowContent {
@@ -38,13 +45,15 @@ export function useTreeRows(): ComputedRef<TreeRow[]> {
   const { nameEntry } = useTreeNames();
   const openEntry = useOpenTreeEntry();
 
-  function toContent(slug: string, entry: TreeEntry): RowContent {
+  function toContent(known: WorkspaceTree, slug: string, entry: TreeEntry): RowContent {
     return {
       id: entry.id,
       label: nameEntry(entry),
-      icon: TREE_ICONS[entry.kind],
+      icon: findEntryIcon(entry),
       path: findEntryPath(slug, entry),
       isExpanded: entry.kind === "list" ? undefined : isExpanded(entry.id),
+      hasMenu: !entry.isPathOnly,
+      canCreate: canCreateIn(known, entry),
       entry,
     };
   }
@@ -55,16 +64,24 @@ export function useTreeRows(): ComputedRef<TreeRow[]> {
     return known.featuresOf(project.id).map(({ key }) => {
       const { label, icon, path = "" } = PROJECT_FEATURES[key];
       const id = `${project.id}:${key}`;
-      return { id, label: label[locale.value], icon, path: projectPath + path };
+      return {
+        id,
+        label: label[locale.value],
+        icon,
+        path: projectPath + path,
+        hasMenu: false,
+        canCreate: false,
+      };
     });
   }
 
   /** What an open branch shows. An empty one says so. */
   function listContents(known: WorkspaceTree, slug: string, branch: TreeEntry): RowContent[] {
     const features = branch.kind === "project" ? listFeatures(known, slug, branch) : [];
-    const entries = known.childrenOf(branch.id).map((entry) => toContent(slug, entry));
+    const entries = known.childrenOf(branch.id).map((entry) => toContent(known, slug, entry));
     if (features.length + entries.length > 0) return [...features, ...entries];
-    return [{ id: `${branch.id}:empty`, label: messages.value.navigation.emptyBranch }];
+    const label = messages.value.navigation.emptyBranch;
+    return [{ id: `${branch.id}:empty`, label, hasMenu: false, canCreate: false }];
   }
 
   /** `siblings`, each followed by what is visible below it. */
@@ -85,14 +102,13 @@ export function useTreeRows(): ComputedRef<TreeRow[]> {
   }
 
   return computed(() => {
-    if (!tree.value || !workspace.value) return [];
+    const known = tree.value;
+    if (!known || !workspace.value) return [];
     const { slug } = workspace.value;
     const openProjectId = openEntry.value?.projectId;
-    const projects = tree.value.projects
-      .filter(
-        (project) => project.isPathOnly || !project.archivedAt || project.id === openProjectId,
-      )
-      .map((project) => toContent(slug, project));
-    return toRows(tree.value, slug, projects);
+    const projects = known.projects
+      .filter((project) => isShownProject(project, openProjectId))
+      .map((project) => toContent(known, slug, project));
+    return toRows(known, slug, projects);
   });
 }

@@ -76,6 +76,8 @@ _Avoid_ Issue, ticket, task
 
 **Workflow** — A reusable set of statuses and directed transitions that describes how work progresses in a workspace.
 
+**Effective Workflow** — The workflow that counts for the work in a list: its own, otherwise the default of its project, otherwise none.
+
 **Status** — A configurable stage of a work item in its workflow, such as Pending or Ready to Test.
 
 **Status Category** — A workspace-wide grouping of statuses that determines how work counts toward progress and completion. For example, Developing and Testing can both count as work in progress.

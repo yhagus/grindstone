@@ -215,7 +215,8 @@ openapiOptions:
           somebody else or is empty. In a private project the caller holds the roles that decide for them in the
           workspace, and nobody else has access. Fails with 409 PROJECT_IDENTIFIER_TAKEN for an identifier that another
           project of the workspace has or had, and with 400 VALIDATION_FAILED on leadId or defaultAssigneeId for anyone
-          but a member with an enabled Staff identity who may see the project.
+          but a member with an enabled Staff identity who may see the project, and on workflowId unless it is a workflow
+          of the workspace.
         responses:
           "201": {description: The project was created., schema: {jsonSchema: {ref: .api.workspace.v1.ProjectView}}}
     - method: api.workspace.v1.ProjectService.GetProject
@@ -318,8 +319,53 @@ openapiOptions:
           it names every category once.
     - method: api.workspace.v1.StatusCategoryService.DeleteStatusCategory
       option:
-        description: Deletes a category. Needs workflow.manage.
+        description: >-
+          Deletes a category. Needs workflow.manage. Fails with 409 STATUS_CATEGORY_IN_USE while a status of any workflow
+          is in it.
         responses: *empty
+    - method: api.workspace.v1.WorkflowService.ListWorkflows
+      option:
+        description: >-
+          Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or
+          project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it.
+          Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list.
+    - method: api.workspace.v1.WorkflowService.CreateWorkflow
+      option:
+        description: >-
+          Creates a workflow with its statuses in the given order. Needs workflow.manage. Fails with 409
+          WORKFLOW_NAME_TAKEN, with 409 STATUS_NAME_TAKEN when two statuses share a name, and with 400 VALIDATION_FAILED on
+          the categoryId of the first status whose category the workspace does not have.
+        responses:
+          "201": {description: The workflow was created., schema: {jsonSchema: {ref: .api.workspace.v1.WorkflowView}}}
+    - method: api.workspace.v1.WorkflowService.GetWorkflow
+      option: {description: Needs what the list of workflows needs.}
+    - method: api.workspace.v1.WorkflowService.UpdateWorkflow
+      option:
+        description: >-
+          Changes the given fields. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED when the workflow or one of
+          its statuses changed after the edit started, and with 409 WORKFLOW_NAME_TAKEN.
+    - method: api.workspace.v1.WorkflowService.DeleteWorkflow
+      option:
+        description: >-
+          Deletes a workflow with its statuses. Needs workflow.manage. Fails with 409 WORKFLOW_IN_USE while a project or
+          list names it, also one in the Trash.
+        responses: *empty
+    - method: api.workspace.v1.WorkflowService.AddWorkflowStatus
+      option:
+        description: >-
+          Adds a status as the last one and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as
+          the update does, with 409 STATUS_NAME_TAKEN, and with 400 VALIDATION_FAILED on categoryId unless it is a
+          category of the workspace and on name when the workflow has 100 statuses.
+    - method: api.workspace.v1.WorkflowService.UpdateWorkflowStatus
+      option:
+        description: >-
+          Changes the given fields of a status, whose ID stays, and returns the workflow. Needs workflow.manage. Fails
+          as adding a status does, and with 404 NOT_FOUND for a status of another workflow.
+    - method: api.workspace.v1.WorkflowService.ArrangeWorkflowStatuses
+      option:
+        description: >-
+          Gives the statuses another order and returns the workflow. Needs workflow.manage. Fails with 409
+          WORKFLOW_CHANGED as the update does, and with 400 VALIDATION_FAILED on ids unless it names every status once.
     - method: api.workspace.v1.TreeService.GetTree
       option:
         description: >-
@@ -341,12 +387,19 @@ openapiOptions:
           "201": {description: The folder or list was created., schema: {jsonSchema: {ref: .api.workspace.v1.NodeView}}}
     - method: api.workspace.v1.TreeService.CreateList
       option:
-        description: Creates a list as a folder is created. Needs list.create at the parent.
+        description: >-
+          Creates a list as a folder is created. Needs list.create at the parent, and list.update there as well for a
+          workflow of its own. Fails with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace.
         responses: *nodeCreated
     - method: api.workspace.v1.TreeService.GetFolder
       option: {description: "Answers 404 NOT_FOUND for a folder that the caller may not see, like an unknown one, also when it is part of a path."}
     - method: api.workspace.v1.TreeService.GetList
       option: {description: "Answers 404 NOT_FOUND for a list that the caller may not see, like an unknown one."}
+    - method: api.workspace.v1.TreeService.GetListWorkflow
+      option:
+        description: >-
+          Returns the workflow that counts for the work in a list, and whether it is that of the list or the default of
+          its project. Needs no more than seeing the list. Answers 404 NOT_FOUND as the list itself does.
     - method: api.workspace.v1.TreeService.UpdateFolder
       option:
         description: >-
@@ -356,7 +409,8 @@ openapiOptions:
       option:
         description: >-
           Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with
-          409 TREE_CHANGED when the list changed after the edit started.
+          409 TREE_CHANGED when the list changed after the edit started, and with 400 VALIDATION_FAILED on workflowId
+          unless it is a workflow of the workspace.
     - method: api.workspace.v1.TreeService.MoveFolder
       option:
         description: >-
@@ -587,7 +641,7 @@ openapiOptions:
     - message: api.workspace.v1.ProjectView
       option:
         jsonSchema:
-          required: [id, name, identifier, description, icon, visibility, leadId, defaultAssigneeId, timeZone, features, permissions, createdAt, updatedAt]
+          required: [id, name, identifier, description, icon, visibility, leadId, defaultAssigneeId, timeZone, workflowId, features, permissions, createdAt, updatedAt]
     - message: api.workspace.v1.ProjectView.Feature
       option: {jsonSchema: {required: [key, enabled, available]}}
     - message: api.workspace.v1.ListProjectsResponse
@@ -618,6 +672,26 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.ArrangeStatusCategoriesRequest
       option: {jsonSchema: {required: [ids, expectedIds]}}
+    - message: api.workspace.v1.WorkflowView
+      option: {jsonSchema: {required: [id, name, description, statuses, createdAt, updatedAt]}}
+    - message: api.workspace.v1.WorkflowView.Status
+      option: {jsonSchema: {required: [id, name, color, categoryId, effect]}}
+    - message: api.workspace.v1.ListWorkflowsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreateWorkflowRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.CreateWorkflowRequest.Status
+      option: {jsonSchema: {required: [name, color, categoryId]}}
+    - message: api.workspace.v1.UpdateWorkflowRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.AddWorkflowStatusRequest
+      option: {jsonSchema: {required: [updatedAt, name, color, categoryId]}}
+    - message: api.workspace.v1.UpdateWorkflowStatusRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ArrangeWorkflowStatusesRequest
+      option: {jsonSchema: {required: [updatedAt, ids]}}
+    - message: api.workspace.v1.ListWorkflowView
+      option: {jsonSchema: {required: [source]}}
     - message: api.workspace.v1.FeatureSetting
       option: {jsonSchema: {required: [key, enabled]}}
     - message: api.workspace.v1.NodeView
@@ -766,7 +840,11 @@ openapiOptions:
     - field: api.workspace.v1.FeatureSetting.key
       option: *projectFeature
     - field: api.workspace.v1.StatusCategoryView.effect
-      option: {enum: [not_started, in_progress, completed, cancelled]}
+      option: &categoryEffect {enum: [not_started, in_progress, completed, cancelled]}
+    - field: api.workspace.v1.WorkflowView.Status.effect
+      option: *categoryEffect
+    - field: api.workspace.v1.ListWorkflowView.source
+      option: {description: "list for a workflow of its own, project for the default of its project, none without either.", enum: [list, project, none]}
     - field: api.workspace.v1.UpdateProjectRequest.features
       option: {description: "Every feature once, in the new order. One that is not available yet can be set in advance."}
     - field: api.workspace.v1.NodeView.permissions
@@ -845,7 +923,7 @@ openapiOptions:
     - field: api.workspace.v1.UpdateNavigationRequest.sidebar_width
       option: *sidebarWidth
     - field: api.workspace.v1.Navigation.favorites
-      option: &favorites {description: "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."}
+      option: &favorites {description: "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."}
     - field: api.workspace.v1.UpdateNavigationRequest.favorites
       option: *favorites
     - field: api.workspace.v1.Favorite.type
@@ -1034,6 +1112,50 @@ openapiOptions:
       option: *color
     - field: api.workspace.v1.UpdateStatusCategoryRequest.updated_at
       option: {description: The updatedAt of the category that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.CreateWorkflowRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateWorkflowRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.CreateWorkflowRequest.Status.name
+      option: *categoryName
+    - field: api.workspace.v1.AddWorkflowStatusRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateWorkflowStatusRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.CreateWorkflowRequest.Status.color
+      option: *color
+    - field: api.workspace.v1.AddWorkflowStatusRequest.color
+      option: *color
+    - field: api.workspace.v1.UpdateWorkflowStatusRequest.color
+      option: *color
+    - field: api.workspace.v1.CreateWorkflowRequest.description
+      option: {maxLength: 2000}
+    - field: api.workspace.v1.UpdateWorkflowRequest.description
+      option: {maxLength: 2000}
+    - field: api.workspace.v1.CreateWorkflowRequest.statuses
+      option: {description: "The statuses in their order, up to 100."}
+    - field: api.workspace.v1.UpdateWorkflowRequest.updated_at
+      option: &workflowRevision {description: "The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received."}
+    - field: api.workspace.v1.AddWorkflowStatusRequest.updated_at
+      option: *workflowRevision
+    - field: api.workspace.v1.UpdateWorkflowStatusRequest.updated_at
+      option: *workflowRevision
+    - field: api.workspace.v1.ArrangeWorkflowStatusesRequest.updated_at
+      option: *workflowRevision
+    - field: api.workspace.v1.CreateProjectRequest.workflow_id
+      option: &projectWorkflow {description: The ID of a workflow of the workspace. Lists without their own use it. Empty for none.}
+    - field: api.workspace.v1.UpdateProjectRequest.workflow_id
+      option: *projectWorkflow
+    - field: api.workspace.v1.ProjectView.workflow_id
+      option: *projectWorkflow
+    - field: api.workspace.v1.CreateListRequest.workflow_id
+      option: &listWorkflow {description: The ID of a workflow of the workspace. Empty while the list uses the default of its project.}
+    - field: api.workspace.v1.UpdateListRequest.workflow_id
+      option: *listWorkflow
+    - field: api.workspace.v1.NodeView.workflow_id
+      option: {description: The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder.}
+    - field: api.workspace.v1.Tree.Node.workflow_id
+      option: {description: The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder and a path.}
     - field: api.workspace.v1.CreateProjectRequest.list_name
       option: {description: The name of the first list. Defaults to General., minLength: 1, maxLength: 200}
     - field: api.workspace.v1.CreateProjectRequest.description
@@ -1151,6 +1273,10 @@ openapiOptions:
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.workspace.v1.ListProjectListsRequest.limit
       option: {description: Lists per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListWorkflowsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListWorkflowsRequest.limit
+      option: {description: Workflows per page from 1 to 100. Defaults to 20.}
     - field: api.workspace.v1.ListTrashRequest.page
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.workspace.v1.ListTrashRequest.limit
@@ -1255,6 +1381,54 @@ openapiOptions:
     - field: api.workspace.v1.UpdateStatusCategoryRequest.category_id
       option: *uuid
     - field: api.workspace.v1.DeleteStatusCategoryRequest.category_id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowView.id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowView.Status.id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowView.Status.category_id
+      option: *uuid
+    - field: api.workspace.v1.WorkflowStatusIds.values
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkflowRequest.Status.category_id
+      option: *uuid
+    - field: api.workspace.v1.AddWorkflowStatusRequest.category_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkflowStatusRequest.category_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkflowStatusRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkflowsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkflowRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkflowRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkflowRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkflowRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AddWorkflowStatusRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkflowStatusRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ArrangeWorkflowStatusesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetListWorkflowRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkflowRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkflowRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkflowRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.AddWorkflowStatusRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkflowStatusRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.ArrangeWorkflowStatusesRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.GetListWorkflowRequest.list_id
       option: *uuid
     - field: api.workspace.v1.ProjectView.id
       option: *uuid

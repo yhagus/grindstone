@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// WorkflowService manages the workflows that the projects and lists of a workspace
+// can use. TreeService tells which one a list has.
+service WorkflowService {
+  rpc ListWorkflows(ListWorkflowsRequest) returns (ListWorkflowsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/workflows"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateWorkflow(CreateWorkflowRequest) returns (WorkflowView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/workflows" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetWorkflow(GetWorkflowRequest) returns (WorkflowView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateWorkflow(UpdateWorkflowRequest) returns (WorkflowView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteWorkflow(DeleteWorkflowRequest) returns (DeleteWorkflowResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc AddWorkflowStatus(AddWorkflowStatusRequest) returns (WorkflowView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/statuses" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateWorkflowStatus(UpdateWorkflowStatusRequest) returns (WorkflowView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/statuses/{status_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ArrangeWorkflowStatuses(ArrangeWorkflowStatusesRequest) returns (WorkflowView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/status-order" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message WorkflowView {
+  // Status is a stage of the work. Its ID stays when anything else about it changes.
+  message Status {
+    string id = 1;
+    string name = 2;
+    string color = 3;
+    string category_id = 4;
+    // That of the category.
+    string effect = 5;
+  }
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  // In their order.
+  repeated Status statuses = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // Later after every change of the workflow, its statuses included.
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ListWorkflowsRequest {
+  string workspace_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListWorkflowsResponse {
+  repeated WorkflowView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message CreateWorkflowRequest {
+  message Status {
+    string name = 1 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+    string color = 2 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+    string category_id = 3 [(buf.validate.field).string.uuid = true];
+  }
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 3 [(buf.validate.field).string.max_len = 2000];
+  // In their order.
+  repeated Status statuses = 4 [(buf.validate.field).repeated.max_items = 100];
+}
+message GetWorkflowRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+}
+message UpdateWorkflowRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  // updated_at of the WorkflowView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 5 [(buf.validate.field).string.max_len = 2000];
+}
+message DeleteWorkflowRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+}
+message DeleteWorkflowResponse {}
+message AddWorkflowStatusRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  // updated_at of the WorkflowView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  string color = 5 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+  string category_id = 6 [(buf.validate.field).string.uuid = true];
+}
+message UpdateWorkflowStatusRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  string status_id = 3;
+  // updated_at of the WorkflowView that the edit started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  optional string name = 5 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string color = 6 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+  optional string category_id = 7 [(buf.validate.field).string.uuid = true];
+}
+// WorkflowStatusIds has room for every status that a workflow can have.
+message WorkflowStatusIds {
+  repeated string values = 1 [(buf.validate.field).repeated = {unique: true max_items: 100 items: {string: {uuid: true}}}];
+}
+message ArrangeWorkflowStatusesRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  // updated_at of the WorkflowView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // Every status once, in the new order.
+  WorkflowStatusIds ids = 4 [(buf.validate.field).required = true];
+}

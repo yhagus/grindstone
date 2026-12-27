@@ -140,5 +140,8 @@ type StatusCategoryWriter interface {
 	// ArrangeStatusCategories gives the categories the order of ids, which name
 	// every category of the workspace.
 	ArrangeStatusCategories(ctx context.Context, workspaceID string, ids []string) error
+	// StatusCategoryInUse reports whether a status of any workflow is in the category.
+	StatusCategoryInUse(ctx context.Context, workspaceID, id string) (bool, error)
+	// DeleteStatusCategory removes a category that is not in use.
 	DeleteStatusCategory(ctx context.Context, workspaceID, id string) error
 }

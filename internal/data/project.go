@@ -12,7 +12,7 @@ import (
 
 type project struct {
 	ID, WorkspaceID, Name, Description, Icon, TimeZone string
-	LeadID, DefaultAssigneeID, CreatedBy               *string
+	LeadID, DefaultAssigneeID, WorkflowID, CreatedBy   *string
 	Features                                           []featureDocument `gorm:"serializer:json"`
 	ArchivedAt                                         *time.Time
 	CreatedAt, UpdatedAt                               time.Time
@@ -48,7 +48,7 @@ func (current currentProject) entity() biz.Project {
 	row := current.Project
 	p := biz.Project{ID: row.ID, WorkspaceID: row.WorkspaceID, Name: row.Name, Description: row.Description, Identifier: current.Identifier,
 		Icon: row.Icon, Private: current.Restricted, LeadID: valueOf(row.LeadID), DefaultAssigneeID: valueOf(row.DefaultAssigneeID),
-		TimeZone: row.TimeZone, CreatedBy: valueOf(row.CreatedBy), ArchivedAt: row.ArchivedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+		TimeZone: row.TimeZone, WorkflowID: valueOf(row.WorkflowID), CreatedBy: valueOf(row.CreatedBy), ArchivedAt: row.ArchivedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 	for _, f := range row.Features {
 		p.FeatureSettings = append(p.FeatureSettings, biz.FeatureSetting(f))
 	}
@@ -155,7 +155,7 @@ func (w workspaceWriter) InsertScope(ctx context.Context, workspaceID string, s 
 func (w workspaceWriter) InsertProject(ctx context.Context, p biz.Project) error {
 	tx := w.tx.WithContext(ctx)
 	row := project{ID: p.ID, WorkspaceID: p.WorkspaceID, Name: p.Name, Description: p.Description, Icon: p.Icon, TimeZone: p.TimeZone,
-		LeadID: nullable(p.LeadID), DefaultAssigneeID: nullable(p.DefaultAssigneeID), CreatedBy: nullable(p.CreatedBy),
+		LeadID: nullable(p.LeadID), DefaultAssigneeID: nullable(p.DefaultAssigneeID), WorkflowID: nullable(p.WorkflowID), CreatedBy: nullable(p.CreatedBy),
 		Features: featureDocuments(p.FeatureSettings)}
 	if err := tx.Create(&row).Error; err != nil {
 		return err
@@ -169,10 +169,11 @@ func (w workspaceWriter) UpdateProject(ctx context.Context, p biz.Project) error
 		return err
 	}
 	row := project{Name: p.Name, Description: p.Description, Icon: p.Icon, TimeZone: p.TimeZone,
-		LeadID: nullable(p.LeadID), DefaultAssigneeID: nullable(p.DefaultAssigneeID), Features: featureDocuments(p.FeatureSettings), ArchivedAt: p.ArchivedAt}
+		LeadID: nullable(p.LeadID), DefaultAssigneeID: nullable(p.DefaultAssigneeID), WorkflowID: nullable(p.WorkflowID),
+		Features: featureDocuments(p.FeatureSettings), ArchivedAt: p.ArchivedAt}
 	stored := tx.Model(&project{}).Where("workspace_id = ? AND id = ?", p.WorkspaceID, p.ID)
 	if err := stored.Session(&gorm.Session{}).
-		Select("name", "description", "icon", "time_zone", "lead_id", "default_assignee_id", "features", "archived_at").UpdateColumns(&row).Error; err != nil {
+		Select("name", "description", "icon", "time_zone", "lead_id", "default_assignee_id", "workflow_id", "features", "archived_at").UpdateColumns(&row).Error; err != nil {
 		return err
 	}
 	return stored.Session(&gorm.Session{}).UpdateColumn("updated_at", nextUpdate()).Error

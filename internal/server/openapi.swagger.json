@@ -64,6 +64,10 @@
       "description": "TrashService deletes projects, folders and lists, brings them back and removes\nthem for good."
     },
     {
+      "name": "WorkflowService",
+      "description": "WorkflowService manages the workflows that the projects and lists of a workspace\ncan use. TreeService tells which one a list has."
+    },
+    {
       "name": "TreeService",
       "description": "TreeService arranges the projects of a workspace into folders and lists, and\nshows each to those who may see its content."
     }
@@ -2011,7 +2015,7 @@
         ]
       },
       "patch": {
-        "description": "Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with 409 TREE_CHANGED when the list changed after the edit started.",
+        "description": "Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with 409 TREE_CHANGED when the list changed after the edit started, and with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace.",
         "operationId": "TreeService_UpdateList",
         "responses": {
           "200": {
@@ -2096,6 +2100,45 @@
             "schema": {
               "$ref": "#/definitions/TreeServiceMoveListBody"
             }
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/workflow": {
+      "get": {
+        "description": "Returns the workflow that counts for the work in a list, and whether it is that of the list or the default of its project. Needs no more than seeing the list. Answers 404 NOT_FOUND as the list itself does.",
+        "operationId": "TreeService_GetListWorkflow",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkflowView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -2484,7 +2527,7 @@
         ]
       },
       "post": {
-        "description": "Creates a project with one list at its root. Needs project.create in the whole workspace, and membership.assign_roles there as well for a private project. The caller leads the project unless leadId names somebody else or is empty. In a private project the caller holds the roles that decide for them in the workspace, and nobody else has access. Fails with 409 PROJECT_IDENTIFIER_TAKEN for an identifier that another project of the workspace has or had, and with 400 VALIDATION_FAILED on leadId or defaultAssigneeId for anyone but a member with an enabled Staff identity who may see the project.",
+        "description": "Creates a project with one list at its root. Needs project.create in the whole workspace, and membership.assign_roles there as well for a private project. The caller leads the project unless leadId names somebody else or is empty. In a private project the caller holds the roles that decide for them in the workspace, and nobody else has access. Fails with 409 PROJECT_IDENTIFIER_TAKEN for an identifier that another project of the workspace has or had, and with 400 VALIDATION_FAILED on leadId or defaultAssigneeId for anyone but a member with an enabled Staff identity who may see the project, and on workflowId unless it is a workflow of the workspace.",
         "operationId": "ProjectService_CreateProject",
         "responses": {
           "201": {
@@ -2789,7 +2832,7 @@
         ]
       },
       "post": {
-        "description": "Creates a list as a folder is created. Needs list.create at the parent.",
+        "description": "Creates a list as a folder is created. Needs list.create at the parent, and list.update there as well for a workflow of its own. Fails with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace.",
         "operationId": "TreeService_CreateList",
         "responses": {
           "201": {
@@ -3353,7 +3396,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/status-categories/{categoryId}": {
       "delete": {
-        "description": "Deletes a category. Needs workflow.manage.",
+        "description": "Deletes a category. Needs workflow.manage. Fails with 409 STATUS_CATEGORY_IN_USE while a status of any workflow is in it.",
         "operationId": "StatusCategoryService_DeleteStatusCategory",
         "responses": {
           "204": {
@@ -3702,6 +3745,358 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/workflows": {
+      "get": {
+        "description": "Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list.",
+        "operationId": "WorkflowService_ListWorkflows",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkflowsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Workflows per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      },
+      "post": {
+        "description": "Creates a workflow with its statuses in the given order. Needs workflow.manage. Fails with 409 WORKFLOW_NAME_TAKEN, with 409 STATUS_NAME_TAKEN when two statuses share a name, and with 400 VALIDATION_FAILED on the categoryId of the first status whose category the workspace does not have.",
+        "operationId": "WorkflowService_CreateWorkflow",
+        "responses": {
+          "201": {
+            "description": "The workflow was created.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkflowView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkflowServiceCreateWorkflowBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}": {
+      "get": {
+        "description": "Needs what the list of workflows needs.",
+        "operationId": "WorkflowService_GetWorkflow",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkflowView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes a workflow with its statuses. Needs workflow.manage. Fails with 409 WORKFLOW_IN_USE while a project or list names it, also one in the Trash.",
+        "operationId": "WorkflowService_DeleteWorkflow",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED when the workflow or one of its statuses changed after the edit started, and with 409 WORKFLOW_NAME_TAKEN.",
+        "operationId": "WorkflowService_UpdateWorkflow",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkflowView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkflowServiceUpdateWorkflowBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/status-order": {
+      "put": {
+        "description": "Gives the statuses another order and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, and with 400 VALIDATION_FAILED on ids unless it names every status once.",
+        "operationId": "WorkflowService_ArrangeWorkflowStatuses",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkflowView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkflowServiceArrangeWorkflowStatusesBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/statuses": {
+      "post": {
+        "description": "Adds a status as the last one and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 STATUS_NAME_TAKEN, and with 400 VALIDATION_FAILED on categoryId unless it is a category of the workspace and on name when the workflow has 100 statuses.",
+        "operationId": "WorkflowService_AddWorkflowStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkflowView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkflowServiceAddWorkflowStatusBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/statuses/{statusId}": {
+      "patch": {
+        "description": "Changes the given fields of a status, whose ID stays, and returns the workflow. Needs workflow.manage. Fails as adding a status does, and with 404 NOT_FOUND for a status of another workflow.",
+        "operationId": "WorkflowService_UpdateWorkflowStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkflowView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "statusId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkflowServiceUpdateWorkflowStatusBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "HealthService_Check",
@@ -3904,7 +4299,7 @@
         },
         "favorites": {
           "$ref": "#/definitions/v1Favorites",
-          "description": "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."
+          "description": "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."
         },
         "expandedBranches": {
           "$ref": "#/definitions/v1BranchIds",
@@ -4027,6 +4422,10 @@
           "description": "The name of the first list. Defaults to General.",
           "maxLength": 200,
           "minLength": 1
+        },
+        "workflowId": {
+          "type": "string",
+          "description": "The ID of a workflow of the workspace. Lists without their own use it. Empty for none."
         }
       },
       "required": [
@@ -4100,6 +4499,10 @@
         "features": {
           "$ref": "#/definitions/v1FeatureSettings",
           "description": "Every feature once, in the new order. One that is not available yet can be set in advance."
+        },
+        "workflowId": {
+          "type": "string",
+          "description": "The ID of a workflow of the workspace. Lists without their own use it. Empty for none."
         }
       },
       "required": [
@@ -4341,6 +4744,10 @@
           "type": "integer",
           "format": "int32",
           "description": "The lists that the caller sees at any depth. Absent for a list."
+        },
+        "workflowId": {
+          "type": "string",
+          "description": "The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder and a path."
         }
       },
       "required": [
@@ -4482,6 +4889,10 @@
         "parentId": {
           "type": "string",
           "description": "The ID of a folder of the project. Empty or absent for its root."
+        },
+        "workflowId": {
+          "type": "string",
+          "description": "The ID of a workflow of the workspace. Empty while the list uses the default of its project."
         }
       },
       "required": [
@@ -4592,6 +5003,10 @@
           "type": "string",
           "description": "The name of an icon. Empty for the default one.",
           "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "workflowId": {
+          "type": "string",
+          "description": "The ID of a workflow of the workspace. Empty while the list uses the default of its project."
         }
       },
       "required": [
@@ -4659,6 +5074,128 @@
         "identityType",
         "enabled",
         "roles"
+      ]
+    },
+    "WorkflowServiceAddWorkflowStatusBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "categoryId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "updatedAt",
+        "name",
+        "color",
+        "categoryId"
+      ]
+    },
+    "WorkflowServiceArrangeWorkflowStatusesBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received."
+        },
+        "ids": {
+          "$ref": "#/definitions/v1WorkflowStatusIds",
+          "description": "Every status once, in the new order."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "ids"
+      ]
+    },
+    "WorkflowServiceCreateWorkflowBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CreateWorkflowRequestStatus"
+          },
+          "description": "The statuses in their order, up to 100."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "WorkflowServiceUpdateWorkflowBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "WorkflowServiceUpdateWorkflowStatusBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "categoryId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "updatedAt"
       ]
     },
     "WorkspaceInvitationViewAssignmentRole": {
@@ -4972,6 +5509,30 @@
         "email",
         "name",
         "password"
+      ]
+    },
+    "v1CreateWorkflowRequestStatus": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "categoryId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "name",
+        "color",
+        "categoryId"
       ]
     },
     "v1CreateWorkspaceRequest": {
@@ -5670,6 +6231,58 @@
         "limit"
       ]
     },
+    "v1ListWorkflowView": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "list",
+            "project",
+            "none"
+          ],
+          "description": "list for a workflow of its own, project for the default of its project, none without either."
+        },
+        "workflow": {
+          "$ref": "#/definitions/v1WorkflowView",
+          "description": "Absent for none."
+        }
+      },
+      "description": "ListWorkflowView is the workflow that counts for the work in a list.",
+      "required": [
+        "source"
+      ]
+    },
+    "v1ListWorkflowsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkflowView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListWorkspaceInvitationsResponse": {
       "type": "object",
       "properties": {
@@ -5912,7 +6525,7 @@
             "type": "object",
             "$ref": "#/definitions/v1Favorite"
           },
-          "description": "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."
+          "description": "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."
         },
         "expandedBranches": {
           "type": "array",
@@ -6023,6 +6636,10 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "workflowId": {
+          "type": "string",
+          "description": "The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder."
         }
       },
       "description": "NodeView is a folder or list.",
@@ -6275,6 +6892,10 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "workflowId": {
+          "type": "string",
+          "description": "The ID of a workflow of the workspace. Lists without their own use it. Empty for none."
         }
       },
       "required": [
@@ -6287,6 +6908,7 @@
         "leadId",
         "defaultAssigneeId",
         "timeZone",
+        "workflowId",
         "features",
         "permissions",
         "createdAt",
@@ -7191,6 +7813,90 @@
         "token"
       ]
     },
+    "v1WorkflowStatusIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "v1WorkflowView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkflowViewStatus"
+          },
+          "description": "In their order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Later after every change of the workflow, its statuses included."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "statuses",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1WorkflowViewStatus": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "categoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "not_started",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ],
+          "description": "That of the category."
+        }
+      },
+      "description": "Status is a stage of the work. Its ID stays when anything else about it changes.",
+      "required": [
+        "id",
+        "name",
+        "color",
+        "categoryId",
+        "effect"
+      ]
+    },
     "v1WorkspaceGrant": {
       "type": "object",
       "properties": {
@@ -7540,6 +8246,11 @@
             "RESTORE_PARENT_UNAVAILABLE",
             "STATUS_CATEGORY_CHANGED",
             "STATUS_CATEGORY_NAME_TAKEN",
+            "STATUS_CATEGORY_IN_USE",
+            "WORKFLOW_CHANGED",
+            "WORKFLOW_NAME_TAKEN",
+            "WORKFLOW_IN_USE",
+            "STATUS_NAME_TAKEN",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",

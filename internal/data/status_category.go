@@ -22,14 +22,6 @@ func (row statusCategory) entity() biz.StatusCategory {
 		IsStarted: row.IsStarted, IsCompleted: row.IsCompleted, IsCancelled: row.IsCancelled, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 }
 
-// categoryWriteError translates a duplicate name into the failure a client can act on.
-func categoryWriteError(err error) error {
-	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return biz.StatusCategoryNameTaken
-	}
-	return err
-}
-
 // StatusCategories implements biz.StatusCategoryRepo.
 func (s *Store) StatusCategories(ctx context.Context, workspaceID string) ([]biz.StatusCategory, error) {
 	var rows []statusCategory
@@ -69,14 +61,14 @@ func (w workspaceWriter) InsertStatusCategory(ctx context.Context, c biz.StatusC
 	if err != nil {
 		return err
 	}
-	return categoryWriteError(tx.Create(&statusCategory{ID: c.ID, WorkspaceID: c.WorkspaceID, Name: c.Name, Color: c.Color, Position: position,
-		IsStarted: c.IsStarted, IsCompleted: c.IsCompleted, IsCancelled: c.IsCancelled}).Error)
+	return nameWriteError(tx.Create(&statusCategory{ID: c.ID, WorkspaceID: c.WorkspaceID, Name: c.Name, Color: c.Color, Position: position,
+		IsStarted: c.IsStarted, IsCompleted: c.IsCompleted, IsCancelled: c.IsCancelled}).Error, biz.StatusCategoryNameTaken)
 }
 
 func (w workspaceWriter) UpdateStatusCategory(ctx context.Context, c biz.StatusCategory) error {
 	changes := map[string]any{"name": c.Name, "color": c.Color, "is_started": c.IsStarted, "is_completed": c.IsCompleted,
 		"is_cancelled": c.IsCancelled, "updated_at": nextUpdate()}
-	return categoryWriteError(w.tx.WithContext(ctx).Model(&statusCategory{}).Where("workspace_id = ? AND id = ?", c.WorkspaceID, c.ID).Updates(changes).Error)
+	return nameWriteError(w.tx.WithContext(ctx).Model(&statusCategory{}).Where("workspace_id = ? AND id = ?", c.WorkspaceID, c.ID).Updates(changes).Error, biz.StatusCategoryNameTaken)
 }
 
 func (w workspaceWriter) ArrangeStatusCategories(ctx context.Context, workspaceID string, ids []string) error {

@@ -67,6 +67,8 @@ export const workspaceMessages = defineMessages({
       submit: "Save changes",
       submitting: "Saving changes",
       saved: "The changes are saved.",
+      changedMeanwhile:
+        "This workspace was changed in the meantime, so your changes are not saved. The form now shows the current name and address.",
     },
   },
   id: {
@@ -136,6 +138,8 @@ export const workspaceMessages = defineMessages({
       submit: "Simpan perubahan",
       submitting: "Menyimpan perubahan",
       saved: "Perubahan sudah disimpan.",
+      changedMeanwhile:
+        "Ruang kerja ini sudah diubah sementara itu, jadi perubahan Anda tidak disimpan. Formulir sekarang menampilkan nama dan alamat terbaru.",
     },
   },
 });

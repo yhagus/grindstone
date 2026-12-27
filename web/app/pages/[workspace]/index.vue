@@ -22,6 +22,6 @@ const isOwner = computed(() => profile.value?.id === props.workspace.ownerId);
       {{ messages.title }}
     </NuxtLink>
     <LoadFailure v-if="error" :error="error.cause" @retry="refresh()" />
-    <WorkspaceSettingsForm v-else-if="isOwner" :workspace="workspace" @saved="replaceWorkspace" />
+    <WorkspaceSettingsForm v-else-if="isOwner" :workspace="workspace" @changed="replaceWorkspace" />
   </div>
 </template>

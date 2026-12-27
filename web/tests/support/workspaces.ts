@@ -40,6 +40,8 @@ export const LANGUAGES = [
     unavailable: "This workspace is not available",
     save: "Save changes",
     saved: "The changes are saved.",
+    changedMeanwhile:
+      "This workspace was changed in the meantime, so your changes are not saved. The form now shows the current name and address.",
     addressInvalid:
       "Use 2 to 40 lower-case letters and digits, with single dashes between them, such as atlas-team.",
     addressReserved: "The application uses this address itself. Choose another one.",
@@ -77,6 +79,8 @@ export const LANGUAGES = [
     unavailable: "Ruang kerja ini tidak tersedia",
     save: "Simpan perubahan",
     saved: "Perubahan sudah disimpan.",
+    changedMeanwhile:
+      "Ruang kerja ini sudah diubah sementara itu, jadi perubahan Anda tidak disimpan. Formulir sekarang menampilkan nama dan alamat terbaru.",
     addressInvalid:
       "Gunakan 2 sampai 40 huruf kecil dan angka, dengan satu tanda hubung di antaranya, misalnya tim-atlas.",
     addressReserved: "Alamat ini dipakai oleh aplikasi. Pilih alamat lain.",
@@ -171,16 +175,31 @@ export async function transferOwnership(
   });
 }
 
-/** Changes the name or address of the workspace as its owner. */
+/** Changes the name or address of the workspace as its owner, from its current state. */
 export async function changeWorkspace(
   request: APIRequestContext,
   workspace: Workspace,
   owner: Account,
-  data: { name?: string; slug?: string },
+  changes: { name?: string; slug?: string },
 ): Promise<void> {
   await asUser(request, owner, async (headers) => {
     const url = `${apiUrl}/api/v1/workspaces/${workspace.id}`;
-    expect((await request.patch(url, { headers, data })).status()).toBe(200);
+    const { updatedAt }: Workspace = await (await request.get(url, { headers })).json();
+    const change = await request.patch(url, { headers, data: { ...changes, updatedAt } });
+    expect(change.status()).toBe(200);
+  });
+}
+
+/** Reads the name and address that the API reports to the owner of the workspace. */
+export async function readWorkspace(
+  request: APIRequestContext,
+  workspace: Workspace,
+  owner: Account,
+): Promise<Pick<Workspace, "name" | "slug">> {
+  return asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${workspace.id}`;
+    const { name, slug }: Workspace = await (await request.get(url, { headers })).json();
+    return { name, slug };
   });
 }
 

@@ -25,7 +25,7 @@ type favoriteDocument struct {
 	ID   string           `json:"id"`
 }
 
-func navigationRow(workspaceID, userID string, n biz.Navigation) workspaceNavigation {
+func navigationRow(workspaceID, userID string, n biz.WorkspaceNavigation) workspaceNavigation {
 	row := workspaceNavigation{WorkspaceID: workspaceID, UserID: userID, SidebarWidth: n.SidebarWidth, Collapsed: n.Collapsed,
 		CollapsedGroups: n.CollapsedGroups, HiddenSections: n.HiddenSections, SectionOrder: n.SectionOrder, Favorites: []favoriteDocument{}}
 	for _, f := range n.Favorites {
@@ -34,8 +34,8 @@ func navigationRow(workspaceID, userID string, n biz.Navigation) workspaceNaviga
 	return row
 }
 
-func (row workspaceNavigation) entity() biz.Navigation {
-	n := biz.Navigation{SidebarWidth: row.SidebarWidth, Collapsed: row.Collapsed,
+func (row workspaceNavigation) entity() biz.WorkspaceNavigation {
+	n := biz.WorkspaceNavigation{SidebarWidth: row.SidebarWidth, Collapsed: row.Collapsed,
 		CollapsedGroups: row.CollapsedGroups, HiddenSections: row.HiddenSections, SectionOrder: row.SectionOrder}
 	for _, f := range row.Favorites {
 		n.Favorites = append(n.Favorites, biz.Favorite(f))
@@ -43,13 +43,13 @@ func (row workspaceNavigation) entity() biz.Navigation {
 	return n
 }
 
-func (s *Store) Navigation(ctx context.Context, workspaceID, userID string) (biz.Navigation, error) {
+func (s *Store) Navigation(ctx context.Context, workspaceID, userID string) (biz.WorkspaceNavigation, error) {
 	row := navigationRow(workspaceID, userID, biz.DefaultNavigation())
 	err := s.db.WithContext(ctx).Limit(1).Find(&row).Error
 	return row.entity(), err
 }
 
-func (s *Store) ChangeNavigation(ctx context.Context, workspaceID, userID string, change func(biz.Workspace, *biz.Navigation) error) error {
+func (s *Store) ChangeNavigation(ctx context.Context, workspaceID, userID string, change func(biz.Workspace, *biz.WorkspaceNavigation) error) error {
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		locked, err := workspaceWriter{tx}.LockWorkspace(ctx, workspaceID, userID)
 		if err != nil {

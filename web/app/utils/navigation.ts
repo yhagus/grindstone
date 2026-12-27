@@ -1,6 +1,7 @@
 import type { Component } from "vue";
 
 import type { components } from "../generated/api";
+import type { WorkspacePermission } from "./workspaceRoles";
 
 export type Permission = components["schemas"]["v1UserView"]["permissions"][number];
 
@@ -17,9 +18,10 @@ export interface Destination {
   isFrequent?: boolean;
   /**
    * Who gets to see it. Everyone on the dashboard, when absent. This only keeps the navigation short:
-   * the screen and the API check the access themselves.
+   * the screen and the API check the access themselves. For a screen of a workspace, it lists
+   * permissions in that workspace, and one of them is enough.
    */
-  visibleTo?: Permission | "workspace-owner";
+  visibleTo?: Permission | readonly WorkspacePermission[];
 }
 
 export interface DestinationSection {

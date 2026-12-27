@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"strings"
 	"time"
@@ -110,8 +111,11 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	settings := &service.SettingsService{Settings: biz.SettingsUsecase{Repo: store, Audit: audit, Verification: verification}}
 	invitations := &service.InvitationService{Invitations: biz.InvitationUsecase{Repo: store, Audit: audit, SendsMail: cfg.SendsMail(),
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
-	workspaces := &service.WorkspaceService{Workspaces: biz.WorkspaceUsecase{Repo: store, Audit: audit}}
-	memberships := &service.MembershipService{Memberships: biz.MembershipUsecase{Repo: store, Audit: audit,
+	catalog := workspaceCatalog()
+	workspaces := &service.WorkspaceService{Workspaces: biz.WorkspaceUsecase{Repo: store, Catalog: catalog, Audit: audit}}
+	workspaceRoles := &service.WorkspaceRoleService{Roles: biz.WorkspaceRoleUsecase{Repo: store, Catalog: catalog, Audit: audit},
+		Access: biz.EffectiveAccessUsecase{Repo: store, Catalog: catalog, Resources: resourceKinds(store)}}
+	memberships := &service.MembershipService{Memberships: biz.MembershipUsecase{Repo: store, Catalog: catalog, Audit: audit,
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
 	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
 	preferences := &service.PreferencesService{Preferences: biz.PreferencesUsecase{Repo: store}}
@@ -128,10 +132,12 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Navigations: navigations, Preferences: preferences}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Navigations: navigations, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
-		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
+		transports := server.NewTransports(cfg, services, guard, observer)
+		registerResourceFixture(transports, store, outbox)
+		servers = append(servers, transports...)
 	}
 	if role != roleAPI {
 		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics)
@@ -178,6 +184,7 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 		send = smtp.Send
 	}
 	handlers := fixtureHandlers(store)
+	maps.Copy(handlers, resourceFixtureHandlers(store, outbox))
 	for _, kind := range mail.Kinds() {
 		handlers[kind] = send
 	}

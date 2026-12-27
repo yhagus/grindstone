@@ -19,7 +19,8 @@ const router = useRouter();
 const common = useMessages(commonMessages);
 const messages = useMessages(workspaceMessages);
 const { workspace, isUnavailable, failure, reload } = useWorkspaceAddress();
-useWorkspaceAccess(workspace, reload);
+const { reload: reloadPermissions } = useWorkspacePermissions(workspace);
+useWorkspaceAccess(workspace, reload, reloadPermissions);
 announceOpenWorkspace(
   workspace,
   computed(() => isUnavailable.value || Boolean(failure.value)),

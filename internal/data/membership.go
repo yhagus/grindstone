@@ -30,6 +30,58 @@ func (row workspaceInvitation) entity() biz.WorkspaceInvitation {
 	return i
 }
 
+type invitationRole struct{ InvitationID, WorkspaceID, ScopeID, RoleID string }
+
+func (invitationRole) TableName() string { return "workspace_invitation_roles" }
+
+// withAssignments adds to invitations what each of them confers.
+func withAssignments(db *gorm.DB, invitations []biz.WorkspaceInvitation) error {
+	index := make(map[string]int, len(invitations))
+	ids := make([]string, len(invitations))
+	for i, invitation := range invitations {
+		index[invitation.ID], ids[i] = i, invitation.ID
+	}
+	var rows []struct {
+		InvitationID     string
+		Scope            accessScope `gorm:"embedded"`
+		RoleID, RoleName string
+	}
+	err := db.Table("workspace_invitation_roles").
+		Select("workspace_invitation_roles.invitation_id, access_scopes.*, roles.id AS role_id, roles.name AS role_name").
+		Joins("JOIN access_scopes ON access_scopes.id = workspace_invitation_roles.scope_id").
+		Joins("JOIN roles ON roles.id = workspace_invitation_roles.role_id").
+		Where("workspace_invitation_roles.invitation_id IN ?", ids).
+		Order("access_scopes.id, roles.id").Find(&rows).Error
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		assignments := &invitations[index[row.InvitationID]].Assignments
+		if n := len(*assignments); n == 0 || (*assignments)[n-1].Scope.ID != row.Scope.ID {
+			*assignments = append(*assignments, biz.InvitationAssignment{Scope: row.Scope.entity()})
+		}
+		at := &(*assignments)[len(*assignments)-1]
+		at.Roles = append(at.Roles, biz.WorkspaceRole{ID: row.RoleID, Name: row.RoleName})
+	}
+	return nil
+}
+
+// addInvited adds what the open invitations into the workspace confer to its
+// state, each under its own ID.
+func (w workspaceWriter) addInvited(ctx context.Context, state biz.AccessState) error {
+	tx := w.tx.WithContext(ctx)
+	open := openInvitations(tx.Model(&workspaceInvitation{}), time.Now().UTC()).Select("id").Where("workspace_id = ?", state.WorkspaceID)
+	var rows []invitationRole
+	if err := tx.Where("invitation_id IN (?)", open).Order("role_id").Find(&rows).Error; err != nil {
+		return err
+	}
+	for _, row := range rows {
+		at := biz.RoleHolder{UserID: row.InvitationID, ScopeID: row.ScopeID}
+		state.Assignments[at] = append(state.Assignments[at], row.RoleID)
+	}
+	return nil
+}
+
 // receivedInvitations selects the invitations, whatever their status, that are
 // meant for the user: those bound to them or accepted by them, and those for
 // their address that nobody is bound to. The address counts once it is
@@ -81,7 +133,7 @@ func (s *Store) WorkspaceInvitations(ctx context.Context, workspaceID string, of
 	for i, row := range rows {
 		invitations[i] = row.entity()
 	}
-	return invitations, count, nil
+	return invitations, count, withAssignments(s.db.WithContext(ctx), invitations)
 }
 
 func (s *Store) ReceivedInvitations(ctx context.Context, userID string, offset, limit int) ([]biz.ReceivedInvitation, int64, error) {
@@ -103,9 +155,10 @@ func (s *Store) WithMembershipTransaction(ctx context.Context, fn func(biz.Membe
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
 }
 
-func (w workspaceWriter) LockUser(ctx context.Context, id string) error {
-	var row user
-	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id").Where("id = ?", id).Limit(1).Find(&row).Error
+func (w workspaceWriter) LockUsers(ctx context.Context, ids ...string) error {
+	var rows []user
+	// In the order in which moveAssignments locks several users.
+	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id").Where("id IN ?", ids).Order("id").Find(&rows).Error
 }
 
 func (w workspaceWriter) LockInvitee(ctx context.Context, issuerID, email string) (string, error) {
@@ -138,7 +191,12 @@ func (w workspaceWriter) LockReceivedInvitation(ctx context.Context, id, userID 
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.WorkspaceInvitation{}, biz.NotFound
 	}
-	return row.entity(), err
+	if err != nil {
+		return biz.WorkspaceInvitation{}, err
+	}
+	found := []biz.WorkspaceInvitation{row.entity()}
+	err = withAssignments(tx, found)
+	return found[0], err
 }
 
 func (w workspaceWriter) IsMember(ctx context.Context, workspaceID, userID string) (bool, error) {
@@ -147,9 +205,10 @@ func (w workspaceWriter) IsMember(ctx context.Context, workspaceID, userID strin
 	return found > 0, err
 }
 
-func (w workspaceWriter) AddMember(ctx context.Context, membershipID, workspaceID, userID string) error {
-	return w.tx.WithContext(ctx).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "workspace_id"}, {Name: "user_id"}}, DoNothing: true}).
-		Create(&workspaceMembership{ID: membershipID, WorkspaceID: workspaceID, UserID: userID}).Error
+func (w workspaceWriter) AddMember(ctx context.Context, membershipID, workspaceID, userID string) (bool, error) {
+	created := w.tx.WithContext(ctx).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "workspace_id"}, {Name: "user_id"}}, DoNothing: true}).
+		Create(&workspaceMembership{ID: membershipID, WorkspaceID: workspaceID, UserID: userID})
+	return created.RowsAffected == 1, created.Error
 }
 
 func (w workspaceWriter) RemoveMember(ctx context.Context, workspaceID, userID string) error {
@@ -176,7 +235,19 @@ func (w workspaceWriter) AddWorkspaceInvitation(ctx context.Context, i biz.Works
 	if i.InviteeID != "" {
 		row.InviteeID = &i.InviteeID
 	}
-	return revoked.RowsAffected, tx.Create(&row).Error
+	if err := tx.Create(&row).Error; err != nil {
+		return 0, err
+	}
+	var roles []invitationRole
+	for _, a := range i.Assignments {
+		for _, r := range a.Roles {
+			roles = append(roles, invitationRole{InvitationID: i.ID, WorkspaceID: i.WorkspaceID, ScopeID: a.Scope.ID, RoleID: r.ID})
+		}
+	}
+	if len(roles) == 0 {
+		return revoked.RowsAffected, nil
+	}
+	return revoked.RowsAffected, tx.Create(&roles).Error
 }
 
 func (w workspaceWriter) RevokeWorkspaceInvitation(ctx context.Context, workspaceID, id string) error {

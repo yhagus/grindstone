@@ -7,8 +7,8 @@ import { workspaceMessages } from "~/messages/workspaces";
 type Workspace = components["schemas"]["v1WorkspaceView"];
 
 /**
- * Changes the name and address of a workspace. The API permits it to the owner only, and refuses an
- * edit that started before somebody else's change.
+ * Changes the name and address of a workspace. The API asks for `workspace.update` and
+ * refuses an edit that started before somebody else's change.
  */
 const props = defineProps<{ workspace: Workspace }>();
 /** The API reported a state of the workspace that the page may not show yet. */
@@ -53,7 +53,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   try {
     const saved = await unwrap($api.PATCH("/api/v1/workspaces/{workspaceId}", { params, body }));
     original.value = saved;
-    // The owner may have typed on while the request was on its way.
+    // The user may have typed on while the request was on its way.
     if (name.value === sent.name) name.value = saved.name;
     if (slug.value === sent.slug) slug.value = saved.slug;
     isSaved.value = true;

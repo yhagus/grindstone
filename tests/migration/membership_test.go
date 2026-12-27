@@ -470,7 +470,7 @@ func testMembershipAuthority(t *testing.T, a identityAdmin) {
 		}
 		unchanged(t)
 	})
-	t.Run("a member who is not the owner", func(t *testing.T) {
+	t.Run("a member without roles", func(t *testing.T) {
 		for _, c := range managing(ruled.ID) {
 			apiHTTP(t, a.base, c.method, c.path, c.body, subject, 403, "AUTH_FORBIDDEN")
 		}

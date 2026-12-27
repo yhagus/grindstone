@@ -16,9 +16,17 @@ type userIdentity struct {
 	Enabled      bool
 }
 
+// userRole is an assignment for the whole installation. scopedRole is one within
+// a workspace in the same table.
 type userRole struct {
 	UserID, RoleID string
 	IdentityType   biz.IdentityType
+}
+
+// installationAssignments limits a query on user_roles to assignments for the
+// whole installation, which name no workspace.
+func installationAssignments(db *gorm.DB) *gorm.DB {
+	return db.Where("user_roles.workspace_id IS NULL")
 }
 
 func (s *Store) AvailableIdentities(ctx context.Context, userID, provider string) ([]biz.IdentityType, error) {
@@ -89,17 +97,17 @@ func setIdentity(tx *gorm.DB, userID string, kind biz.IdentityType, enabled bool
 		Update("identity_generation", gorm.Expr("identity_generation + 1")).Error
 }
 
-// replaceRoles makes roleIDs the user's only roles, each under the identities
-// it belongs to. Without an administrator role the user stops being an
-// Administrator, but a disabled identity stays on record, so a later role
-// cannot bring it back enabled. A user left without an identity becomes Staff.
-// Call it with the settings and the user row locked.
+// replaceRoles makes roleIDs the user's only roles in the installation, each
+// under the identities it belongs to. Without an administrator role the user
+// stops being an Administrator, but a disabled identity stays on record, so a
+// later role cannot bring it back enabled. A user left without an identity
+// becomes Staff. Call it with the settings and the user row locked.
 func replaceRoles(tx *gorm.DB, userID string, roleIDs []string) error {
 	assignments, err := assign(tx, userID, roleIDs)
 	if err != nil {
 		return err
 	}
-	if err := tx.Where("user_id = ?", userID).Delete(&userRole{}).Error; err != nil {
+	if err := installationAssignments(tx).Where("user_id = ?", userID).Delete(&userRole{}).Error; err != nil {
 		return err
 	}
 	if !slices.ContainsFunc(assignments, func(a userRole) bool { return a.IdentityType == biz.AdministratorIdentity }) {
@@ -128,14 +136,17 @@ func replaceRoles(tx *gorm.DB, userID string, roleIDs []string) error {
 	return tx.Create(&assignments).Error
 }
 
-// moveAssignments puts every assignment of a custom role under the identity
-// kind, which its holders receive when they lack it. A disabled one stays
-// disabled, and a holder with no enabled identity receives a disabled one, so
-// that editing a role reactivates no account. Holders left without an administrator role stop being
-// Administrators, as in replaceRoles. Call it with the settings locked for
-// update, so that nobody else gets or loses the role meanwhile.
+// moveAssignments puts every assignment of a custom role of the installation
+// under the identity kind, which its holders receive when they lack it. A
+// disabled one stays disabled, and a holder with no enabled identity receives a
+// disabled one, so that editing a role reactivates no account. Holders left
+// without an administrator role stop being Administrators, as in replaceRoles.
+// Call it with the settings locked for update, so that nobody else gets or
+// loses the role meanwhile.
 func moveAssignments(tx *gorm.DB, roleID string, kind biz.IdentityType) error {
-	holders := func() *gorm.DB { return tx.Model(&userRole{}).Select("user_id").Where("role_id = ?", roleID) }
+	holders := func() *gorm.DB {
+		return installationAssignments(tx.Model(&userRole{})).Select("user_id").Where("role_id = ?", roleID)
+	}
 	var locked []string
 	err := tx.Model(&user{}).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id IN (?)", holders()).Order("id").Pluck("id", &locked).Error
 	if err != nil || len(locked) == 0 {
@@ -143,30 +154,31 @@ func moveAssignments(tx *gorm.DB, roleID string, kind biz.IdentityType) error {
 	}
 	err = tx.Exec(`INSERT INTO user_identities(user_id, identity_type, enabled)
 		SELECT user_id, ?, EXISTS (SELECT FROM user_identities AS held WHERE held.user_id = user_roles.user_id AND held.enabled)
-		FROM user_roles WHERE role_id = ?
+		FROM user_roles WHERE role_id = ? AND workspace_id IS NULL
 		ON CONFLICT DO NOTHING`, kind, roleID).Error
 	if err != nil {
 		return err
 	}
-	if err := tx.Model(&userRole{}).Where("role_id = ?", roleID).Update("identity_type", kind).Error; err != nil {
+	if err := installationAssignments(tx.Model(&userRole{})).Where("role_id = ?", roleID).Update("identity_type", kind).Error; err != nil {
 		return err
 	}
 	if kind == biz.AdministratorIdentity {
 		return nil
 	}
 	return tx.Where("identity_type = ? AND enabled AND user_id IN (?)", biz.AdministratorIdentity, holders()).
-		Where("NOT EXISTS (SELECT FROM user_roles WHERE user_roles.user_id = user_identities.user_id AND user_roles.identity_type = user_identities.identity_type)").
+		Where("NOT EXISTS (SELECT FROM user_roles WHERE user_roles.user_id = user_identities.user_id AND user_roles.identity_type = user_identities.identity_type AND user_roles.workspace_id IS NULL)").
 		Delete(&userIdentity{}).Error
 }
 
-// assign returns the assignments that give the user roleIDs. The lock on the
-// settings keeps their grants until the assignments are stored.
+// assign returns the assignments that give the user roleIDs. A role of a
+// workspace is biz.UnknownRole here. The lock on the settings keeps their
+// grants until the assignments are stored.
 func assign(tx *gorm.DB, userID string, roleIDs []string) ([]userRole, error) {
 	if len(roleIDs) == 0 {
 		return nil, nil
 	}
 	var rows []role
-	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("id IN ?", roleIDs).Find(&rows).Error; err != nil {
+	if err := installationRoles(tx.Clauses(clause.Locking{Strength: "SHARE"})).Where("id IN ?", roleIDs).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	if len(rows) != len(roleIDs) {

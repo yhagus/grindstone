@@ -8,6 +8,7 @@ const { locale } = useLocale();
 const messages = useMessages(workspaceMemberMessages);
 const invitations = useMessages(invitationMessages);
 const titleId = useId();
+const openFromHere = useNavigationFromHere();
 
 function load(page: number) {
   return unwrap($api.GET("/api/v1/workspace-invitations", { params: { query: { page } } }));
@@ -23,7 +24,13 @@ async function accept(invitationId: string): Promise<void> {
   const workspace = await unwrap(
     $api.POST("/api/v1/workspace-invitations/{invitationId}/accept", { params }),
   );
-  await navigateTo(`/${workspace.slug}`);
+  await openFromHere(`/${workspace.slug}`);
+}
+
+function explainRefusal(error: unknown): string | undefined {
+  return isRefusal(error, "WORKSPACE_INVITATION_CLOSED")
+    ? messages.value.received.closed
+    : undefined;
 }
 </script>
 
@@ -35,6 +42,7 @@ async function accept(invitationId: string): Promise<void> {
       name="received-invitations"
       :load="load"
       :empty="messages.received.empty"
+      refresh-on-return
     >
       <div class="space-y-1">
         <p class="font-medium wrap-anywhere">{{ invitation.workspace.name }}</p>
@@ -44,6 +52,7 @@ async function accept(invitationId: string): Promise<void> {
         :label="messages.received.accept"
         :subject="invitation.workspace.name"
         :run="() => accept(invitation.id)"
+        :explain="explainRefusal"
       />
     </PagedList>
   </section>

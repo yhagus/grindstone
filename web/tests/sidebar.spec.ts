@@ -28,6 +28,8 @@ const LANGUAGES = [
     menu: "Menu",
     home: "Home",
     members: "Members",
+    roles: "Roles",
+    access: "Access",
     settings: "Settings",
     team: "Team",
     management: "Management",
@@ -59,6 +61,8 @@ const LANGUAGES = [
     menu: "Menu",
     home: "Beranda",
     members: "Anggota",
+    roles: "Peran",
+    access: "Akses",
     settings: "Pengaturan",
     team: "Tim",
     management: "Pengelolaan",
@@ -85,6 +89,8 @@ const LANGUAGES = [
   },
 ] as const;
 const [ENGLISH] = LANGUAGES;
+
+const OWN_PERMISSIONS_URL = `${apiUrl}/api/v1/workspaces/*/members/*/effective-permissions?*`;
 
 /** The links of the group `name` in the navigation. */
 function linksOf(navigation: Locator, name: string): Locator {
@@ -179,13 +185,23 @@ for (const text of LANGUAGES) {
       await page.goto(`/${workspace.slug}`);
       await submitSignInForm(page, owner, text);
       const navigation = page.getByRole("navigation", { name: text.navigation });
-      await expect(navigation.getByRole("link")).toHaveText([text.home, text.settings]);
+      await expect(navigation.getByRole("link")).toHaveText([
+        text.home,
+        text.roles,
+        text.access,
+        text.settings,
+      ]);
 
       const search = navigation.getByRole("searchbox", { name: text.search });
       await search.fill("xyz");
       await expect(navigation.getByRole("status")).toHaveText(text.nothing);
       await search.press("Escape");
-      await expect(navigation.getByRole("link")).toHaveText([text.home, text.settings]);
+      await expect(navigation.getByRole("link")).toHaveText([
+        text.home,
+        text.roles,
+        text.access,
+        text.settings,
+      ]);
       await search.fill(text.members.toUpperCase().slice(0, 4));
       await expect(linksOf(navigation, text.results)).toHaveText([text.members]);
       await search.press("Enter");
@@ -199,6 +215,8 @@ for (const text of LANGUAGES) {
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
         text.members,
+        text.roles,
+        text.access,
         text.settings,
       ]);
     });
@@ -301,7 +319,7 @@ test("keeps the sidebars of two workspaces apart on every device", async ({
   await expectSidebarWidth(device, 480);
   await expect(
     device.getByRole("navigation", { name: "Staff navigation" }).getByRole("link"),
-  ).toHaveText(["Home", "Members", "Members", "Settings"]);
+  ).toHaveText(["Home", "Members", "Members", "Roles", "Access", "Settings"]);
   await switchTo(device, "Borealis");
   await expectSidebarWidth(device, 260);
   await expect(device.getByRole("button", { name: "Team", exact: true })).toHaveAttribute(
@@ -461,12 +479,50 @@ test("follows another tab in the same workspace", async ({ page, context, reques
     .toMatchObject({ sidebarWidth: 480, favorites: [favorite("members")] });
 });
 
+test("keeps the whole arrangement while the permissions are on their way", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await saveNavigation(request, owner, workspace.id, {
+    favorites: [favorite("home"), favorite("settings"), favorite("members")],
+    hiddenSections: ["team"],
+    sectionOrder: ["management", "team"],
+  });
+  const answer = await holdAnswer(page, OWN_PERMISSIONS_URL);
+  await page.goto(`/${workspace.slug}`);
+  await submitSignInForm(page, owner);
+  await answer.answered;
+  const navigation = page.getByRole("navigation", { name: "Staff navigation" });
+  await expect(linksOf(navigation, "Favorites")).toHaveText(["Home", "Members"]);
+  await expect(linksOf(navigation, "Management")).toHaveText(["Access"]);
+
+  await navigation.getByRole("button", { name: "Customize sidebar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Customize sidebar" });
+  await dialog.getByRole("button", { name: "Move Members up" }).click();
+  await dialog.getByRole("button", { name: "Remove Home from favorites" }).click();
+  await dialog.getByRole("button", { name: "Move Team up" }).click();
+  await dialog.getByRole("button", { name: "Show Team" }).click();
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(() => readNavigation(request, owner, workspace.id))
+    .toMatchObject({
+      favorites: [favorite("members"), favorite("settings")],
+      hiddenSections: [],
+      sectionOrder: ["team", "management"],
+    });
+  answer.release();
+
+  await expect(linksOf(navigation, "Favorites")).toHaveText(["Members", "Settings"]);
+  await expect(linksOf(navigation, "Management")).toHaveText(["Roles", "Access", "Settings"]);
+});
+
 test("hides a section without a change of permission", async ({ page, request }) => {
   const owner = await createUser(request, ["user"]);
   const member = await createUser(request, ["user"]);
   const workspace = await createWorkspace(request, owner);
   await addMember(request, workspace, owner, member);
-  // An owner before, this member hid the section that they cannot open now.
   await saveNavigation(request, member, workspace.id, { hiddenSections: ["management", "team"] });
   await page.goto(`/${workspace.slug}/members`);
   await submitSignInForm(page, member);
@@ -476,10 +532,11 @@ test("hides a section without a change of permission", async ({ page, request })
   await navigation.getByRole("button", { name: "Customize sidebar" }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: /^Show/ })).toHaveText([
     "Show",
+    "Show",
   ]);
   await page.goto(`/${workspace.slug}/settings`);
   await expect(
-    page.getByText("Only the owner of this workspace can change its settings."),
+    page.getByText("You do not have permission to change the settings of this workspace."),
   ).toBeVisible();
 });
 

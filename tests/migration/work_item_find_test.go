@@ -306,10 +306,10 @@ func testAssignableMembers(t *testing.T, a identityAdmin) {
 func testFavoriteWorkItems(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "item-favorite")
 	_, token := s.member(t, "item-favorite-member")
-	const pinned = `"favorites":[{"type":"destination","id":"work-items"}]`
-	b, _ := apiHTTP(t, a.base, "PATCH", navigationPath(s.w.ID), `{`+pinned+`}`, token, 200, "")
-	if !strings.Contains(string(b), pinned) {
-		t.Errorf("the navigation is %s, want the favorite", b)
+	b, _ := apiHTTP(t, a.base, "PATCH", navigationPath(s.w.ID), pinAll(pin("destination", "work-items")), token, 200, "")
+	type favorite struct{ Type, ID string }
+	if got := decoded[struct{ Favorites []favorite }](t, b).Favorites; !slices.Equal(got, []favorite{{"destination", "work-items"}}) {
+		t.Errorf("the favorites are %+v, want the page of all work items", got)
 	}
 }
 

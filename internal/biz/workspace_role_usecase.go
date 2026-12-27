@@ -242,10 +242,7 @@ func (uc WorkspaceRoleUsecase) ReplaceAssignment(ctx context.Context, actor Acto
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var saved ScopeAssignment
 	err = uc.Repo.WithWorkspaceRoleTransaction(ctx, func(w WorkspaceRoleWriter) error {
-		if err := w.LockUsers(ctx, to.UserID); err != nil {
-			return err
-		}
-		workspace, err := w.LockWorkspace(ctx, workspaceID, actor.UserID)
+		workspace, err := LockForChange(ctx, w, actor, workspaceID, to.UserID)
 		if err != nil {
 			return err
 		}

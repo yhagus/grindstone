@@ -55,7 +55,7 @@ func (s *WorkspaceService) UpdateWorkspace(ctx context.Context, in *v1.UpdateWor
 }
 
 func (s *WorkspaceService) TransferOwnership(ctx context.Context, in *v1.TransferOwnershipRequest) (*v1.WorkspaceView, error) {
-	w, err := s.Workspaces.Transfer(ctx, Current(ctx).Profile.ID, in.WorkspaceId, in.SuccessorId)
+	w, err := s.Workspaces.Transfer(ctx, currentActor(ctx), in.WorkspaceId, in.SuccessorId)
 	if err != nil {
 		return nil, err
 	}

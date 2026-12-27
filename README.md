@@ -550,8 +550,11 @@ A new operation on a workspace declares `staff: true` as its access and
 checks the rest itself. Start reads at `memberWorkspaces` in
 `internal/data/workspace.go` and changes at `lockWorkspaceFor` in
 `internal/biz/workspace.go`, with a permission from
-`internal/biz/workspace_permission.go`. Decisions read the database each time, so
-a change of roles counts on the next request. Do not cache them.
+`internal/biz/workspace_permission.go`. It locks the caller before the workspace,
+so that disabling them takes effect wholly before the change or after it. Name any
+other user whose membership or roles change, and it locks them in the same step.
+Decisions read the database each time, so a change of roles counts on the next
+request. Do not cache them.
 
 ## Health and caching
 

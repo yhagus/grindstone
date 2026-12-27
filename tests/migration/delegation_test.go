@@ -579,3 +579,105 @@ func testRoleRaces(t *testing.T, a identityAdmin) {
 		}
 	})
 }
+
+// testDisabledActorRaces lets each change meet the end of the Staff identity of
+// the person who makes it. Whichever comes first takes effect wholly.
+func testDisabledActorRaces(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "disabling-actors")
+	roles := s.roles(t)
+	type change struct {
+		method, path, body string
+		want               int
+	}
+	// inOrder makes both requests wait for the row, first in front.
+	inOrder := func(t *testing.T, table, id string, first, second func() error) {
+		t.Helper()
+		release := a.state.HoldRow(t, table, id)
+		results := make(chan error, 2)
+		for i, call := range []func() error{first, second} {
+			go func() { results <- call() }()
+			a.state.AwaitBlocked(t, i+1)
+		}
+		release()
+		for range 2 {
+			if err := <-results; err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	request := func(t *testing.T, c change, token string, want int) func() error {
+		return func() error {
+			status, _, err := tryHTTP(t.Context(), a.base, c.method, c.path, c.body, token)
+			if err == nil && status != want {
+				err = fmt.Errorf("%s %s = %d, want %d", c.method, c.path, status, want)
+			}
+			return err
+		}
+	}
+	// stored is everything that the changes below could touch.
+	stored := func(t *testing.T) string {
+		t.Helper()
+		b, _ := apiHTTP(t, a.base, "GET", "workspaces/"+s.w.ID, "", s.owner, 200, "")
+		s.w = decoded[workspace](t, b)
+		return jsonOf([]any{s.w, s.roles(t), s.state.ScopedRoles(t, s.w.ID), s.invitations(t)})
+	}
+	n := 0
+	for _, c := range []struct {
+		name string
+		// make prepares the change of a target who holds the role.
+		make func(t *testing.T, name, target string, r workspaceRole) change
+	}{
+		{"a new role", func(_ *testing.T, name, _ string, _ workspaceRole) change {
+			return change{"POST", s.path("roles"), roleBody("New "+name, nil), 201}
+		}},
+		{"a duplicate", func(_ *testing.T, name, _ string, r workspaceRole) change {
+			return change{"POST", s.path("roles/" + r.ID + "/duplicate"), `{"name":"Copy ` + name + `"}`, 201}
+		}},
+		{"an edit", func(_ *testing.T, _, _ string, r workspaceRole) change {
+			return change{"PATCH", s.path("roles/" + r.ID), editBody(r, `"grants":`+jsonOf(all("workspace.update"))), 200}
+		}},
+		{"a deletion", func(t *testing.T, name, _ string, _ workspaceRole) change {
+			return change{"DELETE", s.path("roles/" + s.role(t, "Unused "+name).ID), "", 204}
+		}},
+		{"an assignment", func(_ *testing.T, _, target string, r workspaceRole) change {
+			return change{"PUT", s.path("scopes/" + s.w.ID + "/assignments/" + target), assignmentBody([]workspaceRole{roles["Admin"]}, []workspaceRole{r}), 200}
+		}},
+		{"a rename", func(_ *testing.T, name, _ string, _ workspaceRole) change {
+			return change{"PATCH", "workspaces/" + s.w.ID, changeBody(s.w, `"name":"Renamed `+name+`"`), 200}
+		}},
+		{"a removal", func(_ *testing.T, _, target string, _ workspaceRole) change {
+			return change{"DELETE", s.path("members/" + target), "", 204}
+		}},
+		{"an invitation", func(_ *testing.T, name, _ string, _ workspaceRole) change {
+			return change{"POST", s.path("invitations"), `{"email":"new-` + name + `@people.test"}`, 201}
+		}},
+		{"a withdrawal", func(t *testing.T, name, _ string, _ workspaceRole) change {
+			return change{"DELETE", s.path("invitations/" + a.invite(t, s.owner, s.w.ID, "open-"+name).ID), "", 204}
+		}},
+	} {
+		for _, changeFirst := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, before the end %t", c.name, changeFirst), func(t *testing.T) {
+				n++
+				name := fmt.Sprintf("disabled-%d", n)
+				actor, token := s.member(t, name, roles["Owner"])
+				held := s.role(t, "Held "+name)
+				target, _ := s.member(t, name+"-target", held)
+				stored(t) // The rename starts from the workspace as it is now.
+				made := c.make(t, name, target, held)
+				before := stored(t)
+				disable := request(t, change{"PUT", "users/" + actor + "/identities/staff", enabledBody(false), 200}, a.token, 200)
+				if changeFirst {
+					inOrder(t, "workspaces", s.w.ID, request(t, made, token, made.want), disable)
+					if stored(t) == before {
+						t.Error("the change left no trace")
+					}
+					return
+				}
+				inOrder(t, "users", actor, disable, request(t, made, token, 403))
+				if after := stored(t); after != before {
+					t.Errorf("after the refusal the workspace holds %s, want %s", after, before)
+				}
+			})
+		}
+	}
+}

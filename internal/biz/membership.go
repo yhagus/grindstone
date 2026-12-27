@@ -79,24 +79,11 @@ type MembershipRepo interface {
 }
 
 // MembershipWriter changes members and invitations inside one transaction.
-// Lock users first, then the workspace, before anything else: whoever holds the
-// workspace is alone in changing its members and invitations.
 type MembershipWriter interface {
-	accessReader
-	// LockStaff reports whether the user with id has an enabled Staff identity.
-	// Neither the user nor the identity can go before the transaction ends.
-	LockStaff(ctx context.Context, id string) (eligible bool, err error)
-	// LockUsers keeps the users with ids from being deleted or getting another
-	// email address before the transaction ends. Deleting a user changes their
-	// memberships and invitations in an order that PostgreSQL chooses, so ending
-	// a membership starts here.
-	LockUsers(ctx context.Context, ids ...string) error
+	workspaceLocker
 	// LockInvitee is LockUsers for both the issuer of an invitation and the user
 	// with the address email, whose ID it returns, empty when there is none.
 	LockInvitee(ctx context.Context, issuerID, email string) (id string, err error)
-	// LockWorkspace returns the workspace with id to a member, locked until the
-	// transaction ends. It returns NotFound to anyone else.
-	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
 	// LockReceivedInvitation returns the invitation with id, whatever its
 	// status, if it is meant for the user, and NotFound otherwise. It locks the
 	// workspace of the invitation until the transaction ends.
@@ -346,10 +333,7 @@ func (uc MembershipUsecase) Remove(ctx context.Context, actor Actor, workspaceID
 	event := AuditEvent{Action: AuditWorkspaceMemberRemove, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"user_id": memberID}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {
-		if err := w.LockUsers(ctx, memberID); err != nil {
-			return err
-		}
-		workspace, err := lockWorkspaceFor(ctx, w, actor, workspaceID, RemoveMembers)
+		workspace, err := lockWorkspaceFor(ctx, w, actor, workspaceID, RemoveMembers, memberID)
 		if err != nil {
 			return err
 		}

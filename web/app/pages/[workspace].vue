@@ -24,7 +24,9 @@ useWorkspaceAccess(workspace, reload, reloadPermissions);
 announceOpenWorkspace(
   workspace,
   computed(() => isUnavailable.value || Boolean(failure.value)),
-  reload,
+  async () => {
+    await Promise.all([reload(), reloadPermissions()]);
+  },
 );
 
 useHead({

@@ -24,6 +24,11 @@ service FixtureService {
     option (google.api.http) = {patch: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // SubmitTransition moves an item to another status of the workflow of its list.
+  rpc SubmitTransition(SubmitTransitionRequest) returns (SubmitTransitionResponse) {
+    option (google.api.http) = {post: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/transitions" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   // QueueChange lets a worker make the change for the caller. It checks nothing
   // itself, because their rights count when the worker runs.
   rpc QueueChange(ChangeItemRequest) returns (QueueChangeResponse) {
@@ -98,6 +103,17 @@ message ChangeItemRequest {
 }
 // ChangeItemResponse is empty, because a caller can change what they cannot read.
 message ChangeItemResponse {}
+
+message SubmitTransitionRequest {
+  string workspace_id = 1;
+  string id = 2;
+  // The status that the caller saw.
+  string expected_status_id = 3 [(buf.validate.field).string.uuid = true];
+  string status_id = 4 [(buf.validate.field).string.uuid = true];
+  // Whether the caller accepts unfinished sub-items.
+  optional bool confirmed = 5;
+}
+message SubmitTransitionResponse {}
 
 message QueueChangeResponse { string event_id = 1; }
 

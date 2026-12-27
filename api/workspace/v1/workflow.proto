@@ -52,6 +52,16 @@ service WorkflowService {
     option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc UpdateTransitionRequirements(UpdateTransitionRequirementsRequest) returns (WorkflowView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}/requirements" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // CheckTransition judges a work item that exists only in the request, and stores
+  // nothing.
+  rpc CheckTransition(CheckTransitionRequest) returns (TransitionCheckView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transition-checks" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc GetTransitionGrants(GetTransitionGrantsRequest) returns (TransitionGrantsView) {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/grants"};
     option (api.policy.v1.access) = {staff: true};
@@ -60,6 +70,20 @@ service WorkflowService {
     option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/grants" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+}
+
+// TransitionRequirementView is something that a work item needs before it takes a
+// transition.
+message TransitionRequirementView {
+  string id = 1;
+  // field for every kind of field when is_hidden is set.
+  string kind = 2;
+  // The field or the kind of relationship. Absent for the kinds without one.
+  optional string key = 3;
+  // Of a custom field.
+  optional string name = 4;
+  // Whether the caller may not view the field. It has no key and no name then.
+  bool is_hidden = 5;
 }
 
 message WorkflowView {
@@ -78,6 +102,7 @@ message WorkflowView {
     string id = 1;
     string from_status_id = 2;
     string to_status_id = 3;
+    repeated TransitionRequirementView requirements = 4;
   }
   string id = 1;
   string name = 2;
@@ -89,6 +114,9 @@ message WorkflowView {
   google.protobuf.Timestamp updated_at = 6;
   // From the oldest to the newest.
   repeated Transition transitions = 7;
+  // What happens when a work item is completed while some of its sub-items are not
+  // finished: allow, warn or block.
+  string children_policy = 8;
 }
 
 message ListWorkflowsRequest {
@@ -125,6 +153,7 @@ message UpdateWorkflowRequest {
   google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
   optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
   optional string description = 5 [(buf.validate.field).string.max_len = 2000];
+  optional string children_policy = 6 [(buf.validate.field).string = {in: ["allow", "warn", "block"]}];
 }
 message DeleteWorkflowRequest {
   string workspace_id = 1;
@@ -176,6 +205,100 @@ message DeleteWorkflowTransitionRequest {
   string transition_id = 3;
 }
 message DeleteWorkflowTransitionResponse {}
+// TransitionRequirement is one requirement to store. The server checks key and name,
+// which depend on the kind.
+message TransitionRequirement {
+  string kind = 1 [(buf.validate.field).string = {in: ["field", "custom_field", "relationship", "review_link", "children_finished"]}];
+  optional string key = 2;
+  optional string name = 3;
+}
+message TransitionRequirements {
+  repeated TransitionRequirement values = 1 [
+    (buf.validate.field).repeated.max_items = 50,
+    (buf.validate.field).cel = {
+      id: "requirements.unique"
+      message: "Name each kind and key together once"
+      expression: "this.map(r, r.kind + ':' + r.key).unique()"
+    }
+  ];
+}
+message UpdateTransitionRequirementsRequest {
+  string workspace_id = 1;
+  string workflow_id = 2;
+  string transition_id = 3;
+  // updated_at of the WorkflowView that the change started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  // All of them. Those that are not named end.
+  TransitionRequirements requirements = 5 [(buf.validate.field).required = true];
+}
+
+message CheckTransitionRequest {
+  message SubItem {
+    string title = 1 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
+    // A status of the workflow.
+    string status_id = 2 [(buf.validate.field).string.uuid = true];
+  }
+  // Item describes a work item. A value that is absent or blank does not count.
+  message Item {
+    // The values of standard fields by key.
+    map<string, string> fields = 1 [(buf.validate.field).map = {
+      keys: {string: {in: ["description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date"]}}
+      values: {string: {max_len: 10000}}
+    }];
+    map<string, string> custom_fields = 2 [(buf.validate.field).map = {
+      max_pairs: 100
+      keys: {string: {pattern: "^[A-Za-z0-9_-]{1,64}$"}}
+      values: {string: {max_len: 10000}}
+    }];
+    // The kinds of relationships that the item has.
+    repeated string relationships = 3 [(buf.validate.field).repeated = {
+      unique: true
+      items: {string: {in: ["blocks", "blocked_by", "relates_to", "duplicates", "duplicated_by", "depends_on", "required_by"]}}
+    }];
+    // Counts as an absolute http or https URL. The server does not open it.
+    optional string review_link = 4 [(buf.validate.field).string.max_len = 2048];
+    repeated SubItem children = 5 [(buf.validate.field).repeated.max_items = 500];
+    // Whether the caller created the item, for grants with CREATED_BY_ME.
+    optional bool is_created_by_me = 6;
+    // Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME.
+    optional bool is_assigned_to_me = 7;
+  }
+  string workspace_id = 1;
+  string workflow_id = 2;
+  string from_status_id = 3 [(buf.validate.field).string.uuid = true];
+  string to_status_id = 4 [(buf.validate.field).string.uuid = true];
+  // A list whose effective workflow this is. The grants of the caller there count,
+  // and without a list those in the whole workspace.
+  optional string list_id = 5 [(buf.validate.field).string.uuid = true];
+  // Whether the caller accepts unfinished sub-items.
+  optional bool confirmed = 6;
+  Item item = 7 [(buf.validate.field).required = true];
+}
+// TransitionCheckView explains the whole decision, also when one part of it already
+// refuses the transition. It permits nothing: a submission is decided again.
+message TransitionCheckView {
+  // Requirement is a TransitionRequirementView with whether the item meets it.
+  message Requirement {
+    string id = 1;
+    string kind = 2;
+    optional string key = 3;
+    optional string name = 4;
+    bool is_met = 5;
+    bool is_hidden = 6;
+  }
+  // allowed, confirmation_required or refused.
+  string outcome = 1;
+  // Whether the workflow has the transition.
+  bool has_transition = 2;
+  // Whether a grant of the caller allows it.
+  bool is_granted = 3;
+  repeated Requirement requirements = 4;
+  // Absent unless the transition enters a completed status from another one.
+  optional string children_policy = 5;
+  // The titles of the sub-items that are neither completed nor cancelled, when the
+  // policy or a requirement asks for them.
+  repeated string unfinished_children = 6;
+}
 
 // TransitionGrantsView tells which roles grant which transitions of a workflow. The
 // roles themselves hold the grants, see WorkspaceRoleView.

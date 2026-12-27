@@ -7,9 +7,17 @@ import (
 	"github.com/google/uuid"
 )
 
+// maxWorkflowTransitions is how many transitions a workflow can have.
+const maxWorkflowTransitions = 1000
+
 // Transition is an edge of a workflow from one status to another. The way back is a
 // transition of its own. Drawing one gives no role a grant for it.
-type Transition struct{ ID, FromStatusID, ToStatusID string }
+type Transition struct {
+	ID, FromStatusID, ToStatusID string
+	// Requirements are what a work item needs for the transition, in the order in
+	// which they were set. Whoever takes it needs the grant besides.
+	Requirements []Requirement
+}
 
 func newTransition(fromStatusID, toStatusID string) (Transition, error) {
 	id, err := uuid.NewV7()

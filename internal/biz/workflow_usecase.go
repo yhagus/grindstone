@@ -22,8 +22,11 @@ type WorkflowUsecase struct {
 // Workflows returns limit of the workflows of the workspace after offset, by name,
 // and how many there are.
 func (uc WorkflowUsecase) Workflows(ctx context.Context, actor Actor, workspaceID string, offset, limit int) (page []Workflow, total int64, err error) {
-	err = uc.read(ctx, actor, workspaceID, func(r WorkflowSnapshot, workspaceID string) error {
-		page, total, err = r.Workflows(ctx, workspaceID, offset, limit)
+	err = uc.read(ctx, actor, workspaceID, func(r WorkflowSnapshot, state AccessState) error {
+		page, total, err = r.Workflows(ctx, state.WorkspaceID, offset, limit)
+		for i, wf := range page {
+			page[i] = state.readWorkflow(actor.UserID, state.WorkspaceID, wf)
+		}
 		return err
 	})
 	if err != nil {
@@ -34,8 +37,9 @@ func (uc WorkflowUsecase) Workflows(ctx context.Context, actor Actor, workspaceI
 
 // Workflow returns the workflow with id.
 func (uc WorkflowUsecase) Workflow(ctx context.Context, actor Actor, workspaceID, id string) (found Workflow, err error) {
-	err = uc.read(ctx, actor, workspaceID, func(r WorkflowSnapshot, workspaceID string) error {
-		found, err = r.Workflow(ctx, workspaceID, id)
+	err = uc.read(ctx, actor, workspaceID, func(r WorkflowSnapshot, state AccessState) error {
+		wf, err := r.Workflow(ctx, state.WorkspaceID, id)
+		found = state.readWorkflow(actor.UserID, state.WorkspaceID, wf)
 		return err
 	})
 	if err != nil {
@@ -44,8 +48,9 @@ func (uc WorkflowUsecase) Workflow(ctx context.Context, actor Actor, workspaceID
 	return found, nil
 }
 
-// read runs find on one snapshot, if the actor may see the workflows.
-func (uc WorkflowUsecase) read(ctx context.Context, actor Actor, workspaceID string, find func(r WorkflowSnapshot, workspaceID string) error) error {
+// read runs find on one snapshot, if the actor may see the workflows. state is what
+// they hold in the workspace.
+func (uc WorkflowUsecase) read(ctx context.Context, actor Actor, workspaceID string, find func(r WorkflowSnapshot, state AccessState) error) error {
 	return uc.Repo.WithWorkflowSnapshot(ctx, func(r WorkflowSnapshot) error {
 		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
 		if err != nil {
@@ -58,7 +63,7 @@ func (uc WorkflowUsecase) read(ctx context.Context, actor Actor, workspaceID str
 		if !state.readsWorkflows(actor.UserID) {
 			return Forbidden
 		}
-		return find(r, workspace.ID)
+		return find(r, state)
 	})
 }
 
@@ -74,7 +79,7 @@ func (uc WorkflowUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 	if err != nil {
 		return Workflow{}, err
 	}
-	wf.ID, wf.CreatedBy = id.String(), actor.UserID
+	wf.ID, wf.CreatedBy, wf.ChildrenPolicy = id.String(), actor.UserID, WarnUnfinished
 	wf.Statuses = slices.Clone(wf.Statuses)
 	for i, s := range wf.Statuses {
 		if wf.Statuses[i], err = newWorkflowStatus(s); err != nil {
@@ -111,6 +116,7 @@ type WorkflowPatch struct {
 	// From is the UpdatedAt of the state that the changes started from.
 	From              time.Time
 	Name, Description *string
+	ChildrenPolicy    *ChildrenPolicy
 }
 
 // Update applies patch to the workflow with id. It returns WorkflowChanged when the
@@ -123,11 +129,15 @@ func (uc WorkflowUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 	if patch.Description != nil {
 		details["description_changed"] = true
 	}
+	if patch.ChildrenPolicy != nil {
+		details["children_policy"] = *patch.ChildrenPolicy
+	}
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
 		from: &patch.From, action: AuditWorkflowUpdate, details: details,
 		apply: func(_ WorkflowWriter, wf *Workflow) error {
 			replace(&wf.Name, patch.Name)
 			replace(&wf.Description, patch.Description)
+			replace(&wf.ChildrenPolicy, patch.ChildrenPolicy)
 			return nil
 		},
 	})
@@ -230,35 +240,57 @@ func (uc WorkflowUsecase) ArrangeStatuses(ctx context.Context, actor Actor, work
 // AddTransition draws an edge between two different statuses of the workflow with id.
 // No role grants it yet, whoever asks. from is as for AddStatus. AddTransition returns
 // WorkflowChanged as Update does, UnknownFromStatus and UnknownToStatus for a status
-// of another workflow, TransitionToItself and TransitionExists.
+// of another workflow, TransitionToItself, TransitionExists and
+// WorkflowTransitionLimit.
 func (uc WorkflowUsecase) AddTransition(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, fromStatusID, toStatusID string) (Workflow, error) {
 	fromStatusID, toStatusID = strings.ToLower(fromStatusID), strings.ToLower(toStatusID)
 	details := map[string]any{"from_status_id": fromStatusID, "to_status_id": toStatusID}
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
 		from: &from, action: AuditWorkflowTransitionCreate, details: details,
 		apply: func(w WorkflowWriter, wf *Workflow) error {
-			var unknown error
-			if !wf.hasStatus(fromStatusID) {
-				unknown = UnknownFromStatus
+			if err := wf.requireEnds(fromStatusID, toStatusID); err != nil {
+				return err
 			}
-			if !wf.hasStatus(toStatusID) {
-				unknown = errors.Join(unknown, UnknownToStatus)
+			if _, exists := wf.transition(fromStatusID, toStatusID); exists {
+				return TransitionExists
 			}
-			if unknown != nil {
-				return unknown
-			}
-			if fromStatusID == toStatusID {
-				return TransitionToItself
+			if len(wf.Transitions) >= maxWorkflowTransitions {
+				return WorkflowTransitionLimit
 			}
 			added, err := newTransition(fromStatusID, toStatusID)
 			if err != nil {
 				return err
 			}
-			if slices.ContainsFunc(wf.Transitions, func(t Transition) bool { return t.Target() == added.Target() }) {
-				return TransitionExists
-			}
 			details["transition_id"] = added.ID
 			return w.InsertTransition(ctx, *wf, added)
+		},
+	})
+}
+
+// SetRequirements makes requirements the only ones of the edge with transitionID. from
+// is as for AddStatus. SetRequirements returns WorkflowChanged as Update does, NotFound
+// for an edge of another workflow, and a RefusedRequirement for the first one whose key
+// or name does not fit its kind.
+func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, workspaceID, id, transitionID string, from time.Time, requirements []Requirement) (Workflow, error) {
+	transitionID = strings.ToLower(transitionID)
+	named := make([]string, len(requirements))
+	for i, r := range requirements {
+		named[i] = r.String()
+	}
+	return uc.change(ctx, actor, workspaceID, id, workflowChange{
+		from: &from, action: AuditWorkflowTransitionRequire, details: map[string]any{"transition_id": transitionID, "requirements": named},
+		apply: func(w WorkflowWriter, wf *Workflow) error {
+			if !slices.ContainsFunc(wf.Transitions, func(t Transition) bool { return t.ID == transitionID }) {
+				return NotFound
+			}
+			added := make([]Requirement, len(requirements))
+			for i, r := range requirements {
+				var err error
+				if added[i], err = newRequirement(r); err != nil {
+					return RefusedRequirement{Index: i, Err: err}
+				}
+			}
+			return w.SetRequirements(ctx, wf.WorkspaceID, Transition{ID: transitionID, Requirements: added})
 		},
 	})
 }

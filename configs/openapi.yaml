@@ -342,8 +342,8 @@ openapiOptions:
     - method: api.workspace.v1.WorkflowService.UpdateWorkflow
       option:
         description: >-
-          Changes the given fields. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED when the workflow or one of
-          its statuses changed after the edit started, and with 409 WORKFLOW_NAME_TAKEN.
+          Changes the given fields. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED when the workflow, one of
+          its statuses or its transitions changed after the edit started, and with 409 WORKFLOW_NAME_TAKEN.
     - method: api.workspace.v1.WorkflowService.DeleteWorkflow
       option:
         description: >-
@@ -372,13 +372,27 @@ openapiOptions:
           Adds a transition from one status of the workflow to another and returns the workflow. No role grants it yet,
           and the way back is a transition of its own. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the
           update does, with 409 TRANSITION_EXISTS, and with 400 VALIDATION_FAILED on fromStatusId and toStatusId unless
-          they are two different statuses of the workflow.
+          they are two different statuses of the workflow, and on toStatusId when the workflow has 1000 transitions.
     - method: api.workspace.v1.WorkflowService.DeleteWorkflowTransition
       option:
         description: >-
           Deletes a transition and its grants in every role. Needs workflow.manage. Answers 404 NOT_FOUND for a
           transition of another workflow.
         responses: *empty
+    - method: api.workspace.v1.WorkflowService.UpdateTransitionRequirements
+      option:
+        description: >-
+          Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow.
+          Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition
+          of another workflow, and with 400 VALIDATION_FAILED on the key or name that does not fit the kind.
+    - method: api.workspace.v1.WorkflowService.CheckTransition
+      option:
+        description: >-
+          Judges a transition of a work item that exists only in the request, and explains every part of the decision. It
+          stores nothing and permits nothing, because a submission is decided again. With a listId the grants of the
+          caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those
+          in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on
+          listId unless this is the effective workflow of the list, and on every status that the workflow does not have.
     - method: api.workspace.v1.WorkflowService.GetTransitionGrants
       option:
         description: >-
@@ -700,11 +714,25 @@ openapiOptions:
     - message: api.workspace.v1.ArrangeStatusCategoriesRequest
       option: {jsonSchema: {required: [ids, expectedIds]}}
     - message: api.workspace.v1.WorkflowView
-      option: {jsonSchema: {required: [id, name, description, statuses, transitions, createdAt, updatedAt]}}
+      option: {jsonSchema: {required: [id, name, description, childrenPolicy, statuses, transitions, createdAt, updatedAt]}}
     - message: api.workspace.v1.WorkflowView.Status
       option: {jsonSchema: {required: [id, name, color, categoryId, effect]}}
     - message: api.workspace.v1.WorkflowView.Transition
-      option: {jsonSchema: {required: [id, fromStatusId, toStatusId]}}
+      option: {jsonSchema: {required: [id, fromStatusId, toStatusId, requirements]}}
+    - message: api.workspace.v1.TransitionRequirementView
+      option: {jsonSchema: {required: [id, kind, isHidden]}}
+    - message: api.workspace.v1.TransitionRequirement
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.UpdateTransitionRequirementsRequest
+      option: {jsonSchema: {required: [updatedAt, requirements]}}
+    - message: api.workspace.v1.CheckTransitionRequest
+      option: {jsonSchema: {required: [fromStatusId, toStatusId, item]}}
+    - message: api.workspace.v1.CheckTransitionRequest.SubItem
+      option: {jsonSchema: {required: [title, statusId]}}
+    - message: api.workspace.v1.TransitionCheckView
+      option: {jsonSchema: {required: [outcome, hasTransition, isGranted, requirements, unfinishedChildren]}}
+    - message: api.workspace.v1.TransitionCheckView.Requirement
+      option: {jsonSchema: {required: [id, kind, isMet, isHidden]}}
     - message: api.workspace.v1.AddWorkflowTransitionRequest
       option: {jsonSchema: {required: [updatedAt, fromStatusId, toStatusId]}}
     - message: api.workspace.v1.TransitionGrantsView
@@ -734,9 +762,9 @@ openapiOptions:
     - message: api.workspace.v1.ListWorkflowView
       option: {jsonSchema: {required: [source]}}
     - message: api.workspace.v1.ListWorkflowView.Workflow
-      option: {jsonSchema: {required: [id, name, description, statuses, transitions, createdAt, updatedAt]}}
+      option: {jsonSchema: {required: [id, name, description, childrenPolicy, statuses, transitions, createdAt, updatedAt]}}
     - message: api.workspace.v1.ListWorkflowView.Workflow.Transition
-      option: {jsonSchema: {required: [id, fromStatusId, toStatusId, conditions]}}
+      option: {jsonSchema: {required: [id, fromStatusId, toStatusId, conditions, requirements]}}
     - message: api.workspace.v1.FeatureSetting
       option: {jsonSchema: {required: [key, enabled]}}
     - message: api.workspace.v1.NodeView
@@ -894,6 +922,40 @@ openapiOptions:
       option: &categoryEffect {enum: [not_started, in_progress, completed, cancelled]}
     - field: api.workspace.v1.WorkflowView.Status.effect
       option: *categoryEffect
+    - field: api.workspace.v1.WorkflowView.children_policy
+      option: &childrenPolicy
+        description: What happens when a work item is completed while some of its sub-items are neither completed nor cancelled.
+        enum: [allow, warn, block]
+    - field: api.workspace.v1.ListWorkflowView.Workflow.children_policy
+      option: *childrenPolicy
+    - field: api.workspace.v1.UpdateWorkflowRequest.children_policy
+      option: *childrenPolicy
+    - field: api.workspace.v1.TransitionCheckView.children_policy
+      option:
+        description: Absent unless the transition enters a completed status from one that is not.
+        enum: [allow, warn, block]
+    - field: api.workspace.v1.TransitionRequirementView.kind
+      option: &requirementKind
+        description: A field that the caller may not view has the kind field, whatever it is.
+        enum: [field, custom_field, relationship, review_link, children_finished]
+    - field: api.workspace.v1.TransitionCheckView.Requirement.kind
+      option: *requirementKind
+    - field: api.workspace.v1.TransitionRequirement.kind
+      option: {enum: [field, custom_field, relationship, review_link, children_finished]}
+    - field: api.workspace.v1.TransitionRequirement.key
+      option:
+        description: >-
+          For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For
+          custom_field up to 64 letters, digits, underscores and hyphens. For relationship one of blocks, blocked_by,
+          relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds.
+    - field: api.workspace.v1.TransitionRequirement.name
+      option: {description: "What people call the custom field, 1 to 100 characters. Absent for the other kinds."}
+    - field: api.workspace.v1.TransitionCheckView.outcome
+      option: {enum: [allowed, confirmation_required, refused]}
+    - field: api.workspace.v1.CheckTransitionRequest.Item.relationships
+      option: {enum: [blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on, required_by]}
+    - field: api.workspace.v1.CheckTransitionRequest.Item.fields
+      option: {description: "Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date."}
     - field: api.workspace.v1.ListWorkflowView.source
       option: {description: "list for a workflow of its own, project for the default of its project, none without either.", enum: [list, project, none]}
     - field: api.workspace.v1.UpdateProjectRequest.features
@@ -1188,12 +1250,14 @@ openapiOptions:
     - field: api.workspace.v1.CreateWorkflowRequest.statuses
       option: {description: "The statuses in their order, up to 100."}
     - field: api.workspace.v1.UpdateWorkflowRequest.updated_at
-      option: &workflowRevision {description: "The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received."}
+      option: &workflowRevision {description: "The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received."}
     - field: api.workspace.v1.AddWorkflowStatusRequest.updated_at
       option: *workflowRevision
     - field: api.workspace.v1.UpdateWorkflowStatusRequest.updated_at
       option: *workflowRevision
     - field: api.workspace.v1.ArrangeWorkflowStatusesRequest.updated_at
+      option: *workflowRevision
+    - field: api.workspace.v1.UpdateTransitionRequirementsRequest.updated_at
       option: *workflowRevision
     - field: api.workspace.v1.CreateProjectRequest.workflow_id
       option: &projectWorkflow {description: The ID of a workflow of the workspace. Lists without their own use it. Empty for none.}
@@ -1456,6 +1520,28 @@ openapiOptions:
     - field: api.workspace.v1.WorkflowView.Transition.from_status_id
       option: *uuid
     - field: api.workspace.v1.WorkflowView.Transition.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.TransitionRequirementView.id
+      option: *uuid
+    - field: api.workspace.v1.TransitionCheckView.Requirement.id
+      option: *uuid
+    - field: api.workspace.v1.CheckTransitionRequest.SubItem.status_id
+      option: *uuid
+    - field: api.workspace.v1.CheckTransitionRequest.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.CheckTransitionRequest.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.CheckTransitionRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CheckTransitionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CheckTransitionRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTransitionRequirementsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTransitionRequirementsRequest.workflow_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTransitionRequirementsRequest.transition_id
       option: *uuid
     - field: api.workspace.v1.ListWorkflowView.Workflow.id
       option: *uuid

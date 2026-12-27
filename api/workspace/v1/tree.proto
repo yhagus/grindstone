@@ -195,6 +195,7 @@ message ListWorkflowView {
       string from_status_id = 2;
       string to_status_id = 3;
       repeated string conditions = 4;
+      repeated TransitionRequirementView requirements = 5;
     }
     string id = 1;
     string name = 2;
@@ -203,6 +204,8 @@ message ListWorkflowView {
     google.protobuf.Timestamp created_at = 5;
     google.protobuf.Timestamp updated_at = 6;
     repeated Transition transitions = 7;
+    // As in WorkflowView.
+    string children_policy = 8;
   }
   // list for its own, project for the default of its project, or none.
   string source = 1;

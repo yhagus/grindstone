@@ -64,6 +64,12 @@ func (n Node) ScopeID() string {
 	return n.HolderID()
 }
 
+// nodeReader reads one node. One in the Trash does not exist for it.
+type nodeReader interface {
+	// Node returns the node of that kind with id of the workspace, or NotFound.
+	Node(ctx context.Context, workspaceID string, kind NodeKind, id string) (Node, error)
+}
+
 // treeReader reads the trees of a workspace and what decides access to them. What
 // is in the Trash does not exist for it. It does not ask whether the caller may see
 // the rest.
@@ -71,8 +77,7 @@ type treeReader interface {
 	ProjectReader
 	navigationReader
 	workflowReader
-	// Node returns the node of that kind with id of the workspace, or NotFound.
-	Node(ctx context.Context, workspaceID string, kind NodeKind, id string) (Node, error)
+	nodeReader
 	// Nodes returns the nodes of the project, or of the whole workspace when
 	// projectID is empty. Those with the same parent are in their order.
 	Nodes(ctx context.Context, workspaceID, projectID string) ([]Node, error)

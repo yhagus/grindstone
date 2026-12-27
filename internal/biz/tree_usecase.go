@@ -107,6 +107,7 @@ func (uc TreeUsecase) Workflow(ctx context.Context, actor Actor, workspaceID, id
 		if err != nil {
 			return err
 		}
+		effective.Workflow = tree.access.readWorkflow(actor.UserID, list.ScopeID(), effective.Workflow)
 		held := tree.access.Decide(actor.UserID, list.ScopeID()).grants
 		effective.Granted = map[string][]GrantCondition{}
 		for _, t := range effective.Workflow.Transitions {

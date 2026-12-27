@@ -12,10 +12,10 @@ import (
 
 // workflow is a workflow as those who may read it see it.
 type workflow struct {
-	ID, Name, Description string
-	Statuses              []workflowStatus
-	Transitions           []transition
-	CreatedAt, UpdatedAt  time.Time
+	ID, Name, Description, ChildrenPolicy string
+	Statuses                              []workflowStatus
+	Transitions                           []transition
+	CreatedAt, UpdatedAt                  time.Time
 }
 
 type workflowStatus struct{ ID, Name, Color, CategoryID, Effect string }
@@ -172,7 +172,7 @@ func testWorkflowCreation(t *testing.T, a identityAdmin) {
 	if len(delivery.Statuses) != 4 {
 		t.Fatalf("created %s, want four statuses", b)
 	}
-	want := workflow{ID: delivery.ID, Name: "Delivery", Description: "How we ship", CreatedAt: delivery.CreatedAt, UpdatedAt: delivery.UpdatedAt,
+	want := workflow{ID: delivery.ID, Name: "Delivery", Description: "How we ship", ChildrenPolicy: "warn", CreatedAt: delivery.CreatedAt, UpdatedAt: delivery.UpdatedAt,
 		Transitions: []transition{},
 		Statuses: []workflowStatus{
 			{delivery.Statuses[0].ID, "Pending", "#8b8d98", categories[1].ID, "not_started"},

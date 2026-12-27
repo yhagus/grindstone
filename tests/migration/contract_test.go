@@ -30,9 +30,11 @@ type shape struct {
 	nullable bool
 	items    *shape
 	fields   map[string]shape // a name ending in "?" may be absent
+	values   *shape           // of every other key, for an object with keys that clients choose
 }
 
 func object(fields map[string]shape) *shape { return &shape{kind: "object", fields: fields} }
+func mapOf(values shape) shape              { return shape{kind: "object", values: &values} }
 func arrayOf(item shape) shape              { return shape{kind: "array", items: &item} }
 func oneOf(values ...string) shape          { return shape{kind: "string", enum: values} }
 
@@ -240,16 +242,31 @@ var (
 	})
 	statusCategories   = new(arrayOf(*statusCategoryView))
 	workflowStatusView = object(map[string]shape{"id": id, "name": text, "color": text, "categoryId": id, "effect": categoryEffect})
+	requirementKind    = oneOf("field", "custom_field", "relationship", "review_link", "children_finished")
+	childrenPolicy     = oneOf("allow", "warn", "block")
+	requirementView    = object(map[string]shape{"id": id, "kind": requirementKind, "key?": text, "name?": text, "isHidden": boolean})
 	workflowView       = object(map[string]shape{
-		"id": id, "name": text, "description": text, "createdAt": instant, "updatedAt": instant,
+		"id": id, "name": text, "description": text, "childrenPolicy": childrenPolicy, "createdAt": instant, "updatedAt": instant,
 		"statuses":    arrayOf(*workflowStatusView),
-		"transitions": arrayOf(*object(map[string]shape{"id": id, "fromStatusId": id, "toStatusId": id})),
+		"transitions": arrayOf(*object(map[string]shape{"id": id, "fromStatusId": id, "toStatusId": id, "requirements": arrayOf(*requirementView)})),
 	})
 	listWorkflowView = object(map[string]shape{"source": oneOf("list", "project", "none"), "workflow?": *object(map[string]shape{
-		"id": id, "name": text, "description": text, "createdAt": instant, "updatedAt": instant,
-		"statuses":    arrayOf(*workflowStatusView),
-		"transitions": arrayOf(*object(map[string]shape{"id": id, "fromStatusId": id, "toStatusId": id, "conditions": arrayOf(grantCondition)})),
+		"id": id, "name": text, "description": text, "childrenPolicy": childrenPolicy, "createdAt": instant, "updatedAt": instant,
+		"statuses": arrayOf(*workflowStatusView),
+		"transitions": arrayOf(*object(map[string]shape{"id": id, "fromStatusId": id, "toStatusId": id, "conditions": arrayOf(grantCondition),
+			"requirements": arrayOf(*requirementView)})),
 	})})
+	transitionCheckView = object(map[string]shape{
+		"outcome": oneOf("allowed", "confirmation_required", "refused"), "hasTransition": boolean, "isGranted": boolean,
+		"requirements": arrayOf(*object(map[string]shape{
+			"id": id, "kind": requirementKind, "key?": text, "name?": text, "isMet": boolean, "isHidden": boolean})),
+		"childrenPolicy?": childrenPolicy, "unfinishedChildren": arrayOf(text),
+	})
+	proposedItem = object(map[string]shape{
+		"fields?": mapOf(text), "customFields?": mapOf(text), "reviewLink?": text, "isCreatedByMe?": boolean, "isAssignedToMe?": boolean,
+		"relationships?": arrayOf(oneOf("blocks", "blocked_by", "relates_to", "duplicates", "duplicated_by", "depends_on", "required_by")),
+		"children?":      arrayOf(*object(map[string]shape{"title": text, "statusId": id})),
+	})
 	transitionGrants = object(map[string]shape{
 		"roles":  arrayOf(*object(map[string]shape{"id": id, "name": text, "preset": oneOf("", "owner", "admin", "member", "guest")})),
 		"grants": arrayOf(*object(map[string]shape{"roleId": id, "transitionId": id, "conditions": arrayOf(grantCondition)})),
@@ -281,12 +298,14 @@ var (
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
 			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
-			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS",
+			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
-		"message":  text,
-		"details?": arrayOf(*object(map[string]shape{"field": text, "errors": arrayOf(text)})),
+		"message": text,
+		"details?": arrayOf(*object(map[string]shape{"field": text, "errors": arrayOf(text),
+			"requirement?": *object(map[string]shape{"id?": id, "kind": requirementKind, "key?": text, "name?": text, "isHidden": boolean})})),
 	})
 )
 
@@ -438,7 +457,7 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"name": text, "description?": text, "statuses?": arrayOf(*newWorkflowStatus)})},
 	"WorkflowService_GetWorkflow": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}", status: 200, reply: workflowView},
 	"WorkflowService_UpdateWorkflow": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}", status: 200, reply: workflowView,
-		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text})},
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "childrenPolicy?": childrenPolicy})},
 	"WorkflowService_DeleteWorkflow": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}", status: 204},
 	"WorkflowService_AddWorkflowStatus": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/statuses", status: 200, reply: workflowView,
 		request: object(map[string]shape{"updatedAt": instant, "name": text, "color": text, "categoryId": id})},
@@ -451,7 +470,11 @@ var operations = map[string]operation{
 	"WorkflowService_AddWorkflowTransition": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions", status: 200, reply: workflowView,
 		request: object(map[string]shape{"updatedAt": instant, "fromStatusId": id, "toStatusId": id})},
 	"WorkflowService_DeleteWorkflowTransition": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}", status: 204},
-	"WorkflowService_GetTransitionGrants":      {method: "GET", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/grants", status: 200, reply: transitionGrants},
+	"WorkflowService_UpdateTransitionRequirements": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}/requirements", status: 200, reply: workflowView,
+		request: object(map[string]shape{"updatedAt": instant, "requirements": arrayOf(*object(map[string]shape{"kind": requirementKind, "key?": text, "name?": text}))})},
+	"WorkflowService_CheckTransition": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transition-checks", status: 200, reply: transitionCheckView,
+		request: object(map[string]shape{"fromStatusId": id, "toStatusId": id, "listId?": id, "confirmed?": boolean, "item": *proposedItem})},
+	"WorkflowService_GetTransitionGrants": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/grants", status: 200, reply: transitionGrants},
 	"WorkflowService_UpdateTransitionGrants": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/grants", status: 200, reply: transitionGrants,
 		request: object(map[string]shape{"changes": arrayOf(*object(map[string]shape{
 			"roleId": id, "transitionId": id, "conditions": arrayOf(grantCondition), "expectedConditions": arrayOf(grantCondition)}))})},
@@ -673,8 +696,12 @@ func checkValue(at string, value any, want shape) error {
 				errs = append(errs, fmt.Errorf("%s.%s is missing", at, name))
 			}
 		}
-		for name := range got {
-			if !expected[name] {
+		for name, child := range got {
+			switch {
+			case expected[name]:
+			case want.values != nil:
+				errs = append(errs, checkValue(at+"."+name, child, *want.values))
+			default:
 				errs = append(errs, fmt.Errorf("%s.%s is unexpected", at, name))
 			}
 		}
@@ -1022,6 +1049,14 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkflowService_AddWorkflowTransition", request{token: owner, params: workflowID,
 		body: changing(designed, `"fromStatusId":"`+statusIDs[1]+`","toStatusId":"`+unknown+`"`)}, 400, "VALIDATION_FAILED", "toStatusId")
 	transitionID := field(t, designed.(map[string]any)["transitions"].([]any)[0], "id")
+	requiring := request{token: owner, params: append(slices.Clone(workflowID), transitionID), body: changing(designed, `"requirements":[{"kind":"custom_field","key":"qa_engineer","name":"QA engineer"},{"kind":"review_link"}]`)}
+	designed, _ = c.ok(t, "WorkflowService_UpdateTransitionRequirements", requiring)
+	c.fail(t, "WorkflowService_UpdateTransitionRequirements", requiring, 409, "WORKFLOW_CHANGED")
+	c.fail(t, "WorkflowService_UpdateTransitionRequirements", request{token: owner, params: requiring.params, body: changing(designed, `"requirements":[{"kind":"field"}]`)}, 400, "VALIDATION_FAILED", "requirements.0.key")
+	c.ok(t, "WorkflowService_CheckTransition", request{token: owner, params: workflowID, body: `{"fromStatusId":"` + statusIDs[1] + `","toStatusId":"` + statusIDs[0] +
+		`","confirmed":true,"item":{"fields":{"priority":"High"},"customFields":{"qa_engineer":"Ada"},"relationships":["blocks"],"reviewLink":"https://example.test",` +
+		`"children":[{"title":"Child","statusId":"` + statusIDs[1] + `"}],"isCreatedByMe":true,"isAssignedToMe":false}}`})
+	c.fail(t, "WorkflowService_CheckTransition", request{token: owner, params: workflowID}, 400, "VALIDATION_FAILED", "fromStatusId", "item", "toStatusId")
 	granting, _ := c.ok(t, "WorkflowService_GetTransitionGrants", request{token: owner, params: workflowID})
 	allowing := request{token: owner, params: workflowID, body: `{"changes":[{"roleId":"` + field(t, granting.(map[string]any)["roles"].([]any)[0], "id") +
 		`","transitionId":"` + transitionID + `","conditions":["ALL"],"expectedConditions":[]}]}`}
@@ -1221,6 +1256,8 @@ type schema struct {
 	Items        *schema
 	Properties   map[string]schema
 	Required     []string
+	// AdditionalProperties describes the values under keys that clients choose.
+	AdditionalProperties *schema
 }
 
 func testDescription(t *testing.T, base string) {
@@ -1370,6 +1407,12 @@ func (d description) check(at string, got schema, want shape) error {
 			return fmt.Errorf("%s has no items", at)
 		}
 		return d.check(at+"[]", *got.Items, *want.items)
+	}
+	if (got.AdditionalProperties != nil) != (want.values != nil) {
+		return fmt.Errorf("%s accepts keys of the client = %t, want %t", at, got.AdditionalProperties != nil, want.values != nil)
+	}
+	if want.values != nil {
+		return d.check(at+"{}", *got.AdditionalProperties, *want.values)
 	}
 	var errs []error
 	expected := map[string]bool{}

@@ -19,12 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	FixtureService_GetItem_FullMethodName       = "/cmd.server.internal.resourcefixture.FixtureService/GetItem"
-	FixtureService_ListItems_FullMethodName     = "/cmd.server.internal.resourcefixture.FixtureService/ListItems"
-	FixtureService_ChangeItem_FullMethodName    = "/cmd.server.internal.resourcefixture.FixtureService/ChangeItem"
-	FixtureService_QueueChange_FullMethodName   = "/cmd.server.internal.resourcefixture.FixtureService/QueueChange"
-	FixtureService_DeleteItem_FullMethodName    = "/cmd.server.internal.resourcefixture.FixtureService/DeleteItem"
-	FixtureService_GetNavigation_FullMethodName = "/cmd.server.internal.resourcefixture.FixtureService/GetNavigation"
+	FixtureService_GetItem_FullMethodName          = "/cmd.server.internal.resourcefixture.FixtureService/GetItem"
+	FixtureService_ListItems_FullMethodName        = "/cmd.server.internal.resourcefixture.FixtureService/ListItems"
+	FixtureService_ChangeItem_FullMethodName       = "/cmd.server.internal.resourcefixture.FixtureService/ChangeItem"
+	FixtureService_SubmitTransition_FullMethodName = "/cmd.server.internal.resourcefixture.FixtureService/SubmitTransition"
+	FixtureService_QueueChange_FullMethodName      = "/cmd.server.internal.resourcefixture.FixtureService/QueueChange"
+	FixtureService_DeleteItem_FullMethodName       = "/cmd.server.internal.resourcefixture.FixtureService/DeleteItem"
+	FixtureService_GetNavigation_FullMethodName    = "/cmd.server.internal.resourcefixture.FixtureService/GetNavigation"
 )
 
 // FixtureServiceClient is the client API for FixtureService service.
@@ -38,6 +39,8 @@ type FixtureServiceClient interface {
 	// ListItems filters, sorts and groups by what the caller may view of each item.
 	ListItems(ctx context.Context, in *ListItemsRequest, opts ...grpc.CallOption) (*ListItemsResponse, error)
 	ChangeItem(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*ChangeItemResponse, error)
+	// SubmitTransition moves an item to another status of the workflow of its list.
+	SubmitTransition(ctx context.Context, in *SubmitTransitionRequest, opts ...grpc.CallOption) (*SubmitTransitionResponse, error)
 	// QueueChange lets a worker make the change for the caller. It checks nothing
 	// itself, because their rights count when the worker runs.
 	QueueChange(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*QueueChangeResponse, error)
@@ -78,6 +81,16 @@ func (c *fixtureServiceClient) ChangeItem(ctx context.Context, in *ChangeItemReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ChangeItemResponse)
 	err := c.cc.Invoke(ctx, FixtureService_ChangeItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *fixtureServiceClient) SubmitTransition(ctx context.Context, in *SubmitTransitionRequest, opts ...grpc.CallOption) (*SubmitTransitionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SubmitTransitionResponse)
+	err := c.cc.Invoke(ctx, FixtureService_SubmitTransition_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -125,6 +138,8 @@ type FixtureServiceServer interface {
 	// ListItems filters, sorts and groups by what the caller may view of each item.
 	ListItems(context.Context, *ListItemsRequest) (*ListItemsResponse, error)
 	ChangeItem(context.Context, *ChangeItemRequest) (*ChangeItemResponse, error)
+	// SubmitTransition moves an item to another status of the workflow of its list.
+	SubmitTransition(context.Context, *SubmitTransitionRequest) (*SubmitTransitionResponse, error)
 	// QueueChange lets a worker make the change for the caller. It checks nothing
 	// itself, because their rights count when the worker runs.
 	QueueChange(context.Context, *ChangeItemRequest) (*QueueChangeResponse, error)
@@ -149,6 +164,9 @@ func (UnimplementedFixtureServiceServer) ListItems(context.Context, *ListItemsRe
 }
 func (UnimplementedFixtureServiceServer) ChangeItem(context.Context, *ChangeItemRequest) (*ChangeItemResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ChangeItem not implemented")
+}
+func (UnimplementedFixtureServiceServer) SubmitTransition(context.Context, *SubmitTransitionRequest) (*SubmitTransitionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SubmitTransition not implemented")
 }
 func (UnimplementedFixtureServiceServer) QueueChange(context.Context, *ChangeItemRequest) (*QueueChangeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method QueueChange not implemented")
@@ -234,6 +252,24 @@ func _FixtureService_ChangeItem_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FixtureService_SubmitTransition_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SubmitTransitionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FixtureServiceServer).SubmitTransition(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FixtureService_SubmitTransition_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FixtureServiceServer).SubmitTransition(ctx, req.(*SubmitTransitionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _FixtureService_QueueChange_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ChangeItemRequest)
 	if err := dec(in); err != nil {
@@ -306,6 +342,10 @@ var FixtureService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ChangeItem",
 			Handler:    _FixtureService_ChangeItem_Handler,
+		},
+		{
+			MethodName: "SubmitTransition",
+			Handler:    _FixtureService_SubmitTransition_Handler,
 		},
 		{
 			MethodName: "QueueChange",

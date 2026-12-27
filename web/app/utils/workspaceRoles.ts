@@ -91,15 +91,38 @@ export function areSameGrants(some: WorkspaceGrant[], others: WorkspaceGrant[]):
   return withoutGrants(some, others).length === 0 && withoutGrants(others, some).length === 0;
 }
 
-/** Repeats on `current` what turned `original` into `edited`. Everything else in `current` stays. */
+/**
+ * Repeats on `current` what turned `original` into `edited`. What a role holds of a permission for one
+ * target is one choice, and so is taking away the whole permission. An edit of a choice replaces
+ * everything that `current` has there. Rebasing each condition by itself would bring back what the user
+ * removed, or join two choices to a wider one.
+ */
 export function repeatGrantEdits(
   original: WorkspaceGrant[],
   edited: WorkspaceGrant[],
   current: WorkspaceGrant[],
 ): WorkspaceGrant[] {
-  const removed = withoutGrants(original, edited);
-  const added = withoutGrants(edited, original);
-  return [...withoutGrants(current, [...removed, ...added]), ...added];
+  const differences = [...withoutGrants(original, edited), ...withoutGrants(edited, original)];
+  const isEdited = (grant: WorkspaceGrant): boolean =>
+    differences.some((other) => isSameChoice(grant, other)) ||
+    isDeselected(grant.permission, original, edited);
+  return [...current.filter((grant) => !isEdited(grant)), ...edited.filter(isEdited)];
+}
+
+function isSameChoice(one: WorkspaceGrant, other: WorkspaceGrant): boolean {
+  return one.permission === other.permission && one.target === other.target;
+}
+
+/** Whether the edit took the permission from the role as a whole, whatever its limits were. */
+function isDeselected(
+  permission: WorkspacePermission,
+  original: WorkspaceGrant[],
+  edited: WorkspaceGrant[],
+): boolean {
+  // Transitions are removed one by one, so somebody else's new one stays.
+  if (permission === "work_item.transition") return false;
+  const isOfPermission = (grant: WorkspaceGrant): boolean => grant.permission === permission;
+  return original.some(isOfPermission) && !edited.some(isOfPermission);
 }
 
 function withoutGrants(grants: WorkspaceGrant[], excluded: WorkspaceGrant[]): WorkspaceGrant[] {

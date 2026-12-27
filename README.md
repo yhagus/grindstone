@@ -672,8 +672,9 @@ function returns.
 Two entry points are still missing. No operation issues storage links yet, so
 `tests/storage` requests them from a fixture that calls `internal/storage`.
 When the attachment operations exist, test the links through those instead.
-Work items are missing too, so `tests/migration` checks conditional grants
-against a server built with the tag `resourcefixture`. Its operations are in
+Work items are missing too, so `tests/migration` checks conditional grants,
+lists of records and background changes against a server built with the tag
+`resourcefixture`. Its operations are in
 `cmd/server/internal/resourcefixture`, and the test creates their tables.
 
 `make tests-check` finds only mistakes visible in the source, such as

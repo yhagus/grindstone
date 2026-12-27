@@ -9,7 +9,7 @@ import { apiUrl } from "./environment";
 declare global {
   interface Window {
     /** Nuxt puts this on the page. */
-    useNuxtApp(): { $api: ApiClient; $router: Router };
+    useNuxtApp(): { $api: ApiClient; $router: Router; payload: { data: Record<string, unknown> } };
   }
 }
 

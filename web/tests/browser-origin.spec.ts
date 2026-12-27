@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page, Response } from "@playwright/test";
 
 import { administrator, apiUrl } from "./support/environment";
-import { expectSignedOutForGood, REFRESH_URL } from "./support/session";
+import { expectSignedOutForGood, REFRESH_URL, expectSignedOut } from "./support/session";
 import { signIn } from "./support/signIn";
 
 // The journey through whatever addresses the application and the API have: one shared origin, or a
@@ -19,6 +19,7 @@ test("keeps one session from sign-in to sign-out", async ({ page }) => {
   await expectAdministratorsDashboard(page);
 
   await page.getByRole("button", { name: "Sign out" }).click();
+  await expectSignedOut(page);
   await expect(page.getByRole("main").getByRole("status")).toHaveText("You are signed out.");
   await expectSignedOutForGood(page);
 });

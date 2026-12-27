@@ -16,7 +16,10 @@ const profile = useLoadedProfile();
       <h1 class="text-3xl font-semibold tracking-tight">{{ messages.staff.title }}</h1>
       <SignOutButton />
     </div>
-    <MyWorkspaces v-if="profile" :can-create="profile.permissions.includes('workspaces:create')" />
+    <template v-if="profile">
+      <MyWorkspaces :can-create="profile.permissions.includes('workspaces:create')" />
+      <ReceivedInvitations />
+    </template>
     <UserProfile />
   </div>
 </template>

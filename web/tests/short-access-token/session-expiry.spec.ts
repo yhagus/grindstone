@@ -2,7 +2,13 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { countSessions, createVerifiedAccount } from "../support/accounts";
-import { expectDashboardOf, openPublicPage, PROFILE_URL, REFRESH_URL } from "../support/session";
+import {
+  expectDashboardOf,
+  openPublicPage,
+  PROFILE_URL,
+  REFRESH_URL,
+  expectSignedOut,
+} from "../support/session";
 import { signIn } from "../support/signIn";
 
 // These need an API with ACCESS_TOKEN_TTL=3s, so that access tokens really expire during a test.
@@ -86,6 +92,7 @@ test("closes the session on the API with an expired access token", async ({ page
 
   await page.getByRole("button", { name: "Sign out" }).click();
 
+  await expectSignedOut(page);
   await expect(page.getByRole("main").getByRole("status")).toHaveText("You are signed out.");
   expect(await countSessions(request, account)).toBe(0);
 });

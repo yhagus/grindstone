@@ -4,7 +4,7 @@ import { expect } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 
 import type { components } from "../../app/generated/api";
-import { asAdministrator, newAccount } from "./accounts";
+import { asAdministrator, asUser, newAccount } from "./accounts";
 import type { Account } from "./accounts";
 import { apiUrl } from "./environment";
 
@@ -99,12 +99,43 @@ export function uniqueSlug(): string {
 export async function createWorkspace(
   request: APIRequestContext,
   owner: Account,
+  name = "Atlas",
 ): Promise<Workspace> {
   return asAdministrator(request, async (headers) => {
-    const data = { name: "Atlas", slug: uniqueSlug(), ownerEmail: owner.email };
+    const data = { name, slug: uniqueSlug(), ownerEmail: owner.email };
     const creation = await request.post(`${apiUrl}/api/v1/workspaces`, { headers, data });
     expect(creation.status()).toBe(201);
     return creation.json();
+  });
+}
+
+/** Invites the address into the workspace as its owner and returns the ID of the invitation. */
+export async function inviteToWorkspace(
+  request: APIRequestContext,
+  workspace: Workspace,
+  owner: Account,
+  email: string,
+): Promise<string> {
+  return asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${workspace.id}/invitations`;
+    const issue = await request.post(url, { headers, data: { email } });
+    expect(issue.status()).toBe(201);
+    const { id }: components["schemas"]["v1WorkspaceInvitationView"] = await issue.json();
+    return id;
+  });
+}
+
+/** Makes the user a member of the workspace, through an invitation that they accept. */
+export async function addMember(
+  request: APIRequestContext,
+  workspace: Workspace,
+  owner: Account,
+  member: Account,
+): Promise<void> {
+  const id = await inviteToWorkspace(request, workspace, owner, member.email);
+  await asUser(request, member, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspace-invitations/${id}/accept`;
+    expect((await request.post(url, { headers })).status()).toBe(200);
   });
 }
 

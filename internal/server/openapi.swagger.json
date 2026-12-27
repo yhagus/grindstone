@@ -7696,7 +7696,9 @@
         },
         "customFields": {
           "type": "object",
-          "additionalProperties": {},
+          "additionalProperties": {
+            "x-nullable": true
+          },
           "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
         }
       },
@@ -7755,7 +7757,9 @@
         },
         "customFields": {
           "type": "object",
-          "additionalProperties": {},
+          "additionalProperties": {
+            "x-nullable": true
+          },
           "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
         },
         "statusId": {
@@ -11875,7 +11879,9 @@
         "customFields": {
           "type": "object",
           "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has each field that the list enables and each other one with a value, as far as the caller may view them. Work items that the caller may not view are left out of a value. Absent in a list of work items.",
-          "additionalProperties": {}
+          "additionalProperties": {
+            "x-nullable": true
+          }
         },
         "transitions": {
           "$ref": "#/definitions/WorkItemViewTransitions",

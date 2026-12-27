@@ -273,25 +273,25 @@ var (
 		"revision": text,
 		"fields":   arrayOf(*object(map[string]shape{"fieldId": id, "isEnabled": boolean, "isRequired": boolean, "defaultValue?": anyValue})),
 	})
-	itemField    = oneOf("title", "description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date", "review_link")
 	workItemView = object(map[string]shape{
 		"id": id, "key": text, "title": text, "listId": id, "projectId": id, "statusId": id, "createdAt": instant, "updatedAt": instant, "archivedAt?": instant,
 		"status":  *object(map[string]shape{"name": text, "color": text, "effect": categoryEffect}),
 		"typeId?": id, "priorityId?": text, "labelIds?": arrayOf(id), "description?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text,
 		"assignees?":     arrayOf(*object(map[string]shape{"id": id, "name": text, "isPrimary?": boolean})),
 		"createdBy?":     *object(map[string]shape{"id": id, "name": text}),
-		"editableFields": arrayOf(itemField),
+		"editableFields": arrayOf(text), "customFields?": mapOf(anyValue), "transitions": arrayOf(*object(map[string]shape{"id": id, "toStatusId": id})),
 	})
-	workItemPage = object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "page": integer, "limit": integer})
-	workItemForm = object(map[string]shape{
+	workItemDisplay = object(map[string]shape{"presentation": oneOf("panel", "modal", "page"), "propertyOrder": arrayOf(text), "collapsedSections": arrayOf(text)})
+	workItemPage    = object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "page": integer, "limit": integer})
+	workItemForm    = object(map[string]shape{
 		"statuses": arrayOf(*object(map[string]shape{"id": id, "name": text, "color": text, "effect": categoryEffect})), "statusId": text,
 		"types": arrayOf(*workItemTypeView), "typeId": text, "priorities": arrayOf(*priorityView), "priorityId": text, "labels": arrayOf(*labelView),
-		"fields": fieldConfigurationView.fields["fields"], "editableFields": arrayOf(itemField),
+		"fields": fieldConfigurationView.fields["fields"], "editableFields": arrayOf(text), "defaultAssignee?": *object(map[string]shape{"id": id, "name": text}),
 	})
 	workItemActivities = object(map[string]shape{
 		"nextCursor?": id,
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("created", "updated", "status_replaced"), "at": instant,
+			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced"), "at": instant,
 			"actor":   *object(map[string]shape{"kind": oneOf("user"), "id?": id, "name?": text}),
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
@@ -565,12 +565,13 @@ var operations = map[string]operation{
 		query: map[string]shape{"projectId": id, "listId": id, "query": text, "page": integer, "limit": integer}},
 	"WorkItemService_CreateWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 201, reply: workItemView,
 		request: object(map[string]shape{"listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id),
-			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text})},
+			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue)})},
 	"WorkItemService_GetWorkItem":  {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}", status: 200, reply: workItemView},
 	"WorkItemService_FindWorkItem": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}", status: 200, reply: workItemView},
 	"WorkItemService_UpdateWorkItem": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}", status: 200, reply: workItemView,
 		request: object(map[string]shape{"updatedAt": instant, "title?": text, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id),
-			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text})},
+			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue),
+			"statusId?": id, "expectedStatusId?": id, "confirmed?": boolean})},
 	"WorkItemService_ListWorkItemActivities": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/activities", status: 200, reply: workItemActivities,
 		query: map[string]shape{"cursor": id, "limit": integer}},
 
@@ -626,7 +627,9 @@ var operations = map[string]operation{
 			"statusReplacements?": statusReplacements, "impactRevision?": text,
 			"features?": arrayOf(*object(map[string]shape{"key": featureKey, "enabled": boolean}))})},
 
-	"NavigationService_GetNavigation": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/navigation", status: 200, reply: navigationView},
+	"WorkItemDisplayService_GetWorkItemDisplay":     {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-display", status: 200, reply: workItemDisplay},
+	"WorkItemDisplayService_ReplaceWorkItemDisplay": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-item-display", status: 200, reply: workItemDisplay, request: workItemDisplay},
+	"NavigationService_GetNavigation":               {method: "GET", path: "/api/v1/workspaces/{workspaceId}/navigation", status: 200, reply: navigationView},
 	"NavigationService_UpdateNavigation": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/navigation", status: 200, reply: navigationView,
 		request: object(map[string]shape{"sidebarWidth?": integer, "collapsed?": boolean, "collapsedGroups?": arrayOf(text),
 			"hiddenSections?": arrayOf(text), "sectionOrder?": arrayOf(text), "favorites?": favorites,
@@ -1045,6 +1048,9 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "NavigationService_UpdateNavigation", request{token: owner, params: workspaceID, body: `{"favorites":[{"type":"destination","id":"nowhere"}]}`},
 		400, "VALIDATION_FAILED", "favorites")
 	c.fail(t, "NavigationService_GetNavigation", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "WorkItemDisplayService_GetWorkItemDisplay", request{token: owner, params: workspaceID})
+	c.ok(t, "WorkItemDisplayService_ReplaceWorkItemDisplay", request{token: owner, params: workspaceID, body: `{"presentation":"modal","propertyOrder":["status"],"collapsedSections":["activity"]}`})
+	c.fail(t, "WorkItemDisplayService_ReplaceWorkItemDisplay", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "collapsedSections", "presentation", "propertyOrder")
 	c.fail(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"Contract"}}, 400, "VALIDATION_FAILED", "slug")
 
 	// Projects of the workspace.
@@ -1244,18 +1250,23 @@ func testResponses(t *testing.T, base, inbox string) {
 	itemLabel, _ := c.ok(t, "ProjectWorkItemService_CreateLabel", request{token: owner, params: itemProjectID, body: `{"name":"Backend","color":"#0091ff"}`})
 	itemList, _ := c.ok(t, "TreeService_CreateList", request{token: owner, params: itemProjectID, body: `{"name":"Items"}`})
 	itemListID := []string{workspaceID[0], field(t, itemList, "id")}
+	unfilled, _ := c.ok(t, "FieldActivationService_GetListFields", request{token: owner, params: itemListID})
+	itemField, _ := c.ok(t, "CustomFieldService_CreateCustomField", request{token: owner, params: workspaceID, body: `{"key":"stage","name":"Stage","type":"checkbox"}`})
+	c.ok(t, "FieldActivationService_ReplaceListFields", request{token: owner, params: itemListID, body: `{"revision":"` + field(t, unfilled, "revision") + `","fields":[{"fieldId":"` + field(t, itemField, "id") + `","isEnabled":true,"isRequired":false}]}`})
 	form, _ := c.ok(t, "WorkItemService_GetWorkItemForm", request{token: owner, params: itemListID})
 	members, _ := c.ok(t, "WorkItemService_ListAssignableMembers", request{token: owner, params: itemListID, query: "?query=&page=1&limit=1"})
 	assigneeID := field(t, members.(map[string]any)["items"].([]any)[0], "id")
 	c.fail(t, "WorkItemService_GetWorkItemForm", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
 	item, _ := c.ok(t, "WorkItemService_CreateWorkItem", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","title":"First","statusId":"` + field(t, form, "statusId") +
 		`","typeId":"` + field(t, form, "typeId") + `","priorityId":"` + field(t, form, "priorityId") + `","description":"Long","labelIds":["` + field(t, itemLabel, "id") + `"],"assignees":["` + assigneeID +
-		`"],"primaryAssigneeId":"` + assigneeID + `","startDate":"2026-01-01","dueDate":"2026-01-02","reviewLink":"https://example.test"}`})
+		`"],"primaryAssigneeId":"` + assigneeID + `","startDate":"2026-01-01","dueDate":"2026-01-02","reviewLink":"https://example.test","customFields":{"stage":true}}`})
 	c.fail(t, "WorkItemService_CreateWorkItem", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "listId", "title")
 	itemID := []string{workspaceID[0], field(t, item, "id")}
-	renaming := request{token: owner, params: itemID, body: changing(item, `"title":"Renamed","description":"","labelIds":[],"assignees":[],"primaryAssigneeId":"","startDate":"","dueDate":"","reviewLink":"","priorityId":"","typeId":"`+field(t, item, "typeId")+`"`)}
+	renaming := request{token: owner, params: itemID, body: changing(item, `"title":"Renamed","description":"","labelIds":[],"assignees":[],"primaryAssigneeId":"","startDate":"","dueDate":"","reviewLink":"","priorityId":"","typeId":"`+field(t, item, "typeId")+`","customFields":{"stage":null},"statusId":"`+field(t, item, "statusId")+`","expectedStatusId":"`+field(t, item, "statusId")+`","confirmed":true`)}
 	c.ok(t, "WorkItemService_UpdateWorkItem", renaming)
 	c.fail(t, "WorkItemService_UpdateWorkItem", renaming, 409, "WORK_ITEM_CHANGED")
+	c.fail(t, "WorkItemService_UpdateWorkItem", request{token: owner, params: itemID, body: changing(item, `"statusId":"`+field(t, item, "statusId")+`","expectedStatusId":"`+unknown+`"`)}, 409, "STATUS_CHANGED")
+	c.fail(t, "WorkItemService_CreateWorkItem", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","title":"First","customFields":{"stage":"yes"}}`}, 400, "VALIDATION_FAILED", "customFields.stage")
 	c.ok(t, "WorkItemService_GetWorkItem", request{token: owner, params: itemID})
 	c.ok(t, "WorkItemService_FindWorkItem", request{token: owner, params: []string{workspaceID[0], "item-1"}})
 	c.fail(t, "WorkItemService_FindWorkItem", request{token: owner, params: []string{workspaceID[0], "ITEM-2"}}, 404, "NOT_FOUND")

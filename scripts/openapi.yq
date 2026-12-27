@@ -62,8 +62,10 @@
 | with(.definitions[] | select((.properties | keys | join(",")) == "items" or (.properties | keys | join(",")) == "values");
     . = (.properties | to_entries | .[0].value))
 
-# The generator does not say that a Struct has members.
-| .definitions.v1WorkItemView.properties.customFields.additionalProperties = {}
+# The generator does not say that a Struct has members, nor that any value can be null.
+| .definitions.v1WorkItemView.properties.customFields.additionalProperties = {"x-nullable": true}
+| .definitions.WorkItemServiceCreateWorkItemBody.properties.customFields.additionalProperties = {"x-nullable": true}
+| .definitions.WorkItemServiceUpdateWorkItemBody.properties.customFields.additionalProperties = {"x-nullable": true}
 
 # An operation with its own success status never replies 200.
 | del(.paths[][].responses | select(has("201") or has("202") or has("204")) | .["200"])

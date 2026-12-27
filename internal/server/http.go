@@ -55,6 +55,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterWorkItemServiceHTTPServer(srv, services.WorkItems)
 	workspacev1.RegisterWorkflowServiceHTTPServer(srv, services.Workflows)
 	workspacev1.RegisterNavigationServiceHTTPServer(srv, services.Navigations)
+	workspacev1.RegisterWorkItemDisplayServiceHTTPServer(srv, services.WorkItemDisplays)
 	workspacev1.RegisterWorkspaceRoleServiceHTTPServer(srv, services.WorkspaceRoles)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	if docsEnabled {

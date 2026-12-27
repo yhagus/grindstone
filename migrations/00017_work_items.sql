@@ -231,6 +231,18 @@ CREATE INDEX work_item_field_values_option_idx ON work_item_field_values (field_
 CREATE INDEX work_item_field_values_user_idx ON work_item_field_values (workspace_id, user_id, field_id) WHERE user_id IS NOT NULL;
 CREATE INDEX work_item_field_values_other_item_idx ON work_item_field_values (workspace_id, other_item_id, field_id) WHERE other_item_id IS NOT NULL;
 
+-- How a member likes to see the work items of one workspace, gone with the membership. The
+-- lists hold text.
+CREATE TABLE work_item_displays (
+    workspace_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    presentation text NOT NULL,
+    property_order jsonb NOT NULL,
+    collapsed_sections jsonb NOT NULL,
+    PRIMARY KEY (workspace_id, user_id),
+    FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_memberships (workspace_id, user_id) ON DELETE CASCADE
+);
+
 -- A preset that lost workspace.update was customized and stays as it is.
 INSERT INTO role_permissions (role_id, permission)
 SELECT roles.id, added.permission
@@ -244,6 +256,7 @@ ON CONFLICT DO NOTHING;
 -- The former code does not know them, in whatever role they are.
 DELETE FROM role_permissions WHERE permission IN ('work_item.configure', 'field.manage');
 
+DROP TABLE work_item_displays;
 DROP TABLE work_item_field_values;
 DROP TABLE work_item_activities;
 -- The former code knows the identifiers of existing projects alone.

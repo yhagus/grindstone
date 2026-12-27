@@ -795,7 +795,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Shows what the caller can choose for a new work item in a list, and what it gets without a choice. Statuses are those that count as not started, or the first of a workflow without one. Needs work_item.create at the list. Answers 404 NOT_FOUND to anyone who does not reach the list, and fails with 409 PROJECT_ARCHIVED and 409 LIST_WITHOUT_WORKFLOW. */
+        /** @description Shows what the caller can choose for a new work item in a list, and what it gets without a choice. Statuses are those that count as not started, or the first of a workflow without one. Needs work_item.create at the list. Answers 404 NOT_FOUND to anyone who does not reach the list, and fails with 409 PROJECT_ARCHIVED and 409 LIST_WITHOUT_WORKFLOW. With a templateId or draftId, values holds what the caller may set here now, and dropped names the rest. Of what they may not know only hasHiddenDropped tells. Fails with 400 VALIDATION_FAILED on templateId for a template that the list does not offer, and on draftId for a draft that is not one of the caller. */
         get: operations["WorkItemService_GetWorkItemForm"];
         put?: never;
         post?: never;
@@ -1479,6 +1479,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-item-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the drafts of the caller in the workspace, the last changed first, without descriptions and custom fields. */
+        get: operations["WorkItemDraftService_ListWorkItemDrafts"];
+        put?: never;
+        /** @description Saves a work item that is not finished. It may hold what no work item could have now, and gives no access. Nobody else can reach it, and it ends with the membership. Fails with 400 VALIDATION_FAILED on values for more than 256 KiB of them and for the 101st draft. */
+        post: operations["WorkItemDraftService_CreateWorkItemDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns a draft as it was saved, also when its list is gone. Answers 404 NOT_FOUND for one of somebody else, like an unknown one. */
+        get: operations["WorkItemDraftService_GetWorkItemDraft"];
+        put?: never;
+        post?: never;
+        delete: operations["WorkItemDraftService_DeleteWorkItemDraft"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. Fails with 409 WORK_ITEM_DRAFT_CHANGED when the draft changed after the edit started, and otherwise as the creation of a draft does. */
+        patch: operations["WorkItemDraftService_UpdateWorkItemDraft"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-item-moves": {
         parameters: {
             query?: never;
@@ -1566,6 +1602,41 @@ export interface paths {
         patch: operations["WorkItemPriorityService_UpdateWorkItemPriority"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-item-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists templates by name. With a listId those of the workspace and of its project, for whoever may create work items there or manages the templates. Answers 403 AUTH_FORBIDDEN to anyone else who reaches the list, and 404 NOT_FOUND otherwise. Without a listId those that the caller manages, with work_item.configure in the workspace or project.update in a project. */
+        get: operations["WorkItemTemplateService_ListWorkItemTemplates"];
+        put?: never;
+        /** @description Adds a template for every list of a project, which needs project.update there, or of the workspace, which needs work_item.configure. Its values have to be possible there now. Otherwise it fails with 400 VALIDATION_FAILED on the member of values, as the creation of a work item does. Labels need a project. A parent and the work items of a custom field are not possible. Fails with 409 PROJECT_ARCHIVED, and on name for the 101st template of the project or workspace. */
+        post: operations["WorkItemTemplateService_CreateWorkItemTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["WorkItemTemplateService_DeleteWorkItemTemplate"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. A value that the template has already may stay when it is no longer possible. Those that the caller may not view stay too. Fails with 409 WORK_ITEM_TEMPLATE_CHANGED when the template changed after the edit started, and otherwise as the creation of a template does. */
+        patch: operations["WorkItemTemplateService_UpdateWorkItemTemplate"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-item-types": {
         parameters: {
             query?: never;
@@ -1629,7 +1700,7 @@ export interface paths {
         /** @description Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones. A project or list that the caller does not reach holds nothing for them. */
         get: operations["WorkItemService_ListWorkItems"];
         put?: never;
-        /** @description Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it. */
+        /** @description Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it. The draft with draftId ends together with the creation, and stays when that fails. Fails with 409 WORK_ITEM_DRAFT_USED unless the caller has that draft, so one draft becomes one work item. */
         post: operations["WorkItemService_CreateWorkItem"];
         delete?: never;
         options?: never;
@@ -2570,6 +2641,36 @@ export interface components {
             propertyOrder: components["schemas"]["v1PropertyKeys"];
             collapsedSections: components["schemas"]["v1SectionNames"];
         };
+        WorkItemDraftServiceCreateWorkItemDraftBody: {
+            /** @description Empty for none yet. */
+            listId?: string;
+            /** @description Empty for none. */
+            templateId?: string;
+            values?: components["schemas"]["v1SavedWorkItemValues"];
+        };
+        /** @description UpdateWorkItemDraftRequest changes the fields that are present. */
+        WorkItemDraftServiceUpdateWorkItemDraftBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the draft that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description Empty for none. */
+            listId?: string;
+            /** @description Empty for none. */
+            templateId?: string;
+            values?: components["schemas"]["v1SavedWorkItemValues"];
+        };
+        /** @description Dropped is a value that the draft or template has and the caller cannot set here now. */
+        WorkItemFormDropped: {
+            /** @description The key of the field, as in editable_fields, or status or parent. */
+            key: string;
+            /**
+             * @description What it is called now: the type, status, person or parent, or the custom field. Empty
+             *     when nothing is left that has a name.
+             */
+            name: string;
+        };
         /** @description Discarded is something that the work items lose. */
         WorkItemMoveImpactDiscarded: {
             /** @description labels, assignees or the key of a custom field. */
@@ -2676,6 +2777,11 @@ export interface components {
             };
             /** @description A work item of the same project, in any list. Empty for none. */
             parentId?: string;
+            /**
+             * Format: uuid
+             * @description A draft of the caller that ends with the creation. The work item gets nothing from it.
+             */
+            draftId?: string;
         };
         /** @description UpdateWorkItemRequest changes the fields that are present, all of them or none. */
         WorkItemServiceUpdateWorkItemBody: {
@@ -2716,6 +2822,24 @@ export interface components {
             expectedStatusId?: string;
             /** @description Whether the caller accepts unfinished sub-items. */
             confirmed?: boolean;
+        };
+        WorkItemTemplateServiceCreateWorkItemTemplateBody: {
+            /** @description The project whose lists offer it. Empty for every list of the workspace. It never changes. */
+            projectId?: string;
+            name: string;
+            description?: string;
+            values?: components["schemas"]["v1SavedWorkItemValues"];
+        };
+        /** @description UpdateWorkItemTemplateRequest changes the fields that are present. */
+        WorkItemTemplateServiceUpdateWorkItemTemplateBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the template that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            description?: string;
+            values?: components["schemas"]["v1SavedWorkItemValues"];
         };
         WorkItemTypeServiceArrangeWorkItemTypesBody: {
             ids: components["schemas"]["v1WorkItemTypeIds"];
@@ -3340,6 +3464,10 @@ export interface components {
              */
             nextCursor?: string;
         };
+        /** @description The last changed first, without descriptions and custom fields. */
+        v1ListWorkItemDraftsResponse: components["schemas"]["v1WorkItemDraftView"][];
+        /** @description By name. */
+        v1ListWorkItemTemplatesResponse: components["schemas"]["v1WorkItemTemplateView"][];
         v1ListWorkItemsResponse: {
             /** @description The newest first. */
             items: components["schemas"]["v1WorkItemView"][];
@@ -3682,6 +3810,36 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /**
+         * @description SavedWorkItemValues are what a draft or a template holds for a new work item, as
+         *     CreateWorkItemRequest takes it.
+         */
+        v1SavedWorkItemValues: {
+            title?: string;
+            /** Format: uuid */
+            statusId?: string;
+            /** Format: uuid */
+            typeId?: string;
+            /** @description Empty for none. */
+            priorityId?: string;
+            description?: string;
+            labelIds?: components["schemas"]["v1WorkItemLabelIds"];
+            assignees?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description Empty for none. */
+            primaryAssigneeId?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            dueDate?: string;
+            /** @description Empty for none. */
+            reviewLink?: string;
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none. */
+            customFields?: {
+                [key: string]: unknown;
+            };
+            /** @description Empty for none. A template has no parent. */
+            parentId?: string;
         };
         /**
          * @description ScopeAssignmentView is what one user holds at one scope, without what they
@@ -4053,6 +4211,18 @@ export interface components {
             /** @description The sections that the member closed, by the names that the web application gives them. */
             collapsedSections: string[];
         };
+        /** @description WorkItemDraftView shows a draft as its user saved it, whatever is valid now. */
+        v1WorkItemDraftView: {
+            /** Format: uuid */
+            id: string;
+            /** @description The list for which it is meant. Empty for none yet. It can be gone. */
+            listId: string;
+            /** @description The template from which it came. Empty for none. It can be gone. */
+            templateId: string;
+            values: components["schemas"]["v1SavedWorkItemValues"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
         /** @description WorkItemForm is what the caller can choose for a new work item in a list. */
         v1WorkItemForm: {
             /** @description Those in which work can start, in the order of the workflow. */
@@ -4074,6 +4244,21 @@ export interface components {
             /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields. */
             editableFields: string[];
             defaultAssignee?: components["schemas"]["WorkItemViewPerson"];
+            values?: components["schemas"]["v1SavedWorkItemValues"];
+            dropped: components["schemas"]["WorkItemFormDropped"][];
+            /** @description Whether something is missing that the caller may not know. */
+            hasHiddenDropped: boolean;
+            /** @description Those whom values name, by name. */
+            people: components["schemas"]["WorkItemViewPerson"][];
+            /** @description The parent and those that custom fields name, by title. */
+            items: components["schemas"]["v1WorkItemFormItem"][];
+        };
+        /** @description Item is a work item that values name. */
+        v1WorkItemFormItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
         };
         v1WorkItemFormStatus: {
             /** Format: uuid */
@@ -4168,6 +4353,17 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             isAvailable: boolean;
+        };
+        v1WorkItemTemplateView: {
+            /** Format: uuid */
+            id: string;
+            /** @description Empty for a template of the whole workspace. */
+            projectId: string;
+            name: string;
+            description: string;
+            values: components["schemas"]["v1SavedWorkItemValues"];
+            /** Format: date-time */
+            updatedAt: string;
         };
         v1WorkItemTypeIds: string[];
         v1WorkItemTypeView: {
@@ -4437,7 +4633,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise. */
             details?: {
@@ -6690,7 +6886,12 @@ export interface operations {
     };
     WorkItemService_GetWorkItemForm: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A template that the list offers, to start with its values. */
+                templateId?: string;
+                /** @description A draft of the caller, to start with its values. template_id counts for nothing then. */
+                draftId?: string;
+            };
             header?: never;
             path: {
                 workspaceId: string;
@@ -8588,6 +8789,170 @@ export interface operations {
             };
         };
     };
+    WorkItemDraftService_ListWorkItemDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWorkItemDraftsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemDraftService_CreateWorkItemDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkItemDraftServiceCreateWorkItemDraftBody"];
+            };
+        };
+        responses: {
+            /** @description The draft was saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemDraftView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemDraftService_GetWorkItemDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                draftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemDraftView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemDraftService_DeleteWorkItemDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                draftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemDraftService_UpdateWorkItemDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                draftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemDraftServiceUpdateWorkItemDraftBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemDraftView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkItemMoveService_MoveWorkItems: {
         parameters: {
             query?: never;
@@ -8812,6 +9177,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1WorkItemPriorityView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemTemplateService_ListWorkItemTemplates: {
+        parameters: {
+            query?: {
+                /** @description The list in which a work item starts. Without it those that the caller manages. */
+                listId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWorkItemTemplatesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemTemplateService_CreateWorkItemTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemTemplateServiceCreateWorkItemTemplateBody"];
+            };
+        };
+        responses: {
+            /** @description The template was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemTemplateView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemTemplateService_DeleteWorkItemTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemTemplateService_UpdateWorkItemTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemTemplateServiceUpdateWorkItemTemplateBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemTemplateView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

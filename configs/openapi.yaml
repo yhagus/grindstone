@@ -533,6 +533,9 @@ openapiOptions:
           Shows what the caller can choose for a new work item in a list, and what it gets without a choice. Statuses are those
           that count as not started, or the first of a workflow without one. Needs work_item.create at the list. Answers 404
           NOT_FOUND to anyone who does not reach the list, and fails with 409 PROJECT_ARCHIVED and 409 LIST_WITHOUT_WORKFLOW.
+          With a templateId or draftId, values holds what the caller may set here now, and dropped names the rest. Of what they may
+          not know only hasHiddenDropped tells. Fails with 400 VALIDATION_FAILED on templateId for a template that the list does
+          not offer, and on draftId for a draft that is not one of the caller.
     - method: api.workspace.v1.WorkItemService.ListAssignableMembers
       option:
         description: >-
@@ -556,6 +559,8 @@ openapiOptions:
           reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that
           the list or its project does not offer, on assignees also for a primary assignee who is none of them. A
           required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it.
+          The draft with draftId ends together with the creation, and stays when that fails. Fails with 409 WORK_ITEM_DRAFT_USED
+          unless the caller has that draft, so one draft becomes one work item.
         responses:
           "201": {description: The work item was created., schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
     - method: api.workspace.v1.WorkItemService.GetWorkItem
@@ -599,6 +604,52 @@ openapiOptions:
           Shows the history of a work item, the newest entry first. Send nextCursor as cursor for the next page. A change of a
           field that the caller may not view now is left out, and so is an entry about nothing else. Fails with 400
           VALIDATION_FAILED on cursor unless it belongs to this history.
+    - method: api.workspace.v1.WorkItemDraftService.ListWorkItemDrafts
+      option: {description: "Lists the drafts of the caller in the workspace, the last changed first, without descriptions and custom fields."}
+    - method: api.workspace.v1.WorkItemDraftService.CreateWorkItemDraft
+      option:
+        description: >-
+          Saves a work item that is not finished. It may hold what no work item could have now, and gives no access. Nobody else
+          can reach it, and it ends with the membership. Fails with 400 VALIDATION_FAILED on values for more than 256 KiB of them
+          and for the 101st draft.
+        responses:
+          "201": {description: The draft was saved., schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemDraftView}}}
+    - method: api.workspace.v1.WorkItemDraftService.GetWorkItemDraft
+      option: {description: "Returns a draft as it was saved, also when its list is gone. Answers 404 NOT_FOUND for one of somebody else, like an unknown one."}
+    - method: api.workspace.v1.WorkItemDraftService.UpdateWorkItemDraft
+      option:
+        description: >-
+          Changes the given fields. Fails with 409 WORK_ITEM_DRAFT_CHANGED when the draft changed after the edit started, and
+          otherwise as the creation of a draft does.
+    - method: api.workspace.v1.WorkItemDraftService.DeleteWorkItemDraft
+      option:
+        responses:
+          "204": {description: The draft was deleted.}
+    - method: api.workspace.v1.WorkItemTemplateService.ListWorkItemTemplates
+      option:
+        description: >-
+          Lists templates by name. With a listId those of the workspace and of its project, for whoever may create work items there
+          or manages the templates. Answers 403 AUTH_FORBIDDEN to anyone else who reaches the list, and 404 NOT_FOUND otherwise. Without
+          a listId those that the caller manages, with work_item.configure in the workspace or project.update in a project.
+    - method: api.workspace.v1.WorkItemTemplateService.CreateWorkItemTemplate
+      option:
+        description: >-
+          Adds a template for every list of a project, which needs project.update there, or of the workspace, which needs
+          work_item.configure. Its values have to be possible there now. Otherwise it fails with 400 VALIDATION_FAILED on the
+          member of values, as the creation of a work item does. Labels need a project. A parent and the work items of a custom field
+          are not possible. Fails with 409 PROJECT_ARCHIVED, and on name for the 101st template of the project or workspace.
+        responses:
+          "201": {description: The template was created., schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemTemplateView}}}
+    - method: api.workspace.v1.WorkItemTemplateService.UpdateWorkItemTemplate
+      option:
+        description: >-
+          Changes the given fields. A value that the template has already may stay when it is no longer possible. Those that the
+          caller may not view stay too. Fails with 409 WORK_ITEM_TEMPLATE_CHANGED when the template changed after the edit
+          started, and otherwise as the creation of a template does.
+    - method: api.workspace.v1.WorkItemTemplateService.DeleteWorkItemTemplate
+      option:
+        responses:
+          "204": {description: The template was deleted.}
     - method: api.workspace.v1.WorkItemMoveService.PreviewWorkItemMove
       option:
         description: >-
@@ -1112,9 +1163,23 @@ openapiOptions:
     - message: api.workspace.v1.WorkItemView.Assignee
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.WorkItemForm
-      option: {jsonSchema: {required: [statuses, statusId, types, typeId, priorities, priorityId, labels, fields, editableFields]}}
+      option: {jsonSchema: {required: [statuses, statusId, types, typeId, priorities, priorityId, labels, fields, editableFields, dropped, hasHiddenDropped, people, items]}}
     - message: api.workspace.v1.WorkItemForm.Status
       option: {jsonSchema: {required: [id, name, color, effect]}}
+    - message: api.workspace.v1.WorkItemForm.Dropped
+      option: {jsonSchema: {required: [key, name]}}
+    - message: api.workspace.v1.WorkItemForm.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.WorkItemDraftView
+      option: {jsonSchema: {required: [id, listId, templateId, values, updatedAt]}}
+    - message: api.workspace.v1.UpdateWorkItemDraftRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.WorkItemTemplateView
+      option: {jsonSchema: {required: [id, projectId, name, description, values, updatedAt]}}
+    - message: api.workspace.v1.CreateWorkItemTemplateRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdateWorkItemTemplateRequest
+      option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.ListAssignableMembersResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.ListAssignableMembersResponse.Member
@@ -1460,6 +1525,8 @@ openapiOptions:
           are none.
     - field: api.workspace.v1.UpdateWorkItemRequest.custom_fields
       option: *customValues
+    - field: api.workspace.v1.SavedWorkItemValues.custom_fields
+      option: *customValues
     - field: api.workspace.v1.WorkItemView.transitions
       option: {description: "Those from the present status that the caller holds a grant for. The work item can still lack what one requires."}
     - field: api.workspace.v1.WorkItemDisplay.presentation
@@ -1487,6 +1554,16 @@ openapiOptions:
       option: *itemDescription
     - field: api.workspace.v1.CreateWorkItemRequest.assignees
       option: &itemAssignees {description: "User IDs, up to 50."}
+    - field: api.workspace.v1.SavedWorkItemValues.assignees
+      option: *itemAssignees
+    - field: api.workspace.v1.SavedWorkItemValues.title
+      option: {maxLength: 500}
+    - field: api.workspace.v1.SavedWorkItemValues.description
+      option: *itemDescription
+    - field: api.workspace.v1.UpdateWorkItemDraftRequest.updated_at
+      option: {description: The updatedAt of the draft that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateWorkItemTemplateRequest.updated_at
+      option: {description: The updatedAt of the template that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateWorkItemRequest.assignees
       option: *itemAssignees
     - field: api.workspace.v1.UpdateWorkItemRequest.updated_at
@@ -2392,6 +2469,52 @@ openapiOptions:
     - field: api.workspace.v1.ListSubItemsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ListSubItemsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemFormRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemFormRequest.draft_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemRequest.draft_id
+      option: *uuid
+    - field: api.workspace.v1.SavedWorkItemValues.status_id
+      option: *uuid
+    - field: api.workspace.v1.SavedWorkItemValues.type_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemForm.Item.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemDraftView.id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemDraftsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemDraftRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemDraftRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemDraftRequest.draft_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemDraftRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemDraftRequest.draft_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkItemDraftRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkItemDraftRequest.draft_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemTemplateView.id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemTemplatesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemTemplatesRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemTemplateRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemTemplateRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemTemplateRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkItemTemplateRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkItemTemplateRequest.template_id
       option: *uuid
     - field: api.workspace.v1.PreviewWorkItemMoveRequest.workspace_id
       option: *uuid

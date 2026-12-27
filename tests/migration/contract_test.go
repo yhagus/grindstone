@@ -288,7 +288,15 @@ var (
 		"statuses": arrayOf(*object(map[string]shape{"id": id, "name": text, "color": text, "effect": categoryEffect})), "statusId": text,
 		"types": arrayOf(*workItemTypeView), "typeId": text, "priorities": arrayOf(*priorityView), "priorityId": text, "labels": arrayOf(*labelView),
 		"fields": fieldConfigurationView.fields["fields"], "editableFields": arrayOf(text), "defaultAssignee?": *object(map[string]shape{"id": id, "name": text}),
+		"values?": *savedItemValues, "dropped": arrayOf(*object(map[string]shape{"key": text, "name": text})), "hasHiddenDropped": boolean,
+		"people": arrayOf(*object(map[string]shape{"id": id, "name": text})), "items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})),
 	})
+	savedItemValues = object(map[string]shape{
+		"title?": text, "statusId?": id, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id), "assignees?": arrayOf(id), "primaryAssigneeId?": text,
+		"startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text,
+	})
+	workItemDraftView    = object(map[string]shape{"id": id, "listId": text, "templateId": text, "values": *savedItemValues, "updatedAt": instant})
+	workItemTemplateView = object(map[string]shape{"id": id, "projectId": text, "name": text, "description": text, "values": *savedItemValues, "updatedAt": instant})
 	relationshipKindView = object(map[string]shape{
 		"id": id, "name": text, "inverseName": text, "isDirectional": boolean, "outwardKey": text, "inwardKey": text, "createdAt": instant, "updatedAt": instant,
 	})
@@ -388,7 +396,7 @@ var (
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
 			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
-			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW",
+			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS",
@@ -595,7 +603,8 @@ var operations = map[string]operation{
 	"FieldActivationService_GetListFields":        {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/fields", status: 200, reply: fieldConfigurationView},
 	"FieldActivationService_ReplaceListFields":    {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/fields", status: 200, reply: fieldConfigurationView, request: newFieldConfiguration},
 
-	"WorkItemService_GetWorkItemForm": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/work-item-form", status: 200, reply: workItemForm},
+	"WorkItemService_GetWorkItemForm": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/work-item-form", status: 200, reply: workItemForm,
+		query: map[string]shape{"templateId": id, "draftId": id}},
 	"WorkItemService_ListAssignableMembers": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/assignable-members", status: 200,
 		reply: object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "name": text, "email": text})), "total": integer, "page": integer, "limit": integer}),
 		query: map[string]shape{"query": text, "page": integer, "limit": integer}},
@@ -603,7 +612,7 @@ var operations = map[string]operation{
 		query: map[string]shape{"projectId": id, "listId": id, "query": text, "page": integer, "limit": integer}},
 	"WorkItemService_CreateWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 201, reply: workItemView,
 		request: object(map[string]shape{"listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id),
-			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text})},
+			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text, "draftId?": id})},
 	"WorkItemService_GetWorkItem":  {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}", status: 200, reply: workItemView},
 	"WorkItemService_FindWorkItem": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}", status: 200, reply: workItemView},
 	"WorkItemService_UpdateWorkItem": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}", status: 200, reply: workItemView,
@@ -615,6 +624,20 @@ var operations = map[string]operation{
 	"WorkItemService_ListSubItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/sub-items", status: 200,
 		reply: object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "page": integer, "limit": integer, "hiddenCount": integer, "finishedCount": integer}),
 		query: map[string]shape{"page": integer, "limit": integer}},
+	"WorkItemDraftService_ListWorkItemDrafts": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts", status: 200, reply: new(arrayOf(*workItemDraftView))},
+	"WorkItemDraftService_CreateWorkItemDraft": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts", status: 201, reply: workItemDraftView,
+		request: object(map[string]shape{"listId?": text, "templateId?": text, "values?": *savedItemValues})},
+	"WorkItemDraftService_GetWorkItemDraft": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 200, reply: workItemDraftView},
+	"WorkItemDraftService_UpdateWorkItemDraft": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 200, reply: workItemDraftView,
+		request: object(map[string]shape{"updatedAt": instant, "listId?": text, "templateId?": text, "values?": *savedItemValues})},
+	"WorkItemDraftService_DeleteWorkItemDraft": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 204},
+	"WorkItemTemplateService_ListWorkItemTemplates": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-templates", status: 200, reply: new(arrayOf(*workItemTemplateView)),
+		query: map[string]shape{"listId": id}},
+	"WorkItemTemplateService_CreateWorkItemTemplate": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-templates", status: 201, reply: workItemTemplateView,
+		request: object(map[string]shape{"projectId?": text, "name": text, "description?": text, "values?": *savedItemValues})},
+	"WorkItemTemplateService_UpdateWorkItemTemplate": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}", status: 200, reply: workItemTemplateView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "values?": *savedItemValues})},
+	"WorkItemTemplateService_DeleteWorkItemTemplate": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}", status: 204},
 	"WorkItemMoveService_PreviewWorkItemMove": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-moves/preview", status: 200, reply: moveImpactView,
 		request: object(map[string]shape{"listId": id, "itemIds": arrayOf(id)})},
 	"WorkItemMoveService_MoveWorkItems": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-moves", status: 200,
@@ -1323,6 +1346,35 @@ func testResponses(t *testing.T, base, inbox string) {
 	entries, _ := c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?cursor=" + field(t, entries, "nextCursor")})
 	c.ok(t, "ProjectService_GetProject", request{token: owner, params: itemProjectID})
+
+	// Drafts and templates, with every value that they can hold.
+	saved := `{"title":"Saved","statusId":"` + field(t, form, "statusId") + `","typeId":"` + field(t, form, "typeId") + `","priorityId":"` + field(t, form, "priorityId") + `","description":"Long","labelIds":["` +
+		field(t, itemLabel, "id") + `"],"assignees":["` + assigneeID + `"],"primaryAssigneeId":"` + assigneeID + `","startDate":"2026-01-01","dueDate":"2026-01-02","reviewLink":"https://example.test","customFields":{"stage":true}`
+	template, _ := c.ok(t, "WorkItemTemplateService_CreateWorkItemTemplate", request{token: owner, params: workspaceID, body: `{"projectId":"` + itemProjectID[1] + `","name":"Report","description":"Ours","values":` + saved + `}}`})
+	c.fail(t, "WorkItemTemplateService_CreateWorkItemTemplate", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "name")
+	c.fail(t, "WorkItemTemplateService_CreateWorkItemTemplate", request{token: owner, params: workspaceID, body: `{"name":"Report","values":{"customFields":{"stage":"yes"}}}`}, 400, "VALIDATION_FAILED", "values.customFields.stage")
+	templateID := []string{workspaceID[0], field(t, template, "id")}
+	c.ok(t, "WorkItemTemplateService_ListWorkItemTemplates", request{token: owner, params: workspaceID, query: "?listId=" + itemListID[1]})
+	c.fail(t, "WorkItemTemplateService_ListWorkItemTemplates", request{token: owner, params: workspaceID, query: "?listId=" + unknown}, 404, "NOT_FOUND")
+	draft, _ := c.ok(t, "WorkItemDraftService_CreateWorkItemDraft", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","templateId":"` + templateID[1] + `","values":` + saved + `,"parentId":"` + itemID[1] + `"}}`})
+	c.fail(t, "WorkItemDraftService_CreateWorkItemDraft", request{token: owner, params: workspaceID, body: `{"listId":"here"}`}, 400, "VALIDATION_FAILED", "listId")
+	draftID := []string{workspaceID[0], field(t, draft, "id")}
+	c.ok(t, "WorkItemDraftService_ListWorkItemDrafts", request{token: owner, params: workspaceID})
+	c.ok(t, "WorkItemDraftService_GetWorkItemDraft", request{token: owner, params: draftID})
+	c.ok(t, "WorkItemService_GetWorkItemForm", request{token: owner, params: itemListID, query: "?draftId=" + draftID[1] + "&templateId=" + templateID[1]})
+	redrafting := request{token: owner, params: draftID, body: changing(draft, `"listId":"","templateId":"","values":{"statusId":"`+unknown+`","customFields":{"missing":null}}`)}
+	c.ok(t, "WorkItemDraftService_UpdateWorkItemDraft", redrafting)
+	c.fail(t, "WorkItemDraftService_UpdateWorkItemDraft", redrafting, 409, "WORK_ITEM_DRAFT_CHANGED")
+	c.ok(t, "WorkItemService_GetWorkItemForm", request{token: owner, params: itemListID, query: "?draftId=" + draftID[1]})
+	c.fail(t, "WorkItemService_CreateWorkItem", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","title":"Used","draftId":"` + unknown + `"}`}, 409, "WORK_ITEM_DRAFT_USED")
+	c.ok(t, "WorkItemDraftService_DeleteWorkItemDraft", request{token: owner, params: draftID})
+	c.fail(t, "WorkItemDraftService_DeleteWorkItemDraft", request{token: owner, params: draftID}, 404, "NOT_FOUND")
+	c.fail(t, "WorkItemDraftService_GetWorkItemDraft", request{token: owner, params: draftID}, 404, "NOT_FOUND")
+	retemplating := request{token: owner, params: templateID, body: changing(template, `"name":"Bug","description":"","values":{"title":"Bug"}`)}
+	c.ok(t, "WorkItemTemplateService_UpdateWorkItemTemplate", retemplating)
+	c.fail(t, "WorkItemTemplateService_UpdateWorkItemTemplate", retemplating, 409, "WORK_ITEM_TEMPLATE_CHANGED")
+	c.ok(t, "WorkItemTemplateService_DeleteWorkItemTemplate", request{token: owner, params: templateID})
+	c.fail(t, "WorkItemTemplateService_DeleteWorkItemTemplate", request{token: owner, params: templateID}, 404, "NOT_FOUND")
 
 	// Relationships between them, and what these can mean.
 	naming := request{token: owner, params: workspaceID, body: `{"name":"Tests","inverseName":"Tested by","isDirectional":true}`}

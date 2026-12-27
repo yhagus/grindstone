@@ -301,6 +301,26 @@ const (
 	// InvalidTypeReplacement rejects a replacement unless it leads from a type that a move
 	// asks about to one that the project of the destination offers.
 	InvalidTypeReplacement Failure = "INVALID_TYPE_REPLACEMENT"
+	// WorkItemDraftChanged rejects an edit of a draft that changed after the edit started.
+	WorkItemDraftChanged Failure = "WORK_ITEM_DRAFT_CHANGED"
+	// WorkItemDraftUsed rejects a creation from a draft that the actor does not have, mostly
+	// because a work item was created from it already.
+	WorkItemDraftUsed Failure = "WORK_ITEM_DRAFT_USED"
+	// WorkItemDraftLimit rejects more drafts than a member can have in a workspace.
+	WorkItemDraftLimit Failure = "WORK_ITEM_DRAFT_LIMIT"
+	// UnstorableValues rejects values of a draft or template that are too long together or
+	// that PostgreSQL cannot keep.
+	UnstorableValues Failure = "UNSTORABLE_VALUES"
+	// WorkItemTemplateChanged rejects an edit of a template that changed after the edit
+	// started.
+	WorkItemTemplateChanged Failure = "WORK_ITEM_TEMPLATE_CHANGED"
+	// ParentInTemplate rejects a template with a parent.
+	ParentInTemplate Failure = "PARENT_IN_TEMPLATE"
+	// UnknownDraft rejects a form that starts from a draft that the actor does not have.
+	UnknownDraft Failure = "UNKNOWN_DRAFT"
+	// UnknownTemplate rejects a form that starts from a template that the list does not
+	// offer.
+	UnknownTemplate Failure = "UNKNOWN_TEMPLATE"
 	// InvalidMoveTarget rejects a move of a work item to the list that it is in.
 	InvalidMoveTarget Failure = "INVALID_MOVE_TARGET"
 	// UnknownStatus rejects the preview for a status that the workflow does not have.

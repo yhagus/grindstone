@@ -108,8 +108,16 @@
       "description": "WorkItemDisplayService keeps how each member likes to see the work items of a workspace."
     },
     {
+      "name": "WorkItemDraftService",
+      "description": "WorkItemDraftService keeps the work items that the caller has not created yet. Nobody\nelse can reach them."
+    },
+    {
       "name": "WorkItemMoveService",
       "description": "WorkItemMoveService moves work items to another list, of the same project or another one."
+    },
+    {
+      "name": "WorkItemTemplateService",
+      "description": "WorkItemTemplateService manages what new work items can start with."
     }
   ],
   "consumes": [
@@ -2481,7 +2489,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/lists/{listId}/work-item-form": {
       "get": {
-        "description": "Shows what the caller can choose for a new work item in a list, and what it gets without a choice. Statuses are those that count as not started, or the first of a workflow without one. Needs work_item.create at the list. Answers 404 NOT_FOUND to anyone who does not reach the list, and fails with 409 PROJECT_ARCHIVED and 409 LIST_WITHOUT_WORKFLOW.",
+        "description": "Shows what the caller can choose for a new work item in a list, and what it gets without a choice. Statuses are those that count as not started, or the first of a workflow without one. Needs work_item.create at the list. Answers 404 NOT_FOUND to anyone who does not reach the list, and fails with 409 PROJECT_ARCHIVED and 409 LIST_WITHOUT_WORKFLOW. With a templateId or draftId, values holds what the caller may set here now, and dropped names the rest. Of what they may not know only hasHiddenDropped tells. Fails with 400 VALIDATION_FAILED on templateId for a template that the list does not offer, and on draftId for a draft that is not one of the caller.",
         "operationId": "WorkItemService_GetWorkItemForm",
         "responses": {
           "200": {
@@ -2509,6 +2517,22 @@
             "name": "listId",
             "in": "path",
             "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "description": "A template that the list offers, to start with its values.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "draftId",
+            "description": "A draft of the caller, to start with its values. template_id counts for nothing then.",
+            "in": "query",
+            "required": false,
             "type": "string",
             "format": "uuid"
           }
@@ -4822,6 +4846,193 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-item-drafts": {
+      "get": {
+        "description": "Lists the drafts of the caller in the workspace, the last changed first, without descriptions and custom fields.",
+        "operationId": "WorkItemDraftService_ListWorkItemDrafts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkItemDraftsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemDraftService"
+        ]
+      },
+      "post": {
+        "description": "Saves a work item that is not finished. It may hold what no work item could have now, and gives no access. Nobody else can reach it, and it ends with the membership. Fails with 400 VALIDATION_FAILED on values for more than 256 KiB of them and for the 101st draft.",
+        "operationId": "WorkItemDraftService_CreateWorkItemDraft",
+        "responses": {
+          "201": {
+            "description": "The draft was saved.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemDraftView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/WorkItemDraftServiceCreateWorkItemDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemDraftService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}": {
+      "get": {
+        "description": "Returns a draft as it was saved, also when its list is gone. Answers 404 NOT_FOUND for one of somebody else, like an unknown one.",
+        "operationId": "WorkItemDraftService_GetWorkItemDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemDraftView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemDraftService"
+        ]
+      },
+      "delete": {
+        "operationId": "WorkItemDraftService_DeleteWorkItemDraft",
+        "responses": {
+          "204": {
+            "description": "The draft was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemDraftService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Fails with 409 WORK_ITEM_DRAFT_CHANGED when the draft changed after the edit started, and otherwise as the creation of a draft does.",
+        "operationId": "WorkItemDraftService_UpdateWorkItemDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemDraftView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemDraftServiceUpdateWorkItemDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemDraftService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-item-moves": {
       "post": {
         "description": "Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds.",
@@ -5093,6 +5304,164 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-item-templates": {
+      "get": {
+        "description": "Lists templates by name. With a listId those of the workspace and of its project, for whoever may create work items there or manages the templates. Answers 403 AUTH_FORBIDDEN to anyone else who reaches the list, and 404 NOT_FOUND otherwise. Without a listId those that the caller manages, with work_item.configure in the workspace or project.update in a project.",
+        "operationId": "WorkItemTemplateService_ListWorkItemTemplates",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkItemTemplatesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "description": "The list in which a work item starts. Without it those that the caller manages.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemTemplateService"
+        ]
+      },
+      "post": {
+        "description": "Adds a template for every list of a project, which needs project.update there, or of the workspace, which needs work_item.configure. Its values have to be possible there now. Otherwise it fails with 400 VALIDATION_FAILED on the member of values, as the creation of a work item does. Labels need a project. A parent and the work items of a custom field are not possible. Fails with 409 PROJECT_ARCHIVED, and on name for the 101st template of the project or workspace.",
+        "operationId": "WorkItemTemplateService_CreateWorkItemTemplate",
+        "responses": {
+          "201": {
+            "description": "The template was created.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemTemplateView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemTemplateServiceCreateWorkItemTemplateBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemTemplateService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}": {
+      "delete": {
+        "operationId": "WorkItemTemplateService_DeleteWorkItemTemplate",
+        "responses": {
+          "204": {
+            "description": "The template was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemTemplateService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. A value that the template has already may stay when it is no longer possible. Those that the caller may not view stay too. Fails with 409 WORK_ITEM_TEMPLATE_CHANGED when the template changed after the edit started, and otherwise as the creation of a template does.",
+        "operationId": "WorkItemTemplateService_UpdateWorkItemTemplate",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemTemplateView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemTemplateServiceUpdateWorkItemTemplateBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemTemplateService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-item-types": {
       "get": {
         "description": "Lists all work item types of a workspace, in their order, at most 100. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -5351,7 +5720,7 @@
         ]
       },
       "post": {
-        "description": "Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it.",
+        "description": "Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it. The draft with draftId ends together with the creation, and stays when that fails. Fails with 409 WORK_ITEM_DRAFT_USED unless the caller has that draft, so one draft becomes one work item.",
         "operationId": "WorkItemService_CreateWorkItem",
         "responses": {
           "201": {
@@ -8121,6 +8490,66 @@
         "collapsedSections"
       ]
     },
+    "WorkItemDraftServiceCreateWorkItemDraftBody": {
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "description": "Empty for none yet."
+        },
+        "templateId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues"
+        }
+      }
+    },
+    "WorkItemDraftServiceUpdateWorkItemDraftBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the draft that the edit started from. Send it exactly as received."
+        },
+        "listId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "templateId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "They replace all former ones."
+        }
+      },
+      "description": "UpdateWorkItemDraftRequest changes the fields that are present.",
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "WorkItemFormDropped": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The key of the field, as in editable_fields, or status or parent."
+        },
+        "name": {
+          "type": "string",
+          "description": "What it is called now: the type, status, person or parent, or the custom field. Empty\nwhen nothing is left that has a name."
+        }
+      },
+      "description": "Dropped is a value that the draft or template has and the caller cannot set here now.",
+      "required": [
+        "key",
+        "name"
+      ]
+    },
     "WorkItemMoveImpactDiscarded": {
       "type": "object",
       "properties": {
@@ -8387,6 +8816,11 @@
         "parentId": {
           "type": "string",
           "description": "A work item of the same project, in any list. Empty for none."
+        },
+        "draftId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A draft of the caller that ends with the creation. The work item gets nothing from it."
         }
       },
       "required": [
@@ -8465,6 +8899,51 @@
         }
       },
       "description": "UpdateWorkItemRequest changes the fields that are present, all of them or none.",
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "WorkItemTemplateServiceCreateWorkItemTemplateBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "description": "The project whose lists offer it. Empty for every list of the workspace. It never changes."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "WorkItemTemplateServiceUpdateWorkItemTemplateBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the template that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "They replace all former ones, except those that the caller may not view."
+        }
+      },
+      "description": "UpdateWorkItemTemplateRequest changes the fields that are present.",
       "required": [
         "updatedAt"
       ]
@@ -10350,6 +10829,22 @@
         "items"
       ]
     },
+    "v1ListWorkItemDraftsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemDraftView"
+      },
+      "description": "The last changed first, without descriptions and custom fields."
+    },
+    "v1ListWorkItemTemplatesResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemTemplateView"
+      },
+      "description": "By name."
+    },
     "v1ListWorkItemsResponse": {
       "type": "object",
       "properties": {
@@ -11423,6 +11918,66 @@
         "updatedAt"
       ]
     },
+    "v1SavedWorkItemValues": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "labelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "assignees": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds",
+          "description": "User IDs, up to 50."
+        },
+        "primaryAssigneeId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "Empty for none. A template has no parent."
+        }
+      },
+      "description": "SavedWorkItemValues are what a draft or a template holds for a new work item, as\nCreateWorkItemRequest takes it."
+    },
     "v1ScopeAssignmentView": {
       "type": "object",
       "properties": {
@@ -12461,6 +13016,38 @@
         "collapsedSections"
       ]
     },
+    "v1WorkItemDraftView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "description": "The list for which it is meant. Empty for none yet. It can be gone."
+        },
+        "templateId": {
+          "type": "string",
+          "description": "The template from which it came. Empty for none. It can be gone."
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "WorkItemDraftView shows a draft as its user saved it, whatever is valid now.",
+      "required": [
+        "id",
+        "listId",
+        "templateId",
+        "values",
+        "updatedAt"
+      ]
+    },
     "v1WorkItemForm": {
       "type": "object",
       "properties": {
@@ -12526,6 +13113,37 @@
         "defaultAssignee": {
           "$ref": "#/definitions/WorkItemViewPerson",
           "description": "Who is assigned without a choice: the default assignee of the project, if they could view\nthe work item. Absent for nobody, and for a caller who may not view the assignees."
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "What the draft or template holds and the caller may set here now. Absent without one."
+        },
+        "dropped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkItemFormDropped"
+          }
+        },
+        "hasHiddenDropped": {
+          "type": "boolean",
+          "description": "Whether something is missing that the caller may not know."
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkItemViewPerson"
+          },
+          "description": "Those whom values name, by name."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemFormItem"
+          },
+          "description": "The parent and those that custom fields name, by title."
         }
       },
       "description": "WorkItemForm is what the caller can choose for a new work item in a list.",
@@ -12538,7 +13156,32 @@
         "priorityId",
         "labels",
         "fields",
-        "editableFields"
+        "editableFields",
+        "dropped",
+        "hasHiddenDropped",
+        "people",
+        "items"
+      ]
+    },
+    "v1WorkItemFormItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "description": "Item is a work item that values name.",
+      "required": [
+        "id",
+        "key",
+        "title"
       ]
     },
     "v1WorkItemFormStatus": {
@@ -12831,6 +13474,41 @@
         "createdAt",
         "updatedAt",
         "isAvailable"
+      ]
+    },
+    "v1WorkItemTemplateView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Empty for a template of the whole workspace."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "Without those in fields that the caller may not view. What they name can be gone."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "name",
+        "description",
+        "values",
+        "updatedAt"
       ]
     },
     "v1WorkItemTypeIds": {
@@ -13662,6 +14340,9 @@
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",
             "LIST_WITHOUT_WORKFLOW",
+            "WORK_ITEM_DRAFT_CHANGED",
+            "WORK_ITEM_DRAFT_USED",
+            "WORK_ITEM_TEMPLATE_CHANGED",
             "RELATIONSHIP_KIND_CHANGED",
             "RELATIONSHIP_KIND_NAME_TAKEN",
             "RELATIONSHIP_KIND_IN_USE",

@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// WorkItemDraftService keeps the work items that the caller has not created yet. Nobody
+// else can reach them.
+service WorkItemDraftService {
+  rpc ListWorkItemDrafts(ListWorkItemDraftsRequest) returns (ListWorkItemDraftsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-drafts"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateWorkItemDraft(CreateWorkItemDraftRequest) returns (WorkItemDraftView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-drafts" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetWorkItemDraft(GetWorkItemDraftRequest) returns (WorkItemDraftView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-drafts/{draft_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateWorkItemDraft(UpdateWorkItemDraftRequest) returns (WorkItemDraftView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-item-drafts/{draft_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteWorkItemDraft(DeleteWorkItemDraftRequest) returns (DeleteWorkItemDraftResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-item-drafts/{draft_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// WorkItemDraftView shows a draft as its user saved it, whatever is valid now.
+message WorkItemDraftView {
+  string id = 1;
+  // The list for which it is meant. Empty for none yet. It can be gone.
+  string list_id = 2;
+  // The template from which it came. Empty for none. It can be gone.
+  string template_id = 3;
+  SavedWorkItemValues values = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message ListWorkItemDraftsRequest {
+  string workspace_id = 1;
+}
+message ListWorkItemDraftsResponse {
+  // The last changed first, without descriptions and custom fields.
+  repeated WorkItemDraftView items = 1;
+}
+
+message CreateWorkItemDraftRequest {
+  string workspace_id = 1;
+  // Empty for none yet.
+  optional string list_id = 2 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // Empty for none.
+  optional string template_id = 3 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  SavedWorkItemValues values = 4;
+}
+
+message GetWorkItemDraftRequest {
+  string workspace_id = 1;
+  string draft_id = 2;
+}
+// UpdateWorkItemDraftRequest changes the fields that are present.
+message UpdateWorkItemDraftRequest {
+  string workspace_id = 1;
+  string draft_id = 2;
+  // updated_at of the WorkItemDraftView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // Empty for none.
+  optional string list_id = 4 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // Empty for none.
+  optional string template_id = 5 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // They replace all former ones.
+  SavedWorkItemValues values = 6;
+}
+message DeleteWorkItemDraftRequest {
+  string workspace_id = 1;
+  string draft_id = 2;
+}
+message DeleteWorkItemDraftResponse {}

@@ -22,6 +22,7 @@ import { PHONE } from "./support/navigation";
 import { saveNavigation } from "./support/preferences";
 import { holdAnswer, PROFILE_URL } from "./support/session";
 import { signIn, submitSignInForm } from "./support/signIn";
+import { addMemberWith, changeRole } from "./support/workspaceRoles";
 import {
   addMember,
   createUserWithPermission,
@@ -68,7 +69,7 @@ for (const text of COMMAND_LANGUAGES) {
       await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
 
       const commands = await openCommands(page, text);
-      await expect(commands.getByRole("option")).toHaveCount(14);
+      await expect(commands.getByRole("option")).toHaveCount(16);
       expect(await readGroups(commands)).toEqual(text.groupsInWorkspace);
 
       const [first, second, third] = Object.values(text.groupsInWorkspace)[0] ?? [];
@@ -219,6 +220,40 @@ for (const text of COMMAND_LANGUAGES) {
       await expect(again.getByRole("alert")).toHaveCount(0);
       await expect(again.getByRole("option", { name: text.members })).toBeVisible();
       await expect(again.getByRole("option", { name: text.settings })).toHaveCount(0);
+    });
+
+    test("opens nothing that a role edit has just taken from the member", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const member = await createUser(request, ["user"]);
+      const atlas = await createWorkspace(request, owner, "Atlas");
+      const role = await addMemberWith(request, atlas, owner, member, [
+        "workspace.manage_roles",
+        "workspace.update",
+      ]);
+      await page.goto(`/${atlas.slug}`);
+      await submitSignInForm(page, member, text);
+      const commands = await openCommands(page, text);
+      await expect(commands.getByRole("option", { name: text.settings })).toBeVisible();
+
+      await changeRole(request, atlas, owner, role.name, {
+        permissions: ["workspace.manage_roles"],
+      });
+      await chooseCommand(commands, text.settings);
+      await expect(commands.getByRole("alert")).toHaveText(text.settingsRefused);
+      await expect(commands.getByRole("option", { name: text.settings })).toHaveCount(0);
+
+      await changeRole(request, atlas, owner, role.name, { permissions: [] });
+      await chooseCommand(commands, text.roles);
+      await expect(commands.getByRole("alert")).toHaveText(text.rolesRefused);
+      await expect(commands.getByRole("option", { name: text.roles })).toHaveCount(0);
+      await expect(page).toHaveURL(`/${atlas.slug}`);
+
+      await chooseCommand(commands, text.access);
+      await expect(page.getByRole("heading", { name: text.access, exact: true })).toBeVisible();
+      await expect(page).toHaveURL(`/${atlas.slug}/access`);
     });
 
     test("explains a lost dashboard on the one that is left", async ({ page, request }) => {

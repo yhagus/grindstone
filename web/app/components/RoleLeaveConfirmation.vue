@@ -6,21 +6,27 @@ import { workspaceRoleMessages } from "~/messages/workspaceRoles";
 
 /**
  * Asks before the user leaves a role whose edits are not saved, for another page and when the tab
- * closes. It asks nobody whom the session no longer lets see the page.
+ * closes. It asks nobody whom the session no longer lets see the page. Another dialog of the frame can
+ * take the place of the question. The user then stays.
  */
 const props = defineProps<{ isEdited: boolean }>();
 
 const { isSignedIn, activeIdentity, isReloading } = useNuxtApp().$session;
 const messages = useMessages(workspaceRoleMessages);
-const isAsking = ref(false);
+const { openDialog, showDialog, closeDialog, returnFocus } = useFrameDialogs();
+const isAsking = computed(() => openDialog.value === "leave");
 /** Continues or cancels the navigation that waits for the user. */
 let answerPending: ((mayLeave: boolean) => void) | undefined;
 
 function answer(mayLeave: boolean): void {
-  isAsking.value = false;
   answerPending?.(mayLeave);
   answerPending = undefined;
+  if (isAsking.value) closeDialog();
 }
+
+watch(isAsking, (isStillAsking) => {
+  if (!isStillAsking) answer(false);
+});
 
 function confirmLeaving(from: RouteLocationNormalized): boolean | Promise<boolean> {
   // The route guard closes the page then.
@@ -30,7 +36,7 @@ function confirmLeaving(from: RouteLocationNormalized): boolean | Promise<boolea
 
   // A second navigation takes the place of the one that waits.
   answer(false);
-  isAsking.value = true;
+  showDialog("leave");
   return new Promise((resolve) => {
     answerPending = resolve;
   });
@@ -54,7 +60,7 @@ useEventListener(
 
 <template>
   <Dialog :open="isAsking" @update:open="answer(false)">
-    <DialogContent>
+    <DialogContent @close-auto-focus="returnFocus">
       <div class="space-y-2 pr-8">
         <DialogTitle>{{ messages.role.leave.question }}</DialogTitle>
         <DialogDescription>{{ messages.role.leave.detail }}</DialogDescription>

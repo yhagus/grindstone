@@ -6,7 +6,12 @@ export type WorkItemDisplay = components["schemas"]["v1WorkItemDisplay"];
 export type WorkItemPresentation = WorkItemDisplay["presentation"];
 
 /** A part of an open work item that the user can fold. The names stay, because the account keeps them. */
-export type WorkItemSectionName = "description" | "properties" | "relationships" | "history";
+export type WorkItemSectionName =
+  | "description"
+  | "properties"
+  | "sub_items"
+  | "relationships"
+  | "history";
 
 /** The ID of the element that shows the open work item over a page. */
 export const OPEN_WORK_ITEM_ID = "open-work-item";

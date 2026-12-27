@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CircleAlert } from "@lucide/vue";
 
+import { transitionRequirementMessages } from "~/messages/transitionRequirements";
 import { workItemMessages } from "~/messages/workItems";
 import { workItemStatusMessages } from "~/messages/workItemStatus";
 
@@ -18,6 +19,7 @@ interface RefusedMove {
 
 const messages = useMessages(workItemStatusMessages);
 const itemTexts = useMessages(workItemMessages);
+const requirementTexts = useMessages(transitionRequirementMessages);
 const { describeApiError } = useApiErrorMessages();
 const { describeRequirement } = useRequirementTexts(props.workspaceId);
 const { relationships, canEdit: canLink } = useWorkItemRelationships(
@@ -25,6 +27,7 @@ const { relationships, canEdit: canLink } = useWorkItemRelationships(
   props.openItem,
   props.item.id,
 );
+const { subItems } = useSubItems(props.workspaceId, props.item.id);
 const { tree } = useWorkspaceTree();
 const { transitions } = props.openItem;
 const { effective, failure, reload } = useListWorkflow(props.workspaceId, () => {
@@ -68,6 +71,19 @@ const isAllMet = computed(() => unmet.value.length > 0 && unmet.value.every(({ i
 const isAsking = computed(
   () => target.value !== undefined && isRefusal(refusal.value, "TRANSITION_CONFIRMATION_REQUIRED"),
 );
+/** The sub-items that keep the work item from moving there, as far as they still do. */
+const unfinished = computed(() => {
+  const named = target.value && readUnfinishedSubItems(refusal.value);
+  if (!named || areAllFinished(subItems.value)) return undefined;
+  const current = keepUnfinished(named, subItems.value);
+  return current.items.length + current.hiddenCount > 0 ? current : undefined;
+});
+/** What unfinished sub-items cause here, in the words of the page that checks a transition. */
+const unfinishedEffect = computed(() => {
+  const { unfinishedEffects, mandatory } = requirementTexts.value.outcome;
+  if (isAsking.value) return unfinishedEffects.warn;
+  return isFinishRequired(refusal.value) ? mandatory : unfinishedEffects.block;
+});
 /** Every other reason, in words. */
 const problem = computed(() => {
   if (!refusal.value || unmet.value.length > 0 || isAsking.value) return undefined;
@@ -118,6 +134,7 @@ function isMetNow(requirement: DescribedRequirement): boolean {
   if (requirement.kind === "relationship") {
     return hasRelationship(relationships.value, requirement.key);
   }
+  if (requirement.kind === "children_finished") return areAllFinished(subItems.value);
   const key = findRequiredFieldKey(requirement);
   return key !== undefined && hasWorkItemValue(props.item, key);
 }
@@ -129,6 +146,10 @@ function findRequiredControls(requirement: DescribedRequirement): (() => void) |
   }
   const key = findRequiredFieldKey(requirement);
   return key === undefined ? undefined : props.openItem.findControls(key);
+}
+
+function showSubItems(): void {
+  props.openItem.findSectionControls("sub_items")?.();
 }
 
 /** Whether somebody still has to fill in a field or add a relationship. */
@@ -183,6 +204,12 @@ function isMissing(requirement: DescribedRequirement): boolean {
       class="space-y-3 rounded-md border p-3 outline-none"
     >
       <p class="wrap-anywhere">{{ messages.confirm(target.name) }}</p>
+      <UnfinishedSubItems
+        v-if="unfinished"
+        :unfinished="unfinished"
+        :effect="unfinishedEffect"
+        @show="showSubItems"
+      />
       <div class="flex flex-wrap gap-2">
         <Button
           type="button"
@@ -226,6 +253,12 @@ function isMissing(requirement: DescribedRequirement): boolean {
           <span v-else class="text-muted-foreground">{{ messages.cannotFillIn }}</span>
         </template>
       </TransitionRequirementList>
+      <UnfinishedSubItems
+        v-if="unfinished"
+        :unfinished="unfinished"
+        :effect="unfinishedEffect"
+        @show="showSubItems"
+      />
     </div>
     <Alert v-else-if="problem" variant="destructive">
       <CircleAlert aria-hidden="true" />

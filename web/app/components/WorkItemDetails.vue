@@ -31,6 +31,7 @@ const archivedProject = computed(() => {
       :archived-at="archivedProject.archivedAt"
     />
     <header class="space-y-2">
+      <WorkItemParent :workspace="workspace" :open-item="openItem" :item="item" />
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
         <NuxtLink
           :to="toWorkItemPath(workspace.slug, item.key)"
@@ -73,6 +74,7 @@ const archivedProject = computed(() => {
       />
       <div class="space-y-8 @3xl:col-start-1">
         <!-- Each further section goes here, as a `<WorkItemSection>` with a name of its own. -->
+        <WorkItemSubItems :workspace="workspace" :open-item="openItem" :item="item" />
         <WorkItemRelationships :workspace="workspace" :open-item="openItem" :item="item" />
         <WorkItemHistory :workspace-id="workspace.id" :item="item" />
       </div>

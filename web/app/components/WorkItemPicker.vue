@@ -3,29 +3,35 @@ import { workItemPickerMessages } from "~/messages/workItemPicker";
 
 /**
  * Chooses up to `most` work items, found by title or key among those that the user may view. The model
- * holds their IDs. With `most` 1, another choice replaces the one before. Those with `excludedIds` are not on
- * offer.
+ * holds their IDs. With `most` 1, another choice replaces the one before. `projectId` limits the search to
+ * one project, and `isOffered` leaves out what makes no sense to choose.
  */
 const props = defineProps<{
   workspaceId: string;
   label: string;
   most: number;
-  excludedIds?: readonly string[];
+  projectId?: string;
+  isOffered?: (item: WorkItem) => boolean;
   error?: string;
 }>();
 const model = defineModel<readonly string[]>({ required: true });
+/** Has more of the work item than the model does. */
+const emit = defineEmits<{ chosen: [item: WorkItem] }>();
 
 const messages = useMessages(workItemPickerMessages);
 const { describeApiError } = useApiErrorMessages();
 const { nameReference, remember } = useWorkItemReferences(props.workspaceId, () => model.value);
-const { text, matches, isSearching, failure, searchNow } = useWorkItemSearch(props.workspaceId);
+const { text, matches, isSearching, failure, searchNow } = useWorkItemSearch(
+  props.workspaceId,
+  () => props.projectId,
+);
 const frame = useTemplateRef("frame");
 
 const isFull = computed(() => props.most > 1 && model.value.length >= props.most);
 const offered = computed(
   () =>
     matches.value?.items.filter(
-      ({ id }) => !model.value.includes(id) && !props.excludedIds?.includes(id),
+      (item) => !model.value.includes(item.id) && (props.isOffered?.(item) ?? true),
     ) ?? [],
 );
 /** What the search came to, in words. */
@@ -46,6 +52,7 @@ async function focusSearch(): Promise<void> {
 
 async function choose(item: WorkItem): Promise<void> {
   remember(item);
+  emit("chosen", item);
   model.value = props.most === 1 ? [item.id] : [...model.value, item.id];
   if (isFull.value) text.value = "";
   await focusSearch();

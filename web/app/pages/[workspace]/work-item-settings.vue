@@ -19,6 +19,7 @@ const screens = computed(() => {
   return [
     { path, label: messages.value.types.title },
     { path: `${path}/priorities`, label: messages.value.priorities.title },
+    { path: `${path}/relationships`, label: messages.value.relationships.title },
   ];
 });
 

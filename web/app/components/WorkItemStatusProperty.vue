@@ -19,7 +19,12 @@ interface RefusedMove {
 const messages = useMessages(workItemStatusMessages);
 const itemTexts = useMessages(workItemMessages);
 const { describeApiError } = useApiErrorMessages();
-const { describeRequirement } = useRequirementTexts();
+const { describeRequirement } = useRequirementTexts(props.workspaceId);
+const { relationships, canEdit: canLink } = useWorkItemRelationships(
+  props.workspaceId,
+  props.openItem,
+  props.item.id,
+);
 const { tree } = useWorkspaceTree();
 const { transitions } = props.openItem;
 const { effective, failure, reload } = useListWorkflow(props.workspaceId, () => {
@@ -53,10 +58,10 @@ const refusal = computed(() =>
 
 const unmet = computed(() =>
   target.value
-    ? readUnmetRequirements(refusal.value).map((requirement) => {
-        const key = findRequiredFieldKey(requirement);
-        return { ...requirement, isMet: key !== undefined && hasWorkItemValue(props.item, key) };
-      })
+    ? readUnmetRequirements(refusal.value).map((requirement) => ({
+        ...requirement,
+        isMet: isMetNow(requirement),
+      }))
     : [],
 );
 const isAllMet = computed(() => unmet.value.length > 0 && unmet.value.every(({ isMet }) => isMet));
@@ -108,15 +113,29 @@ async function cancel(): Promise<void> {
   frame.value?.focus();
 }
 
+/** Whether the user can see that the work item has what the requirement asks for. */
+function isMetNow(requirement: DescribedRequirement): boolean {
+  if (requirement.kind === "relationship") {
+    return hasRelationship(relationships.value, requirement.key);
+  }
+  const key = findRequiredFieldKey(requirement);
+  return key !== undefined && hasWorkItemValue(props.item, key);
+}
+
 /** Leads to the controls of what the requirement asks for, if the user can edit that here. */
 function findRequiredControls(requirement: DescribedRequirement): (() => void) | undefined {
+  if (requirement.kind === "relationship") {
+    return canLink.value ? props.openItem.findSectionControls("relationships") : undefined;
+  }
   const key = findRequiredFieldKey(requirement);
   return key === undefined ? undefined : props.openItem.findControls(key);
 }
 
-function isMissingField(requirement: DescribedRequirement): boolean {
-  const key = findRequiredFieldKey(requirement);
-  return key !== undefined && !hasWorkItemValue(props.item, key);
+/** Whether somebody still has to fill in a field or add a relationship. */
+function isMissing(requirement: DescribedRequirement): boolean {
+  const canBeAdded =
+    requirement.kind === "relationship" || findRequiredFieldKey(requirement) !== undefined;
+  return canBeAdded && !isMetNow(requirement);
 }
 </script>
 
@@ -187,8 +206,12 @@ function isMissingField(requirement: DescribedRequirement): boolean {
       class="space-y-3 outline-none"
     >
       <p>{{ isAllMet ? messages.allMet : messages.unmet }}</p>
-      <TransitionRequirementList v-slot="{ requirement }" :requirements="unmet">
-        <template v-if="isMissingField(requirement)">
+      <TransitionRequirementList
+        v-slot="{ requirement }"
+        :workspace-id="workspaceId"
+        :requirements="unmet"
+      >
+        <template v-if="isMissing(requirement)">
           <Button
             v-if="findRequiredControls(requirement)"
             type="button"

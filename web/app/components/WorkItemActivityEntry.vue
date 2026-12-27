@@ -21,6 +21,13 @@ const action = computed(() => {
   // The API can be newer than this build.
   return kinds[props.entry.kind] ?? messages.value.history.kinds.updated;
 });
+/** The link that this entry is about, if it is about one. */
+const relationship = computed(() => {
+  if (props.entry.kind !== "linked" && props.entry.kind !== "unlinked") return undefined;
+  const [change] = props.entry.changes;
+  const link = readActivityRelationship(change?.after ?? change?.before);
+  return link && { name: link.name, item: describeParts("relationship", link.item) };
+});
 const changes = computed(() =>
   props.entry.changes.map(({ field, before, after }) => ({
     field,
@@ -42,7 +49,10 @@ const fieldNames = computed(() => {
 });
 
 function readValue(field: string, raw: unknown): string {
-  const parts = readActivityValue(raw);
+  return describeParts(field, readActivityValue(raw));
+}
+
+function describeParts(field: string, parts: readonly ActivityValuePart[]): string {
   const texts = parts.flatMap((part) => {
     if (part.kind === "hidden") return [];
     return part.kind === "name" ? part.name : describePlainValue(field, part.value);
@@ -84,7 +94,10 @@ function describeChange(before: string, after: string): string {
         {{ formatDateTime(entry.at) }}
       </time>
     </p>
-    <ul v-if="changes.length > 0" class="space-y-1">
+    <p v-if="relationship" class="wrap-anywhere">
+      <span class="font-medium">{{ relationship.name }}</span> {{ relationship.item }}
+    </p>
+    <ul v-else-if="changes.length > 0" class="space-y-1">
       <li v-for="{ field, name, before, after } in changes" :key="field" class="wrap-anywhere">
         <span class="font-medium">{{ name }}</span>
         <details v-if="isLongText(field)">

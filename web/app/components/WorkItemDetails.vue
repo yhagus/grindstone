@@ -73,6 +73,7 @@ const archivedProject = computed(() => {
       />
       <div class="space-y-8 @3xl:col-start-1">
         <!-- Each further section goes here, as a `<WorkItemSection>` with a name of its own. -->
+        <WorkItemRelationships :workspace="workspace" :open-item="openItem" :item="item" />
         <WorkItemHistory :workspace-id="workspace.id" :item="item" />
       </div>
     </div>

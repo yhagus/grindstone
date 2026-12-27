@@ -34,6 +34,15 @@ export const ADMINISTRATION_SECTIONS: AdministrationSection[] = [
     ],
   },
   {
+    title: defineMessages({ en: "Organization", id: "Organisasi" }),
+    pages: [
+      {
+        path: "/admin/workspaces",
+        label: defineMessages({ en: "Workspaces", id: "Ruang Kerja" }),
+      },
+    ],
+  },
+  {
     title: defineMessages({ en: "System", id: "Sistem" }),
     pages: [
       {

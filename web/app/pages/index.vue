@@ -13,6 +13,7 @@ useHead({ title: () => messages.value.staff.title });
       <h1 class="text-3xl font-semibold tracking-tight">{{ messages.staff.title }}</h1>
       <SignOutButton />
     </div>
+    <MyWorkspaces />
     <UserProfile />
   </div>
 </template>

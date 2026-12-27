@@ -86,7 +86,7 @@ func setIdentity(tx *gorm.DB, userID string, kind biz.IdentityType, enabled bool
 // replaceRoles makes roleIDs the user's only roles, each under the identities
 // it belongs to. Without an administrator role the user stops being an
 // Administrator. A user left without an identity becomes Staff. Call it with
-// the user row locked.
+// the settings and the user row locked.
 func replaceRoles(tx *gorm.DB, userID string, roleIDs []string) error {
 	assignments, err := assign(tx, userID, roleIDs)
 	if err != nil {

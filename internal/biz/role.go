@@ -80,8 +80,11 @@ func permissionWorksUnder(name string, identity IdentityType) bool {
 	return false
 }
 
+// RoleWriter changes roles inside one transaction, which no other change of
+// roles or of their assignments overlaps.
 type RoleWriter interface {
-	LockedRole(string) (Role, error)
+	// Role returns the role with the given ID and its grants, or NotFound.
+	Role(id string) (Role, error)
 	UpdateRole(Role) error
 	DeleteRole(string) error
 	ReplaceGrants(string, []string) error
@@ -132,7 +135,7 @@ func insertRole(ctx context.Context, repo RoleRepo, role Role) (Role, error) {
 		if err := tx.Grant(ctx, role.ID, role.Permissions); err != nil {
 			return err
 		}
-		saved, err := tx.LockedRole(role.ID)
+		saved, err := tx.Role(role.ID)
 		role = saved
 		return err
 	})
@@ -153,7 +156,7 @@ func updateRole(ctx context.Context, repo RoleRepo, id string, patch RolePatch) 
 	}
 	var saved Role
 	err := repo.WithRoleTransaction(ctx, func(tx RoleWriter) error {
-		r, err := tx.LockedRole(id)
+		r, err := tx.Role(id)
 		if err != nil {
 			return err
 		}
@@ -166,19 +169,21 @@ func updateRole(ctx context.Context, repo RoleRepo, id string, patch RolePatch) 
 		if patch.Description != nil {
 			r.Description = *patch.Description
 		}
+		if patch.Permissions != nil {
+			r.Permissions = *patch.Permissions
+			if r.IsSystem && r.Name == AdminRole {
+				r.Permissions = Permissions()
+			}
+		}
 		if err := tx.UpdateRole(r); err != nil {
 			return err
 		}
 		if patch.Permissions != nil {
-			grants := *patch.Permissions
-			if r.IsSystem && r.Name == AdminRole {
-				grants = Permissions()
-			}
-			if err := tx.ReplaceGrants(id, grants); err != nil {
+			if err := tx.ReplaceGrants(id, r.Permissions); err != nil {
 				return err
 			}
 		}
-		saved, err = tx.LockedRole(id)
+		saved, err = tx.Role(id)
 		return err
 	})
 	return saved, err
@@ -187,7 +192,7 @@ func updateRole(ctx context.Context, repo RoleRepo, id string, patch RolePatch) 
 // deleteRole removes the role with the given ID unless it is a system role.
 func deleteRole(ctx context.Context, repo RoleRepo, id string) error {
 	return repo.WithRoleTransaction(ctx, func(tx RoleWriter) error {
-		r, err := tx.LockedRole(id)
+		r, err := tx.Role(id)
 		if err != nil {
 			return err
 		}

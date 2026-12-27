@@ -38,10 +38,11 @@ func Seed(ctx context.Context, repo SeedRepo, email, password string) error {
 				return err
 			}
 			if name == AdminRole {
-				if err := tx.ReplaceGrants(existingID, Permissions()); err != nil {
+				// The account comes first, as users are locked before roles.
+				if err := tx.EnsureAdministrator(admin, existingID); err != nil {
 					return err
 				}
-				return tx.EnsureAdministrator(admin, existingID)
+				return tx.ReplaceGrants(existingID, Permissions())
 			}
 		}
 		return nil

@@ -51,20 +51,39 @@ func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, requir
 	})
 }
 
+// lockSettings locks the row of installation settings until tx ends, before tx
+// locks anything else. Lock rows in this order, so that no two transactions
+// wait for each other:
+//
+//  1. the settings, "UPDATE" to change which roles grant something, who
+//     administers or how users sign in, "SHARE" to create an account
+//  2. users
+//  3. sessions
+//  4. roles
+//  5. invitations
+//
+// Everything that assigns, changes or deletes a role locks the settings, so
+// its locks on roles never wait. An acceptance may therefore lock its
+// invitation before it inserts the account it is for.
+func lockSettings(tx *gorm.DB, strength string) error {
+	var singleton bool
+	return tx.Table("installation_settings").Clauses(clause.Locking{Strength: strength}).Select("singleton").Take(&singleton).Error
+}
+
 // keepAdministrator runs change and returns refusal when it leaves nobody who
 // can administer the installation. The caller must then roll tx back.
 //
 // Run every change that could remove the last active Administrator through
-// this function, before tx locks anything else. The settings row is the one
-// lock they share: two changes that each spare the Administrator the other
-// removes would otherwise both pass.
+// this function, before tx locks anything else. They share the lock on the
+// settings: two changes that each spare the Administrator the other removes
+// would otherwise both pass.
 //
 // An active Administrator has an enabled administrator identity that holds the
 // system role admin, and an enabled provider that permits this identity and
 // knows the user. Local sign-in counts only while the policy allows it.
 // requireVerified also demands a verified email address.
 func keepAdministrator(tx *gorm.DB, requireVerified bool, refusal error, change func() error) error {
-	if err := tx.Exec("SELECT FROM installation_settings FOR UPDATE").Error; err != nil {
+	if err := lockSettings(tx, "UPDATE"); err != nil {
 		return err
 	}
 	if err := change(); err != nil {

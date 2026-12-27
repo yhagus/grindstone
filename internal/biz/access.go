@@ -350,8 +350,8 @@ func requireCovered(grants, had, own grantSet) error {
 // requireDelegable returns DelegationExceeded when the change from before to
 // after gives one of the users with userIDs a grant in any scope that neither
 // they nor the actor held there. The owner is exempt where the assignment in the
-// scope of the whole workspace decides after the change, and nowhere else. Both
-// states have to cover the workspace.
+// scope of the whole workspace decides after the change and no nearer one did
+// before, and nowhere else. Both states have to cover the workspace.
 func requireDelegable(before, after AccessState, actorID string, userIDs []string) error {
 	// sources are the scopes that decide for the user before and after, and for
 	// the actor. Scopes with the same sources have the same answer.
@@ -364,7 +364,9 @@ func requireDelegable(before, after AccessState, actorID string, userIDs []strin
 				continue
 			}
 			checked[from] = true
-			if actorID == before.OwnerID && from.after == before.WorkspaceID {
+			// Removing a nearer assignment is a change of a project or folder.
+			nearer := from.before != "" && from.before != before.WorkspaceID
+			if actorID == before.OwnerID && from.after == before.WorkspaceID && !nearer {
 				continue
 			}
 			had, own := rolesGrant(before.assigned(userID, from.before)), rolesGrant(before.assigned(actorID, from.actor))

@@ -113,12 +113,15 @@ func (w workspaceWriter) LockInvitee(ctx context.Context, issuerID, email string
 	// In the order in which moveAssignments locks several users.
 	err := w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id", "email").
 		Where("id = ? OR email = ?", issuerID, email).Order("id").Find(&rows).Error
+	if err != nil {
+		return "", err
+	}
 	for _, row := range rows {
 		if row.Email == email {
-			return row.ID, err
+			return row.ID, nil
 		}
 	}
-	return "", err
+	return "", nil
 }
 
 func (w workspaceWriter) LockReceivedInvitation(ctx context.Context, id, userID string) (biz.WorkspaceInvitation, error) {

@@ -4,7 +4,7 @@ import { CircleAlert } from "@lucide/vue";
 import { commonMessages } from "~/messages/common";
 import { dashboardMessages } from "~/messages/dashboards";
 
-const { locale } = useLocale();
+const { formatDate } = useDates();
 const common = useMessages(commonMessages);
 const messages = useMessages(dashboardMessages);
 const { describeApiError } = useApiErrorMessages();
@@ -23,7 +23,7 @@ const details = computed(() => {
     { term: text.roles, description: roles.map((role) => role.name).join(", ") || text.noRoles },
     {
       term: text.memberSince,
-      description: new Date(createdAt).toLocaleDateString(locale.value, { dateStyle: "long" }),
+      description: formatDate(createdAt),
     },
   ];
 });

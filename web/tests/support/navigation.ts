@@ -43,7 +43,9 @@ export const NAVIGATION_LANGUAGES = [
     },
     frequentAdministration: ["Overview", "Users", "Sessions", "Workspaces"],
     switchToAdministrator: "Switch to Administrator",
-    appearance: "Appearance",
+    team: "Team",
+    management: "Management",
+    preferences: "Preferences",
     signOut: "Sign out",
   },
   {
@@ -86,7 +88,9 @@ export const NAVIGATION_LANGUAGES = [
     },
     frequentAdministration: ["Ikhtisar", "Pengguna", "Sesi", "Ruang Kerja"],
     switchToAdministrator: "Beralih ke Administrator",
-    appearance: "Tampilan",
+    team: "Tim",
+    management: "Pengelolaan",
+    preferences: "Preferensi",
     signOut: "Keluar",
   },
 ] as const;

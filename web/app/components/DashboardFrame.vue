@@ -25,24 +25,9 @@ const isOpen = computed(
 );
 
 loadProfileForEachPage(props.identity);
-const { sections, breadcrumbs, currentSectionId } = useNavigation(props.identity);
-
-const openWorkspace = useOpenWorkspace();
-const isOpeningWorkspace = useIsOpeningWorkspace();
-const sidebarScope = computed<SidebarScope | undefined>(() => {
-  if (props.identity === "administrator") return props.identity;
-  return openWorkspace.value?.id ?? (isOpeningWorkspace.value ? undefined : props.identity);
-});
-const { sidebar, changeSidebar, toggleGroup } = useSidebar(sidebarScope);
-
-// The open screen is always in sight in the navigation.
-watch(
-  currentSectionId,
-  (id) => {
-    if (id && !sidebar.value.expandedGroups.includes(id)) toggleGroup(id);
-  },
-  { immediate: true },
-);
+loadSidebar(props.identity);
+const { breadcrumbs } = useNavigation(props.identity);
+const { sidebar, changeSidebar, toggleSidebar } = useSidebar(props.identity);
 </script>
 
 <template>
@@ -58,20 +43,16 @@ watch(
           :home-path="HOME_PATHS[identity]"
           class="md:hidden"
         >
-          <NavigationSections
-            :sections="sections"
-            :expanded-groups="sidebar.expandedGroups"
-            @toggle="toggleGroup"
-          />
+          <NavigationPanel :identity="identity" />
         </NavigationDrawer>
         <Button
           variant="ghost"
           size="icon-sm"
           class="hidden touch-target md:inline-flex"
           :aria-label="messages.sidebar"
-          :aria-expanded="!sidebar.isCollapsed"
+          :aria-expanded="!sidebar.collapsed"
           :aria-controls="sidebarId"
-          @click="changeSidebar({ isCollapsed: !sidebar.isCollapsed })"
+          @click="toggleSidebar"
         >
           <PanelLeft aria-hidden="true" />
         </Button>
@@ -93,17 +74,13 @@ watch(
     <div class="flex flex-1">
       <DashboardSidebar
         v-if="isOpen"
-        v-show="!sidebar.isCollapsed"
+        v-show="!sidebar.collapsed"
         :id="sidebarId"
-        :width="sidebar.width"
-        @resize="changeSidebar({ width: $event })"
+        :width="sidebar.sidebarWidth"
+        @resize="changeSidebar({ sidebarWidth: $event })"
       >
         <nav :aria-label="messages.sections[identity]">
-          <NavigationSections
-            :sections="sections"
-            :expanded-groups="sidebar.expandedGroups"
-            @toggle="toggleGroup"
-          />
+          <NavigationPanel :identity="identity" />
         </nav>
       </DashboardSidebar>
 
@@ -119,6 +96,6 @@ watch(
       </div>
     </div>
 
-    <BottomNavigation v-if="isOpen" :sections="sections" />
+    <BottomNavigation v-if="isOpen" :identity="identity" />
   </div>
 </template>

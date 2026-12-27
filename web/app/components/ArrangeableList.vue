@@ -1,0 +1,75 @@
+<script setup lang="ts" generic="Item extends { id: string; label: string }">
+import { ArrowDown, ArrowUp } from "@lucide/vue";
+
+import { navigationMessages } from "~/messages/navigation";
+
+/**
+ * A titled list whose items change places with buttons, which work alike with a mouse, a finger and the
+ * keyboard. The slot holds what else can be done with an item.
+ */
+const props = defineProps<{ title: string; items: Item[]; empty?: string }>();
+const emit = defineEmits<{ move: [id: string, step: -1 | 1] }>();
+defineSlots<{ default(props: { item: Item }): unknown }>();
+
+const messages = useMessages(navigationMessages);
+const titleId = useId();
+const titleElement = useTemplateRef("titleElement");
+/** Read out after each move. */
+const announcement = ref("");
+
+async function handleMove(item: Item, step: -1 | 1, event: MouseEvent): Promise<void> {
+  const button = event.currentTarget;
+  emit("move", item.id, step);
+  await nextTick();
+  const place = props.items.findIndex(({ id }) => id === item.id) + 1;
+  announcement.value = messages.value.customize.moved(item.label, place, props.items.length);
+  // Moving the row takes the focus from its button.
+  if (button instanceof HTMLElement) button.focus();
+}
+
+watch(
+  () => props.items.length,
+  async (count, previous) => {
+    if (count > previous) return;
+    await nextTick();
+    // The button that removed a row had the focus and is gone.
+    if (document.activeElement === document.body) titleElement.value?.focus();
+  },
+);
+</script>
+
+<template>
+  <section :aria-labelledby="titleId" class="min-w-0 space-y-2">
+    <h3 :id="titleId" ref="titleElement" tabindex="-1" class="font-semibold outline-none">
+      {{ title }}
+    </h3>
+    <p role="status" class="sr-only">{{ announcement }}</p>
+    <ul v-if="items.length > 0" class="divide-y border-y text-sm">
+      <li v-for="(item, index) in items" :key="item.id" class="flex items-center gap-1 py-1.5">
+        <span class="mr-auto min-w-0 font-medium wrap-anywhere">{{ item.label }}</span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="touch-target aria-disabled:opacity-50"
+          :aria-label="messages.customize.moveUp(item.label)"
+          :aria-disabled="index === 0"
+          @click="handleMove(item, -1, $event)"
+        >
+          <ArrowUp aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="touch-target aria-disabled:opacity-50"
+          :aria-label="messages.customize.moveDown(item.label)"
+          :aria-disabled="index === items.length - 1"
+          @click="handleMove(item, 1, $event)"
+        >
+          <ArrowDown aria-hidden="true" />
+        </Button>
+        <slot :item="item" />
+      </li>
+    </ul>
+    <p v-else class="text-sm text-muted-foreground">{{ empty }}</p>
+  </section>
+</template>

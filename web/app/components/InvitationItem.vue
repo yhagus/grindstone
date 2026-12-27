@@ -16,7 +16,7 @@ const props = defineProps<{
 /** The invitation is no longer open, so its link is of no use. */
 const emit = defineEmits<{ closed: [] }>();
 
-const { locale } = useLocale();
+const { formatDateTime } = useDates();
 const messages = useMessages(invitationMessages);
 
 const summary = useTemplateRef("summary");
@@ -27,16 +27,12 @@ const wasClosedBefore = ref(false);
 const timing = computed(() => {
   const { status, expiresAt, acceptedAt, revokedAt } = props.invitation;
   const { expiresAt: expires, expiredAt, happenedAt } = messages.value.list;
-  if (status === "open") return expires(formatDate(expiresAt));
-  if (status === "expired") return expiredAt(formatDate(expiresAt));
+  if (status === "open") return expires(formatDateTime(expiresAt));
+  if (status === "expired") return expiredAt(formatDateTime(expiresAt));
 
   const closedAt = status === "accepted" ? acceptedAt : revokedAt;
-  return closedAt ? happenedAt(formatDate(closedAt)) : undefined;
+  return closedAt ? happenedAt(formatDateTime(closedAt)) : undefined;
 });
-
-function formatDate(date: string): string {
-  return new Date(date).toLocaleString(locale.value, { dateStyle: "medium", timeStyle: "short" });
-}
 
 async function handleRevoke(): Promise<void> {
   try {

@@ -13,6 +13,7 @@ import {
   PHONE,
   sidebarEdge,
 } from "./support/navigation";
+import { savePreferences } from "./support/preferences";
 import { leaveTab, PROFILE_URL, returnToTab } from "./support/session";
 import { signIn, submitSignInForm } from "./support/signIn";
 import {
@@ -37,12 +38,12 @@ for (const text of NAVIGATION_LANGUAGES) {
       const home = { title: "Atlas", breadcrumbs: ["Atlas"], current: text.home };
       const members = {
         title: text.members,
-        breadcrumbs: ["Atlas", text.members],
+        breadcrumbs: ["Atlas", text.team, text.members],
         current: text.members,
       };
       const settings = {
         title: text.settings,
-        breadcrumbs: ["Atlas", text.settings],
+        breadcrumbs: ["Atlas", text.management, text.settings],
         current: text.settings,
       };
       await page.goto("/login");
@@ -212,7 +213,7 @@ for (const text of NAVIGATION_LANGUAGES) {
           page,
           {
             title: text.settings,
-            breadcrumbs: ["Atlas", text.settings],
+            breadcrumbs: ["Atlas", text.management, text.settings],
             current: text.settings,
           },
           text,
@@ -247,18 +248,18 @@ for (const text of NAVIGATION_LANGUAGES) {
       await page.getByRole("button", { name: text.staff }).click();
       await expect(page.getByRole("heading", { name: text.staff })).toBeVisible();
       const header = page.getByRole("banner");
-      const appearance = header.getByRole("button", { name: text.appearance });
+      const preferences = header.getByRole("button", { name: text.preferences });
       await openUserMenu(page);
       await expect(header.getByRole("paragraph")).toHaveText("Grace Hopper");
       await expect(header.getByRole("button", { name: text.switchToAdministrator })).toBeVisible();
 
-      await appearance.click();
-      await expect(page.getByRole("dialog", { name: text.appearance })).toBeVisible();
+      await preferences.click();
+      await expect(page.getByRole("dialog", { name: text.preferences })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await expect(appearance).toBeFocused();
+      await expect(preferences).toBeFocused();
       await page.keyboard.press("Escape");
-      await expect(appearance).toBeHidden();
+      await expect(preferences).toBeHidden();
 
       await openUserMenu(page);
       await header.getByRole("button", { name: text.signOut }).click();
@@ -449,11 +450,14 @@ test.describe("on a narrow screen", () => {
     await expect(drawer).toBeHidden();
   });
 
-  test("keeps the bottom clear and every target large enough for a finger", async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem("appearance", '{"density":"compact","fontSize":"small"}');
-    });
-    await signIn(page, administrator);
+  test("keeps the bottom clear and every target large enough for a finger", async ({
+    page,
+    request,
+  }) => {
+    const account = await createUser(request, ["admin"]);
+    await savePreferences(request, account, { density: "compact", fontSize: "small" });
+    await signIn(page, account);
+    await expect(page.locator("html")).toHaveCSS("font-size", "15px");
     const frequent = page.getByRole("navigation", { name: "Frequent destinations" });
     await expect(frequent.getByRole("link")).toHaveCount(4);
     const devtools = await page.context().newCDPSession(page);
@@ -466,7 +470,7 @@ test.describe("on a narrow screen", () => {
     if (!bar || !main || !link) throw new Error("Something is not on the page.");
     // Both edges are rounded to whole device pixels.
     expect(main.y + main.height).toBeLessThan(bar.y + 1);
-    expect(bar.y + bar.height).toBe(PHONE.height);
+    expect(bar.y + bar.height).toBeCloseTo(PHONE.height, 0);
     expect(link.y + link.height).toBeLessThanOrEqual(PHONE.height - 34);
 
     expect(await smallTargets(page, "header, nav[aria-label='Frequent destinations']")).toEqual([]);

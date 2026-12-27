@@ -18,7 +18,7 @@ const messages = useMessages(commonMessages);
       data-slot="dialog-content"
       :class="
         cn(
-          'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-1/2 gap-6 overflow-y-auto rounded-lg border bg-popover p-6 text-popover-foreground shadow-md',
+          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-1/2 flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md',
           props.class,
         )
       "
@@ -29,13 +29,14 @@ const messages = useMessages(commonMessages);
         <Button
           variant="ghost"
           size="icon-sm"
-          class="absolute top-4 right-4"
+          class="absolute top-4 right-4 bg-inherit"
           :aria-label="messages.close"
         >
           <X aria-hidden="true" />
         </Button>
       </DialogClose>
-      <slot />
+      <!-- Only this scrolls, so that the button above stays in sight. -->
+      <div data-slot="dialog-body" class="grid min-h-0 gap-6 overflow-y-auto p-6"><slot /></div>
     </DialogContent>
   </DialogPortal>
 </template>

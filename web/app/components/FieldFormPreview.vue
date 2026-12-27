@@ -2,7 +2,7 @@
 import { fieldSettingsMessages } from "~/messages/fieldSettings";
 
 /** The custom fields of a new work item as people fill them in. What somebody enters here goes nowhere. */
-const props = defineProps<{ fields: readonly FormField[]; isUnsaved: boolean }>();
+const props = defineProps<{ fields: readonly FormField[]; isUnsaved: boolean; listId?: string }>();
 
 const messages = useMessages(fieldSettingsMessages);
 const titleId = useId();
@@ -44,6 +44,7 @@ function enter(fieldId: string, value: CustomFieldValue): void {
           :model-value="readValue(formField)"
           :field="formField.field"
           :is-required="formField.isRequired"
+          :list-id="listId"
           @update:model-value="enter(formField.field.id, $event)"
         />
         <p

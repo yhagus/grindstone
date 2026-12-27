@@ -53,6 +53,10 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   );
   outcome.value = { kind: "saved" };
 });
+const controlTexts = computed(() => {
+  const { save, saving, discard, unsaved } = messages.value.edit;
+  return { submit: save, submitting: saving, discard, unsaved };
+});
 const problem = computed(() => {
   if (isRefusal(error.value, "WORKFLOW_CHANGED")) return workflowTexts.value.changedMeanwhile;
   if (rejectedFields(error.value).length > 0) return messages.value.edit.invalid;
@@ -124,26 +128,12 @@ function handleDiscard(): void {
           <CircleAlert aria-hidden="true" />
           <AlertDescription>{{ problem }}</AlertDescription>
         </Alert>
-        <div class="flex flex-wrap items-center gap-3">
-          <Button
-            type="submit"
-            class="touch-target aria-disabled:opacity-50"
-            :aria-disabled="isSubmitting || !isEdited"
-          >
-            {{ isSubmitting ? messages.edit.saving : messages.edit.save }}
-          </Button>
-          <Button
-            v-if="isEdited"
-            type="button"
-            variant="outline"
-            class="touch-target aria-disabled:opacity-50"
-            :aria-disabled="isSubmitting"
-            @click="!isSubmitting && handleDiscard()"
-          >
-            {{ messages.edit.discard }}
-          </Button>
-          <p v-if="isEdited">{{ messages.edit.unsaved }}</p>
-        </div>
+        <EditControls
+          :texts="controlTexts"
+          :is-edited="isEdited"
+          :is-submitting="isSubmitting"
+          @discard="handleDiscard"
+        />
       </form>
     </template>
   </section>

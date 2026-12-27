@@ -57,25 +57,12 @@ function handleDiscard(): void {
       :description-error="descriptionError"
       :stored="contested"
     />
-    <div class="flex flex-wrap items-center gap-3">
-      <Button
-        type="submit"
-        class="touch-target aria-disabled:opacity-50"
-        :aria-disabled="isSubmitting || !isEdited"
-      >
-        {{ isSubmitting ? messages.workflow.submitting : messages.workflow.submit }}
-      </Button>
-      <Button
-        v-if="isEdited"
-        type="button"
-        variant="outline"
-        class="touch-target"
-        @click="handleDiscard"
-      >
-        {{ messages.workflow.discard }}
-      </Button>
-      <p v-if="isEdited" class="text-sm">{{ messages.workflow.unsaved }}</p>
-      <p v-else-if="wasSaved" role="status" class="text-sm">{{ messages.workflow.saved }}</p>
-    </div>
+    <EditControls
+      :texts="messages.workflow"
+      :is-edited="isEdited"
+      :was-saved="wasSaved"
+      :is-submitting="isSubmitting"
+      @discard="handleDiscard"
+    />
   </form>
 </template>

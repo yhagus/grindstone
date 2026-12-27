@@ -2,8 +2,8 @@
 import { statusCategoryMessages } from "~/messages/statusCategories";
 
 /**
- * The fields of a status category. `stored` holds what the API has now for each field where that differs
- * from the edit of the user after a conflict.
+ * The fields of a status category. `stored` holds what the API has now for each edited field that
+ * somebody else changed too.
  */
 const props = defineProps<{
   nameError?: string;

@@ -1,4 +1,5 @@
 import type { components } from "../generated/api";
+import { FIRST_COLOR } from "./colors";
 import type { StatusCategory } from "./statusCategories";
 import { ROLE_READING_PERMISSIONS } from "./workspaceRoles";
 import type { WorkspacePermission } from "./workspaceRoles";
@@ -19,9 +20,6 @@ export type WorkflowStatusContent = Pick<WorkflowStatus, "name" | "color" | "cat
 /** How many statuses a workflow can have. */
 export const MOST_WORKFLOW_STATUSES = 100;
 
-/** The color of a new status until the user chooses one. */
-const FIRST_STATUS_COLOR = "#8b8d98";
-
 /** Each of them lets a member read the workflows when they have it in only one project or list. */
 export const WORKFLOW_READING_PERMISSIONS_ANYWHERE: readonly WorkspacePermission[] = [
   "membership.assign_roles",
@@ -40,5 +38,5 @@ export const WORKFLOW_READING_PERMISSIONS: readonly WorkspacePermission[] = [
 
 /** A status that the user has not described yet. It starts in the first category. */
 export function startStatus(categories: readonly StatusCategory[]): WorkflowStatusContent {
-  return { name: "", color: FIRST_STATUS_COLOR, categoryId: categories[0]?.id ?? "" };
+  return { name: "", color: FIRST_COLOR, categoryId: categories[0]?.id ?? "" };
 }

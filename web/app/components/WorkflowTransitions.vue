@@ -86,11 +86,9 @@ const problem = computed(() => {
   return describeApiError(error);
 });
 
-function findByEnds(workflow: Workflow, ends: TransitionEnds): NamedTransition | undefined {
-  const target = toTransitionTarget(ends);
-  return listTransitions(workflow).find(
-    ({ transition }) => toTransitionTarget(transition) === target,
-  );
+function findNamed(workflow: Workflow, ends: TransitionEnds): NamedTransition | undefined {
+  const found = findTransition(workflow, ends);
+  return found && listTransitions(workflow).find(({ id }) => id === found.id);
 }
 
 async function add(ends: TransitionEnds): Promise<void> {
@@ -98,7 +96,7 @@ async function add(ends: TransitionEnds): Promise<void> {
   additionError.value = undefined;
   outcome.value = undefined;
 
-  const existing = findByEnds(props.workflow, ends);
+  const existing = findNamed(props.workflow, ends);
   if (existing) {
     selectedId.value = existing.id;
     outcome.value = { kind: "exists", name: existing.name };
@@ -107,7 +105,7 @@ async function add(ends: TransitionEnds): Promise<void> {
 
   pendingAdditions.value++;
   try {
-    const added = findByEnds(await props.change((current) => addTransition(current, ends)), ends);
+    const added = findNamed(await props.change((current) => addTransition(current, ends)), ends);
     // The user may have chosen something else while the request was on its way.
     if (chosenEnds.value === ends) chosenEnds.value = NO_ENDS;
     if (!added) return;

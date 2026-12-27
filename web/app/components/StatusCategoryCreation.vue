@@ -10,7 +10,7 @@ const messages = useMessages(statusCategoryMessages);
 const { categories, reload } = useStatusCategories(props.workspaceId);
 const { createCategory } = useStatusCategoryRequests(props.workspaceId);
 
-const EMPTY: StatusCategoryContent = { name: "", color: "#8b8d98", effect: "not_started" };
+const EMPTY: StatusCategoryContent = { name: "", color: FIRST_COLOR, effect: "not_started" };
 const content = shallowRef(EMPTY);
 reportUnsavedEdits(computed(() => !isSameContent(EMPTY, content.value)));
 /** The name of the category that was created last. */

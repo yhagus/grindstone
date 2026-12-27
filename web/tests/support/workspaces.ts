@@ -109,6 +109,21 @@ export async function createWorkspace(
   });
 }
 
+/** Creates `count` workspaces for the owner, which the API lists before "Zephyr". */
+export async function createWorkspaces(
+  request: APIRequestContext,
+  owner: Account,
+  count: number,
+): Promise<void> {
+  await asAdministrator(request, async (headers) => {
+    for (let number = 1; number <= count; number++) {
+      const data = { name: `Atlas ${number}`, slug: uniqueSlug(), ownerEmail: owner.email };
+      const creation = await request.post(`${apiUrl}/api/v1/workspaces`, { headers, data });
+      expect(creation.status()).toBe(201);
+    }
+  });
+}
+
 /** Invites the address into the workspace as its owner and returns the ID of the invitation. */
 export async function inviteToWorkspace(
   request: APIRequestContext,
@@ -156,15 +171,32 @@ export async function transferOwnership(
   });
 }
 
-/** Ends the membership of the user, as that user. */
-export async function leaveWorkspace(
+/** Changes the name or address of the workspace as its owner. */
+export async function changeWorkspace(
   request: APIRequestContext,
   workspace: Workspace,
+  owner: Account,
+  data: { name?: string; slug?: string },
+): Promise<void> {
+  await asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${workspace.id}`;
+    expect((await request.patch(url, { headers, data })).status()).toBe(200);
+  });
+}
+
+/** Takes the membership away from `member`, as the owner of the workspace. */
+export async function removeMember(
+  request: APIRequestContext,
+  workspace: Workspace,
+  owner: Account,
   member: Account,
 ): Promise<void> {
-  await asUser(request, member, async (headers) => {
-    const url = `${apiUrl}/api/v1/workspaces/${workspace.id}/leave`;
-    expect((await request.post(url, { headers })).status()).toBe(204);
+  await asUser(request, owner, async (headers) => {
+    const membersUrl = `${apiUrl}/api/v1/workspaces/${workspace.id}/members`;
+    const list = await request.get(membersUrl, { headers });
+    const { items }: components["schemas"]["v1ListMembersResponse"] = await list.json();
+    const userId = items.find(({ user }) => user.email === member.email)?.user.id;
+    expect((await request.delete(`${membersUrl}/${userId}`, { headers })).status()).toBe(204);
   });
 }
 

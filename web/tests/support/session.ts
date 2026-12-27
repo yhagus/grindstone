@@ -47,6 +47,11 @@ export async function openPublicPage(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
 }
 
+/** Everything that the pages loaded and Nuxt still holds. */
+export async function readCache(page: Page): Promise<string> {
+  return page.evaluate(() => JSON.stringify(window.useNuxtApp().payload.data));
+}
+
 /** Lets the API handle the request but keeps its answer from the page until `release` is called. */
 export async function holdAnswer(page: Page, url: string) {
   const answered = Promise.withResolvers<void>();

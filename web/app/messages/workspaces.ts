@@ -44,6 +44,16 @@ export const workspaceMessages = defineMessages({
     mine: {
       title: "Your workspaces",
       empty: "You are not a member of any workspace yet.",
+      whatItIs: "A workspace is where a team works together. Only its members see what is in it.",
+      howToJoin:
+        "To join one, ask its owner to invite the email address of your account. Open invitations are listed below.",
+      howToCreate: "You can also create a workspace of your own.",
+    },
+    switcher: {
+      name: "Workspace switcher",
+      /** Read out before the name of the open workspace. */
+      openWorkspace: "Workspace:",
+      choose: "Choose a workspace",
     },
     loading: "Loading the workspace",
     unavailable: {
@@ -103,6 +113,16 @@ export const workspaceMessages = defineMessages({
     mine: {
       title: "Ruang kerja Anda",
       empty: "Anda belum menjadi anggota ruang kerja mana pun.",
+      whatItIs:
+        "Ruang kerja adalah tempat sebuah tim bekerja bersama. Hanya anggotanya yang melihat isinya.",
+      howToJoin:
+        "Untuk bergabung, minta pemiliknya mengundang alamat email akun Anda. Undangan yang terbuka ada di bawah ini.",
+      howToCreate: "Anda juga dapat membuat ruang kerja sendiri.",
+    },
+    switcher: {
+      name: "Pemilih ruang kerja",
+      openWorkspace: "Ruang kerja:",
+      choose: "Pilih ruang kerja",
     },
     loading: "Memuat ruang kerja",
     unavailable: {

@@ -17,12 +17,7 @@ import {
   memberRow,
   transferOnPage,
 } from "./support/workspaceMembers";
-import {
-  addMember,
-  createWorkspace,
-  leaveWorkspace,
-  transferOwnership,
-} from "./support/workspaces";
+import { addMember, createWorkspace, removeMember, transferOwnership } from "./support/workspaces";
 
 for (const text of MEMBER_LANGUAGES) {
   test.describe(`with a browser in ${text.locale}`, () => {
@@ -86,7 +81,10 @@ for (const text of MEMBER_LANGUAGES) {
       await elsewhere.context().close();
     });
 
-    test("refuses a successor who left while the page was open", async ({ page, request }) => {
+    test("refuses a successor who was removed while the page was open", async ({
+      page,
+      request,
+    }) => {
       const owner = await createUser(request, ["user"]);
       const successor = await createUser(request, ["user"]);
       const workspace = await createWorkspace(request, owner);
@@ -94,7 +92,7 @@ for (const text of MEMBER_LANGUAGES) {
       await page.goto(`/${workspace.slug}/members`);
       await submitSignInForm(page, owner, text);
       await expect(memberRow(page, successor.email, text)).toBeVisible();
-      await leaveWorkspace(request, workspace, successor);
+      await removeMember(request, workspace, owner, successor);
 
       await transferOnPage(page, successor, text);
       const refusal = page.getByRole("alert");

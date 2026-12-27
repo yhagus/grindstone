@@ -2,6 +2,12 @@ import type { components } from "~/generated/api";
 
 type Workspace = components["schemas"]["v1WorkspaceView"];
 
+/** The workspace that the API found at `address`. */
+interface AddressAnswer {
+  address: string;
+  workspace: Workspace;
+}
+
 interface WorkspaceAddress {
   /** The workspace at the address of the page, or `undefined` until the API names it. */
   workspace: ComputedRef<Workspace | undefined>;
@@ -9,6 +15,7 @@ interface WorkspaceAddress {
   isUnavailable: ComputedRef<boolean>;
   /** Why the API could not be asked, for `<LoadFailure>`. */
   failure: ComputedRef<unknown>;
+  /** Asks the API again. The workspace stays while this runs, and when the API gives no verdict. */
   reload(): Promise<void>;
   /** Shows what the API answered to a change. A new address then replaces the one of the page. */
   replaceWorkspace(changed: Workspace): void;
@@ -26,26 +33,29 @@ export function useWorkspaceAddress(): WorkspaceAddress {
 
   const { data, error, refresh } = useAsyncData(
     () => addressKey(address.value),
-    async () => {
+    async (): Promise<AddressAnswer> => {
       const slug = address.value;
       const params = { path: { slug } };
       try {
         const workspace = await unwrap($api.GET("/api/v1/workspace-addresses/{slug}", { params }));
         return { address: slug, workspace };
       } catch (failure) {
+        const known = data.value;
+        if (isAnswerFor(slug, known) && !isVerdict(failure)) return known;
         // Nuxt would keep the previous answer in its payload, also after the user lost access.
         delete payload.data[addressKey(slug)];
         throw failure;
       }
     },
+    // The components of a page that opens during a check wait for its answer.
+    { dedupe: "defer" },
   );
 
   // Nuxt keeps the answer for the previous address until the next one arrives. It still counts when
   // the address changed only because the workspace moved there.
   const workspace = computed(() => {
     const found = data.value;
-    const isCurrent = address.value === found?.address || address.value === found?.workspace.slug;
-    return isCurrent ? found?.workspace : undefined;
+    return isAnswerFor(address.value, found) ? found.workspace : undefined;
   });
 
   // The API refuses an address that no workspace can have as invalid.
@@ -60,12 +70,17 @@ export function useWorkspaceAddress(): WorkspaceAddress {
     isUnavailable,
     failure: computed(() => (isUnavailable.value ? undefined : error.value?.cause)),
     async reload() {
-      await refresh();
+      // An answer that is on its way may be from before the user lost access.
+      await refresh({ dedupe: "cancel" });
     },
     replaceWorkspace(changed) {
       data.value = { address: address.value, workspace: changed };
     },
   };
+}
+
+function isAnswerFor(slug: string, answer: AddressAnswer | undefined): answer is AddressAnswer {
+  return slug === answer?.address || slug === answer?.workspace.slug;
 }
 
 function addressKey(slug: string): string {

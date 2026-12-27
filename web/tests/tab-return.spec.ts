@@ -5,6 +5,7 @@ import {
   ENGLISH,
   expectAdministratorDashboard,
   expectStaffDashboard,
+  openUserMenu,
   recordRequests,
   signInWithBothIdentities,
 } from "./support/dashboards";
@@ -41,6 +42,7 @@ test("offers an identity that the user got meanwhile, until it is disabled", asy
   const account = await createUser(request, ["user"]);
   await signIn(page, account);
   const switchButton = page.getByRole("button", { name: ENGLISH.switchToAdministrator });
+  await openUserMenu(page);
   await expect(switchButton).toBeHidden();
 
   await leaveTab(page);
@@ -68,6 +70,7 @@ test("leaves the dashboard of an identity that was disabled meanwhile", async ({
   await returnToTab(page);
 
   await expectStaffDashboard(page);
+  await openUserMenu(page);
   await expect(page.getByRole("button", { name: ENGLISH.switchToAdministrator })).toBeHidden();
 });
 
@@ -128,6 +131,7 @@ for (const { browser, hasLocks } of [
       await expectAdministratorDashboard(tab);
       await leaveTab(tab);
     }
+    await openUserMenu(first);
     await first.getByRole("button", { name: ENGLISH.switchToStaff }).click();
     await expectStaffDashboard(first);
     const refreshes = others.map((tab) => recordRequests(tab, "POST", REFRESH_URL));

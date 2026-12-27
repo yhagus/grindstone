@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { openUserMenu } from "../support/dashboards";
 import { apiUrl } from "../support/environment";
 import { submitSignInForm } from "../support/signIn";
 
@@ -33,10 +34,14 @@ test("offers a person only what each sign-in permits", async ({ page, context })
   }
   expect(visited).not.toContain("/choose");
   await expect(page.getByRole("region", { name: "Your profile" })).toContainText(email);
+  await openUserMenu(page);
   await expect(page.getByRole("button", { name: "Switch to Administrator" })).toBeHidden();
+  await page.keyboard.press("Escape");
   await page.getByRole("combobox", { name: "Language" }).selectOption("Bahasa Indonesia");
   await expect(page.getByRole("heading", { name: "Dasbor Staf" })).toBeVisible();
+  await openUserMenu(page);
   await expect(page.getByRole("button", { name: "Beralih ke Administrator" })).toBeHidden();
+  await page.keyboard.press("Escape");
   await page.getByRole("combobox", { name: "Bahasa" }).selectOption("English");
 
   const refusal = await page.evaluate(async () => {
@@ -51,5 +56,6 @@ test("offers a person only what each sign-in permits", async ({ page, context })
   await submitSignInForm(page, { email, password });
   await page.getByRole("button", { name: "Administrator dashboard" }).click();
   await expect(page.getByRole("heading", { name: "Administrator dashboard" })).toBeVisible();
+  await openUserMenu(page);
   await expect(page.getByRole("button", { name: "Switch to Staff" })).toBeVisible();
 });

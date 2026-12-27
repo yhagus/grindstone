@@ -1,0 +1,134 @@
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+/** What the frame of both dashboards says in each language. */
+export const NAVIGATION_LANGUAGES = [
+  {
+    locale: "en-US",
+    password: "Password",
+    signIn: "Sign in",
+    staff: "Staff dashboard",
+    administrator: "Administrator dashboard",
+    staffNavigation: "Staff navigation",
+    administration: "Administration",
+    frequent: "Frequent destinations",
+    breadcrumbs: "Breadcrumbs",
+    menu: "Menu",
+    sidebar: "Sidebar",
+    sidebarWidth: "Sidebar width",
+    narrower: "Narrower sidebar",
+    wider: "Wider sidebar",
+    overview: "Overview",
+    createWorkspace: "Create a workspace",
+    home: "Home",
+    members: "Members",
+    settings: "Settings",
+    settingsForOwner: "Only the owner of this workspace can change its settings.",
+    accessManagement: "Access Management",
+    users: "Users",
+    administrationLinks: [
+      "Overview",
+      "Users",
+      "Identities",
+      "Administrators",
+      "Sessions",
+      "Invitations",
+      "Workspaces",
+      "Authentication",
+    ],
+    administrationGroups: {
+      "Access Management": ["Users", "Identities", "Administrators", "Sessions", "Invitations"],
+      Organization: ["Workspaces"],
+      System: ["Authentication"],
+    },
+    frequentAdministration: ["Overview", "Users", "Sessions", "Workspaces"],
+    switchToAdministrator: "Switch to Administrator",
+    appearance: "Appearance",
+    signOut: "Sign out",
+  },
+  {
+    locale: "id-ID",
+    password: "Kata sandi",
+    signIn: "Masuk",
+    staff: "Dasbor Staf",
+    administrator: "Dasbor Administrator",
+    staffNavigation: "Navigasi Staf",
+    administration: "Administrasi",
+    frequent: "Tujuan yang sering dibuka",
+    breadcrumbs: "Jejak halaman",
+    menu: "Menu",
+    sidebar: "Bilah sisi",
+    sidebarWidth: "Lebar bilah sisi",
+    narrower: "Persempit bilah sisi",
+    wider: "Perlebar bilah sisi",
+    overview: "Ikhtisar",
+    createWorkspace: "Buat ruang kerja baru",
+    home: "Beranda",
+    members: "Anggota",
+    settings: "Pengaturan",
+    settingsForOwner: "Hanya pemilik ruang kerja ini yang dapat mengubah pengaturannya.",
+    accessManagement: "Manajemen Akses",
+    users: "Pengguna",
+    administrationLinks: [
+      "Ikhtisar",
+      "Pengguna",
+      "Identitas",
+      "Para Administrator",
+      "Sesi",
+      "Undangan",
+      "Ruang Kerja",
+      "Autentikasi",
+    ],
+    administrationGroups: {
+      "Manajemen Akses": ["Pengguna", "Identitas", "Para Administrator", "Sesi", "Undangan"],
+      Organisasi: ["Ruang Kerja"],
+      Sistem: ["Autentikasi"],
+    },
+    frequentAdministration: ["Ikhtisar", "Pengguna", "Sesi", "Ruang Kerja"],
+    switchToAdministrator: "Beralih ke Administrator",
+    appearance: "Tampilan",
+    signOut: "Keluar",
+  },
+] as const;
+
+export const [ENGLISH] = NAVIGATION_LANGUAGES;
+type Text = (typeof NAVIGATION_LANGUAGES)[number];
+
+export const PHONE = { width: 320, height: 640 };
+
+/** What the frame says about the open page. */
+interface Place {
+  title: string;
+  breadcrumbs: string[];
+  /** The highlighted link of the navigation. */
+  current: string;
+}
+
+/** Expects that the title, the breadcrumbs and the highlighted link name the same page. */
+export async function expectPlace(page: Page, place: Place, text: Text): Promise<void> {
+  const breadcrumbs = page.getByRole("navigation", { name: text.breadcrumbs });
+  await expect(page).toHaveTitle(`${place.title} - Web application`);
+  await expect(breadcrumbs.getByRole("listitem")).toHaveText(place.breadcrumbs);
+  await expect(breadcrumbs.locator("[aria-current=page]")).toHaveText(
+    place.breadcrumbs.at(-1) ?? "nothing",
+  );
+  const highlighted = page
+    .getByRole("navigation")
+    .filter({ visible: true })
+    .getByRole("link")
+    .and(page.locator("[aria-current=page]"));
+  await expect(highlighted).toHaveText([place.current]);
+}
+
+export function sidebarEdge(page: Page, text: Text = ENGLISH): Locator {
+  return page.getByRole("separator", { name: text.sidebarWidth });
+}
+
+/** Expects the sidebar and what it leaves for the page to be as wide as the user chose. */
+export async function expectSidebarWidth(page: Page, width: number): Promise<void> {
+  await expect(sidebarEdge(page)).toHaveAttribute("aria-valuenow", String(width));
+  // The page keeps 32 pixels between the sidebar and its text.
+  await expect
+    .poll(async () => (await page.getByRole("main").boundingBox())?.x)
+    .toBeCloseTo(width + 32, 0);
+}

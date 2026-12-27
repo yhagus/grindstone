@@ -5,6 +5,7 @@ import { apiUrl } from "./support/environment";
 import { holdAnswer, leaveTab, returnToTab } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
 import {
+  breadcrumb,
   changeWorkspace,
   createWorkspace,
   ENGLISH,
@@ -24,7 +25,7 @@ for (const text of LANGUAGES) {
       const owner = await createUser(request, ["user"]);
       const workspace = await createWorkspace(request, owner, "Atlas");
       const newSlug = uniqueSlug();
-      await page.goto(`/${workspace.slug}`);
+      await page.goto(`/${workspace.slug}/settings`);
       await submitSignInForm(page, owner, text);
       const name = page.getByLabel(text.name, { exact: true });
       await expect(name).toHaveValue("Atlas");
@@ -37,7 +38,7 @@ for (const text of LANGUAGES) {
       await page.getByRole("button", { name: text.save }).click();
 
       await expect(page.getByText(text.saved)).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
+      await expect(breadcrumb(page, "Borealis")).toBeVisible();
       expect(await readWorkspace(request, workspace, owner)).toEqual({
         name: "Borealis",
         slug: newSlug,
@@ -48,7 +49,7 @@ for (const text of LANGUAGES) {
       const owner = await createUser(request, ["user"]);
       const workspace = await createWorkspace(request, owner, "Atlas");
       const currentSlug = uniqueSlug();
-      await page.goto(`/${workspace.slug}`);
+      await page.goto(`/${workspace.slug}/settings`);
       await submitSignInForm(page, owner, text);
       const name = page.getByLabel(text.name, { exact: true });
       const address = page.getByRole("textbox", { name: text.address });
@@ -58,7 +59,7 @@ for (const text of LANGUAGES) {
       await leaveTab(page);
       await changeWorkspace(request, workspace, owner, { name: "Borealis", slug: currentSlug });
       await returnToTab(page);
-      await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
+      await expect(breadcrumb(page, "Borealis")).toBeVisible();
       await expect(name).toHaveValue("Aurora");
       await expect(address).toHaveValue(workspace.slug);
 
@@ -74,7 +75,7 @@ for (const text of LANGUAGES) {
       await name.fill("Aurora");
       await save.click();
       await expect(page.getByText(text.saved)).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Aurora" })).toBeVisible();
+      await expect(breadcrumb(page, "Aurora")).toBeVisible();
     });
   });
 }
@@ -83,7 +84,7 @@ test("shows a change that the page had not noticed before the save", async ({ pa
   const owner = await createUser(request, ["user"]);
   const workspace = await createWorkspace(request, owner, "Atlas");
   const currentSlug = uniqueSlug();
-  await page.goto(`/${workspace.slug}`);
+  await page.goto(`/${workspace.slug}/settings`);
   await submitSignInForm(page, owner);
   const name = page.getByLabel("Name", { exact: true });
   await name.fill("Aurora");
@@ -93,15 +94,15 @@ test("shows a change that the page had not noticed before the save", async ({ pa
 
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(ENGLISH.changedMeanwhile);
   await expect(name).toHaveValue("Borealis");
-  await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
-  await expect(page).toHaveURL(`/${currentSlug}`);
+  await expect(breadcrumb(page, "Borealis")).toBeVisible();
+  await expect(page).toHaveURL(`/${currentSlug}/settings`);
 });
 
 test("keeps the edit when the current values cannot be loaded", async ({ page, request }) => {
   const owner = await createUser(request, ["user"]);
   const workspace = await createWorkspace(request, owner, "Atlas");
   const workspaceUrl = `${apiUrl}/api/v1/workspaces/${workspace.id}`;
-  await page.goto(`/${workspace.slug}`);
+  await page.goto(`/${workspace.slug}/settings`);
   await submitSignInForm(page, owner);
   const name = page.getByLabel("Name", { exact: true });
   const save = page.getByRole("button", { name: "Save changes" });
@@ -127,7 +128,7 @@ test("keeps the edit when the current values cannot be loaded", async ({ page, r
 test("keeps what the owner types while a save is on its way", async ({ page, request }) => {
   const owner = await createUser(request, ["user"]);
   const workspace = await createWorkspace(request, owner, "Atlas");
-  await page.goto(`/${workspace.slug}`);
+  await page.goto(`/${workspace.slug}/settings`);
   await submitSignInForm(page, owner);
   const name = page.getByLabel("Name", { exact: true });
   const save = page.getByRole("button", { name: "Save changes" });
@@ -139,8 +140,8 @@ test("keeps what the owner types while a save is on its way", async ({ page, req
   await name.fill("Aurora");
   answer.release();
 
-  await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
+  await expect(breadcrumb(page, "Borealis")).toBeVisible();
   await expect(name).toHaveValue("Aurora");
   await save.click();
-  await expect(page.getByRole("heading", { name: "Aurora" })).toBeVisible();
+  await expect(breadcrumb(page, "Aurora")).toBeVisible();
 });

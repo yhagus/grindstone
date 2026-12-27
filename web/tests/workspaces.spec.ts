@@ -206,6 +206,45 @@ for (const text of LANGUAGES) {
       await expect(page.getByRole("main").getByRole("alert")).toHaveText(text.ownerRequired);
     });
 
+    test("takes the owner's address from an Administrator who cannot search for users", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const slug = uniqueSlug();
+      // The list is by name, so this one is on its first page.
+      const name = `0 Atlas ${slug}`;
+      await page.goto("/login?redirect=/admin/workspaces");
+      await submitSignInForm(
+        page,
+        await createUserWithPermission(request, "workspaces:create", "workspaces:read"),
+        text,
+      );
+      await page.getByLabel(text.name, { exact: true }).fill(name);
+      await page.getByRole("textbox", { name: text.address }).fill(slug);
+      await page.getByLabel(text.searchLabel).fill(owner.name);
+      await page.getByRole("button", { name: text.search }).click();
+
+      const ownerEmail = page.getByLabel(text.requiredOwnerEmail);
+      await expect(ownerEmail).toBeFocused();
+      await expect(ownerEmail).toHaveAccessibleDescription(text.searchForbidden);
+      await expect(page.getByLabel(text.searchLabel)).toBeHidden();
+      await expect(page.getByLabel(text.name, { exact: true })).toHaveValue(name);
+
+      await page.getByRole("button", { name: text.create }).click();
+      await expect(ownerEmail).toHaveAccessibleDescription(text.emailInvalid);
+      await ownerEmail.fill(owner.email);
+      await page.getByRole("button", { name: text.create }).click();
+
+      await expect(page.getByText(text.createdFor(name, owner.email))).toBeVisible();
+      await expect(ownerEmail).toHaveValue("");
+      await expect(
+        page.getByRole("region", { name: text.allWorkspaces }).getByRole("listitem").filter({
+          hasText: name,
+        }),
+      ).toContainText(owner.email);
+    });
+
     test("refuses an Administrator without the permission", async ({ page, request }) => {
       await page.goto("/login?redirect=/admin/workspaces");
       await submitSignInForm(page, await createUserWithPermission(request, "settings:read"), text);

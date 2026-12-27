@@ -1628,13 +1628,15 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "folderId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -1989,13 +1991,15 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "listId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -2571,13 +2575,15 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "projectId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -2653,13 +2659,15 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "projectId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "body",
@@ -2845,13 +2853,15 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "projectId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "body",
@@ -3290,7 +3300,8 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "page",
@@ -3335,7 +3346,8 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -3364,7 +3376,8 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "body",
@@ -3400,13 +3413,15 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "deletionId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -3434,13 +3449,15 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "deletionId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "body",
@@ -6355,6 +6372,7 @@
       "properties": {
         "id": {
           "type": "string",
+          "format": "uuid",
           "description": "The ID of the deletion."
         },
         "kind": {
@@ -6367,13 +6385,15 @@
           "description": "What was deleted."
         },
         "resourceId": {
-          "type": "string"
+          "type": "string",
+          "format": "uuid"
         },
         "name": {
           "type": "string"
         },
         "projectId": {
-          "type": "string"
+          "type": "string",
+          "format": "uuid"
         },
         "projectName": {
           "type": "string",
@@ -6417,7 +6437,8 @@
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "format": "uuid"
         },
         "name": {
           "type": "string"

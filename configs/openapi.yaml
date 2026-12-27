@@ -1208,6 +1208,48 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.Tree.Node.id
       option: *uuid
+    - field: api.workspace.v1.ArchiveProjectRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ArchiveProjectRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.UnarchiveProjectRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnarchiveProjectRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteProjectRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteProjectRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteFolderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteFolderRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteListRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteListRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ListTrashRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RestoreDeletionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RestoreDeletionRequest.deletion_id
+      option: *uuid
+    - field: api.workspace.v1.PurgeDeletionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PurgeDeletionRequest.deletion_id
+      option: *uuid
+    - field: api.workspace.v1.GetTrashSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTrashSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.TrashItem.id
+      option: *uuid
+    - field: api.workspace.v1.TrashItem.resource_id
+      option: *uuid
+    - field: api.workspace.v1.TrashItem.project_id
+      option: *uuid
+    - field: api.workspace.v1.TrashItem.User.id
+      option: *uuid
     - field: api.workspace.v1.Tree.Node.project_id
       option: *uuid
     - field: api.workspace.v1.GetTreeRequest.workspace_id

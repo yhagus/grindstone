@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"grindstone/internal/conf"
 	"grindstone/internal/data"
@@ -46,6 +47,45 @@ func (s *State) exec(t *testing.T, query string, args ...any) {
 	t.Helper()
 	if _, err := s.db.ExecContext(t.Context(), query, args...); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// HoldRow locks the row of table with id, as a slow transaction does. Call
+// release to end it.
+func (s *State) HoldRow(t *testing.T, table, id string) (release func()) {
+	t.Helper()
+	tx, err := s.db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback() }) // Does nothing after release.
+	var locked int
+	if err := tx.QueryRowContext(t.Context(), "SELECT 1 FROM "+table+" WHERE id = $1 FOR UPDATE", id).Scan(&locked); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		t.Helper()
+		if err := tx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// AwaitBlocked waits until n transactions wait for a lock.
+func (s *State) AwaitBlocked(t *testing.T, n int) {
+	t.Helper()
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		var blocked int
+		err := s.db.QueryRowContext(t.Context(), "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").Scan(&blocked)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if blocked == n {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d transactions wait for a lock, want %d", blocked, n)
+		}
 	}
 }
 

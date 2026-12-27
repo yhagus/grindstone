@@ -23,6 +23,7 @@ const (
 	WorkspaceService_ListWorkspaces_FullMethodName             = "/api.workspace.v1.WorkspaceService/ListWorkspaces"
 	WorkspaceService_GetWorkspace_FullMethodName               = "/api.workspace.v1.WorkspaceService/GetWorkspace"
 	WorkspaceService_UpdateWorkspace_FullMethodName            = "/api.workspace.v1.WorkspaceService/UpdateWorkspace"
+	WorkspaceService_TransferOwnership_FullMethodName          = "/api.workspace.v1.WorkspaceService/TransferOwnership"
 	WorkspaceService_FindWorkspace_FullMethodName              = "/api.workspace.v1.WorkspaceService/FindWorkspace"
 	WorkspaceService_ListInstallationWorkspaces_FullMethodName = "/api.workspace.v1.WorkspaceService/ListInstallationWorkspaces"
 )
@@ -37,6 +38,7 @@ type WorkspaceServiceClient interface {
 	ListWorkspaces(ctx context.Context, in *ListWorkspacesRequest, opts ...grpc.CallOption) (*ListWorkspacesResponse, error)
 	GetWorkspace(ctx context.Context, in *GetWorkspaceRequest, opts ...grpc.CallOption) (*WorkspaceView, error)
 	UpdateWorkspace(ctx context.Context, in *UpdateWorkspaceRequest, opts ...grpc.CallOption) (*WorkspaceView, error)
+	TransferOwnership(ctx context.Context, in *TransferOwnershipRequest, opts ...grpc.CallOption) (*WorkspaceView, error)
 	FindWorkspace(ctx context.Context, in *FindWorkspaceRequest, opts ...grpc.CallOption) (*WorkspaceView, error)
 	ListInstallationWorkspaces(ctx context.Context, in *ListInstallationWorkspacesRequest, opts ...grpc.CallOption) (*ListInstallationWorkspacesResponse, error)
 }
@@ -89,6 +91,16 @@ func (c *workspaceServiceClient) UpdateWorkspace(ctx context.Context, in *Update
 	return out, nil
 }
 
+func (c *workspaceServiceClient) TransferOwnership(ctx context.Context, in *TransferOwnershipRequest, opts ...grpc.CallOption) (*WorkspaceView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkspaceView)
+	err := c.cc.Invoke(ctx, WorkspaceService_TransferOwnership_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workspaceServiceClient) FindWorkspace(ctx context.Context, in *FindWorkspaceRequest, opts ...grpc.CallOption) (*WorkspaceView, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(WorkspaceView)
@@ -119,6 +131,7 @@ type WorkspaceServiceServer interface {
 	ListWorkspaces(context.Context, *ListWorkspacesRequest) (*ListWorkspacesResponse, error)
 	GetWorkspace(context.Context, *GetWorkspaceRequest) (*WorkspaceView, error)
 	UpdateWorkspace(context.Context, *UpdateWorkspaceRequest) (*WorkspaceView, error)
+	TransferOwnership(context.Context, *TransferOwnershipRequest) (*WorkspaceView, error)
 	FindWorkspace(context.Context, *FindWorkspaceRequest) (*WorkspaceView, error)
 	ListInstallationWorkspaces(context.Context, *ListInstallationWorkspacesRequest) (*ListInstallationWorkspacesResponse, error)
 	mustEmbedUnimplementedWorkspaceServiceServer()
@@ -142,6 +155,9 @@ func (UnimplementedWorkspaceServiceServer) GetWorkspace(context.Context, *GetWor
 }
 func (UnimplementedWorkspaceServiceServer) UpdateWorkspace(context.Context, *UpdateWorkspaceRequest) (*WorkspaceView, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateWorkspace not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) TransferOwnership(context.Context, *TransferOwnershipRequest) (*WorkspaceView, error) {
+	return nil, status.Error(codes.Unimplemented, "method TransferOwnership not implemented")
 }
 func (UnimplementedWorkspaceServiceServer) FindWorkspace(context.Context, *FindWorkspaceRequest) (*WorkspaceView, error) {
 	return nil, status.Error(codes.Unimplemented, "method FindWorkspace not implemented")
@@ -242,6 +258,24 @@ func _WorkspaceService_UpdateWorkspace_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkspaceService_TransferOwnership_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransferOwnershipRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).TransferOwnership(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_TransferOwnership_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).TransferOwnership(ctx, req.(*TransferOwnershipRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkspaceService_FindWorkspace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(FindWorkspaceRequest)
 	if err := dec(in); err != nil {
@@ -300,6 +334,10 @@ var WorkspaceService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateWorkspace",
 			Handler:    _WorkspaceService_UpdateWorkspace_Handler,
+		},
+		{
+			MethodName: "TransferOwnership",
+			Handler:    _WorkspaceService_TransferOwnership_Handler,
 		},
 		{
 			MethodName: "FindWorkspace",

@@ -304,7 +304,7 @@ openapiOptions:
     - message: api.auth.v1.Preferences
       option: {jsonSchema: {required: [theme, accent, density, fontSize, motion, sidebarAppearance, language, timeZone, dateFormat, timeFormat, firstWeekday, singleKeyShortcuts]}}
     - message: api.workspace.v1.Navigation
-      option: {jsonSchema: {required: [sidebarWidth, collapsed, expandedGroups, hiddenSections, sectionOrder, favorites]}}
+      option: {jsonSchema: {required: [sidebarWidth, collapsed, collapsedGroups, hiddenSections, sectionOrder, favorites]}}
     - message: api.workspace.v1.Favorite
       option: {jsonSchema: {required: [type, id]}}
     - message: api.settings.v1.AdmissionSettings
@@ -419,7 +419,7 @@ openapiOptions:
       option: *single_key_shortcuts
 
     - field: api.workspace.v1.Navigation.sidebar_width
-      option: &sidebarWidth {description: In CSS pixels., minimum: 160, maximum: 640}
+      option: &sidebarWidth {description: In CSS pixels., minimum: 200, maximum: 480}
     - field: api.workspace.v1.UpdateNavigationRequest.sidebar_width
       option: *sidebarWidth
     - field: api.workspace.v1.Navigation.favorites

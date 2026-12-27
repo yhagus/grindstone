@@ -22,7 +22,7 @@ func (s *NavigationService) GetNavigation(ctx context.Context, in *v1.GetNavigat
 }
 
 func (s *NavigationService) UpdateNavigation(ctx context.Context, in *v1.UpdateNavigationRequest) (*v1.Navigation, error) {
-	patch := biz.NavigationPatch{Collapsed: in.Collapsed, ExpandedGroups: names(in.ExpandedGroups),
+	patch := biz.NavigationPatch{Collapsed: in.Collapsed, CollapsedGroups: names(in.CollapsedGroups),
 		HiddenSections: names(in.HiddenSections), SectionOrder: names(in.SectionOrder)}
 	if in.SidebarWidth != nil {
 		width := int(*in.SidebarWidth)
@@ -53,7 +53,7 @@ func names(in *v1.NavigationNames) *[]string {
 
 func navigation(n biz.Navigation) *v1.Navigation {
 	out := &v1.Navigation{SidebarWidth: int32(n.SidebarWidth), Collapsed: n.Collapsed,
-		ExpandedGroups: n.ExpandedGroups, HiddenSections: n.HiddenSections, SectionOrder: n.SectionOrder}
+		CollapsedGroups: n.CollapsedGroups, HiddenSections: n.HiddenSections, SectionOrder: n.SectionOrder}
 	for _, f := range n.Favorites {
 		out.Favorites = append(out.Favorites, &v1.Favorite{Type: string(f.Type), Id: f.ID})
 	}

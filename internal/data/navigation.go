@@ -9,14 +9,14 @@ import (
 )
 
 type workspaceNavigation struct {
-	WorkspaceID    string `gorm:"primaryKey"`
-	UserID         string `gorm:"primaryKey"`
-	SidebarWidth   int
-	Collapsed      bool
-	ExpandedGroups []string           `gorm:"serializer:json"`
-	HiddenSections []string           `gorm:"serializer:json"`
-	SectionOrder   []string           `gorm:"serializer:json"`
-	Favorites      []favoriteDocument `gorm:"serializer:json"`
+	WorkspaceID     string `gorm:"primaryKey"`
+	UserID          string `gorm:"primaryKey"`
+	SidebarWidth    int
+	Collapsed       bool
+	CollapsedGroups []string           `gorm:"serializer:json"`
+	HiddenSections  []string           `gorm:"serializer:json"`
+	SectionOrder    []string           `gorm:"serializer:json"`
+	Favorites       []favoriteDocument `gorm:"serializer:json"`
 }
 
 // favoriteDocument is a favorite as the database stores it.
@@ -27,7 +27,7 @@ type favoriteDocument struct {
 
 func navigationRow(workspaceID, userID string, n biz.Navigation) workspaceNavigation {
 	row := workspaceNavigation{WorkspaceID: workspaceID, UserID: userID, SidebarWidth: n.SidebarWidth, Collapsed: n.Collapsed,
-		ExpandedGroups: n.ExpandedGroups, HiddenSections: n.HiddenSections, SectionOrder: n.SectionOrder, Favorites: []favoriteDocument{}}
+		CollapsedGroups: n.CollapsedGroups, HiddenSections: n.HiddenSections, SectionOrder: n.SectionOrder, Favorites: []favoriteDocument{}}
 	for _, f := range n.Favorites {
 		row.Favorites = append(row.Favorites, favoriteDocument(f))
 	}
@@ -36,7 +36,7 @@ func navigationRow(workspaceID, userID string, n biz.Navigation) workspaceNaviga
 
 func (row workspaceNavigation) entity() biz.Navigation {
 	n := biz.Navigation{SidebarWidth: row.SidebarWidth, Collapsed: row.Collapsed,
-		ExpandedGroups: row.ExpandedGroups, HiddenSections: row.HiddenSections, SectionOrder: row.SectionOrder}
+		CollapsedGroups: row.CollapsedGroups, HiddenSections: row.HiddenSections, SectionOrder: row.SectionOrder}
 	for _, f := range row.Favorites {
 		n.Favorites = append(n.Favorites, biz.Favorite(f))
 	}

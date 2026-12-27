@@ -24,7 +24,7 @@ CREATE TABLE workspace_navigations (
     user_id uuid NOT NULL,
     sidebar_width integer NOT NULL,
     collapsed boolean NOT NULL,
-    expanded_groups jsonb NOT NULL,
+    collapsed_groups jsonb NOT NULL,
     hidden_sections jsonb NOT NULL,
     section_order jsonb NOT NULL,
     favorites jsonb NOT NULL,

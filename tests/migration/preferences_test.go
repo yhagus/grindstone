@@ -191,7 +191,7 @@ func testSimultaneousPreferences(t *testing.T, a identityAdmin) {
 }
 
 // defaultNavigation is what a member has who never arranged the sidebar.
-const defaultNavigation = `{"sidebarWidth":256,"collapsed":false,"expandedGroups":[],"hiddenSections":[],"sectionOrder":[],"favorites":[]}`
+const defaultNavigation = `{"sidebarWidth":240,"collapsed":false,"collapsedGroups":[],"hiddenSections":[],"sectionOrder":[],"favorites":[]}`
 
 func navigationPath(workspaceID string) string { return "workspaces/" + workspaceID + "/navigation" }
 
@@ -223,19 +223,19 @@ func testNavigation(t *testing.T, a identityAdmin) {
 
 	want := with(t, defaultNavigation, `{"collapsed":true}`)
 	a.arrange(t, owner, first.ID, `{"collapsed":true}`, want)
-	const all = `{"sidebarWidth":320,"collapsed":false,"expandedGroups":["work","folder:01930000-0000-7000-8000-00000000dead"],
+	const all = `{"sidebarWidth":320,"collapsed":false,"collapsedGroups":["work","folder:01930000-0000-7000-8000-00000000dead"],
 		"hiddenSections":["reports"],"sectionOrder":["work","people","reports"],
 		"favorites":[{"type":"destination","id":"settings"},{"type":"destination","id":"home"}]}`
 	a.arrange(t, owner, first.ID, all, all)
 	// A list is replaced as a whole, and an empty one clears it.
-	const changes = `{"sidebarWidth":160,"expandedGroups":[],"sectionOrder":["people","work"],"favorites":[{"type":"destination","id":"home"},{"type":"destination","id":"members"}]}`
+	const changes = `{"sidebarWidth":200,"collapsedGroups":[],"sectionOrder":["people","work"],"favorites":[{"type":"destination","id":"home"},{"type":"destination","id":"members"}]}`
 	want = with(t, all, changes)
 	a.arrange(t, owner, first.ID, changes, want)
 	a.arrange(t, owner, first.ID, `{}`, want)
 
 	a.requireNavigation(t, owner, second.ID, defaultNavigation)
 	a.requireNavigation(t, member, first.ID, defaultNavigation)
-	a.arrange(t, owner, second.ID, `{"sidebarWidth":640}`, with(t, defaultNavigation, `{"sidebarWidth":640}`))
+	a.arrange(t, owner, second.ID, `{"sidebarWidth":480}`, with(t, defaultNavigation, `{"sidebarWidth":480}`))
 	a.arrange(t, member, first.ID, `{"sidebarWidth":200}`, with(t, defaultNavigation, `{"sidebarWidth":200}`))
 	a.requireNavigation(t, owner, first.ID, want)
 	if after := a.audited(t); after != seen {
@@ -290,8 +290,8 @@ func testRefusedNavigation(t *testing.T, a identityAdmin) {
 	a.create(t, "nav-strict")
 	w := a.newWorkspace(t, "nav-strict", "nav-strict")
 	token := a.signIn(t, "nav-strict").AccessToken
-	want := with(t, defaultNavigation, `{"expandedGroups":`+jsonNames(100, 64)+`,"favorites":[{"type":"destination","id":"home"}]}`)
-	a.arrange(t, token, w.ID, `{"expandedGroups":`+jsonNames(100, 64)+`,"favorites":[{"type":"destination","id":"home"}]}`, want)
+	want := with(t, defaultNavigation, `{"collapsedGroups":`+jsonNames(100, 64)+`,"favorites":[{"type":"destination","id":"home"}]}`)
+	a.arrange(t, token, w.ID, `{"collapsedGroups":`+jsonNames(100, 64)+`,"favorites":[{"type":"destination","id":"home"}]}`, want)
 
 	pinned := func(n int) string {
 		favorites := make([]string, n)
@@ -301,10 +301,10 @@ func testRefusedNavigation(t *testing.T, a identityAdmin) {
 		return "[" + strings.Join(favorites, ",") + "]"
 	}
 	for _, tt := range []struct{ name, field, value string }{
-		{"too narrow", "sidebarWidth", "159"},
-		{"too wide", "sidebarWidth", "641"},
-		{"too many groups", "expandedGroups", jsonNames(101, 3)},
-		{"a long name", "expandedGroups", jsonNames(1, 65)},
+		{"too narrow", "sidebarWidth", "199"},
+		{"too wide", "sidebarWidth", "481"},
+		{"too many groups", "collapsedGroups", jsonNames(101, 3)},
+		{"a long name", "collapsedGroups", jsonNames(1, 65)},
 		{"a repeated name", "hiddenSections", `["work","work"]`},
 		{"an empty name", "hiddenSections", `[""]`},
 		{"text as a name", "sectionOrder", `["My work"]`},

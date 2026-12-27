@@ -184,6 +184,26 @@ for (const text of LANGUAGES) {
       }
     });
 
+    test("offers administrators only the dashboards they left themselves", async ({
+      page,
+      request,
+    }) => {
+      const both = await createUser(request, ["admin", "user"]);
+      await page.goto("/login");
+      await submitSignInForm(page, both, text);
+      await page.getByRole("button", { name: text.administrator }).click();
+      await openPage(page, text.identities, text);
+      const row = await findUser(page, both.email, text);
+      const switchButton = page.getByRole("button", { name: text.switchToStaff });
+      await expect(switchButton).toBeVisible();
+
+      await confirmAction(row, text.disableStaff);
+      await expect(switchButton).toBeHidden();
+
+      await row.getByRole("button", { name: text.enableStaff }).click();
+      await expect(switchButton).toBeVisible();
+    });
+
     test("takes administrators who demote themselves where they may go", async ({
       page,
       request,
@@ -196,6 +216,7 @@ for (const text of LANGUAGES) {
       await confirmAction(await findUser(page, both.email, text), text.disableAdministrator);
       await expect(page.getByRole("heading", { name: text.staff })).toBeVisible();
       await expect(page).toHaveURL("/");
+      await expect(page.getByRole("button", { name: text.switchToAdministrator })).toBeHidden();
       await page.context().clearCookies();
 
       const only = await createUser(request, ["admin"]);

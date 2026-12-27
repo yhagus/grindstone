@@ -26,6 +26,8 @@ const (
 	WorkItemService_GetWorkItem_FullMethodName            = "/api.workspace.v1.WorkItemService/GetWorkItem"
 	WorkItemService_FindWorkItem_FullMethodName           = "/api.workspace.v1.WorkItemService/FindWorkItem"
 	WorkItemService_UpdateWorkItem_FullMethodName         = "/api.workspace.v1.WorkItemService/UpdateWorkItem"
+	WorkItemService_ChangeWorkItemParent_FullMethodName   = "/api.workspace.v1.WorkItemService/ChangeWorkItemParent"
+	WorkItemService_ListSubItems_FullMethodName           = "/api.workspace.v1.WorkItemService/ListSubItems"
 	WorkItemService_ListWorkItemActivities_FullMethodName = "/api.workspace.v1.WorkItemService/ListWorkItemActivities"
 )
 
@@ -43,6 +45,9 @@ type WorkItemServiceClient interface {
 	// FindWorkItem finds a work item by a current or former key.
 	FindWorkItem(ctx context.Context, in *FindWorkItemRequest, opts ...grpc.CallOption) (*WorkItemView, error)
 	UpdateWorkItem(ctx context.Context, in *UpdateWorkItemRequest, opts ...grpc.CallOption) (*WorkItemView, error)
+	// ChangeWorkItemParent nests a work item below another one of its project, or below none.
+	ChangeWorkItemParent(ctx context.Context, in *ChangeWorkItemParentRequest, opts ...grpc.CallOption) (*WorkItemView, error)
+	ListSubItems(ctx context.Context, in *ListSubItemsRequest, opts ...grpc.CallOption) (*ListSubItemsResponse, error)
 	ListWorkItemActivities(ctx context.Context, in *ListWorkItemActivitiesRequest, opts ...grpc.CallOption) (*ListWorkItemActivitiesResponse, error)
 }
 
@@ -124,6 +129,26 @@ func (c *workItemServiceClient) UpdateWorkItem(ctx context.Context, in *UpdateWo
 	return out, nil
 }
 
+func (c *workItemServiceClient) ChangeWorkItemParent(ctx context.Context, in *ChangeWorkItemParentRequest, opts ...grpc.CallOption) (*WorkItemView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkItemView)
+	err := c.cc.Invoke(ctx, WorkItemService_ChangeWorkItemParent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) ListSubItems(ctx context.Context, in *ListSubItemsRequest, opts ...grpc.CallOption) (*ListSubItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSubItemsResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_ListSubItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workItemServiceClient) ListWorkItemActivities(ctx context.Context, in *ListWorkItemActivitiesRequest, opts ...grpc.CallOption) (*ListWorkItemActivitiesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListWorkItemActivitiesResponse)
@@ -148,6 +173,9 @@ type WorkItemServiceServer interface {
 	// FindWorkItem finds a work item by a current or former key.
 	FindWorkItem(context.Context, *FindWorkItemRequest) (*WorkItemView, error)
 	UpdateWorkItem(context.Context, *UpdateWorkItemRequest) (*WorkItemView, error)
+	// ChangeWorkItemParent nests a work item below another one of its project, or below none.
+	ChangeWorkItemParent(context.Context, *ChangeWorkItemParentRequest) (*WorkItemView, error)
+	ListSubItems(context.Context, *ListSubItemsRequest) (*ListSubItemsResponse, error)
 	ListWorkItemActivities(context.Context, *ListWorkItemActivitiesRequest) (*ListWorkItemActivitiesResponse, error)
 	mustEmbedUnimplementedWorkItemServiceServer()
 }
@@ -179,6 +207,12 @@ func (UnimplementedWorkItemServiceServer) FindWorkItem(context.Context, *FindWor
 }
 func (UnimplementedWorkItemServiceServer) UpdateWorkItem(context.Context, *UpdateWorkItemRequest) (*WorkItemView, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateWorkItem not implemented")
+}
+func (UnimplementedWorkItemServiceServer) ChangeWorkItemParent(context.Context, *ChangeWorkItemParentRequest) (*WorkItemView, error) {
+	return nil, status.Error(codes.Unimplemented, "method ChangeWorkItemParent not implemented")
+}
+func (UnimplementedWorkItemServiceServer) ListSubItems(context.Context, *ListSubItemsRequest) (*ListSubItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSubItems not implemented")
 }
 func (UnimplementedWorkItemServiceServer) ListWorkItemActivities(context.Context, *ListWorkItemActivitiesRequest) (*ListWorkItemActivitiesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListWorkItemActivities not implemented")
@@ -330,6 +364,42 @@ func _WorkItemService_UpdateWorkItem_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkItemService_ChangeWorkItemParent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChangeWorkItemParentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).ChangeWorkItemParent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_ChangeWorkItemParent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).ChangeWorkItemParent(ctx, req.(*ChangeWorkItemParentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_ListSubItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSubItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).ListSubItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_ListSubItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).ListSubItems(ctx, req.(*ListSubItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkItemService_ListWorkItemActivities_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListWorkItemActivitiesRequest)
 	if err := dec(in); err != nil {
@@ -382,6 +452,14 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateWorkItem",
 			Handler:    _WorkItemService_UpdateWorkItem_Handler,
+		},
+		{
+			MethodName: "ChangeWorkItemParent",
+			Handler:    _WorkItemService_ChangeWorkItemParent_Handler,
+		},
+		{
+			MethodName: "ListSubItems",
+			Handler:    _WorkItemService_ListSubItems_Handler,
 		},
 		{
 			MethodName: "ListWorkItemActivities",

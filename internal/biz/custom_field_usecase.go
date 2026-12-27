@@ -240,8 +240,9 @@ func (uc CustomFieldUsecase) manage(ctx context.Context, actor Actor, workspaceI
 	})
 }
 
-// isStandardFieldKey reports whether grants use the key for a field that every work
-// item has.
+// isStandardFieldKey reports whether a work item shows something under the key already, a
+// field that grants name or anything else.
 func isStandardFieldKey(key string) bool {
-	return key == titleField || key == reviewLinkField || key == listField || slices.Contains(standardFields, key)
+	return slices.Contains(editableItemFields, key) || slices.Contains(readableProperties, key) ||
+		slices.Contains([]string{"key", ParentField, SubItemsField, "relationships", "archived_at"}, key)
 }

@@ -84,6 +84,7 @@ const (
 	AuditWorkItemUpdate              AuditAction = "work_item.update"
 	AuditWorkItemLink                AuditAction = "work_item.link"
 	AuditWorkItemUnlink              AuditAction = "work_item.unlink"
+	AuditWorkItemChangeParent        AuditAction = "work_item.change_parent"
 	AuditRelationshipKindCreate      AuditAction = "relationship_kind.create"
 	AuditRelationshipKindUpdate      AuditAction = "relationship_kind.update"
 	AuditRelationshipKindDelete      AuditAction = "relationship_kind.delete"

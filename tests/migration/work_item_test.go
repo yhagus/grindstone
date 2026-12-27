@@ -25,6 +25,7 @@ type workItem struct {
 	CreatedAt, UpdatedAt                        time.Time
 	ArchivedAt                                  *time.Time
 	EditableFields                              []string
+	Parent                                      *parentItem
 }
 
 type person struct{ ID, Name string }

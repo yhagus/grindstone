@@ -193,7 +193,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: EditWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items, Available: true},
 		{Name: CreateWorkItem, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: EditItemRelationships, Conditions: conditional, Target: NoTarget, On: items, Available: true},
-		{Name: EditSubItems, Conditions: conditional, Target: NoTarget, On: items},
+		{Name: EditSubItems, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: TransitionWorkItem, Conditions: conditional, Target: RequiredTarget, On: items, Available: true},
 	}
 }

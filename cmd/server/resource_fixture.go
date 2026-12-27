@@ -11,9 +11,9 @@ import (
 	"grindstone/internal/data"
 )
 
-// This file gives tests/migration items for what the work items of the product do not
-// have yet, such as sub-items, and for a change of several parts. The operations are in the
-// package resourcefixture. They pass the same
+// This file gives tests/migration items for what no operation on work items does, such as a
+// change of relationships and sub-items at once, filters by hidden fields and background
+// changes. The operations are in the package resourcefixture. They pass the same
 // authentication, access policy and validation as every other operation.
 
 // workspaceCatalog makes the whole catalog available, so that tests can grant

@@ -66,6 +66,7 @@ var fieldFailures = []struct {
 	{biz.InvalidInverseName, "inverseName", "Name the other direction of a directional kind differently, and leave it out for another one"},
 	{biz.UnknownRelationshipKind, "kindId", "Name a kind of relationship of the workspace"},
 	{biz.UnavailableLinkedItem, "itemId", "Name another work item of the workspace that you can see"},
+	{biz.UnavailableParent, "parentId", "Name a work item of the same project that you can see"},
 	{biz.RelationshipLimit, "itemId", "One of the work items has as many relationships as it can"},
 	{biz.UnknownRelationshipKey, "item.relationships", "Name kinds of relationships of the workspace"},
 	{biz.WorkflowStatusLimit, "name", "The workflow has as many statuses as it can"},
@@ -150,7 +151,10 @@ func describe(err error) problem {
 	errors.As(err, &failure)
 	p := problem{Code: string(failure)}
 	if unmet, ok := errors.AsType[biz.UnmetRequirements](err); ok {
-		p.Details = requirementDetails(unmet.Requirements)
+		p.Details = requirementDetails(unmet)
+	}
+	if unconfirmed, ok := errors.AsType[biz.UnconfirmedSubItems](err); ok {
+		p.Details = []detail{{Field: "confirmed", Errors: []string{"Accept the unfinished sub-items"}, UnfinishedSubItems: describeUnfinished(unconfirmed.Unfinished)}}
 	}
 	switch failure {
 	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword:
@@ -171,7 +175,7 @@ func describe(err error) problem {
 		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
 		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
-		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists,
+		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle,
 		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired,
@@ -189,9 +193,9 @@ func describe(err error) problem {
 
 // requirementDetails names each unmet requirement in words and as the client can show it
 // in its own language.
-func requirementDetails(unmet []biz.Requirement) []detail {
-	details := make([]detail, len(unmet))
-	for i, r := range unmet {
+func requirementDetails(unmet biz.UnmetRequirements) []detail {
+	details := make([]detail, len(unmet.Requirements))
+	for i, r := range unmet.Requirements {
 		var message string
 		switch {
 		case r.Hidden:
@@ -209,8 +213,19 @@ func requirementDetails(unmet []biz.Requirement) []detail {
 		}
 		details[i] = detail{Field: "statusId", Errors: []string{message},
 			Requirement: &unmetRequirement{ID: r.ID, Kind: string(r.Kind), Key: r.Key, Name: r.Name, IsHidden: r.Hidden}}
+		if r.Kind == biz.ChildrenFinished {
+			details[i].UnfinishedSubItems = describeUnfinished(unmet.Unfinished)
+		}
 	}
 	return details
+}
+
+func describeUnfinished(s biz.UnfinishedSubItems) *unfinishedSubItems {
+	described := &unfinishedSubItems{Items: make([]unfinishedSubItem, len(s.Visible)), HiddenCount: s.Hidden}
+	for i, item := range s.Visible {
+		described.Items[i] = unfinishedSubItem(item)
+	}
+	return described
 }
 
 // respond describes err for a response and logs an internal error, the one

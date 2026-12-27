@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ArrowLeftRight, CircleUser, Settings2 } from "@lucide/vue";
+import { ArrowLeftRight, CircleUser, Keyboard, Settings2 } from "@lucide/vue";
 
 import { buttonVariants } from "~/components/ui/button";
+import { commandMessages } from "~/messages/commands";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
 import { preferenceMessages } from "~/messages/preferences";
@@ -19,6 +20,9 @@ const profile = useLoadedProfile();
 const dashboards = useMessages(dashboardMessages);
 const messages = useMessages(navigationMessages);
 const preferences = useMessages(preferenceMessages);
+const commands = useMessages(commandMessages);
+const { showDialog, useDialogModel } = useFrameDialogs();
+const isPreferencesOpen = useDialogModel("preferences");
 
 const contentId = useId();
 const menu = useTemplateRef("menu");
@@ -68,12 +72,21 @@ watch(problem, (reason) => {
         <ArrowLeftRight aria-hidden="true" />
         {{ dashboards[otherIdentity].switchTo }}
       </Button>
-      <PreferencesDialog>
+      <PreferencesDialog v-model:open="isPreferencesOpen">
         <Button variant="ghost" :class="ITEM_CLASS">
           <Settings2 aria-hidden="true" />
           {{ preferences.title }}
         </Button>
       </PreferencesDialog>
+      <Button
+        variant="ghost"
+        :class="ITEM_CLASS"
+        aria-haspopup="dialog"
+        @click="showDialog('shortcuts')"
+      >
+        <Keyboard aria-hidden="true" />
+        {{ commands.shortcuts.title }}
+      </Button>
       <SignOutButton variant="ghost" :class="ITEM_CLASS" />
     </div>
   </div>

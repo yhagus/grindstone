@@ -5,17 +5,20 @@ import { preferenceMessages } from "~/messages/preferences";
 
 /**
  * The button that opens the preferences of the user, and the dialog with them. A visitor who is not
- * signed in can change only how the interface looks. The slot replaces the button.
+ * signed in can change only how the interface looks. The slot replaces the button, and `open` opens it
+ * from elsewhere.
  */
+const isOpen = defineModel<boolean>("open", { default: false });
 defineSlots<{ default?(): unknown }>();
 
 const { isSignedIn } = useNuxtApp().$session;
 const { preferences, setPreferences } = usePreferences();
 const messages = useMessages(preferenceMessages);
+const { returnFocus } = useFrameDialogs();
 </script>
 
 <template>
-  <Dialog>
+  <Dialog v-model:open="isOpen">
     <DialogTrigger as-child>
       <slot>
         <Button variant="outline" size="icon-sm" :aria-label="messages.title">
@@ -23,7 +26,7 @@ const messages = useMessages(preferenceMessages);
         </Button>
       </slot>
     </DialogTrigger>
-    <DialogContent>
+    <DialogContent @close-auto-focus="returnFocus">
       <div class="space-y-2">
         <DialogTitle>{{ messages.title }}</DialogTitle>
         <DialogDescription>

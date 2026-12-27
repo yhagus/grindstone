@@ -3,6 +3,8 @@ import { dashboardMessages } from "~/messages/dashboards";
 interface Navigation {
   /** What the user can open from here, by section. Empty while the workspace is not known yet. */
   sections: ComputedRef<NavigationSection[]>;
+  /** What the user can open outside the open workspace. Empty when none is open. */
+  outerSections: ComputedRef<NavigationSection[]>;
   /** The way from the start of the dashboard or workspace to the open screen. */
   breadcrumbs: ComputedRef<Breadcrumb[]>;
   /** The section of the open screen. */
@@ -39,20 +41,29 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
     return workspace.value ? `/${workspace.value.slug}${path}` : path;
   }
 
-  const sections = computed(() =>
-    registry.value
+  /** The part of a registry that the user can open, in their language. */
+  function toSections(
+    sectionsOfRegistry: DestinationSection[],
+    pathOf: (destination: Destination) => string,
+  ): NavigationSection[] {
+    return sectionsOfRegistry
       .map(({ id, title, destinations }) => ({
         id,
         title: title?.[locale.value],
         links: destinations.filter(isVisible).map((destination) => ({
           id: destination.id,
-          path: toPath(destination),
+          path: pathOf(destination),
           label: destination.label[locale.value],
           icon: destination.icon,
           isFrequent: destination.isFrequent,
         })),
       }))
-      .filter(({ links }) => links.length > 0),
+      .filter(({ links }) => links.length > 0);
+  }
+
+  const sections = computed(() => toSections(registry.value, toPath));
+  const outerSections = computed(() =>
+    workspace.value ? toSections(STAFF_SECTIONS, ({ path }) => path) : [],
   );
 
   const currentPath = computed(() => route.path.replace(/(?<=.)\/$/, ""));
@@ -80,5 +91,10 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
     return [start.value, ...title, screen];
   });
 
-  return { sections, breadcrumbs, currentSectionId: computed(() => currentSection.value?.id) };
+  return {
+    sections,
+    outerSections,
+    breadcrumbs,
+    currentSectionId: computed(() => currentSection.value?.id),
+  };
 }

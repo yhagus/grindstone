@@ -7,6 +7,8 @@ import type { HTMLAttributes } from "vue";
 import { commonMessages } from "~/messages/common";
 
 const props = defineProps<{ class?: HTMLAttributes["class"] }>();
+/** Sent before the focus goes back. Prevent it to put the focus elsewhere. */
+const emit = defineEmits<{ closeAutoFocus: [event: Event] }>();
 
 const messages = useMessages(commonMessages);
 </script>
@@ -22,6 +24,7 @@ const messages = useMessages(commonMessages);
           props.class,
         )
       "
+      @close-auto-focus="emit('closeAutoFocus', $event)"
     >
       <!-- First, so that Tab moves in a circle: Reka UI counts on a first and last stop, which a group of
            radio buttons is not. -->

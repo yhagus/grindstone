@@ -777,6 +777,8 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - The effective workflow of a list is its own `workflowId`, otherwise that of its project, otherwise none. `source`
   says which: `list`, `project` or `none`. Another default therefore moves only the lists without a workflow of
   their own. `Project.effectiveWorkflowID` in `internal/biz/workflow.go` is the only place that decides this.
+- `POST …/projects` with `workflowId` chooses the default and needs only `project.create`, as for every other setting
+  at the creation.
 - `PATCH …/projects/{projectId}` with `workflowId` chooses the default and needs `project.update`.
   `PATCH …/lists/{listId}` chooses that of a list and needs `list.update`. An empty `workflowId` ends the choice.
 - Workflows can be read by whoever holds `workflow.manage` or `project.create` in the whole workspace, may

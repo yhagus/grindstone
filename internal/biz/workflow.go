@@ -37,9 +37,14 @@ type WorkflowStatus struct {
 	Effect CategoryEffect
 }
 
+// statusIndex returns the place of the status with id, or -1.
+func (w Workflow) statusIndex(id string) int {
+	return slices.IndexFunc(w.Statuses, func(s WorkflowStatus) bool { return s.ID == id })
+}
+
 // status returns the status with id.
 func (w Workflow) status(id string) (_ WorkflowStatus, found bool) {
-	i := slices.IndexFunc(w.Statuses, func(s WorkflowStatus) bool { return s.ID == id })
+	i := w.statusIndex(id)
 	if i < 0 {
 		return WorkflowStatus{}, false
 	}
@@ -65,6 +70,15 @@ func (w Workflow) requireEnds(fromStatusID, toStatusID string) error {
 // transition returns the edge between the statuses in this direction.
 func (w Workflow) transition(fromStatusID, toStatusID string) (_ Transition, found bool) {
 	i := slices.IndexFunc(w.Transitions, func(t Transition) bool { return t.FromStatusID == fromStatusID && t.ToStatusID == toStatusID })
+	if i < 0 {
+		return Transition{}, false
+	}
+	return w.Transitions[i], true
+}
+
+// transitionByID returns the edge with id.
+func (w Workflow) transitionByID(id string) (_ Transition, found bool) {
+	i := slices.IndexFunc(w.Transitions, func(t Transition) bool { return t.ID == id })
 	if i < 0 {
 		return Transition{}, false
 	}
@@ -175,15 +189,18 @@ type WorkflowWriter interface {
 	impactWriter
 	// StatusCategory returns the category with id of the workspace, or NotFound.
 	StatusCategory(ctx context.Context, workspaceID, id string) (StatusCategory, error)
+	// StatusCategories returns all categories of the workspace.
+	StatusCategories(ctx context.Context, workspaceID string) ([]StatusCategory, error)
 	// InsertWorkflow stores w with its statuses. It returns WorkflowNameTaken when
 	// the workspace has a workflow of that name, and StatusNameTaken when two
 	// statuses share one.
 	InsertWorkflow(ctx context.Context, w Workflow) error
 	// UpdateWorkflow stores the name, the description and the ChildrenPolicy of w and
 	// its statuses in their order, new ones too, and makes UpdatedAt later. It leaves
-	// the removal of a status to DeleteStatuses, the transitions to InsertTransition, SetRequirements and
-	// DeleteTransition, and fails as InsertWorkflow does. Call it once in a
-	// transaction: a second time PostgreSQL locks the author, whom a deletion can hold.
+	// the removal of a status to DeleteStatuses and the transitions to InsertTransition,
+	// SetRequirements and DeleteTransition, and fails as InsertWorkflow does. Call it
+	// once in a transaction: a second time PostgreSQL locks the author, whom a deletion
+	// can hold.
 	UpdateWorkflow(ctx context.Context, w Workflow) error
 	// InsertTransition stores an edge that the workflow does not have yet.
 	InsertTransition(ctx context.Context, wf Workflow, t Transition) error

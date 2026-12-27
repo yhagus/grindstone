@@ -211,7 +211,7 @@ openapiOptions:
       option:
         description: >-
           Creates a project with one list at its root. Needs project.create in the whole workspace, and
-          membership.assign_roles there as well for a private project. The caller leads the project unless leadId names
+          membership.assign_roles there as well for a private project. No setting needs more, the workflowId included. The caller leads the project unless leadId names
           somebody else or is empty. In a private project the caller holds the roles that decide for them in the
           workspace, and nobody else has access. Fails with 409 PROJECT_IDENTIFIER_TAKEN for an identifier that another
           project of the workspace has or had, and with 400 VALIDATION_FAILED on leadId or defaultAssigneeId for anyone

@@ -78,6 +78,8 @@ func TestDatabase(t *testing.T) {
 	t.Run("memberships", testMemberships)
 	t.Run("ownership", testOwnership)
 	t.Run("workspace roles", testWorkspaceRoles)
+	t.Run("effective permissions", testEffectivePermissions)
+	t.Run("access to resources", testResourceAccess)
 	t.Run("lock order", testLockOrder)
 	t.Run("invitations", testInvitations)
 	t.Run("browser and abuse controls", func(t *testing.T) { testSecurity(t, redis) })
@@ -191,8 +193,14 @@ func loggedOutToken(t *testing.T, base string) string {
 // process early and returns its combined output.
 func startServer(t *testing.T, env ...string) (addr, rpcAddr string, stop func() string) {
 	t.Helper()
+	return startTaggedServer(t, "", env...)
+}
+
+// startTaggedServer is startServer for a build with the given tags.
+func startTaggedServer(t *testing.T, tags string, env ...string) (addr, rpcAddr string, stop func() string) {
+	t.Helper()
 	binary := filepath.Join(t.TempDir(), "server.exe")
-	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./cmd/server").CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), "go", "build", "-tags", tags, "-o", binary, "./cmd/server").CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
 	addr, rpcAddr = freeAddr(t), freeAddr(t)

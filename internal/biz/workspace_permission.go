@@ -17,6 +17,18 @@ const (
 	AssignWorkspaceRoles = "membership.assign_roles"
 )
 
+// The permissions of what a workspace contains.
+const (
+	ViewFolder            = "folder.view"
+	ViewPage              = "page.view"
+	ViewWorkItem          = "work_item.view"
+	ViewWorkItemField     = "work_item.view_field"
+	EditWorkItemField     = "work_item.edit_field"
+	EditItemRelationships = "work_item.edit_relationships"
+	EditSubItems          = "work_item.edit_sub_items"
+	TransitionWorkItem    = "work_item.transition"
+)
+
 // GrantCondition limits a grant to some of the resources in its scope.
 type GrantCondition string
 
@@ -97,6 +109,9 @@ type WorkspacePermission struct {
 	Name       string
 	Conditions []GrantCondition
 	Target     TargetRule
+	// On lists the kinds of resources that the action is taken on. A grant at a
+	// scope reaches everything in it, so actions on contents name every scope.
+	On []ResourceKind
 	// Available is false until the product has the action. Nobody can add such a
 	// permission to a role, but presets hold it already.
 	Available bool
@@ -115,25 +130,28 @@ type WorkspaceCatalog []WorkspacePermission
 func NewWorkspaceCatalog() WorkspaceCatalog {
 	always := []GrantCondition{ConditionAll}
 	conditional := []GrantCondition{ConditionAll, ConditionCreatedByMe, ConditionAssignedToMe}
+	whole := []ResourceKind{WorkspaceResource}
+	scopes := []ResourceKind{WorkspaceResource, ProjectResource, FolderResource}
+	items := append(slices.Clone(scopes), WorkItemResource)
 	return WorkspaceCatalog{
-		{Name: UpdateWorkspace, Conditions: always, Target: NoTarget, Available: true},
-		{Name: ManageWorkspaceRoles, Conditions: always, Target: NoTarget, Available: true},
-		{Name: InviteMembers, Conditions: always, Target: NoTarget, Available: true},
-		{Name: RemoveMembers, Conditions: always, Target: NoTarget, Available: true},
-		{Name: AssignWorkspaceRoles, Conditions: always, Target: NoTarget, Available: true},
-		{Name: "folder.view", Conditions: always, Target: NoTarget},
-		{Name: "folder.create", Conditions: always, Target: NoTarget},
-		{Name: "folder.delete", Conditions: always, Target: NoTarget},
-		{Name: "page.view", Conditions: always, Target: NoTarget},
-		{Name: "page.create", Conditions: always, Target: NoTarget},
-		{Name: "comment.create", Conditions: always, Target: NoTarget},
-		{Name: "work_item.view", Conditions: conditional, Target: NoTarget},
-		{Name: "work_item.view_field", Conditions: conditional, Target: OptionalTarget},
-		{Name: "work_item.edit_field", Conditions: conditional, Target: OptionalTarget},
-		{Name: "work_item.create", Conditions: always, Target: NoTarget},
-		{Name: "work_item.edit_relationships", Conditions: conditional, Target: NoTarget},
-		{Name: "work_item.edit_sub_items", Conditions: conditional, Target: NoTarget},
-		{Name: "work_item.transition", Conditions: conditional, Target: RequiredTarget},
+		{Name: UpdateWorkspace, Conditions: always, Target: NoTarget, On: whole, Available: true},
+		{Name: ManageWorkspaceRoles, Conditions: always, Target: NoTarget, On: whole, Available: true},
+		{Name: InviteMembers, Conditions: always, Target: NoTarget, On: whole, Available: true},
+		{Name: RemoveMembers, Conditions: always, Target: NoTarget, On: whole, Available: true},
+		{Name: AssignWorkspaceRoles, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: ViewFolder, Conditions: always, Target: NoTarget, On: scopes},
+		{Name: "folder.create", Conditions: always, Target: NoTarget, On: scopes},
+		{Name: "folder.delete", Conditions: always, Target: NoTarget, On: scopes},
+		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes},
+		{Name: "page.create", Conditions: always, Target: NoTarget, On: scopes},
+		{Name: "comment.create", Conditions: always, Target: NoTarget, On: items},
+		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items},
+		{Name: ViewWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items},
+		{Name: EditWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items},
+		{Name: "work_item.create", Conditions: always, Target: NoTarget, On: scopes},
+		{Name: EditItemRelationships, Conditions: conditional, Target: NoTarget, On: items},
+		{Name: EditSubItems, Conditions: conditional, Target: NoTarget, On: items},
+		{Name: TransitionWorkItem, Conditions: conditional, Target: RequiredTarget, On: items},
 	}
 }
 

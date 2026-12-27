@@ -160,6 +160,15 @@ var (
 	scopeAssignmentPage = object(map[string]shape{
 		"items": arrayOf(*scopeAssignmentView), "total": integer, "page": integer, "limit": integer,
 	})
+	scopeKind            = oneOf("workspace", "project", "folder")
+	effectivePermissions = object(map[string]shape{
+		"userId": id, "resourceKind": scopeKind, "resourceId": id, "recovery": boolean,
+		"decidingScope?": *object(map[string]shape{"id": id, "kind": scopeKind}),
+		"roles":          arrayOf(*object(map[string]shape{"id": id, "name": text})),
+		"permissions": arrayOf(*object(map[string]shape{
+			"name": workspacePermission, "target": text, "conditions": arrayOf(grantCondition), "state": oneOf("ALLOWED", "CONDITIONAL"),
+		})),
+	})
 	healthy = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
@@ -187,11 +196,13 @@ var (
 type operation struct {
 	method, path string
 	public       bool
-	query        map[string]shape // every query parameter is optional
-	request      *shape           // nil when the operation takes no body
-	status       int              // of a successful reply
-	reply        *shape           // nil when the reply is empty
-	cookie       bool             // the reply sets or clears the refresh cookie
+	query        map[string]shape
+	// queryRequired tells that every query parameter is required, not optional.
+	queryRequired bool
+	request       *shape // nil when the operation takes no body
+	status        int    // of a successful reply
+	reply         *shape // nil when the reply is empty
+	cookie        bool   // the reply sets or clears the refresh cookie
 }
 
 // operations lists the whole HTTP API by operationId, the name client
@@ -307,6 +318,8 @@ var operations = map[string]operation{
 		query: map[string]shape{"page": integer, "limit": integer}},
 	"WorkspaceRoleService_ReplaceScopeAssignment": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/scopes/{scopeId}/assignments/{userId}", status: 200, reply: scopeAssignmentView,
 		request: object(map[string]shape{"roleIds": arrayOf(id), "expectedRoleIds": arrayOf(id)})},
+	"WorkspaceRoleService_GetEffectivePermissions": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions", status: 200, reply: effectivePermissions,
+		query: map[string]shape{"resourceKind": scopeKind, "resourceId": id}, queryRequired: true},
 }
 
 // testContract compares the running API and its published description with
@@ -727,6 +740,12 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: guestToken, params: workspaceID,
 		body: `{"name":"Broader","grants":[{"permission":"workspace.update","condition":"ALL","target":""}]}`}, 403, "DELEGATION_EXCEEDED")
 	c.ok(t, "WorkspaceRoleService_ListScopeAssignments", request{token: owner, params: assignment.params[:2], query: "?page=1&limit=2"})
+	previewed := request{token: guestToken, params: []string{workspaceID[0], field(t, guest, "id")}, query: "?resourceKind=workspace&resourceId=" + workspaceID[0]}
+	c.ok(t, "WorkspaceRoleService_GetEffectivePermissions", previewed)
+	previewed.query = "?resourceKind=project&resourceId=" + unknown
+	c.fail(t, "WorkspaceRoleService_GetEffectivePermissions", previewed, 404, "NOT_FOUND")
+	previewed.query = ""
+	c.fail(t, "WorkspaceRoleService_GetEffectivePermissions", previewed, 400, "VALIDATION_FAILED", "resourceId", "resourceKind")
 	c.fail(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: inviterID}, 409, "ROLE_IN_USE")
 	c.ok(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: []string{workspaceID[0], field(t, duplicate, "id")}})
 
@@ -936,8 +955,8 @@ func checkParameters(t *testing.T, doc description, got []parameter, want operat
 				t.Errorf("%s = %+v, want a required string with format %q", key, param, format)
 			}
 		case "query":
-			if param.Required || param.Type != want.query[param.Name].kind {
-				t.Errorf("%s = %+v, want an optional %s", key, param, want.query[param.Name].kind)
+			if value := want.query[param.Name]; param.Required != want.queryRequired || param.Type != value.kind || param.Format != value.format && value.format != "" {
+				t.Errorf("%s = %+v, want a %s with required %t", key, param, value.kind, want.queryRequired)
 			}
 		case "body":
 			if want.request == nil || param.Schema == nil {

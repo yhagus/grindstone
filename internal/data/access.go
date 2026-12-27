@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"errors"
 
 	"gorm.io/gorm"
 
@@ -23,16 +24,40 @@ func (row accessScope) entity() biz.Scope {
 	return scope
 }
 
+// Scope implements biz.EffectiveAccessRepo.
+func (s *Store) Scope(ctx context.Context, workspaceID, id string) (biz.Scope, error) {
+	var row accessScope
+	err := s.db.WithContext(ctx).Where("workspace_id = ? AND id = ?", workspaceID, id).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return biz.Scope{}, biz.NotFound
+	}
+	return row.entity(), err
+}
+
 func (s *Store) ActorAccess(ctx context.Context, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
 	return actorAccess(s.db.WithContext(ctx), actor, workspaceID, scopeID)
+}
+
+// ActorWorkspaceAccess returns every scope of the workspace and what the actor
+// holds there. It fails as ActorAccess does.
+func (s *Store) ActorWorkspaceAccess(ctx context.Context, actor biz.Actor, workspaceID string) (biz.AccessState, error) {
+	return actorAccess(s.db.WithContext(ctx), actor, workspaceID, "")
+}
+
+// WithAccessTransaction runs fn in a transaction. tx reaches the records that fn
+// changes, and w decides in the same transaction whether it may.
+func (s *Store) WithAccessTransaction(ctx context.Context, fn func(tx *gorm.DB, w biz.AccessWriter) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(tx, workspaceWriter{tx}) })
 }
 
 func (w workspaceWriter) ActorAccess(ctx context.Context, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
 	return actorAccess(w.tx.WithContext(ctx), actor, workspaceID, scopeID)
 }
 
-// actorAccess reads everything in one statement. Several could combine the roles
-// of one moment with the grants of another, which nobody ever gave the actor.
+// actorAccess reads the scope with scopeID and those above it, or with an empty
+// scopeID every scope of the workspace. It reads everything in one statement.
+// Several could combine the roles of one moment with the grants of another, which
+// nobody ever gave the actor.
 func actorAccess(db *gorm.DB, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
 	var rows []struct {
 		Scope    accessScope `gorm:"embedded"`
@@ -41,8 +66,12 @@ func actorAccess(db *gorm.DB, actor biz.Actor, workspaceID, scopeID string) (biz
 		// These are nil where the actor holds no role, or one without grants.
 		RoleID, RoleName, Permission, Condition, Target *string
 	}
+	start := "id = @scope"
+	if scopeID == "" {
+		start = "true"
+	}
 	err := db.Raw(`WITH RECURSIVE path AS (
-			SELECT id, workspace_id, kind, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace AND id = @scope
+			SELECT id, workspace_id, kind, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace AND `+start+`
 			UNION
 			SELECT above.id, above.workspace_id, above.kind, above.parent_id, above.restricted FROM access_scopes AS above
 			JOIN path ON above.workspace_id = path.workspace_id AND above.id = path.parent_id

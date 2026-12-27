@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -12,7 +14,8 @@ import (
 // WorkspaceRoleService serves the roles of a workspace and who holds them.
 type WorkspaceRoleService struct {
 	v1.UnimplementedWorkspaceRoleServiceServer
-	Roles biz.WorkspaceRoleUsecase
+	Roles  biz.WorkspaceRoleUsecase
+	Access biz.EffectiveAccessUsecase
 }
 
 func (s *WorkspaceRoleService) ListWorkspacePermissions(ctx context.Context, in *v1.ListWorkspacePermissionsRequest) (*v1.ListWorkspacePermissionsResponse, error) {
@@ -110,6 +113,14 @@ func (s *WorkspaceRoleService) ReplaceScopeAssignment(ctx context.Context, in *v
 	return scopeAssignmentView(a), nil
 }
 
+func (s *WorkspaceRoleService) GetEffectivePermissions(ctx context.Context, in *v1.GetEffectivePermissionsRequest) (*v1.EffectivePermissionsView, error) {
+	access, err := s.Access.Preview(ctx, currentActor(ctx), in.WorkspaceId, in.UserId, biz.ResourceKind(in.ResourceKind), in.ResourceId)
+	if err != nil {
+		return nil, err
+	}
+	return effectivePermissionsView(access), nil
+}
+
 func workspaceGrants(in *v1.WorkspaceGrants) []biz.Grant {
 	grants := make([]biz.Grant, len(in.GetValues()))
 	for i, g := range in.GetValues() {
@@ -131,6 +142,25 @@ func scopeAssignmentView(a biz.ScopeAssignment) *v1.ScopeAssignmentView {
 	out := &v1.ScopeAssignmentView{User: &v1.ScopeAssignmentView_User{Id: a.UserID, Name: a.Name, Email: a.Email}}
 	for _, r := range a.Roles {
 		out.Roles = append(out.Roles, &v1.ScopeAssignmentView_Role{Id: r.ID, Name: r.Name})
+	}
+	return out
+}
+
+func effectivePermissionsView(a biz.EffectiveAccess) *v1.EffectivePermissionsView {
+	out := &v1.EffectivePermissionsView{UserId: a.UserID, ResourceKind: string(a.Resource.Kind), ResourceId: a.Resource.ID, Recovery: a.Decision.Recovery}
+	if scope := a.Decision.Scope; scope.ID != "" {
+		out.DecidingScope = &v1.EffectivePermissionsView_Scope{Id: scope.ID, Kind: string(scope.Kind)}
+	}
+	for _, r := range a.Decision.Roles {
+		out.Roles = append(out.Roles, &v1.EffectivePermissionsView_Role{Id: r.ID, Name: r.Name})
+	}
+	slices.SortFunc(out.Roles, func(a, b *v1.EffectivePermissionsView_Role) int { return strings.Compare(a.Name, b.Name) })
+	for _, p := range a.Permissions {
+		view := &v1.EffectivePermissionsView_Permission{Name: p.Permission, Target: p.Target, State: string(p.State)}
+		for _, c := range p.Conditions {
+			view.Conditions = append(view.Conditions, string(c))
+		}
+		out.Permissions = append(out.Permissions, view)
 	}
 	return out
 }

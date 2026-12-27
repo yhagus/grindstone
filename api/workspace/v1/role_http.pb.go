@@ -20,6 +20,7 @@ const _ = http.SupportPackageIsVersion3
 const OperationWorkspaceRoleServiceCreateWorkspaceRole = "/api.workspace.v1.WorkspaceRoleService/CreateWorkspaceRole"
 const OperationWorkspaceRoleServiceDeleteWorkspaceRole = "/api.workspace.v1.WorkspaceRoleService/DeleteWorkspaceRole"
 const OperationWorkspaceRoleServiceDuplicateWorkspaceRole = "/api.workspace.v1.WorkspaceRoleService/DuplicateWorkspaceRole"
+const OperationWorkspaceRoleServiceGetEffectivePermissions = "/api.workspace.v1.WorkspaceRoleService/GetEffectivePermissions"
 const OperationWorkspaceRoleServiceGetWorkspaceRole = "/api.workspace.v1.WorkspaceRoleService/GetWorkspaceRole"
 const OperationWorkspaceRoleServiceListScopeAssignments = "/api.workspace.v1.WorkspaceRoleService/ListScopeAssignments"
 const OperationWorkspaceRoleServiceListWorkspacePermissions = "/api.workspace.v1.WorkspaceRoleService/ListWorkspacePermissions"
@@ -31,6 +32,7 @@ type WorkspaceRoleServiceHTTPServer interface {
 	CreateWorkspaceRole(context.Context, *CreateWorkspaceRoleRequest) (*WorkspaceRoleView, error)
 	DeleteWorkspaceRole(context.Context, *DeleteWorkspaceRoleRequest) (*DeleteWorkspaceRoleResponse, error)
 	DuplicateWorkspaceRole(context.Context, *DuplicateWorkspaceRoleRequest) (*WorkspaceRoleView, error)
+	GetEffectivePermissions(context.Context, *GetEffectivePermissionsRequest) (*EffectivePermissionsView, error)
 	GetWorkspaceRole(context.Context, *GetWorkspaceRoleRequest) (*WorkspaceRoleView, error)
 	ListScopeAssignments(context.Context, *ListScopeAssignmentsRequest) (*ListScopeAssignmentsResponse, error)
 	ListWorkspacePermissions(context.Context, *ListWorkspacePermissionsRequest) (*ListWorkspacePermissionsResponse, error)
@@ -50,6 +52,7 @@ func RegisterWorkspaceRoleServiceHTTPServer(s *http.Server, srv WorkspaceRoleSer
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/roles/{role_id}", _WorkspaceRoleService_DeleteWorkspaceRole0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/scopes/{scope_id}/assignments", _WorkspaceRoleService_ListScopeAssignments0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/scopes/{scope_id}/assignments/{user_id}", _WorkspaceRoleService_ReplaceScopeAssignment0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissions", _WorkspaceRoleService_GetEffectivePermissions0_HTTP_Handler(srv))
 }
 
 func _WorkspaceRoleService_ListWorkspacePermissions0_HTTP_Handler(srv WorkspaceRoleServiceHTTPServer) func(ctx http.Context) error {
@@ -250,10 +253,33 @@ func _WorkspaceRoleService_ReplaceScopeAssignment0_HTTP_Handler(srv WorkspaceRol
 	}
 }
 
+func _WorkspaceRoleService_GetEffectivePermissions0_HTTP_Handler(srv WorkspaceRoleServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetEffectivePermissionsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkspaceRoleServiceGetEffectivePermissions)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetEffectivePermissions(ctx, req.(*GetEffectivePermissionsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*EffectivePermissionsView)
+		return ctx.Result(200, reply)
+	}
+}
+
 type WorkspaceRoleServiceHTTPClient interface {
 	CreateWorkspaceRole(ctx context.Context, req *CreateWorkspaceRoleRequest, opts ...http.CallOption) (rsp *WorkspaceRoleView, err error)
 	DeleteWorkspaceRole(ctx context.Context, req *DeleteWorkspaceRoleRequest, opts ...http.CallOption) (rsp *DeleteWorkspaceRoleResponse, err error)
 	DuplicateWorkspaceRole(ctx context.Context, req *DuplicateWorkspaceRoleRequest, opts ...http.CallOption) (rsp *WorkspaceRoleView, err error)
+	GetEffectivePermissions(ctx context.Context, req *GetEffectivePermissionsRequest, opts ...http.CallOption) (rsp *EffectivePermissionsView, err error)
 	GetWorkspaceRole(ctx context.Context, req *GetWorkspaceRoleRequest, opts ...http.CallOption) (rsp *WorkspaceRoleView, err error)
 	ListScopeAssignments(ctx context.Context, req *ListScopeAssignmentsRequest, opts ...http.CallOption) (rsp *ListScopeAssignmentsResponse, err error)
 	ListWorkspacePermissions(ctx context.Context, req *ListWorkspacePermissionsRequest, opts ...http.CallOption) (rsp *ListWorkspacePermissionsResponse, err error)
@@ -314,6 +340,22 @@ func (c *WorkspaceRoleServiceHTTPClientImpl) DuplicateWorkspaceRole(ctx context.
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *WorkspaceRoleServiceHTTPClientImpl) GetEffectivePermissions(ctx context.Context, in *GetEffectivePermissionsRequest, opts ...http.CallOption) (*EffectivePermissionsView, error) {
+	var out EffectivePermissionsView
+	pattern := "/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissions"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationWorkspaceRoleServiceGetEffectivePermissions),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

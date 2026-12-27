@@ -319,7 +319,7 @@ func requireOwnGrants(state AccessState, actor Actor, before, after []Grant) err
 	if decision.Recovery {
 		return nil
 	}
-	had, own := newGrantSet(before), rolesGrant(decision.Roles)
+	had, own := newGrantSet(before), decision.grants
 	for _, grant := range after {
 		if !had.covers(grant) && !own.covers(grant) {
 			return DelegationExceeded

@@ -47,11 +47,6 @@ export const statusCategoryMessages = defineMessages({
       title: "All categories",
       order: "Order",
       empty: "This workspace has no status categories.",
-      save: "Save order",
-      saving: "Saving order",
-      saved: "The order is saved.",
-      unsaved: "The new order is not saved yet.",
-      discard: "Discard my order",
       changedMeanwhile:
         "Somebody changed the order in the meantime, so yours is not saved yet. The list now shows the current categories in your order. Check it, then save again.",
     },
@@ -91,7 +86,7 @@ export const statusCategoryMessages = defineMessages({
       question: (category: string) => `Delete the category ${category}? This cannot be undone.`,
       removed: (category: string) => `The category ${category} is deleted.`,
       gone: (category: string) => `Somebody deleted the category ${category} in the meantime.`,
-      /** For the refusal STATUS_CATEGORY_IN_USE, which the API gives once workflows have statuses. */
+      /** For the refusal STATUS_CATEGORY_IN_USE. */
       inUse: "This category is in use. Give the statuses in it another category first.",
     },
   },
@@ -108,11 +103,6 @@ export const statusCategoryMessages = defineMessages({
       title: "Semua kategori",
       order: "Urutan",
       empty: "Ruang kerja ini tidak memiliki kategori status.",
-      save: "Simpan urutan",
-      saving: "Menyimpan urutan",
-      saved: "Urutan sudah disimpan.",
-      unsaved: "Urutan baru belum disimpan.",
-      discard: "Buang urutan saya",
       changedMeanwhile:
         "Seseorang sudah mengubah urutan sementara itu, jadi urutan Anda belum disimpan. Daftar sekarang menampilkan kategori terbaru dalam urutan Anda. Periksa dahulu, lalu simpan lagi.",
     },

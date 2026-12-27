@@ -2,17 +2,17 @@
 import { useEventListener } from "@vueuse/core";
 import type { RouteLocationNormalized } from "vue-router";
 
-import { workspaceRoleMessages } from "~/messages/workspaceRoles";
+import { commonMessages } from "~/messages/common";
 
 /**
- * Asks before the user leaves a role whose edits are not saved, for another page and when the tab
- * closes. It asks nobody whom the session no longer lets see the page. Another dialog of the frame can
+ * Asks before the user leaves a page whose edits are not saved, for another page and when the tab
+ * closes. `detail` says what is lost. It asks nobody whom the session no longer lets see the page. Another dialog of the frame can
  * take the place of the question. The user then stays.
  */
-const props = defineProps<{ isEdited: boolean }>();
+const props = defineProps<{ isEdited: boolean; detail: string }>();
 
 const { isSignedIn, activeIdentity, isReloading } = useNuxtApp().$session;
-const messages = useMessages(workspaceRoleMessages);
+const messages = useMessages(commonMessages);
 const { openDialog, showDialog, closeDialog, returnFocus } = useFrameDialogs();
 const isAsking = computed(() => openDialog.value === "leave");
 /** Continues or cancels the navigation that waits for the user. */
@@ -42,9 +42,14 @@ function confirmLeaving(from: RouteLocationNormalized): boolean | Promise<boolea
   });
 }
 
+/** What the page is about within its workspace, such as one role. */
+function readItem({ params }: RouteLocationNormalized): Record<string, unknown> {
+  return { ...params, workspace: undefined };
+}
+
 onBeforeRouteLeave((_to, from) => confirmLeaving(from));
 // The page also stays open when its workspace moves to another address, which loses nothing.
-onBeforeRouteUpdate((to, from) => to.params.role === from.params.role || confirmLeaving(from));
+onBeforeRouteUpdate((to, from) => isSame(readItem(to), readItem(from)) || confirmLeaving(from));
 // Without the form, there is nothing left to lose.
 onBeforeUnmount(() => answer(true));
 
@@ -62,13 +67,13 @@ useEventListener(
   <Dialog :open="isAsking" @update:open="answer(false)">
     <DialogContent @close-auto-focus="returnFocus">
       <div class="space-y-2 pr-8">
-        <DialogTitle>{{ messages.role.leave.question }}</DialogTitle>
-        <DialogDescription>{{ messages.role.leave.detail }}</DialogDescription>
+        <DialogTitle>{{ messages.leave.question }}</DialogTitle>
+        <DialogDescription>{{ detail }}</DialogDescription>
       </div>
       <div class="flex flex-wrap gap-2">
-        <Button class="touch-target" @click="answer(false)">{{ messages.role.leave.stay }}</Button>
+        <Button class="touch-target" @click="answer(false)">{{ messages.leave.stay }}</Button>
         <Button variant="outline" class="touch-target" @click="answer(true)">
-          {{ messages.role.leave.submit }}
+          {{ messages.leave.submit }}
         </Button>
       </div>
     </DialogContent>

@@ -2,13 +2,12 @@
 import { buttonVariants } from "~/components/ui/button";
 import { workspaceMessages } from "~/messages/workspaces";
 
-/** The workspaces the Staff user is a member of, and the way to create one for those who may. */
+/** The workspaces the Staff user is a member of, and the way to create one with `canCreate`. */
+defineProps<{ canCreate: boolean }>();
+
 const { $api } = useNuxtApp();
 const messages = useMessages(workspaceMessages);
-const { data: profile } = useProfile();
 const titleId = useId();
-
-const canCreate = computed(() => profile.value?.permissions.includes("workspaces:create"));
 
 function load(page: number) {
   return unwrap($api.GET("/api/v1/workspaces", { params: { query: { page } } }));

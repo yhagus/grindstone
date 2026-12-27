@@ -1,10 +1,15 @@
+/** A sidebar outside any workspace. It stays on this device. */
+type DashboardSidebar = Pick<AccountSettings<SidebarState>, "values" | "change">;
+
 /** What users set up for themselves, on this device and on their account. */
 export interface Settings {
-  /** The sign-in that the settings of the account belong to. */
+  /** The sign-in that the settings belong to, except for `devicePreferences`. */
   sessionId: Ref<string | undefined>;
+  /** What this sign-in acts under. `undefined` while the API has not told. */
+  activeIdentity: Ref<SessionIdentity | undefined>;
   devicePreferences: StoredValue<Preferences>;
   accountPreferences: AccountSettings<Preferences>;
-  dashboardSidebars: Record<DashboardIdentity, StoredValue<SidebarState>>;
+  dashboardSidebars: Record<DashboardIdentity, DashboardSidebar>;
   /** By the ID of the workspace. */
   workspaceSidebars: ReadonlyMap<string, AccountSettings<SidebarState>>;
   /** Adds the sidebar of the workspace, unless it is there already. */
@@ -16,6 +21,7 @@ export interface Settings {
 /** Starts from what this device knows. The client may be missing until the first request. */
 export function createSettings(getApi: () => ApiClient): Settings {
   const sessionId = shallowRef(readOpenSessionId());
+  const activeIdentity = shallowRef<SessionIdentity>();
 
   const devicePreferences = createStoredValue<Preferences>(DEVICE_PREFERENCES_KEY, (stored) => ({
     ...DEFAULT_PREFERENCES,
@@ -44,6 +50,8 @@ export function createSettings(getApi: () => ApiClient): Settings {
     const sidebar = createAccountSettings<SidebarState>({
       name: `sidebar:${workspaceId}`,
       sessionId,
+      // The API refuses them to every other identity.
+      isAccepted: () => !activeIdentity.value || activeIdentity.value === "staff",
       fields: SIDEBAR_FIELDS,
       readFields: readSidebar,
       fallback: () => DEFAULT_SIDEBAR,
@@ -57,11 +65,12 @@ export function createSettings(getApi: () => ApiClient): Settings {
 
   return {
     sessionId,
+    activeIdentity,
     devicePreferences,
     accountPreferences,
     dashboardSidebars: {
-      staff: createDashboardSidebar("staff"),
-      administrator: createDashboardSidebar("administrator"),
+      staff: createDashboardSidebar("staff", sessionId),
+      administrator: createDashboardSidebar("administrator", sessionId),
     },
     workspaceSidebars,
     openWorkspaceSidebar,
@@ -69,9 +78,27 @@ export function createSettings(getApi: () => ApiClient): Settings {
   };
 }
 
-function createDashboardSidebar(identity: DashboardIdentity): StoredValue<SidebarState> {
-  return createStoredValue(`sidebar:${identity}`, (stored) => ({
-    ...DEFAULT_SIDEBAR,
-    ...readSidebar(stored),
-  }));
+/** Like the copies of the account, it counts for one sign-in only and is removed when that ends. */
+function createDashboardSidebar(
+  identity: DashboardIdentity,
+  sessionId: Readonly<Ref<string | undefined>>,
+): DashboardSidebar {
+  const stored = createStoredValue(`${ACCOUNT_COPY_PREFIX}sidebar:${identity}`, (value) => {
+    const { sessionId: owner, sidebar } = toRecord(value);
+    return { sessionId: owner, sidebar: { ...DEFAULT_SIDEBAR, ...readSidebar(sidebar) } };
+  });
+
+  function ownSidebar(latest: { sessionId: unknown; sidebar: SidebarState }): SidebarState {
+    return latest.sessionId === sessionId.value ? latest.sidebar : DEFAULT_SIDEBAR;
+  }
+
+  return {
+    values: computed(() => ownSidebar(stored.current.value)),
+    change(changes) {
+      stored.update((latest) => ({
+        sessionId: sessionId.value,
+        sidebar: { ...ownSidebar(latest), ...changes },
+      }));
+    },
+  };
 }

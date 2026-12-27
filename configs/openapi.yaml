@@ -332,6 +332,91 @@ openapiOptions:
           Deletes a category. Needs workflow.manage. Fails with 409 STATUS_CATEGORY_IN_USE while a status of any workflow
           is in it.
         responses: *empty
+    - method: api.workspace.v1.WorkItemTypeService.ListWorkItemTypes
+      option:
+        description: >-
+          Lists all work item types of a workspace, in their order, at most 100. Their names confer nothing. Answers 404
+          NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.WorkItemTypeService.CreateWorkItemType
+      option:
+        description: >-
+          Adds a type as the last one. Needs work_item.configure. Fails with 400 VALIDATION_FAILED on name when the
+          workspace has 100 types, and with 409 WORK_ITEM_TYPE_NAME_TAKEN.
+        responses:
+          "201": {description: The type was created., schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemTypeView}}}
+    - method: api.workspace.v1.WorkItemTypeService.UpdateWorkItemType
+      option:
+        description: >-
+          Changes the given fields. Needs work_item.configure. Fails with 409 WORK_ITEM_TYPE_CHANGED when the type changed
+          after the edit started and with 409 WORK_ITEM_TYPE_NAME_TAKEN.
+    - method: api.workspace.v1.WorkItemTypeService.ArrangeWorkItemTypes
+      option:
+        description: >-
+          Gives the types another order, which leaves their updatedAt as it is. Needs work_item.configure. Fails with 409
+          WORK_ITEM_TYPE_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless it names
+          every type once.
+    - method: api.workspace.v1.WorkItemTypeService.DeleteWorkItemType
+      option:
+        description: >-
+          Deletes a type. A project that is restricted to several no longer offers it. Needs work_item.configure. Fails with
+          409 WORK_ITEM_TYPE_IN_USE when a restricted project offers no other type, also one in the Trash.
+        responses: *empty
+    - method: api.workspace.v1.WorkItemPriorityService.ListWorkItemPriorities
+      option:
+        description: >-
+          Lists all work item priorities of a workspace, the most urgent first, at most 50. Their names confer nothing. Answers 404
+          NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.WorkItemPriorityService.CreateWorkItemPriority
+      option:
+        description: >-
+          Adds a priority as the last one. Needs work_item.configure. Fails with 400 VALIDATION_FAILED on name when the
+          workspace has 50 priorities, and with 409 WORK_ITEM_PRIORITY_NAME_TAKEN.
+        responses:
+          "201": {description: The priority was created., schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemPriorityView}}}
+    - method: api.workspace.v1.WorkItemPriorityService.UpdateWorkItemPriority
+      option:
+        description: >-
+          Changes the given fields. Needs work_item.configure. Fails with 409 WORK_ITEM_PRIORITY_CHANGED when the priority changed
+          after the edit started and with 409 WORK_ITEM_PRIORITY_NAME_TAKEN.
+    - method: api.workspace.v1.WorkItemPriorityService.ArrangeWorkItemPriorities
+      option:
+        description: >-
+          Gives the priorities another rank, the most urgent first, which leaves their updatedAt as it is. Needs work_item.configure. Fails with 409
+          WORK_ITEM_PRIORITY_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless it names
+          every priority once.
+    - method: api.workspace.v1.WorkItemPriorityService.DeleteWorkItemPriority
+      option:
+        description: >-
+          Deletes a priority. Needs work_item.configure.
+        responses: *empty
+    - method: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings
+      option:
+        description: >-
+          Shows what the work items of a project can be: every type of the workspace with whether the project offers it,
+          the priorities and the labels of the project. Answers 404 NOT_FOUND to anyone who does not reach the project.
+    - method: api.workspace.v1.ProjectWorkItemService.SelectWorkItemTypes
+      option:
+        description: >-
+          Restricts the project to the types in typeIds, or lets it offer every type again. Needs project.update there.
+          Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started, and with
+          400 VALIDATION_FAILED on typeIds for a restriction without a type of the workspace and for types without a restriction.
+    - method: api.workspace.v1.ProjectWorkItemService.CreateLabel
+      option:
+        description: >-
+          Adds a label to the project, which other projects do not have. Needs project.update there. Fails with 409
+          PROJECT_ARCHIVED, with 400 VALIDATION_FAILED on name when the project has 500 labels, and with 409 LABEL_NAME_TAKEN.
+        responses:
+          "201": {description: The label was created., schema: {jsonSchema: {ref: .api.workspace.v1.LabelView}}}
+    - method: api.workspace.v1.ProjectWorkItemService.UpdateLabel
+      option:
+        description: >-
+          Changes the given fields. Needs project.update in the project. Fails with 409 PROJECT_ARCHIVED, with 409
+          LABEL_CHANGED when the label changed after the edit started and with 409 LABEL_NAME_TAKEN.
+    - method: api.workspace.v1.ProjectWorkItemService.DeleteLabel
+      option:
+        description: >-
+          Deletes a label. Needs project.update in the project. Fails with 409 PROJECT_ARCHIVED.
+        responses: *empty
     - method: api.workspace.v1.WorkflowService.ListWorkflows
       option:
         description: >-
@@ -744,6 +829,34 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.ArrangeStatusCategoriesRequest
       option: {jsonSchema: {required: [ids, expectedIds]}}
+    - message: api.workspace.v1.WorkItemTypeView
+      option: {jsonSchema: {required: [id, name, icon, color, description, createdAt, updatedAt]}}
+    - message: api.workspace.v1.CreateWorkItemTypeRequest
+      option: {jsonSchema: {required: [name, color]}}
+    - message: api.workspace.v1.UpdateWorkItemTypeRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ArrangeWorkItemTypesRequest
+      option: {jsonSchema: {required: [ids, expectedIds]}}
+    - message: api.workspace.v1.WorkItemPriorityView
+      option: {jsonSchema: {required: [id, name, icon, color, createdAt, updatedAt]}}
+    - message: api.workspace.v1.CreateWorkItemPriorityRequest
+      option: {jsonSchema: {required: [name, color]}}
+    - message: api.workspace.v1.UpdateWorkItemPriorityRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ArrangeWorkItemPrioritiesRequest
+      option: {jsonSchema: {required: [ids, expectedIds]}}
+    - message: api.workspace.v1.WorkItemSettings
+      option: {jsonSchema: {required: [restricted, types, priorities, labels, updatedAt]}}
+    - message: api.workspace.v1.WorkItemSettings.Type
+      option: {jsonSchema: {required: [id, name, icon, color, description, createdAt, updatedAt, isAvailable]}}
+    - message: api.workspace.v1.LabelView
+      option: {jsonSchema: {required: [id, name, color, createdAt, updatedAt]}}
+    - message: api.workspace.v1.SelectWorkItemTypesRequest
+      option: {jsonSchema: {required: [updatedAt, restricted]}}
+    - message: api.workspace.v1.CreateLabelRequest
+      option: {jsonSchema: {required: [name, color]}}
+    - message: api.workspace.v1.UpdateLabelRequest
+      option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.WorkflowView
       option: {jsonSchema: {required: [id, name, description, childrenPolicy, statuses, transitions, createdAt, updatedAt]}}
     - message: api.workspace.v1.WorkflowView.Status
@@ -913,7 +1026,7 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, workflow.manage, page.view, page.create,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, page.view, page.create,
           comment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
@@ -1290,6 +1403,48 @@ openapiOptions:
       option: *color
     - field: api.workspace.v1.UpdateStatusCategoryRequest.updated_at
       option: {description: The updatedAt of the category that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.CreateWorkItemTypeRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.CreateWorkItemTypeRequest.color
+      option: *color
+    - field: api.workspace.v1.UpdateWorkItemTypeRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateWorkItemTypeRequest.color
+      option: *color
+    - field: api.workspace.v1.CreateWorkItemPriorityRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.CreateWorkItemPriorityRequest.color
+      option: *color
+    - field: api.workspace.v1.UpdateWorkItemPriorityRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateWorkItemPriorityRequest.color
+      option: *color
+    - field: api.workspace.v1.CreateLabelRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.CreateLabelRequest.color
+      option: *color
+    - field: api.workspace.v1.UpdateLabelRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateLabelRequest.color
+      option: *color
+    - field: api.workspace.v1.UpdateWorkItemTypeRequest.updated_at
+      option: {description: The updatedAt of the type that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateWorkItemPriorityRequest.updated_at
+      option: {description: The updatedAt of the priority that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateLabelRequest.updated_at
+      option: {description: The updatedAt of the label that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.SelectWorkItemTypesRequest.updated_at
+      option: {description: The updatedAt of the project that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.SelectWorkItemTypesRequest.restricted
+      option: {description: "Whether the project offers only typeIds. Otherwise it offers every type, also later ones."}
+    - field: api.workspace.v1.SelectWorkItemTypesRequest.type_ids
+      option: {description: "The types to offer, at least one for a restriction and none without it."}
+    - field: api.workspace.v1.WorkItemSettings.updated_at
+      option: {description: The updatedAt of the project. Another selection of types starts from it.}
+    - field: api.workspace.v1.CreateWorkItemTypeRequest.description
+      option: &typeDescription {maxLength: 2000}
+    - field: api.workspace.v1.UpdateWorkItemTypeRequest.description
+      option: *typeDescription
     - field: api.workspace.v1.CreateWorkflowRequest.name
       option: *categoryName
     - field: api.workspace.v1.UpdateWorkflowRequest.name
@@ -1355,6 +1510,14 @@ openapiOptions:
     - field: api.workspace.v1.CreateProjectRequest.icon
       option: &projectIcon {description: The name of an icon. Empty for the default one., pattern: "^[a-z0-9-]{0,64}$"}
     - field: api.workspace.v1.UpdateProjectRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.CreateWorkItemTypeRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.UpdateWorkItemTypeRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.CreateWorkItemPriorityRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.UpdateWorkItemPriorityRequest.icon
       option: *projectIcon
     - field: api.workspace.v1.CreateProjectRequest.time_zone
       option: {description: An IANA time zone such as Asia/Jakarta. Defaults to UTC., maxLength: 64}
@@ -1550,6 +1713,10 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.StatusCategoryIds.values
       option: *uuid
+    - field: api.workspace.v1.WorkItemTypeIds.values
+      option: *uuid
+    - field: api.workspace.v1.WorkItemPriorityIds.values
+      option: *uuid
     - field: api.workspace.v1.ListStatusCategoriesRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.CreateStatusCategoryRequest.workspace_id
@@ -1563,6 +1730,66 @@ openapiOptions:
     - field: api.workspace.v1.UpdateStatusCategoryRequest.category_id
       option: *uuid
     - field: api.workspace.v1.DeleteStatusCategoryRequest.category_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemTypeView.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemPriorityView.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemSettings.Type.id
+      option: *uuid
+    - field: api.workspace.v1.LabelView.id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemTypesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemPrioritiesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemTypeRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemPriorityRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemTypeRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemTypeRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemPriorityRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemPriorityRequest.priority_id
+      option: *uuid
+    - field: api.workspace.v1.ArrangeWorkItemTypesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ArrangeWorkItemPrioritiesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkItemTypeRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkItemTypeRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkItemPriorityRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkItemPriorityRequest.priority_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkItemSettingsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.SelectWorkItemTypesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.SelectWorkItemTypesRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CreateLabelRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateLabelRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateLabelRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateLabelRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateLabelRequest.label_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteLabelRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteLabelRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteLabelRequest.label_id
       option: *uuid
     - field: api.workspace.v1.WorkflowView.id
       option: *uuid

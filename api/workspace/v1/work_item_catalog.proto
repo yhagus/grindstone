@@ -1,0 +1,151 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// WorkItemTypeService manages the kinds of work that the items of a workspace can be.
+service WorkItemTypeService {
+  rpc ListWorkItemTypes(ListWorkItemTypesRequest) returns (WorkItemTypes) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-types"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateWorkItemType(CreateWorkItemTypeRequest) returns (WorkItemTypeView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-types" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateWorkItemType(UpdateWorkItemTypeRequest) returns (WorkItemTypeView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-item-types/{type_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ArrangeWorkItemTypes(ArrangeWorkItemTypesRequest) returns (WorkItemTypes) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-item-types/order" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteWorkItemType(DeleteWorkItemTypeRequest) returns (DeleteWorkItemTypeResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-item-types/{type_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// WorkItemPriorityService manages how urgent the items of a workspace can be.
+service WorkItemPriorityService {
+  rpc ListWorkItemPriorities(ListWorkItemPrioritiesRequest) returns (WorkItemPriorities) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-priorities"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateWorkItemPriority(CreateWorkItemPriorityRequest) returns (WorkItemPriorityView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-priorities" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateWorkItemPriority(UpdateWorkItemPriorityRequest) returns (WorkItemPriorityView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-item-priorities/{priority_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ArrangeWorkItemPriorities(ArrangeWorkItemPrioritiesRequest) returns (WorkItemPriorities) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-item-priorities/order" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteWorkItemPriority(DeleteWorkItemPriorityRequest) returns (DeleteWorkItemPriorityResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-item-priorities/{priority_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message WorkItemTypeView {
+  string id = 1;
+  string name = 2;
+  // Empty for the default icon.
+  string icon = 3;
+  string color = 4;
+  string description = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+// WorkItemTypes are all types of a workspace, in their order.
+message WorkItemTypes { repeated WorkItemTypeView items = 1; }
+
+message WorkItemPriorityView {
+  string id = 1;
+  string name = 2;
+  // Empty for the default icon.
+  string icon = 3;
+  string color = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+// WorkItemPriorities are all priorities of a workspace, the most urgent first.
+message WorkItemPriorities { repeated WorkItemPriorityView items = 1; }
+
+message ListWorkItemTypesRequest { string workspace_id = 1; }
+message CreateWorkItemTypeRequest {
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string icon = 3 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+  string color = 4 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+  optional string description = 5 [(buf.validate.field).string.max_len = 2000];
+}
+message UpdateWorkItemTypeRequest {
+  string workspace_id = 1;
+  string type_id = 2;
+  // updated_at of the WorkItemTypeView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string icon = 5 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+  optional string color = 6 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+  optional string description = 7 [(buf.validate.field).string.max_len = 2000];
+}
+// WorkItemTypeIds has room for every type that a workspace can have.
+message WorkItemTypeIds {
+  repeated string values = 1 [(buf.validate.field).repeated = {unique: true max_items: 100 items: {string: {uuid: true}}}];
+}
+message ArrangeWorkItemTypesRequest {
+  string workspace_id = 1;
+  // Every type once, in the new order.
+  WorkItemTypeIds ids = 2 [(buf.validate.field).required = true];
+  // The order that the change started from.
+  WorkItemTypeIds expected_ids = 3 [(buf.validate.field).required = true];
+}
+message DeleteWorkItemTypeRequest {
+  string workspace_id = 1;
+  string type_id = 2;
+}
+message DeleteWorkItemTypeResponse {}
+
+message ListWorkItemPrioritiesRequest { string workspace_id = 1; }
+message CreateWorkItemPriorityRequest {
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string icon = 3 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+  string color = 4 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+}
+message UpdateWorkItemPriorityRequest {
+  string workspace_id = 1;
+  string priority_id = 2;
+  // updated_at of the WorkItemPriorityView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string icon = 5 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+  optional string color = 6 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+}
+// WorkItemPriorityIds has room for every priority that a workspace can have.
+message WorkItemPriorityIds {
+  repeated string values = 1 [(buf.validate.field).repeated = {unique: true max_items: 50 items: {string: {uuid: true}}}];
+}
+message ArrangeWorkItemPrioritiesRequest {
+  string workspace_id = 1;
+  // Every priority once, the most urgent first.
+  WorkItemPriorityIds ids = 2 [(buf.validate.field).required = true];
+  // The order that the change started from.
+  WorkItemPriorityIds expected_ids = 3 [(buf.validate.field).required = true];
+}
+message DeleteWorkItemPriorityRequest {
+  string workspace_id = 1;
+  string priority_id = 2;
+}
+message DeleteWorkItemPriorityResponse {}

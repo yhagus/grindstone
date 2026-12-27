@@ -15,10 +15,11 @@ type accessScope struct {
 	Kind            biz.ScopeKind
 	ParentID        *string
 	Restricted      bool
+	Trashed         bool
 }
 
 func (row accessScope) entity() biz.Scope {
-	scope := biz.Scope{ID: row.ID, Kind: row.Kind, Restricted: row.Restricted}
+	scope := biz.Scope{ID: row.ID, Kind: row.Kind, Restricted: row.Restricted, Trashed: row.Trashed}
 	if row.ParentID != nil {
 		scope.ParentID = *row.ParentID
 	}
@@ -28,7 +29,7 @@ func (row accessScope) entity() biz.Scope {
 // Scope implements biz.EffectiveAccessRepo.
 func (s *Store) Scope(ctx context.Context, workspaceID, id string) (biz.Scope, error) {
 	var row accessScope
-	err := s.db.WithContext(ctx).Where("workspace_id = ? AND id = ?", workspaceID, id).Take(&row).Error
+	err := s.db.WithContext(ctx).Where("workspace_id = ? AND id = ? AND NOT trashed", workspaceID, id).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.Scope{}, biz.NotFound
 	}
@@ -36,13 +37,18 @@ func (s *Store) Scope(ctx context.Context, workspaceID, id string) (biz.Scope, e
 }
 
 func (s *Store) ActorAccess(ctx context.Context, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
-	return actorAccess(s.db.WithContext(ctx), actor, workspaceID, scopeID)
+	return actorAccess(s.db.WithContext(ctx), actor, workspaceID, "NOT trashed AND id = @scope", scopeID)
 }
 
-// ActorWorkspaceAccess returns every scope of the workspace and what the actor
-// holds there. It fails as ActorAccess does.
+// ActorWorkspaceAccess implements the reading of a whole workspace in
+// biz.TreeSnapshot and others.
 func (s *Store) ActorWorkspaceAccess(ctx context.Context, actor biz.Actor, workspaceID string) (biz.AccessState, error) {
-	return actorAccess(s.db.WithContext(ctx), actor, workspaceID, "")
+	return actorAccess(s.db.WithContext(ctx), actor, workspaceID, "NOT trashed", "")
+}
+
+// ActorTrashAccess implements biz.TrashSnapshot.
+func (s *Store) ActorTrashAccess(ctx context.Context, actor biz.Actor, workspaceID string) (biz.AccessState, error) {
+	return actorAccess(s.db.WithContext(ctx), actor, workspaceID, "true", "")
 }
 
 // WithAccessTransaction runs fn in a transaction. tx reaches the records that fn
@@ -73,11 +79,15 @@ func (s *Store) WorkspaceAccess(ctx context.Context, workspaceID string) (biz.Ac
 }
 
 func (w workspaceWriter) ActorAccess(ctx context.Context, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
-	return actorAccess(w.tx.WithContext(ctx), actor, workspaceID, scopeID)
+	return (&Store{w.tx}).ActorAccess(ctx, actor, workspaceID, scopeID)
 }
 
 func (w workspaceWriter) ActorWorkspaceAccess(ctx context.Context, actor biz.Actor, workspaceID string) (biz.AccessState, error) {
-	return actorAccess(w.tx.WithContext(ctx), actor, workspaceID, "")
+	return (&Store{w.tx}).ActorWorkspaceAccess(ctx, actor, workspaceID)
+}
+
+func (w workspaceWriter) ActorTrashAccess(ctx context.Context, actor biz.Actor, workspaceID string) (biz.AccessState, error) {
+	return (&Store{w.tx}).ActorTrashAccess(ctx, actor, workspaceID)
 }
 
 // eligibleActor holds when the actor may have rights in the workspace: they act as
@@ -87,11 +97,13 @@ const eligibleActor = `(@identity = 'staff'
 	AND EXISTS (SELECT FROM workspace_memberships WHERE workspace_id = @workspace AND user_id = @user)
 	AND EXISTS (SELECT FROM user_identities WHERE user_id = @user AND identity_type = 'staff' AND enabled))`
 
-// actorAccess reads the scope with scopeID and those above it, or with an empty
-// scopeID every scope of the workspace. It reads everything in one statement.
+// actorAccess reads the scopes of the workspace that match the condition start, in
+// which @scope is scopeID, and those above them. Above a scope that is not in the
+// Trash there is none in it, so start alone decides about the Trash. It reads
+// everything in one statement.
 // Several could combine the roles of one moment with the grants of another, which
 // nobody ever gave the actor.
-func actorAccess(db *gorm.DB, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
+func actorAccess(db *gorm.DB, actor biz.Actor, workspaceID, start, scopeID string) (biz.AccessState, error) {
 	var rows []struct {
 		Scope    accessScope `gorm:"embedded"`
 		OwnerID  string
@@ -99,14 +111,10 @@ func actorAccess(db *gorm.DB, actor biz.Actor, workspaceID, scopeID string) (biz
 		// These are nil where the actor holds no role, or one without grants.
 		RoleID, RoleName, Permission, Condition, Target *string
 	}
-	start := "id = @scope"
-	if scopeID == "" {
-		start = "true"
-	}
 	err := db.Raw(`WITH RECURSIVE path AS (
-			SELECT id, workspace_id, kind, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace AND `+start+`
+			SELECT id, workspace_id, kind, parent_id, restricted, trashed FROM access_scopes WHERE workspace_id = @workspace AND `+start+`
 			UNION
-			SELECT above.id, above.workspace_id, above.kind, above.parent_id, above.restricted FROM access_scopes AS above
+			SELECT above.id, above.workspace_id, above.kind, above.parent_id, above.restricted, above.trashed FROM access_scopes AS above
 			JOIN path ON above.workspace_id = path.workspace_id AND above.id = path.parent_id
 		), actor AS (
 			SELECT `+eligibleActor+` AS eligible

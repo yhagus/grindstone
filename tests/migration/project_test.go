@@ -382,7 +382,7 @@ func testProjectLists(t *testing.T, a identityAdmin) {
 	create("0002 same", "TWIN")
 	create("0001 first", "FIRST")
 	archived := create("0000 archived", "GONE")
-	a.state.ArchiveProject(t, archived.ID)
+	s.archive(t, s.owner, archived, true, 200, "")
 	if got := s.projects(t, s.owner); !slices.Equal(got, []string{"FIRST", "LATER", "TWIN"}) {
 		t.Errorf("projects = %v, want 0001, then both 0002 in order of creation", got)
 	}

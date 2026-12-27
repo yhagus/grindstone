@@ -91,6 +91,8 @@ const (
 	// ProjectChanged rejects an edit that started from an earlier state of the
 	// project.
 	ProjectChanged Failure = "PROJECT_CHANGED"
+	// ProjectArchived rejects a change in a project that is set aside.
+	ProjectArchived Failure = "PROJECT_ARCHIVED"
 	// TreeChanged rejects a change that started from an earlier state of a folder
 	// or list, and a place before something that the actor does not see there.
 	TreeChanged Failure = "TREE_CHANGED"
@@ -98,6 +100,9 @@ const (
 	MoveIntoDescendant Failure = "MOVE_INTO_DESCENDANT"
 	// MoveOutsideProject stops moving a folder or list to another project.
 	MoveOutsideProject Failure = "MOVE_OUTSIDE_PROJECT"
+	// RestoreParentUnavailable stops restoring something whose parent is in the
+	// Trash too. The actor can name another parent.
+	RestoreParentUnavailable Failure = "RESTORE_PARENT_UNAVAILABLE"
 	// UnknownParent rejects a parent that is no folder the actor reaches in the
 	// workspace. It does not say why.
 	UnknownParent Failure = "UNKNOWN_PARENT"

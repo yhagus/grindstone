@@ -43,6 +43,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterMembershipServiceHTTPServer(srv, services.Memberships)
 	workspacev1.RegisterProjectServiceHTTPServer(srv, services.Projects)
 	workspacev1.RegisterTreeServiceHTTPServer(srv, services.Trees)
+	workspacev1.RegisterTrashServiceHTTPServer(srv, services.Trash)
 	workspacev1.RegisterNavigationServiceHTTPServer(srv, services.Navigations)
 	workspacev1.RegisterWorkspaceRoleServiceHTTPServer(srv, services.WorkspaceRoles)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
@@ -62,7 +63,7 @@ var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, w
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
-	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
+	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
 		w.WriteHeader(http.StatusNoContent)
 		_, err := w.Write(nil)
 		return err

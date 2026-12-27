@@ -34,7 +34,9 @@ type invitationRole struct{ InvitationID, WorkspaceID, ScopeID, RoleID string }
 
 func (invitationRole) TableName() string { return "workspace_invitation_roles" }
 
-// withAssignments adds to invitations what each of them confers.
+// withAssignments adds to invitations what each of them confers. A scope in the
+// Trash is left out, also when the invitation is accepted, and returns with a
+// restore.
 func withAssignments(db *gorm.DB, invitations []biz.WorkspaceInvitation) error {
 	index := make(map[string]int, len(invitations))
 	ids := make([]string, len(invitations))
@@ -50,7 +52,7 @@ func withAssignments(db *gorm.DB, invitations []biz.WorkspaceInvitation) error {
 		Select("workspace_invitation_roles.invitation_id, access_scopes.*, roles.id AS role_id, roles.name AS role_name").
 		Joins("JOIN access_scopes ON access_scopes.id = workspace_invitation_roles.scope_id").
 		Joins("JOIN roles ON roles.id = workspace_invitation_roles.role_id").
-		Where("workspace_invitation_roles.invitation_id IN ?", ids).
+		Where("workspace_invitation_roles.invitation_id IN ? AND NOT access_scopes.trashed", ids).
 		Order("access_scopes.id, roles.id").Find(&rows).Error
 	if err != nil {
 		return err

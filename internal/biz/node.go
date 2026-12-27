@@ -32,9 +32,7 @@ type Node struct {
 	ID, WorkspaceID, ProjectID string
 	Kind                       NodeKind
 	// ParentID is the folder that holds the node, empty at the root.
-	ParentID string
-	// Position orders the nodes with the same parent.
-	Position   int
+	ParentID   string
 	Name, Icon string
 	CreatedBy  string
 	CreatedAt  time.Time
@@ -61,8 +59,9 @@ func (n Node) ScopeID() string {
 	return n.HolderID()
 }
 
-// treeReader reads the trees of a workspace and what decides access to them. It
-// does not ask whether the caller may see them.
+// treeReader reads the trees of a workspace and what decides access to them. What
+// is in the Trash does not exist for it. It does not ask whether the caller may see
+// the rest.
 type treeReader interface {
 	ProjectReader
 	navigationReader
@@ -89,7 +88,7 @@ type TreeRepo interface {
 
 type nodeInserter interface {
 	// InsertNode adds a folder or list to the tree of a project, a folder with its
-	// scope.
+	// scope. It is last among the nodes with the same parent.
 	InsertNode(ctx context.Context, n Node) error
 }
 
@@ -102,8 +101,13 @@ type TreeWriter interface {
 	nodeInserter
 	// UpdateNode stores the name and the icon of n.
 	UpdateNode(ctx context.Context, n Node) error
+	nodePlacer
+}
+
+type nodePlacer interface {
 	// PlaceNode stores the parent of n and moves the scope of a folder with it.
 	// siblings are the IDs of all nodes with that parent in their new order, n
-	// among them.
+	// among them. Those in the Trash are not, and stay behind the neighbor that they
+	// followed, so that a restore returns them there.
 	PlaceNode(ctx context.Context, n Node, siblings []string) error
 }

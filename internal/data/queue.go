@@ -21,8 +21,9 @@ import (
 
 const (
 	deliverTask = "outbox:deliver"
-	// queueRetries covers transient database errors while claiming. Delivery
-	// retries are scheduled by the outbox itself.
+	purgeTask   = "trash:purge"
+	// queueRetries covers transient database errors, for a delivery while claiming.
+	// Delivery retries are scheduled by the outbox itself.
 	queueRetries = 3
 	// queueTaskTimeout outlasts biz.DeliveryTimeout and stays below biz.ClaimLease.
 	queueTaskTimeout = 2 * time.Minute
@@ -42,7 +43,8 @@ func queueRedis(addr string) asynq.RedisClientOpt {
 	return asynq.RedisClientOpt{Addr: addr, DialTimeout: time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 2 * time.Second}
 }
 
-// Queue hands outbox event IDs to workers through Redis.
+// Queue hands the IDs of outbox events and expired deletions to workers through
+// Redis.
 type Queue struct{ client *asynq.Client }
 
 // NewQueue connects lazily to Redis at addr. Close releases the connection.
@@ -54,13 +56,26 @@ func (q *Queue) Close() error { return q.client.Close() }
 
 // Enqueue queues the event ID for delivery.
 func (q *Queue) Enqueue(ctx context.Context, id string) error {
-	task := asynq.NewTask(deliverTask, []byte(id), asynq.MaxRetry(queueRetries), asynq.Timeout(queueTaskTimeout))
 	// Any error, even one raised after Redis stored the task, leaves the event
 	// to the dispatcher. A duplicate task is harmless because claims are exclusive.
-	if _, err := q.client.EnqueueContext(ctx, task); err != nil {
+	if err := q.enqueue(ctx, deliverTask, id); err != nil {
 		return fmt.Errorf("enqueue outbox event: %w", err)
 	}
 	return nil
+}
+
+// EnqueuePurge queues the ID of an expired deletion. A duplicate task is harmless,
+// because the purge looks again whether there is something to do.
+func (q *Queue) EnqueuePurge(ctx context.Context, deletionID string) error {
+	if err := q.enqueue(ctx, purgeTask, deletionID); err != nil {
+		return fmt.Errorf("enqueue expired deletion: %w", err)
+	}
+	return nil
+}
+
+func (q *Queue) enqueue(ctx context.Context, kind, id string) error {
+	_, err := q.client.EnqueueContext(ctx, asynq.NewTask(kind, []byte(id), asynq.MaxRetry(queueRetries), asynq.Timeout(queueTaskTimeout)))
+	return err
 }
 
 // ConsumerHosts returns the host name of every process that takes tasks from the
@@ -84,11 +99,19 @@ func ConsumerHosts(addr string) ([]string, error) {
 	return hosts, nil
 }
 
-// QueueServer runs queued deliveries with bounded concurrency.
+// QueueTasks are what a QueueServer does with a queued ID.
+type QueueTasks struct {
+	// Deliver takes the ID of an outbox event.
+	Deliver func(ctx context.Context, eventID string) error
+	// Purge takes the ID of an expired deletion.
+	Purge func(ctx context.Context, deletionID string) error
+}
+
+// QueueServer runs queued tasks with bounded concurrency.
 type QueueServer struct {
-	server  *asynq.Server
-	deliver func(context.Context, string) error
-	// draining ends when running deliveries must stop.
+	server *asynq.Server
+	tasks  QueueTasks
+	// draining ends when running tasks must stop.
 	draining  context.Context
 	interrupt context.CancelFunc
 
@@ -97,18 +120,18 @@ type QueueServer struct {
 	background sync.WaitGroup
 }
 
-// NewQueueServer prepares a server that passes each queued event ID to deliver.
-func NewQueueServer(addr string, concurrency int, logger *slog.Logger, deliver func(context.Context, string) error) *QueueServer {
+// NewQueueServer prepares a server that runs tasks.
+func NewQueueServer(addr string, concurrency int, logger *slog.Logger, tasks QueueTasks) *QueueServer {
 	logger = logger.With("component", "queue")
 	draining, interrupt := context.WithCancel(context.Background())
-	return &QueueServer{deliver: deliver, draining: draining, interrupt: interrupt, addr: addr, logger: logger, server: asynq.NewServer(queueRedis(addr), asynq.Config{
+	return &QueueServer{tasks: tasks, draining: draining, interrupt: interrupt, addr: addr, logger: logger, server: asynq.NewServer(queueRedis(addr), asynq.Config{
 		Concurrency:     concurrency,
 		Queues:          map[string]int{"default": 1},
 		ShutdownTimeout: ShutdownTimeout,
 		Logger:          queueLogger{logger},
 		LogLevel:        asynq.WarnLevel,
-		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, _ *asynq.Task, err error) {
-			logger.Warn("queued delivery failed", "error", err)
+		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, t *asynq.Task, err error) {
+			logger.Warn("queued task failed", "task", t.Type(), "error", err)
 		}),
 	})}
 }
@@ -119,18 +142,26 @@ func (s *QueueServer) Start() error {
 	s.background.Go(s.checkEviction)
 	return s.server.Start(asynq.HandlerFunc(func(ctx context.Context, t *asynq.Task) error {
 		id := string(t.Payload())
-		ctx, span := telemetry.Tracer().Start(ctx, "outbox.deliver", trace.WithSpanKind(trace.SpanKindConsumer),
-			trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String("outbox.event_id", id)))
+		run, name, attr := s.tasks.Deliver, "outbox.deliver", "outbox.event_id"
+		switch t.Type() {
+		case deliverTask:
+		case purgeTask:
+			run, name, attr = s.tasks.Purge, "trash.purge", "trash.deletion_id"
+		default:
+			return fmt.Errorf("unknown task %q", t.Type())
+		}
+		ctx, span := telemetry.Tracer().Start(ctx, name, trace.WithSpanKind(trace.SpanKindConsumer),
+			trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String(attr, id)))
 		defer span.End()
 		// asynq drops a task whose own context ends without waiting for it, so
-		// interrupt only the delivery.
+		// interrupt only the work itself.
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		defer context.AfterFunc(s.draining, cancel)()
-		err := s.deliver(ctx, id)
+		err := run(ctx, id)
 		if err != nil {
 			span.RecordError(err)
-			span.SetStatus(codes.Error, "delivery not recorded")
+			span.SetStatus(codes.Error, "task not finished")
 		}
 		return err
 	}))

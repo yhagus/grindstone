@@ -650,3 +650,35 @@ func testBackgroundChange(t *testing.T, a identityAdmin) {
 		run(t, event, item, "delivered", "Changed 1 pending", 1)
 	})
 }
+
+// testTrashedItems deletes the folder of an item. Everybody loses the item, also
+// those whose role is in the folder itself or who created it.
+func testTrashedItems(t *testing.T, a identityAdmin) {
+	s := a.newItemTeam(t, "trashing-items")
+	p, _ := s.project(t, s.owner, "ITEMS", "", 201, "")
+	outer := s.folder(t, p, "Outer", "")
+	inner := s.folder(t, p, "Inner", outer.ID)
+	viewer, own := s.role(t, "Viewer", grant("view", "ALL", "")), s.role(t, "Own", grant("view", "CREATED_BY_ME", ""))
+	_, whole := s.member(t, "trashing-items-whole", viewer)
+	nearID, near := s.member(t, "trashing-items-near")
+	s.assign(t, inner.ID, nearID, viewer)
+	authorID, author := s.member(t, "trashing-items-author", own)
+	stays := s.state.InsertFixtureItem(t, s.w.ID, p.ID, authorID)
+	below := s.state.InsertFixtureItem(t, s.w.ID, inner.ID, authorID)
+	s.requireItems(t, near, "", below)
+
+	deletion := s.discard(t, s.owner, "folder", outer.ID)
+	for name, viewing := range map[string]struct {
+		token string
+		want  []string
+	}{"in the workspace": {whole, []string{stays}}, "in the folder": {near, nil}, "as the creator": {author, []string{stays}}} {
+		t.Run(name, func(t *testing.T) {
+			s.requireItems(t, viewing.token, "", viewing.want...)
+			apiHTTP(t, s.base, "GET", s.itemPath(below), "", viewing.token, 404, "NOT_FOUND")
+		})
+	}
+	s.restore(t, s.owner, deletion, "", 204, "")
+	s.requireItems(t, whole, "", stays, below)
+	s.requireItems(t, near, "", below)
+	s.requireItems(t, author, "", stays, below)
+}

@@ -35,6 +35,7 @@ announceBreadcrumbs(() => {
     ...way.map((entry) => ({
       label: nameEntry(entry),
       path: findEntryPath(props.workspaceSlug, entry),
+      icon: findEntryIcon(entry),
     })),
   ];
 });
@@ -45,7 +46,14 @@ announceBreadcrumbs(() => {
     <div class="space-y-4">
       <div class="space-y-1">
         <p class="text-sm text-muted-foreground">{{ messages.kinds[kind] }}</p>
-        <h1 class="text-3xl font-semibold tracking-tight wrap-anywhere">{{ node.name }}</h1>
+        <h1 class="flex items-start gap-3 text-3xl font-semibold tracking-tight">
+          <component
+            :is="findEntryIcon(node)"
+            aria-hidden="true"
+            class="mt-1 size-7 shrink-0 text-muted-foreground"
+          />
+          <span class="min-w-0 wrap-anywhere">{{ node.name }}</span>
+        </h1>
       </div>
       <TreeActions :entry="node" />
     </div>

@@ -16,7 +16,12 @@ export const treeMessages = defineMessages({
       createFolder: "New folder",
       createList: "New list",
       rename: "Rename",
+      changeIcon: "Change icon",
       move: "Move",
+      moveUp: "Move up",
+      moveDown: "Move down",
+      createIn: (name: string) => `Create in ${name}`,
+      more: (name: string) => `More actions for ${name}`,
     },
     contents: {
       title: "Folders and lists",
@@ -53,6 +58,17 @@ export const treeMessages = defineMessages({
       changedMeanwhile: (name: string) =>
         `Nothing is saved yet, because somebody changed this in the meantime. Its name is now “${name}”. Check your name, then save again.`,
     },
+    icon: {
+      field: "Icon",
+      default: "Default icon",
+      title: (name: string) => `Change the icon of ${name}`,
+      detail: "Everybody who can open it sees this icon.",
+      submit: "Save",
+      submitting: "Saving",
+      done: (name: string) => `The icon of ${name} is changed.`,
+      changedMeanwhile:
+        "Nothing is saved yet, because somebody changed this in the meantime. Check your choice, then save again.",
+    },
     move: {
       title: (name: string) => `Move ${name}`,
       access: {
@@ -72,8 +88,22 @@ export const treeMessages = defineMessages({
       submit: "Move",
       submitting: "Moving",
       done: (name: string, destination: string) => `${name} is now in ${destination}.`,
+      placed: (name: string, place: number, count: number, destination: string) =>
+        `${name} is now ${place} of ${count} in ${destination}.`,
       changedMeanwhile:
         "Nothing was moved, because somebody changed the tree in the meantime. The choices now show the current state. Check them, then move again.",
+    },
+    notice: {
+      notMoved: (name: string) => `${name} was not moved`,
+      notRenamed: (name: string) => `${name} was not renamed`,
+      changedMeanwhile:
+        "Somebody changed the tree in the meantime. It now shows the current order. Move it again if that is still needed.",
+      projectLost: (name: string) => `You no longer have access to ${name}`,
+      projectLostDetail:
+        "Nothing was moved. Ask somebody who manages the project for access if you still need it.",
+      favoritesFull: "Your favorites are full",
+      favoritesFullDetail: (most: number) =>
+        `You can have up to ${most} favorites. Remove one, then add this again.`,
     },
     errors: {
       nameInvalid: "Enter a name of up to 200 characters.",
@@ -106,7 +136,12 @@ export const treeMessages = defineMessages({
       createFolder: "Folder baru",
       createList: "Daftar baru",
       rename: "Ganti nama",
+      changeIcon: "Ganti ikon",
       move: "Pindahkan",
+      moveUp: "Naikkan",
+      moveDown: "Turunkan",
+      createIn: (name: string) => `Buat di ${name}`,
+      more: (name: string) => `Tindakan lain untuk ${name}`,
     },
     contents: {
       title: "Folder dan daftar",
@@ -143,6 +178,17 @@ export const treeMessages = defineMessages({
       changedMeanwhile: (name: string) =>
         `Belum ada yang disimpan, karena seseorang sudah mengubahnya sementara itu. Namanya sekarang “${name}”. Periksa nama Anda, lalu simpan lagi.`,
     },
+    icon: {
+      field: "Ikon",
+      default: "Ikon bawaan",
+      title: (name: string) => `Ganti ikon ${name}`,
+      detail: "Semua orang yang dapat membukanya melihat ikon ini.",
+      submit: "Simpan",
+      submitting: "Menyimpan",
+      done: (name: string) => `Ikon ${name} sudah diganti.`,
+      changedMeanwhile:
+        "Belum ada yang disimpan, karena seseorang sudah mengubahnya sementara itu. Periksa pilihan Anda, lalu simpan lagi.",
+    },
     move: {
       title: (name: string) => `Pindahkan ${name}`,
       access: {
@@ -162,8 +208,22 @@ export const treeMessages = defineMessages({
       submit: "Pindahkan",
       submitting: "Memindahkan",
       done: (name: string, destination: string) => `${name} sekarang berada di ${destination}.`,
+      placed: (name: string, place: number, count: number, destination: string) =>
+        `${name} sekarang ke-${place} dari ${count} di ${destination}.`,
       changedMeanwhile:
         "Tidak ada yang dipindahkan, karena seseorang sudah mengubah strukturnya sementara itu. Pilihannya sekarang menampilkan keadaan terbaru. Periksa dahulu, lalu pindahkan lagi.",
+    },
+    notice: {
+      notMoved: (name: string) => `${name} tidak dipindahkan`,
+      notRenamed: (name: string) => `Nama ${name} tidak diganti`,
+      changedMeanwhile:
+        "Seseorang sudah mengubah strukturnya sementara itu. Sekarang urutan terbaru yang ditampilkan. Pindahkan lagi jika masih perlu.",
+      projectLost: (name: string) => `Anda tidak lagi memiliki akses ke ${name}`,
+      projectLostDetail:
+        "Tidak ada yang dipindahkan. Minta akses kepada orang yang mengelola proyeknya jika Anda masih membutuhkannya.",
+      favoritesFull: "Favorit Anda sudah penuh",
+      favoritesFullDetail: (most: number) =>
+        `Anda dapat memiliki paling banyak ${most} favorit. Hapus salah satu, lalu tambahkan lagi.`,
     },
     errors: {
       nameInvalid: "Masukkan nama sepanjang paling banyak 200 karakter.",

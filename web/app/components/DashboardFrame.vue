@@ -122,6 +122,9 @@ const { showDialog } = useFrameDialogs();
 
     <BottomNavigation v-if="isOpen" :identity="identity" />
     <CommandCenter v-if="isOpen" :identity="identity" />
-    <TreeDialog v-if="isOpen && identity === 'staff'" />
+    <template v-if="isOpen && identity === 'staff'">
+      <TreeDialog />
+      <TreeNotice />
+    </template>
   </div>
 </template>

@@ -28,11 +28,16 @@ export function useTreeErrors(error: Ref<unknown>, describeConflict: () => strin
   });
   const problem = computed(() => {
     if (!error.value || name.value || destination.value) return undefined;
-    if (isRefusal(error.value, "TREE_CHANGED")) return describeConflict();
+    if (isTreeConflict(error.value)) return describeConflict();
     if (isRefusal(error.value, "AUTH_FORBIDDEN")) return messages.value.errors.forbidden;
     if (isRefusal(error.value, "NOT_FOUND")) return messages.value.errors.gone;
     return describeApiError(error.value);
   });
 
   return { name, destination, problem };
+}
+
+/** Whether somebody else changed a project, folder or list since the refused edit started. */
+export function isTreeConflict(error: unknown): boolean {
+  return isRefusal(error, "TREE_CHANGED") || isRefusal(error, "PROJECT_CHANGED");
 }

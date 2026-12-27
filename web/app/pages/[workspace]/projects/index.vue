@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { FolderKanban } from "@lucide/vue";
-
 import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
 import { projectMessages } from "~/messages/projects";
@@ -59,7 +57,11 @@ const load = computed(() => {
       refresh-on-return
     >
       <div class="flex items-start gap-3">
-        <FolderKanban aria-hidden="true" class="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+        <component
+          :is="findTreeIcon('project', project.icon)"
+          aria-hidden="true"
+          class="mt-0.5 size-5 shrink-0 text-muted-foreground"
+        />
         <div class="min-w-0 space-y-1">
           <NuxtLink
             :to="`/${workspace.slug}/projects/${project.identifier}`"

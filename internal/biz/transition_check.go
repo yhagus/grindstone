@@ -1,0 +1,260 @@
+package biz
+
+import (
+	"context"
+	"errors"
+	"strings"
+)
+
+// TransitionOutcome says how a transition is decided.
+type TransitionOutcome string
+
+const (
+	TransitionAllowed TransitionOutcome = "allowed"
+	// NeedsConfirmation lets the transition proceed once somebody accepts the
+	// unfinished sub-items.
+	NeedsConfirmation TransitionOutcome = "confirmation_required"
+	TransitionRefused TransitionOutcome = "refused"
+)
+
+// TransitionCheck is the decision about one transition of a work item with all of its
+// reasons, also those that no longer matter because another one refuses it.
+type TransitionCheck struct {
+	Outcome TransitionOutcome
+	// HasTransition tells that the workflow has the edge, and Granted that the user
+	// holds a grant for it.
+	HasTransition, Granted bool
+	Requirements           []CheckedRequirement
+	// Policy is empty unless it counts: when the item enters a completed status from
+	// another one.
+	Policy ChildrenPolicy
+	// Unfinished are the titles of the sub-items that the policy or a requirement asks
+	// to finish.
+	Unfinished []string
+}
+
+// CheckedRequirement is a requirement with whether the work item meets it.
+type CheckedRequirement struct {
+	Requirement
+	Met bool
+}
+
+// decideTransition judges the change of item from one status of w to another by a user
+// with these rights on it. confirmed tells that they accept unfinished sub-items. Every
+// check and every change of a status is decided here.
+func (w Workflow) decideTransition(rights Decision, fromStatusID, toStatusID string, item TransitionItem, confirmed bool) TransitionCheck {
+	edge, found := w.transition(fromStatusID, toStatusID)
+	check := TransitionCheck{HasTransition: found,
+		Granted: rights.Permits(Action{Permission: TransitionWorkItem, Target: transitionTarget(fromStatusID, toStatusID)})}
+	refused := !check.HasTransition || !check.Granted
+	unfinished := item.unfinished()
+	for _, r := range edge.Requirements {
+		met := item.meets(r)
+		refused = refused || !met
+		check.Requirements = append(check.Requirements, CheckedRequirement{r, met})
+		if r.Kind == ChildrenFinished {
+			check.Unfinished = unfinished
+		}
+	}
+	from, _ := w.status(fromStatusID)
+	to, _ := w.status(toStatusID)
+	unconfirmed := false
+	if to.Effect == EffectCompleted && from.Effect != EffectCompleted {
+		check.Policy, check.Unfinished = w.ChildrenPolicy, unfinished
+		refused = refused || len(unfinished) > 0 && w.ChildrenPolicy == BlockUnfinished
+		unconfirmed = len(unfinished) > 0 && w.ChildrenPolicy == WarnUnfinished && !confirmed
+	}
+	switch {
+	case refused:
+		check.Outcome = TransitionRefused
+	case unconfirmed:
+		check.Outcome = NeedsConfirmation
+	default:
+		check.Outcome = TransitionAllowed
+	}
+	return check
+}
+
+// unmet returns what a work item still needs, including the finished sub-items that a
+// blocking policy asks for without a requirement. That entry has no ID.
+func (c TransitionCheck) unmet() []Requirement {
+	var unmet []Requirement
+	asksForChildren := false
+	for _, r := range c.Requirements {
+		if !r.Met {
+			unmet = append(unmet, r.Requirement)
+			asksForChildren = asksForChildren || r.Kind == ChildrenFinished
+		}
+	}
+	if c.Policy == BlockUnfinished && len(c.Unfinished) > 0 && !asksForChildren {
+		unmet = append(unmet, Requirement{Kind: ChildrenFinished})
+	}
+	return unmet
+}
+
+// ProposedTransition is a transition to judge for a work item that nobody stored.
+type ProposedTransition struct {
+	WorkflowID, FromStatusID, ToStatusID string
+	// ListID names a list with the workflow, in which the item is imagined. Without
+	// one the item is directly in the workspace.
+	ListID string
+	// Item needs no Effect in its SubItems. Their statuses are of the workflow.
+	Item TransitionItem
+	// CreatedByActor and AssignedToActor tell which conditions of grants hold.
+	CreatedByActor, AssignedToActor bool
+	Confirmed                       bool
+}
+
+// CheckTransition judges p for the actor and stores nothing. A requirement about a field
+// that the actor may not view is hidden and not met. A later submission is
+// decided again, by RequireTransition. Without a list the actor needs to see the
+// workflows, as WorkflowUsecase describes, and otherwise only the list. CheckTransition
+// returns OtherWorkflow unless the list has the workflow, UnknownFromStatus,
+// UnknownToStatus, TransitionToItself, and a RefusedEntry for the first sub-item in a
+// status that the workflow does not have.
+func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspaceID string, p ProposedTransition) (check TransitionCheck, err error) {
+	p.WorkflowID, p.ListID = strings.ToLower(p.WorkflowID), strings.ToLower(p.ListID)
+	p.FromStatusID, p.ToStatusID = strings.ToLower(p.FromStatusID), strings.ToLower(p.ToStatusID)
+	err = uc.Repo.WithTreeSnapshot(ctx, func(r TreeSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		access, scopeID, err := uc.proposedPlace(ctx, r, actor, workspace.ID, p)
+		if err != nil {
+			return err
+		}
+		wf, err := r.Workflow(ctx, workspace.ID, p.WorkflowID)
+		if err != nil {
+			return err
+		}
+		if err := wf.requireEnds(p.FromStatusID, p.ToStatusID); err != nil {
+			return err
+		}
+		for i, child := range p.Item.SubItems {
+			status, found := wf.status(strings.ToLower(child.StatusID))
+			if !found {
+				return RefusedEntry{SubItemEntry, i, UnknownSubItemStatus}
+			}
+			p.Item.SubItems[i].Effect = status.Effect
+		}
+		on := Resource{Kind: WorkItemResource, ScopeID: scopeID}
+		if p.CreatedByActor {
+			on.CreatorID = actor.UserID
+		}
+		if p.AssignedToActor {
+			on.AssigneeIDs = []string{actor.UserID}
+		}
+		// What the actor may not view stays unmet whatever they send, or the answer would
+		// confirm a guessed key.
+		wf = access.readWorkflowOn(actor.UserID, on, wf)
+		check = wf.decideTransition(access.DecideOn(actor.UserID, on), p.FromStatusID, p.ToStatusID, p.Item, p.Confirmed)
+		return nil
+	})
+	if err != nil {
+		return TransitionCheck{}, err
+	}
+	return check, nil
+}
+
+// proposedPlace returns the scope that p imagines the work item in, and what the actor
+// holds there. It fails as CheckTransition does for the list and its workflow.
+func (uc TreeUsecase) proposedPlace(ctx context.Context, r TreeSnapshot, actor Actor, workspaceID string, p ProposedTransition) (AccessState, string, error) {
+	if p.ListID == "" {
+		access, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
+		if err != nil {
+			return AccessState{}, "", err
+		}
+		if !access.readsWorkflows(actor.UserID) {
+			return AccessState{}, "", Forbidden
+		}
+		return access, workspaceID, nil
+	}
+	tree, project, list, err := uc.node(ctx, r, actor, workspaceID, ListNode, p.ListID)
+	if err != nil {
+		return AccessState{}, "", err
+	}
+	if id, _ := project.effectiveWorkflowID(list); id != p.WorkflowID {
+		return AccessState{}, "", OtherWorkflow
+	}
+	return tree.access, list.ScopeID(), nil
+}
+
+// transitionReader reads what decides about a transition in a list.
+type transitionReader interface {
+	ProjectReader
+	workflowReader
+	nodeReader
+}
+
+// SubmittedTransition is a change of the status of a stored work item. Everything but
+// ExpectedStatusID, ToStatusID and Confirmed is the state inside the transaction of the
+// change, not what the client sent.
+type SubmittedTransition struct {
+	// Resource is the work item, and ListID the list that it is in.
+	Resource Resource
+	ListID   string
+	StatusID string
+	// ExpectedStatusID is the status that the actor saw.
+	ExpectedStatusID, ToStatusID string
+	Item                         TransitionItem
+	Confirmed                    bool
+}
+
+// RequireTransition returns nil when the actor may make the change now, whatever a
+// check said before. Call it after LockForChange and inside the transaction of the
+// change, so that neither the workflow nor a right changes meanwhile. It returns
+//   - NotFound for a work item that the actor may neither view nor move,
+//   - StatusChanged when the item left ExpectedStatusID,
+//   - Forbidden without the edge in the effective workflow or without its grant,
+//   - ProjectArchived,
+//   - UnmetRequirements, and
+//   - ConfirmationRequired.
+func RequireTransition(ctx context.Context, r transitionReader, actor Actor, workspaceID string, t SubmittedTransition) error {
+	t.ExpectedStatusID, t.ToStatusID = strings.ToLower(t.ExpectedStatusID), strings.ToLower(t.ToStatusID)
+	state, err := r.ActorAccess(ctx, actor, workspaceID, t.Resource.ScopeID)
+	if err != nil {
+		return err
+	}
+	rights := state.DecideOn(actor.UserID, t.Resource)
+	move := Action{Permission: TransitionWorkItem, Target: transitionTarget(t.ExpectedStatusID, t.ToStatusID)}
+	if !rights.Allows(ViewWorkItem) && !rights.Permits(move) {
+		return NotFound
+	}
+	if t.StatusID != t.ExpectedStatusID {
+		return StatusChanged
+	}
+	list, err := r.Node(ctx, workspaceID, ListNode, t.ListID)
+	if err != nil {
+		return err
+	}
+	project, err := r.Project(ctx, workspaceID, list.ProjectID)
+	if err != nil {
+		return err
+	}
+	workflowID, source := project.effectiveWorkflowID(list)
+	if source == NoWorkflow {
+		return Forbidden
+	}
+	wf, err := r.Workflow(ctx, workspaceID, workflowID)
+	if err != nil {
+		return err
+	}
+	check := wf.decideTransition(rights, t.StatusID, t.ToStatusID, t.Item, t.Confirmed)
+	if !check.HasTransition || !check.Granted {
+		return Forbidden
+	}
+	if err := project.requireActive(); err != nil {
+		return err
+	}
+	switch check.Outcome {
+	case TransitionAllowed:
+		return nil
+	case NeedsConfirmation:
+		return ConfirmationRequired
+	case TransitionRefused:
+		return UnmetRequirements{Requirements: state.readRequirements(actor.UserID, t.Resource, check.unmet())}
+	default:
+		return errors.New("undecided transition")
+	}
+}

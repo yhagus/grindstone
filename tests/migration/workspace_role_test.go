@@ -42,12 +42,12 @@ var (
 		"list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "page.create", "page.view",
 		"project.create", "project.delete", "project.update", "trash.purge", "work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
-		"work_item.view", "work_item.view_field", "workspace.update")
+		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.update")
 	ownerGrants = all("comment.create", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "page.create", "page.view",
 		"project.create", "project.delete", "project.update", "trash.purge", "work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
-		"work_item.view", "work_item.view_field", "workspace.manage_roles", "workspace.update")
+		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.manage_roles", "workspace.update")
 )
 
 // testWorkspaceRoles customizes and assigns roles of workspaces on a server of
@@ -314,6 +314,7 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"list.update", "list", always, "NONE", true},
 		{"list.delete", "list", always, "NONE", true},
 		{"trash.purge", "trash", always, "NONE", true},
+		{"workflow.manage", "workflow", always, "NONE", true},
 		{"page.view", "page", always, "NONE", false},
 		{"page.create", "page", always, "NONE", false},
 		{"comment.create", "comment", always, "NONE", false},
@@ -323,7 +324,7 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"work_item.create", "work_item", always, "NONE", false},
 		{"work_item.edit_relationships", "work_item", conditional, "NONE", false},
 		{"work_item.edit_sub_items", "work_item", conditional, "NONE", false},
-		{"work_item.transition", "work_item", conditional, "REQUIRED", false},
+		{"work_item.transition", "work_item", conditional, "REQUIRED", true},
 	}
 	if got := decoded[[]entry](t, b); !reflect.DeepEqual(got, want) {
 		t.Errorf("catalog = %s, want %+v", b, want)
@@ -426,6 +427,9 @@ func testRefusedGrants(t *testing.T, a identityAdmin) {
 		{"work_item.view_field", "ALL", "a:b"},
 		{"work_item.transition", "ALL", ""},
 		{"work_item.transition", "ALL", "pending"},
+		// No workflow has these edges.
+		{"work_item.transition", "ALL", "pending:ready"},
+		{"work_item.transition", "ALL", unknownID + ":" + unknownID},
 	} {
 		b, _ := apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Unknown", []roleGrant{unknown}), s.owner, 400, "VALIDATION_FAILED")
 		requireField(t, b, "grants")
@@ -435,7 +439,6 @@ func testRefusedGrants(t *testing.T, a identityAdmin) {
 		{"page.create", "ALL", ""},
 		{"work_item.view", "CREATED_BY_ME", ""},
 		{"work_item.edit_field", "ASSIGNED_TO_ME", "title"},
-		{"work_item.transition", "ALL", "pending:ready"},
 	} {
 		apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Early", []roleGrant{early}), s.owner, 409, "PERMISSION_UNAVAILABLE")
 		s.edit(t, s.owner, guest, `"name":"Early","grants":`+jsonOf(append(all("workspace.update"), early)), 409, "PERMISSION_UNAVAILABLE")
@@ -671,9 +674,11 @@ func testWorkspacePermissions(t *testing.T, a identityAdmin) {
 		{"membership.assign_roles", "GET", "/scopes/" + s.w.ID + "/assignments", ""},
 		{"workspace.manage_roles", "POST", "/roles", roleBody("Permitted", nil)},
 		{"project.create", "POST", "/projects", `{"name":"Permitted","identifier":"PERMIT","leadId":""}`},
+		{"workflow.manage", "POST", "/status-categories", `{"name":"Permitted","color":"#0091ff"}`},
+		{"workflow.manage", "POST", "/workflows", `{"name":"Permitted"}`},
 		{"nothing", "POST", "/transfer-ownership", successorBody(target)},
 	}
-	for _, permission := range []string{"workspace.update", "membership.invite", "membership.remove", "membership.assign_roles", "workspace.manage_roles", "project.create"} {
+	for _, permission := range []string{"workspace.update", "membership.invite", "membership.remove", "membership.assign_roles", "workspace.manage_roles", "project.create", "workflow.manage"} {
 		t.Run(permission, func(t *testing.T) {
 			name := "permitted-" + strings.NewReplacer(".", "-", "_", "-").Replace(permission)
 			_, token := s.member(t, name, s.role(t, permission, all(permission)...))

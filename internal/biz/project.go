@@ -20,6 +20,9 @@ type Project struct {
 	LeadID, DefaultAssigneeID string
 	// TimeZone is an IANA name.
 	TimeZone string
+	// WorkflowID is the workflow of the lists that have none of their own, empty for
+	// none.
+	WorkflowID string
 	// FeatureSettings are what the project chose, see Features.
 	FeatureSettings []FeatureSetting
 	// CreatedBy is empty once the user is deleted.
@@ -79,7 +82,7 @@ type ProjectReader interface {
 // ProjectSnapshot reads projects and what decides access to them at one moment.
 type ProjectSnapshot interface {
 	ProjectReader
-	navigationReader
+	impactReader
 	memberWorkspaceReader
 	// ProjectAt returns the project with the current or former identifier, or
 	// NotFound.
@@ -101,6 +104,7 @@ type ProjectWriter interface {
 	peopleLocker
 	restrictionWriter
 	ProjectReader
+	impactWriter
 	// InsertScope stores the scope of a new project. InsertNode does it for a
 	// folder.
 	InsertScope(ctx context.Context, workspaceID string, s Scope) error

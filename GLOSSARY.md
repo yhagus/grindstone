@@ -76,13 +76,29 @@ _Avoid_ Issue, ticket, task
 
 **Workflow** — A reusable set of statuses and directed transitions that describes how work progresses in a workspace.
 
+**Effective Workflow** — The workflow that counts for the work in a list: its own, otherwise the default of its project, otherwise none.
+
 **Status** — A configurable stage of a work item in its workflow, such as Pending or Ready to Test.
+
+**Retirement** — Removing a status from its workflow. Work items in it move to a replacement, while its transitions and their grants end.
+
+**Workflow Impact** — What retiring a status or choosing another workflow would touch: projects, lists, work items, transitions and the roles that grant them. A change based on an outdated impact is refused.
 
 **Status Category** — A workspace-wide grouping of statuses that determines how work counts toward progress and completion. For example, Developing and Testing can both count as work in progress.
 
+**Effect** — How the work in a status category counts in reports: not started, in progress, completed or cancelled. It follows from the settings of the category and never from its name.
+
 **Transition** — A change from one specific status to another. The reverse direction is a separate transition.
 
-**Transition Requirement** — A condition the work item must meet before a transition can occur, such as having a QA engineer assigned.
+**Transition Grant** — A permission in a role to make one transition. A new transition has none, and deleting it ends them.
+
+**Permission Matrix** — The view of a workflow that shows which roles grant which transitions. It edits the same grants as the role itself.
+
+**Transition Requirement** — A condition the work item must meet before a transition can occur, such as having a QA engineer assigned. Meeting it does not replace the grant.
+
+**Transition Check** — A judgment about a transition of a work item described only for that purpose. It explains what is missing and permits nothing.
+
+**Children Policy** — What a workflow does when a work item is completed while some of its sub-items are unfinished: allow, warn or block. A sub-item is finished when it is completed or cancelled.
 
 **Recurring Work Item** — Work that repeats on a schedule. Each occurrence is an independent work item with its own key, status and history.
 

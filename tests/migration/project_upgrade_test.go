@@ -101,6 +101,7 @@ func TestProjectUpgrade(t *testing.T) {
 		t.Errorf("the workspace keeps its Trash for %d days and the sidebar has the branches %s open, want 30 and []", days, branches)
 	}
 
+	rollBack := migrateAll(t, named("*_projects.sql"))
 	// The former release knows neither private projects nor roles in one.
 	func() {
 		addr, _, stop := startServer(t, generousLimits...)
@@ -109,10 +110,12 @@ func TestProjectUpgrade(t *testing.T) {
 		s := team{identityAdmin: a, w: workspace{ID: workspaceID}, owner: a.signIn(t, "legacy-owner").AccessToken}
 		s.project(t, s.owner, "GONE", `"visibility":"private"`, 201, "")
 	}()
+	rollBack()
 	migrate("down")
 	requireState("after the rollback", false)
 	migrate("up")
 	requireState("after the second upgrade", true)
+	migrateAll(t, named("*_projects.sql"))
 
 	addr, _, _ := startServer(t, generousLimits...)
 	a := identityAdmin{base: "http://" + addr, state: state}

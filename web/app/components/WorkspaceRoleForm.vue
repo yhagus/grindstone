@@ -175,6 +175,6 @@ function discard(): void {
         <p v-else-if="isSaved" role="status" class="text-sm">{{ messages.role.saved }}</p>
       </div>
     </div>
-    <RoleLeaveConfirmation :is-edited="isEdited" />
+    <LeaveConfirmation :is-edited="isEdited" :detail="messages.role.leaveUnsaved" />
   </form>
 </template>

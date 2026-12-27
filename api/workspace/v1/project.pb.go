@@ -44,9 +44,11 @@ type ProjectView struct {
 	// What the caller may do in the project without a condition.
 	Permissions []string `protobuf:"bytes,11,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	// Absent unless the project is archived.
-	ArchivedAt    *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=archived_at,json=archivedAt,proto3,oneof" json:"archived_at,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	ArchivedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=archived_at,json=archivedAt,proto3,oneof" json:"archived_at,omitempty"`
+	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// What lists without a workflow of their own have. Empty for none.
+	WorkflowId    string `protobuf:"bytes,15,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -177,6 +179,13 @@ func (x *ProjectView) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *ProjectView) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
 }
 
 type ListProjectsRequest struct {
@@ -328,8 +337,10 @@ type CreateProjectRequest struct {
 	DefaultAssigneeId *string `protobuf:"bytes,8,opt,name=default_assignee_id,json=defaultAssigneeId,proto3,oneof" json:"default_assignee_id,omitempty"`
 	TimeZone          *string `protobuf:"bytes,9,opt,name=time_zone,json=timeZone,proto3,oneof" json:"time_zone,omitempty"`
 	ListName          *string `protobuf:"bytes,10,opt,name=list_name,json=listName,proto3,oneof" json:"list_name,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// A workflow of the workspace. Empty for none.
+	WorkflowId    *string `protobuf:"bytes,11,opt,name=workflow_id,json=workflowId,proto3,oneof" json:"workflow_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateProjectRequest) Reset() {
@@ -428,6 +439,13 @@ func (x *CreateProjectRequest) GetTimeZone() string {
 func (x *CreateProjectRequest) GetListName() string {
 	if x != nil && x.ListName != nil {
 		return *x.ListName
+	}
+	return ""
+}
+
+func (x *CreateProjectRequest) GetWorkflowId() string {
+	if x != nil && x.WorkflowId != nil {
+		return *x.WorkflowId
 	}
 	return ""
 }
@@ -550,10 +568,16 @@ type UpdateProjectRequest struct {
 	LeadId            *string                `protobuf:"bytes,9,opt,name=lead_id,json=leadId,proto3,oneof" json:"lead_id,omitempty"`
 	DefaultAssigneeId *string                `protobuf:"bytes,10,opt,name=default_assignee_id,json=defaultAssigneeId,proto3,oneof" json:"default_assignee_id,omitempty"`
 	// The pattern and the exceptions are those of UpdatePreferencesRequest.
-	TimeZone      *string          `protobuf:"bytes,11,opt,name=time_zone,json=timeZone,proto3,oneof" json:"time_zone,omitempty"`
-	Features      *FeatureSettings `protobuf:"bytes,12,opt,name=features,proto3" json:"features,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	TimeZone *string          `protobuf:"bytes,11,opt,name=time_zone,json=timeZone,proto3,oneof" json:"time_zone,omitempty"`
+	Features *FeatureSettings `protobuf:"bytes,12,opt,name=features,proto3" json:"features,omitempty"`
+	// A workflow of the workspace. Empty for none.
+	WorkflowId *string `protobuf:"bytes,13,opt,name=workflow_id,json=workflowId,proto3,oneof" json:"workflow_id,omitempty"`
+	// Where the work items go whose status the new workflow does not have.
+	StatusReplacements *StatusReplacements `protobuf:"bytes,14,opt,name=status_replacements,json=statusReplacements,proto3" json:"status_replacements,omitempty"`
+	// That of the WorkflowImpact that the caller saw.
+	ImpactRevision *string `protobuf:"bytes,15,opt,name=impact_revision,json=impactRevision,proto3,oneof" json:"impact_revision,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *UpdateProjectRequest) Reset() {
@@ -670,6 +694,88 @@ func (x *UpdateProjectRequest) GetFeatures() *FeatureSettings {
 	return nil
 }
 
+func (x *UpdateProjectRequest) GetWorkflowId() string {
+	if x != nil && x.WorkflowId != nil {
+		return *x.WorkflowId
+	}
+	return ""
+}
+
+func (x *UpdateProjectRequest) GetStatusReplacements() *StatusReplacements {
+	if x != nil {
+		return x.StatusReplacements
+	}
+	return nil
+}
+
+func (x *UpdateProjectRequest) GetImpactRevision() string {
+	if x != nil && x.ImpactRevision != nil {
+		return *x.ImpactRevision
+	}
+	return ""
+}
+
+type GetProjectWorkflowImpactRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ProjectId   string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// A workflow of the workspace. Empty for none.
+	WorkflowId    *string `protobuf:"bytes,3,opt,name=workflow_id,json=workflowId,proto3,oneof" json:"workflow_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetProjectWorkflowImpactRequest) Reset() {
+	*x = GetProjectWorkflowImpactRequest{}
+	mi := &file_api_workspace_v1_project_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetProjectWorkflowImpactRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetProjectWorkflowImpactRequest) ProtoMessage() {}
+
+func (x *GetProjectWorkflowImpactRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_project_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetProjectWorkflowImpactRequest.ProtoReflect.Descriptor instead.
+func (*GetProjectWorkflowImpactRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_project_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetProjectWorkflowImpactRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *GetProjectWorkflowImpactRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *GetProjectWorkflowImpactRequest) GetWorkflowId() string {
+	if x != nil && x.WorkflowId != nil {
+		return *x.WorkflowId
+	}
+	return ""
+}
+
 type ArchiveProjectRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -682,7 +788,7 @@ type ArchiveProjectRequest struct {
 
 func (x *ArchiveProjectRequest) Reset() {
 	*x = ArchiveProjectRequest{}
-	mi := &file_api_workspace_v1_project_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_project_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -694,7 +800,7 @@ func (x *ArchiveProjectRequest) String() string {
 func (*ArchiveProjectRequest) ProtoMessage() {}
 
 func (x *ArchiveProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_project_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_project_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -707,7 +813,7 @@ func (x *ArchiveProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveProjectRequest.ProtoReflect.Descriptor instead.
 func (*ArchiveProjectRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_project_proto_rawDescGZIP(), []int{7}
+	return file_api_workspace_v1_project_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ArchiveProjectRequest) GetWorkspaceId() string {
@@ -743,7 +849,7 @@ type UnarchiveProjectRequest struct {
 
 func (x *UnarchiveProjectRequest) Reset() {
 	*x = UnarchiveProjectRequest{}
-	mi := &file_api_workspace_v1_project_proto_msgTypes[8]
+	mi := &file_api_workspace_v1_project_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -755,7 +861,7 @@ func (x *UnarchiveProjectRequest) String() string {
 func (*UnarchiveProjectRequest) ProtoMessage() {}
 
 func (x *UnarchiveProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_project_proto_msgTypes[8]
+	mi := &file_api_workspace_v1_project_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -768,7 +874,7 @@ func (x *UnarchiveProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnarchiveProjectRequest.ProtoReflect.Descriptor instead.
 func (*UnarchiveProjectRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_project_proto_rawDescGZIP(), []int{8}
+	return file_api_workspace_v1_project_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UnarchiveProjectRequest) GetWorkspaceId() string {
@@ -803,7 +909,7 @@ type FeatureSettings struct {
 
 func (x *FeatureSettings) Reset() {
 	*x = FeatureSettings{}
-	mi := &file_api_workspace_v1_project_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_project_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -815,7 +921,7 @@ func (x *FeatureSettings) String() string {
 func (*FeatureSettings) ProtoMessage() {}
 
 func (x *FeatureSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_project_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_project_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -828,7 +934,7 @@ func (x *FeatureSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FeatureSettings.ProtoReflect.Descriptor instead.
 func (*FeatureSettings) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_project_proto_rawDescGZIP(), []int{9}
+	return file_api_workspace_v1_project_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *FeatureSettings) GetValues() []*FeatureSetting {
@@ -848,7 +954,7 @@ type FeatureSetting struct {
 
 func (x *FeatureSetting) Reset() {
 	*x = FeatureSetting{}
-	mi := &file_api_workspace_v1_project_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_project_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -860,7 +966,7 @@ func (x *FeatureSetting) String() string {
 func (*FeatureSetting) ProtoMessage() {}
 
 func (x *FeatureSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_project_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_project_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -873,7 +979,7 @@ func (x *FeatureSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FeatureSetting.ProtoReflect.Descriptor instead.
 func (*FeatureSetting) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_project_proto_rawDescGZIP(), []int{10}
+	return file_api_workspace_v1_project_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FeatureSetting) GetKey() string {
@@ -904,7 +1010,7 @@ type ProjectView_Feature struct {
 
 func (x *ProjectView_Feature) Reset() {
 	*x = ProjectView_Feature{}
-	mi := &file_api_workspace_v1_project_proto_msgTypes[11]
+	mi := &file_api_workspace_v1_project_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +1022,7 @@ func (x *ProjectView_Feature) String() string {
 func (*ProjectView_Feature) ProtoMessage() {}
 
 func (x *ProjectView_Feature) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_project_proto_msgTypes[11]
+	mi := &file_api_workspace_v1_project_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -957,7 +1063,7 @@ var File_api_workspace_v1_project_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
-	"\x1eapi/workspace/v1/project.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8f\x05\n" +
+	"\x1eapi/workspace/v1/project.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/workflow.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb0\x05\n" +
 	"\vProjectView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
@@ -980,7 +1086,9 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x1aS\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
+	"\vworkflow_id\x18\x0f \x01(\tR\n" +
+	"workflowId\x1aS\n" +
 	"\aFeature\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1c\n" +
@@ -998,7 +1106,7 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x1d.api.workspace.v1.ProjectViewR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\x8e\x06\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\x84\a\n" +
 	"\x14CreateProjectRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1e\n" +
 	"\x04name\x18\x02 \x01(\tB\n" +
@@ -1016,7 +1124,9 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\ttime_zone\x18\t \x01(\tBG\xbaHDrB\x18@2.^[A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*$Z\x05LocalZ\aFactoryH\x05R\btimeZone\x88\x01\x01\x12,\n" +
 	"\tlist_name\x18\n" +
 	" \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xc8\x01H\x06R\blistName\x88\x01\x01B\x0e\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xc8\x01H\x06R\blistName\x88\x01\x01\x12d\n" +
+	"\vworkflow_id\x18\v \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\aR\n" +
+	"workflowId\x88\x01\x01B\x0e\n" +
 	"\f_descriptionB\a\n" +
 	"\x05_iconB\r\n" +
 	"\v_visibilityB\n" +
@@ -1026,7 +1136,8 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
 	"_time_zoneB\f\n" +
 	"\n" +
-	"_list_name\"U\n" +
+	"_list_nameB\x0e\n" +
+	"\f_workflow_id\"U\n" +
 	"\x11GetProjectRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -1035,7 +1146,7 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12A\n" +
 	"\n" +
 	"identifier\x18\x02 \x01(\tB!\xbaH\x1er\x1c2\x1a^[A-Za-z][A-Za-z0-9]{1,9}$R\n" +
-	"identifier\"\x95\a\n" +
+	"identifier\"\xb0\t\n" +
 	"\x14UpdateProjectRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -1056,7 +1167,12 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\x13default_assignee_id\x18\n" +
 	" \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\x06R\x11defaultAssigneeId\x88\x01\x01\x12i\n" +
 	"\ttime_zone\x18\v \x01(\tBG\xbaHDrB\x18@2.^[A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*$Z\x05LocalZ\aFactoryH\aR\btimeZone\x88\x01\x01\x12=\n" +
-	"\bfeatures\x18\f \x01(\v2!.api.workspace.v1.FeatureSettingsR\bfeaturesB\a\n" +
+	"\bfeatures\x18\f \x01(\v2!.api.workspace.v1.FeatureSettingsR\bfeatures\x12d\n" +
+	"\vworkflow_id\x18\r \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\bR\n" +
+	"workflowId\x88\x01\x01\x12U\n" +
+	"\x13status_replacements\x18\x0e \x01(\v2$.api.workspace.v1.StatusReplacementsR\x12statusReplacements\x128\n" +
+	"\x0fimpact_revision\x18\x0f \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01H\tR\x0eimpactRevision\x88\x01\x01B\a\n" +
 	"\x05_nameB\r\n" +
 	"\v_identifierB\x0e\n" +
 	"\f_descriptionB\a\n" +
@@ -1066,7 +1182,16 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\b_lead_idB\x16\n" +
 	"\x14_default_assignee_idB\f\n" +
 	"\n" +
-	"_time_zone\"\x9c\x01\n" +
+	"_time_zoneB\x0e\n" +
+	"\f_workflow_idB\x12\n" +
+	"\x10_impact_revision\"\xdc\x01\n" +
+	"\x1fGetProjectWorkflowImpactRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12g\n" +
+	"\vworkflow_id\x18\x03 \x01(\tBA\xbaH>\xc8\x01\x01r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\x00R\n" +
+	"workflowId\x88\x01\x01B\x0e\n" +
+	"\f_workflow_id\"\x9c\x01\n" +
 	"\x15ArchiveProjectRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -1085,14 +1210,16 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18@R\x03key\x12%\n" +
 	"\aenabled\x18\x02 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\aenabled\x88\x01\x01B\n" +
 	"\n" +
-	"\b_enabled2\x82\t\n" +
+	"\b_enabled2\xcb\n" +
+	"\n" +
 	"\x0eProjectService\x12\x97\x01\n" +
 	"\fListProjects\x12%.api.workspace.v1.ListProjectsRequest\x1a&.api.workspace.v1.ListProjectsResponse\"8\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02,\x12*/api/v1/workspaces/{workspace_id}/projects\x12\x93\x01\n" +
 	"\rCreateProject\x12&.api.workspace.v1.CreateProjectRequest\x1a\x1d.api.workspace.v1.ProjectView\";\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02/:\x01*\"*/api/v1/workspaces/{workspace_id}/projects\x12\x97\x01\n" +
 	"\n" +
 	"GetProject\x12#.api.workspace.v1.GetProjectRequest\x1a\x1d.api.workspace.v1.ProjectView\"E\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x029\x127/api/v1/workspaces/{workspace_id}/projects/{project_id}\x12\xa2\x01\n" +
 	"\vFindProject\x12$.api.workspace.v1.FindProjectRequest\x1a\x1d.api.workspace.v1.ProjectView\"N\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02B\x12@/api/v1/workspaces/{workspace_id}/project-addresses/{identifier}\x12\xa0\x01\n" +
-	"\rUpdateProject\x12&.api.workspace.v1.UpdateProjectRequest\x1a\x1d.api.workspace.v1.ProjectView\"H\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02<:\x01*27/api/v1/workspaces/{workspace_id}/projects/{project_id}\x12\xaa\x01\n" +
+	"\rUpdateProject\x12&.api.workspace.v1.UpdateProjectRequest\x1a\x1d.api.workspace.v1.ProjectView\"H\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02<:\x01*27/api/v1/workspaces/{workspace_id}/projects/{project_id}\x12\xc6\x01\n" +
+	"\x18GetProjectWorkflowImpact\x121.api.workspace.v1.GetProjectWorkflowImpactRequest\x1a .api.workspace.v1.WorkflowImpact\"U\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02I\x12G/api/v1/workspaces/{workspace_id}/projects/{project_id}/workflow-impact\x12\xaa\x01\n" +
 	"\x0eArchiveProject\x12'.api.workspace.v1.ArchiveProjectRequest\x1a\x1d.api.workspace.v1.ProjectView\"P\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02D:\x01*\"?/api/v1/workspaces/{workspace_id}/projects/{project_id}/archive\x12\xb0\x01\n" +
 	"\x10UnarchiveProject\x12).api.workspace.v1.UnarchiveProjectRequest\x1a\x1d.api.workspace.v1.ProjectView\"R\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02F:\x01*\"A/api/v1/workspaces/{workspace_id}/projects/{project_id}/unarchiveB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
@@ -1108,52 +1235,58 @@ func file_api_workspace_v1_project_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_project_proto_rawDescData
 }
 
-var file_api_workspace_v1_project_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_api_workspace_v1_project_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_api_workspace_v1_project_proto_goTypes = []any{
-	(*ProjectView)(nil),             // 0: api.workspace.v1.ProjectView
-	(*ListProjectsRequest)(nil),     // 1: api.workspace.v1.ListProjectsRequest
-	(*ListProjectsResponse)(nil),    // 2: api.workspace.v1.ListProjectsResponse
-	(*CreateProjectRequest)(nil),    // 3: api.workspace.v1.CreateProjectRequest
-	(*GetProjectRequest)(nil),       // 4: api.workspace.v1.GetProjectRequest
-	(*FindProjectRequest)(nil),      // 5: api.workspace.v1.FindProjectRequest
-	(*UpdateProjectRequest)(nil),    // 6: api.workspace.v1.UpdateProjectRequest
-	(*ArchiveProjectRequest)(nil),   // 7: api.workspace.v1.ArchiveProjectRequest
-	(*UnarchiveProjectRequest)(nil), // 8: api.workspace.v1.UnarchiveProjectRequest
-	(*FeatureSettings)(nil),         // 9: api.workspace.v1.FeatureSettings
-	(*FeatureSetting)(nil),          // 10: api.workspace.v1.FeatureSetting
-	(*ProjectView_Feature)(nil),     // 11: api.workspace.v1.ProjectView.Feature
-	(*timestamppb.Timestamp)(nil),   // 12: google.protobuf.Timestamp
+	(*ProjectView)(nil),                     // 0: api.workspace.v1.ProjectView
+	(*ListProjectsRequest)(nil),             // 1: api.workspace.v1.ListProjectsRequest
+	(*ListProjectsResponse)(nil),            // 2: api.workspace.v1.ListProjectsResponse
+	(*CreateProjectRequest)(nil),            // 3: api.workspace.v1.CreateProjectRequest
+	(*GetProjectRequest)(nil),               // 4: api.workspace.v1.GetProjectRequest
+	(*FindProjectRequest)(nil),              // 5: api.workspace.v1.FindProjectRequest
+	(*UpdateProjectRequest)(nil),            // 6: api.workspace.v1.UpdateProjectRequest
+	(*GetProjectWorkflowImpactRequest)(nil), // 7: api.workspace.v1.GetProjectWorkflowImpactRequest
+	(*ArchiveProjectRequest)(nil),           // 8: api.workspace.v1.ArchiveProjectRequest
+	(*UnarchiveProjectRequest)(nil),         // 9: api.workspace.v1.UnarchiveProjectRequest
+	(*FeatureSettings)(nil),                 // 10: api.workspace.v1.FeatureSettings
+	(*FeatureSetting)(nil),                  // 11: api.workspace.v1.FeatureSetting
+	(*ProjectView_Feature)(nil),             // 12: api.workspace.v1.ProjectView.Feature
+	(*timestamppb.Timestamp)(nil),           // 13: google.protobuf.Timestamp
+	(*StatusReplacements)(nil),              // 14: api.workspace.v1.StatusReplacements
+	(*WorkflowImpact)(nil),                  // 15: api.workspace.v1.WorkflowImpact
 }
 var file_api_workspace_v1_project_proto_depIdxs = []int32{
-	11, // 0: api.workspace.v1.ProjectView.features:type_name -> api.workspace.v1.ProjectView.Feature
-	12, // 1: api.workspace.v1.ProjectView.archived_at:type_name -> google.protobuf.Timestamp
-	12, // 2: api.workspace.v1.ProjectView.created_at:type_name -> google.protobuf.Timestamp
-	12, // 3: api.workspace.v1.ProjectView.updated_at:type_name -> google.protobuf.Timestamp
+	12, // 0: api.workspace.v1.ProjectView.features:type_name -> api.workspace.v1.ProjectView.Feature
+	13, // 1: api.workspace.v1.ProjectView.archived_at:type_name -> google.protobuf.Timestamp
+	13, // 2: api.workspace.v1.ProjectView.created_at:type_name -> google.protobuf.Timestamp
+	13, // 3: api.workspace.v1.ProjectView.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: api.workspace.v1.ListProjectsResponse.items:type_name -> api.workspace.v1.ProjectView
-	12, // 5: api.workspace.v1.UpdateProjectRequest.updated_at:type_name -> google.protobuf.Timestamp
-	9,  // 6: api.workspace.v1.UpdateProjectRequest.features:type_name -> api.workspace.v1.FeatureSettings
-	12, // 7: api.workspace.v1.ArchiveProjectRequest.updated_at:type_name -> google.protobuf.Timestamp
-	12, // 8: api.workspace.v1.UnarchiveProjectRequest.updated_at:type_name -> google.protobuf.Timestamp
-	10, // 9: api.workspace.v1.FeatureSettings.values:type_name -> api.workspace.v1.FeatureSetting
-	1,  // 10: api.workspace.v1.ProjectService.ListProjects:input_type -> api.workspace.v1.ListProjectsRequest
-	3,  // 11: api.workspace.v1.ProjectService.CreateProject:input_type -> api.workspace.v1.CreateProjectRequest
-	4,  // 12: api.workspace.v1.ProjectService.GetProject:input_type -> api.workspace.v1.GetProjectRequest
-	5,  // 13: api.workspace.v1.ProjectService.FindProject:input_type -> api.workspace.v1.FindProjectRequest
-	6,  // 14: api.workspace.v1.ProjectService.UpdateProject:input_type -> api.workspace.v1.UpdateProjectRequest
-	7,  // 15: api.workspace.v1.ProjectService.ArchiveProject:input_type -> api.workspace.v1.ArchiveProjectRequest
-	8,  // 16: api.workspace.v1.ProjectService.UnarchiveProject:input_type -> api.workspace.v1.UnarchiveProjectRequest
-	2,  // 17: api.workspace.v1.ProjectService.ListProjects:output_type -> api.workspace.v1.ListProjectsResponse
-	0,  // 18: api.workspace.v1.ProjectService.CreateProject:output_type -> api.workspace.v1.ProjectView
-	0,  // 19: api.workspace.v1.ProjectService.GetProject:output_type -> api.workspace.v1.ProjectView
-	0,  // 20: api.workspace.v1.ProjectService.FindProject:output_type -> api.workspace.v1.ProjectView
-	0,  // 21: api.workspace.v1.ProjectService.UpdateProject:output_type -> api.workspace.v1.ProjectView
-	0,  // 22: api.workspace.v1.ProjectService.ArchiveProject:output_type -> api.workspace.v1.ProjectView
-	0,  // 23: api.workspace.v1.ProjectService.UnarchiveProject:output_type -> api.workspace.v1.ProjectView
-	17, // [17:24] is the sub-list for method output_type
-	10, // [10:17] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	13, // 5: api.workspace.v1.UpdateProjectRequest.updated_at:type_name -> google.protobuf.Timestamp
+	10, // 6: api.workspace.v1.UpdateProjectRequest.features:type_name -> api.workspace.v1.FeatureSettings
+	14, // 7: api.workspace.v1.UpdateProjectRequest.status_replacements:type_name -> api.workspace.v1.StatusReplacements
+	13, // 8: api.workspace.v1.ArchiveProjectRequest.updated_at:type_name -> google.protobuf.Timestamp
+	13, // 9: api.workspace.v1.UnarchiveProjectRequest.updated_at:type_name -> google.protobuf.Timestamp
+	11, // 10: api.workspace.v1.FeatureSettings.values:type_name -> api.workspace.v1.FeatureSetting
+	1,  // 11: api.workspace.v1.ProjectService.ListProjects:input_type -> api.workspace.v1.ListProjectsRequest
+	3,  // 12: api.workspace.v1.ProjectService.CreateProject:input_type -> api.workspace.v1.CreateProjectRequest
+	4,  // 13: api.workspace.v1.ProjectService.GetProject:input_type -> api.workspace.v1.GetProjectRequest
+	5,  // 14: api.workspace.v1.ProjectService.FindProject:input_type -> api.workspace.v1.FindProjectRequest
+	6,  // 15: api.workspace.v1.ProjectService.UpdateProject:input_type -> api.workspace.v1.UpdateProjectRequest
+	7,  // 16: api.workspace.v1.ProjectService.GetProjectWorkflowImpact:input_type -> api.workspace.v1.GetProjectWorkflowImpactRequest
+	8,  // 17: api.workspace.v1.ProjectService.ArchiveProject:input_type -> api.workspace.v1.ArchiveProjectRequest
+	9,  // 18: api.workspace.v1.ProjectService.UnarchiveProject:input_type -> api.workspace.v1.UnarchiveProjectRequest
+	2,  // 19: api.workspace.v1.ProjectService.ListProjects:output_type -> api.workspace.v1.ListProjectsResponse
+	0,  // 20: api.workspace.v1.ProjectService.CreateProject:output_type -> api.workspace.v1.ProjectView
+	0,  // 21: api.workspace.v1.ProjectService.GetProject:output_type -> api.workspace.v1.ProjectView
+	0,  // 22: api.workspace.v1.ProjectService.FindProject:output_type -> api.workspace.v1.ProjectView
+	0,  // 23: api.workspace.v1.ProjectService.UpdateProject:output_type -> api.workspace.v1.ProjectView
+	15, // 24: api.workspace.v1.ProjectService.GetProjectWorkflowImpact:output_type -> api.workspace.v1.WorkflowImpact
+	0,  // 25: api.workspace.v1.ProjectService.ArchiveProject:output_type -> api.workspace.v1.ProjectView
+	0,  // 26: api.workspace.v1.ProjectService.UnarchiveProject:output_type -> api.workspace.v1.ProjectView
+	19, // [19:27] is the sub-list for method output_type
+	11, // [11:19] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_project_proto_init() }
@@ -1161,18 +1294,20 @@ func file_api_workspace_v1_project_proto_init() {
 	if File_api_workspace_v1_project_proto != nil {
 		return
 	}
+	file_api_workspace_v1_workflow_proto_init()
 	file_api_workspace_v1_project_proto_msgTypes[0].OneofWrappers = []any{}
 	file_api_workspace_v1_project_proto_msgTypes[1].OneofWrappers = []any{}
 	file_api_workspace_v1_project_proto_msgTypes[3].OneofWrappers = []any{}
 	file_api_workspace_v1_project_proto_msgTypes[6].OneofWrappers = []any{}
-	file_api_workspace_v1_project_proto_msgTypes[10].OneofWrappers = []any{}
+	file_api_workspace_v1_project_proto_msgTypes[7].OneofWrappers = []any{}
+	file_api_workspace_v1_project_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_project_proto_rawDesc), len(file_api_workspace_v1_project_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

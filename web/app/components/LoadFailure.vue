@@ -17,6 +17,6 @@ const { describeApiError } = useApiErrorMessages();
       <CircleAlert aria-hidden="true" />
       <AlertDescription>{{ describeApiError(error) }}</AlertDescription>
     </Alert>
-    <Button @click="emit('retry')">{{ messages.tryAgain }}</Button>
+    <Button type="button" @click="emit('retry')">{{ messages.tryAgain }}</Button>
   </div>
 </template>

@@ -17,7 +17,7 @@ commands below remove theirs when they end.
 | `make up` | Starts the deployment and waits until it is healthy. Builds an image only when there is none |
 | `make down` | Removes the containers and keeps the data |
 | `make deploy-db-migrate`, `make deploy-db-status` | Applies the migrations of the image, or lists them |
-| `make deploy-db-seed` | Creates the administrator, and the starting roles of workspaces that never received them. Keeps passwords and roles when repeated |
+| `make deploy-db-seed` | Creates the administrator, and the starting roles and status categories of workspaces that never received them. Keeps passwords, roles and categories when repeated |
 | `make deploy-storage-init` | Creates the private bucket or corrects its settings |
 | `make deploy-queue-status` | Shows whether the queue runs and what waits for it |
 | `sh scripts/deploy.sh …` | Any other Docker Compose command on the deployment, such as `ps` or `logs -f api` |
@@ -275,8 +275,8 @@ Then sign in and run `make deploy-queue-status`. Try a restore before you depend
 3. Run `make setup`. It fills secrets that the release added.
 4. Stop the applications: `sh scripts/deploy.sh stop web api queue`.
 5. Migrate with the new image: `make deploy-db-migrate`.
-6. Seed with the new image: `make deploy-db-seed`. It adds the starting roles to workspaces that are
-   older than these. Without them nobody can rename a workspace or invite into it.
+6. Seed with the new image: `make deploy-db-seed`. It adds the starting roles and status categories to
+   workspaces that are older than these. Without the roles nobody can rename a workspace or invite into it.
 7. Run `make up`, which replaces the applications and keeps the dependencies.
 8. Verify: `sh scripts/deploy.sh ps --all`, `make deploy-db-status`, sign in,
    `make deploy-queue-status` and open a file.

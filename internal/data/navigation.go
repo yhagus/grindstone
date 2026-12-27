@@ -73,7 +73,7 @@ func (s *Store) NodesByID(ctx context.Context, workspaceID string, ids []string)
 }
 
 func (w workspaceWriter) NodesByID(ctx context.Context, workspaceID string, ids []string) ([]biz.Node, error) {
-	return (&Store{w.tx}).NodesByID(ctx, workspaceID, ids)
+	return (&Store{db: w.tx}).NodesByID(ctx, workspaceID, ids)
 }
 
 // WithNavigationSnapshot implements biz.NavigationRepo.

@@ -5,6 +5,7 @@ package main
 import (
 	"github.com/go-kratos/kratos/v3/transport"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
+	"gorm.io/gorm"
 
 	"grindstone/cmd/server/internal/resourcefixture"
 	"grindstone/internal/biz"
@@ -27,6 +28,10 @@ func workspaceCatalog() biz.WorkspaceCatalog {
 
 func resourceKinds(store *data.Store) map[biz.ResourceKind]biz.FindResource {
 	return map[biz.ResourceKind]biz.FindResource{biz.WorkItemResource: resourcefixture.Items{Store: store}.Find}
+}
+
+func workItems() func(tx *gorm.DB) biz.WorkItems {
+	return func(tx *gorm.DB) biz.WorkItems { return resourcefixture.Statuses{Tx: tx} }
 }
 
 func resourceFixtureHandlers(store *data.Store, outbox *biz.Outbox) map[string]biz.OutboxHandler {

@@ -56,6 +56,10 @@ func testResourceAccess(t *testing.T) {
 	t.Run("conditions", func(t *testing.T) { testItemConditions(t, a) })
 	t.Run("Developer and QA", func(t *testing.T) { testCombinedRoles(t, a) })
 	t.Run("a change of several parts", func(t *testing.T) { testCombinedChange(t, a) })
+	t.Run("a drawn transition", func(t *testing.T) { testDrawnTransition(t, a) })
+	t.Run("submitted transitions", func(t *testing.T) { testSubmittedTransitions(t, a) })
+	t.Run("a change after the check", func(t *testing.T) { testOutdatedChecks(t, a) })
+	t.Run("unmet requirements", func(t *testing.T) { testUnmetRequirements(t, a) })
 	t.Run("undeclared actions", func(t *testing.T) { testUndeclaredActions(t, a) })
 	t.Run("another identity", func(t *testing.T) { testItemIdentity(t, a) })
 	t.Run("another scope", func(t *testing.T) { testMovedItem(t, a) })
@@ -76,6 +80,26 @@ func testResourceAccess(t *testing.T) {
 // grant is one grant of a work item permission.
 func grant(permission, condition, target string) roleGrant {
 	return roleGrant{Permission: "work_item." + permission, Condition: condition, Target: target}
+}
+
+// itemRole adds a role for fixture items. Their statuses, such as "pending", are of no
+// workflow, so no operation grants a transition between them. itemRole stores these
+// grants itself.
+func (s team) itemRole(t *testing.T, name string, grants ...roleGrant) workspaceRole {
+	t.Helper()
+	var others, transitions []roleGrant
+	for _, g := range grants {
+		if g.Permission == "work_item.transition" {
+			transitions = append(transitions, g)
+		} else {
+			others = append(others, g)
+		}
+	}
+	added := s.role(t, name, others...)
+	for _, g := range transitions {
+		s.state.AddGrant(t, added.ID, g.Permission, g.Condition, g.Target)
+	}
+	return s.roles(t)[name]
 }
 
 func (s team) itemPath(id string) string { return "fixture/workspaces/" + s.w.ID + "/items/" + id }
@@ -165,7 +189,7 @@ func (a identityAdmin) newItemTeam(t *testing.T, slug string) team {
 	t.Helper()
 	s := a.newTeam(t, slug)
 	owner := s.roles(t)["Owner"]
-	flow := s.role(t, "Flow", grant("transition", "ALL", "pending:ready"), grant("transition", "ALL", "ready:pending"), grant("transition", "ALL", "ready:done"))
+	flow := s.itemRole(t, "Flow", grant("transition", "ALL", "pending:ready"), grant("transition", "ALL", "ready:pending"), grant("transition", "ALL", "ready:done"))
 	s.replace(t, s.owner, s.w.ID, s.w.OwnerID, []workspaceRole{owner, flow}, []workspaceRole{owner}, 200, "")
 	return s
 }
@@ -176,7 +200,7 @@ func testItemResolution(t *testing.T, a identityAdmin) {
 	outer := a.state.InsertScope(t, s.w.ID, project, "folder", false)
 	folder := a.state.InsertScope(t, s.w.ID, outer, "folder", false)
 	editor := s.role(t, "Title editor", grant("view", "ALL", ""), grant("edit_field", "ALL", "title"))
-	mover := s.role(t, "Mover", grant("transition", "ALL", "pending:ready"))
+	mover := s.itemRole(t, "Mover", grant("transition", "ALL", "pending:ready"))
 	linker := s.role(t, "Linker", grant("edit_relationships", "ALL", ""))
 	parent := s.role(t, "Parent", grant("edit_sub_items", "ALL", ""))
 	estimator := s.role(t, "Estimator", grant("edit_field", "ALL", "estimate"))
@@ -242,7 +266,7 @@ func testItemConditions(t *testing.T, a identityAdmin) {
 	id, token := s.member(t, "conditional-item",
 		s.role(t, "Everywhere", grant("view", "ALL", ""), grant("edit_relationships", "ALL", "")),
 		s.role(t, "Creator", grant("edit_field", "CREATED_BY_ME", "title"), grant("edit_sub_items", "CREATED_BY_ME", "")),
-		s.role(t, "Assignee", grant("transition", "ASSIGNED_TO_ME", "pending:ready"), grant("edit_sub_items", "ASSIGNED_TO_ME", "")))
+		s.itemRole(t, "Assignee", grant("transition", "ASSIGNED_TO_ME", "pending:ready"), grant("edit_sub_items", "ASSIGNED_TO_ME", "")))
 	other := s.w.OwnerID
 	for _, c := range []struct {
 		name, item string
@@ -282,8 +306,8 @@ func testCombinedRoles(t *testing.T, a identityAdmin) {
 	s := a.newItemTeam(t, "combining")
 	project := a.state.InsertScope(t, s.w.ID, s.w.ID, "project", false)
 	elsewhere := a.state.InsertScope(t, s.w.ID, s.w.ID, "project", false)
-	developer := s.role(t, "Developer", grant("view", "ALL", ""), grant("transition", "ASSIGNED_TO_ME", "pending:ready"))
-	qa := s.role(t, "QA", grant("view", "ALL", ""), grant("transition", "ALL", "ready:done"), grant("edit_field", "ALL", "estimate"))
+	developer := s.itemRole(t, "Developer", grant("view", "ALL", ""), grant("transition", "ASSIGNED_TO_ME", "pending:ready"))
+	qa := s.itemRole(t, "QA", grant("view", "ALL", ""), grant("transition", "ALL", "ready:done"), grant("edit_field", "ALL", "estimate"))
 	id, token := s.member(t, "combined", s.roles(t)["Member"])
 	assigned := a.state.InsertFixtureItem(t, s.w.ID, project, s.w.OwnerID, id)
 	unassigned := a.state.InsertFixtureItem(t, s.w.ID, project, id)
@@ -302,7 +326,7 @@ func testCombinedRoles(t *testing.T, a identityAdmin) {
 func testCombinedChange(t *testing.T, a identityAdmin) {
 	s := a.newItemTeam(t, "changing-together")
 	project := a.state.InsertScope(t, s.w.ID, s.w.ID, "project", false)
-	mover := s.role(t, "Mover", grant("transition", "ALL", "pending:ready"), grant("edit_sub_items", "ASSIGNED_TO_ME", ""))
+	mover := s.itemRole(t, "Mover", grant("transition", "ALL", "pending:ready"), grant("edit_sub_items", "ASSIGNED_TO_ME", ""))
 	editor := s.role(t, "Editor", grant("edit_field", "ALL", "title"), grant("edit_relationships", "ALL", ""))
 	id, token := s.member(t, "changing-member", mover)
 	item := a.state.InsertFixtureItem(t, s.w.ID, project, s.w.OwnerID)
@@ -492,7 +516,7 @@ func testNavigation(t *testing.T, a identityAdmin) {
 	expect(t, token, append(path, "shared folder in folder", "below folder in shared")...)
 
 	t.Run("a narrower role hides what it does not show", func(t *testing.T) {
-		s.assign(t, below, id, s.role(t, "Mover", grant("transition", "ALL", "pending:ready")))
+		s.assign(t, below, id, s.itemRole(t, "Mover", grant("transition", "ALL", "pending:ready")))
 		expect(t, token, append(path, "shared folder in folder")...)
 	})
 	t.Run("a restricted folder below", func(t *testing.T) {

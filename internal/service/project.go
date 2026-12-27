@@ -31,7 +31,7 @@ func (s *ProjectService) ListProjects(ctx context.Context, in *v1.ListProjectsRe
 func (s *ProjectService) CreateProject(ctx context.Context, in *v1.CreateProjectRequest) (*v1.ProjectView, error) {
 	p, err := s.Projects.Create(ctx, CurrentActor(ctx), in.WorkspaceId, biz.NewProject{
 		Name: in.Name, Identifier: in.Identifier, Description: in.GetDescription(), Icon: in.GetIcon(), Private: in.GetVisibility() == biz.VisiblePrivately,
-		LeadID: in.LeadId, DefaultAssigneeID: in.GetDefaultAssigneeId(), TimeZone: in.GetTimeZone(), ListName: in.GetListName(),
+		LeadID: in.LeadId, DefaultAssigneeID: in.GetDefaultAssigneeId(), TimeZone: in.GetTimeZone(), ListName: in.GetListName(), WorkflowID: in.GetWorkflowId(),
 	})
 	if err != nil {
 		return nil, err
@@ -57,7 +57,8 @@ func (s *ProjectService) FindProject(ctx context.Context, in *v1.FindProjectRequ
 
 func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProjectRequest) (*v1.ProjectView, error) {
 	patch := biz.ProjectPatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Identifier: in.Identifier, Description: in.Description, Icon: in.Icon,
-		LeadID: in.LeadId, DefaultAssigneeID: in.DefaultAssigneeId, TimeZone: in.TimeZone}
+		LeadID: in.LeadId, DefaultAssigneeID: in.DefaultAssigneeId, TimeZone: in.TimeZone, WorkflowID: in.WorkflowId,
+		WorkflowSwitch: workflowSwitch(in.ImpactRevision, in.StatusReplacements)}
 	if in.Visibility != nil {
 		private := *in.Visibility == biz.VisiblePrivately
 		patch.Private = &private
@@ -74,6 +75,10 @@ func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProject
 		return nil, err
 	}
 	return projectView(p), nil
+}
+
+func (s *ProjectService) GetProjectWorkflowImpact(ctx context.Context, in *v1.GetProjectWorkflowImpactRequest) (*v1.WorkflowImpact, error) {
+	return impactReply(s.Projects.WorkflowImpact(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.GetWorkflowId()))
 }
 
 func (s *ProjectService) ArchiveProject(ctx context.Context, in *v1.ArchiveProjectRequest) (*v1.ProjectView, error) {
@@ -94,7 +99,7 @@ func (s *ProjectService) UnarchiveProject(ctx context.Context, in *v1.UnarchiveP
 
 func projectView(p biz.ReachedProject) *v1.ProjectView {
 	out := &v1.ProjectView{Id: p.ID, Name: p.Name, Identifier: p.Identifier, Description: p.Description, Icon: p.Icon,
-		Visibility: p.Visibility(), LeadId: p.LeadID, DefaultAssigneeId: p.DefaultAssigneeID, TimeZone: p.TimeZone,
+		Visibility: p.Visibility(), LeadId: p.LeadID, DefaultAssigneeId: p.DefaultAssigneeID, TimeZone: p.TimeZone, WorkflowId: p.WorkflowID,
 		Features: featureViews(p.Project), Permissions: p.Permissions, CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
 	if p.ArchivedAt != nil {
 		out.ArchivedAt = timestamppb.New(*p.ArchivedAt)

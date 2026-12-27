@@ -14,6 +14,7 @@ import {
   StarOff,
   Trash2,
   UserPlus,
+  Workflow,
 } from "@lucide/vue";
 import type { Component } from "vue";
 
@@ -105,6 +106,15 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           opensDialog: true,
           isOffered: canChange,
           run: () => openTreeDialog("change-icon", entryId),
+        },
+        {
+          id: "choose-workflow",
+          label: actions.chooseWorkflow,
+          icon: Workflow,
+          group: "edit",
+          opensDialog: true,
+          isOffered: kind === "list" && canChange,
+          run: () => openTreeDialog("choose-workflow", entryId),
         },
         {
           id: "move",

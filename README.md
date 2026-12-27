@@ -546,7 +546,8 @@ navigation of their own in each workspace, which ends with the membership.
 
 - A list replaces the former one, and `[]` clears it.
 - The destinations are `home`, `projects`, `members`, `access` and `trash` for every member, `roles` for
-  whoever may [read the roles](#roles-of-a-workspace), and `settings` for whoever holds
+  whoever may [read the roles](#roles-of-a-workspace), `workflows` for whoever may
+  [read the workflows](#workflows), and `settings` for whoever holds
   `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
 - A project, folder or list can be a favorite of whoever can open it. A list follows the
   folder or project it is in, also after a move.
@@ -587,7 +588,8 @@ Neither kind can be assigned as the other, and equal names mean nothing.
 - A grant has a condition, `ALL`, `CREATED_BY_ME` or `ASSIGNED_TO_ME`, and may name one
   target, such as a field. A permission with `"available": false` belongs to an action
   that does not exist yet: a role that has it keeps it, and adding it answers 409
-  `PERMISSION_UNAVAILABLE`.
+  `PERMISSION_UNAVAILABLE`. `work_item.transition` names a [transition](#workflows), and adding
+  one that no workflow of the workspace has answers 400 `VALIDATION_FAILED` on `grants`.
 - Nobody hands out more than they hold. When a change would give anyone, in any
   scope, a grant that neither they nor the caller hold there, it answers 403
   `DELEGATION_EXCEEDED` and changes nothing. The owner is exempt only
@@ -645,6 +647,8 @@ project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
   the project, or are empty. Anybody else answers 400 `VALIDATION_FAILED`. They give no
   authority. They are checked when they change and when the visibility does.
   Leaving the workspace clears them.
+- `workflowId` is the default [workflow](#workflows) of the project, empty for none. Anything but a
+  workflow of the workspace answers 400 `VALIDATION_FAILED`.
 - `features` lists every feature once, in the order of the project. A feature can be
   ordered and enabled before it is `available`. `internal/biz/project_feature.go` says which are.
 - `updatedAt` says what an edit started from, as for [a workspace](#concurrent-edits). The
@@ -668,6 +672,8 @@ A project arranges its lists in folders of any depth. The paths follow
 
 - A folder is a [scope](#roles-of-a-workspace). A list belongs to the folder or project it is in, so
   whoever reaches that sees the list, and permissions on the list are those there.
+- A list has a `workflowId`, which is empty while it uses the default [workflow](#workflows) of its project. A folder
+  has none. Creating a list with one needs `list.update` at the parent as well.
 - What only leads to something that the caller reaches is a path: `pathOnly` is true, and
   the answer gives its ID, kind and place alone. Its own address answers 404 `NOT_FOUND`.
 - A move keeps every ID and the roles assigned in the folder and below. Inherited access
@@ -713,6 +719,125 @@ retention of the workspace is over or somebody purges it. The paths follow `/api
 A query on projects starts at `currentProjects` and one on folders and lists at `projectNodes`, in
 `internal/data`. Both leave the Trash out, and so do `ActorAccess`, `ActorWorkspaceAccess` and
 `VisibleRecords`. `actorAccess` below them does so only when its condition says it.
+
+#### Status categories
+
+The status categories of a workspace group the statuses of its workflows for reports. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/status-categories` | Member | Lists all categories in their order |
+| `POST …/status-categories` with `{"name": "Verification", "color": "#0091ff", "isStarted": true}` | `workflow.manage` | Adds a category as the last one |
+| `PATCH …/status-categories/{categoryId}` with `{"updatedAt": "<updatedAt>", "name": "Review"}` | `workflow.manage` | Changes the given fields |
+| `PUT …/status-categories/order` with `{"ids": ["<category ID>"], "expectedIds": ["<category ID>"]}` | `workflow.manage` | Orders them. Both lists name every category once |
+| `DELETE …/status-categories/{categoryId}` | `workflow.manage` | Deletes a category |
+
+- The flags `isStarted`, `isCompleted` and `isCancelled` alone decide how work counts, never the name.
+  `effect` says it in one word: `in_progress`, `completed`, `cancelled`, or `not_started` without a flag.
+  At most one can be true. Otherwise the answer is 400 `VALIDATION_FAILED` on all three, for a change judged on
+  its result.
+- A new workspace starts with Backlog, Unstarted, Started, Completed and Cancelled. They can be edited, ordered and
+  deleted like any other. `make db-seed` adds them once to workspaces from before they existed, and never
+  changes the categories of a workspace that received them.
+- A workspace has up to 100 categories. One more answers 400 `VALIDATION_FAILED` on `name`. A name that
+  another category has answers 409 `STATUS_CATEGORY_NAME_TAKEN`.
+- `updatedAt` and `expectedIds` say what a change started from. The conflict is 409 `STATUS_CATEGORY_CHANGED`. An order
+  leaves the `updatedAt` of the categories as it is.
+- A category cannot be deleted while a status of any [workflow](#workflows) is in it. That answers 409
+  `STATUS_CATEGORY_IN_USE`.
+
+#### Workflows
+
+A workflow is an ordered set of statuses that projects and lists of the workspace can use together. The paths
+follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/workflows` | Reading workflows, see below | Lists the workflows by name, with their statuses |
+| `GET …/workflows/{workflowId}` | Reading workflows | Shows a workflow |
+| `POST …/workflows` with `{"name": "Delivery", "statuses": [{"name": "Pending", "color": "#3e63dd", "categoryId": "<category ID>"}]}` | `workflow.manage` | Creates a workflow |
+| `PATCH …/workflows/{workflowId}` with `{"updatedAt": "<updatedAt>", "name": "Delivery", "childrenPolicy": "block"}` | `workflow.manage` | Changes the name, the description or the policy for unfinished sub-items |
+| `DELETE …/workflows/{workflowId}` | `workflow.manage` | Deletes a workflow that nothing uses |
+| `POST …/workflows/{workflowId}/statuses` with `{"updatedAt": "<updatedAt>", "name": "Testing", "color": "#0091ff", "categoryId": "<category ID>"}` | `workflow.manage` | Adds a status as the last one |
+| `PATCH …/workflows/{workflowId}/statuses/{statusId}` with `{"updatedAt": "<updatedAt>", "name": "Verifying"}` | `workflow.manage` | Changes the given fields of a status |
+| `PUT …/workflows/{workflowId}/status-order` with `{"updatedAt": "<updatedAt>", "ids": ["<status ID>"]}` | `workflow.manage` | Orders the statuses. The list names every one once |
+| `POST …/workflows/{workflowId}/retirement-preview` with `{"statusIds": ["<status ID>"]}` | `workflow.manage` | Shows what retiring statuses would touch |
+| `POST …/workflows/{workflowId}/retirement` with `{"updatedAt": "<updatedAt>", "impactRevision": "<impactRevision>", "statuses": [{"statusId": "<status ID>", "replacementId": "<status ID>"}]}` | `workflow.manage` | Removes statuses, all or none, and moves the work items in them to the replacements |
+| `POST …/workflows/{workflowId}/transitions` with `{"updatedAt": "<updatedAt>", "fromStatusId": "<status ID>", "toStatusId": "<status ID>"}` | `workflow.manage` | Draws a transition from one status to another |
+| `DELETE …/workflows/{workflowId}/transitions/{transitionId}` | `workflow.manage` | Deletes a transition with its grants |
+| `PUT …/workflows/{workflowId}/transitions/{transitionId}/requirements` with `{"updatedAt": "<updatedAt>", "requirements": [{"kind": "custom_field", "key": "qa_engineer", "name": "QA engineer"}, {"kind": "review_link"}]}` | `workflow.manage` | Replaces what a work item needs before the transition |
+| `POST …/workflows/{workflowId}/transition-checks` with `{"fromStatusId": "<status ID>", "toStatusId": "<status ID>", "item": {"reviewLink": "https://example.com/pull/1"}}` | Reading workflows, or reaching the list in `listId` | Judges a transition of a work item that exists only in the request |
+| `GET …/workflows/{workflowId}/grants` | `workspace.manage_roles` or `workflow.manage` | Shows all roles, and which of them grant which transitions |
+| `PUT …/workflows/{workflowId}/grants` with `{"changes": [{"roleId": "<role ID>", "transitionId": "<transition ID>", "conditions": ["ALL"], "expectedConditions": []}]}` | `workspace.manage_roles` | Changes up to 500 grants, all or none |
+| `GET …/projects/{projectId}/workflow-impact?workflowId=<workflow ID>` | `project.update` there | Shows what another default would touch |
+| `GET …/lists/{listId}/workflow-impact?workflowId=<workflow ID>` | `list.update` there | Shows what another workflow for the list would touch |
+| `GET …/lists/{listId}/workflow` | Reaching the list | Shows the effective workflow of a list, with the `conditions` under which the caller holds each transition there |
+
+- The effective workflow of a list is its own `workflowId`, otherwise that of its project, otherwise none. `source`
+  says which: `list`, `project` or `none`. Another default therefore moves only the lists without a workflow of
+  their own. `Project.effectiveWorkflowID` in `internal/biz/workflow.go` is the only place that decides this.
+- `POST …/projects` with `workflowId` chooses the default and needs only `project.create`, as for every other setting
+  at the creation.
+- `PATCH …/projects/{projectId}` with `workflowId` chooses the default and needs `project.update`.
+  `PATCH …/lists/{listId}` chooses that of a list and needs `list.update`. An empty `workflowId` ends the choice.
+- Workflows can be read by whoever holds `workflow.manage` or `project.create` in the whole workspace, may
+  [read the roles](#roles-of-a-workspace), or holds `project.update` or `list.update` anywhere. Others receive 403.
+- A status keeps its ID when its name, color, category or place changes. `effect` is that of its
+  [category](#status-categories). A workflow has up to 100 statuses, and one more answers 400 `VALIDATION_FAILED` on
+  `name`.
+- Retiring a status needs a replacement when work items are in it, otherwise the answer is 409
+  `STATUS_REPLACEMENT_REQUIRED`. The replacement is a status of the same workflow that stays, or the answer is 400
+  `VALIDATION_FAILED` on `statuses`. The transitions of the retired status end with their grants, and the replacement
+  receives neither. A workflow can lose its last status.
+- Another `workflowId` for a project or list needs `statusReplacements`, such as `[{"statusId": "<former>",
+  "replacementId": "<next>"}]`, for each status with work items that the next workflow does not have. Lists with a workflow
+  of their own keep their work items as they are when the default changes. Without a next workflow the work items have
+  nowhere to go, so the change is refused.
+- An impact names the projects, lists, statuses with their number of work items, and transitions with the roles that grant
+  them. What the caller does not reach and what is in the Trash is only a number in `hiddenProjects` and `hiddenLists`. Work
+  items there are counted and moved too. `roles` is empty for whoever may not read the grants.
+- `impactRevision` stands for everything in an impact. When something of it changed since, the change answers 409
+  `IMPACT_CHANGED`: look again and decide again. A retirement needs it, and a project or list compares it when present.
+- The history of a work item records such a move with the names of both statuses, the actor and the time. Earlier entries
+  keep the names of their time. The product stores no work items yet: `Store.WorkItems` in `internal/data` reaches them, and
+  `workItems` in `cmd/server` provides it.
+- One `updatedAt` covers a workflow with its statuses, transitions and requirements, and every change of them makes it
+  later. The conflict is 409 `WORKFLOW_CHANGED`. Grants belong to the role and change its `updatedAt` instead.
+- A transition leads in one direction between two different statuses of the workflow. The way back is another one. A
+  second one between the same statuses answers 409 `TRANSITION_EXISTS`. A workflow has up to 1000 transitions, and one
+  more answers 400 `VALIDATION_FAILED` on `toStatusId`.
+- Drawing a transition gives nobody the right to take it, and no preset receives it. A role gets it as the grant
+  `work_item.transition` with the target `<from status ID>:<to status ID>`. The operations on `grants` and those on
+  [roles](#roles-of-a-workspace) edit this same grant, under the same rules: nobody hands out more than they hold.
+  Renaming a status keeps it. Deleting the transition or the workflow removes it from every role, and drawing the
+  transition again starts without grants.
+- `conditions` replace those that the role has for the transition, and `[]` ends the grant. When the role does not have
+  `expectedConditions`, the answer is 409 `ROLE_CHANGED`.
+- A transition has up to 50 requirements, each `kind` and `key` once. `field` needs a value in a standard field and
+  `custom_field` in one that also has a `name`. `relationship` needs one of that kind, and `review_link` an absolute
+  http or https URL, which nobody opens. `children_finished` needs every sub-item completed or cancelled. Blank values
+  do not count.
+- `childrenPolicy` decides about unfinished sub-items when a work item enters a completed status from one that is not:
+  `allow` proceeds, `warn` needs `"confirmed": true` and `block` refuses. A new workflow warns. The requirement
+  `children_finished` refuses whatever the policy says and whatever was confirmed.
+- A field that the caller may not view with `work_item.view_field` appears in requirements as the kind `field` with
+  `isHidden`, without `key` and `name`. For a review link, the grant names `review_link`. A check ignores a value
+  sent for such a field and shows the requirement as not met, so it confirms no guess. A submission judges the
+  stored value. Whoever holds `workflow.manage` sees every requirement.
+- A check stores nothing. Its `outcome` is `allowed`, `confirmation_required` or `refused`, and it explains every part
+  of the decision. With a `listId` the grants of the caller in that list count, otherwise those in the whole workspace. A
+  list with another effective workflow answers 400 `VALIDATION_FAILED` on `listId`.
+- A check permits nothing. A submission is decided again from the stored state, by the same function:
+  `Workflow.decideTransition` in `internal/biz/transition_check.go`. It answers 409 `STATUS_CHANGED` when the work item
+  left the status that the caller saw, 403 without the transition or its grant, 409 `TRANSITION_REQUIREMENTS_UNMET` with
+  one entry in `details` for each unmet requirement, and 409 `TRANSITION_CONFIRMATION_REQUIRED`. A policy that blocks
+  counts as an unmet `children_finished` without an `id`. No operation of the product submits one before work items
+  exist.
+- A name that another workflow of the workspace has answers 409 `WORKFLOW_NAME_TAKEN`, and one that another
+  status of the workflow has 409 `STATUS_NAME_TAKEN`.
+- A workflow that a project or list names cannot be deleted, also when that is in the [Trash](#trash), because it can
+  return. That answers 409 `WORKFLOW_IN_USE`.
 
 ## Health and caching
 
@@ -845,7 +970,7 @@ Two entry points are still missing. No operation issues storage links yet, so
 `tests/storage` requests them from a fixture that calls `internal/storage`.
 When the attachment operations exist, test the links through those instead.
 Work items are missing too, so `tests/migration` checks conditional grants,
-lists of records and background changes against a server built with the tag
+lists of records, submitted transitions and background changes against a server built with the tag
 `resourcefixture`. Its operations are in
 `cmd/server/internal/resourcefixture`, and the test creates their tables.
 
@@ -865,6 +990,7 @@ Omitting the field leaves it unchanged. Sending `[]` clears it.
 Responses containing only a repeated `items` field become bare JSON arrays.
 Use wrapper types for nullable fields. HTTP failures include `statusCode`,
 `errorCode` and `message`. Validation adds `details` sorted by field path.
+`TRANSITION_REQUIREMENTS_UNMET` adds one entry with a `requirement` for each [requirement](#workflows) that is not met.
 
 ## Project settings
 
@@ -960,7 +1086,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -969,7 +1095,9 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`. The cleanup
+project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of status categories, such as
+`status_category.update` with a `category_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as
 `previous_owner_id` and `new_owner_id`; a refused one names only the requested

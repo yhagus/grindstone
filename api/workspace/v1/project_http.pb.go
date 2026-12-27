@@ -21,6 +21,7 @@ const OperationProjectServiceArchiveProject = "/api.workspace.v1.ProjectService/
 const OperationProjectServiceCreateProject = "/api.workspace.v1.ProjectService/CreateProject"
 const OperationProjectServiceFindProject = "/api.workspace.v1.ProjectService/FindProject"
 const OperationProjectServiceGetProject = "/api.workspace.v1.ProjectService/GetProject"
+const OperationProjectServiceGetProjectWorkflowImpact = "/api.workspace.v1.ProjectService/GetProjectWorkflowImpact"
 const OperationProjectServiceListProjects = "/api.workspace.v1.ProjectService/ListProjects"
 const OperationProjectServiceUnarchiveProject = "/api.workspace.v1.ProjectService/UnarchiveProject"
 const OperationProjectServiceUpdateProject = "/api.workspace.v1.ProjectService/UpdateProject"
@@ -30,6 +31,9 @@ type ProjectServiceHTTPServer interface {
 	CreateProject(context.Context, *CreateProjectRequest) (*ProjectView, error)
 	FindProject(context.Context, *FindProjectRequest) (*ProjectView, error)
 	GetProject(context.Context, *GetProjectRequest) (*ProjectView, error)
+	// GetProjectWorkflowImpact GetProjectWorkflowImpact tells what another default workflow would touch, and changes
+	// nothing.
+	GetProjectWorkflowImpact(context.Context, *GetProjectWorkflowImpactRequest) (*WorkflowImpact, error)
 	ListProjects(context.Context, *ListProjectsRequest) (*ListProjectsResponse, error)
 	UnarchiveProject(context.Context, *UnarchiveProjectRequest) (*ProjectView, error)
 	UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error)
@@ -42,6 +46,7 @@ func RegisterProjectServiceHTTPServer(s *http.Server, srv ProjectServiceHTTPServ
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/projects/{project_id}", _ProjectService_GetProject0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/project-addresses/{identifier}", _ProjectService_FindProject0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/projects/{project_id}", _ProjectService_UpdateProject0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/workflow-impact", _ProjectService_GetProjectWorkflowImpact0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/archive", _ProjectService_ArchiveProject0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/unarchive", _ProjectService_UnarchiveProject0_HTTP_Handler(srv))
 }
@@ -156,6 +161,28 @@ func _ProjectService_UpdateProject0_HTTP_Handler(srv ProjectServiceHTTPServer) f
 	}
 }
 
+func _ProjectService_GetProjectWorkflowImpact0_HTTP_Handler(srv ProjectServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetProjectWorkflowImpactRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProjectServiceGetProjectWorkflowImpact)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetProjectWorkflowImpact(ctx, req.(*GetProjectWorkflowImpactRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkflowImpact)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _ProjectService_ArchiveProject0_HTTP_Handler(srv ProjectServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ArchiveProjectRequest
@@ -205,6 +232,9 @@ type ProjectServiceHTTPClient interface {
 	CreateProject(ctx context.Context, req *CreateProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 	FindProject(ctx context.Context, req *FindProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 	GetProject(ctx context.Context, req *GetProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
+	// GetProjectWorkflowImpact GetProjectWorkflowImpact tells what another default workflow would touch, and changes
+	// nothing.
+	GetProjectWorkflowImpact(ctx context.Context, req *GetProjectWorkflowImpactRequest, opts ...http.CallOption) (rsp *WorkflowImpact, err error)
 	ListProjects(ctx context.Context, req *ListProjectsRequest, opts ...http.CallOption) (rsp *ListProjectsResponse, err error)
 	UnarchiveProject(ctx context.Context, req *UnarchiveProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 	UpdateProject(ctx context.Context, req *UpdateProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
@@ -275,6 +305,24 @@ func (c *ProjectServiceHTTPClientImpl) GetProject(ctx context.Context, in *GetPr
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationProjectServiceGetProject),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetProjectWorkflowImpact GetProjectWorkflowImpact tells what another default workflow would touch, and changes
+// nothing.
+func (c *ProjectServiceHTTPClientImpl) GetProjectWorkflowImpact(ctx context.Context, in *GetProjectWorkflowImpactRequest, opts ...http.CallOption) (*WorkflowImpact, error) {
+	var out WorkflowImpact
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/workflow-impact"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationProjectServiceGetProjectWorkflowImpact),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

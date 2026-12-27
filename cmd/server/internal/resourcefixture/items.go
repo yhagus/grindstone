@@ -17,6 +17,13 @@ type item struct {
 	ID, WorkspaceID, ScopeID, CreatorID string
 	Title, Status                       string
 	Estimate                            int32
+	// ListID is nil for an item that no test put into a list. The rest is what a
+	// transition can require.
+	ListID        *string
+	Fields        map[string]string `gorm:"serializer:json"`
+	CustomFields  map[string]string `gorm:"serializer:json"`
+	Relationships []string          `gorm:"serializer:json"`
+	ReviewLink    string
 }
 
 func (item) TableName() string { return "fixture_items" }

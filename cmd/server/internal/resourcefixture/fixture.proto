@@ -25,7 +25,8 @@ service FixtureService {
     option (google.api.http) = {patch: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
-  // SubmitTransition moves an item to another status of the workflow of its list.
+  // SubmitTransition moves an item to another status of the workflow of its list. Its
+  // sub-items count, which the work items of the product do not have yet.
   rpc SubmitTransition(SubmitTransitionRequest) returns (SubmitTransitionResponse) {
     option (google.api.http) = {post: "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/transitions" body: "*"};
     option (api.policy.v1.access) = {staff: true};

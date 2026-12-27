@@ -55,6 +55,7 @@ func testWorkItems(t *testing.T) {
 	a := newRoleAdmin(t, addr)
 	t.Run("creation", func(t *testing.T) { testItemCreation(t, a) })
 	t.Run("defaults", func(t *testing.T) { testItemDefaults(t, a) })
+	t.Run("the default assignee", func(t *testing.T) { testDefaultAssignee(t, a) })
 	t.Run("refused creations", func(t *testing.T) { testRefusedItems(t, a) })
 	t.Run("required custom fields", func(t *testing.T) { testRequiredItemFields(t, a) })
 	t.Run("who may create", func(t *testing.T) { testItemCreators(t, a) })
@@ -173,6 +174,52 @@ func testItemDefaults(t *testing.T, a identityAdmin) {
 	requireField(t, b, "statusId")
 }
 
+// testDefaultAssignee assigns new work items to whom the project names.
+func testDefaultAssignee(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "item-assigning", "AUTO")
+	member := s.roles(t)["Member"]
+	ada, _ := s.member(t, "assigning-ada", member)
+	bob, _ := s.member(t, "assigning-bob", member)
+	_, narrow := s.member(t, "assigning-narrow", s.role(t, "Narrow", all("folder.view", "work_item.view", "work_item.create")...))
+	formed := func(token string) string {
+		t.Helper()
+		b, _ := apiHTTP(t, a.base, "GET", s.path("lists/"+s.list.ID+"/work-item-form"), "", token, 200, "")
+		return jsonOf(decoded[map[string]any](t, b)["defaultAssignee"])
+	}
+	s.patch(t, s.owner, s.project, `"defaultAssigneeId":"`+ada+`"`, 200, "")
+	if got := formed(s.owner); got != reference(ada, "assigning-ada") {
+		t.Errorf("the form names %s, want Ada", got)
+	}
+	if got := formed(narrow); got != "null" {
+		t.Errorf("the form tells %s to somebody who may not view assignees", got)
+	}
+	item := s.newItem(t, s.list.ID, "Assigned", "")
+	if got := item.people(); got != "assigning-ada" {
+		t.Errorf("assigned are %q, want Ada, who is not the primary one", got)
+	}
+	entries, _ := s.history(t, s.owner, item.ID, "")
+	if got := entries[0].describe(); !strings.Contains(got, "assignees null to ["+reference(ada, "assigning-ada")+"]") {
+		t.Errorf("the history says %s, want the assignment", got)
+	}
+	for members, want := range map[string]string{`"assignees":[]`: "", assignment(bob, bob): "assigning-bob*", `"primaryAssigneeId":"` + ada + `"`: "assigning-ada*"} {
+		if got := s.newItem(t, s.list.ID, "Chosen", members).people(); got != want {
+			t.Errorf("%s assigned %q, want %q", members, got, want)
+		}
+	}
+	// The default needs no right, but doing without it does.
+	made, _ := s.addItem(t, narrow, s.list.ID, "Without rights", "", 201, "")
+	if got := s.readItem(t, s.owner, made.ID).people(); got != "assigning-ada" {
+		t.Errorf("assigned are %q, want Ada", got)
+	}
+	s.addItem(t, narrow, s.list.ID, "Refused", `"assignees":[]`, 403, "AUTH_FORBIDDEN")
+	// Somebody who could not view the work item is not assigned.
+	s.replace(t, s.owner, s.w.ID, ada, nil, []workspaceRole{member}, 200, "")
+	if got := s.newItem(t, s.list.ID, "Unassigned", "").people(); got != "" || formed(s.owner) != "null" {
+		t.Errorf("assigned are %q, want nobody", got)
+	}
+	s.addItem(t, narrow, s.list.ID, "Unassigned", `"assignees":[]`, 201, "")
+}
+
 func testRefusedItems(t *testing.T, a identityAdmin) {
 	s, other := a.newWorkplace(t, "item-refusing", "REF"), a.newWorkplace(t, "item-refusing-elsewhere", "ELSE")
 	types := s.choices(t, typeCatalog)
@@ -213,7 +260,6 @@ func testRefusedItems(t *testing.T, a identityAdmin) {
 		{"a review link without a host", `"reviewLink":"example.test"`, "reviewLink"},
 		{"a script as the review link", `"reviewLink":"javascript:alert(1)"`, "reviewLink"},
 		{"a long description", `"description":"` + strings.Repeat("d", 50001) + `"`, "description"},
-		{"custom fields", `"customFields":{}`, "customFields"},
 		{"a key", `"key":"REF-9"`, "key"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

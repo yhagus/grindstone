@@ -29,6 +29,9 @@ func (s *WorkItemService) GetWorkItemForm(ctx context.Context, in *v1.GetWorkIte
 	for _, l := range form.Labels {
 		out.Labels = append(out.Labels, labelView(l))
 	}
+	if form.Assignee.ID != "" {
+		out.DefaultAssignee = &v1.WorkItemView_Person{Id: form.Assignee.ID, Name: form.Assignee.Name}
+	}
 	if out.Fields, err = configuredFieldViews(form.Fields); err != nil {
 		return nil, err
 	}
@@ -65,10 +68,10 @@ func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItem
 }
 
 func (s *WorkItemService) CreateWorkItem(ctx context.Context, in *v1.CreateWorkItemRequest) (*v1.WorkItemView, error) {
-	return workItemReply(s.Items.Create(ctx, CurrentActor(ctx), in.WorkspaceId, biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, WorkItemValues: biz.WorkItemValues{
-		CustomFields: fieldValues(in.CustomFields),
-		Title:        &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
-		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink}}))
+	created, err := s.Items.Create(ctx, CurrentActor(ctx), in.WorkspaceId, biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, WorkItemValues: biz.WorkItemValues{
+		Title: &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
+		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}})
+	return workItemReply(created, err)
 }
 
 func (s *WorkItemService) GetWorkItem(ctx context.Context, in *v1.GetWorkItemRequest) (*v1.WorkItemView, error) {
@@ -80,10 +83,10 @@ func (s *WorkItemService) FindWorkItem(ctx context.Context, in *v1.FindWorkItemR
 }
 
 func (s *WorkItemService) UpdateWorkItem(ctx context.Context, in *v1.UpdateWorkItemRequest) (*v1.WorkItemView, error) {
-	return workItemReply(s.Items.Update(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, biz.WorkItemPatch{From: in.UpdatedAt.AsTime(), WorkItemValues: biz.WorkItemValues{
-		CustomFields: fieldValues(in.CustomFields),
-		Title:        in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
-		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink}}))
+	patch := biz.WorkItemPatch{From: in.UpdatedAt.AsTime(), StatusID: in.StatusId, ExpectedStatusID: in.GetExpectedStatusId(), Confirmed: in.GetConfirmed(), WorkItemValues: biz.WorkItemValues{
+		Title: in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
+		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}}
+	return workItemReply(s.Items.Update(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, patch))
 }
 
 func (s *WorkItemService) ListWorkItemActivities(ctx context.Context, in *v1.ListWorkItemActivitiesRequest) (*v1.ListWorkItemActivitiesResponse, error) {
@@ -142,6 +145,9 @@ func fieldValues(in map[string]*structpb.Value) map[string]biz.FieldValue {
 func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 	if err != nil {
 		return nil, err
+	}
+	if !i.Viewable() {
+		return &v1.WorkItemView{Id: i.ID, UpdatedAt: timestamppb.New(i.UpdatedAt)}, nil
 	}
 	view := workItemView(i)
 	view.CustomFields = &structpb.Struct{Fields: map[string]*structpb.Value{}}

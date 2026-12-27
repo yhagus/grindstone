@@ -138,6 +138,12 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				SELECT id FROM project UNION SELECT id FROM project_nodes WHERE project_id IN (SELECT id FROM project))
 			UNION SELECT created_by FROM items
 			UNION SELECT user_id FROM work_item_assignees WHERE item_id IN (SELECT id FROM items)
+			UNION SELECT user_id FROM work_item_field_values WHERE item_id IN (SELECT id FROM items)
+			-- A new work item gets the defaults.
+			UNION SELECT entry.id::uuid FROM field_activations
+				JOIN custom_fields ON custom_fields.id = field_activations.field_id AND custom_fields.type IN ('user', 'users')
+				CROSS JOIN jsonb_array_elements_text(CASE jsonb_typeof(default_value) WHEN 'array' THEN default_value ELSE jsonb_build_array(default_value) END) AS entry(id)
+				WHERE field_activations.project_id IN (SELECT id FROM project) AND default_value IS NOT NULL
 			-- Only a purge touches the history that is there.
 			UNION SELECT actor_id FROM work_item_activities WHERE item_id IN (SELECT id FROM items)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)

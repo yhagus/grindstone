@@ -21,6 +21,14 @@ export interface AccessResource {
   name: string;
 }
 
+/** Where somebody assigns roles, with what they may do there themselves. */
+export interface AssignmentScope {
+  kind: ScopeKind;
+  /** The scope of the whole workspace has the ID of the workspace. */
+  id: string;
+  ownPermissions: readonly WorkspacePermission[];
+}
+
 /** Each of them lets a member read the roles of the workspace. */
 export const ROLE_READING_PERMISSIONS: readonly WorkspacePermission[] = [
   "workspace.manage_roles",

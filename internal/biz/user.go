@@ -39,16 +39,15 @@ type UserRepo interface {
 	CreateUser(context.Context, User, []string) (Profile, error)
 	// UpdateUser, DeleteUser and SetIdentity return LastAdministrator, and
 	// change nothing, when the change would leave no active Administrator.
-	// requireVerified excludes Administrators with an unverified email address
-	// from the active ones.
+	// An active one has the verified email address that rule requires.
 	//
 	// UpdateUser returns the IDs of the sessions a new password revoked.
-	UpdateUser(ctx context.Context, id string, patch UserPatch, requireVerified bool) (Profile, []string, error)
+	UpdateUser(ctx context.Context, id string, patch UserPatch, rule VerificationRule) (Profile, []string, error)
 	// DeleteUser returns the IDs of the sessions it ended.
-	DeleteUser(ctx context.Context, id string, requireVerified bool) ([]string, error)
+	DeleteUser(ctx context.Context, id string, rule VerificationRule) ([]string, error)
 	// SetIdentity enables or disables an identity of the user and adds it when
 	// they lack it. Disabling voids the access tokens issued for it.
-	SetIdentity(ctx context.Context, userID string, kind IdentityType, enabled, requireVerified bool) (Profile, error)
+	SetIdentity(ctx context.Context, userID string, kind IdentityType, enabled bool, rule VerificationRule) (Profile, error)
 }
 
 // UserFilter selects users. Its zero value selects everyone.
@@ -119,7 +118,7 @@ func userPatchDetails(patch UserPatch, password bool) map[string]any {
 	}
 	details := map[string]any{"changed": changed}
 	if patch.RoleIDs != nil {
-		details["role_ids"] = *patch.RoleIDs
+		details["role_ids"] = append([]string{}, *patch.RoleIDs...)
 	}
 	return details
 }

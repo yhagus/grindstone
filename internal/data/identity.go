@@ -86,7 +86,7 @@ func setIdentity(tx *gorm.DB, userID string, kind biz.IdentityType, enabled bool
 // replaceRoles makes roleIDs the user's only roles, each under the identities
 // it belongs to. Without an administrator role the user stops being an
 // Administrator. A user left without an identity becomes Staff. Call it with
-// the user row locked.
+// the settings and the user row locked.
 func replaceRoles(tx *gorm.DB, userID string, roleIDs []string) error {
 	assignments, err := assign(tx, userID, roleIDs)
 	if err != nil {
@@ -121,8 +121,36 @@ func replaceRoles(tx *gorm.DB, userID string, roleIDs []string) error {
 	return tx.Create(&assignments).Error
 }
 
-// assign returns the assignments that give the user roleIDs. It locks the
-// roles, so their grants cannot change before the assignments are stored.
+// moveAssignments puts every assignment of a custom role under the identity
+// kind, which its holders receive when they lack it. A disabled one stays
+// disabled. Holders left without an administrator role stop being
+// Administrators, as in replaceRoles. Call it with the settings locked for
+// update, so that nobody else gets or loses the role meanwhile.
+func moveAssignments(tx *gorm.DB, roleID string, kind biz.IdentityType) error {
+	holders := func() *gorm.DB { return tx.Model(&userRole{}).Select("user_id").Where("role_id = ?", roleID) }
+	var locked []string
+	err := tx.Model(&user{}).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id IN (?)", holders()).Order("id").Pluck("id", &locked).Error
+	if err != nil || len(locked) == 0 {
+		return err
+	}
+	err = tx.Exec(`INSERT INTO user_identities(user_id, identity_type) SELECT user_id, ? FROM user_roles WHERE role_id = ?
+		ON CONFLICT DO NOTHING`, kind, roleID).Error
+	if err != nil {
+		return err
+	}
+	if err := tx.Model(&userRole{}).Where("role_id = ?", roleID).Update("identity_type", kind).Error; err != nil {
+		return err
+	}
+	if kind == biz.AdministratorIdentity {
+		return nil
+	}
+	return tx.Where("identity_type = ? AND user_id IN (?)", biz.AdministratorIdentity, holders()).
+		Where("NOT EXISTS (SELECT FROM user_roles WHERE user_roles.user_id = user_identities.user_id AND user_roles.identity_type = user_identities.identity_type)").
+		Delete(&userIdentity{}).Error
+}
+
+// assign returns the assignments that give the user roleIDs. The lock on the
+// settings keeps their grants until the assignments are stored.
 func assign(tx *gorm.DB, userID string, roleIDs []string) ([]userRole, error) {
 	if len(roleIDs) == 0 {
 		return nil, nil

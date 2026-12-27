@@ -2,6 +2,7 @@ package migration_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -31,15 +32,10 @@ func (a identityAdmin) create(t *testing.T, name string, roles ...string) accoun
 	return decoded[account](t, b)
 }
 
-// dual adds a Staff user who is an Administrator too.
+// dual adds a Staff user under @people.test who is an Administrator too.
 func (a identityAdmin) dual(t *testing.T, name string) account {
 	t.Helper()
-	u := a.create(t, name)
-	b, _ := apiHTTP(t, a.base, "PATCH", "users/"+u.ID, `{"roleIds":["`+a.adminRole+`"]}`, a.token, 200, "")
-	if u = decoded[account](t, b); u.held() != "administrator[admin] staff[]" {
-		t.Fatalf("promoted Staff user holds %s, want both identities", u.held())
-	}
-	return u
+	return createDual(t, a.base, a.token, a.state, name+"@people.test", managedPassword)
 }
 
 // set enables or disables an identity and requires what the user then holds.
@@ -105,6 +101,8 @@ func testIdentityAdministration(t *testing.T) {
 	a.token = seeded.AccessToken
 
 	t.Run("identities", func(t *testing.T) { testManagedIdentities(t, a) })
+	t.Run("length limits", func(t *testing.T) { testLengthLimits(t, a) })
+	t.Run("role grants", func(t *testing.T) { testGrantChanges(t, a) })
 	t.Run("identity filter", func(t *testing.T) { testIdentityFilter(t, a) })
 	t.Run("sessions", func(t *testing.T) { testManagedSessions(t, a) })
 	t.Run("callers without administration", func(t *testing.T) { testUnprivilegedCallers(t, a) })
@@ -210,8 +208,9 @@ func testManagedIdentities(t *testing.T, a identityAdmin) {
 	})
 
 	t.Run("changes are audited", func(t *testing.T) {
-		u := a.create(t, "audited")
 		seen := a.audited(t)
+		u := a.create(t, "audited")
+		requireAudit(t, a, seen, "user.create", "success "+u.ID+` {"role_ids": [], "email_verified": true}`)
 		a.set(t, u, "staff", false, "staff[] disabled")
 		a.set(t, u, "staff", true, "staff[]")
 		apiHTTP(t, a.base, "PUT", "users/"+a.adminRole+"/identities/staff", enabledBody(false), a.token, 404, "NOT_FOUND")
@@ -220,6 +219,36 @@ func testManagedIdentities(t *testing.T, a identityAdmin) {
 			"success "+u.ID+` {"enabled": true, "identity_type": "staff"}`,
 			"failure NOT_FOUND "+a.adminRole+` {"enabled": false, "identity_type": "staff"}`)
 	})
+}
+
+// testLengthLimits sends the longest accepted name and token, in characters
+// that take two bytes, and one character more. The policy refuses what passes
+// validation when visitors register or accept an invitation.
+func testLengthLimits(t *testing.T, a identityAdmin) {
+	const longestName, longestToken = 200, 128
+	u := a.create(t, "lengthy")
+	login := a.signIn(t, "lengthy")
+	for _, op := range []struct {
+		method, path, token, body string // body with the name for %s
+		want                      int
+		code                      string
+	}{
+		{"POST", "users", a.token, `{"email":"long-name@people.test","password":"` + managedPassword + `","name":"%s"}`, 201, ""},
+		{"PATCH", "users/" + u.ID, a.token, `{"name":"%s"}`, 200, ""},
+		{"PATCH", "auth/me", login.AccessToken, `{"name":"%s"}`, 200, ""},
+		{"POST", "auth/register", "", `{"email":"visitor@people.test","password":"` + managedPassword + `","name":"%s"}`, 403, "AUTH_REGISTRATION_CLOSED"},
+		{"POST", "auth/invitations/accept", "", `{"token":"any","password":"` + managedPassword + `","name":"%s"}`, 409, "INVITATION_UNAVAILABLE"},
+	} {
+		b, _ := apiHTTP(t, a.base, op.method, op.path, fmt.Sprintf(op.body, strings.Repeat("\u00e9", longestName+1)), op.token, 400, "VALIDATION_FAILED")
+		requireField(t, b, "name")
+		apiHTTP(t, a.base, op.method, op.path, fmt.Sprintf(op.body, strings.Repeat("\u00e9", longestName)), op.token, op.want, op.code)
+	}
+	acceptance := func(length int) string {
+		return `{"token":"` + strings.Repeat("t", length) + `","password":"` + managedPassword + `","name":"Long"}`
+	}
+	b, _ := authHTTP(t, a.base, "POST", "invitations/accept", acceptance(longestToken+1), "", 400, "VALIDATION_FAILED")
+	requireField(t, b, "token")
+	authHTTP(t, a.base, "POST", "invitations/accept", acceptance(longestToken), "", 409, "INVITATION_UNAVAILABLE")
 }
 
 func testIdentityFilter(t *testing.T, a identityAdmin) {

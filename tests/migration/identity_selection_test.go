@@ -15,20 +15,6 @@ import (
 
 const dualPassword = "selection-secret"
 
-// createDual creates a Staff user and also makes them an Administrator. token
-// belongs to an administrator.
-func createDual(t *testing.T, base, token string, state *support.State, name string) account {
-	t.Helper()
-	admin, _ := state.Role(t, "admin")
-	b, _ := apiHTTP(t, base, "POST", "users", `{"email":"`+name+`@selection.test","name":"`+name+`","password":"`+dualPassword+`","emailVerified":true}`, token, 201, "")
-	b, _ = apiHTTP(t, base, "PATCH", "users/"+decoded[account](t, b).ID, `{"roleIds":["`+admin.ID+`"]}`, token, 200, "")
-	u := decoded[account](t, b)
-	if u.held() != "administrator[admin] staff[]" {
-		t.Fatalf("promoted Staff user holds %s, want both identities", u.held())
-	}
-	return u
-}
-
 // selected makes identity the active one of the session access belongs to.
 func selected(t *testing.T, base, access, identity string) signedIn {
 	t.Helper()
@@ -50,7 +36,7 @@ func testIdentitySelection(t *testing.T, base, token string) {
 	state := support.OpenState(t, cfg)
 
 	t.Run("either identity can be chosen", func(t *testing.T) {
-		createDual(t, base, token, state, "chooser")
+		createDual(t, base, token, state, "chooser@selection.test", dualPassword)
 		login := signInAs(t, base, "chooser@selection.test", dualPassword)
 		requireIdentity(t, login.User.ActiveIdentity, login.User.AvailableIdentities, "", "administrator", "staff")
 
@@ -73,7 +59,7 @@ func testIdentitySelection(t *testing.T, base, token string) {
 	})
 
 	t.Run("a provider limits the choice of the same user", func(t *testing.T) {
-		u := createDual(t, base, token, state, "limited")
+		u := createDual(t, base, token, state, "limited@selection.test", dualPassword)
 		state.PermitIdentities(t, "fixture", "staff")
 		state.LinkProvider(t, "fixture", "selection-subject", u.ID)
 		state.InsertProviderSession(t, "fixture", u.ID, "fixture-selection")
@@ -92,7 +78,7 @@ func testIdentitySelection(t *testing.T, base, token string) {
 	})
 
 	t.Run("a refused choice changes nothing", func(t *testing.T) {
-		u := createDual(t, base, token, state, "refused")
+		u := createDual(t, base, token, state, "refused@selection.test", dualPassword)
 		login := signInAs(t, base, "refused@selection.test", dualPassword)
 		for _, body := range []string{`{"identityType":"owner"}`, `{"identityType":""}`, `{}`} {
 			authHTTP(t, base, "POST", "identity", body, login.AccessToken, 400, "VALIDATION_FAILED")
@@ -107,7 +93,7 @@ func testIdentitySelection(t *testing.T, base, token string) {
 	})
 
 	t.Run("switching to Staff ends administration", func(t *testing.T) {
-		createDual(t, base, token, state, "switcher")
+		createDual(t, base, token, state, "switcher@selection.test", dualPassword)
 		b, cookies := authHTTP(t, base, "POST", "login", `{"email":"switcher@selection.test","password":"`+dualPassword+`"}`, "", 200, "")
 		login := decoded[signedIn](t, b)
 		administrator := selected(t, base, login.AccessToken, "administrator")
@@ -139,7 +125,7 @@ func testIdentitySelection(t *testing.T, base, token string) {
 	})
 
 	t.Run("an ended session cannot choose", func(t *testing.T) {
-		createDual(t, base, token, state, "ended")
+		createDual(t, base, token, state, "ended@selection.test", dualPassword)
 		sessionID := func(access string) string {
 			t.Helper()
 			b, _ := authHTTP(t, base, "GET", "sessions", "", access, 200, "")
@@ -166,7 +152,7 @@ func testIdentitySelection(t *testing.T, base, token string) {
 	})
 
 	t.Run("the audit trail names both identities", func(t *testing.T) {
-		u := createDual(t, base, token, state, "audited")
+		u := createDual(t, base, token, state, "audited@selection.test", dualPassword)
 		login := signInAs(t, base, "audited@selection.test", dualPassword)
 		since := state.Now(t)
 		administrator := selected(t, base, login.AccessToken, "administrator")
@@ -198,7 +184,7 @@ func testIdentitySelection(t *testing.T, base, token string) {
 	})
 
 	t.Run("a race never leaves administration to Staff", func(t *testing.T) {
-		createDual(t, base, token, state, "racer")
+		createDual(t, base, token, state, "racer@selection.test", dualPassword)
 		var sessions sync.WaitGroup
 		for range 4 {
 			login := signInAs(t, base, "racer@selection.test", dualPassword)

@@ -115,6 +115,15 @@ func TestIdentityUpgrade(t *testing.T) {
 		state.InsertAccountBeforeIdentities(t, u, "legacy-session-"+account.name)
 		users[account.name] = u
 	}
+	// A rollback has no place for a disabled identity, so these lose the roles
+	// they could not use.
+	suspended := support.User{ID: "01930000-0000-7000-8000-0000000000c1", Email: "suspended@legacy.test", Name: "Suspended",
+		PasswordDigest: digest, EmailVerified: true, RoleIDs: []string{legacyAdminRole, legacyUserRole}}
+	deactivated := support.User{ID: "01930000-0000-7000-8000-0000000000c2", Email: "deactivated@legacy.test", Name: "Deactivated",
+		PasswordDigest: digest, EmailVerified: true, RoleIDs: []string{legacyAdminRole, legacyLabelRole}}
+	for _, u := range []support.User{suspended, deactivated} {
+		state.InsertAccountBeforeIdentities(t, u, "legacy-session-"+u.Name)
+	}
 	unchanged := func(when string) {
 		t.Helper()
 		for name, want := range users {
@@ -133,8 +142,16 @@ func TestIdentityUpgrade(t *testing.T) {
 		}
 	}
 
+	state.SetIdentityEnabled(t, suspended.ID, "administrator", false)
+	state.SetIdentityEnabled(t, deactivated.ID, "administrator", false)
+	state.SetIdentityEnabled(t, deactivated.ID, "staff", false)
 	migrate("down")
 	unchanged("after the rollback")
+	for email, want := range map[string][]string{suspended.Email: {legacyUserRole}, deactivated.Email: nil} {
+		if got, _ := state.User(t, email); !slices.Equal(got.RoleIDs, want) {
+			t.Errorf("%s has roles %v after the rollback, want %v", email, got.RoleIDs, want)
+		}
+	}
 
 	// An installation that extended the user role keeps those permissions too.
 	state.ReplaceGrants(t, "user", "users:read")

@@ -72,13 +72,23 @@ type AuthUsecase struct {
 	Cache                              Cache
 	Secret                             []byte
 	AccessTTL, RefreshTTL, AbsoluteTTL time.Duration
-	RequireVerified                    bool
-	// AdmitInvited exempts users who joined by invitation from
-	// RequireVerified. Only local mail mode sets it, because no mail could
-	// verify them there.
-	AdmitInvited bool
-	Audit        *Auditor
+	Verification                       VerificationRule
+	Audit                              *Auditor
 }
+
+// VerificationRule decides who can sign in without a verified email address.
+// Signing in and counting the active Administrators both follow it.
+type VerificationRule struct {
+	// Required says that signing in takes a verified address.
+	Required bool
+	// SendsMail says that mail leaves the installation.
+	SendsMail bool
+}
+
+// ExemptsInvited reports whether users who joined by invitation need no
+// verified address although Required is set: without mail nothing could verify
+// them.
+func (r VerificationRule) ExemptsInvited() bool { return !r.SendsMail }
 
 type Tokens struct {
 	Access, Refresh               string
@@ -135,7 +145,7 @@ func (uc *AuthUsecase) Login(ctx context.Context, email, password, agent, ip str
 	if !valid {
 		return Identity{}, Tokens{}, InvalidCredentials
 	}
-	if uc.RequireVerified && !user.EmailVerified {
+	if uc.Verification.Required && !user.EmailVerified {
 		if err := uc.exempt(ctx, user.ID); err != nil {
 			return Identity{}, Tokens{}, err
 		}
@@ -182,9 +192,9 @@ func (uc *AuthUsecase) Login(ctx context.Context, email, password, agent, ip str
 }
 
 // exempt returns nil when the user may sign in without a verified address
-// although RequireVerified is set, and EmailNotVerified when not.
+// although the rule requires one, and EmailNotVerified when not.
 func (uc *AuthUsecase) exempt(ctx context.Context, userID string) error {
-	if !uc.AdmitInvited {
+	if !uc.Verification.ExemptsInvited() {
 		return EmailNotVerified
 	}
 	invited, err := uc.Repo.JoinedByInvitation(ctx, userID)

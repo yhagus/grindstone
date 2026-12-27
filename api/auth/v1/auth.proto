@@ -74,7 +74,7 @@ message GetAdmissionResponse {
 message RegisterRequest {
   string email = 1 [(buf.validate.field).string.email = true];
   string password = 2 [(buf.validate.field).string = {min_len: 8 max_len: 128}];
-  string name = 3 [(buf.validate.field).string.min_len = 1];
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
 }
 
 message VerifyEmailRequest {
@@ -167,7 +167,7 @@ message SelectIdentityResponse {
 }
 
 message UpdateProfileRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
 }
 
 service SessionService {

@@ -362,6 +362,19 @@ openapiOptions:
     - field: api.auth.v1.UpdateUserRequest.password
       option: *password
 
+    - field: api.auth.v1.RegisterRequest.name
+      option: &name {minLength: 1, maxLength: 200}
+    - field: api.auth.v1.UpdateProfileRequest.name
+      option: *name
+    - field: api.auth.v1.CreateUserRequest.name
+      option: *name
+    - field: api.auth.v1.UpdateUserRequest.name
+      option: *name
+    - field: api.invitation.v1.AcceptInvitationRequest.name
+      option: *name
+    - field: api.invitation.v1.AcceptInvitationRequest.token
+      option: {minLength: 1, maxLength: 128}
+
     - field: api.auth.v1.ListUsersRequest.page
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.auth.v1.ListUsersRequest.limit

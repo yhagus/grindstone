@@ -89,23 +89,27 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	audit := &biz.Auditor{Repo: store, Logger: logger, Context: service.AuditContext}
+	verification := biz.VerificationRule{Required: cfg.EmailVerificationEnabled, SendsMail: cfg.SendsMail()}
 	auth := &service.AuthService{SecureCookies: cfg.AppEnv == "production", Auth: &biz.AuthUsecase{
-		Repo: store, Cache: cache, Audit: audit, Secret: []byte(cfg.JwtSecret), RequireVerified: cfg.EmailVerificationEnabled,
+		Repo: store, Cache: cache, Audit: audit, Secret: []byte(cfg.JwtSecret), Verification: verification,
 		AccessTTL: time.Duration(cfg.AccessTokenSeconds) * time.Second, RefreshTTL: time.Duration(cfg.RefreshTokenSeconds) * time.Second, AbsoluteTTL: time.Duration(cfg.SessionAbsoluteSeconds) * time.Second,
 	}}
 	users, roles := newUserServices(store, auth.Auth, audit)
 	auth.Users = users
 	if !cfg.SendsMail() {
-		logger.Warn("MAIL_MODE=local: no mail is sent and registration is closed")
+		logger.Warn("MAIL_MODE=local: no mail is sent and visitors cannot register")
 	}
 	outbox, err := newOutbox(cfg, logger, role)
 	if err != nil {
 		return err
 	}
 	auth.Accounts = biz.AccountUsecase{Repo: accountRepo(store, outbox), Outbox: outbox, Auth: auth.Auth, Audit: audit,
-		AllowRegistration: cfg.SendsMail(), VerifyOnRegister: cfg.EmailVerificationEnabled,
+		SendsMail: cfg.SendsMail(), VerifyOnRegister: cfg.EmailVerificationEnabled,
 		VerificationTTL: time.Duration(cfg.EmailVerificationSeconds) * time.Second,
 		ResetTTL:        time.Duration(cfg.PasswordResetSeconds) * time.Second}
+	settings := &service.SettingsService{Settings: biz.SettingsUsecase{Repo: store, Audit: audit, Verification: verification}}
+	invitations := &service.InvitationService{Invitations: biz.InvitationUsecase{Repo: store, Audit: audit, SendsMail: cfg.SendsMail(),
+		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
 	guard := server.NewGuard(cfg, cache)
 	tel, err := telemetry.New(context.Background(), appName, cfg.OtlpEndpoint)
 	if err != nil {
@@ -119,7 +123,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)

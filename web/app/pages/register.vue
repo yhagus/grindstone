@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { CircleAlert } from "@lucide/vue";
 
+import { registrationMessages } from "~/messages/registration";
+
 definePageMeta({
   middleware: () => {
-    if (useNuxtApp().$session.isSignedIn.value) return navigateTo("/dashboard");
+    if (useNuxtApp().$session.isSignedIn.value) return navigateTo("/");
   },
 });
 
+const messages = useMessages(registrationMessages);
+const { describeApiError, describeEmailRejection, localSignInDisabled } = useApiErrorMessages();
 const { $api, $session } = useNuxtApp();
 const signInNotice = useSignInNotice();
+const { data: admission, pending: isAdmissionPending } = useAdmission();
 
 const name = ref("");
 const email = ref("");
@@ -33,18 +38,37 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   await navigateTo("/login", { replace: true });
 });
 
-const nameError = computed(() =>
-  rejectedFields(error.value).includes("name") ? "Enter your name." : undefined,
-);
-const emailError = computed(() =>
-  isRefusal(error.value, "USER_EMAIL_TAKEN")
-    ? "An account with this email address already exists. Sign in, or enter another address."
-    : describeEmailRejection(error.value),
-);
-const passwordError = computed(() =>
-  rejectedFields(error.value).includes("password")
-    ? "Choose a password of 8 to 128 characters."
+/** Why nobody can register here, as far as the API has said. It decides again on every attempt. */
+const obstacle = computed(() => {
+  if (!admission.value) return undefined;
+  if (!admission.value.localSignInEnabled) return localSignInDisabled.value;
+
+  switch (admission.value.registrationMode) {
+    case "closed":
+      return messages.value.notSetUp;
+    case "invitation_only":
+      return messages.value.byInvitation;
+    default:
+      return undefined;
+  }
+});
+const emailHint = computed(() =>
+  admission.value?.registrationMode === "approved_domains"
+    ? messages.value.approvedDomainsHint
     : undefined,
+);
+
+const nameError = computed(() =>
+  rejectedFields(error.value).includes("name") ? messages.value.invalidName : undefined,
+);
+const emailError = computed(() => {
+  if (isRefusal(error.value, "USER_EMAIL_TAKEN")) return messages.value.emailTaken;
+  if (isRefusal(error.value, "AUTH_EMAIL_DOMAIN_NOT_ALLOWED"))
+    return messages.value.domainNotAllowed;
+  return describeEmailRejection(error.value);
+});
+const passwordError = computed(() =>
+  rejectedFields(error.value).includes("password") ? messages.value.invalidPassword : undefined,
 );
 
 const problem = computed(() => {
@@ -52,7 +76,9 @@ const problem = computed(() => {
   return error.value && !hasFieldError ? describeApiError(error.value) : undefined;
 });
 
-const title = computed(() => (isCreated.value ? "Your account is created" : "Create an account"));
+const title = computed(() =>
+  isCreated.value ? messages.value.created.title : messages.value.title,
+);
 useHead({ title });
 
 // The form that had the focus is gone, so continue from the top of what replaced it.
@@ -66,12 +92,9 @@ watch(isCreated, () => heading.value?.focus(), { flush: "post" });
     </h1>
 
     <template v-if="isCreated">
-      <p>
-        You are still signed in to another account. To use the new one, sign out on the dashboard,
-        then sign in. If its email address has to be verified first, we have sent it a link.
-      </p>
+      <p>{{ messages.created.detail }}</p>
       <Button as-child size="lg" class="w-full">
-        <NuxtLink to="/dashboard">Go to the dashboard</NuxtLink>
+        <NuxtLink to="/">{{ messages.goToDashboard }}</NuxtLink>
       </Button>
     </template>
 
@@ -81,24 +104,35 @@ watch(isCreated, () => heading.value?.focus(), { flush: "post" });
         <AlertDescription>{{ problem }}</AlertDescription>
       </Alert>
 
+      <p v-if="obstacle">{{ obstacle }}</p>
+      <p v-else-if="isAdmissionPending" role="status" class="text-muted-foreground">
+        {{ messages.loading }}
+      </p>
       <!-- The API validates the fields, so the browser's own messages are turned off. -->
-      <form class="space-y-5" novalidate @submit.prevent="submit">
-        <TextField v-model="name" label="Name" name="name" autocomplete="name" :error="nameError" />
+      <form v-else class="space-y-5" novalidate @submit.prevent="submit">
+        <TextField
+          v-model="name"
+          :label="messages.name"
+          name="name"
+          autocomplete="name"
+          :error="nameError"
+        />
         <TextField
           v-model="email"
-          label="Email"
+          :label="messages.email"
           type="email"
           name="email"
           autocomplete="username"
+          :hint="emailHint"
           :error="emailError"
         />
         <TextField
           v-model="password"
-          label="Password"
+          :label="messages.password"
           type="password"
           name="new-password"
           autocomplete="new-password"
-          hint="Use 8 to 128 characters."
+          :hint="messages.passwordHint"
           :error="passwordError"
         />
         <Button
@@ -107,16 +141,20 @@ watch(isCreated, () => heading.value?.focus(), { flush: "post" });
           class="w-full aria-disabled:opacity-50"
           :aria-disabled="isSubmitting"
         >
-          {{ isSubmitting ? "Creating account" : "Create account" }}
+          {{ isSubmitting ? messages.submitting : messages.submit }}
         </Button>
       </form>
 
       <div class="flex flex-wrap justify-between gap-x-6 gap-y-3 text-sm">
         <NuxtLink to="/login" class="rounded-sm font-medium underline underline-offset-4">
-          Sign in instead
+          {{ messages.signInInstead }}
         </NuxtLink>
-        <NuxtLink to="/forgot-password" class="rounded-sm font-medium underline underline-offset-4">
-          Forgot your password?
+        <NuxtLink
+          v-if="admission?.localSignInEnabled !== false"
+          to="/forgot-password"
+          class="rounded-sm font-medium underline underline-offset-4"
+        >
+          {{ messages.forgotPassword }}
         </NuxtLink>
       </div>
     </template>

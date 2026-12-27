@@ -24,6 +24,9 @@ func describe(err error) problem {
 	if errors.Is(err, biz.UnknownPermission) {
 		err = violations{"permissions": {"Unknown permission"}}
 	}
+	if errors.Is(err, biz.ApprovedDomainsRequired) {
+		err = violations{"approvedDomains": {"Add at least one domain"}}
+	}
 	var fields violations
 	if errors.As(err, &fields) {
 		return problem{fields.details(), 400, "VALIDATION_FAILED", fields.Error()}
@@ -36,11 +39,13 @@ func describe(err error) problem {
 		p.Status, p.Message = 400, "Bad request"
 	case biz.Unauthenticated, biz.InvalidCredentials, biz.InvalidRefresh:
 		p.Status, p.Message = 401, "Unauthorized"
-	case biz.Forbidden, biz.EmailNotVerified, biz.RegistrationClosed:
+	case biz.Forbidden, biz.NoIdentity, biz.IdentityRequired, biz.IdentityUnavailable, biz.EmailNotVerified, biz.RegistrationClosed,
+		biz.EmailDomainNotAllowed, biz.LocalSignInDisabled:
 		p.Status, p.Message = 403, "Forbidden"
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
-	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.RoleProtected:
+	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.LastAdministrator, biz.RoleProtected,
+		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

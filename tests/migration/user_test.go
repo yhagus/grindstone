@@ -30,7 +30,7 @@ func testUsers(t *testing.T, base string, conn *grpc.ClientConn, admin *v1.Login
 	body := `{"email":" Member@Example.Test ","name":" Demo Name ","password":"test-secret","emailVerified":true,"roleIds":["` + admin.User.Roles[0].Id + `"]}`
 	b, _ := apiHTTP(t, base, "POST", "users", body, token, 201, "")
 	var u v1.UserView
-	if protojson.Unmarshal(b, &u) != nil || u.Email != "member@example.test" || u.Name != "Demo Name" || !u.EmailVerified || len(u.Roles) != 1 || len(u.Permissions) != 10 {
+	if protojson.Unmarshal(b, &u) != nil || u.Email != "member@example.test" || u.Name != "Demo Name" || !u.EmailVerified || len(u.Roles) != 1 || len(u.Permissions) != 15 {
 		t.Fatalf("created user: %s", b)
 	}
 	path := "users/" + u.Id
@@ -109,12 +109,15 @@ func testUsers(t *testing.T, base string, conn *grpc.ClientConn, admin *v1.Login
 		return signIn(t, base, auth, u.Email, password)
 	}
 	first := login("test-secret")
-	member := metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+first.AccessToken)
 	if renamed := update(&v1.UpdateUserRequest{Id: u.Id, Name: proto.String("Renamed")}, `{"name":"Renamed"}`); len(renamed.Roles) != 1 || renamed.Name != "Renamed" {
 		t.Fatalf("omitted roles: %v", renamed)
 	}
 	apiHTTP(t, base, "GET", "users", "", first.AccessToken, 200, "")
 	apiHTTP(t, base, "PATCH", path, `{"roleIds":[]}`, token, 200, "")
+	// Without the role the Administrator identity is gone, and its token with it.
+	apiHTTP(t, base, "GET", "users", "", first.AccessToken, 401, "AUTH_UNAUTHENTICATED")
+	first.AccessToken = refreshed(t, base, first.RefreshToken).AccessToken
+	member := metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+first.AccessToken)
 	apiHTTP(t, base, "GET", "users", "", first.AccessToken, 403, "AUTH_FORBIDDEN")
 	if rpcEnabled {
 		_, err := users.GetUser(member, &v1.GetUserRequest{Id: u.Id})

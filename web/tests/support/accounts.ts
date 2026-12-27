@@ -4,14 +4,21 @@ import { expect } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 
 import type { components } from "../../app/generated/api";
-import { apiUrl } from "./environment";
+import { administrator, apiUrl } from "./environment";
 import type { Credentials } from "./environment";
 import { waitForMailedLink } from "./mail";
 
 const SESSIONS_URL = `${apiUrl}/api/v1/auth/sessions`;
 const LOGOUT_URL = `${apiUrl}/api/v1/auth/logout`;
+const USERS_URL = `${apiUrl}/api/v1/users`;
+const ROLES_URL = `${apiUrl}/api/v1/roles`;
+
+/** The roles that the seed creates. `user` gives the Staff identity and `admin` the Administrator one. */
+type SeededRole = "admin" | "user";
 
 export type Account = Credentials & { name: string };
+
+type AuthorizationHeader = { Authorization: string };
 
 /** An address that no other test uses. Nothing is registered with it yet. */
 export function uniqueEmail(): string {
@@ -45,6 +52,80 @@ export async function createVerifiedAccount(request: APIRequestContext): Promise
   return account;
 }
 
+/** Creates an account of the test's own as the administrator, with a verified email address. */
+export async function createUser(
+  request: APIRequestContext,
+  roles: SeededRole[],
+): Promise<Account> {
+  const account = newAccount();
+  await asAdministrator(request, async (headers) => {
+    const roleIds = await findRoleIds(request, headers, roles);
+    const data = { ...account, roleIds, emailVerified: true };
+    expect((await request.post(USERS_URL, { headers, data })).status()).toBe(201);
+  });
+
+  return account;
+}
+
+/** Gives the account exactly these roles, as the administrator. */
+export async function replaceRoles(
+  request: APIRequestContext,
+  account: Credentials,
+  roles: SeededRole[],
+): Promise<void> {
+  await asAdministrator(request, async (headers) => {
+    const id = await findUserId(request, headers, account);
+    const data = { roleIds: await findRoleIds(request, headers, roles) };
+    expect((await request.patch(`${USERS_URL}/${id}`, { headers, data })).status()).toBe(200);
+  });
+}
+
+/** Enables or disables an identity of the account, as the administrator. */
+export async function setIdentity(
+  request: APIRequestContext,
+  account: Credentials,
+  identityType: "administrator" | "staff",
+  enabled: boolean,
+): Promise<void> {
+  await asAdministrator(request, async (headers) => {
+    const id = await findUserId(request, headers, account);
+    const url = `${USERS_URL}/${id}/identities/${identityType}`;
+    expect((await request.put(url, { headers, data: { enabled } })).status()).toBe(200);
+  });
+}
+
+async function findUserId(
+  request: APIRequestContext,
+  headers: AuthorizationHeader,
+  account: Credentials,
+): Promise<string> {
+  const search = await request.get(USERS_URL, { headers, params: { search: account.email } });
+  const { items }: components["schemas"]["v1ListUsersResponse"] = await search.json();
+  return items.find(({ email }) => email === account.email)?.id ?? `no user ${account.email}`;
+}
+
+async function findRoleIds(
+  request: APIRequestContext,
+  headers: AuthorizationHeader,
+  names: SeededRole[],
+): Promise<string[]> {
+  const response = await request.get(ROLES_URL, { headers });
+  const roles: components["schemas"]["v1ListRolesResponse"] = await response.json();
+  return names.map((name) => roles.find((role) => role.name === name)?.id ?? `no role ${name}`);
+}
+
+/** Runs `task` in a session of its own, ends that session and returns what `task` returned. */
+export async function asAdministrator<Result>(
+  request: APIRequestContext,
+  task: (headers: AuthorizationHeader) => Promise<Result>,
+): Promise<Result> {
+  const headers = await signInElsewhere(request, administrator);
+  const result = await task(headers);
+  expect((await request.post(LOGOUT_URL, { headers })).status()).toBe(204);
+
+  return result;
+}
+
 /** Ends every session of the account from outside the browser under test. */
 export async function revokeSessions(
   request: APIRequestContext,
@@ -72,7 +153,7 @@ export async function countSessions(
 async function signInElsewhere(
   request: APIRequestContext,
   { email, password }: Credentials,
-): Promise<{ Authorization: string }> {
+): Promise<AuthorizationHeader> {
   const response = await request.post(`${apiUrl}/api/v1/auth/login`, { data: { email, password } });
   expect(response.status()).toBe(200);
   const { accessToken }: components["schemas"]["v1LoginResponse"] = await response.json();

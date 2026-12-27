@@ -156,6 +156,8 @@ SEED_ADMIN_PASSWORD=operator-admin-pw
 	d.requireContainers(t, three...)
 	page := startBrowser(t)
 	page.signIn(t, d, "ada@acme.internal", "operator-admin-pw")
+	d.requirePost(t, "register", registration, 403, "AUTH_REGISTRATION_CLOSED")
+	support.OpenRegistration(t, d.webURL, "ada@acme.internal", "operator-admin-pw")
 
 	t.Run("a stopped worker hands its delivery to the next one", func(t *testing.T) {
 		o.compose(t, "pause", "mailpit")

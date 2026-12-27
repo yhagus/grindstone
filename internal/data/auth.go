@@ -16,18 +16,31 @@ type session struct {
 	CreatedAt, LastUsedAt, ExpiresAt time.Time
 	RevokedAt                        *time.Time
 	RefreshDigest                    []byte
+	Provider                         string
+	ActiveIdentity                   *biz.IdentityType
+	IdentityGeneration               int
 }
 
 func sessionRow(s biz.Session) session {
-	return session{ID: s.ID, UserID: s.UserID, UserAgent: s.UserAgent, IP: s.IP,
+	row := session{ID: s.ID, UserID: s.UserID, UserAgent: s.UserAgent, IP: s.IP,
 		CreatedAt: s.CreatedAt, LastUsedAt: s.LastUsedAt, ExpiresAt: s.ExpiresAt,
-		RevokedAt: s.RevokedAt, RefreshDigest: s.RefreshDigest}
+		RevokedAt: s.RevokedAt, RefreshDigest: s.RefreshDigest,
+		Provider: s.Provider, IdentityGeneration: s.IdentityGeneration}
+	if s.ActiveIdentity != "" {
+		row.ActiveIdentity = &s.ActiveIdentity
+	}
+	return row
 }
 
 func (row session) entity() biz.Session {
-	return biz.Session{ID: row.ID, UserID: row.UserID, UserAgent: row.UserAgent, IP: row.IP,
+	s := biz.Session{ID: row.ID, UserID: row.UserID, UserAgent: row.UserAgent, IP: row.IP,
 		CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt, ExpiresAt: row.ExpiresAt,
-		RevokedAt: row.RevokedAt, RefreshDigest: row.RefreshDigest}
+		RevokedAt: row.RevokedAt, RefreshDigest: row.RefreshDigest,
+		Provider: row.Provider, IdentityGeneration: row.IdentityGeneration}
+	if row.ActiveIdentity != nil {
+		s.ActiveIdentity = *row.ActiveIdentity
+	}
+	return s
 }
 
 func (row user) entity() biz.User {
@@ -75,10 +88,35 @@ func (s *Store) CreateSession(ctx context.Context, session biz.Session, expected
 	return created, err
 }
 
-func (s *Store) ActiveSession(ctx context.Context, userID, sid string) (bool, error) {
-	var count int64
-	err := s.db.WithContext(ctx).Model(&session{}).Where("id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP(6)", sid, userID).Count(&count).Error
-	return count == 1, err
+func (s *Store) ActiveSession(ctx context.Context, userID, sid string) (biz.Session, bool, error) {
+	var row session
+	result := s.db.WithContext(ctx).Omit("refresh_digest").Where("id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP(6)", sid, userID).Limit(1).Find(&row)
+	return row.entity(), result.RowsAffected == 1, result.Error
+}
+
+func (s *Store) ChangeIdentity(ctx context.Context, userID, sid string, change func(*biz.Session, []biz.IdentityType) error) (bool, error) {
+	var found bool
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var row session
+		// The lock orders this change with refreshes, revocations and other
+		// changes of the session, so each sees what the one before it committed.
+		result := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Omit("refresh_digest").
+			Where("id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP(6)", sid, userID).Limit(1).Find(&row)
+		if result.Error != nil || result.RowsAffected == 0 {
+			return result.Error
+		}
+		found = true
+		available, err := availableIdentities(tx, row.UserID, row.Provider)
+		if err != nil {
+			return err
+		}
+		updated := row.entity()
+		if err := change(&updated, available); err != nil {
+			return err
+		}
+		return tx.Model(&row).Select("ActiveIdentity", "IdentityGeneration").Updates(sessionRow(updated)).Error
+	})
+	return found, err
 }
 
 func (s *Store) RevokeSession(ctx context.Context, userID, sid string) (bool, error) {
@@ -86,7 +124,7 @@ func (s *Store) RevokeSession(ctx context.Context, userID, sid string) (bool, er
 	return result.RowsAffected == 1, result.Error
 }
 
-func (s *Store) RotateRefresh(ctx context.Context, digest []byte, rotate func(*biz.Session) error) (string, error) {
+func (s *Store) RotateRefresh(ctx context.Context, digest []byte, rotate func(*biz.Session, []biz.IdentityType) error) (string, error) {
 	var revoked string
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var row session
@@ -103,14 +141,18 @@ func (s *Store) RotateRefresh(ctx context.Context, digest []byte, rotate func(*b
 			}
 			return err
 		}
+		available, err := availableIdentities(tx, row.UserID, row.Provider)
+		if err != nil {
+			return err
+		}
 		updated := row.entity()
-		if err := rotate(&updated); err != nil {
+		if err := rotate(&updated, available); err != nil {
 			return err
 		}
 		if err := tx.Exec("INSERT INTO spent_refresh_tokens(session_id,digest) VALUES (?,?)", row.ID, digest).Error; err != nil {
 			return err
 		}
-		return tx.Model(&row).Select("RefreshDigest", "LastUsedAt", "ExpiresAt").Updates(sessionRow(updated)).Error
+		return tx.Model(&row).Select("RefreshDigest", "LastUsedAt", "ExpiresAt", "RevokedAt", "ActiveIdentity", "IdentityGeneration").Updates(sessionRow(updated)).Error
 	})
 	return revoked, err
 }
@@ -123,6 +165,28 @@ func (s *Store) Sessions(ctx context.Context, userID string) ([]biz.Session, err
 		sessions[i] = row.entity()
 	}
 	return sessions, err
+}
+
+func (s *Store) AllSessions(ctx context.Context, offset, limit int) ([]biz.UserSession, int64, error) {
+	live := s.db.WithContext(ctx).Model(&session{}).Joins("JOIN users ON users.id = sessions.user_id").
+		Where("revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP(6)")
+	var count int64
+	if err := live.Session(&gorm.Session{}).Count(&count).Error; err != nil {
+		return nil, 0, err
+	}
+	var rows []struct {
+		Session  session `gorm:"embedded"`
+		UserName string
+		Email    string
+	}
+	err := live.Session(&gorm.Session{}).
+		Select("sessions.id, user_id, user_agent, ip, sessions.created_at, last_used_at, expires_at, provider, active_identity, users.name AS user_name, email").
+		Order("sessions.created_at DESC, sessions.id DESC").Limit(limit).Offset(offset).Scan(&rows).Error
+	sessions := make([]biz.UserSession, len(rows))
+	for i, row := range rows {
+		sessions[i] = biz.UserSession{Session: row.Session.entity(), UserName: row.UserName, UserEmail: row.Email}
+	}
+	return sessions, count, err
 }
 
 func (s *Store) RevokeOtherSessions(ctx context.Context, userID, except string) ([]string, error) {
@@ -138,13 +202,21 @@ func (s *Store) RevokeOtherSessions(ctx context.Context, userID, except string) 
 // revokeSessions revokes the live sessions matching where and returns their
 // IDs. Call it inside a transaction: the rows stay locked until it ends.
 func revokeSessions(tx *gorm.DB, where string, args ...any) ([]string, error) {
-	var ids []string
-	err := tx.Model(&session{}).Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where(where, args...).Where("revoked_at IS NULL").Pluck("id", &ids).Error
+	ids, err := lockSessions(tx, where, args...)
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
 	err = tx.Model(&session{}).Where("id IN ?", ids).
 		Updates(map[string]any{"revoked_at": gorm.Expr("CURRENT_TIMESTAMP(6)"), "refresh_digest": nil}).Error
+	return ids, err
+}
+
+// lockSessions locks the unrevoked sessions matching where until tx ends and
+// returns their IDs. The common order keeps two transactions that lock
+// sessions of the same user from waiting for each other.
+func lockSessions(tx *gorm.DB, where string, args ...any) ([]string, error) {
+	var ids []string
+	err := tx.Model(&session{}).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where(where, args...).Where("revoked_at IS NULL").Order("id").Pluck("id", &ids).Error
 	return ids, err
 }

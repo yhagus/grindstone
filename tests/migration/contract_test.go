@@ -39,23 +39,29 @@ func oneOf(values ...string) shape          { return shape{kind: "string", enum:
 // The bodies of the HTTP contract, written by hand. Never derive them from the
 // API description or the Protobuf types: the test compares both with these.
 var (
-	text         = shape{kind: "string"}
-	nullableText = shape{kind: "string", nullable: true}
-	email        = shape{kind: "string", format: "email"}
-	id           = shape{kind: "string", format: "uuid"}
-	instant      = shape{kind: "string", format: "date-time"}
-	integer      = shape{kind: "integer"}
-	boolean      = shape{kind: "boolean"}
+	text            = shape{kind: "string"}
+	nullableText    = shape{kind: "string", nullable: true}
+	email           = shape{kind: "string", format: "email"}
+	id              = shape{kind: "string", format: "uuid"}
+	instant         = shape{kind: "string", format: "date-time"}
+	nullableInstant = shape{kind: "string", format: "date-time", nullable: true}
+	integer         = shape{kind: "integer"}
+	boolean         = shape{kind: "boolean"}
 
 	permissions = arrayOf(oneOf(
 		"users:read", "users:create", "users:update", "users:delete",
 		"roles:read", "roles:create", "roles:update", "roles:delete",
-		"sessions:read", "sessions:revoke",
+		"sessions:read", "sessions:revoke", "settings:read", "settings:update",
+		"invitations:read", "invitations:create", "invitations:revoke",
 	))
-	userView = object(map[string]shape{
+	identityType   = oneOf("administrator", "staff")
+	activeIdentity = oneOf("", "administrator", "staff") // empty before a choice
+	userRoles      = arrayOf(*object(map[string]shape{"id": id, "name": text}))
+	userView       = object(map[string]shape{
 		"id": id, "email": email, "name": text, "emailVerified": boolean,
-		"roles":       arrayOf(*object(map[string]shape{"id": id, "name": text})),
-		"permissions": permissions, "createdAt": instant, "updatedAt": instant,
+		"roles": userRoles, "permissions": permissions, "createdAt": instant, "updatedAt": instant,
+		"identities":     arrayOf(*object(map[string]shape{"identityType": identityType, "enabled": boolean, "roles": userRoles})),
+		"activeIdentity": activeIdentity, "availableIdentities": arrayOf(identityType),
 	})
 	roleView = object(map[string]shape{
 		"id": id, "name": text, "description": text, "permissions": permissions,
@@ -64,16 +70,41 @@ var (
 	sessionViews = arrayOf(*object(map[string]shape{
 		"id": id, "userAgent": nullableText, "ip": nullableText, "createdAt": instant,
 		"lastUsedAt": instant, "expiresAt": instant, "current": boolean,
+		"provider": text, "activeIdentity": activeIdentity,
 	}))
+	userSessionPage = object(map[string]shape{
+		"items": arrayOf(*object(map[string]shape{
+			"id": id, "userAgent": nullableText, "ip": nullableText, "createdAt": instant,
+			"lastUsedAt": instant, "expiresAt": instant, "current": boolean,
+			"provider": text, "activeIdentity": activeIdentity,
+			"user": *object(map[string]shape{"id": id, "name": text, "email": email}),
+		})),
+		"total": integer, "page": integer, "limit": integer,
+	})
 	roleViews = arrayOf(*roleView)
 	tokenPair = object(map[string]shape{
 		"accessToken": text, "refreshToken": text, "expiresIn": integer, "tokenType": oneOf("Bearer"),
+		"activeIdentity": activeIdentity, "availableIdentities": arrayOf(identityType),
 	})
 	loginResult = object(map[string]shape{
 		"accessToken": text, "refreshToken": text, "expiresIn": integer, "tokenType": oneOf("Bearer"), "user": *userView,
 	})
+	selection = object(map[string]shape{
+		"accessToken": text, "expiresIn": integer, "tokenType": oneOf("Bearer"), "user": *userView,
+	})
 	userPage = object(map[string]shape{
 		"items": arrayOf(*userView), "total": integer, "page": integer, "limit": integer,
+	})
+	admissionSettings = object(map[string]shape{
+		"registrationMode": oneOf("invitation_only", "open", "approved_domains"),
+		"approvedDomains":  arrayOf(text), "localSignInEnabled": boolean,
+	})
+	invitationView = object(map[string]shape{
+		"id": id, "email": email, "status": oneOf("open", "expired", "accepted", "revoked"),
+		"createdAt": instant, "expiresAt": instant, "acceptedAt": nullableInstant, "revokedAt": nullableInstant,
+	})
+	invitationPage = object(map[string]shape{
+		"items": arrayOf(*invitationView), "total": integer, "page": integer, "limit": integer,
 	})
 	healthy = object(map[string]shape{"status": oneOf("ok")})
 
@@ -82,8 +113,11 @@ var (
 		"errorCode": oneOf(
 			"VALIDATION_FAILED", "BAD_REQUEST", "AUTH_UNAUTHENTICATED", "AUTH_INVALID_CREDENTIALS",
 			"AUTH_INVALID_REFRESH_TOKEN", "AUTH_INVALID_TOKEN", "AUTH_INVALID_CURRENT_PASSWORD",
-			"AUTH_EMAIL_NOT_VERIFIED", "AUTH_REGISTRATION_CLOSED", "AUTH_FORBIDDEN", "NOT_FOUND", "USER_EMAIL_TAKEN",
-			"USER_CANNOT_DELETE_SELF", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
+			"AUTH_EMAIL_NOT_VERIFIED", "AUTH_REGISTRATION_CLOSED", "AUTH_FORBIDDEN",
+			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE",
+			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
+			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
 		"message":  text,
@@ -110,6 +144,8 @@ var operations = map[string]operation{
 	"HealthService_Check":  {method: "GET", path: "/health", public: true, status: 200, reply: healthy},
 	"HealthService_Check2": {method: "GET", path: "/readyz", public: true, status: 200, reply: healthy},
 
+	"AuthService_GetAdmission": {method: "GET", path: "/api/v1/auth/admission", public: true, status: 200, reply: object(map[string]shape{
+		"registrationMode": oneOf("closed", "invitation_only", "open", "approved_domains"), "localSignInEnabled": boolean})},
 	"AuthService_Register": {method: "POST", path: "/api/v1/auth/register", public: true, status: 201, reply: userView,
 		request: object(map[string]shape{"email": email, "password": text, "name": text})},
 	"AuthService_VerifyEmail": {method: "POST", path: "/api/v1/auth/email/verify", public: true, status: 204,
@@ -126,6 +162,8 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"email": email, "password": text})},
 	"AuthService_Refresh": {method: "POST", path: "/api/v1/auth/refresh", public: true, status: 200, reply: tokenPair, cookie: true,
 		request: object(map[string]shape{"refreshToken?": text})},
+	"AuthService_SelectIdentity": {method: "POST", path: "/api/v1/auth/identity", status: 200, reply: selection,
+		request: object(map[string]shape{"identityType": identityType})},
 	"AuthService_Logout":     {method: "POST", path: "/api/v1/auth/logout", status: 204, cookie: true},
 	"AuthService_GetProfile": {method: "GET", path: "/api/v1/auth/me", status: 200, reply: userView},
 	"AuthService_UpdateProfile": {method: "PATCH", path: "/api/v1/auth/me", status: 200, reply: userView,
@@ -134,16 +172,20 @@ var operations = map[string]operation{
 	"SessionService_ListMySessions":      {method: "GET", path: "/api/v1/auth/sessions", status: 200, reply: &sessionViews},
 	"SessionService_RevokeMySession":     {method: "DELETE", path: "/api/v1/auth/sessions/{id}", status: 204},
 	"SessionService_RevokeOtherSessions": {method: "DELETE", path: "/api/v1/auth/sessions", status: 204},
-	"SessionService_ListUserSessions":    {method: "GET", path: "/api/v1/users/{id}/sessions", status: 200, reply: &sessionViews},
-	"SessionService_RevokeUserSession":   {method: "DELETE", path: "/api/v1/users/{id}/sessions/{sessionId}", status: 204},
+	"SessionService_ListSessions": {method: "GET", path: "/api/v1/sessions", status: 200, reply: userSessionPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"SessionService_ListUserSessions":  {method: "GET", path: "/api/v1/users/{id}/sessions", status: 200, reply: &sessionViews},
+	"SessionService_RevokeUserSession": {method: "DELETE", path: "/api/v1/users/{id}/sessions/{sessionId}", status: 204},
 
 	"UserService_ListUsers": {method: "GET", path: "/api/v1/users", status: 200, reply: userPage,
-		query: map[string]shape{"page": integer, "limit": integer, "search": text}},
+		query: map[string]shape{"page": integer, "limit": integer, "search": text, "identity": identityType}},
 	"UserService_GetUser": {method: "GET", path: "/api/v1/users/{id}", status: 200, reply: userView},
 	"UserService_CreateUser": {method: "POST", path: "/api/v1/users", status: 201, reply: userView,
 		request: object(map[string]shape{"email": email, "password": text, "name": text, "roleIds?": arrayOf(id), "emailVerified?": boolean})},
 	"UserService_UpdateUser": {method: "PATCH", path: "/api/v1/users/{id}", status: 200, reply: userView,
 		request: object(map[string]shape{"email?": email, "password?": text, "name?": text, "roleIds?": arrayOf(id), "emailVerified?": boolean})},
+	"UserService_SetUserIdentity": {method: "PUT", path: "/api/v1/users/{id}/identities/{identityType}", status: 200, reply: userView,
+		request: object(map[string]shape{"enabled": boolean})},
 	"UserService_DeleteUser": {method: "DELETE", path: "/api/v1/users/{id}", status: 204},
 
 	"RoleService_ListRoles": {method: "GET", path: "/api/v1/roles", status: 200, reply: &roleViews},
@@ -154,6 +196,18 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"name?": text, "description?": text, "permissions?": permissions})},
 	"RoleService_DeleteRole":            {method: "DELETE", path: "/api/v1/roles/{id}", status: 204},
 	"PermissionService_ListPermissions": {method: "GET", path: "/api/v1/permissions", status: 200, reply: &permissions},
+
+	"SettingsService_GetAdmissionSettings": {method: "GET", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings},
+	"SettingsService_UpdateAdmissionSettings": {method: "PUT", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings,
+		request: admissionSettings},
+
+	"InvitationService_ListInvitations": {method: "GET", path: "/api/v1/invitations", status: 200, reply: invitationPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"InvitationService_IssueInvitation": {method: "POST", path: "/api/v1/invitations", status: 201,
+		reply: object(map[string]shape{"invitation": *invitationView, "token": text}), request: object(map[string]shape{"email": email})},
+	"InvitationService_RevokeInvitation": {method: "DELETE", path: "/api/v1/invitations/{id}", status: 204},
+	"InvitationService_AcceptInvitation": {method: "POST", path: "/api/v1/auth/invitations/accept", public: true, status: 201, reply: userView,
+		request: object(map[string]shape{"token": text, "name": text, "password": text})},
 }
 
 // testContract compares the running API and its published description with
@@ -173,6 +227,7 @@ func testContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("live invitations", testInvitationResponses)
 	addr, _, _ := startServer(t, "SMTP_ADDR="+smtp, "EMAIL_VERIFICATION_ENABLED=true", "THROTTLE_LIMIT=100000",
 		"AUTH_THROTTLE_LOGIN=1000/1m", "AUTH_THROTTLE_REGISTER=1000/1m", "AUTH_THROTTLE_MAIL=1000/1m", "AUTH_THROTTLE_RESET=1000/1m")
 	base := "http://" + addr
@@ -394,6 +449,18 @@ func testResponses(t *testing.T, base, inbox string) {
 	res, body := send(t, "GET", base+"/api/v1/nowhere", "")
 	requireProblem(t, "unknown route", res, body, 404, "NOT_FOUND")
 
+	// Admission, as the seeded administrator and as a visitor.
+	admin, _ := login("admin@example.test", "test-admin-secret")
+	admission := func(mode, domains string) request {
+		return request{token: admin, body: `{"registrationMode":"` + mode + `","approvedDomains":` + domains + `,"localSignInEnabled":true}`}
+	}
+	c.ok(t, "SettingsService_GetAdmissionSettings", request{token: admin})
+	c.fail(t, "SettingsService_UpdateAdmissionSettings", request{token: admin}, 400, "VALIDATION_FAILED", "approvedDomains", "localSignInEnabled", "registrationMode")
+	c.ok(t, "SettingsService_UpdateAdmissionSettings", admission("approved_domains", `["other.test"]`))
+	c.ok(t, "AuthService_GetAdmission", request{})
+	c.fail(t, "AuthService_Register", request{body: `{"email":"` + member + `","password":"` + password + `","name":"Contract"}`}, 403, "AUTH_EMAIL_DOMAIN_NOT_ALLOWED")
+	c.ok(t, "SettingsService_UpdateAdmissionSettings", admission("open", "[]"))
+
 	// Registration, verification and recovery.
 	registration := request{body: `{"email":"` + member + `","password":"` + password + `","name":"Contract"}`}
 	c.ok(t, "AuthService_Register", registration)
@@ -421,6 +488,10 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "AuthService_GetProfile", request{token: first})
 	c.fail(t, "AuthService_GetProfile", request{}, 401, "AUTH_UNAUTHENTICATED")
 	c.ok(t, "AuthService_UpdateProfile", request{token: first, body: `{"name":"Renamed"}`})
+	c.ok(t, "AuthService_SelectIdentity", request{token: first, body: `{"identityType":"staff"}`})
+	c.fail(t, "AuthService_SelectIdentity", request{token: first, body: `{"identityType":"administrator"}`}, 403, "AUTH_IDENTITY_UNAVAILABLE")
+	c.fail(t, "AuthService_SelectIdentity", request{token: first, body: `{"identityType":"owner"}`}, 400, "VALIDATION_FAILED", "identityType")
+	c.fail(t, "AuthService_SelectIdentity", request{body: `{"identityType":"staff"}`}, 401, "AUTH_UNAUTHENTICATED")
 	login(member, password)
 	sessions, _ := c.ok(t, "SessionService_ListMySessions", request{token: first})
 	if len(sessions.([]any)) != 2 {
@@ -441,10 +512,9 @@ func testResponses(t *testing.T, base, inbox string) {
 	}
 
 	// Roles, users and their sessions, as the seeded administrator.
-	admin, _ := login("admin@example.test", "test-admin-secret")
 	granted, _ := c.ok(t, "PermissionService_ListPermissions", request{token: admin})
-	if len(granted.([]any)) != 10 {
-		t.Errorf("permissions = %v, want all 10", granted)
+	if len(granted.([]any)) != 15 {
+		t.Errorf("permissions = %v, want all 15", granted)
 	}
 	role, _ := c.ok(t, "RoleService_CreateRole", request{token: admin, body: `{"name":"contract-reader","permissions":["users:read"]}`})
 	roleID := []string{field(t, role, "id")}
@@ -471,16 +541,59 @@ func testResponses(t *testing.T, base, inbox string) {
 	if len(devices.([]any)) != 1 {
 		t.Fatalf("managed sessions = %v, want 1", devices)
 	}
+	all, _ := c.ok(t, "SessionService_ListSessions", request{token: admin, query: "?limit=1"})
+	if newest := all.(map[string]any)["items"].([]any); len(newest) != 1 || field(t, newest[0], "id") != field(t, devices.([]any)[0], "id") {
+		t.Errorf("newest session = %v, want the managed user's", newest)
+	}
+	c.fail(t, "SessionService_ListSessions", request{token: admin, query: "?limit=101&sort=name"}, 400, "VALIDATION_FAILED", "limit", "sort")
 	c.ok(t, "SessionService_RevokeUserSession", request{token: admin, params: []string{userID[0], field(t, devices.([]any)[0], "id")}})
 	devices, _ = c.ok(t, "SessionService_ListUserSessions", request{token: admin, params: userID})
 	if len(devices.([]any)) != 0 {
 		t.Errorf("managed sessions = %v, want an empty array", devices)
 	}
+	c.ok(t, "UserService_SetUserIdentity", request{token: admin, params: []string{userID[0], "staff"}, body: `{"enabled":false}`})
+	c.fail(t, "UserService_SetUserIdentity", request{token: admin, params: []string{unknown, "staff"}, body: `{"enabled":false}`}, 404, "NOT_FOUND")
+	c.fail(t, "UserService_SetUserIdentity", request{token: admin, params: []string{userID[0], "owner"}}, 400, "VALIDATION_FAILED", "enabled", "identityType")
 	c.ok(t, "UserService_DeleteUser", request{token: admin, params: userID})
 	c.ok(t, "RoleService_DeleteRole", request{token: admin, params: roleID})
 
 	for name := range operations {
-		if !c.called[name] {
+		// testInvitationResponses calls these in local mail mode.
+		if !c.called[name] && !strings.HasPrefix(name, "InvitationService_") {
+			t.Errorf("%s was never called successfully", name)
+		}
+	}
+}
+
+// testInvitationResponses calls every operation on invitations, which need a
+// server without mail. That server stops with t, before its worker could take
+// the mail of the next one.
+func testInvitationResponses(t *testing.T) {
+	addr, _, _ := startServer(t, append([]string{"MAIL_MODE=local", "SMTP_ADDR="}, generousLimits...)...)
+	c := &apiClient{base: "http://" + addr, called: map[string]bool{}}
+	login, _ := c.ok(t, "AuthService_Login", request{body: adminLogin})
+	admin := field(t, login, "accessToken")
+	invite := request{token: admin, body: `{"email":"contract-invited@example.test"}`}
+
+	c.ok(t, "InvitationService_IssueInvitation", invite)
+	reply, _ := c.ok(t, "InvitationService_IssueInvitation", invite)
+	acceptance := request{body: `{"token":"` + field(t, reply, "token") + `","name":"Invited","password":"first-password"}`}
+	c.ok(t, "InvitationService_AcceptInvitation", acceptance)
+	c.fail(t, "InvitationService_AcceptInvitation", acceptance, 400, "AUTH_INVALID_TOKEN")
+	c.fail(t, "InvitationService_AcceptInvitation", request{}, 400, "VALIDATION_FAILED", "name", "password", "token")
+	c.fail(t, "InvitationService_IssueInvitation", invite, 409, "USER_EMAIL_TAKEN")
+	c.fail(t, "InvitationService_IssueInvitation", request{token: admin, body: `{"email":"nobody"}`}, 400, "VALIDATION_FAILED", "email")
+
+	reply, _ = c.ok(t, "InvitationService_IssueInvitation", request{token: admin, body: `{"email":"contract-open@example.test"}`})
+	open := request{token: admin, params: []string{field(t, reply.(map[string]any)["invitation"], "id")}}
+	c.ok(t, "InvitationService_RevokeInvitation", open)
+	c.fail(t, "InvitationService_RevokeInvitation", open, 404, "NOT_FOUND")
+	c.fail(t, "InvitationService_RevokeInvitation", request{token: admin, params: []string{"not-a-uuid"}}, 400, "BAD_REQUEST")
+	// The page holds a replaced, an accepted and a revoked invitation.
+	c.ok(t, "InvitationService_ListInvitations", request{token: admin, query: "?page=1&limit=3"})
+	c.fail(t, "InvitationService_ListInvitations", request{token: admin, query: "?limit=101&page=0"}, 400, "VALIDATION_FAILED", "limit", "page")
+	for name := range operations {
+		if strings.HasPrefix(name, "InvitationService_") && !c.called[name] {
 			t.Errorf("%s was never called successfully", name)
 		}
 	}
@@ -637,8 +750,12 @@ func checkParameters(t *testing.T, doc description, got []parameter, want operat
 		delete(expected, key)
 		switch param.In {
 		case "path":
-			if !param.Required || param.Type != "string" || param.Format != "uuid" {
-				t.Errorf("%s = %+v, want a required UUID", key, param)
+			format := "uuid"
+			if param.Name == "identityType" {
+				format = ""
+			}
+			if !param.Required || param.Type != "string" || param.Format != format {
+				t.Errorf("%s = %+v, want a required string with format %q", key, param, format)
 			}
 		case "query":
 			if param.Required || param.Type != want.query[param.Name].kind {

@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { CircleAlert } from "@lucide/vue";
 
+import { registrationMessages } from "~/messages/registration";
+
 definePageMeta({ middleware: "emailed-token" });
 
+const messages = useMessages(registrationMessages);
+const { describeApiError } = useApiErrorMessages();
 const { $api, $session } = useNuxtApp();
 const signInNotice = useSignInNotice();
 
@@ -29,28 +33,16 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
 
 const isLinkRefused = computed(() => isRefusal(error.value, "AUTH_INVALID_TOKEN"));
 const linkProblem = computed(() => {
-  if (!token) {
-    return {
-      title: "Open your verification link again",
-      detail:
-        "This page needs the link from your email, and reloading the page discards it. Open the link again, or enter your email address for a new one.",
-    };
-  }
+  if (!token) return messages.value.linkMissing;
   // Also the answer to a second attempt when the first one worked but its response got lost.
-  if (isLinkRefused.value) {
-    return {
-      title: "This link no longer works",
-      detail:
-        "It may have been used already, have expired or have been replaced by a newer link. If you already verified your address, sign in. Otherwise, enter your email address for a new link.",
-    };
-  }
+  if (isLinkRefused.value) return messages.value.linkRefused;
   return undefined;
 });
 
 const problem = computed(() => (error.value ? describeApiError(error.value) : undefined));
 const title = computed(() => {
-  if (isVerified.value) return "Your email address is verified";
-  return linkProblem.value?.title ?? "Verify your email address";
+  if (isVerified.value) return messages.value.verified.title;
+  return linkProblem.value?.title ?? messages.value.verify.title;
 });
 useHead({ title });
 
@@ -65,9 +57,9 @@ watch([isLinkRefused, isVerified], () => heading.value?.focus(), { flush: "post"
     </h1>
 
     <template v-if="isVerified">
-      <p>You are signed in already. To use a different account, sign out on the dashboard first.</p>
+      <p>{{ messages.verified.detail }}</p>
       <Button as-child size="lg" class="w-full">
-        <NuxtLink to="/dashboard">Go to the dashboard</NuxtLink>
+        <NuxtLink to="/">{{ messages.goToDashboard }}</NuxtLink>
       </Button>
     </template>
 
@@ -77,16 +69,13 @@ watch([isLinkRefused, isVerified], () => heading.value?.focus(), { flush: "post"
       </ResendVerification>
       <p class="text-sm">
         <NuxtLink to="/login" class="rounded-sm font-medium underline underline-offset-4">
-          Back to sign in
+          {{ messages.backToSignIn }}
         </NuxtLink>
       </p>
     </template>
 
     <template v-else>
-      <p>
-        Confirm that you created an account with this email address. If you did not, close this
-        page.
-      </p>
+      <p>{{ messages.verify.detail }}</p>
 
       <Alert v-if="problem" variant="destructive">
         <CircleAlert aria-hidden="true" />
@@ -100,7 +89,7 @@ watch([isLinkRefused, isVerified], () => heading.value?.focus(), { flush: "post"
           class="w-full aria-disabled:opacity-50"
           :aria-disabled="isSubmitting"
         >
-          {{ isSubmitting ? "Verifying" : "Verify email address" }}
+          {{ isSubmitting ? messages.verify.submitting : messages.verify.submit }}
         </Button>
       </form>
     </template>

@@ -17,6 +17,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	v1 "grindstone/api/auth/v1"
+	"grindstone/tests/support"
 )
 
 const (
@@ -167,6 +168,7 @@ func testSecurity(t *testing.T, redis tc.Container) {
 		flush(t)
 		addr, rpcAddr, _ := startServer(t)
 		base := "http://" + addr + "/api/v1/auth"
+		support.OpenRegistration(t, "http://"+addr, "admin@example.test", "test-admin-secret")
 		register := func(n int) string {
 			return `{"email":"throttled` + strconv.Itoa(n) + `@example.test","password":"test-user-secret","name":"Throttled"}`
 		}
@@ -228,6 +230,19 @@ func testSecurity(t *testing.T, redis tc.Container) {
 				t.Errorf("RPC verify with unknown token: %v, want InvalidArgument", err)
 			}
 		}
+	})
+
+	t.Run("default invitation acceptance limit", func(t *testing.T) {
+		flush(t)
+		addr, _, _ := startServer(t, "MAIL_MODE=local", "SMTP_ADDR=")
+		url := "http://" + addr + "/api/v1/auth/invitations/accept"
+		const guess = `{"token":"not-a-real-token","name":"Guesser","password":"test-user-secret"}`
+		for range 5 {
+			res, body := send(t, "POST", url, guess)
+			expect(t, res, body, 400, "AUTH_INVALID_TOKEN")
+		}
+		res, body := send(t, "POST", url, guess)
+		expect(t, res, body, 429, "RATE_LIMITED")
 	})
 
 	t.Run("default password recovery limits", func(t *testing.T) {

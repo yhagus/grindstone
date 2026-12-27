@@ -30,6 +30,10 @@ import (
 // waitLimit is longer than three failed healthchecks take.
 const waitLimit = 60 * time.Second
 
+// imageRemovalLimit is how long an image may stay in use after its deployment
+// is gone.
+const imageRemovalLimit = 15 * time.Second
+
 // images are the names of the images that the first `make up` builds.
 type images struct{ backend, web string }
 
@@ -39,8 +43,19 @@ func nameImages(t *testing.T) images {
 	run := uuid.NewString()[:8]
 	i := images{backend: "grindstone-deployment:" + run, web: "grindstone-deployment-web:" + run}
 	t.Cleanup(func() {
-		if out, err := exec.Command("docker", "image", "rm", i.backend, i.web).CombinedOutput(); err != nil {
-			t.Errorf("remove the images: %v\n%s", err, out)
+		for _, image := range []string{i.backend, i.web} {
+			var out []byte
+			// Docker can still be removing the last container that used the image.
+			for deadline := time.Now().Add(imageRemovalLimit); ; time.Sleep(time.Second) {
+				var err error
+				if out, err = exec.Command("docker", "image", "rm", image).CombinedOutput(); err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Errorf("remove the image: %v\n%s", err, out)
+					break
+				}
+			}
 		}
 	})
 	return i
@@ -337,7 +352,7 @@ func (b browser) waitSession(t *testing.T, email string) {
 	}()
 	support.Poll(t, waitLimit, "dashboard after a reload", func() bool {
 		v = b.do(t, map[string]any{"command": "reload"})
-		return v.Path == "/dashboard" && strings.Contains(v.Text, email)
+		return v.Path == "/admin" && strings.Contains(v.Text, email)
 	})
 }
 

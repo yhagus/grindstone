@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/auth/admission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How visitors can register now and whether users can sign in with email and password. */
+        get: operations["AuthService_GetAdmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/email/resend": {
         parameters: {
             query?: never;
@@ -36,6 +53,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Chooses or switches the identity of the caller's session and returns an access token for it. Earlier access tokens fail with 401 AUTH_UNAUTHENTICATED once the identity changes. The refresh token stays valid. An identity that is not available fails with 403 AUTH_IDENTITY_UNAVAILABLE. */
+        post: operations["AuthService_SelectIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Creates the invited account as Staff with an unverified email. An unknown, expired, revoked or used token fails with 400 AUTH_INVALID_TOKEN, and an address that got an account in the meantime with 409 USER_EMAIL_TAKEN. Fails with 409 INVITATION_UNAVAILABLE unless MAIL_MODE is local, and 403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in. */
+        post: operations["InvitationService_AcceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -45,6 +96,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Opens a session under the user's only available identity. With several, the session has no active identity, and operations that need a permission fail with 403 AUTH_IDENTITY_REQUIRED. Without one the sign-in fails with 403 AUTH_NO_IDENTITY. */
         post: operations["AuthService_Login"];
         delete?: never;
         options?: never;
@@ -141,7 +193,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Rotates the refresh token, read from the body or, when absent there, from the refresh_token cookie. Reusing a rotated token revokes its session. */
+        /** @description Rotates the refresh token, read from the body or, when absent there, from the refresh_token cookie. Reusing a rotated token revokes its session. Replaces an active identity that is no longer available, and activates the only one left. Without any the session ends with 401 AUTH_INVALID_REFRESH_TOKEN. */
         post: operations["AuthService_Refresh"];
         delete?: never;
         options?: never;
@@ -158,7 +210,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Fails with 403 AUTH_REGISTRATION_CLOSED until the installation has its first administrator, and always in local mail mode (MAIL_MODE=local). */
+        /** @description Fails with 403 AUTH_REGISTRATION_CLOSED while registration is closed or by invitation only, 403 AUTH_EMAIL_DOMAIN_NOT_ALLOWED outside the approved domains, and 403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in. */
         post: operations["AuthService_Register"];
         delete?: never;
         options?: never;
@@ -193,6 +245,41 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["SessionService_RevokeMySession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists invitations with the newest first. */
+        get: operations["InvitationService_ListInvitations"];
+        put?: never;
+        /** @description Invites a new Staff user. The token is shown only here: hand it over privately. Revokes the open invitation for the same address. Fails with 409 INVITATION_UNAVAILABLE unless MAIL_MODE is local, 409 USER_EMAIL_TAKEN when an account uses the address, and 403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in. */
+        post: operations["InvitationService_IssueInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Ends an open invitation. Any other answers 404 NOT_FOUND. */
+        delete: operations["InvitationService_RevokeInvitation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -246,6 +333,40 @@ export interface paths {
         patch: operations["RoleService_UpdateRole"];
         trace?: never;
     };
+    "/api/v1/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ListSessions lists the live sessions of every user, the newest first. */
+        get: operations["SessionService_ListSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/admission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SettingsService_GetAdmissionSettings"];
+        /** @description Replaces all admission settings. Fails with 409 REGISTRATION_MODE_UNAVAILABLE when the mail configuration does not support the mode, and 409 SIGN_IN_PROVIDER_REQUIRED when no active Administrator could sign in without a password. Sessions stay when local sign-in ends. */
+        put: operations["SettingsService_UpdateAdmissionSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -272,10 +393,32 @@ export interface paths {
         get: operations["UserService_GetUser"];
         put?: never;
         post?: never;
+        /** @description Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left. */
         delete: operations["UserService_DeleteUser"];
         options?: never;
         head?: never;
+        /** @description Changes the given fields. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left. */
         patch: operations["UserService_UpdateUser"];
+        trace?: never;
+    };
+    "/api/v1/users/{id}/identities/{identityType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SetUserIdentity enables or disables one identity of a user.
+         * @description Enables or disables an identity and adds it when the user lacks it. Its roles stay. Disabling voids the access tokens of sessions that act under it at once. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.
+         */
+        put: operations["UserService_SetUserIdentity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/users/{id}/sessions": {
@@ -367,6 +510,9 @@ export interface components {
             description?: string;
             permissions?: components["schemas"]["v1Permissions"];
         };
+        UserServiceSetUserIdentityBody: {
+            enabled: boolean;
+        };
         UserServiceUpdateUserBody: {
             /** Format: email */
             email?: string;
@@ -375,10 +521,34 @@ export interface components {
             roleIds?: components["schemas"]["v1RoleIds"];
             emailVerified?: boolean;
         };
+        UserSessionViewUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
+        };
+        UserViewIdentity: {
+            /** @enum {string} */
+            identityType: "administrator" | "staff";
+            enabled: boolean;
+            roles: components["schemas"]["UserViewRole"][];
+        };
         UserViewRole: {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        v1AcceptInvitationRequest: {
+            token: string;
+            name: string;
+            password: string;
+        };
+        v1AdmissionSettings: {
+            /** @enum {string} */
+            registrationMode: "invitation_only" | "open" | "approved_domains";
+            approvedDomains: string[];
+            localSignInEnabled: boolean;
         };
         v1ChangePasswordRequest: {
             currentPassword: string;
@@ -401,13 +571,67 @@ export interface components {
             roleIds?: components["schemas"]["v1RoleIds"];
             emailVerified?: boolean;
         };
+        v1EmailDomains: string[];
         v1ForgotPasswordRequest: {
             /** Format: email */
             email: string;
         };
+        v1GetAdmissionResponse: {
+            /**
+             * @description The value closed means that the installation has no administrator yet. A chosen mode that the mail configuration no longer supports shows as invitation_only.
+             * @enum {string}
+             */
+            registrationMode: "closed" | "invitation_only" | "open" | "approved_domains";
+            localSignInEnabled: boolean;
+        };
+        v1InvitationView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            /**
+             * @description Only an open invitation can be accepted or revoked.
+             * @enum {string}
+             */
+            status: "open" | "expired" | "accepted" | "revoked";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        v1IssueInvitationRequest: {
+            /** Format: email */
+            email: string;
+        };
+        v1IssueInvitationResponse: {
+            invitation: components["schemas"]["v1InvitationView"];
+            token: string;
+        };
+        v1ListInvitationsResponse: {
+            items: components["schemas"]["v1InvitationView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListMySessionsResponse: components["schemas"]["v1SessionView"][];
-        v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke")[];
+        v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke")[];
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
+        v1ListSessionsResponse: {
+            items: components["schemas"]["v1UserSessionView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListUserSessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListUsersResponse: {
             items: components["schemas"]["v1UserView"][];
@@ -439,7 +663,7 @@ export interface components {
             tokenType: "Bearer";
             user: components["schemas"]["v1UserView"];
         };
-        v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke")[];
+        v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke")[];
         v1RefreshRequest: {
             refreshToken?: string;
         };
@@ -463,12 +687,27 @@ export interface components {
             id: string;
             name: string;
             description: string;
-            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke")[];
+            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke")[];
             isSystem: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        v1SelectIdentityRequest: {
+            /** @enum {string} */
+            identityType: "administrator" | "staff";
+        };
+        v1SelectIdentityResponse: {
+            accessToken: string;
+            /**
+             * Format: int32
+             * @description Lifetime of the access token in seconds.
+             */
+            expiresIn: number;
+            /** @enum {string} */
+            tokenType: "Bearer";
+            user: components["schemas"]["v1UserView"];
         };
         v1SessionView: {
             /** Format: uuid */
@@ -482,6 +721,13 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             current: boolean;
+            /** @description Where the user signed in. The value local means email and password. */
+            provider: string;
+            /**
+             * @description The identity the session acts under. Empty before a choice.
+             * @enum {string}
+             */
+            activeIdentity: "" | "administrator" | "staff";
         };
         v1TokenPair: {
             accessToken: string;
@@ -493,9 +739,45 @@ export interface components {
             expiresIn: number;
             /** @enum {string} */
             tokenType: "Bearer";
+            /**
+             * @description The identity the session acts under. Empty before a choice.
+             * @enum {string}
+             */
+            activeIdentity: "" | "administrator" | "staff";
+            /** @description Identities the session can act under. */
+            availableIdentities: ("administrator" | "staff")[];
+        };
+        v1UpdateAdmissionSettingsRequest: {
+            /** @enum {string} */
+            registrationMode: "invitation_only" | "open" | "approved_domains";
+            approvedDomains: components["schemas"]["v1EmailDomains"];
+            localSignInEnabled: boolean;
         };
         v1UpdateProfileRequest: {
             name: string;
+        };
+        /** @description UserSessionView is a SessionView that also names the user. */
+        v1UserSessionView: {
+            /** Format: uuid */
+            id: string;
+            userAgent: string | null;
+            ip: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Whether the caller makes this request in the session. */
+            current: boolean;
+            /** @description Where the user signed in. The value local means email and password. */
+            provider: string;
+            /**
+             * @description The identity the session acts under. Empty before a choice.
+             * @enum {string}
+             */
+            activeIdentity: "" | "administrator" | "staff";
+            user: components["schemas"]["UserSessionViewUser"];
         };
         v1UserView: {
             /** Format: uuid */
@@ -505,11 +787,19 @@ export interface components {
             name: string;
             emailVerified: boolean;
             roles: components["schemas"]["UserViewRole"][];
-            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke")[];
+            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke")[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            identities: components["schemas"]["UserViewIdentity"][];
+            /**
+             * @description The identity the caller's own session acts under, whose roles and permissions this view then shows. Empty before a choice, and always when viewing a user as an administrator.
+             * @enum {string}
+             */
+            activeIdentity: "" | "administrator" | "staff";
+            /** @description Identities the caller's own session can act under. Empty when viewing a user as an administrator. */
+            availableIdentities: ("administrator" | "staff")[];
         };
         v1VerifyEmailRequest: {
             token: string;
@@ -518,7 +808,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
             details?: {
@@ -536,6 +826,35 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    AuthService_GetAdmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1GetAdmissionResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     AuthService_ResendVerification: {
         parameters: {
             query?: never;
@@ -586,6 +905,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AuthService_SelectIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1SelectIdentityRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SelectIdentityResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InvitationService_AcceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1AcceptInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description The account was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1UserView"];
+                };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {
@@ -970,6 +1355,102 @@ export interface operations {
             };
         };
     };
+    InvitationService_ListInvitations: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Invitations per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListInvitationsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InvitationService_IssueInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1IssueInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description The invitation was issued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IssueInvitationResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InvitationService_RevokeInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PermissionService_ListPermissions: {
         parameters: {
             query?: never;
@@ -1156,6 +1637,102 @@ export interface operations {
             };
         };
     };
+    SessionService_ListSessions: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Sessions per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListSessionsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SettingsService_GetAdmissionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AdmissionSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SettingsService_UpdateAdmissionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1UpdateAdmissionSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AdmissionSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     UserService_ListUsers: {
         parameters: {
             query?: {
@@ -1165,6 +1742,8 @@ export interface operations {
                 limit?: number;
                 /** @description Matches part of an email or name in any case. */
                 search?: string;
+                /** @description Only users who hold this identity, enabled or not. */
+                identity?: "administrator" | "staff";
             };
             header?: never;
             path?: never;
@@ -1297,6 +1876,43 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["UserServiceUpdateUserBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1UserView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UserService_SetUserIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description Either administrator or staff. */
+                identityType: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserServiceSetUserIdentityBody"];
             };
         };
         responses: {

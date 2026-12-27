@@ -21,6 +21,7 @@ const OperationUserServiceCreateUser = "/api.auth.v1.UserService/CreateUser"
 const OperationUserServiceDeleteUser = "/api.auth.v1.UserService/DeleteUser"
 const OperationUserServiceGetUser = "/api.auth.v1.UserService/GetUser"
 const OperationUserServiceListUsers = "/api.auth.v1.UserService/ListUsers"
+const OperationUserServiceSetUserIdentity = "/api.auth.v1.UserService/SetUserIdentity"
 const OperationUserServiceUpdateUser = "/api.auth.v1.UserService/UpdateUser"
 
 type UserServiceHTTPServer interface {
@@ -28,6 +29,8 @@ type UserServiceHTTPServer interface {
 	DeleteUser(context.Context, *DeleteUserRequest) (*DeleteUserResponse, error)
 	GetUser(context.Context, *GetUserRequest) (*UserView, error)
 	ListUsers(context.Context, *ListUsersRequest) (*ListUsersResponse, error)
+	// SetUserIdentity SetUserIdentity enables or disables one identity of a user.
+	SetUserIdentity(context.Context, *SetUserIdentityRequest) (*UserView, error)
 	UpdateUser(context.Context, *UpdateUserRequest) (*UserView, error)
 }
 
@@ -37,6 +40,7 @@ func RegisterUserServiceHTTPServer(s *http.Server, srv UserServiceHTTPServer) {
 	r.Handle("GET", "/api/v1/users/{id}", _UserService_GetUser0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/users", _UserService_CreateUser0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/users/{id}", _UserService_UpdateUser0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/users/{id}/identities/{identity_type}", _UserService_SetUserIdentity0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/users/{id}", _UserService_DeleteUser0_HTTP_Handler(srv))
 }
 
@@ -122,6 +126,28 @@ func _UserService_UpdateUser0_HTTP_Handler(srv UserServiceHTTPServer) func(ctx h
 	}
 }
 
+func _UserService_SetUserIdentity0_HTTP_Handler(srv UserServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SetUserIdentityRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationUserServiceSetUserIdentity)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.SetUserIdentity(ctx, req.(*SetUserIdentityRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*UserView)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _UserService_DeleteUser0_HTTP_Handler(srv UserServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in DeleteUserRequest
@@ -149,6 +175,8 @@ type UserServiceHTTPClient interface {
 	DeleteUser(ctx context.Context, req *DeleteUserRequest, opts ...http.CallOption) (rsp *DeleteUserResponse, err error)
 	GetUser(ctx context.Context, req *GetUserRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	ListUsers(ctx context.Context, req *ListUsersRequest, opts ...http.CallOption) (rsp *ListUsersResponse, err error)
+	// SetUserIdentity SetUserIdentity enables or disables one identity of a user.
+	SetUserIdentity(ctx context.Context, req *SetUserIdentityRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	UpdateUser(ctx context.Context, req *UpdateUserRequest, opts ...http.CallOption) (rsp *UserView, err error)
 }
 
@@ -219,6 +247,24 @@ func (c *UserServiceHTTPClientImpl) ListUsers(ctx context.Context, in *ListUsers
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SetUserIdentity SetUserIdentity enables or disables one identity of a user.
+func (c *UserServiceHTTPClientImpl) SetUserIdentity(ctx context.Context, in *SetUserIdentityRequest, opts ...http.CallOption) (*UserView, error) {
+	var out UserView
+	pattern := "/api/v1/users/{id}/identities/{identity_type}"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationUserServiceSetUserIdentity),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

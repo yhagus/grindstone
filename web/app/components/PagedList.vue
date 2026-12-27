@@ -1,0 +1,114 @@
+<script setup lang="ts" generic="Item extends { id: string }">
+import { CircleAlert } from "@lucide/vue";
+
+import { accessManagementMessages } from "~/messages/accessManagement";
+import { commonMessages } from "~/messages/common";
+
+/**
+ * A list that the API hands out in pages. Another `load`, for example with another filter, starts at
+ * the first page again. `name` is the key of the loaded data. `empty` is shown when nothing matches.
+ */
+const props = defineProps<{
+  name: string;
+  load: (page: number) => Promise<{ items: Item[]; total: number; page: number; limit: number }>;
+  empty: string;
+}>();
+/** Call `reload` after a change, so that the list shows what the API reports. */
+defineSlots<{ default(row: { item: Item; reload: () => Promise<void> }): unknown }>();
+
+const common = useMessages(commonMessages);
+const messages = useMessages(accessManagementMessages);
+const { describeApiError } = useApiErrorMessages();
+
+const requestedPage = ref(1);
+watch(
+  () => props.load,
+  () => {
+    requestedPage.value = 1;
+  },
+);
+
+const {
+  data: list,
+  error,
+  refresh,
+} = useAsyncData(
+  props.name,
+  async () => {
+    const answer = await props.load(requestedPage.value);
+    // The last page disappears with its last row.
+    const lastPage = countPages(answer);
+    return answer.page > lastPage ? props.load(lastPage) : answer;
+  },
+  { watch: [requestedPage, () => props.load] },
+);
+
+const pages = computed(() => (list.value ? countPages(list.value) : 1));
+
+function countPages({ total, limit }: { total: number; limit: number }): number {
+  return Math.max(1, Math.ceil(total / limit));
+}
+
+function goToPage(page: number): void {
+  if (page >= 1 && page <= pages.value) requestedPage.value = page;
+}
+
+async function reload(): Promise<void> {
+  await refresh();
+}
+
+/** Loads the list again from the start, where a new item appears when the newest come first. */
+async function showFirstPage(): Promise<void> {
+  if (requestedPage.value === 1) await reload();
+  else requestedPage.value = 1;
+}
+
+defineExpose({ showFirstPage });
+</script>
+
+<template>
+  <div v-if="error" class="space-y-4">
+    <Alert variant="destructive">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription>{{ describeApiError(error.cause) }}</AlertDescription>
+    </Alert>
+    <Button @click="refresh()">{{ common.tryAgain }}</Button>
+  </div>
+
+  <div v-else-if="list" class="space-y-4">
+    <nav
+      v-if="pages > 1"
+      :aria-label="messages.paging.name"
+      class="flex flex-wrap items-center gap-3 text-sm"
+    >
+      <Button
+        variant="outline"
+        size="sm"
+        class="aria-disabled:opacity-50"
+        :aria-disabled="list.page === 1"
+        @click="goToPage(list.page - 1)"
+      >
+        {{ messages.paging.previous }}
+      </Button>
+      <p role="status">{{ messages.paging.position(list.page, pages) }}</p>
+      <Button
+        variant="outline"
+        size="sm"
+        class="aria-disabled:opacity-50"
+        :aria-disabled="list.page === pages"
+        @click="goToPage(list.page + 1)"
+      >
+        {{ messages.paging.next }}
+      </Button>
+    </nav>
+
+    <p v-if="list.items.length === 0" role="status" class="text-muted-foreground">{{ empty }}</p>
+    <ul v-else class="divide-y border-y">
+      <li v-for="item in list.items" :key="item.id" class="space-y-3 py-4">
+        <slot :item="item" :reload="reload" />
+      </li>
+    </ul>
+  </div>
+
+  <p v-else role="status" class="text-muted-foreground">{{ messages.loading }}</p>
+</template>

@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package api.invitation.v1;
+
+import "api/auth/v1/auth.proto";
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/invitation/v1;invitationv1";
+
+// InvitationService admits new Staff users to an installation without mail.
+service InvitationService {
+  rpc ListInvitations(ListInvitationsRequest) returns (ListInvitationsResponse) {
+    option (google.api.http) = {get: "/api/v1/invitations"};
+    option (api.policy.v1.access) = {permission: "invitations:read"};
+  }
+  rpc IssueInvitation(IssueInvitationRequest) returns (IssueInvitationResponse) {
+    option (google.api.http) = {post: "/api/v1/invitations" body: "*"};
+    option (api.policy.v1.access) = {permission: "invitations:create"};
+  }
+  rpc RevokeInvitation(RevokeInvitationRequest) returns (RevokeInvitationResponse) {
+    option (google.api.http) = {delete: "/api/v1/invitations/{id}"};
+    option (api.policy.v1.access) = {permission: "invitations:revoke"};
+  }
+  rpc AcceptInvitation(AcceptInvitationRequest) returns (api.auth.v1.UserView) {
+    option (google.api.http) = {post: "/api/v1/auth/invitations/accept" body: "*"};
+    option (api.policy.v1.access) = {public: true};
+  }
+}
+
+message InvitationView {
+  string id = 1;
+  string email = 2;
+  string status = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  google.protobuf.Timestamp accepted_at = 6;
+  google.protobuf.Timestamp revoked_at = 7;
+}
+
+message ListInvitationsRequest {
+  optional int32 page = 1 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 2 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListInvitationsResponse {
+  repeated InvitationView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message IssueInvitationRequest {
+  string email = 1 [(buf.validate.field).string.email = true];
+}
+message IssueInvitationResponse {
+  InvitationView invitation = 1;
+  string token = 2;
+}
+message RevokeInvitationRequest { string id = 1; }
+message RevokeInvitationResponse {}
+message AcceptInvitationRequest {
+  string token = 1 [(buf.validate.field).string = {min_len: 1 max_len: 128}];
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string password = 3 [(buf.validate.field).string = {min_len: 8 max_len: 128}];
+}

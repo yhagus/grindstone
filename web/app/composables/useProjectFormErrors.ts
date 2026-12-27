@@ -22,6 +22,7 @@ export function useProjectFormErrors(
 ): ProjectFormErrors {
   const messages = useMessages(projectMessages);
   const { describeApiError } = useApiErrorMessages();
+  const { describeImpactRefusal } = useImpactRefusals();
 
   function explain(field: string, readText: () => string): ComputedRef<string | undefined> {
     return computed(() => (rejectedFields(error.value).includes(field) ? readText() : undefined));
@@ -53,7 +54,7 @@ export function useProjectFormErrors(
     if (isRefusal(error.value, "PROJECT_CHANGED")) return messages.value.settings.changedMeanwhile;
     if (isRefusal(error.value, "DELEGATION_EXCEEDED"))
       return messages.value.settings.openingExceeds;
-    return describeApiError(error.value);
+    return describeImpactRefusal(error.value) ?? describeApiError(error.value);
   });
 
   return { name, identifier, description, timeZone, lead, defaultAssignee, workflow, problem };

@@ -53,6 +53,20 @@ const chosenEnds = shallowRef(NO_ENDS);
 const pendingAdditions = ref(0);
 const additionError = shallowRef<unknown>();
 
+watch(
+  () => props.workflow.statuses,
+  (statuses) => {
+    const { fromStatusId, toStatusId } = chosenEnds.value;
+    const chosenIds = [fromStatusId, toStatusId].filter(Boolean);
+    const known = chosenIds.filter((chosenId) => statuses.some(({ id }) => id === chosenId));
+    if (known.length === chosenIds.length) return;
+    chosenEnds.value = {
+      fromStatusId: known.includes(fromStatusId) ? fromStatusId : "",
+      toStatusId: known.includes(toStatusId) ? toStatusId : "",
+    };
+  },
+);
+
 const problem = computed(() => {
   const error = additionError.value;
   if (!error) return undefined;

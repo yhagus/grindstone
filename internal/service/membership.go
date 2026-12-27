@@ -32,7 +32,7 @@ func (s *MembershipService) ListMembers(ctx context.Context, in *v1.ListMembersR
 }
 
 func (s *MembershipService) RemoveMember(ctx context.Context, in *v1.RemoveMemberRequest) (*v1.RemoveMemberResponse, error) {
-	if err := s.Memberships.Remove(ctx, Current(ctx).Profile.ID, in.WorkspaceId, in.UserId); err != nil {
+	if err := s.Memberships.Remove(ctx, currentActor(ctx), in.WorkspaceId, in.UserId); err != nil {
 		return nil, err
 	}
 	return &v1.RemoveMemberResponse{}, nil
@@ -47,7 +47,7 @@ func (s *MembershipService) LeaveWorkspace(ctx context.Context, in *v1.LeaveWork
 
 func (s *MembershipService) ListWorkspaceInvitations(ctx context.Context, in *v1.ListWorkspaceInvitationsRequest) (*v1.ListWorkspaceInvitationsResponse, error) {
 	page, limit := in.GetPage(), in.GetLimit()
-	items, total, err := s.Memberships.Invitations(ctx, Current(ctx).Profile.ID, in.WorkspaceId, int(page-1)*int(limit), int(limit))
+	items, total, err := s.Memberships.Invitations(ctx, currentActor(ctx), in.WorkspaceId, int(page-1)*int(limit), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func (s *MembershipService) ListWorkspaceInvitations(ctx context.Context, in *v1
 }
 
 func (s *MembershipService) IssueWorkspaceInvitation(ctx context.Context, in *v1.IssueWorkspaceInvitationRequest) (*v1.WorkspaceInvitationView, error) {
-	i, err := s.Memberships.Invite(ctx, Current(ctx).Profile.ID, in.WorkspaceId, in.Email)
+	i, err := s.Memberships.Invite(ctx, currentActor(ctx), in.WorkspaceId, in.Email)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func (s *MembershipService) IssueWorkspaceInvitation(ctx context.Context, in *v1
 }
 
 func (s *MembershipService) WithdrawWorkspaceInvitation(ctx context.Context, in *v1.WithdrawWorkspaceInvitationRequest) (*v1.WithdrawWorkspaceInvitationResponse, error) {
-	if err := s.Memberships.Withdraw(ctx, Current(ctx).Profile.ID, in.WorkspaceId, in.InvitationId); err != nil {
+	if err := s.Memberships.Withdraw(ctx, currentActor(ctx), in.WorkspaceId, in.InvitationId); err != nil {
 		return nil, err
 	}
 	return &v1.WithdrawWorkspaceInvitationResponse{}, nil

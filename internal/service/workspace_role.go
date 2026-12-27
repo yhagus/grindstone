@@ -1,0 +1,136 @@
+package service
+
+import (
+	"context"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "grindstone/api/workspace/v1"
+	"grindstone/internal/biz"
+)
+
+// WorkspaceRoleService serves the roles of a workspace and who holds them.
+type WorkspaceRoleService struct {
+	v1.UnimplementedWorkspaceRoleServiceServer
+	Roles biz.WorkspaceRoleUsecase
+}
+
+func (s *WorkspaceRoleService) ListWorkspacePermissions(ctx context.Context, in *v1.ListWorkspacePermissionsRequest) (*v1.ListWorkspacePermissionsResponse, error) {
+	catalog, err := s.Roles.Permissions(ctx, currentActor(ctx), in.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListWorkspacePermissionsResponse{}
+	for _, p := range catalog {
+		view := &v1.WorkspacePermissionView{Name: p.Name, Group: p.Group(), Target: string(p.Target), Available: p.Available}
+		for _, c := range p.Conditions {
+			view.Conditions = append(view.Conditions, string(c))
+		}
+		out.Items = append(out.Items, view)
+	}
+	return out, nil
+}
+
+func (s *WorkspaceRoleService) ListWorkspaceRoles(ctx context.Context, in *v1.ListWorkspaceRolesRequest) (*v1.ListWorkspaceRolesResponse, error) {
+	page, limit := in.GetPage(), in.GetLimit()
+	items, total, err := s.Roles.Roles(ctx, currentActor(ctx), in.WorkspaceId, int(page-1)*int(limit), int(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListWorkspaceRolesResponse{Page: page, Limit: limit, Total: int32(total)}
+	for _, r := range items {
+		out.Items = append(out.Items, workspaceRoleView(r))
+	}
+	return out, nil
+}
+
+func (s *WorkspaceRoleService) GetWorkspaceRole(ctx context.Context, in *v1.GetWorkspaceRoleRequest) (*v1.WorkspaceRoleView, error) {
+	r, err := s.Roles.Role(ctx, currentActor(ctx), in.WorkspaceId, in.RoleId)
+	if err != nil {
+		return nil, err
+	}
+	return workspaceRoleView(r), nil
+}
+
+func (s *WorkspaceRoleService) CreateWorkspaceRole(ctx context.Context, in *v1.CreateWorkspaceRoleRequest) (*v1.WorkspaceRoleView, error) {
+	r, err := s.Roles.Create(ctx, currentActor(ctx), in.WorkspaceId, in.Name, in.Description, workspaceGrants(in.Grants))
+	if err != nil {
+		return nil, err
+	}
+	return workspaceRoleView(r), nil
+}
+
+func (s *WorkspaceRoleService) DuplicateWorkspaceRole(ctx context.Context, in *v1.DuplicateWorkspaceRoleRequest) (*v1.WorkspaceRoleView, error) {
+	r, err := s.Roles.Duplicate(ctx, currentActor(ctx), in.WorkspaceId, in.RoleId, in.Name)
+	if err != nil {
+		return nil, err
+	}
+	return workspaceRoleView(r), nil
+}
+
+func (s *WorkspaceRoleService) UpdateWorkspaceRole(ctx context.Context, in *v1.UpdateWorkspaceRoleRequest) (*v1.WorkspaceRoleView, error) {
+	patch := biz.WorkspaceRolePatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Description: in.Description}
+	if in.Grants != nil {
+		grants := workspaceGrants(in.Grants)
+		patch.Grants = &grants
+	}
+	r, err := s.Roles.Update(ctx, currentActor(ctx), in.WorkspaceId, in.RoleId, patch)
+	if err != nil {
+		return nil, err
+	}
+	return workspaceRoleView(r), nil
+}
+
+func (s *WorkspaceRoleService) DeleteWorkspaceRole(ctx context.Context, in *v1.DeleteWorkspaceRoleRequest) (*v1.DeleteWorkspaceRoleResponse, error) {
+	if err := s.Roles.Delete(ctx, currentActor(ctx), in.WorkspaceId, in.RoleId); err != nil {
+		return nil, err
+	}
+	return &v1.DeleteWorkspaceRoleResponse{}, nil
+}
+
+func (s *WorkspaceRoleService) ListScopeAssignments(ctx context.Context, in *v1.ListScopeAssignmentsRequest) (*v1.ListScopeAssignmentsResponse, error) {
+	page, limit := in.GetPage(), in.GetLimit()
+	items, total, err := s.Roles.Assignments(ctx, currentActor(ctx), in.WorkspaceId, in.ScopeId, int(page-1)*int(limit), int(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListScopeAssignmentsResponse{Page: page, Limit: limit, Total: int32(total)}
+	for _, a := range items {
+		out.Items = append(out.Items, scopeAssignmentView(a))
+	}
+	return out, nil
+}
+
+func (s *WorkspaceRoleService) ReplaceScopeAssignment(ctx context.Context, in *v1.ReplaceScopeAssignmentRequest) (*v1.ScopeAssignmentView, error) {
+	to := biz.Assignee{UserID: in.UserId, ScopeID: in.ScopeId}
+	a, err := s.Roles.ReplaceAssignment(ctx, currentActor(ctx), in.WorkspaceId, to, in.RoleIds.GetValues(), in.ExpectedRoleIds.GetValues())
+	if err != nil {
+		return nil, err
+	}
+	return scopeAssignmentView(a), nil
+}
+
+func workspaceGrants(in *v1.WorkspaceGrants) []biz.Grant {
+	grants := make([]biz.Grant, len(in.GetValues()))
+	for i, g := range in.GetValues() {
+		grants[i] = biz.Grant{Permission: g.GetPermission(), Condition: biz.GrantCondition(g.GetCondition()), Target: g.GetTarget()}
+	}
+	return grants
+}
+
+func workspaceRoleView(r biz.WorkspaceRole) *v1.WorkspaceRoleView {
+	out := &v1.WorkspaceRoleView{Id: r.ID, Name: r.Name, Description: r.Description, Preset: string(r.Preset),
+		CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt)}
+	for _, g := range r.Grants {
+		out.Grants = append(out.Grants, &v1.WorkspaceGrant{Permission: g.Permission, Condition: string(g.Condition), Target: g.Target})
+	}
+	return out
+}
+
+func scopeAssignmentView(a biz.ScopeAssignment) *v1.ScopeAssignmentView {
+	out := &v1.ScopeAssignmentView{User: &v1.ScopeAssignmentView_User{Id: a.UserID, Name: a.Name, Email: a.Email}}
+	for _, r := range a.Roles {
+		out.Roles = append(out.Roles, &v1.ScopeAssignmentView_Role{Id: r.ID, Name: r.Name})
+	}
+	return out
+}

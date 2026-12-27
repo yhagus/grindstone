@@ -42,6 +42,7 @@ type ReceivedInvitation struct {
 
 // MembershipRepo stores who takes part in a workspace and who is invited.
 type MembershipRepo interface {
+	accessReader
 	// MemberWorkspace returns the workspace with id to a member and NotFound to
 	// anyone else.
 	MemberWorkspace(ctx context.Context, id, userID string) (Workspace, error)
@@ -61,15 +62,16 @@ type MembershipRepo interface {
 // Lock users first, then the workspace, before anything else: whoever holds the
 // workspace is alone in changing its members and invitations.
 type MembershipWriter interface {
+	accessReader
 	// LockStaff reports whether the user with id has an enabled Staff identity.
 	// Neither the user nor the identity can go before the transaction ends.
 	LockStaff(ctx context.Context, id string) (eligible bool, err error)
-	// LockUser keeps the user with id, if there is one, from being deleted or
-	// getting another email address before the transaction ends. Deleting a user
-	// changes their memberships and invitations in an order that PostgreSQL
-	// chooses, so ending a membership starts here.
-	LockUser(ctx context.Context, id string) error
-	// LockInvitee is LockUser for both the issuer of an invitation and the user
+	// LockUsers keeps the users with ids from being deleted or getting another
+	// email address before the transaction ends. Deleting a user changes their
+	// memberships and invitations in an order that PostgreSQL chooses, so ending
+	// a membership starts here.
+	LockUsers(ctx context.Context, ids ...string) error
+	// LockInvitee is LockUsers for both the issuer of an invitation and the user
 	// with the address email, whose ID it returns, empty when there is none.
 	LockInvitee(ctx context.Context, issuerID, email string) (id string, err error)
 	// LockWorkspace returns the workspace with id to a member, locked until the
@@ -85,9 +87,9 @@ type MembershipWriter interface {
 	// AddMember makes the user a member under membershipID. A member stays one
 	// as before.
 	AddMember(ctx context.Context, membershipID, workspaceID, userID string) error
-	// RemoveMember ends the membership of the user and revokes the open
-	// invitations into the workspace that name them or their address. It returns
-	// NotFound when they are not a member.
+	// RemoveMember ends the membership of the user with every role they hold in
+	// the workspace, and revokes the open invitations into it that name them or
+	// their address. It returns NotFound when they are not a member.
 	RemoveMember(ctx context.Context, workspaceID, userID string) error
 
 	// AddWorkspaceInvitation stores i and revokes the open invitations into the
@@ -102,8 +104,8 @@ type MembershipWriter interface {
 }
 
 // MembershipUsecase decides who takes part in a workspace. To anyone who is not
-// a member, its operations on a workspace return NotFound. Those reserved for
-// its manager return Forbidden to other members.
+// a member, its operations on a workspace return NotFound, and to a member
+// without the permission they need Forbidden.
 type MembershipUsecase struct {
 	Repo MembershipRepo
 	// TTL is how long an invitation can be accepted.
@@ -119,24 +121,24 @@ func (uc MembershipUsecase) Members(ctx context.Context, userID, workspaceID str
 	return uc.Repo.Members(ctx, workspaceID, offset, limit)
 }
 
-// Invitations lists the invitations into a workspace to its manager.
-func (uc MembershipUsecase) Invitations(ctx context.Context, userID, workspaceID string, offset, limit int) ([]WorkspaceInvitation, int64, error) {
-	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, userID)
+// Invitations lists the invitations into a workspace to those with InviteMembers.
+func (uc MembershipUsecase) Invitations(ctx context.Context, actor Actor, workspaceID string, offset, limit int) ([]WorkspaceInvitation, int64, error) {
+	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, actor.UserID)
 	if err != nil {
 		return nil, 0, err
 	}
-	if err := workspace.requireManager(userID); err != nil {
+	if err := requirePermission(ctx, uc.Repo, actor, workspace.ID, workspace.ID, InviteMembers); err != nil {
 		return nil, 0, err
 	}
 	return uc.Repo.WorkspaceInvitations(ctx, workspaceID, offset, limit)
 }
 
-// Invite issues an invitation for email in the name of the manager with userID.
+// Invite issues an invitation for email. It needs InviteMembers.
 // It replaces an open invitation into the workspace for the same address. When
 // an account has the address, only that account can accept, whatever address it
 // has by then. Invite returns WorkspaceMemberExists when a member has the
 // address.
-func (uc MembershipUsecase) Invite(ctx context.Context, userID, workspaceID, email string) (_ WorkspaceInvitation, err error) {
+func (uc MembershipUsecase) Invite(ctx context.Context, actor Actor, workspaceID, email string) (_ WorkspaceInvitation, err error) {
 	event := AuditEvent{Action: AuditWorkspaceInvitationIssue, TargetType: TargetWorkspace, TargetID: workspaceID}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	id, err := uuid.NewV7()
@@ -144,14 +146,14 @@ func (uc MembershipUsecase) Invite(ctx context.Context, userID, workspaceID, ema
 		return WorkspaceInvitation{}, err
 	}
 	now := time.Now().UTC()
-	invitation := WorkspaceInvitation{ID: id.String(), WorkspaceID: workspaceID, Email: NormalizeEmail(email), CreatedBy: userID, CreatedAt: now, ExpiresAt: now.Add(uc.TTL)}
+	invitation := WorkspaceInvitation{ID: id.String(), WorkspaceID: workspaceID, Email: NormalizeEmail(email), CreatedBy: actor.UserID, CreatedAt: now, ExpiresAt: now.Add(uc.TTL)}
 	var replaced int64
 	err = uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {
 		var err error
-		if invitation.InviteeID, err = w.LockInvitee(ctx, userID, invitation.Email); err != nil {
+		if invitation.InviteeID, err = w.LockInvitee(ctx, actor.UserID, invitation.Email); err != nil {
 			return err
 		}
-		if _, err := lockManagedWorkspace(ctx, w, workspaceID, userID); err != nil {
+		if _, err := lockWorkspaceFor(ctx, w, actor, workspaceID, InviteMembers); err != nil {
 			return err
 		}
 		if invitation.InviteeID != "" {
@@ -173,13 +175,13 @@ func (uc MembershipUsecase) Invite(ctx context.Context, userID, workspaceID, ema
 	return invitation, nil
 }
 
-// Withdraw ends an open invitation in the name of the manager with userID. It
-// returns NotFound for any other.
-func (uc MembershipUsecase) Withdraw(ctx context.Context, userID, workspaceID, invitationID string) (err error) {
+// Withdraw ends an open invitation. It needs InviteMembers and returns NotFound
+// for any other.
+func (uc MembershipUsecase) Withdraw(ctx context.Context, actor Actor, workspaceID, invitationID string) (err error) {
 	event := AuditEvent{Action: AuditWorkspaceInvitationWithdraw, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"invitation_id": invitationID}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {
-		if _, err := lockManagedWorkspace(ctx, w, workspaceID, userID); err != nil {
+		if _, err := lockWorkspaceFor(ctx, w, actor, workspaceID, InviteMembers); err != nil {
 			return err
 		}
 		return w.RevokeWorkspaceInvitation(ctx, workspaceID, invitationID)
@@ -230,18 +232,18 @@ func (uc MembershipUsecase) Accept(ctx context.Context, userID, invitationID str
 	return joined, nil
 }
 
-// Remove ends the membership of the user with memberID in the name of the
-// manager with userID, together with the open invitations that would let them
-// back in. It returns WorkspaceOwnerProtected for the owner and NotFound for
-// someone who is not a member.
-func (uc MembershipUsecase) Remove(ctx context.Context, userID, workspaceID, memberID string) (err error) {
+// Remove ends the membership of the user with memberID, together with their
+// roles and the open invitations that would let them back in. It needs
+// RemoveMembers and returns WorkspaceOwnerProtected for the owner and NotFound
+// for someone who is not a member.
+func (uc MembershipUsecase) Remove(ctx context.Context, actor Actor, workspaceID, memberID string) (err error) {
 	event := AuditEvent{Action: AuditWorkspaceMemberRemove, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"user_id": memberID}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {
-		if err := w.LockUser(ctx, memberID); err != nil {
+		if err := w.LockUsers(ctx, memberID); err != nil {
 			return err
 		}
-		workspace, err := lockManagedWorkspace(ctx, w, workspaceID, userID)
+		workspace, err := lockWorkspaceFor(ctx, w, actor, workspaceID, RemoveMembers)
 		if err != nil {
 			return err
 		}
@@ -254,7 +256,7 @@ func (uc MembershipUsecase) Leave(ctx context.Context, userID, workspaceID strin
 	event := AuditEvent{Action: AuditWorkspaceLeave, TargetType: TargetWorkspace, TargetID: workspaceID}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {
-		if err := w.LockUser(ctx, userID); err != nil {
+		if err := w.LockUsers(ctx, userID); err != nil {
 			return err
 		}
 		workspace, err := w.LockWorkspace(ctx, workspaceID, userID)

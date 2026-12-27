@@ -164,14 +164,15 @@ openapiOptions:
     - method: api.workspace.v1.WorkspaceService.UpdateWorkspace
       option:
         description: >-
-          Changes the given fields, as the owner. A former address keeps leading to the workspace. Fails with
-          403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409 WORKSPACE_CHANGED
+          Changes the given fields. Needs workspace.update. A former address keeps leading to the workspace. Fails with
+          403 AUTH_FORBIDDEN without the permission, 404 NOT_FOUND for anyone else, 409 WORKSPACE_CHANGED
           when the workspace changed after the edit started, 409 WORKSPACE_SLUG_RESERVED and 409
           WORKSPACE_SLUG_TAKEN.
     - method: api.workspace.v1.WorkspaceService.TransferOwnership
       option:
         description: >-
-          Makes another member the owner, as the owner, who stays a member. Fails with 409
+          Makes another member the owner, as the owner, who stays a member. While the workspace has
+          its owner preset, the successor receives it and the former owner the member preset instead. Fails with 409
           WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled
           Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and
           404 NOT_FOUND for anyone who is not a member.
@@ -187,28 +188,29 @@ openapiOptions:
     - method: api.workspace.v1.MembershipService.RemoveMember
       option:
         description: >-
-          Ends a membership and revokes the open invitations for that user, as the owner. Fails with
+          Ends a membership with its roles and revokes the open invitations for that user. Needs
+          membership.remove. Fails with
           409 WORKSPACE_OWNER_PROTECTED for the owner, 404 NOT_FOUND for a user who is not a member
-          and 403 AUTH_FORBIDDEN when the caller is another member.
+          and 403 AUTH_FORBIDDEN without the permission.
         responses: *empty
     - method: api.workspace.v1.MembershipService.LeaveWorkspace
       option:
         description: >-
-          Ends the caller's own membership and revokes the open invitations for them. Fails with
+          Ends the caller's own membership with its roles and revokes the open invitations for them. Fails with
           409 WORKSPACE_OWNER_PROTECTED for the owner.
         responses: *empty
     - method: api.workspace.v1.MembershipService.ListWorkspaceInvitations
-      option: {description: "Lists the invitations into a workspace with the newest first, for its owner."}
+      option: {description: "Lists the invitations into a workspace with the newest first. Needs membership.invite."}
     - method: api.workspace.v1.MembershipService.IssueWorkspaceInvitation
       option:
         description: >-
-          Invites a Staff user, as the owner, and revokes the open invitation for the same
-          address. No mail is sent. The answer does not tell whether the address has an account. Fails with
+          Invites a Staff user and revokes the open invitation for the same
+          address. Needs membership.invite. No mail is sent. The answer does not tell whether the address has an account. Fails with
           409 WORKSPACE_MEMBER_EXISTS when a member has the address.
         responses:
           "201": {description: The invitation was issued., schema: {jsonSchema: {ref: .api.workspace.v1.WorkspaceInvitationView}}}
     - method: api.workspace.v1.MembershipService.WithdrawWorkspaceInvitation
-      option: {description: "Ends an open invitation, as the owner. Any other answers 404 NOT_FOUND.", responses: *empty}
+      option: {description: "Ends an open invitation. Needs membership.invite. Any other answers 404 NOT_FOUND.", responses: *empty}
     - method: api.workspace.v1.MembershipService.ListReceivedInvitations
       option: {description: "Lists the open invitations the caller can accept, the newest first. Needs the Staff identity."}
     - method: api.workspace.v1.MembershipService.AcceptWorkspaceInvitation
@@ -217,6 +219,52 @@ openapiOptions:
           Makes the caller a member and returns the workspace. Fails with 409
           WORKSPACE_INVITATION_CLOSED once the invitation was accepted, revoked or expired, and
           with 404 NOT_FOUND for anyone it is not meant for.
+    - method: api.workspace.v1.WorkspaceRoleService.ListWorkspacePermissions
+      option: {description: "Lists what roles of the workspace can grant, for its members. A permission that is not available yet cannot be added to a role."}
+    - method: api.workspace.v1.WorkspaceRoleService.ListWorkspaceRoles
+      option: {description: "Lists the roles of a workspace by name. Needs workspace.manage_roles, membership.assign_roles or membership.invite."}
+    - method: api.workspace.v1.WorkspaceRoleService.GetWorkspaceRole
+      option: {description: "Needs workspace.manage_roles, membership.assign_roles or membership.invite."}
+    - method: api.workspace.v1.WorkspaceRoleService.CreateWorkspaceRole
+      option:
+        description: >-
+          Adds a role to the workspace. Needs workspace.manage_roles. Fails with 403 DELEGATION_EXCEEDED
+          for a grant that the caller does not hold, 409 PERMISSION_UNAVAILABLE for one that is not
+          available yet and 409 ROLE_NAME_TAKEN.
+        responses:
+          "201": {description: The role was created., schema: {jsonSchema: {ref: .api.workspace.v1.WorkspaceRoleView}}}
+    - method: api.workspace.v1.WorkspaceRoleService.DuplicateWorkspaceRole
+      option:
+        description: >-
+          Adds a custom role with the description and grants of another one. Needs workspace.manage_roles.
+          Fails with 403 DELEGATION_EXCEEDED when the role grants more than the caller holds and 409
+          ROLE_NAME_TAKEN.
+        responses:
+          "201": {description: The role was created., schema: {jsonSchema: {ref: .api.workspace.v1.WorkspaceRoleView}}}
+    - method: api.workspace.v1.WorkspaceRoleService.UpdateWorkspaceRole
+      option:
+        description: >-
+          Changes the given fields, for everyone who holds the role. Needs workspace.manage_roles. Fails
+          with 409 ROLE_CHANGED when the role changed after the edit started, 403 DELEGATION_EXCEEDED when
+          somebody would gain a grant that the caller does not hold there, 409 PERMISSION_UNAVAILABLE
+          for a new grant that is not available yet and 409 ROLE_NAME_TAKEN.
+    - method: api.workspace.v1.WorkspaceRoleService.DeleteWorkspaceRole
+      option:
+        description: Needs workspace.manage_roles. Fails with 409 ROLE_IN_USE while somebody holds the role.
+        responses: *empty
+    - method: api.workspace.v1.WorkspaceRoleService.ListScopeAssignments
+      option:
+        description: >-
+          Lists who holds roles at a scope itself, by name. Needs membership.assign_roles there. The scope
+          of a whole workspace has the ID of the workspace.
+    - method: api.workspace.v1.WorkspaceRoleService.ReplaceScopeAssignment
+      option:
+        description: >-
+          Makes roleIds the only roles of a member at the scope. Other scopes stay as they are. Without
+          roles the member inherits from the scope above. Needs membership.assign_roles at the scope.
+          Fails with 409 ASSIGNMENTS_CHANGED unless the member holds expectedRoleIds now, 403
+          DELEGATION_EXCEEDED when they would gain a grant that the caller does not hold there, and 404
+          NOT_FOUND for a user who is not a member.
     - method: api.role.v1.RoleService.CreateRole
       option:
         responses:
@@ -332,12 +380,52 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.ListReceivedInvitationsResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.WorkspacePermissionView
+      option: {jsonSchema: {required: [name, group, conditions, target, available]}}
+    - message: api.workspace.v1.WorkspaceGrant
+      option: {jsonSchema: {required: [permission, condition, target]}}
+    - message: api.workspace.v1.WorkspaceRoleView
+      option: {jsonSchema: {required: [id, name, description, preset, grants, createdAt, updatedAt]}}
+    - message: api.workspace.v1.ListWorkspaceRolesResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreateWorkspaceRoleRequest
+      option: {jsonSchema: {required: [name, grants]}}
+    - message: api.workspace.v1.DuplicateWorkspaceRoleRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdateWorkspaceRoleRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ScopeAssignmentView
+      option: {jsonSchema: {required: [user, roles]}}
+    - message: api.workspace.v1.ScopeAssignmentView.User
+      option: {jsonSchema: {required: [id, name, email]}}
+    - message: api.workspace.v1.ScopeAssignmentView.Role
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.ListScopeAssignmentsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.ReplaceScopeAssignmentRequest
+      option: {jsonSchema: {required: [roleIds, expectedRoleIds]}}
 
   field:
     - field: api.invitation.v1.InvitationView.status
       option: &invitationStatus {description: Only an open invitation can be accepted or revoked., enum: [open, expired, accepted, revoked]}
     - field: api.workspace.v1.WorkspaceInvitationView.status
       option: *invitationStatus
+    - field: api.workspace.v1.WorkspacePermissionView.name
+      option: &workspacePermission
+        enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
+          folder.view, folder.create, folder.delete, page.view, page.create,
+          comment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          work_item.edit_relationships, work_item.edit_sub_items, work_item.transition]
+    - field: api.workspace.v1.WorkspaceGrant.permission
+      option: *workspacePermission
+    - field: api.workspace.v1.WorkspacePermissionView.conditions
+      option: &grantCondition {enum: [ALL, CREATED_BY_ME, ASSIGNED_TO_ME]}
+    - field: api.workspace.v1.WorkspaceGrant.condition
+      option: *grantCondition
+    - field: api.workspace.v1.WorkspacePermissionView.target
+      option: {description: Whether a grant names one target., enum: [NONE, OPTIONAL, REQUIRED]}
+    - field: api.workspace.v1.WorkspaceRoleView.preset
+      option: {enum: ["", owner, admin, member, guest]}
     - field: api.auth.v1.GetAdmissionResponse.registration_mode
       option:
         description: >-
@@ -554,6 +642,14 @@ openapiOptions:
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.workspace.v1.ListReceivedInvitationsRequest.limit
       option: {description: Invitations per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListWorkspaceRolesRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListWorkspaceRolesRequest.limit
+      option: {description: Roles per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListScopeAssignmentsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListScopeAssignmentsRequest.limit
+      option: {description: Users per page from 1 to 100. Defaults to 20.}
 
     - field: api.auth.v1.UserView.id
       option: &uuid {format: uuid}
@@ -641,3 +737,47 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.AcceptWorkspaceInvitationRequest.invitation_id
       option: *uuid
+    - field: api.workspace.v1.WorkspaceRoleView.id
+      option: *uuid
+    - field: api.workspace.v1.ScopeAssignmentView.User.id
+      option: *uuid
+    - field: api.workspace.v1.ScopeAssignmentView.Role.id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkspacePermissionsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkspaceRolesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ExpectedRoleIds.values
+      option: *uuid
+    - field: api.workspace.v1.AssignedRoleIds.values
+      option: *uuid
+    - field: api.workspace.v1.GetWorkspaceRoleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetWorkspaceRoleRequest.role_id
+      option: *uuid
+    - field: api.workspace.v1.DuplicateWorkspaceRoleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DuplicateWorkspaceRoleRequest.role_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkspaceRoleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkspaceRoleRequest.role_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkspaceRoleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteWorkspaceRoleRequest.role_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkspaceRoleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListScopeAssignmentsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListScopeAssignmentsRequest.scope_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceScopeAssignmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceScopeAssignmentRequest.scope_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceScopeAssignmentRequest.user_id
+      option: *uuid
+    - field: api.workspace.v1.ScopeAssignmentView.User.email
+      option: *email

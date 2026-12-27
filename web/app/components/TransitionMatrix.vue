@@ -33,10 +33,6 @@ const messages = useMessages(transitionMessages);
 const { describeApiError } = useApiErrorMessages();
 const { describeConditions } = useTransitionTexts();
 const tableNoteId = useId();
-const filterTitleId = useId();
-const bulkTitleId = useId();
-const bulkHintId = useId();
-const bulkConditionsId = useId();
 
 const transitions = computed(() => listTransitions(props.workflow));
 
@@ -80,30 +76,23 @@ function readStatusFromLink(value: unknown): string {
   return props.workflow.statuses.some(({ id }) => id === value) ? String(value) : "";
 }
 
-const shownRoleId = ref("");
-const fromStatusId = ref(readStatusFromLink(route.query.from));
-const toStatusId = ref(readStatusFromLink(route.query.to));
+const filter = shallowRef<TransitionFilter>({
+  roleId: "",
+  fromStatusId: readStatusFromLink(route.query.from),
+  toStatusId: readStatusFromLink(route.query.to),
+});
 const mostRows = ref(ROWS_AT_ONCE);
 
-const roleOptions = computed<Record<string, string>>(() => ({
-  "": messages.value.matrix.everyRole,
-  ...Object.fromEntries(props.grants.roles.map(({ id, name }) => [id, name])),
-}));
-const statusOptions = computed<Record<string, string>>(() => ({
-  "": messages.value.matrix.everyStatus,
-  ...Object.fromEntries(props.workflow.statuses.map(({ id, name }) => [id, name])),
-}));
-
 const matchingRoles = computed(() =>
-  props.grants.roles.filter(({ id }) => !shownRoleId.value || id === shownRoleId.value),
+  props.grants.roles.filter(({ id }) => !filter.value.roleId || id === filter.value.roleId),
 );
-const matchingTransitions = computed(() =>
-  transitions.value.filter(
+const matchingTransitions = computed(() => {
+  const { fromStatusId, toStatusId } = filter.value;
+  return transitions.value.filter(
     ({ from, to }) =>
-      (!fromStatusId.value || from.id === fromStatusId.value) &&
-      (!toStatusId.value || to.id === toStatusId.value),
-  ),
-);
+      (!fromStatusId || from.id === fromStatusId) && (!toStatusId || to.id === toStatusId),
+  );
+});
 const matchingCells = computed(() => toCells(matchingRoles.value, matchingTransitions.value));
 const rows = computed(() =>
   matchingTransitions.value.slice(0, mostRows.value).map((transition) => ({
@@ -113,17 +102,11 @@ const rows = computed(() =>
 );
 const hiddenRowCount = computed(() => matchingTransitions.value.length - rows.value.length);
 
-const bulkChoice = ref(toConditionChoice(["ALL"]));
 /** How many permissions the last change of several at once set. */
 const bulkCount = ref<number>();
-const bulkResult = computed(() => {
-  if (bulkCount.value === undefined) return "";
-  const { done, same } = messages.value.matrix.bulk;
-  return bulkCount.value > 0 ? done(bulkCount.value) : same;
-});
 const wasSaved = ref(false);
 
-watch([shownRoleId, fromStatusId, toStatusId], () => {
+watch(filter, () => {
   mostRows.value = ROWS_AT_ONCE;
   bulkCount.value = undefined;
 });
@@ -176,11 +159,9 @@ function handleCellChange(key: string, choice: string): void {
   bulkCount.value = undefined;
 }
 
-function setMatchingCells(): void {
-  const different = matchingCells.value.filter(
-    ({ key }) => content.value[key] !== bulkChoice.value,
-  );
-  setCells(Object.fromEntries(different.map(({ key }) => [key, bulkChoice.value])));
+function setMatchingCells(choice: string): void {
+  const different = matchingCells.value.filter(({ key }) => content.value[key] !== choice);
+  setCells(Object.fromEntries(different.map(({ key }) => [key, choice])));
   bulkCount.value = different.length;
 }
 
@@ -197,44 +178,13 @@ function describeChoice(choice: string | undefined): string {
 
 <template>
   <form class="space-y-8" novalidate @submit.prevent="submit">
-    <div role="group" :aria-labelledby="filterTitleId" class="max-w-3xl space-y-3">
-      <h2 :id="filterTitleId" class="font-semibold">{{ messages.matrix.filters }}</h2>
-      <div class="grid gap-4 sm:grid-cols-3">
-        <SelectField v-model="shownRoleId" :name="messages.matrix.role" :options="roleOptions" />
-        <SelectField v-model="fromStatusId" :name="messages.matrix.from" :options="statusOptions" />
-        <SelectField v-model="toStatusId" :name="messages.matrix.to" :options="statusOptions" />
-      </div>
-    </div>
-
-    <div
-      v-if="canGrant && matchingCells.length > 0"
-      role="group"
-      :aria-labelledby="bulkTitleId"
-      :aria-describedby="bulkHintId"
-      class="max-w-3xl space-y-3"
-    >
-      <div class="space-y-1">
-        <h2 :id="bulkTitleId" class="font-semibold">{{ messages.matrix.bulk.title }}</h2>
-        <p :id="bulkHintId" class="text-sm text-muted-foreground">
-          {{ messages.matrix.bulk.hint }}
-        </p>
-      </div>
-      <div class="flex flex-wrap items-end gap-3">
-        <div class="grid max-w-full gap-2">
-          <Label :for="bulkConditionsId">{{ messages.matrix.bulk.conditions }}</Label>
-          <TransitionConditionSelect
-            :id="bulkConditionsId"
-            v-model="bulkChoice"
-            can-be-none
-            class="max-w-full"
-          />
-        </div>
-        <Button type="button" variant="outline" class="touch-target" @click="setMatchingCells">
-          {{ messages.matrix.bulk.submit(matchingCells.length) }}
-        </Button>
-      </div>
-      <p role="status" :class="bulkResult ? 'text-sm' : 'sr-only'">{{ bulkResult }}</p>
-    </div>
+    <TransitionFilterFields v-model="filter" :roles="grants.roles" :statuses="workflow.statuses" />
+    <TransitionBulkEdit
+      v-if="canGrant"
+      :count="matchingCells.length"
+      :changed-count="bulkCount"
+      @set="setMatchingCells"
+    />
 
     <div class="space-y-3">
       <p v-if="rows.length === 0" role="status">{{ messages.matrix.noResults }}</p>
@@ -334,26 +284,14 @@ function describeChoice(choice: string | undefined): string {
         <CircleAlert aria-hidden="true" />
         <AlertDescription>{{ problem }}</AlertDescription>
       </Alert>
-      <div class="flex flex-wrap items-center gap-3">
-        <Button
-          type="submit"
-          class="touch-target aria-disabled:opacity-50"
-          :aria-disabled="isSubmitting || !isEdited || hasTooManyEdits"
-        >
-          {{ isSubmitting ? messages.matrix.submitting : messages.matrix.submit }}
-        </Button>
-        <Button
-          v-if="isEdited"
-          type="button"
-          variant="outline"
-          class="touch-target"
-          @click="handleDiscard"
-        >
-          {{ messages.matrix.discard }}
-        </Button>
-        <p v-if="isEdited" class="text-sm">{{ messages.matrix.unsaved(editCount) }}</p>
-        <p v-else-if="wasSaved" role="status" class="text-sm">{{ messages.matrix.saved }}</p>
-      </div>
+      <EditControls
+        :texts="{ ...messages.matrix, unsaved: messages.matrix.unsaved(editCount) }"
+        :is-edited="isEdited"
+        :was-saved="wasSaved"
+        :is-submitting="isSubmitting"
+        :is-blocked="hasTooManyEdits"
+        @discard="handleDiscard"
+      />
     </div>
   </form>
 </template>

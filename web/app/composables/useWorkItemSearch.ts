@@ -22,8 +22,14 @@ interface WorkItemSearch {
   searchNow(): Promise<void>;
 }
 
-/** Finds work items that the user may view by a part of the title or by the key, while they type. */
-export function useWorkItemSearch(workspaceId: string): WorkItemSearch {
+/**
+ * Finds work items that the user may view by a part of the title or by the key, while they type. They are
+ * from the whole workspace, unless `readProjectId` names a project.
+ */
+export function useWorkItemSearch(
+  workspaceId: string,
+  readProjectId: () => string | undefined,
+): WorkItemSearch {
   const { $api } = useNuxtApp();
   const text = ref("");
   const matches = shallowRef<WorkItemMatches>();
@@ -42,7 +48,8 @@ export function useWorkItemSearch(workspaceId: string): WorkItemSearch {
       return;
     }
     try {
-      const params = { path: { workspaceId }, query: { query, limit: MATCHES_AT_ONCE } };
+      const filter = { projectId: readProjectId(), query, limit: MATCHES_AT_ONCE };
+      const params = { path: { workspaceId }, query: filter };
       const found = await unwrap(
         $api.GET("/api/v1/workspaces/{workspaceId}/work-items", { params }),
       );

@@ -115,7 +115,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	workspaces := &service.WorkspaceService{Workspaces: biz.WorkspaceUsecase{Repo: store, Catalog: catalog, Audit: audit}}
 	workspaceRoles := &service.WorkspaceRoleService{Roles: biz.WorkspaceRoleUsecase{Repo: store, Catalog: catalog, Audit: audit},
 		Access: biz.EffectiveAccessUsecase{Repo: store, Catalog: catalog, Resources: resourceKinds(store)}}
-	memberships := &service.MembershipService{Memberships: biz.MembershipUsecase{Repo: store, Audit: audit,
+	memberships := &service.MembershipService{Memberships: biz.MembershipUsecase{Repo: store, Catalog: catalog, Audit: audit,
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
 	guard := server.NewGuard(cfg, cache)
 	tel, err := telemetry.New(context.Background(), appName, cfg.OtlpEndpoint)

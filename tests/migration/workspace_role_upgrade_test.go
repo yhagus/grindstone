@@ -60,6 +60,10 @@ func TestWorkspaceRoleUpgrade(t *testing.T) {
 	state.ReplaceGrants(t, "label", "users:read", "workspaces:create")
 	state.InsertWorkspace(t, workspaceID, "legacy", owner.ID)
 	state.AddMember(t, workspaceID, member.ID)
+	invited := support.User{ID: "01930000-0000-7000-8000-0000000000b3", Email: "legacy-invited@people.test", Name: "legacy-invited", PasswordDigest: digest, EmailVerified: true}
+	state.InsertUser(t, invited)
+	const openInvitation, conferringInvitation = "01930000-0000-7000-8000-0000000000d1", "01930000-0000-7000-8000-0000000000d2"
+	state.InsertWorkspaceInvitation(t, openInvitation, workspaceID, invited.Email)
 
 	migrate := olderMigrations(t, "00013_workspace_roles.sql")
 	requireUnchanged := func(when string) {
@@ -90,6 +94,8 @@ func TestWorkspaceRoleUpgrade(t *testing.T) {
 	if got := state.ScopedRoles(t, workspaceID); !slices.Equal(got, []string{"legacy-owner " + workspaceID + " Owner"}) {
 		t.Errorf("the seed assigned %q, want Owner to the owner alone", got)
 	}
+	state.InsertWorkspaceInvitation(t, conferringInvitation, workspaceID, "legacy-conferred@people.test")
+	state.InsertInvitationRole(t, conferringInvitation, "Admin")
 	migrate("down")
 	requireUnchanged("after the rollback")
 	if state.HasTable(t, "access_scopes") {
@@ -128,6 +134,21 @@ func TestWorkspaceRoleUpgrade(t *testing.T) {
 		s.requireRole(t, custom)
 		s.requireHeld(t, "legacy-owner "+workspaceID+" Owner")
 		rename(t, "Seeded", 200, "")
+	})
+	t.Run("invitations from before", func(t *testing.T) {
+		list := s.invitations(t)
+		if len(list) != 2 {
+			t.Fatalf("invitations = %+v, want both", list)
+		}
+		for _, i := range list {
+			if i.Status != "open" || len(i.Assignments) != 0 {
+				t.Errorf("the invitation is %+v, want it open without roles", i)
+			}
+		}
+		token := a.signIn(t, "legacy-invited").AccessToken
+		a.accept(t, token, openInvitation, 200, "")
+		s.requireHeld(t, "legacy-owner "+workspaceID+" Owner")
+		apiHTTP(t, a.base, "GET", s.path("roles"), "", token, 403, "AUTH_FORBIDDEN")
 	})
 	t.Run("a second seed", func(t *testing.T) {
 		roles := s.roles(t)

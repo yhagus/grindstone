@@ -60,6 +60,18 @@ func (s *Store) WithAccessSnapshot(ctx context.Context, fn func(tx *gorm.DB, sna
 		&sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 }
 
+// WorkspaceAccess implements biz.EffectiveAccessRepo. It reads one snapshot,
+// because no lock keeps the workspace as it is between the statements.
+func (s *Store) WorkspaceAccess(ctx context.Context, workspaceID string) (biz.AccessState, error) {
+	var state biz.AccessState
+	err := s.WithAccessSnapshot(ctx, func(tx *gorm.DB, _ *Store) error {
+		var err error
+		state, err = workspaceWriter{tx}.WorkspaceAccess(ctx, workspaceID)
+		return err
+	})
+	return state, err
+}
+
 func (w workspaceWriter) ActorAccess(ctx context.Context, actor biz.Actor, workspaceID, scopeID string) (biz.AccessState, error) {
 	return actorAccess(w.tx.WithContext(ctx), actor, workspaceID, scopeID)
 }
@@ -171,5 +183,5 @@ func (w workspaceWriter) WorkspaceAccess(ctx context.Context, workspaceID string
 		at := biz.Assignee{UserID: row.UserID, ScopeID: row.ScopeID}
 		state.Assignments[at] = append(state.Assignments[at], row.RoleID)
 	}
-	return state, nil
+	return state, w.addInvited(ctx, state)
 }

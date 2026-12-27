@@ -48,13 +48,27 @@ func (uc WorkspaceRoleUsecase) Role(ctx context.Context, actor Actor, workspaceI
 	return uc.Repo.WorkspaceRole(ctx, workspace.ID, id)
 }
 
-// readable returns the workspace if the actor may see its roles.
+// readable returns the workspace if the actor may see its roles: those who
+// manage them or invite in the whole workspace, or assign them in any scope.
 func (uc WorkspaceRoleUsecase) readable(ctx context.Context, actor Actor, workspaceID string) (Workspace, error) {
 	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, actor.UserID)
 	if err != nil {
 		return Workspace{}, err
 	}
-	return workspace, requirePermission(ctx, uc.Repo, actor, workspace.ID, workspace.ID, ManageWorkspaceRoles, AssignWorkspaceRoles, InviteMembers)
+	state, err := uc.Repo.ActorWorkspaceAccess(ctx, actor, workspace.ID)
+	if err != nil {
+		return Workspace{}, err
+	}
+	whole := state.Decide(actor.UserID, workspace.ID)
+	if whole.Allows(ManageWorkspaceRoles) || whole.Allows(InviteMembers) {
+		return workspace, nil
+	}
+	for scopeID := range state.Scopes {
+		if state.Decide(actor.UserID, scopeID).Allows(AssignWorkspaceRoles) {
+			return workspace, nil
+		}
+	}
+	return Workspace{}, Forbidden
 }
 
 // Create adds a custom role to the workspace. It returns UnknownGrant for a grant
@@ -182,8 +196,8 @@ func (uc WorkspaceRoleUsecase) Update(ctx context.Context, actor Actor, workspac
 	return saved, nil
 }
 
-// Delete removes the role with id. It returns RoleInUse while somebody holds it,
-// so nobody loses or gains access.
+// Delete removes the role with id. It returns RoleInUse while somebody holds it
+// or an open invitation names it, so nobody loses or gains access.
 func (uc WorkspaceRoleUsecase) Delete(ctx context.Context, actor Actor, workspaceID, id string) (err error) {
 	event := AuditEvent{Action: AuditWorkspaceRoleDelete, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"role_id": id}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
@@ -200,14 +214,15 @@ func (uc WorkspaceRoleUsecase) Delete(ctx context.Context, actor Actor, workspac
 }
 
 // Assignments lists who holds roles at the scope itself to those who may assign
-// them there. It returns NotFound for a scope of another workspace.
+// them there. It returns NotFound for a scope of another workspace and for a
+// project or folder where the actor has no permission at all.
 func (uc WorkspaceRoleUsecase) Assignments(ctx context.Context, actor Actor, workspaceID, scopeID string, offset, limit int) ([]ScopeAssignment, int64, error) {
 	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, actor.UserID)
 	if err != nil {
 		return nil, 0, err
 	}
 	scopeID = strings.ToLower(scopeID)
-	if err := requirePermission(ctx, uc.Repo, actor, workspace.ID, scopeID, AssignWorkspaceRoles); err != nil {
+	if err := requireAssigner(ctx, uc.Repo, uc.Catalog, actor, workspace.ID, scopeID); err != nil {
 		return nil, 0, err
 	}
 	return uc.Repo.ScopeAssignments(ctx, workspace.ID, scopeID, offset, limit)
@@ -215,7 +230,7 @@ func (uc WorkspaceRoleUsecase) Assignments(ctx context.Context, actor Actor, wor
 
 // ReplaceAssignment makes roleIDs the only roles of the member at the scope and
 // leaves every other scope alone. Without roles the member inherits there. It
-// returns NotFound for an unknown scope or a user who is not a member,
+// returns NotFound for a scope as Assignments does and a user who is not a member,
 // AssignmentsChanged unless the member holds expected now, and UnknownRole for a
 // role of another workspace.
 func (uc WorkspaceRoleUsecase) ReplaceAssignment(ctx context.Context, actor Actor, workspaceID string, to Assignee, roleIDs, expected []string) (_ ScopeAssignment, err error) {
@@ -233,7 +248,7 @@ func (uc WorkspaceRoleUsecase) ReplaceAssignment(ctx context.Context, actor Acto
 		if err != nil {
 			return err
 		}
-		if err := requirePermission(ctx, w, actor, workspace.ID, to.ScopeID, AssignWorkspaceRoles); err != nil {
+		if err := requireAssigner(ctx, w, uc.Catalog, actor, workspace.ID, to.ScopeID); err != nil {
 			return err
 		}
 		member, err := w.IsMember(ctx, workspace.ID, to.UserID)
@@ -252,15 +267,8 @@ func (uc WorkspaceRoleUsecase) ReplaceAssignment(ctx context.Context, actor Acto
 		if !slices.Equal(held, expected) {
 			return AssignmentsChanged
 		}
-		for _, id := range roleIDs {
-			if _, found := state.Roles[id]; !found {
-				return UnknownRole
-			}
-		}
-		if !state.Decide(actor.UserID, to.ScopeID).Recovery {
-			if err := requireDelegable(state, state.withAssignment(to, roleIDs), actor.UserID, []string{to.UserID}); err != nil {
-				return err
-			}
+		if _, err := state.reassign(actor.UserID, to, roleIDs); err != nil {
+			return err
 		}
 		if err := w.ReplaceAssignment(ctx, workspace.ID, to, roleIDs); err != nil {
 			return err
@@ -300,7 +308,32 @@ func (s AccessState) role(id string) (WorkspaceRole, error) {
 	return role, nil
 }
 
-// holders returns the users who hold the role at any scope.
+// reassign returns s after the actor, who may assign roles at the scope, made
+// roleIDs the only ones of the assignee. It returns UnknownRole for a role of
+// another workspace, and DelegationExceeded as WorkspaceRoleUsecase describes.
+func (s AccessState) reassign(actorID string, to Assignee, roleIDs []string) (AccessState, error) {
+	if err := s.requireRoles(roleIDs); err != nil {
+		return AccessState{}, err
+	}
+	after := s.withAssignment(to, roleIDs)
+	if s.Decide(actorID, to.ScopeID).Recovery {
+		return after, nil
+	}
+	return after, requireDelegable(s, after, actorID, []string{to.UserID})
+}
+
+// requireRoles returns UnknownRole unless the workspace has all roles with ids.
+func (s AccessState) requireRoles(ids []string) error {
+	for _, id := range ids {
+		if _, found := s.Roles[id]; !found {
+			return UnknownRole
+		}
+	}
+	return nil
+}
+
+// holders returns the users who hold the role at any scope, and the open
+// invitations that name it.
 func (s AccessState) holders(roleID string) []string {
 	users := map[string]bool{}
 	for assignee, roles := range s.Assignments {

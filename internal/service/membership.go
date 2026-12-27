@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -59,7 +61,11 @@ func (s *MembershipService) ListWorkspaceInvitations(ctx context.Context, in *v1
 }
 
 func (s *MembershipService) IssueWorkspaceInvitation(ctx context.Context, in *v1.IssueWorkspaceInvitationRequest) (*v1.WorkspaceInvitationView, error) {
-	i, err := s.Memberships.Invite(ctx, currentActor(ctx), in.WorkspaceId, in.Email)
+	assign := make([]biz.ScopeRoles, len(in.Assignments))
+	for i, a := range in.Assignments {
+		assign[i] = biz.ScopeRoles{ScopeID: a.GetScopeId(), RoleIDs: a.GetRoleIds()}
+	}
+	i, err := s.Memberships.Invite(ctx, currentActor(ctx), in.WorkspaceId, in.Email, assign)
 	if err != nil {
 		return nil, err
 	}
@@ -100,6 +106,14 @@ func (s *MembershipService) AcceptWorkspaceInvitation(ctx context.Context, in *v
 func workspaceInvitationView(i biz.WorkspaceInvitation) *v1.WorkspaceInvitationView {
 	out := &v1.WorkspaceInvitationView{Id: i.ID, Email: i.Email, Status: string(i.Status(time.Now())),
 		CreatedAt: timestamppb.New(i.CreatedAt), ExpiresAt: timestamppb.New(i.ExpiresAt)}
+	for _, a := range i.Assignments {
+		view := &v1.WorkspaceInvitationView_Assignment{Scope: &v1.WorkspaceInvitationView_Assignment_Scope{Id: a.Scope.ID, Kind: string(a.Scope.Kind)}}
+		for _, r := range a.Roles {
+			view.Roles = append(view.Roles, &v1.WorkspaceInvitationView_Assignment_Role{Id: r.ID, Name: r.Name})
+		}
+		slices.SortFunc(view.Roles, func(a, b *v1.WorkspaceInvitationView_Assignment_Role) int { return strings.Compare(a.Name, b.Name) })
+		out.Assignments = append(out.Assignments, view)
+	}
 	if i.AcceptedAt != nil {
 		out.AcceptedAt = timestamppb.New(*i.AcceptedAt)
 	}

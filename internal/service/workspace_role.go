@@ -121,6 +121,15 @@ func (s *WorkspaceRoleService) GetEffectivePermissions(ctx context.Context, in *
 	return effectivePermissionsView(access), nil
 }
 
+func (s *WorkspaceRoleService) PreviewAssignment(ctx context.Context, in *v1.PreviewAssignmentRequest) (*v1.EffectivePermissionsView, error) {
+	proposed := biz.ScopeRoles{ScopeID: in.Proposed.GetScopeId(), RoleIDs: in.Proposed.GetRoleIds().GetValues()}
+	access, err := s.Access.PreviewAssignment(ctx, currentActor(ctx), in.WorkspaceId, in.UserId, biz.ResourceKind(in.ResourceKind), in.ResourceId, proposed)
+	if err != nil {
+		return nil, err
+	}
+	return effectivePermissionsView(access), nil
+}
+
 func workspaceGrants(in *v1.WorkspaceGrants) []biz.Grant {
 	grants := make([]biz.Grant, len(in.GetValues()))
 	for i, g := range in.GetValues() {

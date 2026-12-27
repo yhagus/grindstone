@@ -25,6 +25,7 @@ const OperationWorkspaceRoleServiceGetWorkspaceRole = "/api.workspace.v1.Workspa
 const OperationWorkspaceRoleServiceListScopeAssignments = "/api.workspace.v1.WorkspaceRoleService/ListScopeAssignments"
 const OperationWorkspaceRoleServiceListWorkspacePermissions = "/api.workspace.v1.WorkspaceRoleService/ListWorkspacePermissions"
 const OperationWorkspaceRoleServiceListWorkspaceRoles = "/api.workspace.v1.WorkspaceRoleService/ListWorkspaceRoles"
+const OperationWorkspaceRoleServicePreviewAssignment = "/api.workspace.v1.WorkspaceRoleService/PreviewAssignment"
 const OperationWorkspaceRoleServiceReplaceScopeAssignment = "/api.workspace.v1.WorkspaceRoleService/ReplaceScopeAssignment"
 const OperationWorkspaceRoleServiceUpdateWorkspaceRole = "/api.workspace.v1.WorkspaceRoleService/UpdateWorkspaceRole"
 
@@ -37,6 +38,7 @@ type WorkspaceRoleServiceHTTPServer interface {
 	ListScopeAssignments(context.Context, *ListScopeAssignmentsRequest) (*ListScopeAssignmentsResponse, error)
 	ListWorkspacePermissions(context.Context, *ListWorkspacePermissionsRequest) (*ListWorkspacePermissionsResponse, error)
 	ListWorkspaceRoles(context.Context, *ListWorkspaceRolesRequest) (*ListWorkspaceRolesResponse, error)
+	PreviewAssignment(context.Context, *PreviewAssignmentRequest) (*EffectivePermissionsView, error)
 	ReplaceScopeAssignment(context.Context, *ReplaceScopeAssignmentRequest) (*ScopeAssignmentView, error)
 	UpdateWorkspaceRole(context.Context, *UpdateWorkspaceRoleRequest) (*WorkspaceRoleView, error)
 }
@@ -53,6 +55,7 @@ func RegisterWorkspaceRoleServiceHTTPServer(s *http.Server, srv WorkspaceRoleSer
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/scopes/{scope_id}/assignments", _WorkspaceRoleService_ListScopeAssignments0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/scopes/{scope_id}/assignments/{user_id}", _WorkspaceRoleService_ReplaceScopeAssignment0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissions", _WorkspaceRoleService_GetEffectivePermissions0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissions", _WorkspaceRoleService_PreviewAssignment0_HTTP_Handler(srv))
 }
 
 func _WorkspaceRoleService_ListWorkspacePermissions0_HTTP_Handler(srv WorkspaceRoleServiceHTTPServer) func(ctx http.Context) error {
@@ -275,6 +278,28 @@ func _WorkspaceRoleService_GetEffectivePermissions0_HTTP_Handler(srv WorkspaceRo
 	}
 }
 
+func _WorkspaceRoleService_PreviewAssignment0_HTTP_Handler(srv WorkspaceRoleServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in PreviewAssignmentRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkspaceRoleServicePreviewAssignment)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.PreviewAssignment(ctx, req.(*PreviewAssignmentRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*EffectivePermissionsView)
+		return ctx.Result(200, reply)
+	}
+}
+
 type WorkspaceRoleServiceHTTPClient interface {
 	CreateWorkspaceRole(ctx context.Context, req *CreateWorkspaceRoleRequest, opts ...http.CallOption) (rsp *WorkspaceRoleView, err error)
 	DeleteWorkspaceRole(ctx context.Context, req *DeleteWorkspaceRoleRequest, opts ...http.CallOption) (rsp *DeleteWorkspaceRoleResponse, err error)
@@ -284,6 +309,7 @@ type WorkspaceRoleServiceHTTPClient interface {
 	ListScopeAssignments(ctx context.Context, req *ListScopeAssignmentsRequest, opts ...http.CallOption) (rsp *ListScopeAssignmentsResponse, err error)
 	ListWorkspacePermissions(ctx context.Context, req *ListWorkspacePermissionsRequest, opts ...http.CallOption) (rsp *ListWorkspacePermissionsResponse, err error)
 	ListWorkspaceRoles(ctx context.Context, req *ListWorkspaceRolesRequest, opts ...http.CallOption) (rsp *ListWorkspaceRolesResponse, err error)
+	PreviewAssignment(ctx context.Context, req *PreviewAssignmentRequest, opts ...http.CallOption) (rsp *EffectivePermissionsView, err error)
 	ReplaceScopeAssignment(ctx context.Context, req *ReplaceScopeAssignmentRequest, opts ...http.CallOption) (rsp *ScopeAssignmentView, err error)
 	UpdateWorkspaceRole(ctx context.Context, req *UpdateWorkspaceRoleRequest, opts ...http.CallOption) (rsp *WorkspaceRoleView, err error)
 }
@@ -420,6 +446,23 @@ func (c *WorkspaceRoleServiceHTTPClientImpl) ListWorkspaceRoles(ctx context.Cont
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *WorkspaceRoleServiceHTTPClientImpl) PreviewAssignment(ctx context.Context, in *PreviewAssignmentRequest, opts ...http.CallOption) (*EffectivePermissionsView, error) {
+	var out EffectivePermissionsView
+	pattern := "/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissions"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkspaceRoleServicePreviewAssignment),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

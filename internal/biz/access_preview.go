@@ -71,6 +71,30 @@ func (c WorkspaceCatalog) effective(d Decision, r Resource) []EffectivePermissio
 	return permitted
 }
 
+// requireAssign returns nil when the user may assign roles in the scope that
+// contains r, and Forbidden otherwise. When they have no permission at all on r,
+// it returns NotFound, because nothing tells them that r exists. Every member
+// knows the workspace itself.
+func (c WorkspaceCatalog) requireAssign(state AccessState, userID string, r Resource) error {
+	if state.Decide(userID, r.ScopeID).Allows(AssignWorkspaceRoles) {
+		return nil
+	}
+	if r.Kind != WorkspaceResource && len(c.effective(state.DecideOn(userID, r), r)) == 0 {
+		return NotFound
+	}
+	return Forbidden
+}
+
+// requireAssigner is requireAssign for the scope with scopeID, by the state that
+// r reads. It fails as accessReader.ActorAccess does.
+func requireAssigner(ctx context.Context, r accessReader, c WorkspaceCatalog, actor Actor, workspaceID, scopeID string) error {
+	state, err := r.ActorAccess(ctx, actor, workspaceID, scopeID)
+	if err != nil {
+		return err
+	}
+	return c.requireAssign(state, actor.UserID, scopeResource(state.Scopes[scopeID]))
+}
+
 // FindResource returns the resource of one kind with id in the workspace, or
 // NotFound.
 type FindResource func(ctx context.Context, workspaceID, id string) (Resource, error)
@@ -83,6 +107,9 @@ type EffectiveAccessRepo interface {
 	MemberWorkspace(ctx context.Context, id, userID string) (Workspace, error)
 	// Scope returns the scope with id of the workspace, or NotFound.
 	Scope(ctx context.Context, workspaceID, id string) (Scope, error)
+	// WorkspaceAccess returns the state of the workspace at one moment, as
+	// WorkspaceRoleWriter.WorkspaceAccess does.
+	WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error)
 }
 
 // EffectiveAccessUsecase explains what members may do, with the decisions that
@@ -97,37 +124,81 @@ type EffectiveAccessUsecase struct {
 // Preview explains what the member with userID may do as Staff with the resource
 // of that kind and ID. Members may ask about themselves, and about others with
 // AssignWorkspaceRoles in the scope of the resource. It returns NotFound for a
-// resource that the workspace does not have and a user who is not a member.
+// user who is not a member, a resource that the workspace does not have, and one
+// other than the workspace itself where the actor has no permission at all.
 func (uc EffectiveAccessUsecase) Preview(ctx context.Context, actor Actor, workspaceID, userID string, kind ResourceKind, id string) (EffectiveAccess, error) {
-	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, actor.UserID)
+	userID = strings.ToLower(userID)
+	state, resource, err := uc.ask(ctx, actor, workspaceID, userID, kind, id)
 	if err != nil {
 		return EffectiveAccess{}, err
 	}
-	resource, err := uc.find(ctx, workspace.ID, kind, strings.ToLower(id))
+	return uc.explain(state, userID, resource), nil
+}
+
+// PreviewAssignment is Preview for the moment after proposed became the only
+// roles of the user at its scope. It stores nothing. The actor needs the
+// authority for the change as well, and PreviewAssignment fails as
+// WorkspaceRoleUsecase.ReplaceAssignment does.
+func (uc EffectiveAccessUsecase) PreviewAssignment(ctx context.Context, actor Actor, workspaceID, userID string, kind ResourceKind, id string, proposed ScopeRoles) (EffectiveAccess, error) {
+	userID = strings.ToLower(userID)
+	current, resource, err := uc.ask(ctx, actor, workspaceID, userID, kind, id)
 	if err != nil {
 		return EffectiveAccess{}, err
 	}
-	subject := Actor{UserID: strings.ToLower(userID), Identity: StaffIdentity}
-	if subject.UserID != actor.UserID {
-		if err := requirePermission(ctx, uc.Repo, actor, workspace.ID, resource.ScopeID, AssignWorkspaceRoles); err != nil {
-			return EffectiveAccess{}, err
-		}
-		if _, err := uc.Repo.MemberWorkspace(ctx, workspace.ID, subject.UserID); err != nil {
-			return EffectiveAccess{}, err
-		}
+	to := Assignee{UserID: userID, ScopeID: strings.ToLower(proposed.ScopeID)}
+	if err := requireAssigner(ctx, uc.Repo, uc.Catalog, actor, workspaceID, to.ScopeID); err != nil {
+		return EffectiveAccess{}, err
 	}
-	access := EffectiveAccess{UserID: subject.UserID, Resource: resource}
-	state, err := uc.Repo.ActorAccess(ctx, subject, workspace.ID, resource.ScopeID)
+	state, err := uc.Repo.WorkspaceAccess(ctx, workspaceID)
+	if err != nil {
+		return EffectiveAccess{}, err
+	}
+	after, err := state.reassign(actor.UserID, to, canonicalIDs(proposed.RoleIDs))
+	if err != nil {
+		return EffectiveAccess{}, err
+	}
+	if current.WorkspaceID == "" {
+		// No role helps a member whose Staff identity is disabled.
+		after = current
+	}
+	return uc.explain(after, userID, resource), nil
+}
+
+// ask finds the resource and what decides the access of the member with userID
+// to it, if the actor may know, as Preview describes. The state is empty for a
+// member whose Staff identity is disabled, who may do nothing.
+func (uc EffectiveAccessUsecase) ask(ctx context.Context, actor Actor, workspaceID, userID string, kind ResourceKind, id string) (AccessState, Resource, error) {
+	if _, err := uc.Repo.MemberWorkspace(ctx, workspaceID, actor.UserID); err != nil {
+		return AccessState{}, Resource{}, err
+	}
+	resource, err := uc.find(ctx, workspaceID, kind, strings.ToLower(id))
+	if err != nil {
+		return AccessState{}, Resource{}, err
+	}
+	own, err := uc.Repo.ActorAccess(ctx, actor, workspaceID, resource.ScopeID)
+	if err != nil {
+		return AccessState{}, Resource{}, err
+	}
+	err = uc.Catalog.requireAssign(own, actor.UserID, resource)
+	if userID == actor.UserID && (err == nil || errors.Is(err, Forbidden)) {
+		return own, resource, nil
+	}
+	if err != nil {
+		return AccessState{}, Resource{}, err
+	}
+	if _, err := uc.Repo.MemberWorkspace(ctx, workspaceID, userID); err != nil {
+		return AccessState{}, Resource{}, err
+	}
+	state, err := uc.Repo.ActorAccess(ctx, Actor{UserID: userID, Identity: StaffIdentity}, workspaceID, resource.ScopeID)
 	if errors.Is(err, Forbidden) {
-		// A member whose Staff identity is disabled may do nothing.
-		return access, nil
+		return AccessState{}, resource, nil
 	}
-	if err != nil {
-		return EffectiveAccess{}, err
-	}
-	access.Decision = state.DecideOn(subject.UserID, resource)
-	access.Permissions = uc.Catalog.effective(access.Decision, resource)
-	return access, nil
+	return state, resource, err
+}
+
+func (uc EffectiveAccessUsecase) explain(state AccessState, userID string, r Resource) EffectiveAccess {
+	decision := state.DecideOn(userID, r)
+	return EffectiveAccess{UserID: userID, Resource: r, Decision: decision, Permissions: uc.Catalog.effective(decision, r)}
 }
 
 func (uc EffectiveAccessUsecase) find(ctx context.Context, workspaceID string, kind ResourceKind, id string) (Resource, error) {

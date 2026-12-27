@@ -1296,6 +1296,82 @@ func (x *GetEffectivePermissionsRequest) GetResourceId() string {
 	return ""
 }
 
+type PreviewAssignmentRequest struct {
+	state         protoimpl.MessageState             `protogen:"open.v1"`
+	WorkspaceId   string                             `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	UserId        string                             `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	ResourceKind  string                             `protobuf:"bytes,3,opt,name=resource_kind,json=resourceKind,proto3" json:"resource_kind,omitempty"`
+	ResourceId    string                             `protobuf:"bytes,4,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
+	Proposed      *PreviewAssignmentRequest_Proposed `protobuf:"bytes,5,opt,name=proposed,proto3" json:"proposed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewAssignmentRequest) Reset() {
+	*x = PreviewAssignmentRequest{}
+	mi := &file_api_workspace_v1_role_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewAssignmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewAssignmentRequest) ProtoMessage() {}
+
+func (x *PreviewAssignmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_role_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewAssignmentRequest.ProtoReflect.Descriptor instead.
+func (*PreviewAssignmentRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_role_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *PreviewAssignmentRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *PreviewAssignmentRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *PreviewAssignmentRequest) GetResourceKind() string {
+	if x != nil {
+		return x.ResourceKind
+	}
+	return ""
+}
+
+func (x *PreviewAssignmentRequest) GetResourceId() string {
+	if x != nil {
+		return x.ResourceId
+	}
+	return ""
+}
+
+func (x *PreviewAssignmentRequest) GetProposed() *PreviewAssignmentRequest_Proposed {
+	if x != nil {
+		return x.Proposed
+	}
+	return nil
+}
+
 // EffectivePermissionsView explains what a member may do with one resource under
 // the Staff identity.
 type EffectivePermissionsView struct {
@@ -1317,7 +1393,7 @@ type EffectivePermissionsView struct {
 
 func (x *EffectivePermissionsView) Reset() {
 	*x = EffectivePermissionsView{}
-	mi := &file_api_workspace_v1_role_proto_msgTypes[21]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1329,7 +1405,7 @@ func (x *EffectivePermissionsView) String() string {
 func (*EffectivePermissionsView) ProtoMessage() {}
 
 func (x *EffectivePermissionsView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_role_proto_msgTypes[21]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1342,7 +1418,7 @@ func (x *EffectivePermissionsView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffectivePermissionsView.ProtoReflect.Descriptor instead.
 func (*EffectivePermissionsView) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_role_proto_rawDescGZIP(), []int{21}
+	return file_api_workspace_v1_role_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *EffectivePermissionsView) GetUserId() string {
@@ -1405,7 +1481,7 @@ type ScopeAssignmentView_User struct {
 
 func (x *ScopeAssignmentView_User) Reset() {
 	*x = ScopeAssignmentView_User{}
-	mi := &file_api_workspace_v1_role_proto_msgTypes[22]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1417,7 +1493,7 @@ func (x *ScopeAssignmentView_User) String() string {
 func (*ScopeAssignmentView_User) ProtoMessage() {}
 
 func (x *ScopeAssignmentView_User) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_role_proto_msgTypes[22]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1464,7 +1540,7 @@ type ScopeAssignmentView_Role struct {
 
 func (x *ScopeAssignmentView_Role) Reset() {
 	*x = ScopeAssignmentView_Role{}
-	mi := &file_api_workspace_v1_role_proto_msgTypes[23]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1476,7 +1552,7 @@ func (x *ScopeAssignmentView_Role) String() string {
 func (*ScopeAssignmentView_Role) ProtoMessage() {}
 
 func (x *ScopeAssignmentView_Role) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_role_proto_msgTypes[23]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1506,6 +1582,60 @@ func (x *ScopeAssignmentView_Role) GetName() string {
 	return ""
 }
 
+// Proposed is an assignment as ReplaceScopeAssignment would make it.
+type PreviewAssignmentRequest_Proposed struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	ScopeId string                 `protobuf:"bytes,1,opt,name=scope_id,json=scopeId,proto3" json:"scope_id,omitempty"`
+	// An empty list removes the assignment.
+	RoleIds       *AssignedRoleIds `protobuf:"bytes,2,opt,name=role_ids,json=roleIds,proto3" json:"role_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewAssignmentRequest_Proposed) Reset() {
+	*x = PreviewAssignmentRequest_Proposed{}
+	mi := &file_api_workspace_v1_role_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewAssignmentRequest_Proposed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewAssignmentRequest_Proposed) ProtoMessage() {}
+
+func (x *PreviewAssignmentRequest_Proposed) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_role_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewAssignmentRequest_Proposed.ProtoReflect.Descriptor instead.
+func (*PreviewAssignmentRequest_Proposed) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_role_proto_rawDescGZIP(), []int{21, 0}
+}
+
+func (x *PreviewAssignmentRequest_Proposed) GetScopeId() string {
+	if x != nil {
+		return x.ScopeId
+	}
+	return ""
+}
+
+func (x *PreviewAssignmentRequest_Proposed) GetRoleIds() *AssignedRoleIds {
+	if x != nil {
+		return x.RoleIds
+	}
+	return nil
+}
+
 type EffectivePermissionsView_Scope struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1516,7 +1646,7 @@ type EffectivePermissionsView_Scope struct {
 
 func (x *EffectivePermissionsView_Scope) Reset() {
 	*x = EffectivePermissionsView_Scope{}
-	mi := &file_api_workspace_v1_role_proto_msgTypes[24]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1528,7 +1658,7 @@ func (x *EffectivePermissionsView_Scope) String() string {
 func (*EffectivePermissionsView_Scope) ProtoMessage() {}
 
 func (x *EffectivePermissionsView_Scope) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_role_proto_msgTypes[24]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1541,7 +1671,7 @@ func (x *EffectivePermissionsView_Scope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffectivePermissionsView_Scope.ProtoReflect.Descriptor instead.
 func (*EffectivePermissionsView_Scope) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_role_proto_rawDescGZIP(), []int{21, 0}
+	return file_api_workspace_v1_role_proto_rawDescGZIP(), []int{22, 0}
 }
 
 func (x *EffectivePermissionsView_Scope) GetId() string {
@@ -1568,7 +1698,7 @@ type EffectivePermissionsView_Role struct {
 
 func (x *EffectivePermissionsView_Role) Reset() {
 	*x = EffectivePermissionsView_Role{}
-	mi := &file_api_workspace_v1_role_proto_msgTypes[25]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1580,7 +1710,7 @@ func (x *EffectivePermissionsView_Role) String() string {
 func (*EffectivePermissionsView_Role) ProtoMessage() {}
 
 func (x *EffectivePermissionsView_Role) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_role_proto_msgTypes[25]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1593,7 +1723,7 @@ func (x *EffectivePermissionsView_Role) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffectivePermissionsView_Role.ProtoReflect.Descriptor instead.
 func (*EffectivePermissionsView_Role) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_role_proto_rawDescGZIP(), []int{21, 1}
+	return file_api_workspace_v1_role_proto_rawDescGZIP(), []int{22, 1}
 }
 
 func (x *EffectivePermissionsView_Role) GetId() string {
@@ -1623,7 +1753,7 @@ type EffectivePermissionsView_Permission struct {
 
 func (x *EffectivePermissionsView_Permission) Reset() {
 	*x = EffectivePermissionsView_Permission{}
-	mi := &file_api_workspace_v1_role_proto_msgTypes[26]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1635,7 +1765,7 @@ func (x *EffectivePermissionsView_Permission) String() string {
 func (*EffectivePermissionsView_Permission) ProtoMessage() {}
 
 func (x *EffectivePermissionsView_Permission) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_role_proto_msgTypes[26]
+	mi := &file_api_workspace_v1_role_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1648,7 +1778,7 @@ func (x *EffectivePermissionsView_Permission) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use EffectivePermissionsView_Permission.ProtoReflect.Descriptor instead.
 func (*EffectivePermissionsView_Permission) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_role_proto_rawDescGZIP(), []int{21, 2}
+	return file_api_workspace_v1_role_proto_rawDescGZIP(), []int{22, 2}
 }
 
 func (x *EffectivePermissionsView_Permission) GetName() string {
@@ -1788,7 +1918,17 @@ const file_api_workspace_v1_role_proto_rawDesc = "" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12.\n" +
 	"\rresource_kind\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\fresourceKind\x12)\n" +
 	"\vresource_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\n" +
-	"resourceId\"\xef\x04\n" +
+	"resourceId\"\x81\x03\n" +
+	"\x18PreviewAssignmentRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12.\n" +
+	"\rresource_kind\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\fresourceKind\x12)\n" +
+	"\vresource_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\n" +
+	"resourceId\x12W\n" +
+	"\bproposed\x18\x05 \x01(\v23.api.workspace.v1.PreviewAssignmentRequest.ProposedB\x06\xbaH\x03\xc8\x01\x01R\bproposed\x1au\n" +
+	"\bProposed\x12#\n" +
+	"\bscope_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\ascopeId\x12D\n" +
+	"\brole_ids\x18\x02 \x01(\v2!.api.workspace.v1.AssignedRoleIdsB\x06\xbaH\x03\xc8\x01\x01R\aroleIds\"\xef\x04\n" +
 	"\x18EffectivePermissionsView\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12#\n" +
 	"\rresource_kind\x18\x02 \x01(\tR\fresourceKind\x12\x1f\n" +
@@ -1812,7 +1952,7 @@ const file_api_workspace_v1_role_proto_rawDesc = "" +
 	"conditions\x18\x03 \x03(\tR\n" +
 	"conditions\x12\x14\n" +
 	"\x05state\x18\x04 \x01(\tR\x05stateB\x11\n" +
-	"\x0f_deciding_scope2\xd8\x0e\n" +
+	"\x0f_deciding_scope2\xa2\x10\n" +
 	"\x14WorkspaceRoleService\x12\xbe\x01\n" +
 	"\x18ListWorkspacePermissions\x121.api.workspace.v1.ListWorkspacePermissionsRequest\x1a2.api.workspace.v1.ListWorkspacePermissionsResponse\";\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02/\x12-/api/v1/workspaces/{workspace_id}/permissions\x12\xa6\x01\n" +
 	"\x12ListWorkspaceRoles\x12+.api.workspace.v1.ListWorkspaceRolesRequest\x1a,.api.workspace.v1.ListWorkspaceRolesResponse\"5\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02)\x12'/api/v1/workspaces/{workspace_id}/roles\x12\xa3\x01\n" +
@@ -1823,7 +1963,8 @@ const file_api_workspace_v1_role_proto_rawDesc = "" +
 	"\x13DeleteWorkspaceRole\x12,.api.workspace.v1.DeleteWorkspaceRoleRequest\x1a-.api.workspace.v1.DeleteWorkspaceRoleResponse\"?\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x023*1/api/v1/workspaces/{workspace_id}/roles/{role_id}\x12\xc4\x01\n" +
 	"\x14ListScopeAssignments\x12-.api.workspace.v1.ListScopeAssignmentsRequest\x1a..api.workspace.v1.ListScopeAssignmentsResponse\"M\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02A\x12?/api/v1/workspaces/{workspace_id}/scopes/{scope_id}/assignments\x12\xcc\x01\n" +
 	"\x16ReplaceScopeAssignment\x12/.api.workspace.v1.ReplaceScopeAssignmentRequest\x1a%.api.workspace.v1.ScopeAssignmentView\"Z\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02N:\x01*\x1aI/api/v1/workspaces/{workspace_id}/scopes/{scope_id}/assignments/{user_id}\x12\xd0\x01\n" +
-	"\x17GetEffectivePermissions\x120.api.workspace.v1.GetEffectivePermissionsRequest\x1a*.api.workspace.v1.EffectivePermissionsView\"W\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02K\x12I/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissionsB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
+	"\x17GetEffectivePermissions\x120.api.workspace.v1.GetEffectivePermissionsRequest\x1a*.api.workspace.v1.EffectivePermissionsView\"W\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02K\x12I/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissions\x12\xc7\x01\n" +
+	"\x11PreviewAssignment\x12*.api.workspace.v1.PreviewAssignmentRequest\x1a*.api.workspace.v1.EffectivePermissionsView\"Z\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02N:\x01*\"I/api/v1/workspaces/{workspace_id}/members/{user_id}/effective-permissionsB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
 var (
 	file_api_workspace_v1_role_proto_rawDescOnce sync.Once
@@ -1837,7 +1978,7 @@ func file_api_workspace_v1_role_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_role_proto_rawDescData
 }
 
-var file_api_workspace_v1_role_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_api_workspace_v1_role_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_api_workspace_v1_role_proto_goTypes = []any{
 	(*WorkspacePermissionView)(nil),             // 0: api.workspace.v1.WorkspacePermissionView
 	(*WorkspaceGrant)(nil),                      // 1: api.workspace.v1.WorkspaceGrant
@@ -1860,57 +2001,63 @@ var file_api_workspace_v1_role_proto_goTypes = []any{
 	(*ListScopeAssignmentsResponse)(nil),        // 18: api.workspace.v1.ListScopeAssignmentsResponse
 	(*ReplaceScopeAssignmentRequest)(nil),       // 19: api.workspace.v1.ReplaceScopeAssignmentRequest
 	(*GetEffectivePermissionsRequest)(nil),      // 20: api.workspace.v1.GetEffectivePermissionsRequest
-	(*EffectivePermissionsView)(nil),            // 21: api.workspace.v1.EffectivePermissionsView
-	(*ScopeAssignmentView_User)(nil),            // 22: api.workspace.v1.ScopeAssignmentView.User
-	(*ScopeAssignmentView_Role)(nil),            // 23: api.workspace.v1.ScopeAssignmentView.Role
-	(*EffectivePermissionsView_Scope)(nil),      // 24: api.workspace.v1.EffectivePermissionsView.Scope
-	(*EffectivePermissionsView_Role)(nil),       // 25: api.workspace.v1.EffectivePermissionsView.Role
-	(*EffectivePermissionsView_Permission)(nil), // 26: api.workspace.v1.EffectivePermissionsView.Permission
-	(*timestamppb.Timestamp)(nil),               // 27: google.protobuf.Timestamp
+	(*PreviewAssignmentRequest)(nil),            // 21: api.workspace.v1.PreviewAssignmentRequest
+	(*EffectivePermissionsView)(nil),            // 22: api.workspace.v1.EffectivePermissionsView
+	(*ScopeAssignmentView_User)(nil),            // 23: api.workspace.v1.ScopeAssignmentView.User
+	(*ScopeAssignmentView_Role)(nil),            // 24: api.workspace.v1.ScopeAssignmentView.Role
+	(*PreviewAssignmentRequest_Proposed)(nil),   // 25: api.workspace.v1.PreviewAssignmentRequest.Proposed
+	(*EffectivePermissionsView_Scope)(nil),      // 26: api.workspace.v1.EffectivePermissionsView.Scope
+	(*EffectivePermissionsView_Role)(nil),       // 27: api.workspace.v1.EffectivePermissionsView.Role
+	(*EffectivePermissionsView_Permission)(nil), // 28: api.workspace.v1.EffectivePermissionsView.Permission
+	(*timestamppb.Timestamp)(nil),               // 29: google.protobuf.Timestamp
 }
 var file_api_workspace_v1_role_proto_depIdxs = []int32{
 	1,  // 0: api.workspace.v1.WorkspaceGrants.values:type_name -> api.workspace.v1.WorkspaceGrant
 	1,  // 1: api.workspace.v1.WorkspaceRoleView.grants:type_name -> api.workspace.v1.WorkspaceGrant
-	27, // 2: api.workspace.v1.WorkspaceRoleView.created_at:type_name -> google.protobuf.Timestamp
-	27, // 3: api.workspace.v1.WorkspaceRoleView.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 4: api.workspace.v1.ScopeAssignmentView.user:type_name -> api.workspace.v1.ScopeAssignmentView.User
-	23, // 5: api.workspace.v1.ScopeAssignmentView.roles:type_name -> api.workspace.v1.ScopeAssignmentView.Role
+	29, // 2: api.workspace.v1.WorkspaceRoleView.created_at:type_name -> google.protobuf.Timestamp
+	29, // 3: api.workspace.v1.WorkspaceRoleView.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 4: api.workspace.v1.ScopeAssignmentView.user:type_name -> api.workspace.v1.ScopeAssignmentView.User
+	24, // 5: api.workspace.v1.ScopeAssignmentView.roles:type_name -> api.workspace.v1.ScopeAssignmentView.Role
 	0,  // 6: api.workspace.v1.ListWorkspacePermissionsResponse.items:type_name -> api.workspace.v1.WorkspacePermissionView
 	3,  // 7: api.workspace.v1.ListWorkspaceRolesResponse.items:type_name -> api.workspace.v1.WorkspaceRoleView
 	2,  // 8: api.workspace.v1.CreateWorkspaceRoleRequest.grants:type_name -> api.workspace.v1.WorkspaceGrants
-	27, // 9: api.workspace.v1.UpdateWorkspaceRoleRequest.updated_at:type_name -> google.protobuf.Timestamp
+	29, // 9: api.workspace.v1.UpdateWorkspaceRoleRequest.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 10: api.workspace.v1.UpdateWorkspaceRoleRequest.grants:type_name -> api.workspace.v1.WorkspaceGrants
 	4,  // 11: api.workspace.v1.ListScopeAssignmentsResponse.items:type_name -> api.workspace.v1.ScopeAssignmentView
 	16, // 12: api.workspace.v1.ReplaceScopeAssignmentRequest.role_ids:type_name -> api.workspace.v1.AssignedRoleIds
 	15, // 13: api.workspace.v1.ReplaceScopeAssignmentRequest.expected_role_ids:type_name -> api.workspace.v1.ExpectedRoleIds
-	24, // 14: api.workspace.v1.EffectivePermissionsView.deciding_scope:type_name -> api.workspace.v1.EffectivePermissionsView.Scope
-	25, // 15: api.workspace.v1.EffectivePermissionsView.roles:type_name -> api.workspace.v1.EffectivePermissionsView.Role
-	26, // 16: api.workspace.v1.EffectivePermissionsView.permissions:type_name -> api.workspace.v1.EffectivePermissionsView.Permission
-	5,  // 17: api.workspace.v1.WorkspaceRoleService.ListWorkspacePermissions:input_type -> api.workspace.v1.ListWorkspacePermissionsRequest
-	7,  // 18: api.workspace.v1.WorkspaceRoleService.ListWorkspaceRoles:input_type -> api.workspace.v1.ListWorkspaceRolesRequest
-	9,  // 19: api.workspace.v1.WorkspaceRoleService.GetWorkspaceRole:input_type -> api.workspace.v1.GetWorkspaceRoleRequest
-	10, // 20: api.workspace.v1.WorkspaceRoleService.CreateWorkspaceRole:input_type -> api.workspace.v1.CreateWorkspaceRoleRequest
-	11, // 21: api.workspace.v1.WorkspaceRoleService.DuplicateWorkspaceRole:input_type -> api.workspace.v1.DuplicateWorkspaceRoleRequest
-	12, // 22: api.workspace.v1.WorkspaceRoleService.UpdateWorkspaceRole:input_type -> api.workspace.v1.UpdateWorkspaceRoleRequest
-	13, // 23: api.workspace.v1.WorkspaceRoleService.DeleteWorkspaceRole:input_type -> api.workspace.v1.DeleteWorkspaceRoleRequest
-	17, // 24: api.workspace.v1.WorkspaceRoleService.ListScopeAssignments:input_type -> api.workspace.v1.ListScopeAssignmentsRequest
-	19, // 25: api.workspace.v1.WorkspaceRoleService.ReplaceScopeAssignment:input_type -> api.workspace.v1.ReplaceScopeAssignmentRequest
-	20, // 26: api.workspace.v1.WorkspaceRoleService.GetEffectivePermissions:input_type -> api.workspace.v1.GetEffectivePermissionsRequest
-	6,  // 27: api.workspace.v1.WorkspaceRoleService.ListWorkspacePermissions:output_type -> api.workspace.v1.ListWorkspacePermissionsResponse
-	8,  // 28: api.workspace.v1.WorkspaceRoleService.ListWorkspaceRoles:output_type -> api.workspace.v1.ListWorkspaceRolesResponse
-	3,  // 29: api.workspace.v1.WorkspaceRoleService.GetWorkspaceRole:output_type -> api.workspace.v1.WorkspaceRoleView
-	3,  // 30: api.workspace.v1.WorkspaceRoleService.CreateWorkspaceRole:output_type -> api.workspace.v1.WorkspaceRoleView
-	3,  // 31: api.workspace.v1.WorkspaceRoleService.DuplicateWorkspaceRole:output_type -> api.workspace.v1.WorkspaceRoleView
-	3,  // 32: api.workspace.v1.WorkspaceRoleService.UpdateWorkspaceRole:output_type -> api.workspace.v1.WorkspaceRoleView
-	14, // 33: api.workspace.v1.WorkspaceRoleService.DeleteWorkspaceRole:output_type -> api.workspace.v1.DeleteWorkspaceRoleResponse
-	18, // 34: api.workspace.v1.WorkspaceRoleService.ListScopeAssignments:output_type -> api.workspace.v1.ListScopeAssignmentsResponse
-	4,  // 35: api.workspace.v1.WorkspaceRoleService.ReplaceScopeAssignment:output_type -> api.workspace.v1.ScopeAssignmentView
-	21, // 36: api.workspace.v1.WorkspaceRoleService.GetEffectivePermissions:output_type -> api.workspace.v1.EffectivePermissionsView
-	27, // [27:37] is the sub-list for method output_type
-	17, // [17:27] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	25, // 14: api.workspace.v1.PreviewAssignmentRequest.proposed:type_name -> api.workspace.v1.PreviewAssignmentRequest.Proposed
+	26, // 15: api.workspace.v1.EffectivePermissionsView.deciding_scope:type_name -> api.workspace.v1.EffectivePermissionsView.Scope
+	27, // 16: api.workspace.v1.EffectivePermissionsView.roles:type_name -> api.workspace.v1.EffectivePermissionsView.Role
+	28, // 17: api.workspace.v1.EffectivePermissionsView.permissions:type_name -> api.workspace.v1.EffectivePermissionsView.Permission
+	16, // 18: api.workspace.v1.PreviewAssignmentRequest.Proposed.role_ids:type_name -> api.workspace.v1.AssignedRoleIds
+	5,  // 19: api.workspace.v1.WorkspaceRoleService.ListWorkspacePermissions:input_type -> api.workspace.v1.ListWorkspacePermissionsRequest
+	7,  // 20: api.workspace.v1.WorkspaceRoleService.ListWorkspaceRoles:input_type -> api.workspace.v1.ListWorkspaceRolesRequest
+	9,  // 21: api.workspace.v1.WorkspaceRoleService.GetWorkspaceRole:input_type -> api.workspace.v1.GetWorkspaceRoleRequest
+	10, // 22: api.workspace.v1.WorkspaceRoleService.CreateWorkspaceRole:input_type -> api.workspace.v1.CreateWorkspaceRoleRequest
+	11, // 23: api.workspace.v1.WorkspaceRoleService.DuplicateWorkspaceRole:input_type -> api.workspace.v1.DuplicateWorkspaceRoleRequest
+	12, // 24: api.workspace.v1.WorkspaceRoleService.UpdateWorkspaceRole:input_type -> api.workspace.v1.UpdateWorkspaceRoleRequest
+	13, // 25: api.workspace.v1.WorkspaceRoleService.DeleteWorkspaceRole:input_type -> api.workspace.v1.DeleteWorkspaceRoleRequest
+	17, // 26: api.workspace.v1.WorkspaceRoleService.ListScopeAssignments:input_type -> api.workspace.v1.ListScopeAssignmentsRequest
+	19, // 27: api.workspace.v1.WorkspaceRoleService.ReplaceScopeAssignment:input_type -> api.workspace.v1.ReplaceScopeAssignmentRequest
+	20, // 28: api.workspace.v1.WorkspaceRoleService.GetEffectivePermissions:input_type -> api.workspace.v1.GetEffectivePermissionsRequest
+	21, // 29: api.workspace.v1.WorkspaceRoleService.PreviewAssignment:input_type -> api.workspace.v1.PreviewAssignmentRequest
+	6,  // 30: api.workspace.v1.WorkspaceRoleService.ListWorkspacePermissions:output_type -> api.workspace.v1.ListWorkspacePermissionsResponse
+	8,  // 31: api.workspace.v1.WorkspaceRoleService.ListWorkspaceRoles:output_type -> api.workspace.v1.ListWorkspaceRolesResponse
+	3,  // 32: api.workspace.v1.WorkspaceRoleService.GetWorkspaceRole:output_type -> api.workspace.v1.WorkspaceRoleView
+	3,  // 33: api.workspace.v1.WorkspaceRoleService.CreateWorkspaceRole:output_type -> api.workspace.v1.WorkspaceRoleView
+	3,  // 34: api.workspace.v1.WorkspaceRoleService.DuplicateWorkspaceRole:output_type -> api.workspace.v1.WorkspaceRoleView
+	3,  // 35: api.workspace.v1.WorkspaceRoleService.UpdateWorkspaceRole:output_type -> api.workspace.v1.WorkspaceRoleView
+	14, // 36: api.workspace.v1.WorkspaceRoleService.DeleteWorkspaceRole:output_type -> api.workspace.v1.DeleteWorkspaceRoleResponse
+	18, // 37: api.workspace.v1.WorkspaceRoleService.ListScopeAssignments:output_type -> api.workspace.v1.ListScopeAssignmentsResponse
+	4,  // 38: api.workspace.v1.WorkspaceRoleService.ReplaceScopeAssignment:output_type -> api.workspace.v1.ScopeAssignmentView
+	22, // 39: api.workspace.v1.WorkspaceRoleService.GetEffectivePermissions:output_type -> api.workspace.v1.EffectivePermissionsView
+	22, // 40: api.workspace.v1.WorkspaceRoleService.PreviewAssignment:output_type -> api.workspace.v1.EffectivePermissionsView
+	30, // [30:41] is the sub-list for method output_type
+	19, // [19:30] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_role_proto_init() }
@@ -1921,14 +2068,14 @@ func file_api_workspace_v1_role_proto_init() {
 	file_api_workspace_v1_role_proto_msgTypes[7].OneofWrappers = []any{}
 	file_api_workspace_v1_role_proto_msgTypes[12].OneofWrappers = []any{}
 	file_api_workspace_v1_role_proto_msgTypes[17].OneofWrappers = []any{}
-	file_api_workspace_v1_role_proto_msgTypes[21].OneofWrappers = []any{}
+	file_api_workspace_v1_role_proto_msgTypes[22].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_role_proto_rawDesc), len(file_api_workspace_v1_role_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   27,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

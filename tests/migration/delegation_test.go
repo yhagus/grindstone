@@ -122,7 +122,7 @@ func testDelegation(t *testing.T, a identityAdmin) {
 		s.edit(t, lead, inner, `"name":"Opened","grants":`+jsonOf(all("membership.invite")), 403, "DELEGATION_EXCEEDED")
 		s.requireRole(t, inner)
 		s.requireHeld(t, before...)
-		s.replace(t, lead, restricted, insider, nil, []workspaceRole{inner}, 403, "AUTH_FORBIDDEN")
+		s.replace(t, lead, restricted, insider, nil, []workspaceRole{inner}, 404, "NOT_FOUND")
 		inner = s.edit(t, lead, inner, `"name":"Renamed inside"`, 200, "")
 
 		// The same role in the open part of the workspace is theirs to change.
@@ -178,7 +178,7 @@ func testOwnerRecovery(t *testing.T, a identityAdmin) {
 		// The recovery ends at the workspace itself.
 		s.requireManages(t, s.owner, s.w.ID, true)
 		s.requireManages(t, s.owner, project, false)
-		s.replace(t, s.owner, project, s.w.OwnerID, []workspaceRole{owner}, nil, 403, "AUTH_FORBIDDEN")
+		s.replace(t, s.owner, project, s.w.OwnerID, []workspaceRole{owner}, nil, 404, "NOT_FOUND")
 
 		// They hold none of these grants and can hand them out all the same.
 		apiHTTP(t, a.base, "POST", s.path("roles/"+owner.ID+"/duplicate"), `{"name":"Spare"}`, s.owner, 201, "")
@@ -214,7 +214,7 @@ func testTransferredPresets(t *testing.T, a identityAdmin) {
 		s.replace(t, s.owner, s.w.ID, s.w.OwnerID, []workspaceRole{owner, extra}, []workspaceRole{owner}, 200, "")
 		a.transfer(t, s.owner, s.w.ID, heir, 200, "")
 		s.requireHeld(t, "handing-heir "+s.w.ID+" Boss+Guest", "handing-over "+s.w.ID+" Extra+Member", "handing-over "+project+" Boss")
-		apiHTTP(t, a.base, "GET", s.path("roles"), "", s.owner, 403, "AUTH_FORBIDDEN")
+		apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Late", nil), s.owner, 403, "AUTH_FORBIDDEN")
 		apiHTTP(t, a.base, "GET", s.path("invitations"), "", heirToken, 200, "")
 	})
 	t.Run("without a preset for members", func(t *testing.T) {

@@ -62,6 +62,20 @@ message MemberView {
 // WorkspaceInvitationView is what a manager of the workspace sees. It does not
 // tell whether the address has an account.
 message WorkspaceInvitationView {
+  // Assignment holds the roles that whoever accepts receives at one scope.
+  message Assignment {
+    message Scope {
+      string id = 1;
+      string kind = 2;
+    }
+    message Role {
+      string id = 1;
+      string name = 2;
+    }
+    Scope scope = 1;
+    // By name.
+    repeated Role roles = 2;
+  }
   string id = 1;
   string email = 2;
   string status = 3;
@@ -69,6 +83,9 @@ message WorkspaceInvitationView {
   google.protobuf.Timestamp expires_at = 5;
   google.protobuf.Timestamp accepted_at = 6;
   google.protobuf.Timestamp revoked_at = 7;
+  // Empty when the invitation confers no roles. Closed
+  // invitations no longer name roles that were deleted since.
+  repeated Assignment assignments = 8;
 }
 
 // ReceivedInvitationView is what the invited user sees.
@@ -113,8 +130,21 @@ message ListWorkspaceInvitationsResponse {
   int32 limit = 4;
 }
 message IssueWorkspaceInvitationRequest {
+  message Assignment {
+    string scope_id = 1 [(buf.validate.field).string.uuid = true];
+    repeated string role_ids = 2 [(buf.validate.field).repeated = {min_items: 1 max_items: 50 unique: true items: {string: {uuid: true}}}];
+  }
   string workspace_id = 1;
   string email = 2 [(buf.validate.field).string.email = true];
+  // Without assignments the invitation confers membership and no roles.
+  repeated Assignment assignments = 3 [
+    (buf.validate.field).repeated.max_items = 20,
+    (buf.validate.field).cel = {
+      id: "assignments.scopes"
+      message: "Name each scope once"
+      expression: "this.map(a, a.scope_id.lowerAscii()).unique()"
+    }
+  ];
 }
 message WithdrawWorkspaceInvitationRequest {
   string workspace_id = 1;

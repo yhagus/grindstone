@@ -39,6 +39,12 @@ func newWorkspaceRole(workspaceID, name, description string, grants []Grant) (Wo
 	return WorkspaceRole{ID: id.String(), WorkspaceID: workspaceID, Name: name, Description: description, Grants: distinctGrants(grants)}, nil
 }
 
+// ScopeRoles names the roles to assign at one scope.
+type ScopeRoles struct {
+	ScopeID string
+	RoleIDs []string
+}
+
 // ScopeAssignment is what one user holds at one scope itself.
 type ScopeAssignment struct {
 	UserID, Name, Email string
@@ -140,6 +146,9 @@ func SeedWorkspacePresets(ctx context.Context, repo PresetRepo, catalog Workspac
 // WorkspaceRoleRepo stores the roles of workspaces and their assignments.
 type WorkspaceRoleRepo interface {
 	accessReader
+	// ActorWorkspaceAccess returns every scope of the workspace and what the
+	// actor holds there. It fails as ActorAccess does.
+	ActorWorkspaceAccess(ctx context.Context, actor Actor, workspaceID string) (AccessState, error)
 	// MemberWorkspace returns the workspace with id to a member and NotFound to
 	// anyone else.
 	MemberWorkspace(ctx context.Context, id, userID string) (Workspace, error)
@@ -168,7 +177,8 @@ type WorkspaceRoleWriter interface {
 	// IsMember reports whether the user is a member of the workspace.
 	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
 	// WorkspaceAccess returns every scope, role and assignment of the workspace,
-	// also those of users whose Staff identity is disabled.
+	// also those of users whose Staff identity is disabled. Its assignments
+	// include what the open invitations confer.
 	WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error)
 
 	// WorkspaceRole returns the role with id of the workspace, or NotFound.

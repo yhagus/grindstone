@@ -83,6 +83,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("workflows", testWorkflows)
 	t.Run("transitions", testTransitions)
 	t.Run("transition requirements", testTransitionRequirements)
+	t.Run("workflow impact", testWorkflowImpact)
 	t.Run("projects", testProjects)
 	t.Run("tree", testTree)
 	t.Run("sharing", testSharing)

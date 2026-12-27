@@ -69,6 +69,10 @@ func (s *TreeService) GetListWorkflow(ctx context.Context, in *v1.GetListWorkflo
 	return listWorkflowView(effective), nil
 }
 
+func (s *TreeService) GetListWorkflowImpact(ctx context.Context, in *v1.GetListWorkflowImpactRequest) (*v1.WorkflowImpact, error) {
+	return impactReply(s.Tree.WorkflowImpact(ctx, CurrentActor(ctx), in.WorkspaceId, in.ListId, in.GetWorkflowId()))
+}
+
 func (s *TreeService) UpdateFolder(ctx context.Context, in *v1.UpdateFolderRequest) (*v1.NodeView, error) {
 	return nodeReply(s.Tree.Update(ctx, CurrentActor(ctx), in.WorkspaceId, biz.FolderNode, in.FolderId,
 		biz.NodePatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Icon: in.Icon}))
@@ -76,7 +80,8 @@ func (s *TreeService) UpdateFolder(ctx context.Context, in *v1.UpdateFolderReque
 
 func (s *TreeService) UpdateList(ctx context.Context, in *v1.UpdateListRequest) (*v1.NodeView, error) {
 	return nodeReply(s.Tree.Update(ctx, CurrentActor(ctx), in.WorkspaceId, biz.ListNode, in.ListId,
-		biz.NodePatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Icon: in.Icon, WorkflowID: in.WorkflowId}))
+		biz.NodePatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Icon: in.Icon, WorkflowID: in.WorkflowId,
+			WorkflowSwitch: workflowSwitch(in.ImpactRevision, in.StatusReplacements)}))
 }
 
 func (s *TreeService) MoveFolder(ctx context.Context, in *v1.MoveFolderRequest) (*v1.NodeView, error) {

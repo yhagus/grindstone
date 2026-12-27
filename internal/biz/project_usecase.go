@@ -211,6 +211,7 @@ type ProjectPatch struct {
 	TimeZone                  *string
 	// WorkflowID is empty for none.
 	WorkflowID *string
+	WorkflowSwitch
 	// Features name every feature once, in the new order.
 	Features *[]FeatureSetting
 }
@@ -253,8 +254,8 @@ func (patch ProjectPatch) details() map[string]any {
 // Update applies patch to the project with id. It needs UpdateProject in the
 // project, and AssignWorkspaceRoles there to change whether it is private, which
 // setRestricted describes. It returns ProjectArchived, ProjectChanged when the
-// project is no longer as the patch started from, UnknownFeatures, and otherwise
-// fails as Create does. The lead and the default assignee are checked when they
+// project is no longer as the patch started from, UnknownFeatures, what WorkflowSwitch
+// describes, and otherwise fails as Create does. The lead and the default assignee are checked when they
 // change and when the visibility does, so that a project keeps those who lost
 // access later. A former identifier stays with the project, which can return to it.
 func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, id string, patch ProjectPatch) (_ ReachedProject, err error) {
@@ -262,6 +263,7 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 	patch.LeadID, patch.DefaultAssigneeID, patch.WorkflowID = lowered(patch.LeadID), lowered(patch.DefaultAssigneeID), lowered(patch.WorkflowID)
 	details := patch.details()
 	details["project_id"] = id
+	patch.describe(details)
 	event := AuditEvent{Action: AuditProjectUpdate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: details}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var saved ReachedProject
@@ -296,8 +298,15 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 		}
 		after := before
 		patch.apply(&after)
-		if after.WorkflowID != before.WorkflowID {
+		if after.WorkflowID != before.WorkflowID || patch.asked() {
 			if err := requireWorkflow(ctx, w, workspace.ID, after.WorkflowID); err != nil {
+				return err
+			}
+			affected, err := changeDefault(ctx, w, before, after)
+			if err != nil {
+				return err
+			}
+			if err := patch.follow(ctx, w, actor, affected, details); err != nil {
 				return err
 			}
 		}
@@ -330,6 +339,41 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 		return ReachedProject{}, err
 	}
 	return saved, nil
+}
+
+// WorkflowImpact returns what choosing the workflow with workflowID, empty for none, as
+// the default of the project with id would touch. It changes nothing, needs UpdateProject
+// in the project and returns UnknownWorkflow.
+func (uc ProjectUsecase) WorkflowImpact(ctx context.Context, actor Actor, workspaceID, id, workflowID string) (impact WorkflowImpact, err error) {
+	workflowID = strings.ToLower(workflowID)
+	err = uc.Repo.WithProjectSnapshot(ctx, func(r ProjectSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		before, err := r.Project(ctx, workspace.ID, id)
+		if err != nil {
+			return err
+		}
+		if _, err := requireReached(ctx, r, actor, workspace.ID, before.ID, UpdateProject); err != nil {
+			return err
+		}
+		if err := requireWorkflow(ctx, r, workspace.ID, workflowID); err != nil {
+			return err
+		}
+		after := before
+		after.WorkflowID = workflowID
+		affected, err := changeDefault(ctx, r, before, after)
+		if err != nil {
+			return err
+		}
+		impact, err = affected.preview(ctx, r, actor)
+		return err
+	})
+	if err != nil {
+		return WorkflowImpact{}, err
+	}
+	return impact, nil
 }
 
 // Archive sets the project with id aside, as the actor last saw it at from. It

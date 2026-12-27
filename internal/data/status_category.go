@@ -42,7 +42,7 @@ func (s *Store) WithStatusCategoryTransaction(ctx context.Context, fn func(biz.S
 }
 
 func (w workspaceWriter) StatusCategories(ctx context.Context, workspaceID string) ([]biz.StatusCategory, error) {
-	return (&Store{w.tx}).StatusCategories(ctx, workspaceID)
+	return (&Store{db: w.tx}).StatusCategories(ctx, workspaceID)
 }
 
 func (w workspaceWriter) StatusCategory(ctx context.Context, workspaceID, id string) (biz.StatusCategory, error) {

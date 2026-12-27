@@ -19,18 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TreeService_GetTree_FullMethodName          = "/api.workspace.v1.TreeService/GetTree"
-	TreeService_ListProjectLists_FullMethodName = "/api.workspace.v1.TreeService/ListProjectLists"
-	TreeService_CreateFolder_FullMethodName     = "/api.workspace.v1.TreeService/CreateFolder"
-	TreeService_CreateList_FullMethodName       = "/api.workspace.v1.TreeService/CreateList"
-	TreeService_GetFolder_FullMethodName        = "/api.workspace.v1.TreeService/GetFolder"
-	TreeService_GetList_FullMethodName          = "/api.workspace.v1.TreeService/GetList"
-	TreeService_GetListWorkflow_FullMethodName  = "/api.workspace.v1.TreeService/GetListWorkflow"
-	TreeService_UpdateFolder_FullMethodName     = "/api.workspace.v1.TreeService/UpdateFolder"
-	TreeService_UpdateList_FullMethodName       = "/api.workspace.v1.TreeService/UpdateList"
-	TreeService_MoveFolder_FullMethodName       = "/api.workspace.v1.TreeService/MoveFolder"
-	TreeService_RestrictFolder_FullMethodName   = "/api.workspace.v1.TreeService/RestrictFolder"
-	TreeService_MoveList_FullMethodName         = "/api.workspace.v1.TreeService/MoveList"
+	TreeService_GetTree_FullMethodName               = "/api.workspace.v1.TreeService/GetTree"
+	TreeService_ListProjectLists_FullMethodName      = "/api.workspace.v1.TreeService/ListProjectLists"
+	TreeService_CreateFolder_FullMethodName          = "/api.workspace.v1.TreeService/CreateFolder"
+	TreeService_CreateList_FullMethodName            = "/api.workspace.v1.TreeService/CreateList"
+	TreeService_GetFolder_FullMethodName             = "/api.workspace.v1.TreeService/GetFolder"
+	TreeService_GetList_FullMethodName               = "/api.workspace.v1.TreeService/GetList"
+	TreeService_GetListWorkflow_FullMethodName       = "/api.workspace.v1.TreeService/GetListWorkflow"
+	TreeService_GetListWorkflowImpact_FullMethodName = "/api.workspace.v1.TreeService/GetListWorkflowImpact"
+	TreeService_UpdateFolder_FullMethodName          = "/api.workspace.v1.TreeService/UpdateFolder"
+	TreeService_UpdateList_FullMethodName            = "/api.workspace.v1.TreeService/UpdateList"
+	TreeService_MoveFolder_FullMethodName            = "/api.workspace.v1.TreeService/MoveFolder"
+	TreeService_RestrictFolder_FullMethodName        = "/api.workspace.v1.TreeService/RestrictFolder"
+	TreeService_MoveList_FullMethodName              = "/api.workspace.v1.TreeService/MoveList"
 )
 
 // TreeServiceClient is the client API for TreeService service.
@@ -47,6 +48,9 @@ type TreeServiceClient interface {
 	GetFolder(ctx context.Context, in *GetFolderRequest, opts ...grpc.CallOption) (*NodeView, error)
 	GetList(ctx context.Context, in *GetListRequest, opts ...grpc.CallOption) (*NodeView, error)
 	GetListWorkflow(ctx context.Context, in *GetListWorkflowRequest, opts ...grpc.CallOption) (*ListWorkflowView, error)
+	// GetListWorkflowImpact tells what another workflow for the list would touch, and
+	// changes nothing.
+	GetListWorkflowImpact(ctx context.Context, in *GetListWorkflowImpactRequest, opts ...grpc.CallOption) (*WorkflowImpact, error)
 	UpdateFolder(ctx context.Context, in *UpdateFolderRequest, opts ...grpc.CallOption) (*NodeView, error)
 	UpdateList(ctx context.Context, in *UpdateListRequest, opts ...grpc.CallOption) (*NodeView, error)
 	MoveFolder(ctx context.Context, in *MoveFolderRequest, opts ...grpc.CallOption) (*NodeView, error)
@@ -132,6 +136,16 @@ func (c *treeServiceClient) GetListWorkflow(ctx context.Context, in *GetListWork
 	return out, nil
 }
 
+func (c *treeServiceClient) GetListWorkflowImpact(ctx context.Context, in *GetListWorkflowImpactRequest, opts ...grpc.CallOption) (*WorkflowImpact, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkflowImpact)
+	err := c.cc.Invoke(ctx, TreeService_GetListWorkflowImpact_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *treeServiceClient) UpdateFolder(ctx context.Context, in *UpdateFolderRequest, opts ...grpc.CallOption) (*NodeView, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(NodeView)
@@ -196,6 +210,9 @@ type TreeServiceServer interface {
 	GetFolder(context.Context, *GetFolderRequest) (*NodeView, error)
 	GetList(context.Context, *GetListRequest) (*NodeView, error)
 	GetListWorkflow(context.Context, *GetListWorkflowRequest) (*ListWorkflowView, error)
+	// GetListWorkflowImpact tells what another workflow for the list would touch, and
+	// changes nothing.
+	GetListWorkflowImpact(context.Context, *GetListWorkflowImpactRequest) (*WorkflowImpact, error)
 	UpdateFolder(context.Context, *UpdateFolderRequest) (*NodeView, error)
 	UpdateList(context.Context, *UpdateListRequest) (*NodeView, error)
 	MoveFolder(context.Context, *MoveFolderRequest) (*NodeView, error)
@@ -231,6 +248,9 @@ func (UnimplementedTreeServiceServer) GetList(context.Context, *GetListRequest) 
 }
 func (UnimplementedTreeServiceServer) GetListWorkflow(context.Context, *GetListWorkflowRequest) (*ListWorkflowView, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetListWorkflow not implemented")
+}
+func (UnimplementedTreeServiceServer) GetListWorkflowImpact(context.Context, *GetListWorkflowImpactRequest) (*WorkflowImpact, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetListWorkflowImpact not implemented")
 }
 func (UnimplementedTreeServiceServer) UpdateFolder(context.Context, *UpdateFolderRequest) (*NodeView, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateFolder not implemented")
@@ -394,6 +414,24 @@ func _TreeService_GetListWorkflow_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TreeService_GetListWorkflowImpact_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetListWorkflowImpactRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TreeServiceServer).GetListWorkflowImpact(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TreeService_GetListWorkflowImpact_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TreeServiceServer).GetListWorkflowImpact(ctx, req.(*GetListWorkflowImpactRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _TreeService_UpdateFolder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UpdateFolderRequest)
 	if err := dec(in); err != nil {
@@ -518,6 +556,10 @@ var TreeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetListWorkflow",
 			Handler:    _TreeService_GetListWorkflow_Handler,
+		},
+		{
+			MethodName: "GetListWorkflowImpact",
+			Handler:    _TreeService_GetListWorkflowImpact_Handler,
 		},
 		{
 			MethodName: "UpdateFolder",

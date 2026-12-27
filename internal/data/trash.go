@@ -90,7 +90,7 @@ func (s *Store) ExpiredDeletions(ctx context.Context, now time.Time, after strin
 }
 
 func (w workspaceWriter) TrashRetention(ctx context.Context, workspaceID string) (int, error) {
-	return (&Store{w.tx}).TrashRetention(ctx, workspaceID)
+	return (&Store{db: w.tx}).TrashRetention(ctx, workspaceID)
 }
 
 func (w workspaceWriter) SetTrashRetention(ctx context.Context, workspaceID string, days int) error {

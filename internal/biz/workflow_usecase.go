@@ -321,6 +321,76 @@ func (uc WorkflowUsecase) DeleteTransition(ctx context.Context, actor Actor, wor
 	return err
 }
 
+// PreviewRetirement returns what retiring the statuses with statusIDs would touch, and
+// changes nothing. It returns UnknownStatus when the workflow does not have one of them.
+func (uc WorkflowUsecase) PreviewRetirement(ctx context.Context, actor Actor, workspaceID, id string, statusIDs []string) (impact WorkflowImpact, err error) {
+	err = uc.read(ctx, actor, workspaceID, func(r WorkflowSnapshot, state AccessState) error {
+		if !state.Decide(actor.UserID, state.WorkspaceID).Allows(ManageWorkflows) {
+			return Forbidden
+		}
+		wf, err := r.Workflow(ctx, state.WorkspaceID, id)
+		if err != nil {
+			return err
+		}
+		places, err := r.WorkflowPlaces(ctx, state.WorkspaceID, "")
+		if err != nil {
+			return err
+		}
+		affected, found := places.retire(wf, loweredIDs(statusIDs))
+		if !found {
+			return UnknownStatus
+		}
+		impact, err = affected.preview(ctx, r, actor)
+		return err
+	})
+	if err != nil {
+		return WorkflowImpact{}, err
+	}
+	return impact, nil
+}
+
+// Retire removes the statuses that retired names, each once, all of them or none. Work
+// items in one of them move to its replacement, also those in the Trash. The transitions
+// of a retired status end with their grants, and the replacement receives neither. A
+// workflow can lose all of its statuses.
+//
+// from is as for AddStatus, and revision that of the impact that the actor saw. Retire
+// returns WorkflowChanged as Update does, InvalidRetirement for a status or replacement
+// that the workflow does not have or that is retired itself, ImpactChanged, and
+// StatusReplacementRequired for a status with work items and no replacement.
+func (uc WorkflowUsecase) Retire(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, revision string, retired []StatusReplacement) (Workflow, error) {
+	move := statusMove{replacements: loweredReplacements(retired), refused: InvalidRetirement, revision: &revision}
+	statusIDs := make([]string, len(retired))
+	for i, r := range move.replacements {
+		statusIDs[i] = r.StatusID
+	}
+	details := map[string]any{"statuses": move.details(nil, nil)}
+	return uc.change(ctx, actor, workspaceID, id, workflowChange{
+		from: &from, action: AuditWorkflowStatusRetire, details: details,
+		apply: func(w WorkflowWriter, wf *Workflow) error {
+			places, err := w.WorkflowPlaces(ctx, wf.WorkspaceID, "")
+			if err != nil {
+				return err
+			}
+			affected, found := places.retire(*wf, statusIDs)
+			if !found {
+				return InvalidRetirement
+			}
+			err = affected.carryOut(ctx, w, actor, move, func(named []map[string]any) { details["statuses"] = named })
+			if err != nil {
+				return err
+			}
+			revoked, err := w.RevokeTransitions(ctx, wf.WorkspaceID, affected.workflow.Transitions)
+			if err != nil {
+				return err
+			}
+			details["grants"] = roleGrantDetails(revoked)
+			wf.Statuses = affected.statuses
+			return w.DeleteStatuses(ctx, wf.WorkspaceID, statusIDs)
+		},
+	})
+}
+
 // Delete removes the workflow with id, its statuses and its transitions with their
 // grants. It returns WorkflowInUse while a project or list names it, also one in the
 // Trash, because that can return.

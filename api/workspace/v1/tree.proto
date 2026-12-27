@@ -42,6 +42,12 @@ service TreeService {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/lists/{list_id}/workflow"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // GetListWorkflowImpact tells what another workflow for the list would touch, and
+  // changes nothing.
+  rpc GetListWorkflowImpact(GetListWorkflowImpactRequest) returns (WorkflowImpact) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/lists/{list_id}/workflow-impact"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc UpdateFolder(UpdateFolderRequest) returns (NodeView) {
     option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/folders/{folder_id}" body: "*"};
     option (api.policy.v1.access) = {staff: true};
@@ -229,6 +235,19 @@ message UpdateListRequest {
   optional string icon = 5 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
   // A workflow of the workspace. Empty makes the list follow its project.
   optional string workflow_id = 6 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // Where the work items go whose status the new workflow does not have.
+  StatusReplacements status_replacements = 7;
+  // That of the WorkflowImpact that the caller saw.
+  optional string impact_revision = 8 [(buf.validate.field).string = {min_len: 1 max_len: 128}];
+}
+message GetListWorkflowImpactRequest {
+  string workspace_id = 1;
+  string list_id = 2;
+  // A workflow of the workspace. Empty makes the list follow its project.
+  optional string workflow_id = 3 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"
+  ];
 }
 message MoveFolderRequest {
   string workspace_id = 1;

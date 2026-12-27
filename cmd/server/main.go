@@ -89,6 +89,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if err != nil {
 		return err
 	}
+	store.WorkItems = workItems()
 	audit := &biz.Auditor{Repo: store, Logger: logger, Context: service.AuditContext}
 	verification := biz.VerificationRule{Required: cfg.EmailVerificationEnabled, SendsMail: cfg.SendsMail()}
 	auth := &service.AuthService{SecureCookies: cfg.AppEnv == "production", Auth: &biz.AuthUsecase{

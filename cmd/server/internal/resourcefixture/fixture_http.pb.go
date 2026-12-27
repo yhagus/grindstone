@@ -20,6 +20,7 @@ const _ = http.SupportPackageIsVersion3
 const OperationFixtureServiceChangeItem = "/cmd.server.internal.resourcefixture.FixtureService/ChangeItem"
 const OperationFixtureServiceDeleteItem = "/cmd.server.internal.resourcefixture.FixtureService/DeleteItem"
 const OperationFixtureServiceGetItem = "/cmd.server.internal.resourcefixture.FixtureService/GetItem"
+const OperationFixtureServiceGetItemHistory = "/cmd.server.internal.resourcefixture.FixtureService/GetItemHistory"
 const OperationFixtureServiceGetNavigation = "/cmd.server.internal.resourcefixture.FixtureService/GetNavigation"
 const OperationFixtureServiceListItems = "/cmd.server.internal.resourcefixture.FixtureService/ListItems"
 const OperationFixtureServiceQueueChange = "/cmd.server.internal.resourcefixture.FixtureService/QueueChange"
@@ -30,6 +31,8 @@ type FixtureServiceHTTPServer interface {
 	// DeleteItem DeleteItem declares no access, so nobody may call it.
 	DeleteItem(context.Context, *DeleteItemRequest) (*DeleteItemResponse, error)
 	GetItem(context.Context, *GetItemRequest) (*ItemView, error)
+	// GetItemHistory GetItemHistory lists the changes of the status of an item, the oldest first.
+	GetItemHistory(context.Context, *GetItemHistoryRequest) (*GetItemHistoryResponse, error)
 	GetNavigation(context.Context, *GetNavigationRequest) (*GetNavigationResponse, error)
 	// ListItems ListItems filters, sorts and groups by what the caller may view of each item.
 	ListItems(context.Context, *ListItemsRequest) (*ListItemsResponse, error)
@@ -46,6 +49,7 @@ func RegisterFixtureServiceHTTPServer(s *http.Server, srv FixtureServiceHTTPServ
 	r.Handle("GET", "/api/v1/fixture/workspaces/{workspace_id}/items", _FixtureService_ListItems0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}", _FixtureService_ChangeItem0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/transitions", _FixtureService_SubmitTransition0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/history", _FixtureService_GetItemHistory0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/changes", _FixtureService_QueueChange0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}", _FixtureService_DeleteItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/fixture/workspaces/{workspace_id}/navigation", _FixtureService_GetNavigation0_HTTP_Handler(srv))
@@ -139,6 +143,28 @@ func _FixtureService_SubmitTransition0_HTTP_Handler(srv FixtureServiceHTTPServer
 	}
 }
 
+func _FixtureService_GetItemHistory0_HTTP_Handler(srv FixtureServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetItemHistoryRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFixtureServiceGetItemHistory)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetItemHistory(ctx, req.(*GetItemHistoryRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GetItemHistoryResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _FixtureService_QueueChange0_HTTP_Handler(srv FixtureServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ChangeItemRequest
@@ -210,6 +236,8 @@ type FixtureServiceHTTPClient interface {
 	// DeleteItem DeleteItem declares no access, so nobody may call it.
 	DeleteItem(ctx context.Context, req *DeleteItemRequest, opts ...http.CallOption) (rsp *DeleteItemResponse, err error)
 	GetItem(ctx context.Context, req *GetItemRequest, opts ...http.CallOption) (rsp *ItemView, err error)
+	// GetItemHistory GetItemHistory lists the changes of the status of an item, the oldest first.
+	GetItemHistory(ctx context.Context, req *GetItemHistoryRequest, opts ...http.CallOption) (rsp *GetItemHistoryResponse, err error)
 	GetNavigation(ctx context.Context, req *GetNavigationRequest, opts ...http.CallOption) (rsp *GetNavigationResponse, err error)
 	// ListItems ListItems filters, sorts and groups by what the caller may view of each item.
 	ListItems(ctx context.Context, req *ListItemsRequest, opts ...http.CallOption) (rsp *ListItemsResponse, err error)
@@ -269,6 +297,23 @@ func (c *FixtureServiceHTTPClientImpl) GetItem(ctx context.Context, in *GetItemR
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationFixtureServiceGetItem),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetItemHistory GetItemHistory lists the changes of the status of an item, the oldest first.
+func (c *FixtureServiceHTTPClientImpl) GetItemHistory(ctx context.Context, in *GetItemHistoryRequest, opts ...http.CallOption) (*GetItemHistoryResponse, error) {
+	var out GetItemHistoryResponse
+	pattern := "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/history"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationFixtureServiceGetItemHistory),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

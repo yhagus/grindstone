@@ -53,6 +53,7 @@ async function retry(): Promise<void> {
       :workspace="workspace"
       :can-assign-roles="can('membership.assign_roles')"
       :workflows="workflows"
+      :reload-workflows="reloadWorkflows"
     />
   </div>
 </template>

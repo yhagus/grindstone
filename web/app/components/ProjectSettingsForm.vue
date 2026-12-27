@@ -13,6 +13,8 @@ const props = defineProps<{
   project: Project;
   members: readonly WorkspaceMember[];
   workflows: readonly Workflow[];
+  /** Loads `workflows` again. */
+  reloadWorkflows: () => Promise<void>;
 }>();
 /** The API reported a state of the project that the page may not show yet. */
 const emit = defineEmits<{ changed: [project: Project] }>();
@@ -50,6 +52,7 @@ const workflowSwitch = useWorkflowSwitch(props.workspaceId, {
   readUpdatedAt: () => original.value.updatedAt,
   loadImpact: (chosenId) => loadProjectImpact(props.project.id, chosenId),
   findNextWorkflowId: async (chosenId) => chosenId,
+  reloadWorkflows: () => props.reloadWorkflows(),
 });
 const { canSave } = workflowSwitch;
 

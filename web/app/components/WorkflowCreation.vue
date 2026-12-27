@@ -15,15 +15,26 @@ const { createWorkflow } = useWorkflowRequests(props.workspace.id);
 const { describeStatusFields } = useStatusFieldTexts();
 const openFromHere = useNavigationFromHere();
 
-const details = shallowRef<WorkflowDetails>({ name: "", description: "" });
+const EMPTY: WorkflowDetails = { name: "", description: "" };
+const details = shallowRef(EMPTY);
 const drafts = shallowRef<StatusDraft[]>([]);
 /** As they were in the last request, because the API names a refused one by its place there. */
 const sentDrafts = shallowRef<StatusDraft[]>([]);
+
+const isCreated = ref(false);
+reportUnsavedEdits(
+  computed(
+    () => !isCreated.value && (!isSameContent(EMPTY, details.value) || drafts.value.length > 0),
+  ),
+);
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   sentDrafts.value = drafts.value;
   const statuses = drafts.value.map(({ content }) => content);
   const { id } = await createWorkflow(details.value, statuses);
+  // Nothing in the form is worth a question any more, which the page has to know before it is left.
+  isCreated.value = true;
+  await nextTick();
   await openFromHere(`/${props.workspace.slug}/workflows/${id}`);
 });
 const { name: nameError, description: descriptionError, problem } = useWorkflowErrors(error);

@@ -3,7 +3,7 @@ import { Star } from "@lucide/vue";
 
 import { navigationMessages } from "~/messages/navigation";
 
-/** Links of the navigation. With `favoriteIds`, each that can be a favorite has a star that pins it. */
+/** Links of the navigation. With `favoriteIds`, each has a star that pins it. */
 defineProps<{ links: NavigationLink[]; favoriteIds?: string[] }>();
 const emit = defineEmits<{ toggleFavorite: [destinationId: string] }>();
 
@@ -35,7 +35,7 @@ const messages = useMessages(navigationMessages);
       </NuxtLink>
       <!-- Hidden only until a mouse is on the row, and never where a finger may be used too. -->
       <button
-        v-if="favoriteIds && link.canBeFavorite !== false"
+        v-if="favoriteIds"
         type="button"
         class="grid size-8 touch-target shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground data-[pinned=true]:text-primary md:pointer-fine:not-any-pointer-coarse:data-[pinned=false]:not-focus-visible:not-group-hover/link:opacity-0"
         :aria-label="

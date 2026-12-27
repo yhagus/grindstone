@@ -10,9 +10,14 @@ const { nameField, nameRelationship } = useRequirementTexts();
 const form = useTemplateRef("form");
 
 const kind = ref<RequirementKind>("field");
+/** The kind that the form started with, which is that of the last requirement added. */
+const startKind = ref(kind.value);
 const key = ref("");
 const name = ref("");
 const wasTried = ref(false);
+reportUnsavedEdits(
+  computed(() => kind.value !== startKind.value || key.value !== "" || name.value !== ""),
+);
 
 const described = computed<RequirementContent>(() => {
   switch (kind.value) {
@@ -70,6 +75,7 @@ async function handleSubmit(): Promise<void> {
     return;
   }
   emit("add", described.value);
+  startKind.value = kind.value;
   clear();
 }
 </script>

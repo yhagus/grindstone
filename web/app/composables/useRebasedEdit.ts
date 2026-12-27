@@ -87,15 +87,3 @@ export function useRebasedEdit<Content extends Record<string, string>>(
     },
   };
 }
-
-/** The fields of `edited` that differ from `original`. */
-function findDifferences<Content extends Record<string, string>>(
-  original: Content,
-  edited: Content,
-): Partial<Content> {
-  const differences: Partial<Content> = { ...edited };
-  for (const field in differences) {
-    if (edited[field] === original[field]) delete differences[field];
-  }
-  return differences;
-}

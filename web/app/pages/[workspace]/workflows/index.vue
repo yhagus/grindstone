@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
+import { commonMessages } from "~/messages/common";
 import { workflowMessages } from "~/messages/workflows";
 import { workspaceMessages } from "~/messages/workspaces";
 
@@ -7,10 +8,12 @@ const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] 
 
 const messages = useMessages(workflowMessages);
 const workspaces = useMessages(workspaceMessages);
+const common = useMessages(commonMessages);
 const listTitleId = useId();
 const categoriesTitleId = useId();
 const createTitleId = useId();
 useHead({ title: () => messages.value.title });
+const hasUnsavedEdits = collectUnsavedEdits();
 
 const { can, failure, reload } = useWorkspacePermissions(() => props.workspace);
 const { canRead, isDecided } = useWorkflowReading(() => props.workspace);
@@ -86,5 +89,6 @@ function loadPage(page: number) {
         <WorkflowCreation v-else-if="categories" :workspace="workspace" :categories="categories" />
       </section>
     </template>
+    <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="common.leave.unsaved" />
   </div>
 </template>

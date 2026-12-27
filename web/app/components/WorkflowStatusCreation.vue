@@ -14,7 +14,10 @@ const props = defineProps<{
 const messages = useMessages(workflowMessages);
 const { addStatus } = useWorkflowRequests(props.workspaceId);
 
-const content = shallowRef(startStatus(props.categories));
+/** What the form started with. The first category can change meanwhile. */
+const start = shallowRef(startStatus(props.categories));
+const content = shallowRef(start.value);
+reportUnsavedEdits(computed(() => !isSameContent(start.value, content.value)));
 /** The name of the status that was added last. */
 const createdName = ref<string>();
 const isFull = computed(() => props.workflow.statuses.length >= MOST_WORKFLOW_STATUSES);
@@ -26,7 +29,9 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   const { statuses } = await props.change((current) => addStatus(current, sent));
   createdName.value = statuses.at(-1)?.name;
   // The user may have typed on while the request was on its way.
-  if (content.value === sent) content.value = startStatus(props.categories);
+  if (content.value !== sent) return;
+  start.value = startStatus(props.categories);
+  content.value = start.value;
 });
 const { fields: fieldErrors, problem } = useWorkflowStatusErrors(error);
 </script>

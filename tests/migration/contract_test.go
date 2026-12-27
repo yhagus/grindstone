@@ -237,7 +237,7 @@ var (
 		"id": id, "name": text, "color": text, "isStarted": boolean, "isCompleted": boolean, "isCancelled": boolean,
 		"effect": oneOf("not_started", "in_progress", "completed", "cancelled"), "createdAt": instant, "updatedAt": instant,
 	})
-	statusCategories = arrayOf(*statusCategoryView)
+	statusCategories = new(arrayOf(*statusCategoryView))
 	trashSettings    = object(map[string]shape{"retentionDays": integer})
 	revision         = object(map[string]shape{"updatedAt": instant})
 	newNode          = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})

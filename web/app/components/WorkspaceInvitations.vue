@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { workspaceMemberMessages } from "~/messages/workspaceMembers";
 
-/** Invites people into the workspace and lists who was invited. The API permits it to the owner only. */
+/** Invites people into the workspace and lists who was invited, for those with `membership.invite`. */
 const props = defineProps<{ workspaceId: string }>();
 
 const { $api } = useNuxtApp();

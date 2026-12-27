@@ -1,0 +1,220 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/project.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// TreeService arranges the projects of a workspace into folders and lists, and
+// shows each to those who may see its content.
+service TreeService {
+  rpc GetTree(GetTreeRequest) returns (Tree) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/tree"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListProjectLists(ListProjectListsRequest) returns (ListProjectListsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/lists"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateFolder(CreateFolderRequest) returns (NodeView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/folders" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateList(CreateListRequest) returns (NodeView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/lists" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetFolder(GetFolderRequest) returns (NodeView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/folders/{folder_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetList(GetListRequest) returns (NodeView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/lists/{list_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateFolder(UpdateFolderRequest) returns (NodeView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/folders/{folder_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateList(UpdateListRequest) returns (NodeView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/lists/{list_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc MoveFolder(MoveFolderRequest) returns (NodeView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/folders/{folder_id}/move" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc RestrictFolder(RestrictFolderRequest) returns (NodeView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/folders/{folder_id}/restriction" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc MoveList(MoveListRequest) returns (NodeView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/lists/{list_id}/move" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// NodeView is a folder or list.
+message NodeView {
+  // Ancestor is the project or a folder that contains the node.
+  message Ancestor {
+    string id = 1;
+    string kind = 2;
+    // Whether the caller may know no more than its place.
+    bool path_only = 3;
+    // Absent for a path.
+    optional string name = 4;
+    // Absent for a path and for a folder.
+    optional string identifier = 5;
+  }
+  string id = 1;
+  string kind = 2;
+  string project_id = 3;
+  // The folder that holds the node. Empty at the root of the project.
+  string parent_id = 4;
+  string name = 5;
+  // Empty for the default icon.
+  string icon = 6;
+  // Absent for a list, which follows the folder or project it is in.
+  optional bool restricted = 7;
+  // What the caller may do there without a condition. For a list, in the folder
+  // or project it is in.
+  repeated string permissions = 8;
+  // From the project down to the parent.
+  repeated Ancestor ancestors = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+// Tree holds what the caller finds in a workspace. A project or folder that only
+// leads to something they may see is a path, without the optional fields.
+message Tree {
+  message Project {
+    string id = 1;
+    bool path_only = 2;
+    optional string name = 3;
+    optional string identifier = 4;
+    optional string icon = 5;
+    // Absent unless the project is archived.
+    optional google.protobuf.Timestamp archived_at = 6;
+    optional google.protobuf.Timestamp updated_at = 7;
+    repeated string permissions = 8;
+    // The lists that the caller sees at any depth.
+    optional int32 list_count = 9;
+    // In the order of the project. Empty for a path.
+    repeated ProjectView.Feature features = 10;
+    optional string visibility = 11;
+  }
+  message Node {
+    string id = 1;
+    string kind = 2;
+    string project_id = 3;
+    string parent_id = 4;
+    bool path_only = 5;
+    optional string name = 6;
+    optional string icon = 7;
+    // Absent for a list.
+    optional bool restricted = 8;
+    optional google.protobuf.Timestamp updated_at = 9;
+    repeated string permissions = 10;
+    // The lists that the caller sees at any depth. Absent for a list.
+    optional int32 list_count = 11;
+  }
+  // By name, with the paths last.
+  repeated Project projects = 1;
+  // Each below its parent, and those with the same parent in their order.
+  repeated Node nodes = 2;
+}
+
+message GetTreeRequest { string workspace_id = 1; }
+message ListProjectListsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListProjectListsResponse {
+  repeated NodeView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message CreateFolderRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string icon = 4 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+  // A folder of the project. Empty for its root.
+  optional string parent_id = 5 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+}
+message CreateListRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string icon = 4 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+  // A folder of the project. Empty for its root.
+  optional string parent_id = 5 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+}
+message GetFolderRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+}
+message GetListRequest {
+  string workspace_id = 1;
+  string list_id = 2;
+}
+message UpdateFolderRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  // updated_at of the folder that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string icon = 5 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+}
+message UpdateListRequest {
+  string workspace_id = 1;
+  string list_id = 2;
+  // updated_at of the list that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string icon = 5 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+}
+message MoveFolderRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  // updated_at of the folder that the move started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // A folder of the same project, or empty for its root.
+  optional string parent_id = 4 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"
+  ];
+  // What follows the folder at the destination. Without it the folder is last.
+  optional string before_id = 5 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+}
+message MoveListRequest {
+  string workspace_id = 1;
+  string list_id = 2;
+  // updated_at of the list that the move started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // A folder of the same project, or empty for its root.
+  optional string parent_id = 4 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"
+  ];
+  // What follows the list at the destination. Without it the list is last.
+  optional string before_id = 5 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+}
+message RestrictFolderRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  // updated_at of the folder that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // Whether only roles assigned in the folder or below it count there.
+  optional bool restricted = 4 [(buf.validate.field).required = true];
+}

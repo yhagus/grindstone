@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/go-kratos/kratos/v3/transport"
@@ -40,6 +41,9 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	invitationv1.RegisterInvitationServiceHTTPServer(srv, services.Invitations)
 	workspacev1.RegisterWorkspaceServiceHTTPServer(srv, services.Workspaces)
 	workspacev1.RegisterMembershipServiceHTTPServer(srv, services.Memberships)
+	workspacev1.RegisterProjectServiceHTTPServer(srv, services.Projects)
+	workspacev1.RegisterTreeServiceHTTPServer(srv, services.Trees)
+	workspacev1.RegisterTrashServiceHTTPServer(srv, services.Trash)
 	workspacev1.RegisterNavigationServiceHTTPServer(srv, services.Navigations)
 	workspacev1.RegisterWorkspaceRoleServiceHTTPServer(srv, services.WorkspaceRoles)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
@@ -52,9 +56,14 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	return srv
 }
 
+// creations are the operations that answer 201 although others answer a POST
+// with the same view and 200.
+var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, workspacev1.OperationProjectServiceCreateProject,
+	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList}
+
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
-	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
+	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
 		w.WriteHeader(http.StatusNoContent)
 		_, err := w.Write(nil)
 		return err
@@ -83,9 +92,9 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
-	case *workspacev1.WorkspaceView:
-		// Other operations answer a POST with a workspace that exists already.
-		if tr, ok := transport.FromServerContext(r.Context()); ok && tr.Operation() == workspacev1.OperationWorkspaceServiceCreateWorkspace {
+	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView:
+		// Other operations answer a POST with something that exists already.
+		if tr, ok := transport.FromServerContext(r.Context()); ok && slices.Contains(creations, tr.Operation()) {
 			w.WriteHeader(http.StatusCreated)
 		}
 	}

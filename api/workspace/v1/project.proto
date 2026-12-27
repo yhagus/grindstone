@@ -1,0 +1,155 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// ProjectService creates the projects of a workspace and shows each to those who
+// may see its content.
+service ProjectService {
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateProject(CreateProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetProject(GetProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc FindProject(FindProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/project-addresses/{identifier}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateProject(UpdateProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/projects/{project_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ArchiveProject(ArchiveProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/archive" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnarchiveProject(UnarchiveProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/unarchive" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message ProjectView {
+  // Feature is a part of the project that its members can open.
+  message Feature {
+    string key = 1;
+    // Whether the project wants the feature.
+    bool enabled = 2;
+    // Whether the product has the feature yet.
+    bool available = 3;
+  }
+  string id = 1;
+  string name = 2;
+  string identifier = 3;
+  string description = 4;
+  // Empty for the default icon.
+  string icon = 5;
+  string visibility = 6;
+  // Empty without a lead.
+  string lead_id = 7;
+  // Empty without a default assignee.
+  string default_assignee_id = 8;
+  string time_zone = 9;
+  // In the order of the project.
+  repeated Feature features = 10;
+  // What the caller may do in the project without a condition.
+  repeated string permissions = 11;
+  // Absent unless the project is archived.
+  optional google.protobuf.Timestamp archived_at = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message ListProjectsRequest {
+  string workspace_id = 1;
+  optional bool archived = 2;
+  optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListProjectsResponse {
+  repeated ProjectView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message CreateProjectRequest {
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string identifier = 3 [(buf.validate.field).string.pattern = "^[A-Z][A-Z0-9]{1,9}$"];
+  optional string description = 4 [(buf.validate.field).string.max_len = 2000];
+  optional string icon = 5 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+  optional string visibility = 6 [(buf.validate.field).string = {in: ["workspace", "private"]}];
+  // A user, not a membership. Empty for none.
+  optional string lead_id = 7 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  optional string default_assignee_id = 8 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  optional string time_zone = 9 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^[A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*$"
+    not_in: ["Local", "Factory"]
+  }];
+  optional string list_name = 10 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+}
+message GetProjectRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+}
+message FindProjectRequest {
+  string workspace_id = 1;
+  string identifier = 2 [(buf.validate.field).string.pattern = "^[A-Za-z][A-Za-z0-9]{1,9}$"];
+}
+message UpdateProjectRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  // updated_at of the ProjectView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string identifier = 5 [(buf.validate.field).string.pattern = "^[A-Z][A-Z0-9]{1,9}$"];
+  optional string description = 6 [(buf.validate.field).string.max_len = 2000];
+  optional string icon = 7 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+  optional string visibility = 8 [(buf.validate.field).string = {in: ["workspace", "private"]}];
+  optional string lead_id = 9 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  optional string default_assignee_id = 10 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // The pattern and the exceptions are those of UpdatePreferencesRequest.
+  optional string time_zone = 11 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^[A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*$"
+    not_in: ["Local", "Factory"]
+  }];
+  FeatureSettings features = 12;
+}
+
+message ArchiveProjectRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  // updated_at of the ProjectView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+}
+message UnarchiveProjectRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  // updated_at of the ProjectView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+}
+
+// FeatureSettings name every feature once, in the new order. The server knows
+// which exist.
+message FeatureSettings {
+  repeated FeatureSetting values = 1 [(buf.validate.field).repeated.max_items = 50];
+}
+message FeatureSetting {
+  string key = 1 [(buf.validate.field).string.max_len = 64];
+  optional bool enabled = 2 [(buf.validate.field).required = true];
+}

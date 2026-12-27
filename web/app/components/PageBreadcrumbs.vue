@@ -14,11 +14,12 @@ const route = useRoute();
   <nav v-if="breadcrumbs.length > 0" :aria-label="messages.breadcrumbs" class="text-sm">
     <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <li
-        v-for="({ label, path }, index) in breadcrumbs"
+        v-for="({ label, path, icon }, index) in breadcrumbs"
         :key="index"
         class="flex min-w-0 items-center gap-1.5 text-muted-foreground"
       >
         <ChevronRight v-if="index > 0" aria-hidden="true" class="size-3.5 shrink-0" />
+        <component :is="icon" v-if="icon" aria-hidden="true" class="size-3.5 shrink-0" />
         <span v-if="path === route.path" aria-current="page" class="wrap-anywhere text-foreground">
           {{ label }}
         </span>

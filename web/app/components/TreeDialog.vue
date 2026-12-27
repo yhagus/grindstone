@@ -1,0 +1,174 @@
+<script setup lang="ts">
+import { treeMessages } from "~/messages/tree";
+
+/**
+ * Changes something in the tree of the open workspace. Open it with `openTreeDialog()`.
+ * When what it is about is gone, it says so in place of the form.
+ */
+const messages = useMessages(treeMessages);
+const { tree } = useWorkspaceTree();
+const workspace = useOpenWorkspace();
+const { subject } = useTreeDialog();
+const { nameEntry } = useTreeNames();
+const { revealContainer } = useTreeBranches();
+const { announce } = useTreeNotice();
+const { useDialogModel, closeDialog, returnFocus } = useFrameDialogs();
+
+const isOpen = useDialogModel("tree");
+/** What the last dialog did, read out once it is closed. */
+const outcome = ref("");
+
+const entry = computed(() => {
+  const found = subject.value && tree.value?.find(subject.value.entryId);
+  return found?.isPathOnly ? undefined : found;
+});
+const node = computed(() => (entry.value && isReachedNode(entry.value) ? entry.value : undefined));
+const createdKind = computed<NodeKind | undefined>(() => {
+  if (subject.value?.task === "create-folder") return "folder";
+  return subject.value?.task === "create-list" ? "list" : undefined;
+});
+const archiveTask = computed(() => {
+  const task = subject.value?.task;
+  return task === "archive" || task === "unarchive" ? task : undefined;
+});
+
+const texts = computed(() => {
+  const { create, rename, icon, move, share, restrict, unrestrict, trash, errors } = messages.value;
+  if (createdKind.value && entry.value) {
+    return { title: create[createdKind.value], detail: create.detail(nameEntry(entry.value)) };
+  }
+  if (subject.value?.task === "rename" && entry.value) {
+    return { title: rename.title(entry.value.name), detail: rename.detail };
+  }
+  if (subject.value?.task === "change-icon" && entry.value) {
+    return { title: icon.title(entry.value.name), detail: icon.detail };
+  }
+  if (subject.value?.task === "move" && node.value) {
+    return { title: move.title(node.value.name), detail: move.access[node.value.kind] };
+  }
+  if (subject.value?.task === "share" && node.value) {
+    return { title: share.title(node.value.name), detail: share.detail };
+  }
+  if (subject.value?.task === "restrict" && node.value) {
+    return { title: restrict.title(node.value.name), detail: restrict.detail };
+  }
+  if (subject.value?.task === "unrestrict" && node.value) {
+    return { title: unrestrict.title(node.value.name), detail: unrestrict.detail };
+  }
+  if (archiveTask.value && entry.value) {
+    const { title, detail } = messages.value[archiveTask.value];
+    return { title: title(entry.value.name), detail };
+  }
+  if (subject.value?.task === "trash" && entry.value) {
+    return { title: trash.title(entry.value.name), detail: trash.detail[entry.value.kind] };
+  }
+  return { title: errors.goneTitle, detail: errors.gone };
+});
+
+function finish(text: string): void {
+  // The user closed it or left the workspace while the request was on its way.
+  if (!isOpen.value) return;
+  outcome.value = text;
+  closeDialog();
+}
+
+/** The open page stays. The tree shows what is new. */
+function handleCreated(container: ReachedEntry, name: string): void {
+  if (tree.value) revealContainer(tree.value, container);
+  finish(messages.value.create.done(name));
+}
+
+function handleMoved(name: string, destination?: string): void {
+  if (destination) finish(messages.value.move.done(name, destination));
+  else closeDialog();
+}
+
+function handleCloseFocus(event: Event): void {
+  if (outcome.value) announce(outcome.value);
+  returnFocus(event);
+}
+
+// It is about something in the workspace that the user has left.
+watch(
+  () => workspace.value?.id,
+  () => {
+    if (isOpen.value) closeDialog();
+  },
+);
+
+watch(isOpen, (isOpening) => {
+  if (isOpening) outcome.value = "";
+});
+</script>
+
+<template>
+  <Dialog v-model:open="isOpen">
+    <DialogContent
+      :class="{ 'max-w-2xl': subject?.task === 'share' }"
+      @close-auto-focus="handleCloseFocus"
+    >
+      <div class="space-y-2">
+        <DialogTitle class="wrap-anywhere">{{ texts.title }}</DialogTitle>
+        <DialogDescription class="wrap-anywhere">{{ texts.detail }}</DialogDescription>
+      </div>
+      <template v-if="tree && entry">
+        <TreeCreateForm
+          v-if="createdKind"
+          :workspace-id="tree.workspaceId"
+          :kind="createdKind"
+          :container="entry"
+          @created="handleCreated(entry, $event.name)"
+        />
+        <TreeRenameForm
+          v-else-if="subject?.task === 'rename'"
+          :workspace-id="tree.workspaceId"
+          :entry="entry"
+          @renamed="finish(messages.rename.done($event))"
+        />
+        <TreeIconForm
+          v-else-if="subject?.task === 'change-icon'"
+          :workspace-id="tree.workspaceId"
+          :entry="entry"
+          @changed="finish(messages.icon.done(entry.name))"
+        />
+        <TreeMoveForm
+          v-else-if="node && subject?.task === 'move'"
+          :tree="tree"
+          :node="node"
+          @moved="handleMoved(node.name, $event)"
+        />
+        <FolderSharing
+          v-else-if="workspace && node && subject?.task === 'share'"
+          :key="node.id"
+          :workspace="workspace"
+          :folder="node"
+          @left="closeDialog"
+        />
+        <TreeRestrictForm
+          v-else-if="node && (subject?.task === 'restrict' || subject?.task === 'unrestrict')"
+          :key="subject.task"
+          :workspace-id="tree.workspaceId"
+          :folder="node"
+          :task="subject.task"
+          @changed="finish(messages[subject.task].done(node.name))"
+        />
+        <TreeArchiveForm
+          v-else-if="archiveTask"
+          :key="archiveTask"
+          :workspace-id="tree.workspaceId"
+          :project="entry"
+          :task="archiveTask"
+          @changed="finish(messages[archiveTask].done(entry.name))"
+        />
+        <!-- The entry is gone before the request ends, and this form with it, so no event could arrive. -->
+        <TreeTrashForm
+          v-else-if="subject?.task === 'trash'"
+          :key="entry.id"
+          :tree="tree"
+          :entry="entry"
+          :finish="(name) => finish(messages.trash.done(name))"
+        />
+      </template>
+    </DialogContent>
+  </Dialog>
+</template>

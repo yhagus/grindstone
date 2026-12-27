@@ -1,6 +1,6 @@
 /** What takes keys for itself: text, a choice from a list or its own shortcuts. */
 const FIELD = "input, textarea, select, [role=textbox], [role=searchbox], [role=combobox]";
-const DIALOG = "dialog[open], [role=dialog], [role=alertdialog]";
+const DIALOG = "dialog[open], [role=dialog], [role=alertdialog], [role=menu]";
 
 /** The key that an input method reports in place of the real one, in browsers without `isComposing`. */
 const COMPOSING_KEY_CODE = 229;
@@ -16,11 +16,17 @@ export function isInEditor(event: KeyboardEvent): boolean {
   return target instanceof HTMLElement && target.isContentEditable;
 }
 
+/** Whether the press opens the menu of what has the focus, on a keyboard without a key for that. */
+export function isMenuPress(event: KeyboardEvent): boolean {
+  return event.key === "F10" && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+}
+
 /** Whether the press goes to anything that the user types or chooses in. */
 export function isInField(event: KeyboardEvent): boolean {
   return isInEditor(event) || Boolean(readTarget(event)?.closest(FIELD));
 }
 
+/** A menu counts too, because letters choose something in it. */
 export function hasOpenDialog(): boolean {
   return document.querySelector(DIALOG) !== null;
 }

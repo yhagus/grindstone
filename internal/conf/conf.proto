@@ -54,6 +54,9 @@ message Config {
   // Lifetime of invitations.
   int32 invitation_seconds = 33;
 
+  // Pause between two searches for deletions that expired in the Trash.
+  int32 trash_cleanup_interval_seconds = 34;
+
   // Browser and abuse controls. Numbered from 40 to leave room for other settings.
   repeated string cors_origins = 40;
   bool trust_proxy = 41;

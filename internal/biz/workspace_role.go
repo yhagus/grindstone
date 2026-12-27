@@ -71,7 +71,7 @@ type presetWriter interface {
 // seedPresets adds the presets to the workspace, which is locked or new, and
 // assigns the one for owners to its owner.
 func seedPresets(ctx context.Context, w presetWriter, workspace Workspace, catalog WorkspaceCatalog) error {
-	member := []string{ViewFolder, CreateFolder, ViewPage, CreatePage, CreateComment, ViewWorkItem, ViewWorkItemField,
+	member := []string{ViewFolder, CreateFolder, UpdateFolder, CreateList, UpdateList, ViewPage, CreatePage, CreateComment, ViewWorkItem, ViewWorkItemField,
 		CreateWorkItem, EditWorkItemField, EditItemRelationships, EditSubItems}
 	guest := []string{ViewFolder, ViewPage, CreateComment, ViewWorkItem, ViewWorkItemField}
 	var owner, admin []string

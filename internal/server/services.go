@@ -15,6 +15,9 @@ type Services struct {
 	Workspaces     *service.WorkspaceService
 	Memberships    *service.MembershipService
 	WorkspaceRoles *service.WorkspaceRoleService
+	Projects       *service.ProjectService
+	Trees          *service.TreeService
+	Trash          *service.TrashService
 	Navigations    *service.NavigationService
 	Preferences    *service.PreferencesService
 }

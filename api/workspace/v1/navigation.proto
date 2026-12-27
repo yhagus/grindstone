@@ -28,12 +28,15 @@ message Navigation {
   repeated string hidden_sections = 4;
   repeated string section_order = 5;
   repeated Favorite favorites = 6;
+  // The projects and folders that the member left open in the sidebar.
+  repeated string expanded_branches = 7;
 }
 
 // Favorite points to something the member pinned. The server decides which
 // types and IDs exist and whether the member may open them.
 message Favorite {
   string type = 1 [(buf.validate.field).string.max_len = 64];
+  // The name of a destination, and the UUID of anything else.
   string id = 2 [(buf.validate.field).string.max_len = 64];
 }
 
@@ -58,7 +61,23 @@ message Favorites {
     (buf.validate.field).cel = {
       id: "favorites.unique"
       message: "must not name a favorite twice"
-      expression: "this.map(favorite, favorite.type + '/' + favorite.id).unique()"
+      expression: "this.map(favorite, favorite.type + '/' + favorite.id.lowerAscii()).unique()"
+    }
+  ];
+}
+
+message BranchIds {
+  repeated string values = 1 [
+    (buf.validate.field).repeated = {
+      max_items: 500
+      items: {
+        string: {uuid: true}
+      }
+    },
+    (buf.validate.field).cel = {
+      id: "branches.unique"
+      message: "must not name a branch twice"
+      expression: "this.map(id, id.lowerAscii()).unique()"
     }
   ];
 }
@@ -72,4 +91,5 @@ message UpdateNavigationRequest {
   NavigationNames hidden_sections = 5;
   NavigationNames section_order = 6;
   Favorites favorites = 7;
+  BranchIds expanded_branches = 8;
 }

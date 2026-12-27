@@ -1,0 +1,205 @@
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowDown,
+  ArrowUp,
+  FolderInput,
+  FolderPlus,
+  ListPlus,
+  Lock,
+  LockOpen,
+  Pencil,
+  Shapes,
+  Star,
+  StarOff,
+  Trash2,
+  UserPlus,
+} from "@lucide/vue";
+import type { Component } from "vue";
+
+import { navigationMessages } from "~/messages/navigation";
+import { treeMessages } from "~/messages/tree";
+
+export interface TreeAction {
+  id: string;
+  label: string;
+  icon: Component;
+  /** A line separates the groups in a menu. */
+  group: "create" | "edit" | "place" | "access" | "personal" | "lifecycle";
+  /** Has a button of its own on the page of the entry. The menu there holds the others. */
+  isFrequent?: boolean;
+  opensDialog?: boolean;
+  run(): unknown;
+}
+
+interface TreeActionOptions {
+  /** Edits the name of an entry where it stands. Without it, a dialog opens for that. */
+  startRename?: (entryId: string) => void;
+}
+
+/**
+ * What the user can do with an entry of the tree: the menu in the tree, the buttons on its page and the
+ * commands all show this list. To add an action, put it in here. This only decides what is offered: the
+ * API checks every request itself.
+ */
+export function useTreeActions({ startRename }: TreeActionOptions = {}): {
+  listActions(entry: TreeEntry): TreeAction[];
+} {
+  const messages = useMessages(treeMessages);
+  const navigation = useMessages(navigationMessages);
+  const { tree } = useWorkspaceTree();
+  const { openTreeDialog } = useTreeDialog();
+  const { moveByOne } = useTreeMoves();
+  const { isPinned, toggleFavorite } = useSidebarSections("staff");
+
+  return {
+    listActions(entry) {
+      const known = tree.value;
+      if (!known || entry.isPathOnly) return [];
+
+      const { actions } = messages.value;
+      const { favorites } = navigation.value;
+      const { id: entryId, kind } = entry;
+      const node = isReachedNode(entry) ? entry : undefined;
+      const canHold = kind !== "list";
+      const canChange = isPermitted(known, entry, `${kind}.update`);
+      const canRestrict = kind === "folder" && isPermitted(known, entry, "membership.assign_roles");
+      const pinned = isPinned(entryId);
+
+      const candidates: (TreeAction & { isOffered: boolean })[] = [
+        {
+          id: "create-folder",
+          label: actions.createFolder,
+          icon: FolderPlus,
+          group: "create",
+          isFrequent: true,
+          opensDialog: true,
+          isOffered: canHold && isPermitted(known, entry, "folder.create"),
+          run: () => openTreeDialog("create-folder", entryId),
+        },
+        {
+          id: "create-list",
+          label: actions.createList,
+          icon: ListPlus,
+          group: "create",
+          isFrequent: true,
+          opensDialog: true,
+          isOffered: canHold && isPermitted(known, entry, "list.create"),
+          run: () => openTreeDialog("create-list", entryId),
+        },
+        {
+          id: "rename",
+          label: actions.rename,
+          icon: Pencil,
+          group: "edit",
+          isFrequent: true,
+          opensDialog: !startRename,
+          isOffered: canChange,
+          run: () => (startRename ? startRename(entryId) : openTreeDialog("rename", entryId)),
+        },
+        {
+          id: "change-icon",
+          label: actions.changeIcon,
+          icon: Shapes,
+          group: "edit",
+          opensDialog: true,
+          isOffered: canChange,
+          run: () => openTreeDialog("change-icon", entryId),
+        },
+        {
+          id: "move",
+          label: actions.move,
+          icon: FolderInput,
+          group: "place",
+          isFrequent: true,
+          opensDialog: true,
+          isOffered: node !== undefined && canMove(known, node),
+          run: () => openTreeDialog("move", entryId),
+        },
+        {
+          id: "move-up",
+          label: actions.moveUp,
+          icon: ArrowUp,
+          group: "place",
+          isOffered: node !== undefined && findNeighbourPlace(known, node, -1) !== undefined,
+          run: () => moveByOne(entryId, -1),
+        },
+        {
+          id: "move-down",
+          label: actions.moveDown,
+          icon: ArrowDown,
+          group: "place",
+          isOffered: node !== undefined && findNeighbourPlace(known, node, 1) !== undefined,
+          run: () => moveByOne(entryId, 1),
+        },
+        {
+          id: "share",
+          label: actions.share,
+          icon: UserPlus,
+          group: "access",
+          isFrequent: true,
+          opensDialog: true,
+          isOffered: kind === "folder" && canAssignIn(entry),
+          run: () => openTreeDialog("share", entryId),
+        },
+        {
+          id: "restrict",
+          label: actions.restrict,
+          icon: Lock,
+          group: "access",
+          opensDialog: true,
+          isOffered: canRestrict && !entry.isRestricted,
+          run: () => openTreeDialog("restrict", entryId),
+        },
+        {
+          id: "unrestrict",
+          label: actions.unrestrict,
+          icon: LockOpen,
+          group: "access",
+          opensDialog: true,
+          isOffered: canRestrict && entry.isRestricted,
+          run: () => openTreeDialog("unrestrict", entryId),
+        },
+        {
+          id: "favorite",
+          label: pinned ? favorites.unpin : favorites.pin,
+          icon: pinned ? StarOff : Star,
+          group: "personal",
+          isOffered: true,
+          run: () => toggleFavorite(entryId),
+        },
+        {
+          id: "archive",
+          label: actions.archive,
+          icon: Archive,
+          group: "lifecycle",
+          opensDialog: true,
+          isOffered: kind === "project" && canChange,
+          run: () => openTreeDialog("archive", entryId),
+        },
+        {
+          id: "unarchive",
+          label: actions.unarchive,
+          icon: ArchiveRestore,
+          group: "lifecycle",
+          opensDialog: true,
+          isOffered:
+            entry.kind === "project" &&
+            entry.archivedAt !== undefined &&
+            entry.permissions.includes("project.update"),
+          run: () => openTreeDialog("unarchive", entryId),
+        },
+        {
+          id: "trash",
+          label: actions.trash,
+          icon: Trash2,
+          group: "lifecycle",
+          opensDialog: true,
+          isOffered: canTrash(entry),
+          run: () => openTreeDialog("trash", entryId),
+        },
+      ];
+      return candidates.filter(({ isOffered }) => isOffered);
+    },
+  };
+}

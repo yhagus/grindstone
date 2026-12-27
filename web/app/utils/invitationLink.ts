@@ -18,3 +18,6 @@ export function buildInvitationLink(token: string): string {
 export function readInvitationToken(hash: string): string | undefined {
   return new URLSearchParams(hash.replace(/^#/, "")).get("token") ?? undefined;
 }
+
+/** The form on the page of the members, for links that lead right to it. */
+export const INVITATION_FORM_ID = "invite";

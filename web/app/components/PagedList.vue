@@ -69,23 +69,26 @@ async function showFirstPage(): Promise<void> {
   else requestedPage.value = 1;
 }
 
+let lastCheck = 0;
+
 /** Unlike `reload`, this leaves the list as it is when the API cannot say what is there now. */
-async function handleReturn(): Promise<void> {
+async function checkAgain(): Promise<void> {
   if (error.value) return reload();
   const shown = list.value;
   if (!shown) return;
+  const check = ++lastCheck;
   try {
     const current = await loadRequestedPage();
-    // Something the user did meanwhile may have loaded a newer list.
-    if (list.value === shown) list.value = current;
+    // A later check, or something the user did meanwhile, may have loaded a newer list.
+    if (check === lastCheck && list.value === shown) list.value = current;
   } catch {
-    // The next return asks again.
+    // The next check asks again.
   }
 }
 
-if (props.refreshOnReturn) onScopeDispose(onTabReturn(() => void handleReturn()));
+if (props.refreshOnReturn) onScopeDispose(onTabReturn(() => void checkAgain()));
 
-defineExpose({ showFirstPage });
+defineExpose({ showFirstPage, checkAgain });
 </script>
 
 <template>

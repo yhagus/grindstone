@@ -33,8 +33,10 @@ type Navigation struct {
 	HiddenSections  []string    `protobuf:"bytes,4,rep,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
 	SectionOrder    []string    `protobuf:"bytes,5,rep,name=section_order,json=sectionOrder,proto3" json:"section_order,omitempty"`
 	Favorites       []*Favorite `protobuf:"bytes,6,rep,name=favorites,proto3" json:"favorites,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The projects and folders that the member left open in the sidebar.
+	ExpandedBranches []string `protobuf:"bytes,7,rep,name=expanded_branches,json=expandedBranches,proto3" json:"expanded_branches,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Navigation) Reset() {
@@ -109,12 +111,20 @@ func (x *Navigation) GetFavorites() []*Favorite {
 	return nil
 }
 
+func (x *Navigation) GetExpandedBranches() []string {
+	if x != nil {
+		return x.ExpandedBranches
+	}
+	return nil
+}
+
 // Favorite points to something the member pinned. The server decides which
 // types and IDs exist and whether the member may open them.
 type Favorite struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
-	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Type  string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	// The name of a destination, and the UUID of anything else.
+	Id            string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -253,6 +263,50 @@ func (x *Favorites) GetValues() []*Favorite {
 	return nil
 }
 
+type BranchIds struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BranchIds) Reset() {
+	*x = BranchIds{}
+	mi := &file_api_workspace_v1_navigation_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BranchIds) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BranchIds) ProtoMessage() {}
+
+func (x *BranchIds) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_navigation_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BranchIds.ProtoReflect.Descriptor instead.
+func (*BranchIds) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_navigation_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *BranchIds) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
 type GetNavigationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -262,7 +316,7 @@ type GetNavigationRequest struct {
 
 func (x *GetNavigationRequest) Reset() {
 	*x = GetNavigationRequest{}
-	mi := &file_api_workspace_v1_navigation_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_navigation_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -274,7 +328,7 @@ func (x *GetNavigationRequest) String() string {
 func (*GetNavigationRequest) ProtoMessage() {}
 
 func (x *GetNavigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_navigation_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_navigation_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -287,7 +341,7 @@ func (x *GetNavigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationRequest.ProtoReflect.Descriptor instead.
 func (*GetNavigationRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_navigation_proto_rawDescGZIP(), []int{4}
+	return file_api_workspace_v1_navigation_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetNavigationRequest) GetWorkspaceId() string {
@@ -298,21 +352,22 @@ func (x *GetNavigationRequest) GetWorkspaceId() string {
 }
 
 type UpdateNavigationRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId     string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	SidebarWidth    *int32                 `protobuf:"varint,2,opt,name=sidebar_width,json=sidebarWidth,proto3,oneof" json:"sidebar_width,omitempty"`
-	Collapsed       *bool                  `protobuf:"varint,3,opt,name=collapsed,proto3,oneof" json:"collapsed,omitempty"`
-	CollapsedGroups *NavigationNames       `protobuf:"bytes,4,opt,name=collapsed_groups,json=collapsedGroups,proto3" json:"collapsed_groups,omitempty"`
-	HiddenSections  *NavigationNames       `protobuf:"bytes,5,opt,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
-	SectionOrder    *NavigationNames       `protobuf:"bytes,6,opt,name=section_order,json=sectionOrder,proto3" json:"section_order,omitempty"`
-	Favorites       *Favorites             `protobuf:"bytes,7,opt,name=favorites,proto3" json:"favorites,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId      string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	SidebarWidth     *int32                 `protobuf:"varint,2,opt,name=sidebar_width,json=sidebarWidth,proto3,oneof" json:"sidebar_width,omitempty"`
+	Collapsed        *bool                  `protobuf:"varint,3,opt,name=collapsed,proto3,oneof" json:"collapsed,omitempty"`
+	CollapsedGroups  *NavigationNames       `protobuf:"bytes,4,opt,name=collapsed_groups,json=collapsedGroups,proto3" json:"collapsed_groups,omitempty"`
+	HiddenSections   *NavigationNames       `protobuf:"bytes,5,opt,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
+	SectionOrder     *NavigationNames       `protobuf:"bytes,6,opt,name=section_order,json=sectionOrder,proto3" json:"section_order,omitempty"`
+	Favorites        *Favorites             `protobuf:"bytes,7,opt,name=favorites,proto3" json:"favorites,omitempty"`
+	ExpandedBranches *BranchIds             `protobuf:"bytes,8,opt,name=expanded_branches,json=expandedBranches,proto3" json:"expanded_branches,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *UpdateNavigationRequest) Reset() {
 	*x = UpdateNavigationRequest{}
-	mi := &file_api_workspace_v1_navigation_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_navigation_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -324,7 +379,7 @@ func (x *UpdateNavigationRequest) String() string {
 func (*UpdateNavigationRequest) ProtoMessage() {}
 
 func (x *UpdateNavigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_navigation_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_navigation_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -337,7 +392,7 @@ func (x *UpdateNavigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNavigationRequest.ProtoReflect.Descriptor instead.
 func (*UpdateNavigationRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_navigation_proto_rawDescGZIP(), []int{5}
+	return file_api_workspace_v1_navigation_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateNavigationRequest) GetWorkspaceId() string {
@@ -389,11 +444,18 @@ func (x *UpdateNavigationRequest) GetFavorites() *Favorites {
 	return nil
 }
 
+func (x *UpdateNavigationRequest) GetExpandedBranches() *BranchIds {
+	if x != nil {
+		return x.ExpandedBranches
+	}
+	return nil
+}
+
 var File_api_workspace_v1_navigation_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_navigation_proto_rawDesc = "" +
 	"\n" +
-	"!api/workspace/v1/navigation.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\x82\x02\n" +
+	"!api/workspace/v1/navigation.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\xaf\x02\n" +
 	"\n" +
 	"Navigation\x12#\n" +
 	"\rsidebar_width\x18\x01 \x01(\x05R\fsidebarWidth\x12\x1c\n" +
@@ -401,17 +463,22 @@ const file_api_workspace_v1_navigation_proto_rawDesc = "" +
 	"\x10collapsed_groups\x18\x03 \x03(\tR\x0fcollapsedGroups\x12'\n" +
 	"\x0fhidden_sections\x18\x04 \x03(\tR\x0ehiddenSections\x12#\n" +
 	"\rsection_order\x18\x05 \x03(\tR\fsectionOrder\x128\n" +
-	"\tfavorites\x18\x06 \x03(\v2\x1a.api.workspace.v1.FavoriteR\tfavorites\"@\n" +
+	"\tfavorites\x18\x06 \x03(\v2\x1a.api.workspace.v1.FavoriteR\tfavorites\x12+\n" +
+	"\x11expanded_branches\x18\a \x03(\tR\x10expandedBranches\"@\n" +
 	"\bFavorite\x12\x1b\n" +
 	"\x04type\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18@R\x04type\x12\x17\n" +
 	"\x02id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18@R\x02id\"Z\n" +
 	"\x0fNavigationNames\x12G\n" +
-	"\x06values\x18\x01 \x03(\tB/\xbaH,\x92\x01)\x10d\x18\x01\"#r!\x18@2\x1d^[A-Za-z0-9][A-Za-z0-9._:-]*$R\x06values\"\xbf\x01\n" +
-	"\tFavorites\x12\xb1\x01\n" +
-	"\x06values\x18\x01 \x03(\v2\x1a.api.workspace.v1.FavoriteB}\xbaHz\xba\x01r\n" +
-	"\x10favorites.unique\x12\x1emust not name a favorite twice\x1a>this.map(favorite, favorite.type + '/' + favorite.id).unique()\x92\x01\x02\x102R\x06values\"9\n" +
+	"\x06values\x18\x01 \x03(\tB/\xbaH,\x92\x01)\x10d\x18\x01\"#r!\x18@2\x1d^[A-Za-z0-9][A-Za-z0-9._:-]*$R\x06values\"\xce\x01\n" +
+	"\tFavorites\x12\xc0\x01\n" +
+	"\x06values\x18\x01 \x03(\v2\x1a.api.workspace.v1.FavoriteB\x8b\x01\xbaH\x87\x01\xba\x01\x7f\n" +
+	"\x10favorites.unique\x12\x1emust not name a favorite twice\x1aKthis.map(favorite, favorite.type + '/' + favorite.id.lowerAscii()).unique()\x92\x01\x02\x102R\x06values\"\x90\x01\n" +
+	"\tBranchIds\x12\x82\x01\n" +
+	"\x06values\x18\x01 \x03(\tBj\xbaHg\xba\x01W\n" +
+	"\x0fbranches.unique\x12\x1cmust not name a branch twice\x1a&this.map(id, id.lowerAscii()).unique()\x92\x01\n" +
+	"\x10\xf4\x03\"\x05r\x03\xb0\x01\x01R\x06values\"9\n" +
 	"\x14GetNavigationRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\xd3\x03\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\x9d\x04\n" +
 	"\x17UpdateNavigationRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x125\n" +
 	"\rsidebar_width\x18\x02 \x01(\x05B\v\xbaH\b\x1a\x06\x18\xe0\x03(\xc8\x01H\x00R\fsidebarWidth\x88\x01\x01\x12!\n" +
@@ -419,7 +486,8 @@ const file_api_workspace_v1_navigation_proto_rawDesc = "" +
 	"\x10collapsed_groups\x18\x04 \x01(\v2!.api.workspace.v1.NavigationNamesR\x0fcollapsedGroups\x12J\n" +
 	"\x0fhidden_sections\x18\x05 \x01(\v2!.api.workspace.v1.NavigationNamesR\x0ehiddenSections\x12F\n" +
 	"\rsection_order\x18\x06 \x01(\v2!.api.workspace.v1.NavigationNamesR\fsectionOrder\x129\n" +
-	"\tfavorites\x18\a \x01(\v2\x1b.api.workspace.v1.FavoritesR\tfavoritesB\x10\n" +
+	"\tfavorites\x18\a \x01(\v2\x1b.api.workspace.v1.FavoritesR\tfavorites\x12H\n" +
+	"\x11expanded_branches\x18\b \x01(\v2\x1b.api.workspace.v1.BranchIdsR\x10expandedBranchesB\x10\n" +
 	"\x0e_sidebar_widthB\f\n" +
 	"\n" +
 	"_collapsed2\xc4\x02\n" +
@@ -439,14 +507,15 @@ func file_api_workspace_v1_navigation_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_navigation_proto_rawDescData
 }
 
-var file_api_workspace_v1_navigation_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_api_workspace_v1_navigation_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_api_workspace_v1_navigation_proto_goTypes = []any{
 	(*Navigation)(nil),              // 0: api.workspace.v1.Navigation
 	(*Favorite)(nil),                // 1: api.workspace.v1.Favorite
 	(*NavigationNames)(nil),         // 2: api.workspace.v1.NavigationNames
 	(*Favorites)(nil),               // 3: api.workspace.v1.Favorites
-	(*GetNavigationRequest)(nil),    // 4: api.workspace.v1.GetNavigationRequest
-	(*UpdateNavigationRequest)(nil), // 5: api.workspace.v1.UpdateNavigationRequest
+	(*BranchIds)(nil),               // 4: api.workspace.v1.BranchIds
+	(*GetNavigationRequest)(nil),    // 5: api.workspace.v1.GetNavigationRequest
+	(*UpdateNavigationRequest)(nil), // 6: api.workspace.v1.UpdateNavigationRequest
 }
 var file_api_workspace_v1_navigation_proto_depIdxs = []int32{
 	1, // 0: api.workspace.v1.Navigation.favorites:type_name -> api.workspace.v1.Favorite
@@ -455,15 +524,16 @@ var file_api_workspace_v1_navigation_proto_depIdxs = []int32{
 	2, // 3: api.workspace.v1.UpdateNavigationRequest.hidden_sections:type_name -> api.workspace.v1.NavigationNames
 	2, // 4: api.workspace.v1.UpdateNavigationRequest.section_order:type_name -> api.workspace.v1.NavigationNames
 	3, // 5: api.workspace.v1.UpdateNavigationRequest.favorites:type_name -> api.workspace.v1.Favorites
-	4, // 6: api.workspace.v1.NavigationService.GetNavigation:input_type -> api.workspace.v1.GetNavigationRequest
-	5, // 7: api.workspace.v1.NavigationService.UpdateNavigation:input_type -> api.workspace.v1.UpdateNavigationRequest
-	0, // 8: api.workspace.v1.NavigationService.GetNavigation:output_type -> api.workspace.v1.Navigation
-	0, // 9: api.workspace.v1.NavigationService.UpdateNavigation:output_type -> api.workspace.v1.Navigation
-	8, // [8:10] is the sub-list for method output_type
-	6, // [6:8] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	4, // 6: api.workspace.v1.UpdateNavigationRequest.expanded_branches:type_name -> api.workspace.v1.BranchIds
+	5, // 7: api.workspace.v1.NavigationService.GetNavigation:input_type -> api.workspace.v1.GetNavigationRequest
+	6, // 8: api.workspace.v1.NavigationService.UpdateNavigation:input_type -> api.workspace.v1.UpdateNavigationRequest
+	0, // 9: api.workspace.v1.NavigationService.GetNavigation:output_type -> api.workspace.v1.Navigation
+	0, // 10: api.workspace.v1.NavigationService.UpdateNavigation:output_type -> api.workspace.v1.Navigation
+	9, // [9:11] is the sub-list for method output_type
+	7, // [7:9] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_navigation_proto_init() }
@@ -471,14 +541,14 @@ func file_api_workspace_v1_navigation_proto_init() {
 	if File_api_workspace_v1_navigation_proto != nil {
 		return
 	}
-	file_api_workspace_v1_navigation_proto_msgTypes[5].OneofWrappers = []any{}
+	file_api_workspace_v1_navigation_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_navigation_proto_rawDesc), len(file_api_workspace_v1_navigation_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

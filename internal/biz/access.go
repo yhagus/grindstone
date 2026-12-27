@@ -30,6 +30,10 @@ type Scope struct {
 	ParentID string
 	// Restricted ends inheritance: assignments above it do not reach it.
 	Restricted bool
+	// Trashed is set for a project or folder in the Trash and for every scope below
+	// it. It decides nothing itself: the readers of an AccessState leave such scopes
+	// out, unless they say otherwise.
+	Trashed bool
 }
 
 // RoleHolder is a user at one scope, where they can hold roles. The ID of an open
@@ -57,16 +61,18 @@ func NewAccessState(workspaceID, ownerID string) AccessState {
 // accessReader reads the state that decides what one actor may do.
 type accessReader interface {
 	// ActorAccess returns the scope with scopeID, those above it and what the
-	// actor holds there. It returns NotFound when the workspace has no such
-	// scope, and Forbidden unless the actor is a member who acts under an enabled
-	// Staff identity.
+	// actor holds there. It returns NotFound when the workspace has no such scope
+	// or has it in the Trash, and Forbidden unless the actor is a member who acts
+	// under an enabled Staff identity.
 	ActorAccess(ctx context.Context, actor Actor, workspaceID, scopeID string) (AccessState, error)
 }
 
 // workspaceAccessReader reads the state that decides what anyone may do.
 type workspaceAccessReader interface {
 	// WorkspaceAccess returns every scope, role and assignment of the workspace,
-	// also those of users whose Staff identity is disabled. Its assignments
+	// also those of users whose Staff identity is disabled. The scopes in the Trash
+	// are among them, because they return with their assignments: a change of roles
+	// must not hand out there what it could not elsewhere. Its assignments
 	// include what the open invitations confer. All of it comes from one moment,
 	// inside a transaction only with the workspace locked.
 	WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error)
@@ -90,6 +96,17 @@ type workspaceLocker interface {
 	// workspace is alone in changing it, its members, invitations, roles, scopes
 	// and assignments, so these need no locks.
 	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+}
+
+// peopleLocker is workspaceLocker for a change of a project that needs the users
+// named in it to stay as they are.
+type peopleLocker interface {
+	workspaceLocker
+	// PeopleAround returns the users that the project of the project, folder, list
+	// or deletion with id mentions anywhere. Deleting one of them changes the same
+	// records. A change of several of them, or one that stores such a user again,
+	// therefore locks them as LockUsers describes before the workspace.
+	PeopleAround(ctx context.Context, workspaceID, id string) ([]string, error)
 }
 
 // AccessWriter is what a change of something in a workspace needs to decide
@@ -177,6 +194,13 @@ func (d Decision) Permits(a Action) bool {
 
 // Allows is Permits for a permission without a target.
 func (d Decision) Allows(permission string) bool { return d.Permits(Action{Permission: permission}) }
+
+// Reaches reports whether the user may look into the scope: they may view all
+// folders, pages or work items in it. A narrow condition does not reach a scope.
+// Everything that shows or hides a project, folder or list asks this.
+func (d Decision) Reaches() bool {
+	return slices.ContainsFunc([]string{ViewFolder, ViewPage, ViewWorkItem}, d.Allows)
+}
 
 func rolesGrant(roles []WorkspaceRole) grantSet {
 	set := grantSet{}
@@ -283,6 +307,26 @@ func requirePermission(ctx context.Context, r accessReader, actor Actor, workspa
 	return Forbidden
 }
 
+// requireReached returns the decision for the actor in the scope. It returns
+// NotFound unless they reach the scope, and Forbidden unless they also hold every
+// one of permissions there. It fails as accessReader.ActorAccess does.
+func requireReached(ctx context.Context, r accessReader, actor Actor, workspaceID, scopeID string, permissions ...string) (Decision, error) {
+	state, err := r.ActorAccess(ctx, actor, workspaceID, scopeID)
+	if err != nil {
+		return Decision{}, err
+	}
+	decision := state.Decide(actor.UserID, scopeID)
+	if !decision.Reaches() {
+		return Decision{}, NotFound
+	}
+	for _, permission := range permissions {
+		if !decision.Allows(permission) {
+			return Decision{}, Forbidden
+		}
+	}
+	return decision, nil
+}
+
 // LockForChange locks what decides whether the actor may change something in the
 // workspace, so a revocation takes effect wholly before the change or after it.
 // It returns Forbidden unless the actor has an enabled Staff identity and acts
@@ -306,6 +350,16 @@ func LockForChange(ctx context.Context, w workspaceLocker, actor Actor, workspac
 		return Workspace{}, Forbidden
 	}
 	return w.LockWorkspace(ctx, workspaceID, actor.UserID)
+}
+
+// lockAround is LockForChange for a change of records that name users, which
+// peopleLocker.PeopleAround describes, in the project around id.
+func lockAround(ctx context.Context, w peopleLocker, actor Actor, workspaceID, id string, otherUserIDs ...string) (Workspace, error) {
+	people, err := w.PeopleAround(ctx, workspaceID, id)
+	if err != nil {
+		return Workspace{}, err
+	}
+	return LockForChange(ctx, w, actor, workspaceID, append(people, otherUserIDs...)...)
 }
 
 // RequireActions returns nil when the actor may take every one of actions on the
@@ -353,13 +407,22 @@ func requireCovered(grants, had, own grantSet) error {
 // scope of the whole workspace decides after the change and no nearer one did
 // before, and nowhere else. Both states have to cover the workspace.
 func requireDelegable(before, after AccessState, actorID string, userIDs []string) error {
+	return requireDelegableWhere(before, after, actorID, userIDs, func(ScopeKind, Grant) bool { return true })
+}
+
+// requireDelegableWhere is requireDelegable for the grants that count in a scope of
+// the given kind. It ignores all others there.
+func requireDelegableWhere(before, after AccessState, actorID string, userIDs []string, counts func(ScopeKind, Grant) bool) error {
 	// sources are the scopes that decide for the user before and after, and for
-	// the actor. Scopes with the same sources have the same answer.
-	type sources struct{ before, after, actor string }
+	// the actor. Scopes of one kind with the same sources have the same answer.
+	type sources struct {
+		kind                 ScopeKind
+		before, after, actor string
+	}
 	for _, userID := range userIDs {
 		checked := map[sources]bool{}
-		for scopeID := range before.Scopes {
-			from := sources{before.decidingScope(userID, scopeID).ID, after.decidingScope(userID, scopeID).ID, before.decidingScope(actorID, scopeID).ID}
+		for scopeID, scope := range before.Scopes {
+			from := sources{scope.Kind, before.decidingScope(userID, scopeID).ID, after.decidingScope(userID, scopeID).ID, before.decidingScope(actorID, scopeID).ID}
 			if checked[from] {
 				continue
 			}
@@ -370,7 +433,9 @@ func requireDelegable(before, after AccessState, actorID string, userIDs []strin
 				continue
 			}
 			had, own := rolesGrant(before.assigned(userID, from.before)), rolesGrant(before.assigned(actorID, from.actor))
-			if err := requireCovered(rolesGrant(after.assigned(userID, from.after)), had, own); err != nil {
+			has := rolesGrant(after.assigned(userID, from.after))
+			maps.DeleteFunc(has, func(g Grant, _ bool) bool { return !counts(scope.Kind, g) })
+			if err := requireCovered(has, had, own); err != nil {
 				return err
 			}
 		}

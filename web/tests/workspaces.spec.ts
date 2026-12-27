@@ -58,6 +58,7 @@ for (const text of LANGUAGES) {
       await expect(page.getByText(text.noWorkspaces)).toBeVisible();
       await page.goto(`/${slug}`);
       await expect(page.getByRole("heading", { name: text.unavailable })).toBeVisible();
+      await expect(page.getByText(text.unavailableDetail)).toBeVisible();
       await expect(page.getByRole("main")).not.toContainText(name);
 
       const elsewhere = await (await browser.newContext()).newPage();

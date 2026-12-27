@@ -46,7 +46,8 @@ export const MEMBER_LANGUAGES = [
     noInvitations: "You have no open invitations.",
     expires: "Expires ",
     accept: "Accept",
-    closed: "This invitation is no longer open. Ask the owner of the workspace for a new one.",
+    closed:
+      "This invitation is no longer open. Ask somebody who can invite people to the workspace for a new one.",
     leave: "Leave workspace",
     leaveQuestion: "Leave Atlas? You lose access to it at once.",
     ownerCannotLeave:
@@ -105,7 +106,8 @@ export const MEMBER_LANGUAGES = [
     noInvitations: "Anda tidak memiliki undangan yang terbuka.",
     expires: "Berlaku sampai ",
     accept: "Terima",
-    closed: "Undangan ini sudah tidak terbuka. Minta undangan baru kepada pemilik ruang kerja.",
+    closed:
+      "Undangan ini sudah tidak terbuka. Minta undangan baru kepada orang yang dapat mengundang ke ruang kerja itu.",
     leave: "Keluar dari ruang kerja",
     leaveQuestion: "Keluar dari Atlas? Akses Anda langsung hilang.",
     ownerCannotLeave:

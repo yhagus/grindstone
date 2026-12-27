@@ -113,6 +113,8 @@ const situation = computed(() => JSON.stringify([proposed.value, checked.value?.
 const isIncomplete = ref(false);
 const isChecking = ref(false);
 const error = shallowRef<unknown>();
+/** Whether `error` is about a confirmation. It then stands beside the result that was to be confirmed. */
+const hasConfirmationFailed = ref(false);
 const shown = shallowRef<ShownCheck>();
 const isOutdated = computed(
   () => shown.value !== undefined && shown.value.situation !== situation.value,
@@ -134,6 +136,8 @@ const announcement = computed(() => {
   if (isChecking.value) return messages.value.submitting;
   if (!shown.value) return "";
   if (isOutdated.value) return messages.value.outdated;
+  // The failed confirmation is read out itself.
+  if (error.value) return "";
   const { check } = shown.value;
   const missing = check.requirements.filter(({ isMet }) => !isMet).length;
   return messages.value.announced(requirementTexts.value.outcome.titles[check.outcome], missing);
@@ -155,7 +159,9 @@ async function runCheck(isConfirmed: boolean): Promise<void> {
     });
     shown.value = { check: answer, isConfirmed, situation: judged };
   } catch (failure) {
-    shown.value = undefined;
+    // The user can try the confirmation again.
+    if (!isConfirmed) shown.value = undefined;
+    hasConfirmationFailed.value = isConfirmed;
     error.value = failure;
     // The workflow, one of its statuses or the list is not what the page shows.
     if (isRefusal(failure, "VALIDATION_FAILED") || isRefusal(failure, "NOT_FOUND")) {
@@ -176,8 +182,8 @@ async function handleSubmit(): Promise<void> {
 async function handleConfirm(): Promise<void> {
   await runCheck(true);
   await nextTick();
-  // The button that had the focus is gone.
-  outcome.value?.focus();
+  // The button that had the focus is gone, unless the confirmation failed.
+  if (!canConfirm.value) outcome.value?.focus();
 }
 </script>
 
@@ -235,7 +241,7 @@ async function handleConfirm(): Promise<void> {
         </section>
 
         <div class="space-y-4">
-          <Alert v-if="problem" variant="destructive">
+          <Alert v-if="problem && !hasConfirmationFailed" variant="destructive">
             <CircleAlert aria-hidden="true" />
             <AlertDescription>{{ problem }}</AlertDescription>
           </Alert>
@@ -267,6 +273,10 @@ async function handleConfirm(): Promise<void> {
         </div>
         <p v-if="isOutdated" class="text-sm font-medium">{{ messages.outdated }}</p>
         <TransitionOutcome ref="outcome" :check="shown.check" :is-confirmed="shown.isConfirmed" />
+        <Alert v-if="problem && hasConfirmationFailed" variant="destructive">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription>{{ problem }}</AlertDescription>
+        </Alert>
         <div v-if="canConfirm" class="space-y-3 border-t pt-4 text-sm">
           <p>{{ messages.confirmDetail }}</p>
           <Button

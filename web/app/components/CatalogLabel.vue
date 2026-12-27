@@ -1,11 +1,11 @@
 <script setup lang="ts">
-/** The name of a catalog entry with its icon in its color, or a dot without one, and its description. */
+/** The name of a catalog entry with its icon in its color, or a dot without an icon, and its description. */
 defineProps<{ entry: CatalogContent; iconKind?: IconKind }>();
 </script>
 
 <template>
   <span class="flex items-start gap-2">
-    <span class="flex h-lh shrink-0 items-center">
+    <span v-if="iconKind || entry.color" class="flex h-lh shrink-0 items-center">
       <component
         :is="findTreeIcon(iconKind, entry.icon)"
         v-if="iconKind"
@@ -13,7 +13,7 @@ defineProps<{ entry: CatalogContent; iconKind?: IconKind }>();
         class="size-4"
         :style="{ color: entry.color }"
       />
-      <ColorMark v-else :color="entry.color" />
+      <ColorMark v-else-if="entry.color" :color="entry.color" />
     </span>
     <span class="min-w-0">
       <span class="font-medium wrap-anywhere">{{ entry.name }}</span>

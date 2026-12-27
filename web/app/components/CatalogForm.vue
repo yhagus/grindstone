@@ -28,8 +28,9 @@ defineSlots<{ fields?(props: CatalogFieldsSlot<Content>): unknown }>();
 const common = useMessages(accessManagementMessages);
 const { entries, reload, show, load, refusals } = props.catalog;
 
-const { content, isEdited, contested, isContested, save } = useRebasedEdit<Content>(() =>
-  props.catalog.readContent(props.entry),
+const { content, isEdited, contested, isContested, save } = useRebasedEdit<Content>(
+  () => props.catalog.readContent(props.entry),
+  props.catalog.rebase,
 );
 reportUnsavedEdits(isEdited);
 
@@ -83,7 +84,14 @@ function change(edits: Partial<Content> | Partial<CatalogContent>): void {
       <CircleAlert aria-hidden="true" />
       <AlertDescription>{{ problem }}</AlertDescription>
     </Alert>
-    <slot name="fields" :content="content" :errors="errors" :stored="contested" :change="change">
+    <slot
+      name="fields"
+      :content="content"
+      :errors="errors"
+      :refusal="error"
+      :stored="contested"
+      :change="change"
+    >
       <CatalogFields
         :content="content"
         :texts="texts"

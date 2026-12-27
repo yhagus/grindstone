@@ -3,6 +3,7 @@ package support
 import (
 	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,4 +86,67 @@ func (s *State) HasTable(t *testing.T, name string) bool {
 		t.Fatal(err)
 	}
 	return found
+}
+
+// InsertScope stores a scope of the workspace below the one with parentID and
+// returns its ID. kind is "project" or "folder", and only a folder can be
+// restricted. No operation creates projects or folders yet.
+func (s *State) InsertScope(t *testing.T, workspaceID, parentID, kind string, restricted bool) string {
+	t.Helper()
+	id, err := uuid.NewV7()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.exec(t, "INSERT INTO access_scopes(id, workspace_id, kind, parent_id, restricted) VALUES ($1, $2, $3, $4, $5)", id, workspaceID, kind, parentID, restricted)
+	return id.String()
+}
+
+// AddGrant gives a role of a workspace a grant that operations refuse until the
+// product has the action.
+func (s *State) AddGrant(t *testing.T, roleID, permission, condition, target string) {
+	t.Helper()
+	s.exec(t, "INSERT INTO role_permissions(role_id, permission, condition, target) VALUES ($1, $2, $3, $4)", roleID, permission, condition, target)
+}
+
+// AssignRole gives the user a role of the workspace at the scope. In a
+// restricted folder nobody can make the first assignment through an operation.
+func (s *State) AssignRole(t *testing.T, workspaceID, scopeID, userID, roleID string) {
+	t.Helper()
+	s.exec(t, "INSERT INTO user_roles(user_id, role_id, identity_type, workspace_id, scope_id) VALUES ($1, $2, 'staff', $3, $4)", userID, roleID, workspaceID, scopeID)
+}
+
+// ScopedRoles lists what everybody holds in the workspace, each as the name of
+// the user, the ID of the scope and the names of the roles.
+func (s *State) ScopedRoles(t *testing.T, workspaceID string) []string {
+	t.Helper()
+	var list sql.NullString
+	err := s.db.QueryRowContext(t.Context(), `SELECT string_agg(held, '|' ORDER BY held COLLATE "C") FROM (
+		SELECT users.name || ' ' || scope_id || ' ' || string_agg(roles.name, '+' ORDER BY roles.name) AS held
+		FROM user_roles JOIN users ON users.id = user_id JOIN roles ON roles.id = role_id
+		WHERE user_roles.workspace_id = $1 GROUP BY users.id, scope_id) AS assignments`, workspaceID).Scan(&list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !list.Valid {
+		return []string{}
+	}
+	return strings.Split(list.String, "|")
+}
+
+// InsertWorkspaceInvitation stores an open invitation into the workspace for an
+// address, as it was before invitations conferred roles.
+func (s *State) InsertWorkspaceInvitation(t *testing.T, id, workspaceID, email string) {
+	t.Helper()
+	s.exec(t, `INSERT INTO workspace_invitations(id, workspace_id, email, created_at, expires_at)
+		VALUES ($1, $2, $3, now(), now() + interval '1 day')`, id, workspaceID, email)
+}
+
+// InsertInvitationRole lets an invitation confer the role of that name in its
+// whole workspace.
+func (s *State) InsertInvitationRole(t *testing.T, invitationID, role string) {
+	t.Helper()
+	s.exec(t, `INSERT INTO workspace_invitation_roles(invitation_id, workspace_id, scope_id, role_id)
+		SELECT workspace_invitations.id, workspace_invitations.workspace_id, workspace_invitations.workspace_id, roles.id
+		FROM workspace_invitations JOIN roles ON roles.workspace_id = workspace_invitations.workspace_id
+		WHERE workspace_invitations.id = $1 AND roles.name = $2`, invitationID, role)
 }

@@ -60,7 +60,8 @@ func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, rule b
 //  2. users
 //  3. sessions
 //  4. roles
-//  5. workspaces, before their memberships, addresses and invitations
+//  5. workspaces, before their memberships, addresses, invitations, scopes,
+//     roles and the assignments of those
 //  6. invitations to the installation
 //
 // A transaction that locks several users locks them by ID. One that changes who
@@ -68,9 +69,9 @@ func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, rule b
 // because deleting a user changes their memberships and invitations without the
 // workspace.
 //
-// Everything that assigns, changes or deletes a role locks the settings, so
-// its locks on roles never wait. An acceptance may therefore lock its
-// invitation before it inserts the account it is for.
+// Everything that assigns, changes or deletes a role of the installation locks
+// the settings, so its locks on roles never wait. An acceptance may therefore
+// lock its invitation before it inserts the account it is for.
 func lockSettings(tx *gorm.DB, strength string) error {
 	var singleton bool
 	return tx.Table("installation_settings").Clauses(clause.Locking{Strength: strength}).Select("singleton").Take(&singleton).Error
@@ -99,7 +100,7 @@ func keepAdministrator(tx *gorm.DB, rule biz.VerificationRule, refusal error, ch
 	err := tx.Table("users").
 		Joins("JOIN user_identities ON user_identities.user_id = users.id AND user_identities.enabled").
 		Joins("JOIN user_roles USING (user_id, identity_type)").
-		Joins("JOIN roles ON roles.id = user_roles.role_id AND roles.is_system AND roles.name = ?", biz.AdminRole).
+		Joins("JOIN roles ON roles.id = user_roles.role_id AND user_roles.workspace_id IS NULL AND roles.is_system AND roles.name = ?", biz.AdminRole).
 		Joins("JOIN user_provider_links USING (user_id)").
 		Joins("JOIN sign_in_providers USING (provider)").
 		Joins("JOIN sign_in_provider_identities USING (provider, identity_type)").

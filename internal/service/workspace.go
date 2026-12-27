@@ -17,9 +17,7 @@ type WorkspaceService struct {
 }
 
 func (s *WorkspaceService) CreateWorkspace(ctx context.Context, in *v1.CreateWorkspaceRequest) (*v1.WorkspaceView, error) {
-	caller := Current(ctx)
-	creator := biz.WorkspaceCreator{UserID: caller.Profile.ID, Identity: caller.Active}
-	w, err := s.Workspaces.Create(ctx, creator, in.Name, in.Slug, in.GetOwnerEmail())
+	w, err := s.Workspaces.Create(ctx, CurrentActor(ctx), in.Name, in.Slug, in.GetOwnerEmail())
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +47,7 @@ func (s *WorkspaceService) GetWorkspace(ctx context.Context, in *v1.GetWorkspace
 
 func (s *WorkspaceService) UpdateWorkspace(ctx context.Context, in *v1.UpdateWorkspaceRequest) (*v1.WorkspaceView, error) {
 	patch := biz.WorkspacePatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Slug: in.Slug}
-	w, err := s.Workspaces.Update(ctx, Current(ctx).Profile.ID, in.WorkspaceId, patch)
+	w, err := s.Workspaces.Update(ctx, CurrentActor(ctx), in.WorkspaceId, patch)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +55,7 @@ func (s *WorkspaceService) UpdateWorkspace(ctx context.Context, in *v1.UpdateWor
 }
 
 func (s *WorkspaceService) TransferOwnership(ctx context.Context, in *v1.TransferOwnershipRequest) (*v1.WorkspaceView, error) {
-	w, err := s.Workspaces.Transfer(ctx, Current(ctx).Profile.ID, in.WorkspaceId, in.SuccessorId)
+	w, err := s.Workspaces.Transfer(ctx, CurrentActor(ctx), in.WorkspaceId, in.SuccessorId)
 	if err != nil {
 		return nil, err
 	}

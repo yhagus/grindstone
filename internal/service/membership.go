@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -32,7 +34,7 @@ func (s *MembershipService) ListMembers(ctx context.Context, in *v1.ListMembersR
 }
 
 func (s *MembershipService) RemoveMember(ctx context.Context, in *v1.RemoveMemberRequest) (*v1.RemoveMemberResponse, error) {
-	if err := s.Memberships.Remove(ctx, Current(ctx).Profile.ID, in.WorkspaceId, in.UserId); err != nil {
+	if err := s.Memberships.Remove(ctx, CurrentActor(ctx), in.WorkspaceId, in.UserId); err != nil {
 		return nil, err
 	}
 	return &v1.RemoveMemberResponse{}, nil
@@ -47,7 +49,7 @@ func (s *MembershipService) LeaveWorkspace(ctx context.Context, in *v1.LeaveWork
 
 func (s *MembershipService) ListWorkspaceInvitations(ctx context.Context, in *v1.ListWorkspaceInvitationsRequest) (*v1.ListWorkspaceInvitationsResponse, error) {
 	page, limit := in.GetPage(), in.GetLimit()
-	items, total, err := s.Memberships.Invitations(ctx, Current(ctx).Profile.ID, in.WorkspaceId, int(page-1)*int(limit), int(limit))
+	items, total, err := s.Memberships.Invitations(ctx, CurrentActor(ctx), in.WorkspaceId, int(page-1)*int(limit), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +61,11 @@ func (s *MembershipService) ListWorkspaceInvitations(ctx context.Context, in *v1
 }
 
 func (s *MembershipService) IssueWorkspaceInvitation(ctx context.Context, in *v1.IssueWorkspaceInvitationRequest) (*v1.WorkspaceInvitationView, error) {
-	i, err := s.Memberships.Invite(ctx, Current(ctx).Profile.ID, in.WorkspaceId, in.Email)
+	assign := make([]biz.ScopeRoles, len(in.Assignments))
+	for i, a := range in.Assignments {
+		assign[i] = biz.ScopeRoles{ScopeID: a.GetScopeId(), RoleIDs: a.GetRoleIds()}
+	}
+	i, err := s.Memberships.Invite(ctx, CurrentActor(ctx), in.WorkspaceId, in.Email, assign)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +73,7 @@ func (s *MembershipService) IssueWorkspaceInvitation(ctx context.Context, in *v1
 }
 
 func (s *MembershipService) WithdrawWorkspaceInvitation(ctx context.Context, in *v1.WithdrawWorkspaceInvitationRequest) (*v1.WithdrawWorkspaceInvitationResponse, error) {
-	if err := s.Memberships.Withdraw(ctx, Current(ctx).Profile.ID, in.WorkspaceId, in.InvitationId); err != nil {
+	if err := s.Memberships.Withdraw(ctx, CurrentActor(ctx), in.WorkspaceId, in.InvitationId); err != nil {
 		return nil, err
 	}
 	return &v1.WithdrawWorkspaceInvitationResponse{}, nil
@@ -100,6 +106,14 @@ func (s *MembershipService) AcceptWorkspaceInvitation(ctx context.Context, in *v
 func workspaceInvitationView(i biz.WorkspaceInvitation) *v1.WorkspaceInvitationView {
 	out := &v1.WorkspaceInvitationView{Id: i.ID, Email: i.Email, Status: string(i.Status(time.Now())),
 		CreatedAt: timestamppb.New(i.CreatedAt), ExpiresAt: timestamppb.New(i.ExpiresAt)}
+	for _, a := range i.Assignments {
+		view := &v1.WorkspaceInvitationView_Assignment{Scope: &v1.WorkspaceInvitationView_Assignment_Scope{Id: a.Scope.ID, Kind: string(a.Scope.Kind)}}
+		for _, r := range a.Roles {
+			view.Roles = append(view.Roles, &v1.WorkspaceInvitationView_Assignment_Role{Id: r.ID, Name: r.Name})
+		}
+		slices.SortFunc(view.Roles, func(a, b *v1.WorkspaceInvitationView_Assignment_Role) int { return strings.Compare(a.Name, b.Name) })
+		out.Assignments = append(out.Assignments, view)
+	}
 	if i.AcceptedAt != nil {
 		out.AcceptedAt = timestamppb.New(*i.AcceptedAt)
 	}

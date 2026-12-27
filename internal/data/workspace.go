@@ -91,6 +91,10 @@ func (s *Store) WithWorkspaceTransaction(ctx context.Context, fn func(biz.Worksp
 
 type workspaceWriter struct{ tx *gorm.DB }
 
+func (w workspaceWriter) InsertOutboxEvent(ctx context.Context, r biz.OutboxRecord) error {
+	return outboxWriter(w).InsertOutboxEvent(ctx, r)
+}
+
 func (w workspaceWriter) LockStaff(ctx context.Context, id string) (bool, error) {
 	_, eligible, err := lockStaff(w.tx.WithContext(ctx), "id = ?", id)
 	return eligible, err
@@ -124,8 +128,8 @@ func lockStaff(tx *gorm.DB, condition, arg string) (id string, eligible bool, er
 // protectOwner returns biz.WorkspaceOwnerProtected when the user owns a
 // workspace. Call it with the user locked for update, before changing anything:
 // whoever makes them an owner locks them too, through lockStaff, so they cannot
-// become one before tx ends. A workspace that a transfer is just handing over
-// still counts as theirs.
+// become one before tx ends. A transfer locks the former owner too, so this
+// finds the owner it left.
 func protectOwner(tx *gorm.DB, userID string) error {
 	var owned int64
 	if err := tx.Model(&workspace{}).Where("owner_id = ?", userID).Count(&owned).Error; err != nil {
@@ -150,6 +154,9 @@ func (w workspaceWriter) LockWorkspace(ctx context.Context, id, userID string) (
 func (w workspaceWriter) InsertWorkspace(ctx context.Context, created biz.Workspace, membershipID string) (biz.Workspace, error) {
 	tx := w.tx.WithContext(ctx)
 	if err := tx.Create(&workspace{ID: created.ID, Name: created.Name, OwnerID: created.OwnerID}).Error; err != nil {
+		return biz.Workspace{}, err
+	}
+	if err := tx.Create(&accessScope{ID: created.ID, WorkspaceID: created.ID, Kind: biz.WorkspaceScope}).Error; err != nil {
 		return biz.Workspace{}, err
 	}
 	if err := tx.Create(&workspaceMembership{ID: membershipID, WorkspaceID: created.ID, UserID: created.OwnerID}).Error; err != nil {

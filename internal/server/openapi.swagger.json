@@ -3904,7 +3904,7 @@
         ]
       },
       "patch": {
-        "description": "Changes the given fields. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED when the workflow or one of its statuses changed after the edit started, and with 409 WORKFLOW_NAME_TAKEN.",
+        "description": "Changes the given fields. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED when the workflow, one of its statuses or its transitions changed after the edit started, and with 409 WORKFLOW_NAME_TAKEN.",
         "operationId": "WorkflowService_UpdateWorkflow",
         "responses": {
           "200": {
@@ -4181,9 +4181,57 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transition-checks": {
+      "post": {
+        "summary": "CheckTransition judges a work item that exists only in the request, and stores\nnothing.",
+        "description": "Judges a transition of a work item that exists only in the request, and explains every part of the decision. It stores nothing and permits nothing, because a submission is decided again. With a listId the grants of the caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on listId unless this is the effective workflow of the list, and on every status that the workflow does not have.",
+        "operationId": "WorkflowService_CheckTransition",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TransitionCheckView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkflowServiceCheckTransitionBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions": {
       "post": {
-        "description": "Adds a transition from one status of the workflow to another and returns the workflow. No role grants it yet, and the way back is a transition of its own. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 TRANSITION_EXISTS, and with 400 VALIDATION_FAILED on fromStatusId and toStatusId unless they are two different statuses of the workflow.",
+        "description": "Adds a transition from one status of the workflow to another and returns the workflow. No role grants it yet, and the way back is a transition of its own. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 TRANSITION_EXISTS, and with 400 VALIDATION_FAILED on fromStatusId and toStatusId unless they are two different statuses of the workflow, and on toStatusId when the workflow has 1000 transitions.",
         "operationId": "WorkflowService_AddWorkflowTransition",
         "responses": {
           "200": {
@@ -4271,6 +4319,60 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}/requirements": {
+      "put": {
+        "description": "Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition of another workflow, and with 400 VALIDATION_FAILED on the key or name that does not fit the kind.",
+        "operationId": "WorkflowService_UpdateTransitionRequirements",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkflowView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "transitionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkflowServiceUpdateTransitionRequirementsBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkflowService"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "HealthService_Check",
@@ -4342,6 +4444,77 @@
     }
   },
   "definitions": {
+    "CheckTransitionRequestItem": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "blocks",
+              "blocked_by",
+              "relates_to",
+              "duplicates",
+              "duplicated_by",
+              "depends_on",
+              "required_by"
+            ]
+          },
+          "description": "The kinds of relationships that the item has."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "Counts as an absolute http or https URL. The server does not open it."
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/CheckTransitionRequestSubItem"
+          }
+        },
+        "isCreatedByMe": {
+          "type": "boolean",
+          "description": "Whether the caller created the item, for grants with CREATED_BY_ME."
+        },
+        "isAssignedToMe": {
+          "type": "boolean",
+          "description": "Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME."
+        }
+      },
+      "description": "Item describes a work item. A value that is absent or blank does not count."
+    },
+    "CheckTransitionRequestSubItem": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A status of the workflow."
+        }
+      },
+      "required": [
+        "title",
+        "statusId"
+      ]
+    },
     "EffectivePermissionsViewPermission": {
       "type": "object",
       "properties": {
@@ -4463,6 +4636,15 @@
             "type": "object",
             "$ref": "#/definitions/ListWorkflowViewWorkflowTransition"
           }
+        },
+        "childrenPolicy": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "block"
+          ],
+          "description": "What happens when a work item is completed while some of its sub-items are neither completed nor cancelled."
         }
       },
       "description": "Workflow is a WorkflowView with what the caller may do in the list.",
@@ -4470,6 +4652,7 @@
         "id",
         "name",
         "description",
+        "childrenPolicy",
         "statuses",
         "transitions",
         "createdAt",
@@ -4501,6 +4684,13 @@
               "ASSIGNED_TO_ME"
             ]
           }
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TransitionRequirementView"
+          }
         }
       },
       "description": "Transition is one of WorkflowView with the conditions of the grants that the\ncaller has for it at the list, none when they have no grant.",
@@ -4508,7 +4698,8 @@
         "id",
         "fromStatusId",
         "toStatusId",
-        "conditions"
+        "conditions",
+        "requirements"
       ]
     },
     "MembershipServiceIssueWorkspaceInvitationBody": {
@@ -4900,6 +5091,45 @@
       },
       "required": [
         "updatedAt"
+      ]
+    },
+    "TransitionCheckViewRequirement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "field",
+            "custom_field",
+            "relationship",
+            "review_link",
+            "children_finished"
+          ],
+          "description": "A field that the caller may not view has the kind field, whatever it is."
+        },
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "isMet": {
+          "type": "boolean"
+        },
+        "isHidden": {
+          "type": "boolean"
+        }
+      },
+      "description": "Requirement is a TransitionRequirementView with whether the item meets it.",
+      "required": [
+        "id",
+        "kind",
+        "isMet",
+        "isHidden"
       ]
     },
     "TransitionGrantsViewGrant": {
@@ -5394,7 +5624,7 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received."
+          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received."
         },
         "name": {
           "type": "string",
@@ -5447,7 +5677,7 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received."
+          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received."
         },
         "ids": {
           "$ref": "#/definitions/v1WorkflowStatusIds",
@@ -5457,6 +5687,36 @@
       "required": [
         "updatedAt",
         "ids"
+      ]
+    },
+    "WorkflowServiceCheckTransitionBody": {
+      "type": "object",
+      "properties": {
+        "fromStatusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "toStatusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A list whose effective workflow this is. The grants of the caller there count,\nand without a list those in the whole workspace."
+        },
+        "confirmed": {
+          "type": "boolean",
+          "description": "Whether the caller accepts unfinished sub-items."
+        },
+        "item": {
+          "$ref": "#/definitions/CheckTransitionRequestItem"
+        }
+      },
+      "required": [
+        "fromStatusId",
+        "toStatusId",
+        "item"
       ]
     },
     "WorkflowServiceCreateWorkflowBody": {
@@ -5499,13 +5759,31 @@
         "changes"
       ]
     },
+    "WorkflowServiceUpdateTransitionRequirementsBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received."
+        },
+        "requirements": {
+          "$ref": "#/definitions/v1TransitionRequirements",
+          "description": "All of them. Those that are not named end."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "requirements"
+      ]
+    },
     "WorkflowServiceUpdateWorkflowBody": {
       "type": "object",
       "properties": {
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received."
+          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received."
         },
         "name": {
           "type": "string",
@@ -5515,6 +5793,15 @@
         "description": {
           "type": "string",
           "maxLength": 2000
+        },
+        "childrenPolicy": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "block"
+          ],
+          "description": "What happens when a work item is completed while some of its sub-items are neither completed nor cancelled."
         }
       },
       "required": [
@@ -5527,7 +5814,7 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses. Send it exactly as received."
+          "description": "The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received."
         },
         "name": {
           "type": "string",
@@ -7705,6 +7992,59 @@
         "availableIdentities"
       ]
     },
+    "v1TransitionCheckView": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "allowed",
+            "confirmation_required",
+            "refused"
+          ],
+          "description": "allowed, confirmation_required or refused."
+        },
+        "hasTransition": {
+          "type": "boolean",
+          "description": "Whether the workflow has the transition."
+        },
+        "isGranted": {
+          "type": "boolean",
+          "description": "Whether a grant of the caller allows it."
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TransitionCheckViewRequirement"
+          }
+        },
+        "childrenPolicy": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "block"
+          ],
+          "description": "Absent unless the transition enters a completed status from one that is not."
+        },
+        "unfinishedChildren": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The titles of the sub-items that are neither completed nor cancelled, when the\npolicy or a requirement asks for them."
+        }
+      },
+      "description": "TransitionCheckView explains the whole decision, also when one part of it already\nrefuses the transition. It permits nothing: a submission is decided again.",
+      "required": [
+        "outcome",
+        "hasTransition",
+        "isGranted",
+        "requirements",
+        "unfinishedChildren"
+      ]
+    },
     "v1TransitionGrantsView": {
       "type": "object",
       "properties": {
@@ -7758,6 +8098,78 @@
         "name",
         "preset"
       ]
+    },
+    "v1TransitionRequirement": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "field",
+            "custom_field",
+            "relationship",
+            "review_link",
+            "children_finished"
+          ]
+        },
+        "key": {
+          "type": "string",
+          "description": "For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field up to 64 letters, digits, underscores and hyphens. For relationship one of blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds."
+        },
+        "name": {
+          "type": "string",
+          "description": "What people call the custom field, 1 to 100 characters. Absent for the other kinds."
+        }
+      },
+      "description": "TransitionRequirement is one requirement to store. The server checks key and name,\nwhich depend on the kind.",
+      "required": [
+        "kind"
+      ]
+    },
+    "v1TransitionRequirementView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "field",
+            "custom_field",
+            "relationship",
+            "review_link",
+            "children_finished"
+          ],
+          "description": "A field that the caller may not view has the kind field, whatever it is."
+        },
+        "key": {
+          "type": "string",
+          "description": "The field or the kind of relationship. Absent for the kinds without one."
+        },
+        "name": {
+          "type": "string",
+          "description": "Of a custom field."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the caller may not view the field. It has no key and no name then."
+        }
+      },
+      "description": "TransitionRequirementView is something that a work item needs before it takes a\ntransition.",
+      "required": [
+        "id",
+        "kind",
+        "isHidden"
+      ]
+    },
+    "v1TransitionRequirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1TransitionRequirement"
+      }
     },
     "v1TrashItem": {
       "type": "object",
@@ -8272,12 +8684,22 @@
             "$ref": "#/definitions/v1WorkflowViewTransition"
           },
           "description": "From the oldest to the newest."
+        },
+        "childrenPolicy": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "block"
+          ],
+          "description": "What happens when a work item is completed while some of its sub-items are neither completed nor cancelled."
         }
       },
       "required": [
         "id",
         "name",
         "description",
+        "childrenPolicy",
         "statuses",
         "transitions",
         "createdAt",
@@ -8335,13 +8757,21 @@
         "toStatusId": {
           "type": "string",
           "format": "uuid"
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TransitionRequirementView"
+          }
         }
       },
       "description": "Transition leads from one status to another. The way back is a transition of its\nown. Its ID stays when anything about the statuses changes.",
       "required": [
         "id",
         "fromStatusId",
-        "toStatusId"
+        "toStatusId",
+        "requirements"
       ]
     },
     "v1WorkspaceGrant": {
@@ -8699,6 +9129,9 @@
             "WORKFLOW_IN_USE",
             "STATUS_NAME_TAKEN",
             "TRANSITION_EXISTS",
+            "STATUS_CHANGED",
+            "TRANSITION_REQUIREMENTS_UNMET",
+            "TRANSITION_CONFIRMATION_REQUIRED",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",
@@ -8716,19 +9149,57 @@
         },
         "details": {
           "type": "array",
-          "description": "One entry per failing field. Present only for VALIDATION_FAILED.",
+          "description": "One entry per failing field for VALIDATION_FAILED, and one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET. Absent otherwise.",
           "items": {
             "type": "object",
             "properties": {
               "field": {
                 "type": "string",
-                "description": "Dotted path of the property."
+                "description": "Dotted path of the property. Always statusId for an unmet requirement."
               },
               "errors": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
+              },
+              "requirement": {
+                "type": "object",
+                "description": "The unmet requirement. Present only for TRANSITION_REQUIREMENTS_UNMET.",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Absent when the policy of the workflow asks for finished sub-items and no requirement does."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "field",
+                      "custom_field",
+                      "relationship",
+                      "review_link",
+                      "children_finished"
+                    ],
+                    "description": "A field that the caller may not view has the kind field, whatever it is."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "The field or the kind of relationship. Absent for the kinds without one and for a hidden field."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Of a custom field. Absent for a hidden one."
+                  },
+                  "isHidden": {
+                    "type": "boolean",
+                    "description": "Whether the caller may not view the field."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "isHidden"
+                ]
               }
             },
             "required": [

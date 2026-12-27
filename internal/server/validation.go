@@ -25,6 +25,16 @@ func (v violations) add(path, message string) { v[path] = append(v[path], messag
 type detail struct {
 	Field  string   `json:"field"`
 	Errors []string `json:"errors"`
+	// Requirement is only set for TRANSITION_REQUIREMENTS_UNMET.
+	Requirement *unmetRequirement `json:"requirement,omitempty"`
+}
+
+type unmetRequirement struct {
+	ID       string `json:"id,omitempty"`
+	Kind     string `json:"kind"`
+	Key      string `json:"key,omitempty"`
+	Name     string `json:"name,omitempty"`
+	IsHidden bool   `json:"isHidden"`
 }
 
 func comparePaths(a, b string) int {
@@ -51,7 +61,7 @@ func comparePaths(a, b string) int {
 func (v violations) details() []detail {
 	result := make([]detail, 0, len(v))
 	for path, messages := range v {
-		result = append(result, detail{path, messages})
+		result = append(result, detail{Field: path, Errors: messages})
 	}
 	slices.SortFunc(result, func(a, b detail) int { return comparePaths(a.Field, b.Field) })
 	return result

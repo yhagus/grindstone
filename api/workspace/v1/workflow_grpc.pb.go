@@ -19,18 +19,20 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkflowService_ListWorkflows_FullMethodName            = "/api.workspace.v1.WorkflowService/ListWorkflows"
-	WorkflowService_CreateWorkflow_FullMethodName           = "/api.workspace.v1.WorkflowService/CreateWorkflow"
-	WorkflowService_GetWorkflow_FullMethodName              = "/api.workspace.v1.WorkflowService/GetWorkflow"
-	WorkflowService_UpdateWorkflow_FullMethodName           = "/api.workspace.v1.WorkflowService/UpdateWorkflow"
-	WorkflowService_DeleteWorkflow_FullMethodName           = "/api.workspace.v1.WorkflowService/DeleteWorkflow"
-	WorkflowService_AddWorkflowStatus_FullMethodName        = "/api.workspace.v1.WorkflowService/AddWorkflowStatus"
-	WorkflowService_UpdateWorkflowStatus_FullMethodName     = "/api.workspace.v1.WorkflowService/UpdateWorkflowStatus"
-	WorkflowService_ArrangeWorkflowStatuses_FullMethodName  = "/api.workspace.v1.WorkflowService/ArrangeWorkflowStatuses"
-	WorkflowService_AddWorkflowTransition_FullMethodName    = "/api.workspace.v1.WorkflowService/AddWorkflowTransition"
-	WorkflowService_DeleteWorkflowTransition_FullMethodName = "/api.workspace.v1.WorkflowService/DeleteWorkflowTransition"
-	WorkflowService_GetTransitionGrants_FullMethodName      = "/api.workspace.v1.WorkflowService/GetTransitionGrants"
-	WorkflowService_UpdateTransitionGrants_FullMethodName   = "/api.workspace.v1.WorkflowService/UpdateTransitionGrants"
+	WorkflowService_ListWorkflows_FullMethodName                = "/api.workspace.v1.WorkflowService/ListWorkflows"
+	WorkflowService_CreateWorkflow_FullMethodName               = "/api.workspace.v1.WorkflowService/CreateWorkflow"
+	WorkflowService_GetWorkflow_FullMethodName                  = "/api.workspace.v1.WorkflowService/GetWorkflow"
+	WorkflowService_UpdateWorkflow_FullMethodName               = "/api.workspace.v1.WorkflowService/UpdateWorkflow"
+	WorkflowService_DeleteWorkflow_FullMethodName               = "/api.workspace.v1.WorkflowService/DeleteWorkflow"
+	WorkflowService_AddWorkflowStatus_FullMethodName            = "/api.workspace.v1.WorkflowService/AddWorkflowStatus"
+	WorkflowService_UpdateWorkflowStatus_FullMethodName         = "/api.workspace.v1.WorkflowService/UpdateWorkflowStatus"
+	WorkflowService_ArrangeWorkflowStatuses_FullMethodName      = "/api.workspace.v1.WorkflowService/ArrangeWorkflowStatuses"
+	WorkflowService_AddWorkflowTransition_FullMethodName        = "/api.workspace.v1.WorkflowService/AddWorkflowTransition"
+	WorkflowService_DeleteWorkflowTransition_FullMethodName     = "/api.workspace.v1.WorkflowService/DeleteWorkflowTransition"
+	WorkflowService_UpdateTransitionRequirements_FullMethodName = "/api.workspace.v1.WorkflowService/UpdateTransitionRequirements"
+	WorkflowService_CheckTransition_FullMethodName              = "/api.workspace.v1.WorkflowService/CheckTransition"
+	WorkflowService_GetTransitionGrants_FullMethodName          = "/api.workspace.v1.WorkflowService/GetTransitionGrants"
+	WorkflowService_UpdateTransitionGrants_FullMethodName       = "/api.workspace.v1.WorkflowService/UpdateTransitionGrants"
 )
 
 // WorkflowServiceClient is the client API for WorkflowService service.
@@ -50,6 +52,10 @@ type WorkflowServiceClient interface {
 	ArrangeWorkflowStatuses(ctx context.Context, in *ArrangeWorkflowStatusesRequest, opts ...grpc.CallOption) (*WorkflowView, error)
 	AddWorkflowTransition(ctx context.Context, in *AddWorkflowTransitionRequest, opts ...grpc.CallOption) (*WorkflowView, error)
 	DeleteWorkflowTransition(ctx context.Context, in *DeleteWorkflowTransitionRequest, opts ...grpc.CallOption) (*DeleteWorkflowTransitionResponse, error)
+	UpdateTransitionRequirements(ctx context.Context, in *UpdateTransitionRequirementsRequest, opts ...grpc.CallOption) (*WorkflowView, error)
+	// CheckTransition judges a work item that exists only in the request, and stores
+	// nothing.
+	CheckTransition(ctx context.Context, in *CheckTransitionRequest, opts ...grpc.CallOption) (*TransitionCheckView, error)
 	GetTransitionGrants(ctx context.Context, in *GetTransitionGrantsRequest, opts ...grpc.CallOption) (*TransitionGrantsView, error)
 	UpdateTransitionGrants(ctx context.Context, in *UpdateTransitionGrantsRequest, opts ...grpc.CallOption) (*TransitionGrantsView, error)
 }
@@ -162,6 +168,26 @@ func (c *workflowServiceClient) DeleteWorkflowTransition(ctx context.Context, in
 	return out, nil
 }
 
+func (c *workflowServiceClient) UpdateTransitionRequirements(ctx context.Context, in *UpdateTransitionRequirementsRequest, opts ...grpc.CallOption) (*WorkflowView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkflowView)
+	err := c.cc.Invoke(ctx, WorkflowService_UpdateTransitionRequirements_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) CheckTransition(ctx context.Context, in *CheckTransitionRequest, opts ...grpc.CallOption) (*TransitionCheckView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TransitionCheckView)
+	err := c.cc.Invoke(ctx, WorkflowService_CheckTransition_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workflowServiceClient) GetTransitionGrants(ctx context.Context, in *GetTransitionGrantsRequest, opts ...grpc.CallOption) (*TransitionGrantsView, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(TransitionGrantsView)
@@ -199,6 +225,10 @@ type WorkflowServiceServer interface {
 	ArrangeWorkflowStatuses(context.Context, *ArrangeWorkflowStatusesRequest) (*WorkflowView, error)
 	AddWorkflowTransition(context.Context, *AddWorkflowTransitionRequest) (*WorkflowView, error)
 	DeleteWorkflowTransition(context.Context, *DeleteWorkflowTransitionRequest) (*DeleteWorkflowTransitionResponse, error)
+	UpdateTransitionRequirements(context.Context, *UpdateTransitionRequirementsRequest) (*WorkflowView, error)
+	// CheckTransition judges a work item that exists only in the request, and stores
+	// nothing.
+	CheckTransition(context.Context, *CheckTransitionRequest) (*TransitionCheckView, error)
 	GetTransitionGrants(context.Context, *GetTransitionGrantsRequest) (*TransitionGrantsView, error)
 	UpdateTransitionGrants(context.Context, *UpdateTransitionGrantsRequest) (*TransitionGrantsView, error)
 	mustEmbedUnimplementedWorkflowServiceServer()
@@ -240,6 +270,12 @@ func (UnimplementedWorkflowServiceServer) AddWorkflowTransition(context.Context,
 }
 func (UnimplementedWorkflowServiceServer) DeleteWorkflowTransition(context.Context, *DeleteWorkflowTransitionRequest) (*DeleteWorkflowTransitionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteWorkflowTransition not implemented")
+}
+func (UnimplementedWorkflowServiceServer) UpdateTransitionRequirements(context.Context, *UpdateTransitionRequirementsRequest) (*WorkflowView, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateTransitionRequirements not implemented")
+}
+func (UnimplementedWorkflowServiceServer) CheckTransition(context.Context, *CheckTransitionRequest) (*TransitionCheckView, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckTransition not implemented")
 }
 func (UnimplementedWorkflowServiceServer) GetTransitionGrants(context.Context, *GetTransitionGrantsRequest) (*TransitionGrantsView, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTransitionGrants not implemented")
@@ -448,6 +484,42 @@ func _WorkflowService_DeleteWorkflowTransition_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowService_UpdateTransitionRequirements_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTransitionRequirementsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).UpdateTransitionRequirements(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_UpdateTransitionRequirements_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).UpdateTransitionRequirements(ctx, req.(*UpdateTransitionRequirementsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_CheckTransition_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckTransitionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).CheckTransition(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_CheckTransition_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).CheckTransition(ctx, req.(*CheckTransitionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkflowService_GetTransitionGrants_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetTransitionGrantsRequest)
 	if err := dec(in); err != nil {
@@ -530,6 +602,14 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteWorkflowTransition",
 			Handler:    _WorkflowService_DeleteWorkflowTransition_Handler,
+		},
+		{
+			MethodName: "UpdateTransitionRequirements",
+			Handler:    _WorkflowService_UpdateTransitionRequirements_Handler,
+		},
+		{
+			MethodName: "CheckTransition",
+			Handler:    _WorkflowService_CheckTransition_Handler,
 		},
 		{
 			MethodName: "GetTransitionGrants",

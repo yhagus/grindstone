@@ -16,6 +16,7 @@ const maxWorkflowStatuses = 100
 // Workflow is a process that projects and lists of a workspace can use.
 type Workflow struct {
 	ID, WorkspaceID, Name, Description string
+	ChildrenPolicy                     ChildrenPolicy
 	// CreatedBy is empty once the user is deleted.
 	CreatedBy string
 	// Statuses are in their order.
@@ -23,8 +24,8 @@ type Workflow struct {
 	// Transitions are from the oldest to the newest.
 	Transitions []Transition
 	CreatedAt   time.Time
-	// UpdatedAt is later after every change of the workflow, its statuses and
-	// transitions included, but not of the grants, which belong to the roles.
+	// UpdatedAt is later after every change of the workflow, its statuses, transitions
+	// and requirements included, but not of the grants, which belong to the roles.
 	UpdatedAt time.Time
 }
 
@@ -36,8 +37,38 @@ type WorkflowStatus struct {
 	Effect CategoryEffect
 }
 
-func (w Workflow) hasStatus(id string) bool {
-	return slices.ContainsFunc(w.Statuses, func(s WorkflowStatus) bool { return s.ID == id })
+// status returns the status with id.
+func (w Workflow) status(id string) (_ WorkflowStatus, found bool) {
+	i := slices.IndexFunc(w.Statuses, func(s WorkflowStatus) bool { return s.ID == id })
+	if i < 0 {
+		return WorkflowStatus{}, false
+	}
+	return w.Statuses[i], true
+}
+
+// requireEnds returns nil for two different statuses of w. Otherwise it returns
+// UnknownFromStatus and UnknownToStatus, joined when both hold, or TransitionToItself.
+func (w Workflow) requireEnds(fromStatusID, toStatusID string) error {
+	var unknown error
+	if _, found := w.status(fromStatusID); !found {
+		unknown = UnknownFromStatus
+	}
+	if _, found := w.status(toStatusID); !found {
+		unknown = errors.Join(unknown, UnknownToStatus)
+	}
+	if unknown == nil && fromStatusID == toStatusID {
+		return TransitionToItself
+	}
+	return unknown
+}
+
+// transition returns the edge between the statuses in this direction.
+func (w Workflow) transition(fromStatusID, toStatusID string) (_ Transition, found bool) {
+	i := slices.IndexFunc(w.Transitions, func(t Transition) bool { return t.FromStatusID == fromStatusID && t.ToStatusID == toStatusID })
+	if i < 0 {
+		return Transition{}, false
+	}
+	return w.Transitions[i], true
 }
 
 // newWorkflowStatus gives a status to store a new UUIDv7.
@@ -148,13 +179,16 @@ type WorkflowWriter interface {
 	// the workspace has a workflow of that name, and StatusNameTaken when two
 	// statuses share one.
 	InsertWorkflow(ctx context.Context, w Workflow) error
-	// UpdateWorkflow stores the name and the description of w and its statuses in
-	// their order, new ones too, and makes UpdatedAt later. It removes no status,
-	// leaves the transitions to InsertTransition and DeleteTransition, and fails as InsertWorkflow does. Call it once in a transaction: a second time
-	// PostgreSQL locks the author, whom a deletion can hold.
+	// UpdateWorkflow stores the name, the description and the ChildrenPolicy of w and
+	// its statuses in their order, new ones too, and makes UpdatedAt later. It removes
+	// no status, leaves the transitions to InsertTransition, SetRequirements and
+	// DeleteTransition, and fails as InsertWorkflow does. Call it once in a
+	// transaction: a second time PostgreSQL locks the author, whom a deletion can hold.
 	UpdateWorkflow(ctx context.Context, w Workflow) error
 	// InsertTransition stores an edge that the workflow does not have yet.
 	InsertTransition(ctx context.Context, wf Workflow, t Transition) error
+	// SetRequirements stores the requirements of t, which the workspace has.
+	SetRequirements(ctx context.Context, workspaceID string, t Transition) error
 	// DeleteTransition removes an edge. Call RevokeTransitions as well.
 	DeleteTransition(ctx context.Context, workspaceID, id string) error
 	// RevokeTransitions removes every grant for one of transitions from the roles of

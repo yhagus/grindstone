@@ -21,12 +21,15 @@ CREATE TABLE status_categories (
 -- workspace is older than they are.
 ALTER TABLE workspaces ADD COLUMN categories_seeded_at timestamptz;
 
--- What projects and lists can use together. updated_at also covers the statuses.
+-- What projects and lists can use together. updated_at also covers the statuses and
+-- transitions. children_policy decides about completing a work item while some of its
+-- sub-items are not finished.
 CREATE TABLE workflows (
     id uuid PRIMARY KEY,
     workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     name text NOT NULL,
     description text NOT NULL DEFAULT '',
+    children_policy text NOT NULL DEFAULT 'warn' CHECK (children_policy IN ('allow', 'warn', 'block')),
     created_by uuid REFERENCES users(id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
@@ -55,12 +58,14 @@ CREATE INDEX workflow_statuses_category_idx ON workflow_statuses (workspace_id, 
 -- The directed edges between the statuses of one workflow. Roles name them as
 -- "<from_status_id>:<to_status_id>" in the target of work_item.transition, which no
 -- reference protects: whatever deletes an edge deletes these grants as well.
+-- requirements is a list of {id, kind, key, name}.
 CREATE TABLE workflow_transitions (
     id uuid PRIMARY KEY,
     workspace_id uuid NOT NULL,
     workflow_id uuid NOT NULL,
     from_status_id uuid NOT NULL,
     to_status_id uuid NOT NULL,
+    requirements jsonb NOT NULL DEFAULT '[]',
     CONSTRAINT workflow_transitions_edge_key UNIQUE (workspace_id, workflow_id, from_status_id, to_status_id),
     CONSTRAINT workflow_transitions_ends_check CHECK (from_status_id <> to_status_id),
     FOREIGN KEY (workspace_id, workflow_id, from_status_id)

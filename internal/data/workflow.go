@@ -13,13 +13,14 @@ import (
 
 type workflow struct {
 	ID, WorkspaceID, Name, Description string
+	ChildrenPolicy                     biz.ChildrenPolicy
 	CreatedBy                          *string
 	CreatedAt, UpdatedAt               time.Time
 }
 
 func (row workflow) entity() biz.Workflow {
 	return biz.Workflow{ID: row.ID, WorkspaceID: row.WorkspaceID, Name: row.Name, Description: row.Description,
-		CreatedBy: valueOf(row.CreatedBy), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+		ChildrenPolicy: row.ChildrenPolicy, CreatedBy: valueOf(row.CreatedBy), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 }
 
 type workflowStatus struct {
@@ -29,6 +30,31 @@ type workflowStatus struct {
 
 type workflowTransition struct {
 	ID, WorkspaceID, WorkflowID, FromStatusID, ToStatusID string
+	Requirements                                          []requirementDocument `gorm:"serializer:json"`
+}
+
+func (row workflowTransition) entity() biz.Transition {
+	t := biz.Transition{ID: row.ID, FromStatusID: row.FromStatusID, ToStatusID: row.ToStatusID}
+	for _, r := range row.Requirements {
+		t.Requirements = append(t.Requirements, biz.Requirement{ID: r.ID, Kind: r.Kind, Key: r.Key, Name: r.Name})
+	}
+	return t
+}
+
+// requirementDocument is a requirement in the JSON of its transition.
+type requirementDocument struct {
+	ID   string              `json:"id"`
+	Kind biz.RequirementKind `json:"kind"`
+	Key  string              `json:"key,omitempty"`
+	Name string              `json:"name,omitempty"`
+}
+
+func requirementDocuments(requirements []biz.Requirement) []requirementDocument {
+	documents := make([]requirementDocument, len(requirements))
+	for i, r := range requirements {
+		documents[i] = requirementDocument{ID: r.ID, Kind: r.Kind, Key: r.Key, Name: r.Name}
+	}
+	return documents
 }
 
 // WithWorkflowSnapshot implements biz.WorkflowRepo.
@@ -101,7 +127,7 @@ func findWorkflows(query *gorm.DB) ([]biz.Workflow, error) {
 	}
 	for _, t := range transitions {
 		found := &workflows[index[t.WorkflowID]]
-		found.Transitions = append(found.Transitions, biz.Transition{ID: t.ID, FromStatusID: t.FromStatusID, ToStatusID: t.ToStatusID})
+		found.Transitions = append(found.Transitions, t.entity())
 	}
 	return workflows, nil
 }
@@ -112,7 +138,8 @@ func (w workspaceWriter) Workflow(ctx context.Context, workspaceID, id string) (
 
 func (w workspaceWriter) InsertWorkflow(ctx context.Context, wf biz.Workflow) error {
 	tx := w.tx.WithContext(ctx)
-	row := workflow{ID: wf.ID, WorkspaceID: wf.WorkspaceID, Name: wf.Name, Description: wf.Description, CreatedBy: nullable(wf.CreatedBy)}
+	row := workflow{ID: wf.ID, WorkspaceID: wf.WorkspaceID, Name: wf.Name, Description: wf.Description,
+		ChildrenPolicy: wf.ChildrenPolicy, CreatedBy: nullable(wf.CreatedBy)}
 	if err := nameWriteError(tx.Create(&row).Error, biz.WorkflowNameTaken); err != nil {
 		return err
 	}
@@ -121,7 +148,7 @@ func (w workspaceWriter) InsertWorkflow(ctx context.Context, wf biz.Workflow) er
 
 func (w workspaceWriter) UpdateWorkflow(ctx context.Context, wf biz.Workflow) error {
 	tx := w.tx.WithContext(ctx)
-	changes := map[string]any{"name": wf.Name, "description": wf.Description, "updated_at": nextUpdate()}
+	changes := map[string]any{"name": wf.Name, "description": wf.Description, "children_policy": wf.ChildrenPolicy, "updated_at": nextUpdate()}
 	err := tx.Model(&workflow{}).Where("workspace_id = ? AND id = ?", wf.WorkspaceID, wf.ID).Updates(changes).Error
 	if err := nameWriteError(err, biz.WorkflowNameTaken); err != nil {
 		return err
@@ -153,7 +180,12 @@ func nameWriteError(err error, taken biz.Failure) error {
 
 func (w workspaceWriter) InsertTransition(ctx context.Context, wf biz.Workflow, t biz.Transition) error {
 	return w.tx.WithContext(ctx).Create(&workflowTransition{ID: t.ID, WorkspaceID: wf.WorkspaceID, WorkflowID: wf.ID,
-		FromStatusID: t.FromStatusID, ToStatusID: t.ToStatusID}).Error
+		FromStatusID: t.FromStatusID, ToStatusID: t.ToStatusID, Requirements: requirementDocuments(t.Requirements)}).Error
+}
+
+func (w workspaceWriter) SetRequirements(ctx context.Context, workspaceID string, t biz.Transition) error {
+	return w.tx.WithContext(ctx).Model(&workflowTransition{}).Where("workspace_id = ? AND id = ?", workspaceID, t.ID).
+		Select("requirements").Updates(&workflowTransition{Requirements: requirementDocuments(t.Requirements)}).Error
 }
 
 func (w workspaceWriter) DeleteTransition(ctx context.Context, workspaceID, id string) error {

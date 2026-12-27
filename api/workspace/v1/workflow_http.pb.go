@@ -20,6 +20,7 @@ const _ = http.SupportPackageIsVersion3
 const OperationWorkflowServiceAddWorkflowStatus = "/api.workspace.v1.WorkflowService/AddWorkflowStatus"
 const OperationWorkflowServiceAddWorkflowTransition = "/api.workspace.v1.WorkflowService/AddWorkflowTransition"
 const OperationWorkflowServiceArrangeWorkflowStatuses = "/api.workspace.v1.WorkflowService/ArrangeWorkflowStatuses"
+const OperationWorkflowServiceCheckTransition = "/api.workspace.v1.WorkflowService/CheckTransition"
 const OperationWorkflowServiceCreateWorkflow = "/api.workspace.v1.WorkflowService/CreateWorkflow"
 const OperationWorkflowServiceDeleteWorkflow = "/api.workspace.v1.WorkflowService/DeleteWorkflow"
 const OperationWorkflowServiceDeleteWorkflowTransition = "/api.workspace.v1.WorkflowService/DeleteWorkflowTransition"
@@ -27,6 +28,7 @@ const OperationWorkflowServiceGetTransitionGrants = "/api.workspace.v1.WorkflowS
 const OperationWorkflowServiceGetWorkflow = "/api.workspace.v1.WorkflowService/GetWorkflow"
 const OperationWorkflowServiceListWorkflows = "/api.workspace.v1.WorkflowService/ListWorkflows"
 const OperationWorkflowServiceUpdateTransitionGrants = "/api.workspace.v1.WorkflowService/UpdateTransitionGrants"
+const OperationWorkflowServiceUpdateTransitionRequirements = "/api.workspace.v1.WorkflowService/UpdateTransitionRequirements"
 const OperationWorkflowServiceUpdateWorkflow = "/api.workspace.v1.WorkflowService/UpdateWorkflow"
 const OperationWorkflowServiceUpdateWorkflowStatus = "/api.workspace.v1.WorkflowService/UpdateWorkflowStatus"
 
@@ -34,6 +36,9 @@ type WorkflowServiceHTTPServer interface {
 	AddWorkflowStatus(context.Context, *AddWorkflowStatusRequest) (*WorkflowView, error)
 	AddWorkflowTransition(context.Context, *AddWorkflowTransitionRequest) (*WorkflowView, error)
 	ArrangeWorkflowStatuses(context.Context, *ArrangeWorkflowStatusesRequest) (*WorkflowView, error)
+	// CheckTransition CheckTransition judges a work item that exists only in the request, and stores
+	// nothing.
+	CheckTransition(context.Context, *CheckTransitionRequest) (*TransitionCheckView, error)
 	CreateWorkflow(context.Context, *CreateWorkflowRequest) (*WorkflowView, error)
 	DeleteWorkflow(context.Context, *DeleteWorkflowRequest) (*DeleteWorkflowResponse, error)
 	DeleteWorkflowTransition(context.Context, *DeleteWorkflowTransitionRequest) (*DeleteWorkflowTransitionResponse, error)
@@ -41,6 +46,7 @@ type WorkflowServiceHTTPServer interface {
 	GetWorkflow(context.Context, *GetWorkflowRequest) (*WorkflowView, error)
 	ListWorkflows(context.Context, *ListWorkflowsRequest) (*ListWorkflowsResponse, error)
 	UpdateTransitionGrants(context.Context, *UpdateTransitionGrantsRequest) (*TransitionGrantsView, error)
+	UpdateTransitionRequirements(context.Context, *UpdateTransitionRequirementsRequest) (*WorkflowView, error)
 	UpdateWorkflow(context.Context, *UpdateWorkflowRequest) (*WorkflowView, error)
 	UpdateWorkflowStatus(context.Context, *UpdateWorkflowStatusRequest) (*WorkflowView, error)
 }
@@ -57,6 +63,8 @@ func RegisterWorkflowServiceHTTPServer(s *http.Server, srv WorkflowServiceHTTPSe
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/status-order", _WorkflowService_ArrangeWorkflowStatuses0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions", _WorkflowService_AddWorkflowTransition0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}", _WorkflowService_DeleteWorkflowTransition0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}/requirements", _WorkflowService_UpdateTransitionRequirements0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transition-checks", _WorkflowService_CheckTransition0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/grants", _WorkflowService_GetTransitionGrants0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/grants", _WorkflowService_UpdateTransitionGrants0_HTTP_Handler(srv))
 }
@@ -281,6 +289,50 @@ func _WorkflowService_DeleteWorkflowTransition0_HTTP_Handler(srv WorkflowService
 	}
 }
 
+func _WorkflowService_UpdateTransitionRequirements0_HTTP_Handler(srv WorkflowServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in UpdateTransitionRequirementsRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkflowServiceUpdateTransitionRequirements)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.UpdateTransitionRequirements(ctx, req.(*UpdateTransitionRequirementsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkflowView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _WorkflowService_CheckTransition0_HTTP_Handler(srv WorkflowServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CheckTransitionRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkflowServiceCheckTransition)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CheckTransition(ctx, req.(*CheckTransitionRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*TransitionCheckView)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _WorkflowService_GetTransitionGrants0_HTTP_Handler(srv WorkflowServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in GetTransitionGrantsRequest
@@ -329,6 +381,9 @@ type WorkflowServiceHTTPClient interface {
 	AddWorkflowStatus(ctx context.Context, req *AddWorkflowStatusRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
 	AddWorkflowTransition(ctx context.Context, req *AddWorkflowTransitionRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
 	ArrangeWorkflowStatuses(ctx context.Context, req *ArrangeWorkflowStatusesRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
+	// CheckTransition CheckTransition judges a work item that exists only in the request, and stores
+	// nothing.
+	CheckTransition(ctx context.Context, req *CheckTransitionRequest, opts ...http.CallOption) (rsp *TransitionCheckView, err error)
 	CreateWorkflow(ctx context.Context, req *CreateWorkflowRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
 	DeleteWorkflow(ctx context.Context, req *DeleteWorkflowRequest, opts ...http.CallOption) (rsp *DeleteWorkflowResponse, err error)
 	DeleteWorkflowTransition(ctx context.Context, req *DeleteWorkflowTransitionRequest, opts ...http.CallOption) (rsp *DeleteWorkflowTransitionResponse, err error)
@@ -336,6 +391,7 @@ type WorkflowServiceHTTPClient interface {
 	GetWorkflow(ctx context.Context, req *GetWorkflowRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
 	ListWorkflows(ctx context.Context, req *ListWorkflowsRequest, opts ...http.CallOption) (rsp *ListWorkflowsResponse, err error)
 	UpdateTransitionGrants(ctx context.Context, req *UpdateTransitionGrantsRequest, opts ...http.CallOption) (rsp *TransitionGrantsView, err error)
+	UpdateTransitionRequirements(ctx context.Context, req *UpdateTransitionRequirementsRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
 	UpdateWorkflow(ctx context.Context, req *UpdateWorkflowRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
 	UpdateWorkflowStatus(ctx context.Context, req *UpdateWorkflowStatusRequest, opts ...http.CallOption) (rsp *WorkflowView, err error)
 }
@@ -393,6 +449,25 @@ func (c *WorkflowServiceHTTPClientImpl) ArrangeWorkflowStatuses(ctx context.Cont
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// CheckTransition CheckTransition judges a work item that exists only in the request, and stores
+// nothing.
+func (c *WorkflowServiceHTTPClientImpl) CheckTransition(ctx context.Context, in *CheckTransitionRequest, opts ...http.CallOption) (*TransitionCheckView, error) {
+	var out TransitionCheckView
+	pattern := "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transition-checks"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkflowServiceCheckTransition),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -504,6 +579,23 @@ func (c *WorkflowServiceHTTPClientImpl) UpdateTransitionGrants(ctx context.Conte
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationWorkflowServiceUpdateTransitionGrants),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *WorkflowServiceHTTPClientImpl) UpdateTransitionRequirements(ctx context.Context, in *UpdateTransitionRequirementsRequest, opts ...http.CallOption) (*WorkflowView, error) {
+	var out WorkflowView
+	pattern := "/api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/transitions/{transition_id}/requirements"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkflowServiceUpdateTransitionRequirements),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)

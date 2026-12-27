@@ -8,20 +8,26 @@ import { commonMessages } from "~/messages/common";
  * Asks before the user leaves a page whose edits are not saved, for another page and when the tab
  * closes. `detail` says what is lost. It asks nobody whom the session no longer lets see the page. Another dialog of the frame can
  * take the place of the question. The user then stays. `isSamePlace` tells whether another address still
- * shows what the page is about, for something whose address can change. `finishSaving` saves what a page
+ * shows what the page is about, for something whose address can change. `isLeftOn` tells whether an address
+ * of the same page no longer shows it, for something that only the query names. `finishSaving` saves what a page
  * without a button for that still can, so that it asks only about the rest.
  */
 const props = defineProps<{
   isEdited: boolean;
   detail: string;
+  /** Replaces the text of the button that leaves. */
+  submit?: string;
   isSamePlace?: (to: RouteLocationNormalized) => boolean;
+  isLeftOn?: (to: RouteLocationNormalized) => boolean;
   finishSaving?: () => Promise<void>;
 }>();
 
 const { isSignedIn, activeIdentity, isReloading } = useNuxtApp().$session;
 const messages = useMessages(commonMessages);
 const { openDialog, showDialog, closeDialog, returnFocus } = useFrameDialogs();
-const isAsking = computed(() => openDialog.value === "leave");
+/** A page can hold several of these, for example one more for the open work item. Only one asks. */
+const isWaiting = ref(false);
+const isAsking = computed(() => isWaiting.value && openDialog.value === "leave");
 /** Continues or cancels the navigation that waits for the user. */
 let answerPending: ((mayLeave: boolean) => void) | undefined;
 
@@ -29,6 +35,7 @@ function answer(mayLeave: boolean): void {
   answerPending?.(mayLeave);
   answerPending = undefined;
   if (isAsking.value) closeDialog();
+  isWaiting.value = false;
 }
 
 watch(isAsking, (isStillAsking) => {
@@ -50,6 +57,7 @@ async function confirmLeaving(from: RouteLocationNormalized): Promise<boolean> {
 
   // A second navigation takes the place of the one that waits.
   answer(false);
+  isWaiting.value = true;
   showDialog("leave");
   return new Promise((resolve) => {
     answerPending = resolve;
@@ -63,10 +71,12 @@ function readItem({ params }: RouteLocationNormalized): Record<string, unknown> 
 
 onBeforeRouteLeave((_to, from) => confirmLeaving(from));
 // The page also stays open when its workspace moves to another address, which loses nothing.
-onBeforeRouteUpdate(
-  (to, from) =>
-    isSame(readItem(to), readItem(from)) || props.isSamePlace?.(to) || confirmLeaving(from),
-);
+onBeforeRouteUpdate((to, from) => {
+  const isStaying = isSame(readItem(to), readItem(from))
+    ? !props.isLeftOn?.(to)
+    : props.isSamePlace?.(to);
+  return isStaying || confirmLeaving(from);
+});
 // Without the form, there is nothing left to lose.
 onBeforeUnmount(() => answer(true));
 
@@ -90,7 +100,7 @@ useEventListener(
       <div class="flex flex-wrap gap-2">
         <Button class="touch-target" @click="answer(false)">{{ messages.leave.stay }}</Button>
         <Button variant="outline" class="touch-target" @click="answer(true)">
-          {{ messages.leave.submit }}
+          {{ submit ?? messages.leave.submit }}
         </Button>
       </div>
     </DialogContent>

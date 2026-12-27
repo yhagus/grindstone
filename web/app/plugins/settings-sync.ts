@@ -30,6 +30,7 @@ export default defineNuxtPlugin({
         void $settings.accountPreferences.refresh();
         // Changes to them wait while another identity is active.
         for (const sidebar of $settings.workspaceSidebars.values()) void sidebar.save();
+        for (const display of $settings.workItemDisplays.values()) void display.save();
       },
       { immediate: true },
     );

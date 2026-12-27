@@ -44,6 +44,7 @@ function describe(values: WorkItemEdits): string {
       :label="name"
       :name="field"
       :error="errors[field]"
+      is-label-hidden
     />
     <TextField
       v-else

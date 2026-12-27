@@ -39,21 +39,15 @@ function enter(fieldId: string, value: CustomFieldValue): void {
       {{ messages.preview.none }}
     </p>
     <div v-else class="space-y-5 rounded-md border p-4">
-      <div v-for="formField in fields" :key="formField.field.id" class="space-y-1">
-        <CustomFieldInput
-          :model-value="readValue(formField)"
-          :field="formField.field"
-          :is-required="formField.isRequired"
-          :list-id="listId"
-          @update:model-value="enter(formField.field.id, $event)"
-        />
-        <p
-          v-if="formField.field.description"
-          class="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground"
-        >
-          {{ formField.field.description }}
-        </p>
-      </div>
+      <DescribedFieldInput
+        v-for="formField in fields"
+        :key="formField.field.id"
+        :model-value="readValue(formField)"
+        :field="formField.field"
+        :is-required="formField.isRequired"
+        :list-id="listId"
+        @update:model-value="enter(formField.field.id, $event)"
+      />
     </div>
   </section>
 </template>

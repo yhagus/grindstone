@@ -24,7 +24,7 @@ const archivedProject = computed(() => {
 
 <template>
   <!-- Another work item starts afresh, so that no edit of this one moves to it. -->
-  <article v-if="item" :key="item.id" class="space-y-8">
+  <article v-if="item" :key="item.id" class="@container space-y-8">
     <ArchivedNotice
       v-if="archivedProject?.archivedAt"
       :project-id="archivedProject.id"
@@ -32,7 +32,12 @@ const archivedProject = computed(() => {
     />
     <header class="space-y-2">
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
-        <p class="font-medium text-muted-foreground">{{ item.key }}</p>
+        <NuxtLink
+          :to="toWorkItemPath(workspace.slug, item.key)"
+          class="inline-flex touch-target items-center rounded-sm font-medium text-muted-foreground underline underline-offset-4"
+        >
+          {{ item.key }}
+        </NuxtLink>
         <p role="status" class="text-muted-foreground">{{ messages.details.progress[progress] }}</p>
       </div>
       <h1 v-if="openItem.canEdit('title')" class="sr-only">{{ item.key }}: {{ item.title }}</h1>
@@ -41,20 +46,35 @@ const archivedProject = computed(() => {
           <h1 class="text-3xl font-semibold tracking-tight wrap-anywhere">{{ item.title }}</h1>
         </template>
       </WorkItemTextProperty>
+      <!-- What the user can do with the whole work item goes here, as a row of buttons. -->
     </header>
-    <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <WorkItemTextProperty
+    <div
+      class="grid items-start gap-8 @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:grid-rows-[auto_1fr]"
+    >
+      <WorkItemSection
         v-if="item.description !== undefined"
-        field="description"
-        :open-item="openItem"
-      />
+        :workspace-id="workspace.id"
+        name="description"
+        :title="messages.fields.description"
+      >
+        <WorkItemTextProperty field="description" :open-item="openItem">
+          <template #reading>
+            <p class="text-sm wrap-anywhere whitespace-pre-line">
+              {{ item.description || messages.none }}
+            </p>
+          </template>
+        </WorkItemTextProperty>
+      </WorkItemSection>
       <WorkItemProperties
         :workspace="workspace"
         :open-item="openItem"
         :item="item"
-        class="lg:col-start-2 lg:row-span-2 lg:row-start-1"
+        class="@3xl:col-start-2 @3xl:row-span-2 @3xl:row-start-1"
       />
-      <WorkItemHistory :workspace-id="workspace.id" :item="item" />
+      <div class="space-y-8 @3xl:col-start-1">
+        <!-- Each further section goes here, as a `<WorkItemSection>` with a name of its own. -->
+        <WorkItemHistory :workspace-id="workspace.id" :item="item" />
+      </div>
     </div>
   </article>
 

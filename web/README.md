@@ -170,7 +170,8 @@ Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both 
 
 - A group with `isSearchOnly` appears only once the user types, for a group that can be long.
 - The list, its search, the help and the keys follow. Bind a key only once its command exists.
-- `scope` says what the command is about: the `identity`, the open `workspace` or the `selection`. It is offered only while that is there. No screen has a selection yet. The first one reports it in `scopes`, in the same file.
+- `scope` says what the command is about: the `identity`, the open `workspace` or the `selection`. It is offered only while that is there. The selection is the work item that is selected in the list of the open page.
+- A key can also be `enter` or `escape`. Enter never runs a command while a link or button has the focus. `hasFixedKey` keeps the key for users who turned single keys off, as for Escape.
 - A command with a `scope` asks the API again before it runs, also for the permissions in the open workspace. When the user lost it since the list was shown, nothing opens and the list explains why. When they went elsewhere meanwhile, nothing happens. Leave `scope` out only for what changes the interface alone, such as the theme.
 - Set `isAvailable` from the permissions in the profile, or from `can()` of `useWorkspacePermissions()` for something in the workspace. This only keeps the list short. The screen and the API check the access themselves.
 - `singleKey` works with one press. It does nothing in a field or an editor, in an open dialog, with a modifier or while an input method composes a character. Users turn these keys off in the preferences.
@@ -290,12 +291,25 @@ A catalog is a short list that work items or workflows choose from: status categ
 
 ### Work items
 
-`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, and the page of a list its own. All three show `<WorkItemList>`, which keeps its search in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
+`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, and the page of a list its own. All three show `<WorkItemList>`, which keeps its search and its page in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
 
-- `useOpenWorkItem(workspaceId, readKey)` owns the open work item: it finds it, sends its changes one after the other and loads the current state after a refusal. `<WorkItemDetails>` shows it. Both know nothing about the page, so a panel can use them too. Whoever holds them adds a `<LeaveConfirmation>` with `finishSaving`, which saves what the user was still typing and asks only about what cannot be saved.
+A list opens a work item over its own page, with `?item=ATL-142` in the address. Link to that with `toOpenWorkItem()`.
+
+- `useWorkItemDisplay()` has what the account remembers: the presentation (side panel, dialog or full page), the order of the properties and the folded sections. A narrow screen always shows the work item on the full screen.
+- `<WorkItemFrame>` shows it. The presentations differ only in their styles, so that switching keeps what the user typed. Do not give one of them elements of its own around `<WorkItemDetails>`.
+- `useWorkItemBrowsing()` selects, opens and closes the work items of a list and moves through them. It announces what is possible with `announceWorkItemNavigation()`, for the keys J, K, Enter and Escape in `useCommands()` and for `<DashboardFrame>`, which takes what is covered out of reach.
+- Each section of `<WorkItemDetails>` is a `<WorkItemSection>` with a name in `WorkItemSectionName`. Its content stays on the page while it is folded. `useSectionReveal()` opens it from inside, as `findControls(key)` and an edit that is not saved do.
+- A new property goes into `properties` of `<WorkItemProperties>`, under a key that the API knows, and into the template below. What the user can do with the whole work item goes into the header of `<WorkItemDetails>`.
+
+To edit and create them:
+
+- `useOpenWorkItem(workspaceId, readKey)` owns the open work item: it finds it, sends its changes one after the other and loads the current state after a refusal. `<WorkItemDetails>` shows it. Both know nothing about the page, so the frame over a list uses them too. Whoever holds them adds a `<LeaveConfirmation>` with `finishSaving`, which saves what the user was still typing and asks only about what cannot be saved.
 - `useWorkItemEdit(openItem, fields)` edits fields that belong together, and `<WorkItemProperty>` is the frame around their controls. It saves once the focus leaves, or at once with `commit()`. An edit that the API refused stays, with the reason and the choice to save or discard it. After somebody else changed the same field, nothing is saved before the user decides.
 - A field that is absent from the answer does not appear. One that is not in `editableFields` is text.
-- `<WorkItemForm>` creates a work item in a list, wherever it stands. Without a workflow it shows `<ListWithoutWorkflow>`. It offers no custom fields yet: the place for them is marked in `<WorkItemFormFields>`.
+- The value of a custom field stands beside the standard ones, under a name such as `customFields.effort`, which `toCustomFieldPath()` makes. `toWorkItemChange()` turns the names back into the object that the API takes. `<WorkItemCustomFieldProperty>` edits one.
+- `<WorkItemStatusProperty>` offers only the `transitions` of the user. `move()` of the open work item first saves what somebody is still editing, and never sends a status together with a field. After `TRANSITION_REQUIREMENTS_UNMET` it lists what is missing and leads there: each `<WorkItemProperty>` registers its controls, and `findControls(key)` finds them while they are on the page.
+- `<WorkItemPicker>` chooses other work items by title or key, and `useWorkItemReferences()` has the names for their IDs.
+- `<WorkItemForm>` creates a work item in a list, wherever it stands, with its custom fields and the default assignee of the project. Without a workflow it shows `<ListWithoutWorkflow>`.
 - `useAssignablePeople()` has the people who could be assigned in a list, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
 - `<WorkItemHistory>` shows the history, with the names of the time of each change.
 
@@ -450,7 +464,7 @@ setPreferences({ theme: "dark" });
 ```
 
 - Signed in, they follow the account. The choices of a visitor stay on the device, in local storage under `preferences`, and never move to an account.
-- `createAccountSettings()` in `app/utils/accountSettings.ts` keeps preferences and workspace sidebars in line with the account. A change applies at once and is saved after a moment, or when the user leaves the page. Only changed fields are sent. The settings load at sign-in and when the user comes back to the tab.
+- `createAccountSettings()` in `app/utils/accountSettings.ts` keeps preferences, workspace sidebars and the display of work items in line with the account. A change applies at once and is saved after a moment, or when the user leaves the page. Only changed fields are sent. The settings load at sign-in and when the user comes back to the tab.
 - The API takes changes to a workspace sidebar only while Staff is active. In the Administrator dashboard they wait on the device, without a notice, and are saved when the user is back in Staff.
 - Local storage has a copy below `account:`, for the first paint and the other tabs. It names its sign-in, counts for no other one and is removed when that ends. It also holds changes that are not saved yet.
 - When saving fails, the choice stays and `<UnsavedNotice>` offers to try again. It floats over the page, so a dialog that changes settings needs one of its own, with `is-inline`. The next change, a return to the tab and a reload try again too.

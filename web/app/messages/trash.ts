@@ -26,6 +26,8 @@ export const trashMessages = defineMessages({
       title: (name: string) => `Restore ${name} to another place`,
       parentUnavailable:
         "It was not restored, because the folder that it was in is in the Trash too or gone. Choose another place in the project.",
+      parentClosed:
+        "It was not restored, because the folder that it was in is closed to you now or gone. Choose another place in the project.",
       parentForbidden:
         "It was not restored, because you may not put it back where it was. Choose another place in the project.",
       place: "Restore to",
@@ -92,6 +94,8 @@ export const trashMessages = defineMessages({
       title: (name: string) => `Pulihkan ${name} ke tempat lain`,
       parentUnavailable:
         "Ini belum dipulihkan, karena folder yang memuatnya juga ada di Sampah atau sudah tidak ada. Pilih tempat lain di proyeknya.",
+      parentClosed:
+        "Ini belum dipulihkan, karena folder yang memuatnya sekarang tertutup bagi Anda atau sudah tidak ada. Pilih tempat lain di proyeknya.",
       parentForbidden:
         "Ini belum dipulihkan, karena Anda tidak boleh mengembalikannya ke tempat semula. Pilih tempat lain di proyeknya.",
       place: "Pulihkan ke",

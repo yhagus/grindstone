@@ -46,7 +46,10 @@ async function restoreToFormerPlace(): Promise<void> {
     await props.restore();
   } catch (failure) {
     const isAboutPlace =
-      isRefusal(failure, "RESTORE_PARENT_UNAVAILABLE") || isRefusal(failure, "AUTH_FORBIDDEN");
+      isRefusal(failure, "RESTORE_PARENT_UNAVAILABLE") ||
+      isRefusal(failure, "AUTH_FORBIDDEN") ||
+      // The user no longer reaches the former place.
+      rejectedFields(failure).includes("parentId");
     // A project has no other place.
     if (props.item.kind === "project" || !isAboutPlace) throw failure;
     refusal.value = failure;

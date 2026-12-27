@@ -67,6 +67,7 @@ function describePerson(userId: string): string {
         {{ project.description }}
       </p>
     </div>
+    <ProjectAccessNotice :workspace-id="workspace.id" :project="project" />
 
     <section :aria-labelledby="contentsId" class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -107,7 +108,11 @@ function describePerson(userId: string): string {
           class="flex touch-target items-center gap-2.5 py-2.5 font-medium"
         >
           <component :is="icon" aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
-          <NuxtLink v-if="path" :to="path" class="underline-offset-4 hover:underline">
+          <NuxtLink
+            v-if="path"
+            :to="path"
+            class="inline-flex touch-target items-center rounded-sm underline-offset-4 hover:underline"
+          >
             {{ label }}
           </NuxtLink>
           <span v-else>{{ label }}</span>

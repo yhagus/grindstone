@@ -45,6 +45,9 @@ type AccountWriter interface {
 	// RevokeSessions revokes the user's active sessions except the one with
 	// ID except, which may be empty, and returns the revoked session IDs.
 	RevokeSessions(ctx context.Context, userID, except string) ([]string, error)
+	// ChosenLanguage returns the language in the user's preferences, empty when
+	// they chose none.
+	ChosenLanguage(ctx context.Context, userID string) (Language, error)
 	// Profile returns the user's current profile.
 	Profile(ctx context.Context, userID string) (Profile, error)
 }
@@ -111,7 +114,8 @@ func (uc AccountUsecase) admit(policy AdmissionPolicy, email string) error {
 // returns RegistrationClosed before the seed and while visitors need an
 // invitation, EmailDomainNotAllowed outside the approved domains and
 // LocalSignInDisabled when the account could not sign in. language is what the
-// request asks for, as in every operation here that sends mail.
+// request asks for, as in every operation here that sends mail. The language
+// that the recipient chose in their preferences wins over it.
 func (uc AccountUsecase) Register(ctx context.Context, email, password, name string, language Language) (Profile, error) {
 	email = NormalizeEmail(email)
 	initialized, err := uc.Repo.Initialized(ctx)
@@ -314,9 +318,17 @@ func (uc AccountUsecase) mailVerification(ctx context.Context, w AccountWriter, 
 }
 
 // recordMail records one mail to u within w's transaction. It is the only
-// place that decides the language of a mail, which is the requested one.
+// place that decides the language of a mail: the one u chose or, without a
+// choice, the requested one.
 func (uc AccountUsecase) recordMail(ctx context.Context, w AccountWriter, u User, requested Language, kind, token string, expiresAt time.Time) error {
-	payload := MailPayload{To: u.Email, Name: u.Name, Token: token, Language: requested}
-	_, err := uc.Outbox.Record(ctx, w, NewMail(kind, payload, expiresAt))
+	language, err := w.ChosenLanguage(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	if language == "" {
+		language = requested
+	}
+	payload := MailPayload{To: u.Email, Name: u.Name, Token: token, Language: language}
+	_, err = uc.Outbox.Record(ctx, w, NewMail(kind, payload, expiresAt))
 	return err
 }

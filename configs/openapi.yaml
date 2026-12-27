@@ -31,6 +31,25 @@ openapiOptions:
       option: {security: *public}
     - method: api.auth.v1.AuthService.GetAdmission
       option: {security: *public, description: How visitors can register now and whether users can sign in with email and password.}
+    - method: api.auth.v1.PreferencesService.GetPreferences
+      option: {description: How the caller likes the application to look and to write dates. Needs no choice of an identity.}
+    - method: api.auth.v1.PreferencesService.UpdatePreferences
+      option:
+        description: >-
+          Changes the given fields and leaves the others as they are, so devices can save different
+          fields at the same time. An empty language or time zone leaves the choice to the device.
+    - method: api.workspace.v1.NavigationService.GetNavigation
+      option:
+        description: >-
+          How the caller arranged the sidebar of the workspace. Leaves out favorites that the
+          caller may not open now. Needs the Staff identity, and fails with 404 for anyone who is
+          not a member.
+    - method: api.workspace.v1.NavigationService.UpdateNavigation
+      option:
+        description: >-
+          Changes the given fields and leaves the others as they are, so devices can save different
+          fields at the same time. A list replaces the former one. Fails with 400 VALIDATION_FAILED
+          on favorites for one that does not exist or that the caller may not open.
     - method: api.settings.v1.SettingsService.UpdateAdmissionSettings
       option:
         description: >-
@@ -282,6 +301,12 @@ openapiOptions:
 
     - message: api.auth.v1.GetAdmissionResponse
       option: {jsonSchema: {required: [registrationMode, localSignInEnabled]}}
+    - message: api.auth.v1.Preferences
+      option: {jsonSchema: {required: [theme, accent, density, fontSize, motion, sidebarAppearance, language, timeZone, dateFormat, timeFormat, firstWeekday, singleKeyShortcuts]}}
+    - message: api.workspace.v1.Navigation
+      option: {jsonSchema: {required: [sidebarWidth, collapsed, collapsedGroups, hiddenSections, sectionOrder, favorites]}}
+    - message: api.workspace.v1.Favorite
+      option: {jsonSchema: {required: [type, id]}}
     - message: api.settings.v1.AdmissionSettings
       option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
     - message: api.settings.v1.UpdateAdmissionSettingsRequest
@@ -344,6 +369,70 @@ openapiOptions:
           The value closed means that the installation has no administrator yet. A chosen mode
           that the mail configuration no longer supports shows as invitation_only.
         enum: [closed, invitation_only, open, approved_domains]
+    - field: api.auth.v1.Preferences.theme
+      option: &theme {description: "The colors of the interface. system follows the device.", enum: [system, light, dark]}
+    - field: api.auth.v1.UpdatePreferencesRequest.theme
+      option: *theme
+    - field: api.auth.v1.Preferences.accent
+      option: &accent {description: "The color of primary controls.", enum: [indigo, violet, blue, teal, green, orange, rose]}
+    - field: api.auth.v1.UpdatePreferencesRequest.accent
+      option: *accent
+    - field: api.auth.v1.Preferences.density
+      option: &density {description: "The space between and inside controls.", enum: [compact, standard, comfortable]}
+    - field: api.auth.v1.UpdatePreferencesRequest.density
+      option: *density
+    - field: api.auth.v1.Preferences.font_size
+      option: &font_size {enum: [small, medium, large]}
+    - field: api.auth.v1.UpdatePreferencesRequest.font_size
+      option: *font_size
+    - field: api.auth.v1.Preferences.motion
+      option: &motion {description: "reduced leaves out transitions. system follows the device.", enum: [system, reduced]}
+    - field: api.auth.v1.UpdatePreferencesRequest.motion
+      option: *motion
+    - field: api.auth.v1.Preferences.sidebar_appearance
+      option: &sidebar_appearance {enum: [neutral, accent]}
+    - field: api.auth.v1.UpdatePreferencesRequest.sidebar_appearance
+      option: *sidebar_appearance
+    - field: api.auth.v1.Preferences.language
+      option: &language {description: "The language of the interface and of mail to the user. Empty while the device decides.", enum: ["", en, id]}
+    - field: api.auth.v1.UpdatePreferencesRequest.language
+      option: *language
+    - field: api.auth.v1.Preferences.time_zone
+      option: &time_zone {description: "An IANA time zone such as Asia/Jakarta. Empty while the device decides.", maxLength: 64}
+    - field: api.auth.v1.UpdatePreferencesRequest.time_zone
+      option: *time_zone
+    - field: api.auth.v1.Preferences.date_format
+      option: &date_format {description: "medium names the month, as in 31 Dec 2026. dmy is 31/12/2026, mdy 12/31/2026 and iso 2026-12-31.", enum: [medium, dmy, mdy, iso]}
+    - field: api.auth.v1.UpdatePreferencesRequest.date_format
+      option: *date_format
+    - field: api.auth.v1.Preferences.time_format
+      option: &time_format {enum: ["24h", "12h"]}
+    - field: api.auth.v1.UpdatePreferencesRequest.time_format
+      option: *time_format
+    - field: api.auth.v1.Preferences.first_weekday
+      option: &first_weekday {enum: [monday, saturday, sunday]}
+    - field: api.auth.v1.UpdatePreferencesRequest.first_weekday
+      option: *first_weekday
+    - field: api.auth.v1.Preferences.single_key_shortcuts
+      option: &single_key_shortcuts {description: "Whether a single key without a modifier runs a command."}
+    - field: api.auth.v1.UpdatePreferencesRequest.single_key_shortcuts
+      option: *single_key_shortcuts
+
+    - field: api.workspace.v1.Navigation.sidebar_width
+      option: &sidebarWidth {description: In CSS pixels., minimum: 200, maximum: 480}
+    - field: api.workspace.v1.UpdateNavigationRequest.sidebar_width
+      option: *sidebarWidth
+    - field: api.workspace.v1.Navigation.favorites
+      option: &favorites {description: "What the caller pinned, in their order. Destinations are home, members and, for the owner, settings."}
+    - field: api.workspace.v1.UpdateNavigationRequest.favorites
+      option: *favorites
+    - field: api.workspace.v1.Favorite.type
+      option: {enum: [destination]}
+    - field: api.workspace.v1.GetNavigationRequest.workspace_id
+      option: {format: uuid}
+    - field: api.workspace.v1.UpdateNavigationRequest.workspace_id
+      option: {format: uuid}
+
     - field: api.settings.v1.AdmissionSettings.registration_mode
       option: &registrationMode {enum: [invitation_only, open, approved_domains]}
     - field: api.settings.v1.UpdateAdmissionSettingsRequest.registration_mode

@@ -397,6 +397,31 @@ A change that could remove an Administrator must go through `keepAdministrator` 
 `internal/data/settings.go`, before its transaction locks anything else.
 `lockSettings` there documents the order in which transactions lock rows.
 
+### Preferences
+
+`GET /api/v1/auth/me/preferences` answers how the caller likes the application to
+look and to write dates. `PATCH` changes the given fields and leaves the others as
+they are, so two devices can save different fields at the same moment. Both need a
+session but no choice of an identity. Without a saved choice a field has its default:
+
+| Field | Values, the default first |
+| --- | --- |
+| `theme` | `system`, `light`, `dark` |
+| `accent` | `indigo`, `violet`, `blue`, `teal`, `green`, `orange`, `rose` |
+| `density` | `standard`, `compact`, `comfortable` |
+| `fontSize` | `medium`, `small`, `large` |
+| `motion` | `system`, `reduced` |
+| `sidebarAppearance` | `neutral`, `accent` |
+| `language` | `""` (the device decides), `en`, `id` |
+| `timeZone` | `""` (the device decides) or an IANA name such as `Asia/Jakarta` |
+| `dateFormat` | `medium` (31 Dec 2026), `dmy` (31/12/2026), `mdy` (12/31/2026), `iso` (2026-12-31) |
+| `timeFormat` | `24h`, `12h` |
+| `firstWeekday` | `monday`, `saturday`, `sunday` |
+| `singleKeyShortcuts` | `true`, `false` |
+
+The defaults are in `internal/biz/preferences.go`. These settings and the
+[navigation of a workspace](#navigation) are personal, so they leave no audit events.
+
 ### Workspaces
 
 A workspace separates the members and information of one organization from those
@@ -485,6 +510,26 @@ itself, so no role gives it, takes it away or moves it, whatever the role is cal
   then leave, be removed, be disabled or be deleted. Invitations they issued stay open.
 - Of two transfers at the same moment one succeeds. The other gets 403
   `AUTH_FORBIDDEN`, because its caller is no longer the owner.
+
+#### Navigation
+
+`GET /api/v1/workspaces/{workspaceId}/navigation` answers how the caller arranged the
+sidebar of that workspace, and `PATCH` changes the given fields. Every member has a
+navigation of their own in each workspace, which ends with the membership.
+
+| Field | Default | Rules |
+| --- | --- | --- |
+| `sidebarWidth` | `240` | 200 to 480 CSS pixels |
+| `collapsed` | `false` | |
+| `collapsedGroups`, `hiddenSections`, `sectionOrder` | `[]` | Up to 100 different names each, which the web application chooses: up to 64 letters, digits, `.`, `_`, `:` and `-` |
+| `favorites` | `[]` | Up to 50 different `{"type": "destination", "id": "home"}`, in the order of the member |
+
+- A list replaces the former one, and `[]` clears it.
+- The destinations are `home`, `members` and, for the owner only, `settings`.
+- Answers leave out favorites that the caller may not open now. Saving one answers 400
+  `VALIDATION_FAILED` on `favorites`, exactly like one that does not exist.
+- A new type of favorite adds its check to `Favorite.openTo` in
+  `internal/biz/navigation.go`.
 
 A new operation on a workspace declares `staff: true` as its access and
 checks membership itself: start reads at `memberWorkspaces` in
@@ -789,7 +834,8 @@ sent only over TLS or to localhost. MAIL_FROM sets the sender and
 WEB_APP_URL the frontend that mailed links open
 (`/verify-email?token=...`, `/reset-password?token=...`).
 
-Mail is in English or Bahasa Indonesia. The language is the one that the
+Mail is in English or Bahasa Indonesia. The language is the one in the
+[preferences](#preferences) of the recipient. Without one, it is the language that the
 `Accept-Language` header of the request that causes the mail prefers, such as
 `id-ID,id;q=0.9,en;q=0.8`, and English when the header is missing or names
 neither. Regions do not matter. The outbox keeps the language with the mail, and

@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// NavigationService keeps how each member arranged the sidebar of a workspace.
+service NavigationService {
+  rpc GetNavigation(GetNavigationRequest) returns (Navigation) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/navigation"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateNavigation(UpdateNavigationRequest) returns (Navigation) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/navigation" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message Navigation {
+  // In CSS pixels.
+  int32 sidebar_width = 1;
+  bool collapsed = 2;
+  repeated string collapsed_groups = 3;
+  repeated string hidden_sections = 4;
+  repeated string section_order = 5;
+  repeated Favorite favorites = 6;
+}
+
+// Favorite points to something the member pinned. The server decides which
+// types and IDs exist and whether the member may open them.
+message Favorite {
+  string type = 1 [(buf.validate.field).string.max_len = 64];
+  string id = 2 [(buf.validate.field).string.max_len = 64];
+}
+
+// NavigationNames are names that the web application gives to the groups and
+// sections of its sidebar. The server does not know them.
+message NavigationNames {
+  repeated string values = 1 [(buf.validate.field).repeated = {
+    max_items: 100
+    unique: true
+    items: {
+      string: {
+        max_len: 64
+        pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+      }
+    }
+  }];
+}
+
+message Favorites {
+  repeated Favorite values = 1 [
+    (buf.validate.field).repeated.max_items = 50,
+    (buf.validate.field).cel = {
+      id: "favorites.unique"
+      message: "must not name a favorite twice"
+      expression: "this.map(favorite, favorite.type + '/' + favorite.id).unique()"
+    }
+  ];
+}
+
+message GetNavigationRequest { string workspace_id = 1; }
+message UpdateNavigationRequest {
+  string workspace_id = 1;
+  optional int32 sidebar_width = 2 [(buf.validate.field).int32 = {gte: 200 lte: 480}];
+  optional bool collapsed = 3;
+  NavigationNames collapsed_groups = 4;
+  NavigationNames hidden_sections = 5;
+  NavigationNames section_order = 6;
+  Favorites favorites = 7;
+}

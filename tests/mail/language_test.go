@@ -175,6 +175,29 @@ func testLanguage(t *testing.T, s *suite) {
 		})
 	}
 
+	t.Run("language of the account", func(t *testing.T) {
+		addr := newAddress()
+		do(t, "POST", api.auth()+"/register", `{"email":"`+addr+`","password":"`+accountPassword+`","name":"Ada"}`, "", 201, "", nil)
+		call(t, "POST", api.auth()+"/email/verify", `{"token":"`+s.verificationToken(t, addr, 1)+`"}`, 204, "", nil)
+		var session login
+		call(t, "POST", api.auth()+"/login", `{"email":"`+addr+`","password":"`+accountPassword+`"}`, 200, "", &session)
+		for _, tt := range []struct{ name, preferences, header, subject string }{
+			{"nothing saved", "", "id", "Atur ulang kata sandi Anda"},
+			{"only another field saved", `{"theme":"dark"}`, "id", "Atur ulang kata sandi Anda"},
+			{"Indonesian wins over an English request", `{"language":"id"}`, "en", "Atur ulang kata sandi Anda"},
+			{"English wins over an Indonesian request", `{"language":"en"}`, "id", "Reset your password"},
+			{"unset again", `{"language":""}`, "id", "Atur ulang kata sandi Anda"},
+		} {
+			if tt.preferences != "" {
+				do(t, "PATCH", api.auth()+"/me/preferences", tt.preferences, session.AccessToken, 200, "", nil)
+			}
+			do(t, "POST", api.auth()+"/password/forgot", `{"email":"`+addr+`"}`, "", 202, "", nil, "Accept-Language", tt.header)
+			if got := s.waitMail(t, s.state.LatestOutboxEvent(t), 1)[0].Subject; got != tt.subject {
+				t.Errorf("%s: Subject = %q, want %q", tt.name, got, tt.subject)
+			}
+		}
+	})
+
 	// No request records these payloads: a version before mail had languages
 	// did, or a later one with more languages.
 	for _, tt := range []struct{ name, language string }{

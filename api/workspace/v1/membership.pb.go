@@ -96,14 +96,17 @@ func (x *MemberView) GetJoinedAt() *timestamppb.Timestamp {
 // WorkspaceInvitationView is what a manager of the workspace sees. It does not
 // tell whether the address has an account.
 type WorkspaceInvitationView struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
-	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	AcceptedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=accepted_at,json=acceptedAt,proto3" json:"accepted_at,omitempty"`
-	RevokedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Email      string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	Status     string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	AcceptedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=accepted_at,json=acceptedAt,proto3" json:"accepted_at,omitempty"`
+	RevokedAt  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
+	// Empty when the invitation confers no roles. Closed
+	// invitations no longer name roles that were deleted since.
+	Assignments   []*WorkspaceInvitationView_Assignment `protobuf:"bytes,8,rep,name=assignments,proto3" json:"assignments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -183,6 +186,13 @@ func (x *WorkspaceInvitationView) GetAcceptedAt() *timestamppb.Timestamp {
 func (x *WorkspaceInvitationView) GetRevokedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.RevokedAt
+	}
+	return nil
+}
+
+func (x *WorkspaceInvitationView) GetAssignments() []*WorkspaceInvitationView_Assignment {
+	if x != nil {
+		return x.Assignments
 	}
 	return nil
 }
@@ -681,9 +691,11 @@ func (x *ListWorkspaceInvitationsResponse) GetLimit() int32 {
 }
 
 type IssueWorkspaceInvitationRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Email       string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	// Without assignments the invitation confers membership and no roles.
+	Assignments   []*IssueWorkspaceInvitationRequest_Assignment `protobuf:"bytes,3,rep,name=assignments,proto3" json:"assignments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -730,6 +742,13 @@ func (x *IssueWorkspaceInvitationRequest) GetEmail() string {
 		return x.Email
 	}
 	return ""
+}
+
+func (x *IssueWorkspaceInvitationRequest) GetAssignments() []*IssueWorkspaceInvitationRequest_Assignment {
+	if x != nil {
+		return x.Assignments
+	}
+	return nil
 }
 
 type WithdrawWorkspaceInvitationRequest struct {
@@ -1044,6 +1063,164 @@ func (x *MemberView_User) GetEmail() string {
 	return ""
 }
 
+// Assignment holds the roles that whoever accepts receives at one scope.
+type WorkspaceInvitationView_Assignment struct {
+	state protoimpl.MessageState                    `protogen:"open.v1"`
+	Scope *WorkspaceInvitationView_Assignment_Scope `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	// By name.
+	Roles         []*WorkspaceInvitationView_Assignment_Role `protobuf:"bytes,2,rep,name=roles,proto3" json:"roles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceInvitationView_Assignment) Reset() {
+	*x = WorkspaceInvitationView_Assignment{}
+	mi := &file_api_workspace_v1_membership_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceInvitationView_Assignment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceInvitationView_Assignment) ProtoMessage() {}
+
+func (x *WorkspaceInvitationView_Assignment) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_membership_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceInvitationView_Assignment.ProtoReflect.Descriptor instead.
+func (*WorkspaceInvitationView_Assignment) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_membership_proto_rawDescGZIP(), []int{1, 0}
+}
+
+func (x *WorkspaceInvitationView_Assignment) GetScope() *WorkspaceInvitationView_Assignment_Scope {
+	if x != nil {
+		return x.Scope
+	}
+	return nil
+}
+
+func (x *WorkspaceInvitationView_Assignment) GetRoles() []*WorkspaceInvitationView_Assignment_Role {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+type WorkspaceInvitationView_Assignment_Scope struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceInvitationView_Assignment_Scope) Reset() {
+	*x = WorkspaceInvitationView_Assignment_Scope{}
+	mi := &file_api_workspace_v1_membership_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceInvitationView_Assignment_Scope) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceInvitationView_Assignment_Scope) ProtoMessage() {}
+
+func (x *WorkspaceInvitationView_Assignment_Scope) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_membership_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceInvitationView_Assignment_Scope.ProtoReflect.Descriptor instead.
+func (*WorkspaceInvitationView_Assignment_Scope) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_membership_proto_rawDescGZIP(), []int{1, 0, 0}
+}
+
+func (x *WorkspaceInvitationView_Assignment_Scope) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkspaceInvitationView_Assignment_Scope) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+type WorkspaceInvitationView_Assignment_Role struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceInvitationView_Assignment_Role) Reset() {
+	*x = WorkspaceInvitationView_Assignment_Role{}
+	mi := &file_api_workspace_v1_membership_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceInvitationView_Assignment_Role) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceInvitationView_Assignment_Role) ProtoMessage() {}
+
+func (x *WorkspaceInvitationView_Assignment_Role) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_membership_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceInvitationView_Assignment_Role.ProtoReflect.Descriptor instead.
+func (*WorkspaceInvitationView_Assignment_Role) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_membership_proto_rawDescGZIP(), []int{1, 0, 1}
+}
+
+func (x *WorkspaceInvitationView_Assignment_Role) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkspaceInvitationView_Assignment_Role) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 type ReceivedInvitationView_Workspace struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1054,7 +1231,7 @@ type ReceivedInvitationView_Workspace struct {
 
 func (x *ReceivedInvitationView_Workspace) Reset() {
 	*x = ReceivedInvitationView_Workspace{}
-	mi := &file_api_workspace_v1_membership_proto_msgTypes[18]
+	mi := &file_api_workspace_v1_membership_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1066,7 +1243,7 @@ func (x *ReceivedInvitationView_Workspace) String() string {
 func (*ReceivedInvitationView_Workspace) ProtoMessage() {}
 
 func (x *ReceivedInvitationView_Workspace) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_membership_proto_msgTypes[18]
+	mi := &file_api_workspace_v1_membership_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1096,6 +1273,58 @@ func (x *ReceivedInvitationView_Workspace) GetName() string {
 	return ""
 }
 
+type IssueWorkspaceInvitationRequest_Assignment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ScopeId       string                 `protobuf:"bytes,1,opt,name=scope_id,json=scopeId,proto3" json:"scope_id,omitempty"`
+	RoleIds       []string               `protobuf:"bytes,2,rep,name=role_ids,json=roleIds,proto3" json:"role_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IssueWorkspaceInvitationRequest_Assignment) Reset() {
+	*x = IssueWorkspaceInvitationRequest_Assignment{}
+	mi := &file_api_workspace_v1_membership_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IssueWorkspaceInvitationRequest_Assignment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IssueWorkspaceInvitationRequest_Assignment) ProtoMessage() {}
+
+func (x *IssueWorkspaceInvitationRequest_Assignment) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_membership_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IssueWorkspaceInvitationRequest_Assignment.ProtoReflect.Descriptor instead.
+func (*IssueWorkspaceInvitationRequest_Assignment) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_membership_proto_rawDescGZIP(), []int{11, 0}
+}
+
+func (x *IssueWorkspaceInvitationRequest_Assignment) GetScopeId() string {
+	if x != nil {
+		return x.ScopeId
+	}
+	return ""
+}
+
+func (x *IssueWorkspaceInvitationRequest_Assignment) GetRoleIds() []string {
+	if x != nil {
+		return x.RoleIds
+	}
+	return nil
+}
+
 var File_api_workspace_v1_membership_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_membership_proto_rawDesc = "" +
@@ -1110,7 +1339,7 @@ const file_api_workspace_v1_membership_proto_rawDesc = "" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05email\x18\x03 \x01(\tR\x05email\"\xc5\x02\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\"\xa8\x05\n" +
 	"\x17WorkspaceInvitationView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x16\n" +
@@ -1122,7 +1351,18 @@ const file_api_workspace_v1_membership_proto_rawDesc = "" +
 	"\vaccepted_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"acceptedAt\x129\n" +
 	"\n" +
-	"revoked_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\"\xa1\x02\n" +
+	"revoked_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x12V\n" +
+	"\vassignments\x18\b \x03(\v24.api.workspace.v1.WorkspaceInvitationView.AssignmentR\vassignments\x1a\x88\x02\n" +
+	"\n" +
+	"Assignment\x12P\n" +
+	"\x05scope\x18\x01 \x01(\v2:.api.workspace.v1.WorkspaceInvitationView.Assignment.ScopeR\x05scope\x12O\n" +
+	"\x05roles\x18\x02 \x03(\v29.api.workspace.v1.WorkspaceInvitationView.Assignment.RoleR\x05roles\x1a+\n" +
+	"\x05Scope\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x1a*\n" +
+	"\x04Role\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xa1\x02\n" +
 	"\x16ReceivedInvitationView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12P\n" +
 	"\tworkspace\x18\x02 \x01(\v22.api.workspace.v1.ReceivedInvitationView.WorkspaceR\tworkspace\x129\n" +
@@ -1161,10 +1401,16 @@ const file_api_workspace_v1_membership_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2).api.workspace.v1.WorkspaceInvitationViewR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit\"c\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\x8d\x03\n" +
 	"\x1fIssueWorkspaceInvitationRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
-	"\x05email\x18\x02 \x01(\tB\a\xbaH\x04r\x02`\x01R\x05email\"l\n" +
+	"\x05email\x18\x02 \x01(\tB\a\xbaH\x04r\x02`\x01R\x05email\x12\xc4\x01\n" +
+	"\vassignments\x18\x03 \x03(\v2<.api.workspace.v1.IssueWorkspaceInvitationRequest.AssignmentBd\xbaHa\xba\x01Y\n" +
+	"\x12assignments.scopes\x12\x14Name each scope once\x1a-this.map(a, a.scope_id.lowerAscii()).unique()\x92\x01\x02\x10\x14R\vassignments\x1aa\n" +
+	"\n" +
+	"Assignment\x12#\n" +
+	"\bscope_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\ascopeId\x12.\n" +
+	"\brole_ids\x18\x02 \x03(\tB\x13\xbaH\x10\x92\x01\r\b\x01\x102\x18\x01\"\x05r\x03\xb0\x01\x01R\aroleIds\"l\n" +
 	"\"WithdrawWorkspaceInvitationRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12#\n" +
 	"\rinvitation_id\x18\x02 \x01(\tR\finvitationId\"%\n" +
@@ -1203,64 +1449,72 @@ func file_api_workspace_v1_membership_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_membership_proto_rawDescData
 }
 
-var file_api_workspace_v1_membership_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_api_workspace_v1_membership_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_api_workspace_v1_membership_proto_goTypes = []any{
-	(*MemberView)(nil),                          // 0: api.workspace.v1.MemberView
-	(*WorkspaceInvitationView)(nil),             // 1: api.workspace.v1.WorkspaceInvitationView
-	(*ReceivedInvitationView)(nil),              // 2: api.workspace.v1.ReceivedInvitationView
-	(*ListMembersRequest)(nil),                  // 3: api.workspace.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),                 // 4: api.workspace.v1.ListMembersResponse
-	(*RemoveMemberRequest)(nil),                 // 5: api.workspace.v1.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),                // 6: api.workspace.v1.RemoveMemberResponse
-	(*LeaveWorkspaceRequest)(nil),               // 7: api.workspace.v1.LeaveWorkspaceRequest
-	(*LeaveWorkspaceResponse)(nil),              // 8: api.workspace.v1.LeaveWorkspaceResponse
-	(*ListWorkspaceInvitationsRequest)(nil),     // 9: api.workspace.v1.ListWorkspaceInvitationsRequest
-	(*ListWorkspaceInvitationsResponse)(nil),    // 10: api.workspace.v1.ListWorkspaceInvitationsResponse
-	(*IssueWorkspaceInvitationRequest)(nil),     // 11: api.workspace.v1.IssueWorkspaceInvitationRequest
-	(*WithdrawWorkspaceInvitationRequest)(nil),  // 12: api.workspace.v1.WithdrawWorkspaceInvitationRequest
-	(*WithdrawWorkspaceInvitationResponse)(nil), // 13: api.workspace.v1.WithdrawWorkspaceInvitationResponse
-	(*ListReceivedInvitationsRequest)(nil),      // 14: api.workspace.v1.ListReceivedInvitationsRequest
-	(*ListReceivedInvitationsResponse)(nil),     // 15: api.workspace.v1.ListReceivedInvitationsResponse
-	(*AcceptWorkspaceInvitationRequest)(nil),    // 16: api.workspace.v1.AcceptWorkspaceInvitationRequest
-	(*MemberView_User)(nil),                     // 17: api.workspace.v1.MemberView.User
-	(*ReceivedInvitationView_Workspace)(nil),    // 18: api.workspace.v1.ReceivedInvitationView.Workspace
-	(*timestamppb.Timestamp)(nil),               // 19: google.protobuf.Timestamp
-	(*WorkspaceView)(nil),                       // 20: api.workspace.v1.WorkspaceView
+	(*MemberView)(nil),                                 // 0: api.workspace.v1.MemberView
+	(*WorkspaceInvitationView)(nil),                    // 1: api.workspace.v1.WorkspaceInvitationView
+	(*ReceivedInvitationView)(nil),                     // 2: api.workspace.v1.ReceivedInvitationView
+	(*ListMembersRequest)(nil),                         // 3: api.workspace.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),                        // 4: api.workspace.v1.ListMembersResponse
+	(*RemoveMemberRequest)(nil),                        // 5: api.workspace.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),                       // 6: api.workspace.v1.RemoveMemberResponse
+	(*LeaveWorkspaceRequest)(nil),                      // 7: api.workspace.v1.LeaveWorkspaceRequest
+	(*LeaveWorkspaceResponse)(nil),                     // 8: api.workspace.v1.LeaveWorkspaceResponse
+	(*ListWorkspaceInvitationsRequest)(nil),            // 9: api.workspace.v1.ListWorkspaceInvitationsRequest
+	(*ListWorkspaceInvitationsResponse)(nil),           // 10: api.workspace.v1.ListWorkspaceInvitationsResponse
+	(*IssueWorkspaceInvitationRequest)(nil),            // 11: api.workspace.v1.IssueWorkspaceInvitationRequest
+	(*WithdrawWorkspaceInvitationRequest)(nil),         // 12: api.workspace.v1.WithdrawWorkspaceInvitationRequest
+	(*WithdrawWorkspaceInvitationResponse)(nil),        // 13: api.workspace.v1.WithdrawWorkspaceInvitationResponse
+	(*ListReceivedInvitationsRequest)(nil),             // 14: api.workspace.v1.ListReceivedInvitationsRequest
+	(*ListReceivedInvitationsResponse)(nil),            // 15: api.workspace.v1.ListReceivedInvitationsResponse
+	(*AcceptWorkspaceInvitationRequest)(nil),           // 16: api.workspace.v1.AcceptWorkspaceInvitationRequest
+	(*MemberView_User)(nil),                            // 17: api.workspace.v1.MemberView.User
+	(*WorkspaceInvitationView_Assignment)(nil),         // 18: api.workspace.v1.WorkspaceInvitationView.Assignment
+	(*WorkspaceInvitationView_Assignment_Scope)(nil),   // 19: api.workspace.v1.WorkspaceInvitationView.Assignment.Scope
+	(*WorkspaceInvitationView_Assignment_Role)(nil),    // 20: api.workspace.v1.WorkspaceInvitationView.Assignment.Role
+	(*ReceivedInvitationView_Workspace)(nil),           // 21: api.workspace.v1.ReceivedInvitationView.Workspace
+	(*IssueWorkspaceInvitationRequest_Assignment)(nil), // 22: api.workspace.v1.IssueWorkspaceInvitationRequest.Assignment
+	(*timestamppb.Timestamp)(nil),                      // 23: google.protobuf.Timestamp
+	(*WorkspaceView)(nil),                              // 24: api.workspace.v1.WorkspaceView
 }
 var file_api_workspace_v1_membership_proto_depIdxs = []int32{
 	17, // 0: api.workspace.v1.MemberView.user:type_name -> api.workspace.v1.MemberView.User
-	19, // 1: api.workspace.v1.MemberView.joined_at:type_name -> google.protobuf.Timestamp
-	19, // 2: api.workspace.v1.WorkspaceInvitationView.created_at:type_name -> google.protobuf.Timestamp
-	19, // 3: api.workspace.v1.WorkspaceInvitationView.expires_at:type_name -> google.protobuf.Timestamp
-	19, // 4: api.workspace.v1.WorkspaceInvitationView.accepted_at:type_name -> google.protobuf.Timestamp
-	19, // 5: api.workspace.v1.WorkspaceInvitationView.revoked_at:type_name -> google.protobuf.Timestamp
-	18, // 6: api.workspace.v1.ReceivedInvitationView.workspace:type_name -> api.workspace.v1.ReceivedInvitationView.Workspace
-	19, // 7: api.workspace.v1.ReceivedInvitationView.created_at:type_name -> google.protobuf.Timestamp
-	19, // 8: api.workspace.v1.ReceivedInvitationView.expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 9: api.workspace.v1.ListMembersResponse.items:type_name -> api.workspace.v1.MemberView
-	1,  // 10: api.workspace.v1.ListWorkspaceInvitationsResponse.items:type_name -> api.workspace.v1.WorkspaceInvitationView
-	2,  // 11: api.workspace.v1.ListReceivedInvitationsResponse.items:type_name -> api.workspace.v1.ReceivedInvitationView
-	3,  // 12: api.workspace.v1.MembershipService.ListMembers:input_type -> api.workspace.v1.ListMembersRequest
-	5,  // 13: api.workspace.v1.MembershipService.RemoveMember:input_type -> api.workspace.v1.RemoveMemberRequest
-	7,  // 14: api.workspace.v1.MembershipService.LeaveWorkspace:input_type -> api.workspace.v1.LeaveWorkspaceRequest
-	9,  // 15: api.workspace.v1.MembershipService.ListWorkspaceInvitations:input_type -> api.workspace.v1.ListWorkspaceInvitationsRequest
-	11, // 16: api.workspace.v1.MembershipService.IssueWorkspaceInvitation:input_type -> api.workspace.v1.IssueWorkspaceInvitationRequest
-	12, // 17: api.workspace.v1.MembershipService.WithdrawWorkspaceInvitation:input_type -> api.workspace.v1.WithdrawWorkspaceInvitationRequest
-	14, // 18: api.workspace.v1.MembershipService.ListReceivedInvitations:input_type -> api.workspace.v1.ListReceivedInvitationsRequest
-	16, // 19: api.workspace.v1.MembershipService.AcceptWorkspaceInvitation:input_type -> api.workspace.v1.AcceptWorkspaceInvitationRequest
-	4,  // 20: api.workspace.v1.MembershipService.ListMembers:output_type -> api.workspace.v1.ListMembersResponse
-	6,  // 21: api.workspace.v1.MembershipService.RemoveMember:output_type -> api.workspace.v1.RemoveMemberResponse
-	8,  // 22: api.workspace.v1.MembershipService.LeaveWorkspace:output_type -> api.workspace.v1.LeaveWorkspaceResponse
-	10, // 23: api.workspace.v1.MembershipService.ListWorkspaceInvitations:output_type -> api.workspace.v1.ListWorkspaceInvitationsResponse
-	1,  // 24: api.workspace.v1.MembershipService.IssueWorkspaceInvitation:output_type -> api.workspace.v1.WorkspaceInvitationView
-	13, // 25: api.workspace.v1.MembershipService.WithdrawWorkspaceInvitation:output_type -> api.workspace.v1.WithdrawWorkspaceInvitationResponse
-	15, // 26: api.workspace.v1.MembershipService.ListReceivedInvitations:output_type -> api.workspace.v1.ListReceivedInvitationsResponse
-	20, // 27: api.workspace.v1.MembershipService.AcceptWorkspaceInvitation:output_type -> api.workspace.v1.WorkspaceView
-	20, // [20:28] is the sub-list for method output_type
-	12, // [12:20] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	23, // 1: api.workspace.v1.MemberView.joined_at:type_name -> google.protobuf.Timestamp
+	23, // 2: api.workspace.v1.WorkspaceInvitationView.created_at:type_name -> google.protobuf.Timestamp
+	23, // 3: api.workspace.v1.WorkspaceInvitationView.expires_at:type_name -> google.protobuf.Timestamp
+	23, // 4: api.workspace.v1.WorkspaceInvitationView.accepted_at:type_name -> google.protobuf.Timestamp
+	23, // 5: api.workspace.v1.WorkspaceInvitationView.revoked_at:type_name -> google.protobuf.Timestamp
+	18, // 6: api.workspace.v1.WorkspaceInvitationView.assignments:type_name -> api.workspace.v1.WorkspaceInvitationView.Assignment
+	21, // 7: api.workspace.v1.ReceivedInvitationView.workspace:type_name -> api.workspace.v1.ReceivedInvitationView.Workspace
+	23, // 8: api.workspace.v1.ReceivedInvitationView.created_at:type_name -> google.protobuf.Timestamp
+	23, // 9: api.workspace.v1.ReceivedInvitationView.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 10: api.workspace.v1.ListMembersResponse.items:type_name -> api.workspace.v1.MemberView
+	1,  // 11: api.workspace.v1.ListWorkspaceInvitationsResponse.items:type_name -> api.workspace.v1.WorkspaceInvitationView
+	22, // 12: api.workspace.v1.IssueWorkspaceInvitationRequest.assignments:type_name -> api.workspace.v1.IssueWorkspaceInvitationRequest.Assignment
+	2,  // 13: api.workspace.v1.ListReceivedInvitationsResponse.items:type_name -> api.workspace.v1.ReceivedInvitationView
+	19, // 14: api.workspace.v1.WorkspaceInvitationView.Assignment.scope:type_name -> api.workspace.v1.WorkspaceInvitationView.Assignment.Scope
+	20, // 15: api.workspace.v1.WorkspaceInvitationView.Assignment.roles:type_name -> api.workspace.v1.WorkspaceInvitationView.Assignment.Role
+	3,  // 16: api.workspace.v1.MembershipService.ListMembers:input_type -> api.workspace.v1.ListMembersRequest
+	5,  // 17: api.workspace.v1.MembershipService.RemoveMember:input_type -> api.workspace.v1.RemoveMemberRequest
+	7,  // 18: api.workspace.v1.MembershipService.LeaveWorkspace:input_type -> api.workspace.v1.LeaveWorkspaceRequest
+	9,  // 19: api.workspace.v1.MembershipService.ListWorkspaceInvitations:input_type -> api.workspace.v1.ListWorkspaceInvitationsRequest
+	11, // 20: api.workspace.v1.MembershipService.IssueWorkspaceInvitation:input_type -> api.workspace.v1.IssueWorkspaceInvitationRequest
+	12, // 21: api.workspace.v1.MembershipService.WithdrawWorkspaceInvitation:input_type -> api.workspace.v1.WithdrawWorkspaceInvitationRequest
+	14, // 22: api.workspace.v1.MembershipService.ListReceivedInvitations:input_type -> api.workspace.v1.ListReceivedInvitationsRequest
+	16, // 23: api.workspace.v1.MembershipService.AcceptWorkspaceInvitation:input_type -> api.workspace.v1.AcceptWorkspaceInvitationRequest
+	4,  // 24: api.workspace.v1.MembershipService.ListMembers:output_type -> api.workspace.v1.ListMembersResponse
+	6,  // 25: api.workspace.v1.MembershipService.RemoveMember:output_type -> api.workspace.v1.RemoveMemberResponse
+	8,  // 26: api.workspace.v1.MembershipService.LeaveWorkspace:output_type -> api.workspace.v1.LeaveWorkspaceResponse
+	10, // 27: api.workspace.v1.MembershipService.ListWorkspaceInvitations:output_type -> api.workspace.v1.ListWorkspaceInvitationsResponse
+	1,  // 28: api.workspace.v1.MembershipService.IssueWorkspaceInvitation:output_type -> api.workspace.v1.WorkspaceInvitationView
+	13, // 29: api.workspace.v1.MembershipService.WithdrawWorkspaceInvitation:output_type -> api.workspace.v1.WithdrawWorkspaceInvitationResponse
+	15, // 30: api.workspace.v1.MembershipService.ListReceivedInvitations:output_type -> api.workspace.v1.ListReceivedInvitationsResponse
+	24, // 31: api.workspace.v1.MembershipService.AcceptWorkspaceInvitation:output_type -> api.workspace.v1.WorkspaceView
+	24, // [24:32] is the sub-list for method output_type
+	16, // [16:24] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_membership_proto_init() }
@@ -1278,7 +1532,7 @@ func file_api_workspace_v1_membership_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_membership_proto_rawDesc), len(file_api_workspace_v1_membership_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -22,8 +22,10 @@ export const NAVIGATION_LANGUAGES = [
     createWorkspace: "Create a workspace",
     home: "Home",
     members: "Members",
+    roles: "Roles",
+    access: "Access",
     settings: "Settings",
-    settingsForOwner: "Only the owner of this workspace can change its settings.",
+    settingsNotPermitted: "You do not have permission to change the settings of this workspace.",
     accessManagement: "Access Management",
     users: "Users",
     administrationLinks: [
@@ -65,8 +67,10 @@ export const NAVIGATION_LANGUAGES = [
     createWorkspace: "Buat ruang kerja baru",
     home: "Beranda",
     members: "Anggota",
+    roles: "Peran",
+    access: "Akses",
     settings: "Pengaturan",
-    settingsForOwner: "Hanya pemilik ruang kerja ini yang dapat mengubah pengaturannya.",
+    settingsNotPermitted: "Anda tidak memiliki izin untuk mengubah pengaturan ruang kerja ini.",
     accessManagement: "Manajemen Akses",
     users: "Pengguna",
     administrationLinks: [

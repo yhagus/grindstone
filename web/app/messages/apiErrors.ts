@@ -13,6 +13,8 @@ export const apiErrorMessages = defineMessages({
       "This is the last active administrator. Give someone else active Administrator access first.",
     workspaceOwnerProtected:
       "The owner of a workspace has to transfer its ownership to somebody else first.",
+    delegationExceeded:
+      "Nothing was changed. This would give more than you may pass on. You can only give permissions that your own roles contain, with the same limits.",
     notFound: "This no longer exists. Reload the page to see what is there now.",
     unexpected: "Something went wrong on the server. Try again later.",
     invalidEmail: "Enter a valid email address, such as name@example.com.",
@@ -31,6 +33,8 @@ export const apiErrorMessages = defineMessages({
       "Ini administrator aktif terakhir. Beri dahulu orang lain akses Administrator yang aktif.",
     workspaceOwnerProtected:
       "Pemilik ruang kerja harus mengalihkan kepemilikannya kepada orang lain terlebih dahulu.",
+    delegationExceeded:
+      "Tidak ada yang diubah. Ini akan memberikan lebih dari yang boleh Anda teruskan. Anda hanya dapat memberikan izin yang ada dalam peran Anda sendiri, dengan batasan yang sama.",
     notFound: "Data ini sudah tidak ada. Muat ulang halaman untuk melihat keadaan terbaru.",
     unexpected: "Terjadi kesalahan pada server. Coba lagi nanti.",
     invalidEmail: "Masukkan alamat email yang valid, misalnya nama@example.com.",

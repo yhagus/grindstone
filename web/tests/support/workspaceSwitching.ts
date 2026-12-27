@@ -16,7 +16,7 @@ export const SWITCHING_LANGUAGES = [
     noWorkspaces: "You are not a member of any workspace yet.",
     whatItIs: "A workspace is where a team works together. Only its members see what is in it.",
     howToJoin:
-      "To join one, ask its owner to invite the email address of your account. Open invitations are listed below.",
+      "To join one, ask a member who can invite people to invite the email address of your account. Open invitations are listed below.",
     howToCreate: "You can also create a workspace of your own.",
     create: "Create workspace",
     received: "Invitations for you",
@@ -38,7 +38,7 @@ export const SWITCHING_LANGUAGES = [
     whatItIs:
       "Ruang kerja adalah tempat sebuah tim bekerja bersama. Hanya anggotanya yang melihat isinya.",
     howToJoin:
-      "Untuk bergabung, minta pemiliknya mengundang alamat email akun Anda. Undangan yang terbuka ada di bawah ini.",
+      "Untuk bergabung, minta anggota yang dapat mengundang orang untuk mengundang alamat email akun Anda. Undangan yang terbuka ada di bawah ini.",
     howToCreate: "Anda juga dapat membuat ruang kerja sendiri.",
     create: "Buat ruang kerja",
     received: "Undangan untuk Anda",

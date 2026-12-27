@@ -19,4 +19,6 @@ plugins:
   - local: [go, run, github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2@v2.34.0]
     out: internal/server
     strategy: all
+    # Operations that only tests build are not part of the API.
+    exclude_types: [cmd.server.internal.resourcefixture]
     opt: [allow_merge=true, merge_file_name=openapi, openapi_configuration=configs/openapi.yaml, disable_default_errors=true]

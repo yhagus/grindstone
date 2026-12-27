@@ -58,6 +58,8 @@ for (const text of NAVIGATION_LANGUAGES) {
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
         text.members,
+        text.roles,
+        text.access,
         text.settings,
       ]);
       await expectPlace(page, home, text);
@@ -124,11 +126,11 @@ for (const text of NAVIGATION_LANGUAGES) {
       await page.goto(`/${workspace.slug}/settings`);
       await submitSignInForm(page, member, text);
 
-      await expect(page.getByText(text.settingsForOwner)).toBeVisible();
+      await expect(page.getByText(text.settingsNotPermitted)).toBeVisible();
       await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
       await expect(
         page.getByRole("navigation", { name: text.staffNavigation }).getByRole("link"),
-      ).toHaveText([text.home, text.members]);
+      ).toHaveText([text.home, text.members, text.access]);
 
       await page.goto("/admin/users");
       await expect(page).toHaveURL("/");
@@ -198,13 +200,22 @@ for (const text of NAVIGATION_LANGUAGES) {
         const { slug } = await createWorkspace(request, owner, "Atlas");
         const drawer = page.getByRole("dialog", { name: text.staffNavigation });
         const frequent = page.getByRole("navigation", { name: text.frequent });
-        const labels = [text.home, text.members, text.settings];
         await page.goto(`/${slug}`);
         await submitSignInForm(page, owner, text);
-        await expect(frequent.getByRole("link")).toHaveText(labels);
+        await expect(frequent.getByRole("link")).toHaveText([
+          text.home,
+          text.members,
+          text.settings,
+        ]);
 
         await page.getByRole("button", { name: text.menu }).tap();
-        await expect(drawer.getByRole("navigation").getByRole("link")).toHaveText(labels);
+        await expect(drawer.getByRole("navigation").getByRole("link")).toHaveText([
+          text.home,
+          text.members,
+          text.roles,
+          text.access,
+          text.settings,
+        ]);
         await drawer.getByRole("link", { name: text.settings }).tap();
         await expect(drawer).toBeHidden();
         await expect(page).toHaveURL(`/${slug}/settings`);
@@ -399,7 +410,7 @@ test("takes the settings from a former owner who returns to the tab", async ({ p
 
   await expect(settings).toHaveCount(0);
   await expect(save).toHaveCount(0);
-  await expect(page.getByText(ENGLISH.settingsForOwner)).toBeVisible();
+  await expect(page.getByText(ENGLISH.settingsNotPermitted)).toBeVisible();
 });
 
 test("leaves the way out of a workspace that is not available", async ({ page, request }) => {

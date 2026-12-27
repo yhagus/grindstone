@@ -69,36 +69,10 @@ var legacyAccounts = []legacyAccount{
 // TestIdentityUpgrade takes accounts stored before user identities through the
 // migration, its rollback and the migration again, then signs them in.
 func TestIdentityUpgrade(t *testing.T) {
-	db := support.StartDatabase(t)
-	for key, value := range db.Env {
-		t.Setenv(key, value)
-	}
-	redis, err := tc.Run(t.Context(), support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
-	tc.CleanupContainer(t, redis)
-	if err != nil {
-		t.Fatal(err)
-	}
-	redisAddr, err := redis.Endpoint(t.Context(), "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for key, value := range map[string]string{
-		"APP_ENV": "test", "REDIS_ADDR": redisAddr,
-		"JWT_SECRET":            "test-only-generated-project-migration-suite",
-		"OUTBOX_ENCRYPTION_KEY": "fff80767a763047985c08028be3f4c7a488a049aee555e67d098934c15933163",
-		"SEED_ADMIN_EMAIL":      "admin@legacy.test", "SEED_ADMIN_PASSWORD": "another-secret",
-	} {
-		t.Setenv(key, value)
-	}
-	t.Chdir("../..")
+	state := startUpgrade(t, "admin@legacy.test", "another-secret")
 	migrate := olderMigrations(t, "00007_audit_events.sql")
 	migrate("up")
 
-	cfg, err := conf.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	state := support.OpenState(t, cfg)
 	state.InsertSystemRole(t, legacyAdminRole, "admin")
 	state.InsertSystemRole(t, legacyUserRole, "user")
 	state.InsertRole(t, legacyAuditorRole, "auditor")
@@ -214,6 +188,40 @@ func TestIdentityUpgrade(t *testing.T) {
 			}
 		})
 	}
+}
+
+// startUpgrade starts an empty database and Redis for the commands of an
+// installation, whose seed creates an Administrator with email and password. It
+// makes the root of the project the working directory.
+func startUpgrade(t *testing.T, email, password string) *support.State {
+	t.Helper()
+	db := support.StartDatabase(t)
+	redis, err := tc.Run(t.Context(), support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
+	tc.CleanupContainer(t, redis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	redisAddr, err := redis.Endpoint(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, value := range db.Env {
+		t.Setenv(key, value)
+	}
+	for key, value := range map[string]string{
+		"APP_ENV": "test", "REDIS_ADDR": redisAddr,
+		"JWT_SECRET":            "test-only-generated-project-migration-suite",
+		"OUTBOX_ENCRYPTION_KEY": "fff80767a763047985c08028be3f4c7a488a049aee555e67d098934c15933163",
+		"SEED_ADMIN_EMAIL":      email, "SEED_ADMIN_PASSWORD": password,
+	} {
+		t.Setenv(key, value)
+	}
+	t.Chdir("../..")
+	cfg, err := conf.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return support.OpenState(t, cfg)
 }
 
 // olderMigrations returns the migrate command for the migrations up to last,

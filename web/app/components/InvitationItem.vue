@@ -15,6 +15,8 @@ const props = defineProps<{
 }>();
 /** The invitation is no longer open, so its link is of no use. */
 const emit = defineEmits<{ closed: [] }>();
+/** More about the invitation. */
+defineSlots<{ default?(): unknown }>();
 
 const { locale } = useLocale();
 const messages = useMessages(invitationMessages);
@@ -62,6 +64,7 @@ async function handleRevoke(): Promise<void> {
       }}</span>
       · {{ timing }}
     </p>
+    <slot />
   </div>
   <RowAction
     v-if="invitation.status === 'open'"

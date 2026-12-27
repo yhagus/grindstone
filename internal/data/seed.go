@@ -33,14 +33,14 @@ func (s *Store) WithSeedTransaction(ctx context.Context, fn func(biz.SeedWriter)
 func (w seedWriter) EnsureSystemRole(r biz.Role) (string, error) {
 	row := role{ID: r.ID, Name: r.Name, IsSystem: r.IsSystem}
 	result := w.tx.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "name"}},
+		Columns:   []clause.Column{{Name: "workspace_id"}, {Name: "name"}},
 		DoNothing: true,
 	}).Create(&row)
 	if result.Error != nil || result.RowsAffected == 1 {
 		return row.ID, result.Error
 	}
 	var existing role
-	err := w.tx.Where("name = ? AND is_system", r.Name).Take(&existing).Error
+	err := installationRoles(w.tx).Where("name = ? AND is_system", r.Name).Take(&existing).Error
 	return existing.ID, err
 }
 

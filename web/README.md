@@ -125,9 +125,9 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 | `STAFF_SECTIONS`          | `app/utils/staffPages.ts`          | The Staff dashboard outside any workspace. |
 | `WORKSPACE_SECTIONS`      | `app/utils/staffPages.ts`          | A workspace, below its address.            |
 
-- To add a screen, add its destination there. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
+- To add a screen, add its destination there. A screen for one item of a list, such as a role, needs none: its address continues that of the list, which the breadcrumbs then link to. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
-- `visibleTo` names the permission that a destination needs, or `workspace-owner`. It only leaves the link out. The page still has to explain a refusal, because its address can be opened directly.
+- `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. It only leaves the link out. The page still has to explain a refusal, because its address can be opened directly.
 - `isFrequent` puts it into the bottom navigation, which has room for four.
 - Give links and buttons of the frame the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger.
 
@@ -209,13 +209,29 @@ The address of a workspace is its first path segment, such as `/atlas`. `app/pag
 
 The layout `staff` names the open workspace in the header, in `<WorkspaceSwitcher>`, which lists all workspaces of the user. The list loads each time it opens, so it needs no news of a change. Switching opens another address, and Nuxt then drops what the pages of the previous workspace loaded and the answers still on their way. That relies on `useAsyncData` with the default `getCachedData`, so keep workspace data nowhere else.
 
-The owner changes the name and address at `/atlas/settings`. Nobody else sees a link to it, and the page then says that it is for the owner.
+`useWorkspacePermissions(workspace)` says what the user may do in the open workspace: `can("membership.invite")`, and separately `isOwner`. Everyone on the page shares one answer, which is loaded once for each workspace, and again when the user returns to the tab, after a refusal and when the owner changes. It only decides what a page offers. A page never compares names of roles.
 
-Members see each other at `/atlas/members` and can leave there. The owner also invites and removes people on that page. No mail is sent: an invitation waits on the Staff dashboard of the account with that address. Someone without an account has to be [admitted to the installation](../README.md#admission) first.
+Those with `workspace.update` change the name and address at `/atlas/settings`. Nobody else sees a link to it, and the page then says why.
 
-The owner cannot leave. On the same page they transfer the ownership to another member, stay a member and can then leave. The ownership can change in another tab while the page still offers the controls of the owner. A page with such controls shows them only to the owner and holds an `<OwnershipNotice>`. When the API answers `AUTH_FORBIDDEN` to a request about the workspace, that loads the workspace again, which removes the controls, and says why.
+Members see each other at `/atlas/members` and can leave there. `membership.invite` and `membership.remove` let a member invite and remove people on that page. No mail is sent: an invitation waits on the Staff dashboard of the account with that address. Someone without an account has to be [admitted to the installation](../README.md#admission) first.
+
+The owner cannot leave. On the same page they transfer the ownership to another member, stay a member and can then leave. The ownership and the permissions can change in another tab while the page still offers the controls for them. A page with such controls holds a `<WorkspaceAccessNotice>`. When the API answers `AUTH_FORBIDDEN` to a request about the workspace, that loads the workspace and the permissions again, which removes the controls, and says why.
 
 A change of the name or address sends the `updatedAt` of the workspace that the edit started from, exactly as received. The API answers `WORKSPACE_CHANGED` when somebody changed the workspace since. `<WorkspaceSettingsForm>` then explains that and shows the current values. An edit in progress survives when the page loads the workspace again, and keeps its earlier `updatedAt`.
+
+### Roles
+
+`/atlas/roles` lists the roles of the workspace for those who manage roles, assign them or invite. With `workspace.manage_roles` they are also created, duplicated, edited and deleted. An owner can always do that, even without a role.
+
+- `<RoleGrantEditor>` edits the grants of a role from the catalog that `useWorkspaceCatalog()` loads. A permission with `available: false` is shown but cannot be added. One that the role has already can be removed. `<RoleGrantSummary>` shows grants without controls.
+- Names of permissions, groups and conditions are in `app/messages/workspacePermissions.ts`. After the API adds a permission, `pnpm typecheck` fails until it has a text in every language.
+- The API answers `ROLE_CHANGED` when somebody changed the role since the edit started. `<WorkspaceRoleForm>` then loads the current role, puts the edit on top and leaves the decision to save to the user.
+- `<RoleLeaveConfirmation>` asks before the user leaves a role with unsaved edits or closes the tab. It asks nobody who signed out or whose session ended.
+- Those with `membership.assign_roles` see the roles of each member at `/atlas/members` and change them there. `<MemberRolesForm>` can show the effect first, which the API works out without storing anything. It sends the roles that the edit started from as `expectedRoleIds`. When the API answers `ASSIGNMENTS_CHANGED`, the form loads the current roles and puts the edit on top, like `<WorkspaceRoleForm>`.
+- The same people choose which roles an invitation confers. The preset Member is selected until they choose otherwise. The other inviters confer none.
+- `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it.
+- `/atlas/access` explains what a member may do with a resource and which roles decide that. Without `membership.assign_roles`, members see only their own access. The chosen member is in the address as `?member=<id>`, so that a reload and Back show the same person. The one resource so far is the workspace. To add projects and folders, extend `resources` in `app/pages/[workspace]/access.vue`.
+- A grant for one field without a key yet has the target `UNNAMED_FIELD`, which the API refuses, because an empty target means every field.
 
 A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 
@@ -303,6 +319,8 @@ The specs in `tests/admission` change who may register and open registration aga
 
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 
+Those in `tests/resource-fixture` need a server where roles can give every permission. Build it with `go build -tags resourcefixture ./cmd/server`.
+
 ```sh
 pnpm exec playwright install --only-shell chromium
 NUXT_PUBLIC_API_BASE_URL="$E2E_API_URL" pnpm build
@@ -326,7 +344,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons and `<NativeSelect>` a drop-down list. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label and `<NativeSelect>` a drop-down list. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

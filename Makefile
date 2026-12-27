@@ -115,7 +115,7 @@ web-image:
 	docker build -t "$(WEB_IMAGE)" web
 
 proto:
-	$(BUF) generate --path api --path internal/conf $(if $(OUT),--output "$(OUT)")
+	$(BUF) generate --path api --path internal/conf --path cmd/server/internal/resourcefixture $(if $(OUT),--output "$(OUT)")
 	$(YQ) --inplace -p json -o json --from-file scripts/openapi.yq "$(if $(OUT),$(OUT)/)internal/server/openapi.swagger.json"
 
 proto-lint:

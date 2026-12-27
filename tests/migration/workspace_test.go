@@ -317,7 +317,7 @@ func testWorkspaceRename(t *testing.T, a identityAdmin) {
 		}
 	})
 
-	t.Run("only the owner changes a workspace", func(t *testing.T) {
+	t.Run("a member without roles changes nothing", func(t *testing.T) {
 		memberToken := a.signIn(t, "rename-member").AccessToken
 		b, _ := apiHTTP(t, a.base, "GET", path, "", memberToken, 200, "")
 		before := decoded[workspace](t, b)
@@ -364,7 +364,7 @@ func testStaleEdits(t *testing.T, a identityAdmin) {
 			"failure WORKSPACE_CHANGED "+loaded.ID+` {"name": "Second"}`,
 			"failure WORKSPACE_CHANGED "+loaded.ID+` {"slug": "edited-second"}`,
 			"failure WORKSPACE_CHANGED "+loaded.ID+` {"slug": "login"}`)
-		// Only the owner learns that there was another change.
+		// Only who may change the workspace learns that there was another change.
 		apiHTTP(t, a.base, "PATCH", path, changeBody(loaded, `"name":"Second"`), memberToken, 403, "AUTH_FORBIDDEN")
 		if second := change(t, changeBody(first, `"name":"Second"`)); second.Name != "Second" {
 			t.Errorf("an edit of the loaded change stores %+v, want the name Second", second)

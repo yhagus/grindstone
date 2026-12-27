@@ -298,6 +298,14 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - `useRequirementEdits()` holds the unsaved requirements of every transition, so that the user can select another one in between. The API replaces all requirements of a transition at once and gives them new IDs, so tell them apart with `toRequirementSubject()`.
 - A new transition belongs to no role, not even a preset. The panel says so and leads to the matrix.
 
+A change that takes statuses away from work items first shows its impact and asks for replacements. That is the removal of statuses in the designer, another default workflow in the settings of a project, and another workflow for a list:
+
+- `useImpactPreview()` loads the impact, always anew. `<WorkflowImpactSummary>` shows it, and `<StatusReplacementFields>` chooses a replacement for each status with work items, one by one or the same for all. What the user cannot open is only a number.
+- The replacements are stored as the user chose them. Read them with `readReplacement()` and `listReplacements()` in `app/utils/workflowImpact.ts`, which leave out what is no longer possible. The choices therefore survive every reload of the impact.
+- Send the `impactRevision` of the impact that the user saw. When the API answers `IMPACT_CHANGED` or `STATUS_REPLACEMENT_REQUIRED`, load the impact again, explain it with `useImpactRefusals()` and wait for a new confirmation.
+- `<WorkflowStatusRetirement>` removes statuses. When the workflow changes while it is open, it loads the impact again. Unsaved edits elsewhere in the designer stay, except those of what was removed.
+- `useWorkflowSwitch()` does all of this for the choice of a workflow, with `<WorkflowSwitchImpact>` below the `<WorkflowField>`. That shows nothing when no list gets other statuses. A list with work items cannot end without a workflow, so `canSave` is false then.
+
 Requirements and decisions about a transition read the same for a temporary and a real work item:
 
 - `useRequirementTexts()` puts a requirement into words, and `<TransitionRequirementList>` shows several, with whether each is met. The texts are in `app/messages/transitionRequirements.ts`. Never show the `errors` of the API, which are in English only.

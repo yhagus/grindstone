@@ -15,16 +15,24 @@ const { workspaceId } = props.tree;
 const { projectId } = props.list;
 const { workflows, failure, reload } = useWorkflowList(workspaceId);
 const { chooseWorkflow } = useTreeRequests(workspaceId);
+const { loadListImpact } = useWorkflowRequests(workspaceId);
+const { describeImpactRefusal } = useImpactRefusals();
+
+function canReadProject(): boolean {
+  return props.tree.find(projectId)?.isPathOnly === false;
+}
+
+async function loadDefaultWorkflowId(): Promise<string> {
+  const params = { path: { workspaceId, projectId } };
+  const path = "/api/v1/workspaces/{workspaceId}/projects/{projectId}";
+  return (await unwrap($api.GET(path, { params }))).workflowId;
+}
 
 /** The default of the project. Nobody tells it to those who only reach something inside. */
 const { data: defaultWorkflowId } = useAsyncData(
   `workspace:${workspaceId}:project-workflow:${projectId}`,
-  async (): Promise<string> => {
-    const params = { path: { workspaceId, projectId } };
-    const path = "/api/v1/workspaces/{workspaceId}/projects/{projectId}";
-    return (await unwrap($api.GET(path, { params }))).workflowId;
-  },
-  { enabled: () => props.tree.find(projectId)?.isPathOnly === false },
+  loadDefaultWorkflowId,
+  { enabled: canReadProject },
 );
 const followText = computed(() => {
   const { follow, followNone, followUnknown } = messages.value.workflow;
@@ -34,11 +42,27 @@ const followText = computed(() => {
 });
 
 const chosenId = ref(props.list.workflowId);
+const workflowSwitch = useWorkflowSwitch(workspaceId, {
+  readChoice: () => (chosenId.value === props.list.workflowId ? undefined : chosenId.value),
+  readUpdatedAt: () => props.list.updatedAt,
+  loadImpact: (workflowId) => loadListImpact(props.list.id, workflowId),
+  async findNextWorkflowId(workflowId) {
+    if (workflowId) return workflowId;
+    if (!canReadProject()) return undefined;
+    // Somebody can have changed it since the form opened.
+    defaultWorkflowId.value = await loadDefaultWorkflowId();
+    return defaultWorkflowId.value;
+  },
+});
+const { canSave } = workflowSwitch;
 const { isSubmitting, error, submit } = useTreeSubmission(
   () => props.list,
   async (updatedAt) => {
+    if (!canSave.value) return;
     if (chosenId.value !== props.list.workflowId) {
-      await chooseWorkflow(props.list, updatedAt, chosenId.value);
+      await workflowSwitch.send((fields) =>
+        chooseWorkflow(props.list, updatedAt, chosenId.value, fields),
+      );
     }
     emit("changed");
   },
@@ -50,7 +74,9 @@ const { problem: treeProblem } = useTreeErrors(
 const workflowError = computed(() =>
   rejectedFields(error.value).includes("workflowId") ? messages.value.workflow.gone : undefined,
 );
-const problem = computed(() => (workflowError.value ? undefined : treeProblem.value));
+const problem = computed(() =>
+  workflowError.value ? undefined : (describeImpactRefusal(error.value) ?? treeProblem.value),
+);
 </script>
 
 <template>
@@ -70,10 +96,11 @@ const problem = computed(() => (workflowError.value ? undefined : treeProblem.va
       :workflows="workflows"
       :error="workflowError"
     />
+    <WorkflowSwitchImpact :workflow-switch="workflowSwitch" />
     <Button
       type="submit"
       class="touch-target aria-disabled:opacity-50"
-      :aria-disabled="isSubmitting"
+      :aria-disabled="isSubmitting || !canSave"
     >
       {{ isSubmitting ? messages.workflow.submitting : messages.workflow.submit }}
     </Button>

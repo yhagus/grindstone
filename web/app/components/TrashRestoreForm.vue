@@ -35,11 +35,11 @@ const placeId = computed({
   },
 });
 
-const reason = computed(() =>
-  isRefusal(props.refusal, "AUTH_FORBIDDEN")
-    ? messages.value.restore.parentForbidden
-    : messages.value.restore.parentUnavailable,
-);
+const reason = computed(() => {
+  const { parentClosed, parentForbidden, parentUnavailable } = messages.value.restore;
+  if (rejectedFields(props.refusal).includes("parentId")) return parentClosed;
+  return isRefusal(props.refusal, "AUTH_FORBIDDEN") ? parentForbidden : parentUnavailable;
+});
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   const place = places.value.find(({ id }) => id === placeId.value);

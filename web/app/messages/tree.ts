@@ -204,6 +204,12 @@ export const treeMessages = defineMessages({
       projectLost: (name: string) => `You no longer have access to ${name}`,
       projectLostDetail:
         "Nothing was moved. Ask somebody who manages the project for access if you still need it.",
+      notSent: "Not everything was moved",
+      notSentDetail: (names: string) =>
+        `You left this workspace before it was their turn: ${names}. Move that again if it is still needed.`,
+      pinsRefused: "Your favorites are not complete",
+      pinsRefusedDetail:
+        "What you added last is not among them, because something in it is gone or closed to you now. Your other changes stay. Add again what you still need.",
       favoritesFull: "Your favorites are full",
       favoritesFullDetail: (most: number) =>
         `You can have up to ${most} favorites. Remove one, then add this again.`,
@@ -425,6 +431,12 @@ export const treeMessages = defineMessages({
       projectLost: (name: string) => `Anda tidak lagi memiliki akses ke ${name}`,
       projectLostDetail:
         "Tidak ada yang dipindahkan. Minta akses kepada orang yang mengelola proyeknya jika Anda masih membutuhkannya.",
+      notSent: "Tidak semuanya dipindahkan",
+      notSentDetail: (names: string) =>
+        `Anda meninggalkan ruang kerja ini sebelum gilirannya: ${names}. Pindahkan lagi jika masih perlu.`,
+      pinsRefused: "Favorit Anda tidak lengkap",
+      pinsRefusedDetail:
+        "Yang terakhir Anda tambahkan tidak masuk, karena ada yang sekarang sudah tidak ada atau tertutup bagi Anda. Perubahan lainnya tetap berlaku. Tambahkan lagi yang masih Anda perlukan.",
       favoritesFull: "Favorit Anda sudah penuh",
       favoritesFullDetail: (most: number) =>
         `Anda dapat memiliki paling banyak ${most} favorit. Hapus salah satu, lalu tambahkan lagi.`,

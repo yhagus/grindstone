@@ -130,7 +130,7 @@ func testItemFieldTypes(t *testing.T, a identityAdmin) {
 	if strings.Contains(string(b), "customFields") {
 		t.Errorf("the list holds custom fields: %s", b)
 	}
-	if got := s.readItem(t, s.owner, created.ID).EditableFields; len(got) != 25 || !slices.Contains(got, "a_work_items") {
+	if got := s.readItem(t, s.owner, created.ID).EditableFields; len(got) != 26 || !slices.Contains(got, "a_work_items") {
 		t.Errorf("may edit %v, want the ten standard and fifteen custom fields", got)
 	}
 }

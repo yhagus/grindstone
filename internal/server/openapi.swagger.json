@@ -12965,7 +12965,7 @@
         },
         "editableFields": {
           "$ref": "#/definitions/WorkItemViewFieldKeys",
-          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields, which a list of work items leaves out."
+          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields, which a list of work items leaves out. With list the caller may move the work item to a list where they may create one."
         },
         "customFields": {
           "type": "object",

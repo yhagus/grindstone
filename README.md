@@ -865,7 +865,7 @@ A work item belongs to one list and has a key that is unique in its project, suc
 | `GET …/work-item-display`, `PUT …/work-item-display` with `{"presentation": "modal", "propertyOrder": ["status"], "collapsedSections": ["activity"]}` | Member | Shows or replaces how the caller likes to see work items |
 
 - A field that the caller may not view with `work_item.view_field` is absent. The title, key, status, place, creator and
-  dates of the record need only `work_item.view`. `editableFields` names what the caller may change, and `transitions` the
+  dates of the record need only `work_item.view`. `editableFields` names what the caller may change, with `list` for a move, and `transitions` the
   ones from the present status that they hold a grant for.
 - A right counts for the work item as it was before the change, and for a new one with the caller as its creator. One that is
   missing refuses the whole request. A field that has the value already needs none, unless the caller may not view it.

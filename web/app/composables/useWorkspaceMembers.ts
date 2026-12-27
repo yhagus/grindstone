@@ -1,6 +1,7 @@
 import type { components } from "~/generated/api";
 
-type Member = components["schemas"]["v1MemberView"];
+/** Somebody who belongs to a workspace, with their account. */
+export type WorkspaceMember = components["schemas"]["v1MemberView"];
 
 /** Every member of the workspace, which each of them may see. */
 export function useWorkspaceMembers(workspaceId: string) {
@@ -13,7 +14,7 @@ export function useWorkspaceMembers(workspaceId: string) {
 
   const { data, error, refresh } = useAsyncData(
     `workspace:${workspaceId}:every-member`,
-    (): Promise<Member[]> => keepWithoutVerdict(loadEveryPage(load), () => data.value),
+    (): Promise<WorkspaceMember[]> => keepWithoutVerdict(loadEveryPage(load), () => data.value),
     { deep: false },
   );
   return { data, error, refresh };

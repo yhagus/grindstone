@@ -10,10 +10,43 @@ type LinkedPath = "/reset-password" | "/verify-email";
 const DELIVERY_TIMEOUT_MS = 15_000;
 
 type SearchResult = { messages: { ID: string }[] };
-type Message = { Text: string };
+
+/** An email as Mailpit captured it. */
+interface Message {
+  Subject: string;
+  To: { Name: string; Address: string }[];
+  Text: string;
+  HTML: string;
+}
 
 /** The text of every email to `address`, newest first. */
 export async function readMailTo(request: APIRequestContext, address: string): Promise<string[]> {
+  const messages = await readMessagesTo(request, address);
+  return messages.map(({ Text }) => Text);
+}
+
+/** Waits for the newest email to `address` to have `subject`, and returns it. */
+export async function waitForMail(
+  request: APIRequestContext,
+  address: string,
+  subject: string,
+): Promise<Message> {
+  let newest: Message | undefined;
+  await expect
+    .poll(
+      async () => {
+        [newest] = await readMessagesTo(request, address);
+        return newest?.Subject;
+      },
+      { message: `an email to ${address}`, timeout: DELIVERY_TIMEOUT_MS },
+    )
+    .toBe(subject);
+  if (!newest) throw new Error(`No email to ${address}.`);
+
+  return newest;
+}
+
+async function readMessagesTo(request: APIRequestContext, address: string): Promise<Message[]> {
   const search = await request.get(`${mailpitUrl}/api/v1/search`, {
     params: { query: `to:"${address}"` },
   });
@@ -24,7 +57,7 @@ export async function readMailTo(request: APIRequestContext, address: string): P
     messages.map(async ({ ID }) => {
       const response = await request.get(`${mailpitUrl}/api/v1/message/${ID}`);
       const message: Message = await response.json();
-      return message.Text;
+      return message;
     }),
   );
 }

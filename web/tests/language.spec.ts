@@ -20,6 +20,24 @@ test("changes the language at once and remembers it", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
+test("names the chosen language in every request to the API", async ({ page }) => {
+  const languages: string[] = [];
+  page.on("request", async (request) => {
+    if (!request.url().includes("/api/v1/")) return;
+    languages.push((await request.allHeaders())["accept-language"] ?? "none");
+  });
+
+  // The page restores the session and asks who may register, through both clients.
+  await page.goto("/register");
+  await expect(page.getByLabel("Name")).toBeVisible();
+  await expect.poll(() => languages).toEqual(["en", "en"]);
+
+  await page.getByLabel("Language").selectOption("Bahasa Indonesia");
+  await page.getByRole("button", { name: "Buat akun" }).click();
+  await expect(page.getByLabel("Nama")).toHaveAccessibleDescription("Masukkan nama Anda.");
+  await expect.poll(() => languages).toEqual(["en", "en", "id"]);
+});
+
 test.describe("with a browser in a language without a translation", () => {
   test.use({ locale: "fr-FR" });
 

@@ -1,7 +1,9 @@
 import createClient from "openapi-fetch";
 import type { Client } from "openapi-fetch";
+import type { Ref } from "vue";
 
 import type { components, paths } from "../generated/api";
+import type { Locale } from "./locale";
 
 export type ApiClient = Client<paths>;
 
@@ -64,12 +66,25 @@ function isErrorResponse(body: unknown): body is ErrorResponse {
   return typeof body === "object" && body !== null && "errorCode" in body && "message" in body;
 }
 
-/** Sends the refresh cookie with every request. `customFetch` can do the rest. */
-export function createApiClient(
-  baseUrl: string,
-  customFetch?: (request: Request) => Promise<Response>,
-): ApiClient {
-  return createClient<paths>({ baseUrl, credentials: "include", fetch: customFetch });
+interface ApiClientOptions {
+  baseUrl: string;
+  /** The language of the interface. The API writes the emails that a request causes in it. */
+  locale: Readonly<Ref<Locale>>;
+  customFetch?: (request: Request) => Promise<Response>;
+}
+
+/**
+ * Sends the refresh cookie and the language of the interface with every request. `customFetch` can
+ * do the rest.
+ */
+export function createApiClient({ baseUrl, locale, customFetch }: ApiClientOptions): ApiClient {
+  const client = createClient<paths>({ baseUrl, credentials: "include", fetch: customFetch });
+  client.use({
+    onRequest({ request }) {
+      request.headers.set("Accept-Language", locale.value);
+    },
+  });
+  return client;
 }
 
 type SuccessfulResult = { data: unknown; error?: never; response: Response };

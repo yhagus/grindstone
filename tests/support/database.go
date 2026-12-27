@@ -5,6 +5,7 @@
 package support
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"testing"
@@ -210,6 +211,14 @@ type OutboxEvent struct {
 	// Payload is the encrypted content, nil once erased.
 	Payload                []byte
 	AvailableAt, UpdatedAt time.Time
+}
+
+// InsertOutboxEvent stores r as a pending event that is due, so a test can
+// pass s to biz.Outbox.Record for a payload that no request records.
+func (s *State) InsertOutboxEvent(ctx context.Context, r biz.OutboxRecord) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO outbox_events(id, kind, payload, state, available_at, created_at, updated_at)
+		VALUES ($1, $2, $3, 'pending', $4, $4, $4)`, r.ID, r.Kind, r.Ciphertext, r.CreatedAt)
+	return err
 }
 
 // OutboxEvent returns the event stored under id.

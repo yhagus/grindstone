@@ -197,7 +197,7 @@ A new page directly in `app/pages` hides a workspace of the same name, so add it
 
 ## Languages
 
-The interface is in English and Bahasa Indonesia. It starts in the language chosen before, else in the first language of the browser that has a translation, else in English. The choice is in local storage under `language`, and `<html lang>` follows it.
+The interface is in English and Bahasa Indonesia. It starts in the language chosen before, else in the first language of the browser that has a translation, else in English. The choice is in local storage under `language`, and `<html lang>` follows it. Every request to the API names it in `Accept-Language`, so that the emails which a request causes are in the same language.
 
 Messages are in `app/messages`, one file for each part of the interface, with every language side by side. To add some, extend a file or write a new one:
 
@@ -226,7 +226,24 @@ useHead({ title: () => messages.value.title });
 - `messages` is a computed value. Read it in a template, a `computed` or a function, so that the text follows a change of language. Never copy it into a constant.
 - `useApiErrorMessages()` explains the failures that any request can have. Put the codes of one page in that page's own messages.
 - Pass `useLocale().locale` to `toLocaleDateString` and the like.
+- `app/messages/startup.ts` holds what the browser shows before the application runs. `nuxt.config.ts` writes it into the HTML shell.
 - To add a language, add it to `LOCALE_NAMES` and to `defineMessages` in `app/utils/locale.ts`. The type check then lists every file to translate.
+
+## Appearance
+
+The button beside the language opens the choice of theme, density, font size and motion, on every page and without signing in. `useAppearance()` holds the choices and changes them:
+
+```ts
+const { appearance, setAppearance } = useAppearance();
+setAppearance({ theme: "dark" });
+```
+
+- The choices are attributes of `<html>`, such as `data-theme` and `data-font-size`, and `app/assets/css/main.css` turns them into tokens. No page needs a class for any of them.
+- They are in local storage under `appearance`. A script in the head of the HTML shell, from `app/utils/startupScript.ts`, applies them before the first paint, so that no other theme flashes.
+- Colors come from the tokens in `main.css`, each as `light-dark(<light>, <dark>)`. `--primary` is the accent color. Text needs a contrast of 4.5:1. Borders of controls, which use `--input`, and the outline of the focus need 3:1. `findFaintParts` in `tests/support/contrast.ts` measures a page.
+- The outline of the focus is set once for all elements. Do not replace it in a component.
+- `dark:` and `motion-reduce:` follow the choice as well as the system setting.
+- Inter is part of the build. No font comes from another server.
 
 ## Browser tests
 
@@ -283,7 +300,9 @@ The interface uses Tailwind CSS, shadcn-vue and Lucide icons. Copy in another sh
 pnpm dlx shadcn-vue@2.9.0 add card
 ```
 
-This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component.
+This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
+
+`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons and `<NativeSelect>` a drop-down list. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

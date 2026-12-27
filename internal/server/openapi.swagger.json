@@ -3263,7 +3263,11 @@
         },
         "favorites": {
           "$ref": "#/definitions/v1Favorites",
-          "description": "What the caller pinned, in their order. Destinations are home, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace."
+          "description": "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."
+        },
+        "expandedBranches": {
+          "$ref": "#/definitions/v1BranchIds",
+          "description": "The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
         }
       }
     },
@@ -4082,6 +4086,13 @@
         "format": "uuid"
       }
     },
+    "v1BranchIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
     "v1ChangePasswordRequest": {
       "type": "object",
       "properties": {
@@ -4296,11 +4307,15 @@
         "type": {
           "type": "string",
           "enum": [
-            "destination"
+            "destination",
+            "project",
+            "folder",
+            "list"
           ]
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of a destination, and the UUID of anything else."
         }
       },
       "description": "Favorite points to something the member pinned. The server decides which\ntypes and IDs exist and whether the member may open them.",
@@ -5065,7 +5080,15 @@
             "type": "object",
             "$ref": "#/definitions/v1Favorite"
           },
-          "description": "What the caller pinned, in their order. Destinations are home, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace."
+          "description": "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."
+        },
+        "expandedBranches": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
         }
       },
       "required": [
@@ -5074,7 +5097,8 @@
         "collapsedGroups",
         "hiddenSections",
         "sectionOrder",
-        "favorites"
+        "favorites",
+        "expandedBranches"
       ]
     },
     "v1NavigationNames": {

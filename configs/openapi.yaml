@@ -455,7 +455,7 @@ openapiOptions:
     - message: api.auth.v1.Preferences
       option: {jsonSchema: {required: [theme, accent, density, fontSize, motion, sidebarAppearance, language, timeZone, dateFormat, timeFormat, firstWeekday, singleKeyShortcuts]}}
     - message: api.workspace.v1.Navigation
-      option: {jsonSchema: {required: [sidebarWidth, collapsed, collapsedGroups, hiddenSections, sectionOrder, favorites]}}
+      option: {jsonSchema: {required: [sidebarWidth, collapsed, collapsedGroups, hiddenSections, sectionOrder, favorites, expandedBranches]}}
     - message: api.workspace.v1.Favorite
       option: {jsonSchema: {required: [type, id]}}
     - message: api.settings.v1.AdmissionSettings
@@ -721,11 +721,17 @@ openapiOptions:
     - field: api.workspace.v1.UpdateNavigationRequest.sidebar_width
       option: *sidebarWidth
     - field: api.workspace.v1.Navigation.favorites
-      option: &favorites {description: "What the caller pinned, in their order. Destinations are home, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace."}
+      option: &favorites {description: "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."}
     - field: api.workspace.v1.UpdateNavigationRequest.favorites
       option: *favorites
     - field: api.workspace.v1.Favorite.type
-      option: {enum: [destination]}
+      option: {enum: [destination, project, folder, list]}
+    - field: api.workspace.v1.Navigation.expanded_branches
+      option: {format: uuid, description: &expandedBranches "The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."}
+    - field: api.workspace.v1.UpdateNavigationRequest.expanded_branches
+      option: {description: *expandedBranches}
+    - field: api.workspace.v1.BranchIds.values
+      option: {format: uuid}
     - field: api.workspace.v1.GetNavigationRequest.workspace_id
       option: {format: uuid}
     - field: api.workspace.v1.UpdateNavigationRequest.workspace_id

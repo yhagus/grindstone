@@ -35,6 +35,9 @@ func (s *NavigationService) UpdateNavigation(ctx context.Context, in *v1.UpdateN
 		}
 		patch.Favorites = &favorites
 	}
+	if in.ExpandedBranches != nil {
+		patch.ExpandedBranches = &in.ExpandedBranches.Values
+	}
 	n, err := s.Navigations.Update(ctx, CurrentActor(ctx), in.WorkspaceId, patch)
 	if err != nil {
 		return nil, err
@@ -53,7 +56,7 @@ func names(in *v1.NavigationNames) *[]string {
 
 func navigation(n biz.WorkspaceNavigation) *v1.Navigation {
 	out := &v1.Navigation{SidebarWidth: int32(n.SidebarWidth), Collapsed: n.Collapsed,
-		CollapsedGroups: n.CollapsedGroups, HiddenSections: n.HiddenSections, SectionOrder: n.SectionOrder}
+		CollapsedGroups: n.CollapsedGroups, HiddenSections: n.HiddenSections, SectionOrder: n.SectionOrder, ExpandedBranches: n.ExpandedBranches}
 	for _, f := range n.Favorites {
 		out.Favorites = append(out.Favorites, &v1.Favorite{Type: string(f.Type), Id: f.ID})
 	}

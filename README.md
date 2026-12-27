@@ -541,15 +541,20 @@ navigation of their own in each workspace, which ends with the membership.
 | `sidebarWidth` | `240` | 200 to 480 CSS pixels |
 | `collapsed` | `false` | |
 | `collapsedGroups`, `hiddenSections`, `sectionOrder` | `[]` | Up to 100 different names each, which the web application chooses: up to 64 letters, digits, `.`, `_`, `:` and `-` |
-| `favorites` | `[]` | Up to 50 different `{"type": "destination", "id": "home"}`, in the order of the member |
+| `favorites` | `[]` | Up to 50 different `{"type": "destination", "id": "home"}`, in the order of the member. The other types are `project`, `folder` and `list`, with a UUID as the ID |
+| `expandedBranches` | `[]` | The IDs of up to 500 different projects and folders that are open in the sidebar |
 
 - A list replaces the former one, and `[]` clears it.
-- The destinations are `home`, `members` and `access` for every member, `roles` for
+- The destinations are `home`, `projects`, `members` and `access` for every member, `roles` for
   whoever may [read the roles](#roles-of-a-workspace), and `settings` for whoever holds
   `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
+- A project, folder or list can be a favorite of whoever can open it. A list follows the
+  folder or project it is in, also after a move.
 - Answers leave out favorites that the caller may not open now. They stay saved and
-  return with the permission. Saving one answers 400 `VALIDATION_FAILED` on
+  return with the access. Saving one answers 400 `VALIDATION_FAILED` on
   `favorites`, exactly like one that does not exist.
+- `expandedBranches` says nothing about access. The API keeps the IDs as they are, also
+  those that no longer exist or never did.
 - A new type of favorite adds its check to `Favorite.openTo` in
   `internal/biz/workspace_navigation.go`.
 

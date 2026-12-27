@@ -77,7 +77,7 @@ To refresh only the types from the current document, without Go, run `pnpm gener
 
 ## Sessions
 
-`$session`, in `app/utils/session.ts`, is the only code that knows the access token. Pages use `isSignedIn`, `activeIdentity`, `availableIdentities`, `endedBy`, `signIn()`, `selectIdentity()` and `signOut()`.
+`$session`, in `app/utils/session.ts`, is the only code that knows the access token. Pages use `isSignedIn`, `activeIdentity`, `availableIdentities`, `endedBy`, `signIn()`, `selectIdentity()`, `signOut()` and `check()`.
 
 - The access token lives in memory. A reload or a new tab gets a new one through the refresh cookie before the first page opens, so the user stays signed in.
 - The refresh token arrives as an HttpOnly cookie. The copy in the response body is ignored. Never put either token in `localStorage`, `sessionStorage` or a readable cookie.
@@ -117,7 +117,7 @@ The navigation of the Administrator dashboard is the list in `app/utils/administ
 
 A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both.
 
-`/choose` and the header of both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The header offers it only while `availableIdentities` holds the other identity. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
+`/choose` and the header of both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The header offers it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
 
 ### Several tabs
 
@@ -134,7 +134,7 @@ Some situations still cost a session or some time:
 - When the connection drops after the API replaced the cookie, the browser never receives the new one. The next refresh is refused and the user signs in again.
 - When a tab is closed or reloaded while it refreshes, its request goes on. The next refresh waits up to 2 seconds for that answer. An answer that takes longer ends the session as above.
 - A tab that cannot get its turn within 10 seconds reports that the server could not be reached. The user can try again.
-- A tab that sends no request does not notice that its session was revoked elsewhere. The first tab that does tells the others.
+- While a tab stays open in front of the user and sends no request, it does not notice that its session was revoked or that its identities changed. It asks the API when the user comes back to it from another tab or window, once for each return, and a page can ask with `$session.check()`. The first tab that learns of the end of the session tells the others.
 - Browsers have Web Locks only on HTTPS and localhost. On any other address, the tabs claim a refresh through a note in local storage, which adds 100 milliseconds to each. Two tabs can still use the same cookie, and end the session, when a refresh takes longer than 2 seconds.
 
 ## Registration

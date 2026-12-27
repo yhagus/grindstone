@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Trash2,
   UsersRound,
+  Workflow,
 } from "@lucide/vue";
 
 /** The screens of the Staff dashboard outside any workspace. */
@@ -104,6 +105,14 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         icon: KeyRound,
         visibleTo: ROLE_READING_PERMISSIONS,
         isForEveryAssigner: true,
+      },
+      {
+        id: "workflows",
+        // The only screen of workflows so far. Every member may read it.
+        path: "/workflows/categories",
+        label: defineMessages({ en: "Workflows", id: "Alur kerja" }),
+        icon: Workflow,
+        canBeFavorite: false,
       },
       {
         id: "access",

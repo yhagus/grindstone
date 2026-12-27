@@ -8,6 +8,7 @@ export const commonMessages = defineMessages({
     dashboard: "Dashboard",
     signIn: "Sign in",
     tryAgain: "Try again",
+    chooseColor: "Choose a color",
     pageNotFound: { title: "Page not found", detail: "Nothing exists at this address." },
     pageFailed: {
       title: "Something went wrong",
@@ -23,6 +24,7 @@ export const commonMessages = defineMessages({
     dashboard: "Dasbor",
     signIn: "Masuk",
     tryAgain: "Coba lagi",
+    chooseColor: "Pilih warna",
     pageNotFound: { title: "Halaman tidak ditemukan", detail: "Tidak ada apa pun di alamat ini." },
     pageFailed: {
       title: "Terjadi kesalahan",

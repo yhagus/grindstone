@@ -894,6 +894,36 @@ A work item belongs to one list and has a key that is unique in its project, suc
 - Start a query for work items at `VisibleRecords` with `workItemAccess` in `internal/data/work_item.go`, so that counts and
   pages hold nothing that the caller may not view.
 
+#### Drafts and templates
+
+A draft keeps a work item that somebody has not created yet, and a template holds what new ones can start with. Neither
+gives a right. The paths follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/work-item-drafts`, `GET …/work-item-drafts/{draftId}` | Member, for their own | Lists the drafts without descriptions and custom fields, the last changed first, or shows one |
+| `POST …/work-item-drafts` with `{"listId": "<list ID>", "templateId": "<template ID>", "values": {"title": "Sign in fails"}}` | Member | Saves a draft. Every member can be left out |
+| `PATCH …/work-item-drafts/{draftId}` with `{"updatedAt": "<updatedAt>", "values": {"title": "Sign in"}}` | Member, for their own | Changes the given fields. `values` replaces all former ones |
+| `DELETE …/work-item-drafts/{draftId}` | Member, for their own | Deletes a draft |
+| `POST …/work-items` with `"draftId": "<draft ID>"` | That of the creation | Creates the work item from the request and ends the draft |
+| `GET …/work-item-templates?listId=<list ID>` | `work_item.create` there, or managing them | Lists the templates of the workspace and of the project. Without `listId` those that the caller manages |
+| `POST …/work-item-templates` with `{"projectId": "<project ID>", "name": "Bug report", "description": "", "values": {"title": "Bug"}}` | `project.update` there, or `work_item.configure` without `projectId` | Adds a template for the project or the workspace |
+| `PATCH …/work-item-templates/{templateId}`, `DELETE …/work-item-templates/{templateId}` | The same | Changes the given fields, or deletes the template |
+| `GET …/lists/{listId}/work-item-form?draftId=<draft ID>` or `?templateId=<template ID>` | `work_item.create` there | Shows what the draft or template offers in this list |
+
+- `values` has the members of a creation besides `listId`, each optional, and up to 256 KiB together.
+- Nobody but its user can reach a draft, whatever they hold, and it ends with the membership. It takes values that are not
+  valid now, and stays readable when its list is gone. A member has up to 100 in a workspace.
+- One draft becomes one work item. A second submission answers 409 `WORK_ITEM_DRAFT_USED`, and a refused creation keeps the draft.
+- A template is validated when it is saved: 400 `VALIDATION_FAILED` on a member such as `values.typeId`. It has no parent and names no
+  work items, and only one of a project has labels. What it names can be gone later. An edit can send that back unchanged.
+  The workspace and each project have up to 100.
+- Who may not view a field does not see its value in a template. Their change leaves it as it is.
+- The form answers in `values` only what the caller may set in this list now, with the names in `people` and `items`. `dropped`
+  names the rest by `key` and present `name`, and `hasHiddenDropped` says that something is missing that they may not know.
+- The conflicts of an edit are 409 `WORK_ITEM_DRAFT_CHANGED` and `WORK_ITEM_TEMPLATE_CHANGED`. The
+  [audit trail](#audit-records) records changes of templates, but not of drafts.
+
 #### Relationships
 
 A relationship links two work items of a workspace, also of different projects. It moves nothing and gives nobody access.
@@ -1311,7 +1341,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, work item template, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -1322,7 +1352,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

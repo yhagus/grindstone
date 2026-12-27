@@ -50,11 +50,7 @@ func testItemFieldTypes(t *testing.T, a identityAdmin) {
 	s := a.newWorkplace(t, "value-typing", "TYPE")
 	fields := s.everyField(t)
 	fields["work_items"] = s.field(t, "a_work_items", "Related", "work_items", "")
-	entries := []string{}
-	for _, f := range fields {
-		entries = append(entries, activation(f, true, false, ""))
-	}
-	s.enable(t, "projects/"+s.project.ID, entries...)
+	s.enableEvery(t, "projects/"+s.project.ID)
 	other := s.newItem(t, s.list.ID, "Other", "")
 	item := s.newItem(t, s.list.ID, "Typed", "")
 	one, two := fields["multi_select"].option(t, "One"), fields["multi_select"].option(t, "Two")
@@ -143,11 +139,7 @@ func testRefusedItemValues(t *testing.T, a identityAdmin) {
 	s, elsewhere := a.newWorkplace(t, "value-refusing", "DENY"), a.newWorkplace(t, "value-refusing-elsewhere", "FAR")
 	fields := s.everyField(t)
 	fields["work_items"] = s.field(t, "a_work_items", "Related", "work_items", "")
-	entries := []string{}
-	for _, f := range fields {
-		entries = append(entries, activation(f, true, false, ""))
-	}
-	s.enable(t, "projects/"+s.project.ID, entries...)
+	s.enableEvery(t, "projects/"+s.project.ID)
 	s.field(t, "unused", "Unused", "text", "")
 	foreign := elsewhere.newItem(t, elsewhere.list.ID, "Foreign", "")
 	kept := s.newItem(t, s.list.ID, "Kept", setting("a_text", `"Kept"`))

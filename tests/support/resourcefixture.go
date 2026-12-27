@@ -25,10 +25,6 @@ func (s *State) CreateFixtureItems(t *testing.T) {
 		estimate integer NOT NULL DEFAULT 1,
 		status text NOT NULL DEFAULT 'pending',
 		list_id uuid,
-		fields jsonb NOT NULL DEFAULT '{}',
-		custom_fields jsonb NOT NULL DEFAULT '{}',
-		relationships jsonb NOT NULL DEFAULT '[]',
-		review_link text NOT NULL DEFAULT '',
 		FOREIGN KEY (workspace_id, scope_id) REFERENCES access_scopes (workspace_id, id) ON DELETE CASCADE)`)
 	s.exec(t, `CREATE TABLE fixture_item_assignees (
 		item_id uuid NOT NULL REFERENCES fixture_items ON DELETE CASCADE,
@@ -146,14 +142,4 @@ func (s *State) DelayEvents(t *testing.T, kind string) {
 func (s *State) PlaceFixtureItem(t *testing.T, id, listID, statusID string) {
 	t.Helper()
 	s.exec(t, "UPDATE fixture_items SET list_id = $2, status = $3 WHERE id = $1", id, listID, statusID)
-}
-
-// FixtureContent is what transitions can require of an item. The values are JSON.
-type FixtureContent struct{ Fields, CustomFields, Relationships, ReviewLink string }
-
-// DescribeFixtureItem replaces what transitions can require of an item.
-func (s *State) DescribeFixtureItem(t *testing.T, id string, c FixtureContent) {
-	t.Helper()
-	s.exec(t, "UPDATE fixture_items SET fields = $2, custom_fields = $3, relationships = $4, review_link = $5 WHERE id = $1",
-		id, c.Fields, c.CustomFields, c.Relationships, c.ReviewLink)
 }

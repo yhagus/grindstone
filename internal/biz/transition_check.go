@@ -201,8 +201,8 @@ type SubmittedTransition struct {
 	Confirmed                    bool
 }
 
-// RequireTransition returns nil when the actor may make the change now, whatever a
-// check said before. Call it after LockForChange and inside the transaction of the
+// RequireTransition returns the next status when the actor may make the change now, whatever
+// a check said before. Call it after LockForChange and inside the transaction of the
 // change, so that neither the workflow nor a right changes meanwhile. It returns
 //   - NotFound for a work item that the actor may neither view nor move,
 //   - StatusChanged when the item left ExpectedStatusID,
@@ -210,51 +210,52 @@ type SubmittedTransition struct {
 //   - ProjectArchived,
 //   - UnmetRequirements, and
 //   - ConfirmationRequired.
-func RequireTransition(ctx context.Context, r transitionReader, actor Actor, workspaceID string, t SubmittedTransition) error {
+func RequireTransition(ctx context.Context, r transitionReader, actor Actor, workspaceID string, t SubmittedTransition) (WorkflowStatus, error) {
 	t.ExpectedStatusID, t.ToStatusID = strings.ToLower(t.ExpectedStatusID), strings.ToLower(t.ToStatusID)
 	state, err := r.ActorAccess(ctx, actor, workspaceID, t.Resource.ScopeID)
 	if err != nil {
-		return err
+		return WorkflowStatus{}, err
 	}
 	rights := state.DecideOn(actor.UserID, t.Resource)
 	move := Action{Permission: TransitionWorkItem, Target: transitionTarget(t.ExpectedStatusID, t.ToStatusID)}
 	if !rights.Allows(ViewWorkItem) && !rights.Permits(move) {
-		return NotFound
+		return WorkflowStatus{}, NotFound
 	}
 	if t.StatusID != t.ExpectedStatusID {
-		return StatusChanged
+		return WorkflowStatus{}, StatusChanged
 	}
 	list, err := r.Node(ctx, workspaceID, ListNode, t.ListID)
 	if err != nil {
-		return err
+		return WorkflowStatus{}, err
 	}
 	project, err := r.Project(ctx, workspaceID, list.ProjectID)
 	if err != nil {
-		return err
+		return WorkflowStatus{}, err
 	}
 	workflowID, source := project.effectiveWorkflowID(list)
 	if source == NoWorkflow {
-		return Forbidden
+		return WorkflowStatus{}, Forbidden
 	}
 	wf, err := r.Workflow(ctx, workspaceID, workflowID)
 	if err != nil {
-		return err
+		return WorkflowStatus{}, err
 	}
 	check := wf.decideTransition(rights, t.StatusID, t.ToStatusID, t.Item, t.Confirmed)
 	if !check.HasTransition || !check.Granted {
-		return Forbidden
+		return WorkflowStatus{}, Forbidden
 	}
 	if err := project.requireActive(); err != nil {
-		return err
+		return WorkflowStatus{}, err
 	}
 	switch check.Outcome {
 	case TransitionAllowed:
-		return nil
+		to, _ := wf.status(t.ToStatusID)
+		return to, nil
 	case NeedsConfirmation:
-		return ConfirmationRequired
+		return WorkflowStatus{}, ConfirmationRequired
 	case TransitionRefused:
-		return UnmetRequirements{Requirements: state.readRequirements(actor.UserID, t.Resource, check.unmet())}
+		return WorkflowStatus{}, UnmetRequirements{Requirements: state.readRequirements(actor.UserID, t.Resource, check.unmet())}
 	default:
-		return errors.New("undecided transition")
+		return WorkflowStatus{}, errors.New("undecided transition")
 	}
 }

@@ -36,7 +36,8 @@ type FixtureServiceHTTPServer interface {
 	// QueueChange QueueChange lets a worker make the change for the caller. It checks nothing
 	// itself, because their rights count when the worker runs.
 	QueueChange(context.Context, *ChangeItemRequest) (*QueueChangeResponse, error)
-	// SubmitTransition SubmitTransition moves an item to another status of the workflow of its list.
+	// SubmitTransition SubmitTransition moves an item to another status of the workflow of its list. Its
+	// sub-items count, which the work items of the product do not have yet.
 	SubmitTransition(context.Context, *SubmitTransitionRequest) (*SubmitTransitionResponse, error)
 }
 
@@ -216,7 +217,8 @@ type FixtureServiceHTTPClient interface {
 	// QueueChange QueueChange lets a worker make the change for the caller. It checks nothing
 	// itself, because their rights count when the worker runs.
 	QueueChange(ctx context.Context, req *ChangeItemRequest, opts ...http.CallOption) (rsp *QueueChangeResponse, err error)
-	// SubmitTransition SubmitTransition moves an item to another status of the workflow of its list.
+	// SubmitTransition SubmitTransition moves an item to another status of the workflow of its list. Its
+	// sub-items count, which the work items of the product do not have yet.
 	SubmitTransition(ctx context.Context, req *SubmitTransitionRequest, opts ...http.CallOption) (rsp *SubmitTransitionResponse, err error)
 }
 
@@ -330,7 +332,8 @@ func (c *FixtureServiceHTTPClientImpl) QueueChange(ctx context.Context, in *Chan
 	return &out, nil
 }
 
-// SubmitTransition SubmitTransition moves an item to another status of the workflow of its list.
+// SubmitTransition SubmitTransition moves an item to another status of the workflow of its list. Its
+// sub-items count, which the work items of the product do not have yet.
 func (c *FixtureServiceHTTPClientImpl) SubmitTransition(ctx context.Context, in *SubmitTransitionRequest, opts ...http.CallOption) (*SubmitTransitionResponse, error) {
 	var out SubmitTransitionResponse
 	pattern := "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/transitions"

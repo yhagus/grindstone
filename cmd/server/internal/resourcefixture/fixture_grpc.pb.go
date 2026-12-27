@@ -40,7 +40,8 @@ type FixtureServiceClient interface {
 	// ListItems filters, sorts and groups by what the caller may view of each item.
 	ListItems(ctx context.Context, in *ListItemsRequest, opts ...grpc.CallOption) (*ListItemsResponse, error)
 	ChangeItem(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*ChangeItemResponse, error)
-	// SubmitTransition moves an item to another status of the workflow of its list.
+	// SubmitTransition moves an item to another status of the workflow of its list. Its
+	// sub-items count, which the work items of the product do not have yet.
 	SubmitTransition(ctx context.Context, in *SubmitTransitionRequest, opts ...grpc.CallOption) (*SubmitTransitionResponse, error)
 	// QueueChange lets a worker make the change for the caller. It checks nothing
 	// itself, because their rights count when the worker runs.
@@ -140,7 +141,8 @@ type FixtureServiceServer interface {
 	// ListItems filters, sorts and groups by what the caller may view of each item.
 	ListItems(context.Context, *ListItemsRequest) (*ListItemsResponse, error)
 	ChangeItem(context.Context, *ChangeItemRequest) (*ChangeItemResponse, error)
-	// SubmitTransition moves an item to another status of the workflow of its list.
+	// SubmitTransition moves an item to another status of the workflow of its list. Its
+	// sub-items count, which the work items of the product do not have yet.
 	SubmitTransition(context.Context, *SubmitTransitionRequest) (*SubmitTransitionResponse, error)
 	// QueueChange lets a worker make the change for the caller. It checks nothing
 	// itself, because their rights count when the worker runs.

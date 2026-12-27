@@ -98,6 +98,7 @@ type nodeInserter interface {
 type TreeWriter interface {
 	workspaceLocker
 	treeReader
+	restrictionWriter
 	nodeInserter
 	// UpdateNode stores the name and the icon of n.
 	UpdateNode(ctx context.Context, n Node) error

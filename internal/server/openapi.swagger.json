@@ -1698,6 +1698,53 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/folders/{folderId}/restriction": {
+      "put": {
+        "description": "Restricts a folder to the roles assigned in it, or lets people inherit from above again. Needs membership.assign_roles at the folder. When the caller has no role in the folder itself, those that decide for them there are assigned in it. Opening fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 TREE_CHANGED when the folder changed after the edit started.",
+        "operationId": "TreeService_RestrictFolder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1NodeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TreeServiceRestrictFolderBody"
+            }
+          }
+        ],
+        "tags": [
+          "TreeService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/invitations": {
       "get": {
         "description": "Lists the invitations into a workspace with the newest first. Needs membership.invite.",
@@ -3744,6 +3791,24 @@
       "required": [
         "updatedAt",
         "parentId"
+      ]
+    },
+    "TreeServiceRestrictFolderBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the folder that the edit started from. Send it exactly as received."
+        },
+        "restricted": {
+          "type": "boolean",
+          "description": "Whether assignments above the folder stop counting in it."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "restricted"
       ]
     },
     "TreeServiceUpdateFolderBody": {

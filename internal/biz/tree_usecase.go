@@ -214,7 +214,7 @@ func (uc TreeUsecase) Update(ctx context.Context, actor Actor, workspaceID strin
 		}
 	}
 	return uc.change(ctx, actor, workspaceID, kind, id, nodeChange{
-		from: patch.From, action: kind.operations().auditUpdate, details: details,
+		from: patch.From, action: kind.operations().auditUpdate, permission: kind.operations().update, details: details,
 		permit: func(TreeWriter, actorTree, Node) error { return nil },
 		apply: func(w TreeWriter, _ actorTree, n Node) error {
 			replace(&n.Name, patch.Name)
@@ -229,15 +229,16 @@ type nodeChange struct {
 	// from is the UpdatedAt of the state that the change started from.
 	from   time.Time
 	action AuditAction
+	// permission is needed at Node.ScopeID.
+	permission string
 	// details go to the audit trail, with the IDs of the node and its project.
 	details map[string]any
-	// permit checks what the change needs besides the permission to update the
-	// node. It runs before the state is compared with from, and apply after it.
+	// permit checks what the change needs besides permission. It runs before the
+	// state is compared with from, and apply after it.
 	permit, apply func(TreeWriter, actorTree, Node) error
 }
 
-// change makes c on the node of that kind with id and records it. It needs the
-// permission to update the kind at Node.ScopeID.
+// change makes c on the node of that kind with id and records it.
 func (uc TreeUsecase) change(ctx context.Context, actor Actor, workspaceID string, kind NodeKind, id string, c nodeChange) (_ ReachedNode, err error) {
 	id = strings.ToLower(id)
 	c.details[string(kind)+"_id"] = id
@@ -254,7 +255,7 @@ func (uc TreeUsecase) change(ctx context.Context, actor Actor, workspaceID strin
 			return err
 		}
 		c.details["project_id"] = n.ProjectID
-		if !tree.allows(n.ScopeID(), kind.operations().update) {
+		if !tree.allows(n.ScopeID(), c.permission) {
 			return Forbidden
 		}
 		if err := c.permit(w, tree, n); err != nil {
@@ -274,6 +275,36 @@ func (uc TreeUsecase) change(ctx context.Context, actor Actor, workspaceID strin
 		return ReachedNode{}, err
 	}
 	return saved, nil
+}
+
+// FolderRestriction says whether a folder is to be restricted.
+type FolderRestriction struct {
+	// From is the UpdatedAt of the state that the change started from.
+	From       time.Time
+	Restricted bool
+}
+
+// Restrict restricts the folder with id to those who hold roles in it, or lets
+// people inherit there again, as setRestricted describes. It needs
+// AssignWorkspaceRoles at the folder. It returns TreeChanged when the folder is no
+// longer as the change started from.
+func (uc TreeUsecase) Restrict(ctx context.Context, actor Actor, workspaceID, id string, to FolderRestriction) (ReachedNode, error) {
+	details := map[string]any{"restricted": to.Restricted}
+	return uc.change(ctx, actor, workspaceID, FolderNode, id, nodeChange{
+		from: to.From, action: AuditFolderRestrict, permission: AssignWorkspaceRoles, details: details,
+		permit: func(TreeWriter, actorTree, Node) error { return nil },
+		apply: func(w TreeWriter, _ actorTree, n Node) error {
+			copied, err := setRestricted(ctx, w, uc.Catalog, actor.UserID, n.WorkspaceID, n.ID, to.Restricted)
+			if err != nil {
+				return err
+			}
+			if len(copied) > 0 {
+				details["copied_role_ids"] = copied
+			}
+			// The folder has a new revision, although its own fields stay.
+			return w.UpdateNode(ctx, n)
+		},
+	})
 }
 
 // NodePlace is where to move a node.
@@ -306,7 +337,7 @@ func (uc TreeUsecase) Move(ctx context.Context, actor Actor, workspaceID string,
 		details["before_id"] = to.BeforeID
 	}
 	return uc.change(ctx, actor, workspaceID, kind, id, nodeChange{
-		from: to.From, action: does.move, details: details,
+		from: to.From, action: does.move, permission: does.update, details: details,
 		permit: func(w TreeWriter, tree actorTree, n Node) error {
 			details["former_parent_id"] = n.ParentID
 			if !tree.allows(n.HolderID(), does.update) {

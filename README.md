@@ -630,7 +630,8 @@ project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
   count. Whoever creates one or makes one private keeps the roles that decided for them
   so far, as an assignment in the project. Opening it lets everybody inherit again,
   so it answers 403 `DELEGATION_EXCEEDED` when somebody would receive more than the
-  caller holds there.
+  caller holds there. Only permissions that mean something in a project or its folders
+  count, so `workspace.manage_roles` does not keep an Admin from opening what they closed.
 - `leadId` and `defaultAssigneeId` name members with an enabled `staff` identity who reach
   the project, or are empty. Anybody else answers 400 `VALIDATION_FAILED`. They give no
   authority. They are checked when they change and when the visibility does.
@@ -654,6 +655,7 @@ A project arranges its lists in folders of any depth. The paths follow
 | `GET …/folders/{folderId}` | Reaching it | Shows a folder with its ancestors |
 | `PATCH …/folders/{folderId}` with `{"updatedAt": "<updatedAt>", "name": "Design"}` | `folder.update` at it | Changes the given fields |
 | `POST …/folders/{folderId}/move` with `{"updatedAt": "<updatedAt>", "parentId": "", "beforeId": "<ID>"}` | `folder.update` at it and at the parent it leaves, `folder.create` at another parent | Moves it. An empty `parentId` is the root, and without `beforeId` it becomes the last |
+| `PUT …/folders/{folderId}/restriction` with `{"updatedAt": "<updatedAt>", "restricted": true}` | `membership.assign_roles` at it | Restricts it, or lets people inherit there again |
 
 - A folder is a [scope](#roles-of-a-workspace). A list belongs to the folder or project it is in, so
   whoever reaches that sees the list, and permissions on the list are those there.
@@ -661,10 +663,14 @@ A project arranges its lists in folders of any depth. The paths follow
   the answer gives its ID, kind and place alone. Its own address answers 404 `NOT_FOUND`.
 - A move keeps every ID and the roles assigned in the folder and below. Inherited access
   follows the new place on the next request.
+- In a restricted folder and below it, only roles assigned there count. Restricting and
+  opening it follow the rules for the `visibility` of [a project](#projects): whoever restricts it
+  keeps their roles, and opening it can answer 403 `DELEGATION_EXCEEDED`. To share one folder,
+  [assign a role](#roles-of-a-workspace) at it, or name it in an invitation.
 - A parent has to be a folder that the caller reaches, or the request answers 400
   `VALIDATION_FAILED` on `parentId`. One in another project answers 409
   `MOVE_OUTSIDE_PROJECT`, and the folder itself or one below it 409 `MOVE_INTO_DESCENDANT`.
-- `updatedAt` says what an edit or move started from. The conflict is 409 `TREE_CHANGED`,
+- `updatedAt` says what an edit, move or restriction started from. The conflict is 409 `TREE_CHANGED`,
   also for a `beforeId` that the caller does not see at the destination. A move
   changes `updatedAt` of what moved, not of its neighbors.
 

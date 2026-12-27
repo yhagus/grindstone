@@ -28,6 +28,7 @@ const (
 	TreeService_UpdateFolder_FullMethodName     = "/api.workspace.v1.TreeService/UpdateFolder"
 	TreeService_UpdateList_FullMethodName       = "/api.workspace.v1.TreeService/UpdateList"
 	TreeService_MoveFolder_FullMethodName       = "/api.workspace.v1.TreeService/MoveFolder"
+	TreeService_RestrictFolder_FullMethodName   = "/api.workspace.v1.TreeService/RestrictFolder"
 	TreeService_MoveList_FullMethodName         = "/api.workspace.v1.TreeService/MoveList"
 )
 
@@ -47,6 +48,7 @@ type TreeServiceClient interface {
 	UpdateFolder(ctx context.Context, in *UpdateFolderRequest, opts ...grpc.CallOption) (*NodeView, error)
 	UpdateList(ctx context.Context, in *UpdateListRequest, opts ...grpc.CallOption) (*NodeView, error)
 	MoveFolder(ctx context.Context, in *MoveFolderRequest, opts ...grpc.CallOption) (*NodeView, error)
+	RestrictFolder(ctx context.Context, in *RestrictFolderRequest, opts ...grpc.CallOption) (*NodeView, error)
 	MoveList(ctx context.Context, in *MoveListRequest, opts ...grpc.CallOption) (*NodeView, error)
 }
 
@@ -148,6 +150,16 @@ func (c *treeServiceClient) MoveFolder(ctx context.Context, in *MoveFolderReques
 	return out, nil
 }
 
+func (c *treeServiceClient) RestrictFolder(ctx context.Context, in *RestrictFolderRequest, opts ...grpc.CallOption) (*NodeView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(NodeView)
+	err := c.cc.Invoke(ctx, TreeService_RestrictFolder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *treeServiceClient) MoveList(ctx context.Context, in *MoveListRequest, opts ...grpc.CallOption) (*NodeView, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(NodeView)
@@ -174,6 +186,7 @@ type TreeServiceServer interface {
 	UpdateFolder(context.Context, *UpdateFolderRequest) (*NodeView, error)
 	UpdateList(context.Context, *UpdateListRequest) (*NodeView, error)
 	MoveFolder(context.Context, *MoveFolderRequest) (*NodeView, error)
+	RestrictFolder(context.Context, *RestrictFolderRequest) (*NodeView, error)
 	MoveList(context.Context, *MoveListRequest) (*NodeView, error)
 	mustEmbedUnimplementedTreeServiceServer()
 }
@@ -211,6 +224,9 @@ func (UnimplementedTreeServiceServer) UpdateList(context.Context, *UpdateListReq
 }
 func (UnimplementedTreeServiceServer) MoveFolder(context.Context, *MoveFolderRequest) (*NodeView, error) {
 	return nil, status.Error(codes.Unimplemented, "method MoveFolder not implemented")
+}
+func (UnimplementedTreeServiceServer) RestrictFolder(context.Context, *RestrictFolderRequest) (*NodeView, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestrictFolder not implemented")
 }
 func (UnimplementedTreeServiceServer) MoveList(context.Context, *MoveListRequest) (*NodeView, error) {
 	return nil, status.Error(codes.Unimplemented, "method MoveList not implemented")
@@ -398,6 +414,24 @@ func _TreeService_MoveFolder_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TreeService_RestrictFolder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestrictFolderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TreeServiceServer).RestrictFolder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TreeService_RestrictFolder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TreeServiceServer).RestrictFolder(ctx, req.(*RestrictFolderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _TreeService_MoveList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MoveListRequest)
 	if err := dec(in); err != nil {
@@ -458,6 +492,10 @@ var TreeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MoveFolder",
 			Handler:    _TreeService_MoveFolder_Handler,
+		},
+		{
+			MethodName: "RestrictFolder",
+			Handler:    _TreeService_RestrictFolder_Handler,
 		},
 		{
 			MethodName: "MoveList",

@@ -11,11 +11,12 @@ const props = defineProps<{
 const { $api } = useNuxtApp();
 const messages = useMessages(workspaceMemberMessages);
 const titleId = useId();
+const openFromHere = useNavigationFromHere();
 
 async function leave(): Promise<void> {
   const params = { path: { workspaceId: props.workspace.id } };
   await unwrap($api.POST("/api/v1/workspaces/{workspaceId}/leave", { params }));
-  await navigateTo("/");
+  await openFromHere("/");
 }
 </script>
 

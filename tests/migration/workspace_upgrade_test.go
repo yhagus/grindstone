@@ -95,6 +95,10 @@ func TestWorkspaceUpgrade(t *testing.T) {
 			t.Errorf("after %s: records = %+v, want the workspace with its owner and address", step.command, got)
 		}
 	}
+	// The schema keeps the owner a member, whatever the application does.
+	if err := state.DeleteMembership(t, workspaceID, account.ID); err == nil {
+		t.Error("the database removed the membership of the owner")
+	}
 	if state.MembershipID(t, workspaceID, account.ID) == "" {
 		t.Error("the owner lost the membership")
 	}

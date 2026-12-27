@@ -4,7 +4,7 @@ import { accessManagementMessages } from "~/messages/accessManagement";
 
 /**
  * A button that changes one row of a list. With `question`, it asks for confirmation in the page
- * first. Whatever `run` throws is explained beside it. `subject` tells its button from the same
+ * first. Whatever `run` throws is explained beside it, by `explain` when that knows it. `subject` tells its button from the same
  * button in other rows.
  */
 const props = defineProps<{
@@ -12,6 +12,7 @@ const props = defineProps<{
   subject: string;
   question?: string;
   run: () => Promise<void>;
+  explain?: (error: unknown) => string | undefined;
 }>();
 
 const messages = useMessages(accessManagementMessages);
@@ -107,6 +108,8 @@ async function closeConfirmation(): Promise<void> {
     >
       {{ label }}
     </button>
-    <p v-if="error" role="alert" class="text-sm text-destructive">{{ describeApiError(error) }}</p>
+    <p v-if="error" role="alert" class="text-sm text-destructive">
+      {{ explain?.(error) ?? describeApiError(error) }}
+    </p>
   </div>
 </template>

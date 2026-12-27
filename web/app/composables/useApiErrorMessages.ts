@@ -34,8 +34,6 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.lastAdministrator;
         case "WORKSPACE_OWNER_PROTECTED":
           return messages.value.workspaceOwnerProtected;
-        case "WORKSPACE_INVITATION_CLOSED":
-          return messages.value.workspaceInvitationClosed;
         case "NOT_FOUND":
           return messages.value.notFound;
         default:

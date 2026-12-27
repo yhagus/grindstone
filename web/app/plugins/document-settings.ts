@@ -6,11 +6,12 @@ export default defineNuxtPlugin({
   name: "document-settings",
   // Before the plugin that waits for the session.
   enforce: "pre",
+  dependsOn: ["settings"],
   setup() {
     const { locale } = useLocale();
-    const { appearance } = useAppearance();
+    const { preferences } = usePreferences();
 
     useHead({ htmlAttrs: { lang: locale } });
-    watch(appearance, showAppearance, { immediate: true });
+    watch(preferences, showAppearance, { immediate: true });
   },
 });

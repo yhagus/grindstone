@@ -290,8 +290,8 @@ func (uc WorkflowUsecase) DeleteTransition(ctx context.Context, actor Actor, wor
 }
 
 // Delete removes the workflow with id, its statuses and its transitions with their
-// grants. It returns WorkflowInUse
-// while a project or list names it, also one in the Trash, because that can return.
+// grants. It returns WorkflowInUse while a project or list names it, also one in the
+// Trash, because that can return.
 func (uc WorkflowUsecase) Delete(ctx context.Context, actor Actor, workspaceID, id string) (err error) {
 	id = strings.ToLower(id)
 	event := AuditEvent{Action: AuditWorkflowDelete, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"workflow_id": id}}

@@ -14,7 +14,7 @@ type NavigationService struct {
 }
 
 func (s *NavigationService) GetNavigation(ctx context.Context, in *v1.GetNavigationRequest) (*v1.Navigation, error) {
-	n, err := s.Navigations.Navigation(ctx, Current(ctx).Profile.ID, in.WorkspaceId)
+	n, err := s.Navigations.Navigation(ctx, CurrentActor(ctx), in.WorkspaceId)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +35,7 @@ func (s *NavigationService) UpdateNavigation(ctx context.Context, in *v1.UpdateN
 		}
 		patch.Favorites = &favorites
 	}
-	n, err := s.Navigations.Update(ctx, Current(ctx).Profile.ID, in.WorkspaceId, patch)
+	n, err := s.Navigations.Update(ctx, CurrentActor(ctx), in.WorkspaceId, patch)
 	if err != nil {
 		return nil, err
 	}

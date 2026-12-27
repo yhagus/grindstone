@@ -39,17 +39,11 @@ export function useWorkspacePermissions(
         path: { workspaceId: workspaceId.value, userId: userId.value },
         query: { resourceKind: "workspace", resourceId: workspaceId.value },
       } as const;
-      try {
-        return await unwrap(
-          $api.GET("/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions", {
-            params,
-          }),
-        );
-      } catch (failure) {
-        const known = own.value;
-        if (known && !isVerdict(failure)) return known;
-        throw failure;
-      }
+      const request = $api.GET(
+        "/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions",
+        { params },
+      );
+      return keepWithoutVerdict(unwrap(request), () => own.value);
     },
     {
       dedupe: "defer",

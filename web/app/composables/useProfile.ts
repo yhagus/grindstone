@@ -14,15 +14,8 @@ export function useProfile() {
 
   return useAsyncData(
     PROFILE_KEY,
-    async () => {
-      try {
-        return await unwrap($api.GET("/api/v1/auth/me"));
-      } catch (failure) {
-        // An open form and the navigation stay while the API cannot be reached.
-        if (known.value && !isVerdict(failure)) return known.value;
-        throw failure;
-      }
-    },
+    // An open form and the navigation stay while the API cannot be reached.
+    () => keepWithoutVerdict(unwrap($api.GET("/api/v1/auth/me")), () => known.value),
     { immediate: false },
   );
 }

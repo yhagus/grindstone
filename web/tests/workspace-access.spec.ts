@@ -105,10 +105,67 @@ for (const text of ACCESS_LANGUAGES) {
       ]);
     });
 
-    test("falls back to one's own access when the right to see others is gone", async ({
+    test("keeps the chosen member across a reload and Back", async ({ page, request }) => {
+      const owner = await createUser(request, ["user"]);
+      const member = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      await addMemberWith(request, workspace, owner, member, ["membership.invite"]);
+      await page.goto(`/${workspace.slug}/access`);
+      await submitSignInForm(page, owner, text);
+      const choice = page.getByLabel(text.member, { exact: true });
+      const own = page.getByRole("region", { name: text.ownAccess });
+      const access = page.getByRole("region", { name: text.accessOf("Grace Hopper") });
+      await expect(own).toBeVisible();
+
+      await choice.selectOption(`Grace Hopper (${member.email})`);
+      await expect(access.getByRole("listitem")).toHaveText([permissions.invite]);
+      await page.reload();
+      await expect(access.getByRole("listitem")).toHaveText([permissions.invite]);
+      await expect(choice.getByRole("option", { selected: true })).toContainText(member.email);
+
+      await page
+        .getByRole("navigation")
+        .getByRole("link", { name: text.members, exact: true })
+        .click();
+      await expect(page).toHaveURL(`/${workspace.slug}/members`);
+      await page.goBack();
+      await expect(access.getByRole("listitem")).toHaveText([permissions.invite]);
+
+      await choice.selectOption(`Grace Hopper (${owner.email})`);
+      await expect(own).toBeVisible();
+      await expect(page).toHaveURL(`/${workspace.slug}/access`);
+    });
+
+    test("refuses an address that names nobody here or somebody whom the user may not ask about", async ({
       page,
       request,
+      browser,
     }) => {
+      const owner = await createUser(request, ["user"]);
+      const member = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      await addMember(request, workspace, owner, member);
+      await page.goto(`/${workspace.slug}/access?member=${workspace.id}`);
+      await submitSignInForm(page, owner, text);
+      await expect(page.getByText(text.notMember)).toBeVisible();
+      await expect(page.getByRole("main").getByRole("region")).toHaveCount(0);
+      await page.goto(`/${workspace.slug}/access?member=nobody`);
+      await expect(page.getByText(text.notMember)).toBeVisible();
+      await page
+        .getByLabel(text.member, { exact: true })
+        .selectOption(`Grace Hopper (${member.email})`);
+      await expect(page.getByRole("region", { name: text.accessOf("Grace Hopper") })).toBeVisible();
+      await expect(page.getByText(text.notMember)).toHaveCount(0);
+
+      const elsewhere = await (await browser.newContext()).newPage();
+      await elsewhere.goto(`/${workspace.slug}/access?member=${workspace.ownerId}`);
+      await submitSignInForm(elsewhere, member, text);
+      await expect(elsewhere.getByText(text.accessNotPermitted)).toBeVisible();
+      await expect(elsewhere.getByRole("main").getByRole("region")).toHaveCount(0);
+      await elsewhere.context().close();
+    });
+
+    test("refuses to show others when the right to see them is gone", async ({ page, request }) => {
       const owner = await createUser(request, ["user"]);
       const manager = await createUser(request, ["user"]);
       const workspace = await createWorkspace(request, owner);
@@ -122,6 +179,8 @@ for (const text of ACCESS_LANGUAGES) {
       await member.selectOption(`Grace Hopper (${owner.email})`);
       await expect(page.getByRole("alert")).toHaveText(text.permissionLost);
       await expect(member).toHaveCount(0);
+      await expect(page.getByText(text.accessNotPermitted)).toBeVisible();
+      await page.getByRole("navigation").getByRole("link", { name: text.access }).first().click();
       await expect(page.getByRole("region", { name: text.ownAccess })).toContainText(text.noRole);
     });
   });

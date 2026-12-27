@@ -17,19 +17,7 @@ const emit = defineEmits<{ saved: [] }>();
 const messages = useMessages(workspaceMemberMessages);
 const trigger = useTemplateRef("trigger");
 const panel = useTemplateRef("panel");
-const isOpen = ref(false);
-
-async function open(): Promise<void> {
-  isOpen.value = true;
-  await nextTick();
-  panel.value?.focus();
-}
-
-async function close(): Promise<void> {
-  isOpen.value = false;
-  await nextTick();
-  trigger.value?.focus();
-}
+const { isOpen, open, close } = useInlinePanel(panel, trigger, (opened) => opened.focus());
 
 function handleSaved(): void {
   isOpen.value = false;
@@ -45,7 +33,6 @@ function handleSaved(): void {
     tabindex="-1"
     :aria-label="messages.roles.title(user.email)"
     class="w-full rounded-md border p-3"
-    @keydown.esc="close"
   >
     <MemberRolesForm
       :workspace="workspace"

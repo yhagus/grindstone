@@ -7,7 +7,7 @@ interface Page<Item> {
   total: number;
 }
 
-interface AssignerList<Item> {
+export interface AssignerList<Item> {
   /** `undefined` until the list is there, and for a user who may not assign roles. */
   items: ComputedRef<Item[] | undefined>;
   /** Why nothing is loaded, for `<LoadFailure>`. */
@@ -33,15 +33,7 @@ export function useAssignerList<Item>(
 
   const { data, error, refresh } = useAsyncData(
     `workspace:${toValue(workspace).id}:all-${name}`,
-    async (): Promise<Item[]> => {
-      try {
-        return await loadEveryPage(loadPage);
-      } catch (failure) {
-        const known = data.value;
-        if (known && !isVerdict(failure)) return known;
-        throw failure;
-      }
-    },
+    (): Promise<Item[]> => keepWithoutVerdict(loadEveryPage(loadPage), () => data.value),
     { deep: false, enabled: isAssigner, watch: [permissions] },
   );
 

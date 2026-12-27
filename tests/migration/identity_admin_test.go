@@ -206,8 +206,9 @@ func testManagedIdentities(t *testing.T, a identityAdmin) {
 	})
 
 	t.Run("changes are audited", func(t *testing.T) {
-		u := a.create(t, "audited")
 		seen := a.audited(t)
+		u := a.create(t, "audited")
+		requireAudit(t, a, seen, "user.create", "success "+u.ID+` {"role_ids": [], "email_verified": true}`)
 		a.set(t, u, "staff", false, "staff[] disabled")
 		a.set(t, u, "staff", true, "staff[]")
 		apiHTTP(t, a.base, "PUT", "users/"+a.adminRole+"/identities/staff", enabledBody(false), a.token, 404, "NOT_FOUND")

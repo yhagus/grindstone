@@ -118,7 +118,7 @@ func userPatchDetails(patch UserPatch, password bool) map[string]any {
 	}
 	details := map[string]any{"changed": changed}
 	if patch.RoleIDs != nil {
-		details["role_ids"] = *patch.RoleIDs
+		details["role_ids"] = append([]string{}, *patch.RoleIDs...)
 	}
 	return details
 }

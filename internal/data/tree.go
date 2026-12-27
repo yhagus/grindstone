@@ -116,7 +116,7 @@ func (w workspaceWriter) neighbors(ctx context.Context, n biz.Node) ([]neighbor,
 
 // withTrashed adds the neighbors in the Trash to siblings, which are the others in
 // their new order. Each stays behind the one that it followed, and leading ones stay
-// first. The node with movedID leaves alone and takes none along.
+// first. The node with movedID takes none along.
 func withTrashed(neighbors []neighbor, siblings []string, movedID string) []string {
 	followers := map[string][]string{}
 	leader := ""

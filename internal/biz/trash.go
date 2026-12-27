@@ -118,8 +118,9 @@ type TrashRepo interface {
 	WithTrashTransaction(context.Context, func(TrashWriter) error) error
 }
 
-// TrashWriter changes the Trash inside one transaction. Apart from the methods
-// that precede the lock, call them with the workspace locked.
+// TrashWriter changes the Trash inside one transaction. PeopleAround and
+// DeletionWorkspace find what to lock. Call the other methods with the workspace
+// locked.
 type TrashWriter interface {
 	workspaceLocker
 	trashReader

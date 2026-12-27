@@ -2,6 +2,7 @@ package migration_test
 
 import (
 	"fmt"
+	"os/exec"
 	"testing"
 
 	"grindstone/internal/conf"
@@ -32,6 +33,12 @@ func testLockOrder(t *testing.T) {
 			}
 			return err
 		}
+	}
+	seed := func() error {
+		if out, err := exec.CommandContext(t.Context(), "make", "db-seed").CombinedOutput(); err != nil {
+			return fmt.Errorf("seed: %w\n%s", err, out)
+		}
+		return nil
 	}
 	// meet starts first, then second, while the row with id is held.
 	meet := func(t *testing.T, table, id string, first, second func() error) {
@@ -72,6 +79,10 @@ func testLockOrder(t *testing.T) {
 			id, token, invitationID, body := issuer(t, "deleted")
 			meet(t, "invitations", invitationID,
 				request("DELETE", "users/"+id, "", a.token, 204), request("POST", "invitations", body, token, 401))
+		})
+		t.Run("a role assignment, then the seed", func(t *testing.T) {
+			assign := request("PATCH", "users/"+seeded.User.ID, `{"roleIds":["`+a.adminRole+`"]}`, a.token, 200)
+			meet(t, "users", seeded.User.ID, assign, seed)
 		})
 	}
 }

@@ -378,6 +378,7 @@ mark the address verified first.
 
 A change that could remove an Administrator must go through `keepAdministrator` in
 `internal/data/settings.go`, before its transaction locks anything else.
+`lockSettings` there documents the order in which transactions lock rows.
 
 ## Health and caching
 

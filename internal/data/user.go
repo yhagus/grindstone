@@ -99,6 +99,9 @@ func userError(err error) error {
 func (s *Store) CreateUser(ctx context.Context, u biz.User, roles []string) (biz.Profile, error) {
 	var profile biz.Profile
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockSettings(tx, "SHARE"); err != nil {
+			return err
+		}
 		if err := insertUser(tx, u); err != nil {
 			return err
 		}
@@ -140,15 +143,15 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch, requ
 		if result.RowsAffected == 0 {
 			return biz.NotFound
 		}
-		if p.RoleIDs != nil {
-			if err := replaceRoles(tx, id, *p.RoleIDs); err != nil {
-				return err
-			}
-		}
 		var err error
 		if p.PasswordDigest != "" {
 			revoked, err = revokeAll(tx, id)
 			if err != nil {
+				return err
+			}
+		}
+		if p.RoleIDs != nil {
+			if err := replaceRoles(tx, id, *p.RoleIDs); err != nil {
 				return err
 			}
 		}

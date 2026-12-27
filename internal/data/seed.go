@@ -19,8 +19,13 @@ type user struct {
 
 type seedWriter struct{ roleWriter }
 
+// WithSeedTransaction runs fn in a transaction that no change of roles or of
+// their assignments overlaps.
 func (s *Store) WithSeedTransaction(ctx context.Context, fn func(biz.SeedWriter) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockSettings(tx, "UPDATE"); err != nil {
+			return err
+		}
 		return fn(seedWriter{roleWriter{tx}})
 	})
 }
@@ -35,8 +40,7 @@ func (w seedWriter) EnsureSystemRole(r biz.Role) (string, error) {
 		return row.ID, result.Error
 	}
 	var existing role
-	err := w.tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("name = ? AND is_system", r.Name).Take(&existing).Error
+	err := w.tx.Where("name = ? AND is_system", r.Name).Take(&existing).Error
 	return existing.ID, err
 }
 

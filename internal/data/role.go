@@ -6,13 +6,17 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"grindstone/internal/biz"
 )
 
+// WithRoleTransaction runs fn in a transaction that no other change of roles
+// or of their assignments overlaps.
 func (s *Store) WithRoleTransaction(ctx context.Context, fn func(biz.RoleWriter) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockSettings(tx, "UPDATE"); err != nil {
+			return err
+		}
 		return fn(roleWriter{tx})
 	})
 }
@@ -88,9 +92,9 @@ func roleWriteError(err error) error {
 	return err
 }
 
-func (w roleWriter) LockedRole(id string) (biz.Role, error) {
+func (w roleWriter) Role(id string) (biz.Role, error) {
 	var row role
-	err := w.tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&row).Error
+	err := w.tx.Where("id = ?", id).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.Role{}, biz.NotFound
 	}

@@ -2,8 +2,8 @@
 import { navigationMessages } from "~/messages/navigation";
 
 /**
- * What the sidebar and the drawer of `identity` hold: a search, the favorites and the sections. The
- * search covers everything that the user can open, so it also finds what they have hidden.
+ * What the sidebar and the drawer of `identity` hold: a search, the favorites, the sections and, in a
+ * workspace, the tree of its projects. The search covers everything that the user can open, so it also finds what they have hidden.
  */
 const props = defineProps<{ identity: DashboardIdentity }>();
 
@@ -11,6 +11,7 @@ const FAVORITES_ID = "favorites";
 
 const route = useRoute();
 const messages = useMessages(navigationMessages);
+const workspace = useOpenWorkspace();
 const { sections, currentSectionId } = useNavigation(props.identity);
 const { sidebar, changeSidebar, isPersonal } = useSidebar(props.identity);
 const { shown, favorites, toggleFavorite } = useSidebarSections(props.identity);
@@ -26,20 +27,14 @@ const results = computed(() =>
 const favoriteIds = computed(() =>
   isPersonal.value ? sidebar.value.favorites.map(({ id }) => id) : undefined,
 );
-/** The favorites follow the sections without a title, which are always at the top. */
-const sectionsWithFavorites = computed(() => {
-  if (favorites.value.length === 0) return shown.value;
-  const pinned = {
-    id: FAVORITES_ID,
-    title: messages.value.favorites.title,
-    links: favorites.value,
-  };
-  return [
-    ...shown.value.filter(({ title }) => !title),
-    pinned,
-    ...shown.value.filter(({ title }) => title),
-  ];
+/** The sections without a title are always at the top. The favorites follow them, then the tree. */
+const sectionsBeforeTree = computed(() => {
+  const untitled = shown.value.filter(({ title }) => !title);
+  if (favorites.value.length === 0) return untitled;
+  const { title } = messages.value.favorites;
+  return [...untitled, { id: FAVORITES_ID, title, links: favorites.value }];
 });
+const sectionsAfterTree = computed(() => shown.value.filter(({ title }) => title));
 
 /** The section of the page that opened last. It stays in sight until the user folds it. */
 const openedSectionId = ref<string>();
@@ -120,14 +115,23 @@ watch(
         @toggle-favorite="handleToggleFavorite"
       />
     </template>
-    <NavigationSections
-      v-else
-      :sections="sectionsWithFavorites"
-      :collapsed-groups="collapsedGroups"
-      :favorite-ids="favoriteIds"
-      @toggle="toggleSection"
-      @toggle-favorite="handleToggleFavorite"
-    />
+    <template v-else>
+      <NavigationSections
+        :sections="sectionsBeforeTree"
+        :collapsed-groups="collapsedGroups"
+        :favorite-ids="favoriteIds"
+        @toggle="toggleSection"
+        @toggle-favorite="handleToggleFavorite"
+      />
+      <NavigationTree v-if="identity === 'staff' && workspace" />
+      <NavigationSections
+        :sections="sectionsAfterTree"
+        :collapsed-groups="collapsedGroups"
+        :favorite-ids="favoriteIds"
+        @toggle="toggleSection"
+        @toggle-favorite="handleToggleFavorite"
+      />
+    </template>
 
     <SidebarSettings v-if="isPersonal" :identity="identity" />
   </div>

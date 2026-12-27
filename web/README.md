@@ -282,9 +282,26 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - `project.permissions` says what the user may do in the project, which can be more or less than in the workspace. A page with controls holds a `<ProjectAccessNotice>` for the case that the user loses one of them.
 - `app/router.options.ts` makes the address `projects/new` match only in small letters, so that a project can have the identifier `NEW`.
 
-`PROJECT_FEATURES` in `app/utils/projectFeatures.ts` names every feature of a project, with its icon. The API decides which are available. To give a feature a screen, add its `path` there, after the address of the project. The overview links to the features that are available and enabled, in the order of the project. The settings list all of them.
+`PROJECT_FEATURES` in `app/utils/projectFeatures.ts` names every feature of a project, with its icon. The API decides which are available. To give a feature a screen, add its `path` there, after the address of the project. The overview and the sidebar link to the features that are available and enabled, in the order of the project. The settings list all of them.
 
 A change of the settings sends only the edited fields and the `updatedAt` that the edit started from. When the API answers `PROJECT_CHANGED`, `<ProjectSettingsForm>` loads the current project and puts the edit on top, like `<WorkspaceRoleForm>`.
+
+### Folders and lists
+
+A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both addresses stay the same when it is renamed or moved. `<TreeNodePage>` is the frame of both pages.
+
+`useWorkspaceTree()` holds the projects, folders and lists of the open workspace that the user finds there, in one shared answer. The sidebar, the drawer, the breadcrumbs, the pages and the dialogs all read it:
+
+- `tree.find(id)`, `childrenOf(id)` and `ancestorsOf(id)` look things up. Keep the ID, never an entry, because each answer replaces the whole tree and with it drops what is gone.
+- An entry with `isPathOnly` only leads to something that the user may see. It has no name and no address. `nameEntry()` of `useTreeNames()` calls it "Project" or "Folder" in the language of the user.
+- `useTreeUpdates()` loads the tree again when the user goes to another page of the workspace or comes back to the tab, after each change of a project, folder, list, role or assignment, and when the API refuses something as hidden or forbidden. The request of such a change ends only after that. A component therefore needs no code to refresh the tree or to restore it after a refusal. When a change below another path matters to the tree, add the path to `TREE_CHANGE_PATHS` there.
+- `useTreeRequests()` creates, renames and moves, and `useTreeErrors()` explains the refusals.
+- `useTreeActions()` lists what the user can do with an entry. To offer something new, add it there. `<TreeDialog>`, which `openTreeDialog()` opens, holds the forms.
+- `listDestinations()` and `listOpenPlaces()` in `app/utils/treeMoves.ts` say where something can go. The API refuses a place directly before a sibling that is path only, so none is offered.
+
+`<NavigationTree>` shows the tree in the sidebar and the drawer, one line for each row of `useTreeRows()`. It is one stop for Tab with the keys of a tree. `useTreeBranches()` alone knows which branches are open. They are kept in memory. An archived project is left out unless it is open.
+
+The tree of the API does not name the features of a project. Once an entry of `PROJECT_FEATURES` has a `path`, `useWorkspaceTree()` also loads the projects for them.
 
 A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 

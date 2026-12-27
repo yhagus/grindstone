@@ -156,17 +156,22 @@ func fieldKeyed(fields []ConfiguredField, key string) (_ ConfiguredField, found 
 	return fields[i], true
 }
 
+// anything lets a value refer to whatever it likes, for a caller that decides about that
+// later.
+var anything = fieldReferences{
+	users: func(context.Context, []string) (bool, error) { return true, nil },
+	items: func(context.Context, []string) (bool, error) { return true, nil },
+}
+
 // customNamed returns the custom fields that v names, by key, compared with those of i as
 // the actor sees it. fields are those that the list can have. Any other field differs.
 func (v WorkItemValues) customNamed(ctx context.Context, fields []CustomField, i WorkItem) ([]namedField, error) {
-	// Whether a value may refer to something is decided later.
-	anything := func(context.Context, []string) (bool, error) { return true, nil }
 	var named []namedField
 	for _, key := range slices.Sorted(maps.Keys(v.CustomFields)) {
 		at := slices.IndexFunc(fields, func(f CustomField) bool { return f.Key == key })
 		differs := true
 		if at >= 0 {
-			value, err := fields[at].itemValue(ctx, v.CustomFields[key], fieldReferences{anything, anything})
+			value, err := fields[at].itemValue(ctx, v.CustomFields[key], anything)
 			if err != nil && !errors.Is(err, InvalidFieldValue) {
 				return nil, err
 			}

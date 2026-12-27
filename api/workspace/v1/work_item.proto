@@ -139,6 +139,40 @@ message WorkItemView {
 message GetWorkItemFormRequest {
   string workspace_id = 1;
   string list_id = 2;
+  // A template that the list offers, to start with its values.
+  optional string template_id = 3 [(buf.validate.field).string.uuid = true];
+  // A draft of the caller, to start with its values. template_id counts for nothing then.
+  optional string draft_id = 4 [(buf.validate.field).string.uuid = true];
+}
+// SavedWorkItemValues are what a draft or a template holds for a new work item, as
+// CreateWorkItemRequest takes it.
+message SavedWorkItemValues {
+  optional string title = 1 [(buf.validate.field).string.max_len = 500];
+  optional string status_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string type_id = 3 [(buf.validate.field).string.uuid = true];
+  // Empty for none.
+  optional string priority_id = 4 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  optional string description = 5 [(buf.validate.field).string.max_len = 50000];
+  optional WorkItemLabelIds label_ids = 6;
+  // Empty for nobody.
+  optional WorkItemAssigneeIds assignees = 7;
+  // Empty for none.
+  optional string primary_assignee_id = 8 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 9 [(buf.validate.field).string.max_len = 10];
+  // YYYY-MM-DD. Empty for none.
+  optional string due_date = 10 [(buf.validate.field).string.max_len = 10];
+  // Empty for none.
+  optional string review_link = 11 [(buf.validate.field).string.max_len = 2048];
+  // Values by the key of a custom field. Null and an empty list are none.
+  map<string, google.protobuf.Value> custom_fields = 12 [(buf.validate.field).map = {
+    max_pairs: 200
+    keys: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
+  // Empty for none. A template has no parent.
+  optional string parent_id = 13 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }
 // WorkItemForm is what the caller can choose for a new work item in a list.
 message WorkItemForm {
@@ -169,6 +203,29 @@ message WorkItemForm {
   // Who is assigned without a choice: the default assignee of the project, if they could view
   // the work item. Absent for nobody, and for a caller who may not view the assignees.
   optional WorkItemView.Person default_assignee = 10;
+  // Dropped is a value that the draft or template has and the caller cannot set here now.
+  message Dropped {
+    // The key of the field, as in editable_fields, or status or parent.
+    string key = 1;
+    // What it is called now: the type, status, person or parent, or the custom field. Empty
+    // when nothing is left that has a name.
+    string name = 2;
+  }
+  // Item is a work item that values name.
+  message Item {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+  }
+  // What the draft or template holds and the caller may set here now. Absent without one.
+  optional SavedWorkItemValues values = 11;
+  repeated Dropped dropped = 12;
+  // Whether something is missing that the caller may not know.
+  bool has_hidden_dropped = 13;
+  // Those whom values name, by name.
+  repeated WorkItemView.Person people = 14;
+  // The parent and those that custom fields name, by title.
+  repeated Item items = 15;
 }
 
 message ListAssignableMembersRequest {
@@ -258,6 +315,8 @@ message CreateWorkItemRequest {
   }];
   // A work item of the same project, in any list. Empty for none.
   optional string parent_id = 15 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // A draft of the caller that ends with the creation. The work item gets nothing from it.
+  optional string draft_id = 16 [(buf.validate.field).string.uuid = true];
 }
 
 message GetWorkItemRequest {

@@ -66,6 +66,11 @@ var fieldFailures = []struct {
 	{biz.InvalidInverseName, "inverseName", "Name the other direction of a directional kind differently, and leave it out for another one"},
 	{biz.UnknownRelationshipKind, "kindId", "Name a kind of relationship of the workspace"},
 	{biz.UnavailableLinkedItem, "itemId", "Name another work item of the workspace that you can see"},
+	{biz.WorkItemDraftLimit, "values", "You have as many drafts as you can. Create or delete one first"},
+	{biz.UnstorableValues, "values", "Save less text, and none with a NUL character"},
+	{biz.ParentInTemplate, "parentId", "A template has no parent"},
+	{biz.UnknownDraft, "draftId", "Name one of your drafts"},
+	{biz.UnknownTemplate, "templateId", "Name a template that the list offers"},
 	{biz.UnavailableParent, "parentId", "Name a work item of the same project that you can see"},
 	{biz.InvalidTypeReplacement, "typeReplacements", "Lead from a type in the preview to one that the project offers"},
 	{biz.InvalidMoveTarget, "listId", "Name another list than the present one"},
@@ -111,9 +116,12 @@ func asViolations(err error) error {
 	if refused, ok := errors.AsType[biz.RefusedEntry](err); ok {
 		prefix = fmt.Sprintf("%s.%d.", entryLists[refused.Kind], refused.Index)
 	}
+	if _, ok := errors.AsType[biz.RefusedTemplateValues](err); ok {
+		prefix = "values."
+	}
 	found := violations{}
 	if refused, ok := errors.AsType[biz.RefusedValues](err); ok {
-		addRefusedValues(found, "customFields", refused)
+		addRefusedValues(found, prefix+"customFields", refused)
 	}
 	if refused, ok := errors.AsType[biz.RefusedMoveValues](err); ok {
 		addRefusedValues(found, "fieldValues", biz.RefusedValues(refused))
@@ -185,7 +193,7 @@ func describe(err error) problem {
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
 		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle,
-		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.StatusEffectMismatch,
+		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems,
 		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:

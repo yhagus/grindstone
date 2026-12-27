@@ -24,8 +24,6 @@ export interface Destination {
   visibleTo?: Permission | readonly WorkspacePermission[];
   /** One of these permissions is enough in a single project, folder or list of the workspace too. */
   visibleAnywhereTo?: readonly WorkspacePermission[];
-  /** `false` while the API does not accept the destination as a favorite. */
-  canBeFavorite?: boolean;
 }
 
 export interface DestinationSection {
@@ -37,10 +35,7 @@ export interface DestinationSection {
 }
 
 /** A destination as the user sees it: in their language, with its whole path. */
-export type NavigationLink = Pick<
-  Destination,
-  "id" | "path" | "icon" | "isFrequent" | "canBeFavorite"
-> & {
+export type NavigationLink = Pick<Destination, "id" | "path" | "icon" | "isFrequent"> & {
   label: string;
   /** Tells it apart from others with the same label, for example the way to a list. */
   detail?: string;

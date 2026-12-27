@@ -22,25 +22,12 @@ const messages = useMessages(commonMessages);
       <CircleAlert aria-hidden="true" />
       <AlertDescription>{{ problem }}</AlertDescription>
     </Alert>
-    <div class="flex flex-wrap items-center gap-3">
-      <Button
-        type="submit"
-        class="touch-target aria-disabled:opacity-50"
-        :aria-disabled="isSubmitting || !isEdited"
-      >
-        {{ isSubmitting ? messages.order.saving : messages.order.save }}
-      </Button>
-      <Button
-        v-if="isEdited"
-        type="button"
-        variant="outline"
-        class="touch-target"
-        @click="emit('discard')"
-      >
-        {{ messages.order.discard }}
-      </Button>
-      <p v-if="isEdited" class="text-sm">{{ messages.order.unsaved }}</p>
-      <p v-else-if="isSaved" role="status" class="text-sm">{{ messages.order.saved }}</p>
-    </div>
+    <EditControls
+      :texts="{ ...messages.order, submit: messages.order.save, submitting: messages.order.saving }"
+      :is-edited="isEdited"
+      :was-saved="isSaved"
+      :is-submitting="isSubmitting"
+      @discard="emit('discard')"
+    />
   </form>
 </template>

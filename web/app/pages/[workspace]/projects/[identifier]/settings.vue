@@ -56,6 +56,7 @@ async function retry(): Promise<void> {
       :project="project"
       :members="members"
       :workflows="workflows"
+      :reload-workflows="reloadWorkflows"
       @changed="replaceProject"
     />
     <ProjectLifecycle v-if="treeEntry" :project="treeEntry" />

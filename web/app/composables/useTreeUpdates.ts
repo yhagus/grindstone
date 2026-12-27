@@ -3,9 +3,12 @@ import type { Middleware } from "openapi-fetch";
 /** What `useWorkspaceTree()` itself loads. To load it again after a refusal of this would never end. */
 const TREE_PATH = "/api/v1/workspaces/{workspaceId}/tree";
 
-/** A change below these paths can change what is in the tree or what the user may do there. */
+/**
+ * A change below these paths can change what is in the tree or what the user may do there. In a workflow,
+ * only what gives transitions to roles or takes them away does.
+ */
 const TREE_CHANGE_PATHS =
-  /^\/api\/v1\/workspaces\/\{workspaceId\}\/(projects|folders|lists|trash|scopes|roles|workflows\/\{workflowId\}\/(grants|transitions\/\{transitionId\}))(\/|$)/;
+  /^\/api\/v1\/workspaces\/\{workspaceId\}\/((projects|folders|lists|trash|scopes|roles)(\/|$)|workflows\/\{workflowId\}\/(grants|retirement|transitions\/\{transitionId\})$)/;
 
 /**
  * Loads the tree of the open workspace again whenever it may have changed: when the user goes to another

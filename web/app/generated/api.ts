@@ -487,6 +487,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspace-invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the open invitations the caller can accept, the newest first. Needs the Staff identity. */
+        get: operations["MembershipService_ListReceivedInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspace-invitations/{invitationId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Makes the caller a member and returns the workspace. Fails with 409 WORKSPACE_INVITATION_CLOSED once the invitation was accepted, revoked or expired, and with 404 NOT_FOUND for anyone it is not meant for. */
+        post: operations["MembershipService_AcceptWorkspaceInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -521,6 +555,92 @@ export interface paths {
         head?: never;
         /** @description Changes the given fields, as the owner. A former address keeps leading to the workspace. Fails with 403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409 WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN. */
         patch: operations["WorkspaceService_UpdateWorkspace"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the invitations into a workspace with the newest first, for its owner. */
+        get: operations["MembershipService_ListWorkspaceInvitations"];
+        put?: never;
+        /** @description Invites a Staff user, as the owner, and revokes the open invitation for the same address. No mail is sent. The answer does not tell whether the address has an account. Fails with 409 WORKSPACE_MEMBER_EXISTS when a member has the address. */
+        post: operations["MembershipService_IssueWorkspaceInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Ends an open invitation, as the owner. Any other answers 404 NOT_FOUND. */
+        delete: operations["MembershipService_WithdrawWorkspaceInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ends the caller's own membership and revokes the open invitations for them. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner. */
+        post: operations["MembershipService_LeaveWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the members of a workspace by name. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["MembershipService_ListMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Ends a membership and revokes the open invitations for that user, as the owner. Fails with 409 WORKSPACE_OWNER_PROTECTED for the owner, 404 NOT_FOUND for a user who is not a member and 403 AUTH_FORBIDDEN when the caller is another member. */
+        delete: operations["MembershipService_RemoveMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/health": {
@@ -582,6 +702,15 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        MembershipServiceIssueWorkspaceInvitationBody: {
+            /** Format: email */
+            email: string;
+        };
+        ReceivedInvitationViewWorkspace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         RoleServiceUpdateRoleBody: {
             name?: string;
             description?: string;
@@ -597,13 +726,6 @@ export interface components {
             password?: string;
             roleIds?: components["schemas"]["v1RoleIds"];
             emailVerified?: boolean;
-        };
-        UserSessionViewUser: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            /** Format: email */
-            email: string;
         };
         UserViewIdentity: {
             /** @enum {string} */
@@ -734,8 +856,26 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        v1ListMembersResponse: {
+            items: components["schemas"]["v1MemberView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListMySessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
+        v1ListReceivedInvitationsResponse: {
+            items: components["schemas"]["v1ReceivedInvitationView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
         v1ListSessionsResponse: {
             items: components["schemas"]["v1UserSessionView"][];
@@ -749,6 +889,15 @@ export interface components {
         v1ListUserSessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListUsersResponse: {
             items: components["schemas"]["v1UserView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListWorkspaceInvitationsResponse: {
+            items: components["schemas"]["v1WorkspaceInvitationView"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -786,7 +935,32 @@ export interface components {
             tokenType: "Bearer";
             user: components["schemas"]["v1UserView"];
         };
+        v1MemberView: {
+            /** Format: uuid */
+            id: string;
+            user: components["schemas"]["v1MemberViewUser"];
+            isOwner: boolean;
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        v1MemberViewUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
+        };
         v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
+        /** @description ReceivedInvitationView is what the invited user sees. */
+        v1ReceivedInvitationView: {
+            /** Format: uuid */
+            id: string;
+            workspace: components["schemas"]["ReceivedInvitationViewWorkspace"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         v1RefreshRequest: {
             refreshToken?: string;
         };
@@ -900,7 +1074,14 @@ export interface components {
              * @enum {string}
              */
             activeIdentity: "" | "administrator" | "staff";
-            user: components["schemas"]["UserSessionViewUser"];
+            user: components["schemas"]["v1UserSessionViewUser"];
+        };
+        v1UserSessionViewUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
         };
         v1UserView: {
             /** Format: uuid */
@@ -927,6 +1108,29 @@ export interface components {
         v1VerifyEmailRequest: {
             token: string;
         };
+        /**
+         * @description WorkspaceInvitationView is what a manager of the workspace sees. It does not
+         *     tell whether the address has an account.
+         */
+        v1WorkspaceInvitationView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            /**
+             * @description Only an open invitation can be accepted or revoked.
+             * @enum {string}
+             */
+            status: "open" | "expired" | "accepted" | "revoked";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
         v1WorkspaceView: {
             /** Format: uuid */
             id: string;
@@ -944,7 +1148,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
             details?: {
@@ -2198,6 +2402,71 @@ export interface operations {
             };
         };
     };
+    MembershipService_ListReceivedInvitations: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Invitations per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListReceivedInvitationsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MembershipService_AcceptWorkspaceInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkspaceView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkspaceService_ListWorkspaces: {
         parameters: {
             query?: {
@@ -2319,6 +2588,202 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1WorkspaceView"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MembershipService_ListWorkspaceInvitations: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Invitations per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWorkspaceInvitationsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MembershipService_IssueWorkspaceInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipServiceIssueWorkspaceInvitationBody"];
+            };
+        };
+        responses: {
+            /** @description The invitation was issued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkspaceInvitationView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MembershipService_WithdrawWorkspaceInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MembershipService_LeaveWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MembershipService_ListMembers: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Members per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListMembersResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MembershipService_RemoveMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

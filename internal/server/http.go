@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/go-kratos/kratos/v3/transport"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -37,6 +38,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	settingsv1.RegisterSettingsServiceHTTPServer(srv, services.Settings)
 	invitationv1.RegisterInvitationServiceHTTPServer(srv, services.Invitations)
 	workspacev1.RegisterWorkspaceServiceHTTPServer(srv, services.Workspaces)
+	workspacev1.RegisterMembershipServiceHTTPServer(srv, services.Memberships)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	if docsEnabled {
 		registerDocs(srv)
@@ -49,7 +51,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
-	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
+	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
 		w.WriteHeader(http.StatusNoContent)
 		_, err := w.Write(nil)
 		return err
@@ -74,8 +76,13 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceView:
+	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView:
 		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
+		}
+	case *workspacev1.WorkspaceView:
+		// Other operations answer a POST with a workspace that exists already.
+		if tr, ok := transport.FromServerContext(r.Context()); ok && tr.Operation() == workspacev1.OperationWorkspaceServiceCreateWorkspace {
 			w.WriteHeader(http.StatusCreated)
 		}
 	}

@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// WorkspaceService creates workspaces and shows them to their members.
+service WorkspaceService {
+  rpc CreateWorkspace(CreateWorkspaceRequest) returns (WorkspaceView) {
+    option (google.api.http) = {post: "/api/v1/workspaces" body: "*"};
+    option (api.policy.v1.access) = {permission: "workspaces:create"};
+  }
+  rpc ListWorkspaces(ListWorkspacesRequest) returns (ListWorkspacesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetWorkspace(GetWorkspaceRequest) returns (WorkspaceView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateWorkspace(UpdateWorkspaceRequest) returns (WorkspaceView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc FindWorkspace(FindWorkspaceRequest) returns (WorkspaceView) {
+    option (google.api.http) = {get: "/api/v1/workspace-addresses/{slug}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListInstallationWorkspaces(ListInstallationWorkspacesRequest) returns (ListInstallationWorkspacesResponse) {
+    option (google.api.http) = {get: "/api/v1/admin/workspaces"};
+    option (api.policy.v1.access) = {permission: "workspaces:read"};
+  }
+}
+
+message WorkspaceView {
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+  string owner_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message CreateWorkspaceRequest {
+  string name = 1 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string slug = 2 [(buf.validate.field).string = {min_len: 2 max_len: 40 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
+  optional string owner_email = 3 [(buf.validate.field).string.email = true];
+}
+message ListWorkspacesRequest {
+  optional int32 page = 1 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 2 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListWorkspacesResponse {
+  repeated WorkspaceView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message GetWorkspaceRequest { string workspace_id = 1; }
+message UpdateWorkspaceRequest {
+  string workspace_id = 1;
+  optional string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string slug = 3 [(buf.validate.field).string = {min_len: 2 max_len: 40 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
+}
+message FindWorkspaceRequest {
+  string slug = 1 [(buf.validate.field).string = {min_len: 2 max_len: 40 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
+}
+
+// InstallationWorkspaceView is what an Administrator sees of a workspace,
+// whose content and members stay private.
+message InstallationWorkspaceView {
+  message Owner {
+    string id = 1;
+    string name = 2;
+    string email = 3;
+  }
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+  Owner owner = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+message ListInstallationWorkspacesRequest {
+  optional int32 page = 1 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 2 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListInstallationWorkspacesResponse {
+  repeated InstallationWorkspaceView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}

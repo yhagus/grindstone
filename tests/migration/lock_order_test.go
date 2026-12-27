@@ -95,6 +95,19 @@ func testLockOrder(t *testing.T) {
 				t.Errorf("user holds %s, want %s", got, want)
 			}
 		})
+		// A workspace must not get an owner who stops being eligible meanwhile.
+		t.Run("the end of an owner, then a workspace for them", func(t *testing.T) {
+			for name, end := range map[string]func(id string) func() error{
+				"disabled": func(id string) func() error {
+					return request("PUT", "users/"+id+"/identities/staff", `{"enabled":false}`, a.token, 200)
+				},
+				"deleted": func(id string) func() error { return request("DELETE", "users/"+id, "", a.token, 204) },
+			} {
+				name = fmt.Sprintf("owner-%s-%d", name, round)
+				u := a.create(t, name)
+				meet(t, "users", u.ID, end(u.ID), request("POST", "workspaces", workspaceBody(name, name), a.token, 409))
+			}
+		})
 		t.Run("a new holder, then a first grant", func(t *testing.T) {
 			name := fmt.Sprintf("joining%d", round)
 			b, _ := apiHTTP(t, a.base, "POST", "roles", `{"name":"`+name+`","permissions":[]}`, a.token, 201, "")

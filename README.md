@@ -311,9 +311,9 @@ only provider and permits both.
 
 The replies of login, refresh and `GET /api/v1/auth/me` hold `activeIdentity`
 and `availableIdentities`. The roles and permissions of the profile are those of
-the active identity. Each permission works under one identity, set in
-`internal/biz/role.go`: all current ones need `administrator`, so Staff cannot use
-them even when a role grants them.
+the active identity. `internal/biz/role.go` sets the identities each permission
+works under: `workspaces:create` works under both, and all others need
+`administrator`, so Staff cannot use them even when a role grants them.
 
 Each protected request checks the identities again. When the active one is no
 longer available, access tokens fail with 401 `AUTH_UNAUTHENTICATED`. A refresh
@@ -337,22 +337,26 @@ identity.
 
 Assigning roles through `roleIds` also sets the identities:
 
-- `admin` and roles with grants belong to `administrator`, other roles to `staff`.
-  The `user` role always belongs to `staff`, and to both while it has grants.
-- A custom role that gets its first grant or loses its last one takes its users
+- `admin` and roles with a grant that only an Administrator can use belong to
+  `administrator`, other roles to `staff`. A role with `workspaces:create` alone
+  therefore lets Staff create workspaces. The `user` role always belongs to
+  `staff`, and to both while it has a grant only an Administrator can use.
+- A custom role that gets its first grant of that kind or loses its last one takes its users
   along: their assignments move to `administrator` or to `staff`, by the rules below.
   Who loses `administrator` gets 401 on the next request and continues as Staff
   after a refresh. Who gains it can switch to it.
 - Editing the grants of the `user` role changes no existing assignment, because it
-  would make every registered user an Administrator. They apply to users who
-  are assigned the role afterwards through `roleIds`.
+  would make every registered user an Administrator. Those only an Administrator
+  can use apply to users who are assigned the role afterwards through `roleIds`.
+  `workspaces:create` applies to every holder at once.
 - An assignment adds a missing identity but never enables a disabled one. A
   user left without an administrator role loses that identity, unless it is
   disabled, and a user left without any becomes Staff.
 - Editing a role reactivates nobody: a holder whose identities are all disabled
   receives the new one disabled too.
 
-`00008_user_identities.sql` applies the same rule to existing accounts. IDs,
+`00008_user_identities.sql` applies the same rule to existing accounts, with
+every grant of that time belonging to `administrator`. IDs,
 passwords, roles and sessions stay. Undoing it removes the roles of disabled
 identities, so a disabled Administrator does not regain them. The former schema
 cannot disable an account, so users with both identities disabled can sign in
@@ -388,6 +392,43 @@ A custom role with every permission does not count.
 A change that could remove an Administrator must go through `keepAdministrator` in
 `internal/data/settings.go`, before its transaction locks anything else.
 `lockSettings` there documents the order in which transactions lock rows.
+
+### Workspaces
+
+A workspace separates the members and information of one organization from those
+of another. It has one owner, who is always a member, and an address (`slug`) such
+as `atlas`.
+
+| Operation | Who | Does |
+| --- | --- | --- |
+| `POST /api/v1/workspaces` with `{"name": "Atlas", "slug": "atlas", "ownerEmail": "owner@example.com"}` | `workspaces:create` | Creates a workspace with its owner as the first member |
+| `GET /api/v1/workspaces` | Staff | Lists the workspaces the caller is a member of, by name |
+| `GET /api/v1/workspaces/{workspaceId}` | Member | Shows a workspace |
+| `PATCH /api/v1/workspaces/{workspaceId}` with `{"name": "Atlas", "slug": "atlas"}` | Owner | Changes the given fields |
+| `GET /api/v1/workspace-addresses/{slug}` | Member | Finds a workspace by its current or a former address |
+| `GET /api/v1/admin/workspaces` | `workspaces:read` | Lists every workspace with its owner, without content or members |
+
+- An Administrator has to name the owner. For Staff, `ownerEmail` defaults to
+  their own account. The owner needs an account with an enabled `staff` identity,
+  otherwise the answer is 409 `WORKSPACE_OWNER_INELIGIBLE` and nothing is stored.
+- To let Staff create workspaces, give them a role with `workspaces:create` as its
+  only grant.
+- Creating a workspace for somebody else gives no access to it. Members and the
+  owner need a session under `staff`: under `administrator`, member operations
+  answer 403 `AUTH_FORBIDDEN`, even to somebody who is also a member.
+- To anyone who is not a member, a workspace answers 404 `NOT_FOUND`, like one that does
+  not exist. A member who is not the owner gets 403 `AUTH_FORBIDDEN` for a change.
+- An address has 2 to 40 lower-case letters, digits and single dashes between them.
+  Names of pages and server routes answer 409 `WORKSPACE_SLUG_RESERVED`: add
+  the first path segment of a new page or route to `reservedSlugs` in
+  `internal/biz/workspace.go`.
+- After a rename the former address keeps leading to the workspace, whose ID never
+  changes. No other workspace can take it, so it answers 409 `WORKSPACE_SLUG_TAKEN`
+  there. The workspace itself can return to it.
+
+A new operation on a workspace declares `staff: true` as its access and
+checks membership itself: start reads at `memberWorkspaces` in
+`internal/data/workspace.go` and changes at `LockWorkspace`.
 
 ## Health and caching
 
@@ -527,7 +568,7 @@ pipeline does not replace this review.
 ## Request and response conventions
 
 Import `buf/validate/validate.proto` for request rules. The server normalizes
-email, name, description, search and approved domains before validation. Use optional int32
+email, owner email, name, description, search and approved domains before validation. Use optional int32
 fields for `page` and `limit` so missing values default to 1 and 20.
 For updates, use optional scalars and wrap each repeated field in a message
 with a single repeated field called `values`. HTTP clients send a plain array.
@@ -630,7 +671,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request

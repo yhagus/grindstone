@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/admin/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists every workspace of the installation with its owner, by name. */
+        get: operations["WorkspaceService_ListInstallationWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/admission": {
         parameters: {
             query?: never;
@@ -453,6 +470,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspace-addresses/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the workspace at a current or former address. Compare its slug to recognize a former one. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["WorkspaceService_FindWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the workspaces the caller is a member of, by name. Needs the Staff identity. */
+        get: operations["WorkspaceService_ListWorkspaces"];
+        put?: never;
+        /** @description Creates a workspace with its owner as the first member. An Administrator has to name the owner and gets no access to the content. For Staff the owner defaults to the caller. Fails with 409 WORKSPACE_OWNER_INELIGIBLE unless the owner has an enabled Staff identity, 409 WORKSPACE_SLUG_RESERVED for an address the application uses, and 409 WORKSPACE_SLUG_TAKEN for one that another workspace has or had. */
+        post: operations["WorkspaceService_CreateWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["WorkspaceService_GetWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields, as the owner. A former address keeps leading to the workspace. Fails with 403 AUTH_FORBIDDEN for another member, 404 NOT_FOUND for anyone else, 409 WORKSPACE_SLUG_RESERVED and 409 WORKSPACE_SLUG_TAKEN. */
+        patch: operations["WorkspaceService_UpdateWorkspace"];
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -505,6 +575,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        InstallationWorkspaceViewOwner: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
+        };
         RoleServiceUpdateRoleBody: {
             name?: string;
             description?: string;
@@ -539,6 +616,11 @@ export interface components {
             id: string;
             name: string;
         };
+        WorkspaceServiceUpdateWorkspaceBody: {
+            name?: string;
+            /** @description The address of the workspace in lower-case letters, digits and single dashes, such as atlas-team. */
+            slug?: string;
+        };
         v1AcceptInvitationRequest: {
             token: string;
             name: string;
@@ -571,6 +653,16 @@ export interface components {
             roleIds?: components["schemas"]["v1RoleIds"];
             emailVerified?: boolean;
         };
+        v1CreateWorkspaceRequest: {
+            name: string;
+            /** @description The address of the workspace in lower-case letters, digits and single dashes, such as atlas-team. */
+            slug: string;
+            /**
+             * Format: email
+             * @description The address of the owner's account. Required for an Administrator.
+             */
+            ownerEmail?: string;
+        };
         v1EmailDomains: string[];
         v1ForgotPasswordRequest: {
             /** Format: email */
@@ -583,6 +675,19 @@ export interface components {
              */
             registrationMode: "closed" | "invitation_only" | "open" | "approved_domains";
             localSignInEnabled: boolean;
+        };
+        /**
+         * @description InstallationWorkspaceView is what an Administrator sees of a workspace,
+         *     whose content and members stay private.
+         */
+        v1InstallationWorkspaceView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            owner: components["schemas"]["InstallationWorkspaceViewOwner"];
+            /** Format: date-time */
+            createdAt: string;
         };
         v1InvitationView: {
             /** Format: uuid */
@@ -611,6 +716,15 @@ export interface components {
             invitation: components["schemas"]["v1InvitationView"];
             token: string;
         };
+        v1ListInstallationWorkspacesResponse: {
+            items: components["schemas"]["v1InstallationWorkspaceView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListInvitationsResponse: {
             items: components["schemas"]["v1InvitationView"][];
             /** Format: int32 */
@@ -621,7 +735,7 @@ export interface components {
             limit: number;
         };
         v1ListMySessionsResponse: components["schemas"]["v1SessionView"][];
-        v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke")[];
+        v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
         v1ListSessionsResponse: {
             items: components["schemas"]["v1UserSessionView"][];
@@ -635,6 +749,15 @@ export interface components {
         v1ListUserSessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListUsersResponse: {
             items: components["schemas"]["v1UserView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListWorkspacesResponse: {
+            items: components["schemas"]["v1WorkspaceView"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -663,7 +786,7 @@ export interface components {
             tokenType: "Bearer";
             user: components["schemas"]["v1UserView"];
         };
-        v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke")[];
+        v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
         v1RefreshRequest: {
             refreshToken?: string;
         };
@@ -687,7 +810,7 @@ export interface components {
             id: string;
             name: string;
             description: string;
-            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke")[];
+            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
             isSystem: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -787,7 +910,7 @@ export interface components {
             name: string;
             emailVerified: boolean;
             roles: components["schemas"]["UserViewRole"][];
-            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke")[];
+            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -804,11 +927,24 @@ export interface components {
         v1VerifyEmailRequest: {
             token: string;
         };
+        v1WorkspaceView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The current address of the workspace. */
+            slug: string;
+            /** Format: uuid */
+            ownerId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         ErrorResponse: {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field. Present only for VALIDATION_FAILED. */
             details?: {
@@ -826,6 +962,40 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    WorkspaceService_ListInstallationWorkspaces: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Workspaces per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListInstallationWorkspacesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     AuthService_GetAdmission: {
         parameters: {
             query?: never;
@@ -1985,6 +2155,170 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceService_FindWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkspaceView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceService_ListWorkspaces: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Workspaces per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWorkspacesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceService_CreateWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1CreateWorkspaceRequest"];
+            };
+        };
+        responses: {
+            /** @description The workspace was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkspaceView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceService_GetWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkspaceView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkspaceService_UpdateWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceServiceUpdateWorkspaceBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkspaceView"];
+                };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

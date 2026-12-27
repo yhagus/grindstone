@@ -37,6 +37,8 @@ const (
 	AuditInvitationIssue      AuditAction = "invitation.issue"
 	AuditInvitationRevoke     AuditAction = "invitation.revoke"
 	AuditInvitationAccept     AuditAction = "invitation.accept"
+	AuditWorkspaceCreate      AuditAction = "workspace.create"
+	AuditWorkspaceUpdate      AuditAction = "workspace.update"
 )
 
 // AuditOutcome says whether an audited operation succeeded.
@@ -54,6 +56,7 @@ const (
 	TargetSession    = "session"
 	TargetSettings   = "settings"
 	TargetInvitation = "invitation"
+	TargetWorkspace  = "workspace"
 )
 
 // AuditContext is who made a request and how to find it in other telemetry.

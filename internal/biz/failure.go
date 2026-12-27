@@ -48,6 +48,16 @@ const (
 	// InvitationUnavailable rejects issuing and accepting invitations outside
 	// local mail mode.
 	InvitationUnavailable Failure = "INVITATION_UNAVAILABLE"
+	// WorkspaceOwnerRequired rejects a workspace that an Administrator creates
+	// without naming its owner.
+	WorkspaceOwnerRequired Failure = "WORKSPACE_OWNER_REQUIRED"
+	// WorkspaceOwnerIneligible rejects an owner without an account or an enabled
+	// Staff identity. It does not say which.
+	WorkspaceOwnerIneligible Failure = "WORKSPACE_OWNER_INELIGIBLE"
+	// WorkspaceSlugReserved rejects an address the application uses itself.
+	WorkspaceSlugReserved Failure = "WORKSPACE_SLUG_RESERVED"
+	// WorkspaceSlugTaken rejects an address another workspace has or had.
+	WorkspaceSlugTaken Failure = "WORKSPACE_SLUG_TAKEN"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.

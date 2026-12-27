@@ -14,6 +14,7 @@ import (
 	invitationv1 "grindstone/api/invitation/v1"
 	rolev1 "grindstone/api/role/v1"
 	settingsv1 "grindstone/api/settings/v1"
+	workspacev1 "grindstone/api/workspace/v1"
 	"grindstone/internal/biz"
 	"grindstone/internal/service"
 )
@@ -35,6 +36,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	authv1.RegisterSessionServiceHTTPServer(srv, &service.SessionService{Auth: auth.Auth})
 	settingsv1.RegisterSettingsServiceHTTPServer(srv, services.Settings)
 	invitationv1.RegisterInvitationServiceHTTPServer(srv, services.Invitations)
+	workspacev1.RegisterWorkspaceServiceHTTPServer(srv, services.Workspaces)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	if docsEnabled {
 		registerDocs(srv)
@@ -72,7 +74,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse:
+	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceView:
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}

@@ -42,6 +42,7 @@ var allPermissions = []string{
 	"invitations:create", "invitations:read", "invitations:revoke",
 	"roles:create", "roles:delete", "roles:read", "roles:update", "sessions:read", "sessions:revoke",
 	"settings:read", "settings:update", "users:create", "users:delete", "users:read", "users:update",
+	"workspaces:create", "workspaces:read",
 }
 
 // legacyPermissions are those that existed before the upgrade.
@@ -183,6 +184,16 @@ func TestIdentityUpgrade(t *testing.T) {
 		administrator := signInAs(t, base, "admin@legacy.test", legacyPassword)
 		requireAdmission(t, base, administrator.AccessToken, invitationOnly, `{"registrationMode":"invitation_only","localSignInEnabled":true}`)
 		authHTTP(t, base, "POST", "register", `{"email":"visitor@legacy.test","password":"visitor-secret","name":"Visitor"}`, "", 403, "AUTH_REGISTRATION_CLOSED")
+	})
+	t.Run("an earlier account can own a workspace", func(t *testing.T) {
+		administrator := signInAs(t, base, "admin@legacy.test", legacyPassword)
+		b, _ := apiHTTP(t, base, "POST", "workspaces", `{"name":"Upgraded","slug":"upgraded","ownerEmail":"member@legacy.test"}`, administrator.AccessToken, 201, "")
+		created := decoded[workspace](t, b)
+		member := signInAs(t, base, "member@legacy.test", legacyPassword)
+		b, _ = apiHTTP(t, base, "GET", "workspace-addresses/upgraded", "", member.AccessToken, 200, "")
+		if got := decoded[workspace](t, b); got != created || got.OwnerID != users["member"].ID {
+			t.Errorf("the owner reads %+v, want %+v", got, created)
+		}
 	})
 	for _, account := range legacyAccounts {
 		t.Run(account.name, func(t *testing.T) {

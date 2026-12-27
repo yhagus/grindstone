@@ -19,7 +19,7 @@ const emit = defineEmits<{
 
 const messages = useMessages(statusCategoryMessages);
 const common = useMessages(accessManagementMessages);
-const { categories, reload } = useStatusCategories(props.workspaceId);
+const { reload, show } = useStatusCategories(props.workspaceId);
 const { loadCategories, changeCategory } = useStatusCategoryRequests(props.workspaceId);
 
 /** The state that the edit started from, which can be older than `props.category`. */
@@ -58,7 +58,7 @@ async function showCurrent(): Promise<void> {
   const category = current.find(({ id }) => id === original.value.id);
   if (category) continueFrom(category, original.value);
   hasConflict.value = true;
-  categories.value = current;
+  await show(current);
 }
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {

@@ -6,7 +6,7 @@ const props = defineProps<{ workspaceId: string }>();
 
 const messages = useMessages(statusCategoryMessages);
 const { describeApiError } = useApiErrorMessages();
-const { categories } = useStatusCategories(props.workspaceId);
+const { categories, show } = useStatusCategories(props.workspaceId);
 const { arranged, isEdited, isSaved, move, save, discard } = useStatusCategoryOrder(
   props.workspaceId,
 );
@@ -32,9 +32,8 @@ const problem = computed(() => {
 });
 
 function handleSaved(saved: StatusCategory): void {
-  categories.value = categories.value?.map((category) =>
-    category.id === saved.id ? saved : category,
-  );
+  const current = categories.value ?? [];
+  void show(current.map((category) => (category.id === saved.id ? saved : category)));
   outcome.value = { kind: "saved", name: saved.name };
 }
 

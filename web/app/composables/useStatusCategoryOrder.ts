@@ -12,7 +12,7 @@ interface StatusCategoryOrder {
 
 /** Arranges the status categories of a workspace. Nothing is sent before `save()`. */
 export function useStatusCategoryOrder(workspaceId: string): StatusCategoryOrder {
-  const { categories } = useStatusCategories(workspaceId);
+  const { categories, show } = useStatusCategories(workspaceId);
   const { loadCategories, arrangeCategories } = useStatusCategoryRequests(workspaceId);
   const { arrangedIds, originalIds, isEdited, move, continueFrom, discard } = useArrangement(() =>
     listIds(categories.value ?? []),
@@ -25,9 +25,9 @@ export function useStatusCategoryOrder(workspaceId: string): StatusCategoryOrder
     ),
   );
 
-  function showCurrent(current: StatusCategory[]): void {
+  async function showCurrent(current: StatusCategory[]): Promise<void> {
     continueFrom(listIds(current));
-    categories.value = current;
+    await show(current);
   }
 
   return {
@@ -41,10 +41,11 @@ export function useStatusCategoryOrder(workspaceId: string): StatusCategoryOrder
     async save() {
       if (!isEdited.value) return;
       try {
-        showCurrent(await arrangeCategories(arrangedIds.value, originalIds.value));
+        await showCurrent(await arrangeCategories(arrangedIds.value, originalIds.value));
         wasSaved.value = true;
       } catch (failure) {
-        if (isRefusal(failure, "STATUS_CATEGORY_CHANGED")) showCurrent(await loadCategories());
+        if (isRefusal(failure, "STATUS_CATEGORY_CHANGED"))
+          await showCurrent(await loadCategories());
         throw failure;
       }
     },

@@ -2,6 +2,7 @@
 export const commonMessages = defineMessages({
   en: {
     language: "Language",
+    close: "Close",
     skipToContent: "Skip to content",
     accountNavigation: "Account",
     dashboard: "Dashboard",
@@ -16,6 +17,7 @@ export const commonMessages = defineMessages({
   },
   id: {
     language: "Bahasa",
+    close: "Tutup",
     skipToContent: "Langsung ke konten",
     accountNavigation: "Akun",
     dashboard: "Dasbor",

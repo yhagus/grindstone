@@ -5,8 +5,8 @@ import { commonMessages } from "~/messages/common";
 defineProps<{ homePath: string; dashboardName?: string }>();
 /**
  * `context` stands beside the name of the dashboard. `navigation` holds the links of the layout,
- * beside the language switcher. `sidebar` goes beside the
- * page on a wide screen and above it on a narrow one.
+ * beside the choice of language and appearance. `sidebar` goes beside the page on a wide screen and
+ * above it on a narrow one.
  */
 defineSlots<{
   default(): unknown;
@@ -43,6 +43,7 @@ const messages = useMessages(commonMessages);
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium">
           <slot name="navigation" />
           <LanguageSwitcher />
+          <AppearanceDialog />
         </div>
       </div>
     </header>

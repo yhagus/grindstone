@@ -4,7 +4,7 @@ import { customFieldMessages } from "~/messages/customFields";
 /**
  * Enters a value for a custom field of any type. The model is the value as the API takes it, and `null`
  * for none. `label` replaces the name of the field. With `listId`, it offers the people who could be
- * assigned in that list, otherwise every member. Fields for work items only say what they are for.
+ * assigned in that list, otherwise every member.
  */
 const props = defineProps<{
   field: CustomField;
@@ -118,10 +118,16 @@ function findColor(optionId: string): string {
       :error="error"
     />
   </template>
-  <div v-else-if="type === 'work_items'" class="space-y-2 text-sm">
-    <p class="font-medium">{{ label }}</p>
-    <p class="text-muted-foreground">{{ messages.value.workItems }}</p>
-  </div>
+  <template v-else-if="type === 'work_items'">
+    <WorkItemPicker
+      v-if="workspace"
+      v-model="ids"
+      :workspace-id="workspace.id"
+      :label="label"
+      :most="MOST_REFERENCES"
+      :error="error"
+    />
+  </template>
   <TextField
     v-else
     v-model="text"

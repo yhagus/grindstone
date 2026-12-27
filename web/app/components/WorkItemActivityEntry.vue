@@ -1,11 +1,19 @@
 <script setup lang="ts">
+import { customFieldMessages } from "~/messages/customFields";
 import { workItemMessages } from "~/messages/workItems";
 
 /** One entry in the history of a work item: who changed what, when, with the values before and after. */
-const props = defineProps<{ entry: WorkItemActivity }>();
+const props = defineProps<{
+  entry: WorkItemActivity;
+  workspaceId: string;
+  /** The definitions of the custom fields. One that is deleted since shows its key. */
+  customFields: readonly CustomField[];
+}>();
 
 const messages = useMessages(workItemMessages);
+const customTexts = useMessages(customFieldMessages);
 const { formatCalendarDate, formatDateTime } = useDates();
+const describeFieldValue = useFieldValueTexts(props.workspaceId);
 
 const actor = computed(() => props.entry.actor.name ?? messages.value.details.deletedUser);
 const action = computed(() => {
@@ -27,15 +35,38 @@ const fieldNames = computed(() => {
   const { fields } = messages.value;
   const names = new Map<string, string>([["status", fields.status]]);
   for (const field in WORK_ITEM_FIELD_KEYS) {
-    if (isWorkItemField(field)) names.set(WORK_ITEM_FIELD_KEYS[field], fields[field]);
+    if (isStandardWorkItemField(field)) names.set(WORK_ITEM_FIELD_KEYS[field], fields[field]);
   }
+  for (const { key, name } of props.customFields) names.set(key, name);
   return names;
 });
 
 function readValue(field: string, raw: unknown): string {
-  const texts = readActivityValue(raw);
-  const isDate = field === "start_date" || field === "due_date";
-  return texts.map((text) => (isDate ? formatCalendarDate(text) : text)).join(", ");
+  const parts = readActivityValue(raw);
+  const texts = parts.flatMap((part) => {
+    if (part.kind === "hidden") return [];
+    return part.kind === "name" ? part.name : describePlainValue(field, part.value);
+  });
+  const hiddenCount = parts.filter(({ kind }) => kind === "hidden").length;
+  if (hiddenCount > 0) texts.push(messages.value.history.hiddenItems(hiddenCount));
+  return texts.join(", ");
+}
+
+/** Writes a value that is no reference, in the formats of the user. */
+function describePlainValue(key: string, value: string | boolean): string {
+  const customField = findCustomField(key);
+  if (customField) return describeFieldValue(customField, value) ?? "";
+  if (typeof value === "boolean")
+    return value ? customTexts.value.value.yes : customTexts.value.value.no;
+  return key === "start_date" || key === "due_date" ? formatCalendarDate(value) : value;
+}
+
+function findCustomField(key: string): CustomField | undefined {
+  return props.customFields.find((field) => field.key === key);
+}
+
+function isLongText(key: string): boolean {
+  return key === "description" || findCustomField(key)?.type === "long_text";
 }
 
 function describeChange(before: string, after: string): string {
@@ -56,7 +87,7 @@ function describeChange(before: string, after: string): string {
     <ul v-if="changes.length > 0" class="space-y-1">
       <li v-for="{ field, name, before, after } in changes" :key="field" class="wrap-anywhere">
         <span class="font-medium">{{ name }}</span>
-        <details v-if="field === 'description'">
+        <details v-if="isLongText(field)">
           <summary class="touch-target cursor-pointer rounded-sm">
             {{ messages.history.showText }}
           </summary>

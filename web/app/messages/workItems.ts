@@ -69,7 +69,7 @@ export const workItemMessages = defineMessages({
       permissionChanged:
         "Nothing was created, because you may no longer set every field. The form now has only those that you may set. Check it, then create the work item again.",
       requiredFields: (fields: string) =>
-        `Nothing was created. This list needs a value in ${fields}, and the field has no default. Ask somebody who manages the list to add one.`,
+        `Nothing was created. This list needs a value in ${fields}, which you may not fill in. Ask somebody who manages the list to add a default.`,
       hiddenFields:
         "Nothing was created. This list needs a value in a field that you may not view. Ask somebody who manages the list.",
     },
@@ -115,11 +115,17 @@ export const workItemMessages = defineMessages({
       kinds: {
         created: "created the work item",
         updated: "changed the work item",
+        transitioned: "moved the work item to another status",
         status_replaced: "replaced the status, because the workflow changed",
       },
       set: (value: string) => `set to ${value}`,
       replaced: (before: string, after: string) => `from ${before} to ${after}`,
       cleared: (before: string) => `removed, was ${before}`,
+      /** Stands for work items that the user may not view. */
+      hiddenItems: (count: number) =>
+        count === 1
+          ? "a work item that you may not view"
+          : `${count} work items that you may not view`,
       before: "Before",
       after: "After",
       /** Opens a long text. */
@@ -195,7 +201,7 @@ export const workItemMessages = defineMessages({
       permissionChanged:
         "Belum ada yang dibuat, karena Anda tidak lagi dapat mengisi setiap bidang. Formulir sekarang hanya memuat bidang yang dapat Anda isi. Periksa dahulu, lalu buat item kerja lagi.",
       requiredFields: (fields: string) =>
-        `Belum ada yang dibuat. Daftar ini memerlukan nilai untuk ${fields}, dan bidang itu tidak memiliki nilai bawaan. Minta orang yang mengelola daftar untuk menambahkannya.`,
+        `Belum ada yang dibuat. Daftar ini memerlukan nilai untuk ${fields}, yang tidak dapat Anda isi. Minta orang yang mengelola daftar untuk menambahkan nilai bawaan.`,
       hiddenFields:
         "Belum ada yang dibuat. Daftar ini memerlukan nilai dalam bidang yang tidak dapat Anda lihat. Minta bantuan orang yang mengelola daftar.",
     },
@@ -241,11 +247,13 @@ export const workItemMessages = defineMessages({
       kinds: {
         created: "membuat item kerja",
         updated: "mengubah item kerja",
+        transitioned: "memindahkan item kerja ke status lain",
         status_replaced: "mengganti status, karena alur kerjanya berubah",
       },
       set: (value: string) => `diisi dengan ${value}`,
       replaced: (before: string, after: string) => `dari ${before} menjadi ${after}`,
       cleared: (before: string) => `dihapus, sebelumnya ${before}`,
+      hiddenItems: (count: number) => `${count} item kerja yang tidak dapat Anda lihat`,
       before: "Sebelum",
       after: "Sesudah",
       showText: "Tampilkan teks",

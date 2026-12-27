@@ -49,6 +49,17 @@ export function toRequirementSubject({ kind, key = "" }: RequirementContent): st
   return `${kind}:${key}`;
 }
 
+/**
+ * The key of the field that somebody has to fill in to meet the requirement. `undefined` when it is about
+ * something else, or about a field that the user may not view.
+ */
+export function findRequiredFieldKey(requirement: DescribedRequirement): string | undefined {
+  const { kind, key, isHidden } = requirement;
+  if (isHidden) return undefined;
+  if (kind === "review_link") return kind;
+  return kind === "field" || kind === "custom_field" ? key : undefined;
+}
+
 /** The requirements as the API takes them, without the IDs that it gives. */
 export function toRequirementContents(
   requirements: readonly DescribedRequirement[],

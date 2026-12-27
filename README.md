@@ -711,7 +711,8 @@ retention of the workspace is over or somebody purges it. The paths follow `/api
 - `purgeAt` is when the cleanup removes it, see [Cleanup of the Trash](#cleanup-of-the-trash).
 
 A query on projects starts at `currentProjects` and one on folders and lists at `projectNodes`, in
-`internal/data`. Both leave the Trash out, and so do `actorAccess` and `VisibleRecords`.
+`internal/data`. Both leave the Trash out, and so do `ActorAccess`, `ActorWorkspaceAccess` and
+`VisibleRecords`. `actorAccess` below them does so only when its condition says it.
 
 ## Health and caching
 

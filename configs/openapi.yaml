@@ -1102,6 +1102,10 @@ openapiOptions:
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.workspace.v1.ListProjectListsRequest.limit
       option: {description: Lists per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListTrashRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListTrashRequest.limit
+      option: {description: Deletions per page from 1 to 100. Defaults to 20.}
     - field: api.workspace.v1.ListInstallationWorkspacesRequest.page
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.workspace.v1.ListInstallationWorkspacesRequest.limit

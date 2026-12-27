@@ -3305,6 +3305,7 @@
           },
           {
             "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
             "in": "query",
             "required": false,
             "type": "integer",
@@ -3312,6 +3313,7 @@
           },
           {
             "name": "limit",
+            "description": "Deletions per page from 1 to 100. Defaults to 20.",
             "in": "query",
             "required": false,
             "type": "integer",

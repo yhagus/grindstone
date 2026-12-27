@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
 import { findFaintParts } from "./support/contrast";
+import { openUserMenu } from "./support/dashboards";
 import { submitSignInForm } from "./support/signIn";
 
 const LIGHT = "rgb(255, 255, 255)";
@@ -220,6 +221,7 @@ test("keeps the choices on a page that does not exist and in a dashboard", async
   await submitSignInForm(page, account);
   await expect(page.getByRole("heading", { name: "Staff dashboard" })).toBeVisible();
   expect(await readBackground(page)).toBe(DARK);
+  await openUserMenu(page);
   await page.getByRole("button", { name: "Appearance" }).click();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
 });

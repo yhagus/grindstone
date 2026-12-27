@@ -1,53 +1,98 @@
-interface AdministrationPage {
-  path: string;
-  label: Record<Locale, string>;
-}
-
-interface AdministrationSection {
-  /** Missing for the pages above all sections. */
-  title?: Record<Locale, string>;
-  pages: AdministrationPage[];
-}
+import {
+  Building2,
+  Fingerprint,
+  KeyRound,
+  LayoutDashboard,
+  MailPlus,
+  MonitorSmartphone,
+  ShieldUser,
+  Users,
+} from "@lucide/vue";
 
 /**
- * The navigation of the Administrator dashboard, in the order of docs/adr/0003. A new page is one
- * more line here. A section without pages stays out of sight.
+ * The screens of the Administrator dashboard, in the order of docs/adr/0003. A new screen is one more
+ * destination here. A section stays out of sight while the user sees none of its destinations.
  */
-export const ADMINISTRATION_SECTIONS: AdministrationSection[] = [
+export const ADMINISTRATION_SECTIONS: DestinationSection[] = [
   {
-    pages: [{ path: "/admin", label: defineMessages({ en: "Overview", id: "Ikhtisar" }) }],
+    id: "start",
+    destinations: [
+      {
+        id: "overview",
+        path: "/admin",
+        label: defineMessages({ en: "Overview", id: "Ikhtisar" }),
+        icon: LayoutDashboard,
+        isFrequent: true,
+      },
+    ],
   },
   {
+    id: "access-management",
     title: defineMessages({ en: "Access Management", id: "Manajemen Akses" }),
-    pages: [
-      { path: "/admin/users", label: defineMessages({ en: "Users", id: "Pengguna" }) },
-      { path: "/admin/identities", label: defineMessages({ en: "Identities", id: "Identitas" }) },
+    destinations: [
       {
+        id: "users",
+        path: "/admin/users",
+        label: defineMessages({ en: "Users", id: "Pengguna" }),
+        icon: Users,
+        isFrequent: true,
+        visibleTo: "users:read",
+      },
+      {
+        id: "identities",
+        path: "/admin/identities",
+        label: defineMessages({ en: "Identities", id: "Identitas" }),
+        icon: Fingerprint,
+        visibleTo: "users:read",
+      },
+      {
+        id: "administrators",
         path: "/admin/administrators",
         label: defineMessages({ en: "Administrators", id: "Para Administrator" }),
+        icon: ShieldUser,
+        visibleTo: "users:read",
       },
-      { path: "/admin/sessions", label: defineMessages({ en: "Sessions", id: "Sesi" }) },
       {
+        id: "sessions",
+        path: "/admin/sessions",
+        label: defineMessages({ en: "Sessions", id: "Sesi" }),
+        icon: MonitorSmartphone,
+        isFrequent: true,
+        visibleTo: "sessions:read",
+      },
+      {
+        id: "invitations",
         path: "/admin/invitations",
         label: defineMessages({ en: "Invitations", id: "Undangan" }),
+        icon: MailPlus,
+        visibleTo: "invitations:read",
       },
     ],
   },
   {
+    id: "organization",
     title: defineMessages({ en: "Organization", id: "Organisasi" }),
-    pages: [
+    destinations: [
       {
+        id: "workspaces",
         path: "/admin/workspaces",
         label: defineMessages({ en: "Workspaces", id: "Ruang Kerja" }),
+        icon: Building2,
+        isFrequent: true,
+        visibleTo: "workspaces:read",
       },
     ],
   },
   {
+    id: "system",
     title: defineMessages({ en: "System", id: "Sistem" }),
-    pages: [
+    destinations: [
       {
+        id: "authentication",
         path: "/admin/authentication",
         label: defineMessages({ en: "Authentication", id: "Autentikasi" }),
+        icon: KeyRound,
+        visibleTo: "settings:read",
       },
     ],
   },

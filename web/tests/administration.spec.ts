@@ -10,7 +10,6 @@ const LANGUAGES = [
     password: "Password",
     signIn: "Sign in",
     navigation: "Administration",
-    menu: "Menu",
     overview: "Overview",
     authentication: "Authentication",
     administrator: "Administrator dashboard",
@@ -21,7 +20,6 @@ const LANGUAGES = [
     password: "Kata sandi",
     signIn: "Masuk",
     navigation: "Administrasi",
-    menu: "Menu",
     overview: "Ikhtisar",
     authentication: "Autentikasi",
     administrator: "Dasbor Administrator",
@@ -40,7 +38,6 @@ for (const text of LANGUAGES) {
       const overview = navigation.getByRole("link", { name: text.overview });
       const authentication = navigation.getByRole("link", { name: text.authentication });
       await expect(overview).toHaveAttribute("aria-current", "page");
-      await expect(navigation.getByRole("button", { name: text.menu })).toBeHidden();
 
       await authentication.click();
       await expect(page).toHaveURL("/admin/authentication");
@@ -79,40 +76,6 @@ for (const text of LANGUAGES) {
     });
   });
 }
-
-test.describe("on a narrow screen", () => {
-  test.use({ viewport: { width: 320, height: 640 } });
-
-  test("opens, closes and follows the navigation with the keyboard", async ({ page }) => {
-    await signIn(page, administrator);
-    const navigation = page.getByRole("navigation", { name: "Administration" });
-    const menu = navigation.getByRole("button", { name: "Menu" });
-    const users = navigation.getByRole("link", { name: "Users" });
-    await expect(users).toBeHidden();
-
-    await menu.focus();
-    await page.keyboard.press("Enter");
-    await expect(menu).toHaveAttribute("aria-expanded", "true");
-    await page.keyboard.press("Tab");
-    await expect(navigation.getByRole("link", { name: "Overview" })).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(users).toBeHidden();
-    await expect(menu).toBeFocused();
-
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await expect(users).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
-    await expect(users).toBeHidden();
-
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(0);
-  });
-});
 
 test("says why the settings did not load and tries again", async ({ page }) => {
   await signIn(page, administrator);

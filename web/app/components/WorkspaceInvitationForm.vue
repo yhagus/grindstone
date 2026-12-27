@@ -22,6 +22,7 @@ const {
   items: roles,
   failure: rolesFailure,
   reload: reloadRoles,
+  dropDeleted,
 } = useWorkspaceRoles(() => props.workspace);
 
 const email = ref("");
@@ -51,7 +52,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
     body: { email: email.value, assignments },
   });
   const invitation = await unwrap(request).catch(async (failure: unknown) => {
-    if (isRoleRejection(failure)) await showCurrentRoles();
+    if (isRoleRejection(failure)) await dropDeleted(roleIds);
     throw failure;
   });
 
@@ -72,12 +73,6 @@ const problem = computed(() => {
     ? messages.value.roles.rejected
     : describeApiError(error.value);
 });
-
-/** Leaves out the selected roles that were deleted. */
-async function showCurrentRoles(): Promise<void> {
-  await reloadRoles();
-  roleIds.value = roleIds.value.filter((id) => roles.value?.some((role) => role.id === id));
-}
 </script>
 
 <template>

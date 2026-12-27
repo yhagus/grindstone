@@ -106,13 +106,19 @@ func (w workspaceWriter) LockStaffByEmail(ctx context.Context, email string) (st
 func lockStaff(tx *gorm.DB, condition, arg string) (id string, eligible bool, err error) {
 	var row user
 	found := tx.Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id").Where(condition, arg).Limit(1).Find(&row)
-	if found.Error != nil || found.RowsAffected == 0 {
+	if found.Error != nil {
 		return "", false, found.Error
+	}
+	if found.RowsAffected == 0 {
+		return "", false, nil
 	}
 	// A query of its own sees what the lock waited for.
 	var enabled int64
 	err = tx.Model(&userIdentity{}).Where("user_id = ? AND identity_type = ? AND enabled", row.ID, biz.StaffIdentity).Count(&enabled).Error
-	return row.ID, enabled > 0, err
+	if err != nil {
+		return "", false, err
+	}
+	return row.ID, enabled > 0, nil
 }
 
 // protectOwner returns biz.WorkspaceOwnerProtected when the user owns a
@@ -155,9 +161,15 @@ func (w workspaceWriter) InsertWorkspace(ctx context.Context, created biz.Worksp
 	return takeWorkspace(currentWorkspaces(tx).Where("workspaces.id = ?", created.ID))
 }
 
+// nextUpdate dates a change of a workspace now, or right after the previous one
+// when the clock is not past that. Clients recognize a change by its date.
+func nextUpdate() clause.Expr {
+	return gorm.Expr("GREATEST(?, updated_at + interval '1 microsecond')", time.Now().UTC())
+}
+
 func (w workspaceWriter) SetOwner(ctx context.Context, id, ownerID string) (biz.Workspace, error) {
 	tx := w.tx.WithContext(ctx)
-	changes := map[string]any{"owner_id": ownerID, "updated_at": time.Now().UTC()}
+	changes := map[string]any{"owner_id": ownerID, "updated_at": nextUpdate()}
 	if err := tx.Model(&workspace{}).Where("id = ?", id).Updates(changes).Error; err != nil {
 		return biz.Workspace{}, err
 	}
@@ -166,7 +178,7 @@ func (w workspaceWriter) SetOwner(ctx context.Context, id, ownerID string) (biz.
 
 func (w workspaceWriter) UpdateWorkspace(ctx context.Context, changed biz.Workspace) (biz.Workspace, error) {
 	tx := w.tx.WithContext(ctx)
-	changes := map[string]any{"name": changed.Name, "updated_at": time.Now().UTC()}
+	changes := map[string]any{"name": changed.Name, "updated_at": nextUpdate()}
 	if err := tx.Model(&workspace{}).Where("id = ?", changed.ID).Updates(changes).Error; err != nil {
 		return biz.Workspace{}, err
 	}

@@ -408,7 +408,7 @@ as `atlas`.
 | `POST /api/v1/workspaces` with `{"name": "Atlas", "slug": "atlas", "ownerEmail": "owner@example.com"}` | `workspaces:create` | Creates a workspace with its owner as the first member |
 | `GET /api/v1/workspaces` | Staff | Lists the workspaces the caller is a member of, by name |
 | `GET /api/v1/workspaces/{workspaceId}` | Member | Shows a workspace |
-| `PATCH /api/v1/workspaces/{workspaceId}` with `{"name": "Atlas", "slug": "atlas"}` | Owner | Changes the given fields |
+| `PATCH /api/v1/workspaces/{workspaceId}` with `{"updatedAt": "<updatedAt>", "name": "Atlas", "slug": "atlas"}` | Owner | Changes the given fields, unless [somebody changed the workspace](#concurrent-edits) |
 | `POST /api/v1/workspaces/{workspaceId}/transfer-ownership` with `{"successorId": "<user ID>"}` | Owner | [Makes another member the owner](#ownership) and returns the workspace |
 | `GET /api/v1/workspace-addresses/{slug}` | Member | Finds a workspace by its current or a former address |
 | `GET /api/v1/admin/workspaces` | `workspaces:read` | Lists every workspace with its owner, without content or members |
@@ -430,6 +430,15 @@ as `atlas`.
 - After a rename the former address keeps leading to the workspace, whose ID never
   changes. No other workspace can take it, so it answers 409 `WORKSPACE_SLUG_TAKEN`
   there. The workspace itself can return to it.
+
+#### Concurrent edits
+
+A change of a workspace has to say what it started from: `updatedAt` is the value of
+the workspace as the client loaded it, sent back exactly as received. Every change,
+a transfer of the ownership included, gives the workspace a later `updatedAt`. When
+the two differ, somebody changed the workspace in between: the answer is 409
+`WORKSPACE_CHANGED` and the first change stays. Load the workspace again before
+another attempt. A request without `updatedAt` answers 400 `VALIDATION_FAILED`.
 
 #### Members and invitations
 
@@ -453,8 +462,9 @@ can be a member of several workspaces.
 - When an account has the address, only that account can accept, even after its
   address changes. Deleting the account deletes the invitation. Otherwise the
   invitation is for the address: a user who has it can accept once it is
-  verified, or when a private invitation created their account. Anyone else gets
-  404 `NOT_FOUND`. The answer to the owner never tells whether there is an account.
+  verified, or when their account came from a private invitation for that same
+  address. Anyone else gets 404 `NOT_FOUND`. The answer to the owner never tells
+  whether there is an account.
 - An invitation works once and expires after `INVITATION_TTL` (7d). Another one for
   the same workspace and address revokes the earlier one. The invited user gets
   409 `WORKSPACE_INVITATION_CLOSED` for one that no longer works.

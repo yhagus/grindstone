@@ -40,6 +40,8 @@ export const LANGUAGES = [
     unavailable: "This workspace is not available",
     save: "Save changes",
     saved: "The changes are saved.",
+    changedMeanwhile:
+      "This workspace was changed in the meantime, so your changes are not saved. The form now shows the current name and address.",
     addressInvalid:
       "Use 2 to 40 lower-case letters and digits, with single dashes between them, such as atlas-team.",
     addressReserved: "The application uses this address itself. Choose another one.",
@@ -48,6 +50,10 @@ export const LANGUAGES = [
     ownerIneligible:
       "This person cannot own a workspace. The owner needs an account with Staff access.",
     ownerRequired: "Choose who owns the workspace.",
+    requiredOwnerEmail: "Owner's email",
+    searchForbidden:
+      "You do not have permission to search for users. Enter the address of someone with Staff access.",
+    emailInvalid: "Enter a valid email address, such as name@example.com.",
   },
   {
     locale: "id-ID",
@@ -77,6 +83,8 @@ export const LANGUAGES = [
     unavailable: "Ruang kerja ini tidak tersedia",
     save: "Simpan perubahan",
     saved: "Perubahan sudah disimpan.",
+    changedMeanwhile:
+      "Ruang kerja ini sudah diubah sementara itu, jadi perubahan Anda tidak disimpan. Formulir sekarang menampilkan nama dan alamat terbaru.",
     addressInvalid:
       "Gunakan 2 sampai 40 huruf kecil dan angka, dengan satu tanda hubung di antaranya, misalnya tim-atlas.",
     addressReserved: "Alamat ini dipakai oleh aplikasi. Pilih alamat lain.",
@@ -85,6 +93,10 @@ export const LANGUAGES = [
     ownerIneligible:
       "Orang ini tidak dapat memiliki ruang kerja. Pemilik memerlukan akun dengan akses Staf.",
     ownerRequired: "Pilih siapa pemilik ruang kerja ini.",
+    requiredOwnerEmail: "Email pemilik",
+    searchForbidden:
+      "Anda tidak memiliki izin untuk mencari pengguna. Masukkan alamat orang yang memiliki akses Staf.",
+    emailInvalid: "Masukkan alamat email yang valid, misalnya nama@example.com.",
   },
 ] as const;
 
@@ -171,16 +183,31 @@ export async function transferOwnership(
   });
 }
 
-/** Changes the name or address of the workspace as its owner. */
+/** Changes the name or address of the workspace as its owner, from its current state. */
 export async function changeWorkspace(
   request: APIRequestContext,
   workspace: Workspace,
   owner: Account,
-  data: { name?: string; slug?: string },
+  changes: { name?: string; slug?: string },
 ): Promise<void> {
   await asUser(request, owner, async (headers) => {
     const url = `${apiUrl}/api/v1/workspaces/${workspace.id}`;
-    expect((await request.patch(url, { headers, data })).status()).toBe(200);
+    const { updatedAt }: Workspace = await (await request.get(url, { headers })).json();
+    const change = await request.patch(url, { headers, data: { ...changes, updatedAt } });
+    expect(change.status()).toBe(200);
+  });
+}
+
+/** Reads the name and address that the API reports to the owner of the workspace. */
+export async function readWorkspace(
+  request: APIRequestContext,
+  workspace: Workspace,
+  owner: Account,
+): Promise<Pick<Workspace, "name" | "slug">> {
+  return asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${workspace.id}`;
+    const { name, slug }: Workspace = await (await request.get(url, { headers })).json();
+    return { name, slug };
   });
 }
 
@@ -202,16 +229,16 @@ export async function removeMember(
 
 type Permission = components["schemas"]["v1RoleView"]["permissions"][number];
 
-/** Creates a user whose only permission is this one. It also decides which dashboard they open. */
+/** Creates a user with these permissions only. They also decide which dashboard the user opens. */
 export async function createUserWithPermission(
   request: APIRequestContext,
-  permission: Permission,
+  ...permissions: Permission[]
 ): Promise<Account> {
   const account = newAccount();
   await asAdministrator(request, async (headers) => {
     const creation = await request.post(`${apiUrl}/api/v1/roles`, {
       headers,
-      data: { name: `only-${randomUUID()}`, permissions: [permission] },
+      data: { name: `only-${randomUUID()}`, permissions },
     });
     expect(creation.status()).toBe(201);
     const role: components["schemas"]["v1RoleView"] = await creation.json();

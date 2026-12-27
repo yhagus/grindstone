@@ -6,6 +6,7 @@ CREATE TABLE workspaces (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX workspaces_owner_idx ON workspaces (owner_id);
 
 CREATE TABLE workspace_memberships (
     id uuid PRIMARY KEY,

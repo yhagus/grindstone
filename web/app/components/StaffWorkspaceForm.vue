@@ -10,6 +10,7 @@ const props = defineProps<{ userId: string }>();
 const { $api } = useNuxtApp();
 const messages = useMessages(workspaceMessages);
 const apiErrors = useMessages(apiErrorMessages);
+const openFromHere = useNavigationFromHere();
 
 const name = ref("");
 const slug = ref("");
@@ -23,7 +24,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   const workspace = await unwrap($api.POST("/api/v1/workspaces", { body }));
 
   if (workspace.ownerId === props.userId) {
-    await navigateTo(`/${workspace.slug}`);
+    await openFromHere(`/${workspace.slug}`);
     return;
   }
   createdForOther.value = { name: workspace.name, ownerEmail: namedOwner };

@@ -7,12 +7,14 @@ import { commonMessages } from "~/messages/common";
 /**
  * A list that the API hands out in pages. Another `load`, for example with another filter, starts at
  * the first page again. `name` is the key of the loaded data. `empty` is shown when nothing matches,
- * unless the slot of that name says more.
+ * unless the slot of that name says more. With `refreshOnReturn`, the list is loaded again each time
+ * the user comes back to the tab.
  */
 const props = defineProps<{
   name: string;
   load: (page: number) => Promise<{ items: Item[]; total: number; page: number; limit: number }>;
   empty: string;
+  refreshOnReturn?: boolean;
 }>();
 /** Call `reload` after a change, so that the list shows what the API reports. */
 defineSlots<{
@@ -38,18 +40,16 @@ const {
   data: list,
   error,
   refresh,
-} = useAsyncData(
-  props.name,
-  async () => {
-    const answer = await props.load(requestedPage.value);
-    // The last page disappears with its last row.
-    const lastPage = countPages(answer);
-    return answer.page > lastPage ? props.load(lastPage) : answer;
-  },
-  { watch: [requestedPage, () => props.load] },
-);
+} = useAsyncData(props.name, loadRequestedPage, { watch: [requestedPage, () => props.load] });
 
 const pages = computed(() => (list.value ? countPages(list.value) : 1));
+
+async function loadRequestedPage() {
+  const answer = await props.load(requestedPage.value);
+  // The last page disappears with its last row.
+  const lastPage = countPages(answer);
+  return answer.page > lastPage ? props.load(lastPage) : answer;
+}
 
 function countPages({ total, limit }: { total: number; limit: number }): number {
   return Math.max(1, Math.ceil(total / limit));
@@ -68,6 +68,22 @@ async function showFirstPage(): Promise<void> {
   if (requestedPage.value === 1) await reload();
   else requestedPage.value = 1;
 }
+
+/** Unlike `reload`, this leaves the list as it is when the API cannot say what is there now. */
+async function handleReturn(): Promise<void> {
+  if (error.value) return reload();
+  const shown = list.value;
+  if (!shown) return;
+  try {
+    const current = await loadRequestedPage();
+    // Something the user did meanwhile may have loaded a newer list.
+    if (list.value === shown) list.value = current;
+  } catch {
+    // The next return asks again.
+  }
+}
+
+if (props.refreshOnReturn) onScopeDispose(onTabReturn(() => void handleReturn()));
 
 defineExpose({ showFirstPage });
 </script>

@@ -118,6 +118,7 @@ func testMemberships(t *testing.T) {
 	t.Run("a new account", func(t *testing.T) { testOnboardedMember(t, a) })
 	t.Run("only the intended person accepts", func(t *testing.T) { testUnintendedInvitees(t, a) })
 	t.Run("closed invitations", func(t *testing.T) { testClosedInvitations(t, a) })
+	t.Run("failures midway", func(t *testing.T) { testFailedMembershipChanges(t, a) })
 	t.Run("authority", func(t *testing.T) { testMembershipAuthority(t, a) })
 	t.Run("the owner stays", func(t *testing.T) { testProtectedOwner(t, a) })
 	t.Run("lists", func(t *testing.T) { testMembershipLists(t, a) })
@@ -256,6 +257,20 @@ func testUnintendedInvitees(t *testing.T, a identityAdmin) {
 		a.requireMembers(t, keeper, kept.ID, "keeper")
 	})
 
+	t.Run("an account whose private invitation was for another address", func(t *testing.T) {
+		b, _ := apiHTTP(t, a.base, "POST", "invitations", `{"email":"proven@people.test"}`, a.token, 201, "")
+		b, _ = authHTTP(t, a.base, "POST", "invitations/accept", `{"token":"`+decoded[issued](t, b).Token+`","name":"proven","password":"`+managedPassword+`"}`, "", 201, "")
+		joined := decoded[account](t, b)
+		invited := a.invite(t, keeper, kept.ID, "readdressed")
+		apiHTTP(t, a.base, "PATCH", "users/"+joined.ID, `{"email":"readdressed@people.test","emailVerified":false}`, a.token, 200, "")
+		token := a.signIn(t, "readdressed").AccessToken
+		refuse(t, token, invited.ID)
+		// Verifying the new address proves it.
+		a.state.SetEmailVerified(t, "readdressed@people.test", true)
+		a.accept(t, token, invited.ID, 200, "")
+		apiHTTP(t, a.base, "POST", "workspaces/"+kept.ID+"/leave", "", token, 204, "")
+	})
+
 	t.Run("an Administrator", func(t *testing.T) {
 		a.dual(t, "two-hats")
 		invited := a.invite(t, keeper, kept.ID, "two-hats")
@@ -340,6 +355,64 @@ func testClosedInvitations(t *testing.T, a identityAdmin) {
 		apiHTTP(t, a.base, "POST", path, `{"email":"guest-later@people.test"}`, closer, 409, "WORKSPACE_MEMBER_EXISTS")
 		apiHTTP(t, a.base, "POST", path, `{"email":"closer@people.test"}`, closer, 409, "WORKSPACE_MEMBER_EXISTS")
 	})
+}
+
+// testFailedMembershipChanges lets the database fail each change of a membership
+// or an invitation after its first statement, which must not stay behind.
+func testFailedMembershipChanges(t *testing.T, a identityAdmin) {
+	a.create(t, "steward")
+	a.create(t, "joining")
+	member := a.create(t, "going")
+	w := a.newWorkspace(t, "unlucky", "steward")
+	a.state.AddMember(t, w.ID, member.ID)
+	steward, joining, going := a.signIn(t, "steward").AccessToken, a.signIn(t, "joining").AccessToken, a.signIn(t, "going").AccessToken
+	toJoining := a.invite(t, steward, w.ID, "joining")
+	// Bound to nobody, then for the address of the member, whose going revokes it.
+	a.invite(t, steward, w.ID, "going-later")
+	apiHTTP(t, a.base, "PATCH", "users/"+member.ID, `{"email":"going-later@people.test"}`, a.token, 200, "")
+	path := "workspaces/" + w.ID
+	// lists returns the members and invitations as everyone involved sees them.
+	lists := func(t *testing.T) string {
+		t.Helper()
+		var seen string
+		for _, list := range []struct{ path, token string }{
+			{path + "/members", steward},
+			{path + "/invitations", steward},
+			{"workspace-invitations", joining},
+			{"workspace-invitations", going},
+			{"workspaces", joining},
+			{"workspaces", going},
+		} {
+			b, _ := apiHTTP(t, a.base, "GET", list.path, "", list.token, 200, "")
+			seen += string(b) + "\n"
+		}
+		return seen
+	}
+
+	before := lists(t)
+	for _, change := range []struct{ name, operation, method, path, body, token string }{
+		{"acceptance", "UPDATE", "POST", "workspace-invitations/" + toJoining.ID + "/accept", "", joining},
+		{"removal", "UPDATE", "DELETE", path + "/members/" + member.ID, "", steward},
+		{"leaving", "UPDATE", "POST", path + "/leave", "", going},
+		{"reissue", "INSERT", "POST", path + "/invitations", `{"email":"joining@people.test"}`, steward},
+	} {
+		t.Run(change.name, func(t *testing.T) {
+			repair := a.state.FailRows(t, change.operation, "workspace_invitations")
+			status, _, err := tryHTTP(t.Context(), a.base, change.method, change.path, change.body, change.token)
+			repair()
+			if err != nil || status != 500 {
+				t.Errorf("status %d, want 500: %v", status, err)
+			}
+			if after := lists(t); after != before {
+				t.Errorf("after the failure:\n%swant:\n%s", after, before)
+			}
+		})
+	}
+
+	// Without the fault the same changes succeed.
+	a.accept(t, joining, toJoining.ID, 200, "")
+	apiHTTP(t, a.base, "DELETE", path+"/members/"+member.ID, "", steward, 204, "")
+	a.requireMembers(t, steward, w.ID, "joining", "steward")
 }
 
 func testMembershipAuthority(t *testing.T, a identityAdmin) {

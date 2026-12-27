@@ -44,6 +44,12 @@ func workspaceBody(slug, owner string) string {
 	return `{"name":"` + slug + `","slug":"` + slug + `","ownerEmail":"` + owner + `@people.test"}`
 }
 
+// changeBody asks for changes, written as JSON members, of the workspace as the
+// caller last saw it in w.
+func changeBody(w workspace, changes string) string {
+	return `{"updatedAt":"` + w.UpdatedAt.Format(time.RFC3339Nano) + `",` + changes + `}`
+}
+
 // testWorkspaces creates, finds and renames workspaces on a server of its own.
 func testWorkspaces(t *testing.T) {
 	addr, _, _ := startServer(t, generousLimits...)
@@ -62,6 +68,7 @@ func testWorkspaces(t *testing.T) {
 	t.Run("ineligible owners", func(t *testing.T) { testIneligibleOwners(t, a) })
 	t.Run("addresses", func(t *testing.T) { testWorkspaceAddresses(t, a) })
 	t.Run("rename", func(t *testing.T) { testWorkspaceRename(t, a) })
+	t.Run("stale edits", func(t *testing.T) { testStaleEdits(t, a) })
 	t.Run("isolation", func(t *testing.T) { testWorkspaceIsolation(t, a) })
 	t.Run("lists", func(t *testing.T) { testWorkspaceLists(t, a) })
 	t.Run("races", func(t *testing.T) { testWorkspaceRaces(t, a) })
@@ -93,7 +100,7 @@ func testAdministratorCreation(t *testing.T, a identityAdmin) {
 		for _, path := range []string{"workspaces", "workspaces/" + created.ID, "workspace-addresses/atlas"} {
 			apiHTTP(t, a.base, "GET", path, "", a.token, 403, "AUTH_FORBIDDEN")
 		}
-		apiHTTP(t, a.base, "PATCH", "workspaces/"+created.ID, `{"name":"Taken over"}`, a.token, 403, "AUTH_FORBIDDEN")
+		apiHTTP(t, a.base, "PATCH", "workspaces/"+created.ID, changeBody(created, `"name":"Taken over"`), a.token, 403, "AUTH_FORBIDDEN")
 	})
 
 	t.Run("an Administrator names the owner", func(t *testing.T) {
@@ -112,7 +119,7 @@ func testAdministratorCreation(t *testing.T, a identityAdmin) {
 		apiHTTP(t, a.base, "POST", "workspaces", workspaceBody("undecided", "atlas-dual"), undecided, 403, "AUTH_IDENTITY_REQUIRED")
 		administrator := selected(t, a.base, undecided, "administrator").AccessToken
 		apiHTTP(t, a.base, "GET", "workspaces/"+owned.ID, "", administrator, 403, "AUTH_FORBIDDEN")
-		apiHTTP(t, a.base, "PATCH", "workspaces/"+owned.ID, `{"name":"Mine"}`, administrator, 403, "AUTH_FORBIDDEN")
+		apiHTTP(t, a.base, "PATCH", "workspaces/"+owned.ID, changeBody(owned, `"name":"Mine"`), administrator, 403, "AUTH_FORBIDDEN")
 		apiHTTP(t, a.base, "GET", "workspaces/"+owned.ID, "", selected(t, a.base, administrator, "staff").AccessToken, 200, "")
 	})
 }
@@ -253,9 +260,10 @@ func testWorkspaceRename(t *testing.T, a identityAdmin) {
 	a.state.AddMember(t, created.ID, member.ID)
 	token := a.signIn(t, "renamer").AccessToken
 	path := "workspaces/" + created.ID
-	patch := func(t *testing.T, body string, status int, code string) workspace {
+	// patch changes the workspace as the caller saw it last in from.
+	patch := func(t *testing.T, from workspace, changes string, status int, code string) workspace {
 		t.Helper()
-		b, _ := apiHTTP(t, a.base, "PATCH", path, body, token, status, code)
+		b, _ := apiHTTP(t, a.base, "PATCH", path, changeBody(from, changes), token, status, code)
 		return decoded[workspace](t, b)
 	}
 	at := func(t *testing.T, slug string) workspace {
@@ -265,7 +273,7 @@ func testWorkspaceRename(t *testing.T, a identityAdmin) {
 	}
 
 	seen := a.audited(t)
-	renamed := patch(t, `{"slug":"after"}`, 200, "")
+	renamed := patch(t, created, `"slug":"after"`, 200, "")
 	if renamed.ID != created.ID || renamed.Name != "before" || renamed.Slug != "after" || renamed.OwnerID != owner.ID || !renamed.UpdatedAt.After(created.UpdatedAt) {
 		t.Errorf("renamed to %+v, want %s at after with a later update", renamed, created.ID)
 	}
@@ -274,8 +282,9 @@ func testWorkspaceRename(t *testing.T, a identityAdmin) {
 			t.Errorf("%s leads to %+v, want %+v", slug, got, renamed)
 		}
 	}
-	if got := patch(t, `{"name":" New name "}`, 200, ""); got.Name != "New name" || got.Slug != "after" {
-		t.Errorf("after a new name: %+v, want New name at after", got)
+	named := patch(t, renamed, `"name":" New name "`, 200, "")
+	if named.Name != "New name" || named.Slug != "after" {
+		t.Errorf("after a new name: %+v, want New name at after", named)
 	}
 	requireAudit(t, a, seen, "workspace.update",
 		"success "+created.ID+` {"slug": "after"}`, "success "+created.ID+` {"name": "New name"}`)
@@ -283,8 +292,8 @@ func testWorkspaceRename(t *testing.T, a identityAdmin) {
 	t.Run("a former address stays with its workspace", func(t *testing.T) {
 		apiHTTP(t, a.base, "POST", "workspaces", workspaceBody("before", "renamer"), a.token, 409, "WORKSPACE_SLUG_TAKEN")
 		rivalToken := a.signIn(t, "rename-rival").AccessToken
-		apiHTTP(t, a.base, "PATCH", "workspaces/"+rival.ID, `{"slug":"before"}`, rivalToken, 409, "WORKSPACE_SLUG_TAKEN")
-		if got := patch(t, `{"slug":"before"}`, 200, ""); got.Slug != "before" {
+		apiHTTP(t, a.base, "PATCH", "workspaces/"+rival.ID, changeBody(rival, `"slug":"before"`), rivalToken, 409, "WORKSPACE_SLUG_TAKEN")
+		if got := patch(t, named, `"slug":"before"`, 200, ""); got.Slug != "before" {
 			t.Errorf("slug = %q, want the former address before", got.Slug)
 		}
 		if got := at(t, "after"); got.ID != created.ID || got.Slug != "before" {
@@ -294,14 +303,14 @@ func testWorkspaceRename(t *testing.T, a identityAdmin) {
 
 	t.Run("a refused change stores nothing", func(t *testing.T) {
 		want := at(t, "before")
-		for body, code := range map[string]string{
-			`{"name":"Lost","slug":"rival"}`: "WORKSPACE_SLUG_TAKEN",
-			`{"name":"Lost","slug":"login"}`: "WORKSPACE_SLUG_RESERVED",
+		for changes, code := range map[string]string{
+			`"name":"Lost","slug":"rival"`: "WORKSPACE_SLUG_TAKEN",
+			`"name":"Lost","slug":"login"`: "WORKSPACE_SLUG_RESERVED",
 		} {
-			patch(t, body, 409, code)
+			patch(t, want, changes, 409, code)
 		}
-		for _, body := range []string{`{"slug":"Not Valid"}`, `{"name":" "}`, `{"ownerId":"` + member.ID + `"}`} {
-			patch(t, body, 400, "VALIDATION_FAILED")
+		for _, changes := range []string{`"slug":"Not Valid"`, `"name":" "`, `"ownerId":"` + member.ID + `"`} {
+			patch(t, want, changes, 400, "VALIDATION_FAILED")
 		}
 		if got := at(t, "before"); got != want {
 			t.Errorf("after refused changes: %+v, want %+v", got, want)
@@ -312,8 +321,8 @@ func testWorkspaceRename(t *testing.T, a identityAdmin) {
 		memberToken := a.signIn(t, "rename-member").AccessToken
 		b, _ := apiHTTP(t, a.base, "GET", path, "", memberToken, 200, "")
 		before := decoded[workspace](t, b)
-		apiHTTP(t, a.base, "PATCH", path, `{"name":"Mutiny"}`, memberToken, 403, "AUTH_FORBIDDEN")
-		apiHTTP(t, a.base, "PATCH", path, `{"slug":"login"}`, memberToken, 403, "AUTH_FORBIDDEN")
+		apiHTTP(t, a.base, "PATCH", path, changeBody(before, `"name":"Mutiny"`), memberToken, 403, "AUTH_FORBIDDEN")
+		apiHTTP(t, a.base, "PATCH", path, changeBody(before, `"slug":"login"`), memberToken, 403, "AUTH_FORBIDDEN")
 		b, _ = apiHTTP(t, a.base, "GET", path, "", memberToken, 200, "")
 		if got := decoded[workspace](t, b); got != before {
 			t.Errorf("a member changed the workspace to %+v, want %+v", got, before)
@@ -321,12 +330,77 @@ func testWorkspaceRename(t *testing.T, a identityAdmin) {
 	})
 }
 
+// testStaleEdits changes a workspace that somebody else changed after the
+// caller loaded it. The first change has to survive.
+func testStaleEdits(t *testing.T, a identityAdmin) {
+	a.create(t, "editor")
+	member := a.create(t, "edit-member")
+	loaded := a.newWorkspace(t, "edited", "editor")
+	a.state.AddMember(t, loaded.ID, member.ID)
+	token, memberToken := a.signIn(t, "editor").AccessToken, a.signIn(t, "edit-member").AccessToken
+	path := "workspaces/" + loaded.ID
+	change := func(t *testing.T, body string) workspace {
+		t.Helper()
+		b, _ := apiHTTP(t, a.base, "PATCH", path, body, token, 200, "")
+		return decoded[workspace](t, b)
+	}
+	requireStored := func(t *testing.T, want workspace) {
+		t.Helper()
+		b, _ := apiHTTP(t, a.base, "GET", path, "", token, 200, "")
+		if got := decoded[workspace](t, b); got != want {
+			t.Errorf("the workspace is %+v, want %+v", got, want)
+		}
+	}
+
+	t.Run("the second of two edits", func(t *testing.T) {
+		first := change(t, changeBody(loaded, `"name":"First"`))
+		seen := a.audited(t)
+		// Also with an address that would be refused for itself.
+		for _, changes := range []string{`"name":"Second"`, `"slug":"edited-second"`, `"slug":"login"`} {
+			apiHTTP(t, a.base, "PATCH", path, changeBody(loaded, changes), token, 409, "WORKSPACE_CHANGED")
+		}
+		requireStored(t, first)
+		requireAudit(t, a, seen, "workspace.update",
+			"failure WORKSPACE_CHANGED "+loaded.ID+` {"name": "Second"}`,
+			"failure WORKSPACE_CHANGED "+loaded.ID+` {"slug": "edited-second"}`,
+			"failure WORKSPACE_CHANGED "+loaded.ID+` {"slug": "login"}`)
+		// Only the owner learns that there was another change.
+		apiHTTP(t, a.base, "PATCH", path, changeBody(loaded, `"name":"Second"`), memberToken, 403, "AUTH_FORBIDDEN")
+		if second := change(t, changeBody(first, `"name":"Second"`)); second.Name != "Second" {
+			t.Errorf("an edit of the loaded change stores %+v, want the name Second", second)
+		}
+	})
+
+	t.Run("an edit that does not say what it started from", func(t *testing.T) {
+		b, _ := apiHTTP(t, a.base, "PATCH", path, `{"name":"Blind"}`, token, 400, "VALIDATION_FAILED")
+		requireField(t, b, "updatedAt")
+	})
+
+	t.Run("microseconds count, and every change is later", func(t *testing.T) {
+		// As a server leaves it whose clock was ahead of this one.
+		a.state.SetWorkspaceUpdated(t, loaded.ID, time.Date(2100, 1, 2, 3, 4, 5, 123456000, time.UTC))
+		apiHTTP(t, a.base, "PATCH", path, `{"updatedAt":"2100-01-02T03:04:05.123Z","name":"Rounded"}`, token, 409, "WORKSPACE_CHANGED")
+		apiHTTP(t, a.base, "PATCH", path, `{"updatedAt":"2100-01-02T03:04:05.123455Z","name":"Earlier"}`, token, 409, "WORKSPACE_CHANGED")
+		saved := change(t, `{"updatedAt":"2100-01-02T03:04:05.123456789Z","name":"Precise"}`)
+		if want := time.Date(2100, 1, 2, 3, 4, 5, 123457000, time.UTC); !saved.UpdatedAt.Equal(want) {
+			t.Errorf("updated at %s, want %s", saved.UpdatedAt, want)
+		}
+		transferred := a.transfer(t, token, loaded.ID, member.ID, 200, "")
+		if want := time.Date(2100, 1, 2, 3, 4, 5, 123458000, time.UTC); !transferred.UpdatedAt.Equal(want) {
+			t.Errorf("transferred at %s, want %s", transferred.UpdatedAt, want)
+		}
+		apiHTTP(t, a.base, "PATCH", path, changeBody(saved, `"name":"Before the transfer"`), memberToken, 409, "WORKSPACE_CHANGED")
+		requireStored(t, transferred)
+	})
+}
+
 func testWorkspaceIsolation(t *testing.T, a identityAdmin) {
-	owner := a.create(t, "insider")
+	a.create(t, "insider")
 	a.create(t, "outsider")
 	private := a.newWorkspace(t, "private", "insider")
 	insider := a.signIn(t, "insider").AccessToken
-	apiHTTP(t, a.base, "PATCH", "workspaces/"+private.ID, `{"slug":"private-now"}`, insider, 200, "")
+	b, _ := apiHTTP(t, a.base, "PATCH", "workspaces/"+private.ID, changeBody(private, `"slug":"private-now"`), insider, 200, "")
+	renamed := decoded[workspace](t, b)
 
 	const unknown = "01930000-0000-7000-8000-00000000dead"
 	outsider := a.signIn(t, "outsider").AccessToken
@@ -342,22 +416,16 @@ func testWorkspaceIsolation(t *testing.T, a identityAdmin) {
 		"by address":           read("GET", "workspace-addresses/private-now", ""),
 		"by former address":    read("GET", "workspace-addresses/private", ""),
 		"by unknown address":   read("GET", "workspace-addresses/unheard-of", ""),
-		"change":               read("PATCH", "workspaces/"+private.ID, `{"name":"Mine"}`),
-		"change to a reserved": read("PATCH", "workspaces/"+private.ID, `{"slug":"login"}`),
-		"change of an unknown": read("PATCH", "workspaces/"+unknown, `{"name":"Mine"}`),
+		"change":               read("PATCH", "workspaces/"+private.ID, changeBody(renamed, `"name":"Mine"`)),
+		"stale change":         read("PATCH", "workspaces/"+private.ID, changeBody(private, `"name":"Mine"`)),
+		"change to a reserved": read("PATCH", "workspaces/"+private.ID, changeBody(renamed, `"slug":"login"`)),
+		"change of an unknown": read("PATCH", "workspaces/"+unknown, changeBody(renamed, `"name":"Mine"`)),
 	} {
 		if got != missing {
 			t.Errorf("%s answers %s, want %s", name, got, missing)
 		}
 	}
 	apiHTTP(t, a.base, "GET", "workspaces/not-a-uuid", "", outsider, 400, "BAD_REQUEST")
-
-	t.Run("the owner is always a member", func(t *testing.T) {
-		if err := a.state.DeleteMembership(t, private.ID, owner.ID); err == nil {
-			t.Error("the database removed the membership of the owner")
-		}
-		apiHTTP(t, a.base, "GET", "workspaces/"+private.ID, "", insider, 200, "")
-	})
 }
 
 func testWorkspaceLists(t *testing.T, a identityAdmin) {
@@ -381,7 +449,7 @@ func testWorkspaceLists(t *testing.T, a identityAdmin) {
 	a.state.AddMember(t, joined.ID, member.ID)
 	token := a.signIn(t, "list-member").AccessToken
 	// An alias must not list its workspace twice.
-	apiHTTP(t, a.base, "PATCH", "workspaces/"+later.ID, `{"slug":"list-c-renamed"}`, token, 200, "")
+	apiHTTP(t, a.base, "PATCH", "workspaces/"+later.ID, changeBody(later, `"slug":"list-c-renamed"`), token, 200, "")
 
 	list := func(query string) (ids []string, page workspacePage) {
 		t.Helper()
@@ -459,13 +527,39 @@ func testWorkspaceRaces(t *testing.T, a identityAdmin) {
 		}
 	})
 
+	t.Run("one of two edits from the same state is stored", func(t *testing.T) {
+		w := a.newWorkspace(t, "edited-twice", "racer-one")
+		// Both read the workspace only after they waited for it.
+		release := a.state.HoldRow(t, "workspaces", w.ID)
+		result := make(chan []int, 1)
+		go func() {
+			result <- both(t, func(i int) (int, signedIn, error) {
+				return tryHTTP(t.Context(), a.base, "PATCH", "workspaces/"+w.ID, changeBody(w, fmt.Sprintf(`"name":"Edit %d"`, i)), tokens[0])
+			})
+		}()
+		a.state.AwaitBlocked(t, 2)
+		release()
+		statuses := <-result
+		stored := "Edit 0"
+		if statuses[1] == 200 {
+			stored = "Edit 1"
+		}
+		if slices.Sort(statuses); !slices.Equal(statuses, []int{200, 409}) {
+			t.Fatalf("edits = %v, want one 200 and one 409", statuses)
+		}
+		b, _ := apiHTTP(t, a.base, "GET", "workspaces/"+w.ID, "", tokens[0], 200, "")
+		if got := decoded[workspace](t, b); got.Name != stored {
+			t.Errorf("name = %q, want %q of the edit that succeeded", got.Name, stored)
+		}
+	})
+
 	t.Run("two workspaces cannot swap addresses", func(t *testing.T) {
 		slugs := []string{"swap-one", "swap-two"}
 		one, two := a.newWorkspace(t, slugs[0], "racer-one"), a.newWorkspace(t, slugs[1], "racer-two")
-		ids := []string{one.ID, two.ID}
+		swapped := []workspace{one, two}
 		for round := range 5 {
 			statuses := both(t, func(i int) (int, signedIn, error) {
-				return tryHTTP(t.Context(), a.base, "PATCH", "workspaces/"+ids[i], `{"slug":"`+slugs[1-i]+`"}`, tokens[i])
+				return tryHTTP(t.Context(), a.base, "PATCH", "workspaces/"+swapped[i].ID, changeBody(swapped[i], `"slug":"`+slugs[1-i]+`"`), tokens[i])
 			})
 			if !slices.Equal(statuses, []int{409, 409}) {
 				t.Fatalf("round %d: renames = %v, want two 409", round, statuses)

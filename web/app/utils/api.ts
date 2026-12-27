@@ -32,6 +32,16 @@ export function isRefusal(error: unknown, errorCode: ApiErrorCode): error is Api
   return error instanceof ApiError && error.errorCode === errorCode;
 }
 
+/** Reads the refusal in an answer, for middleware. The body stays readable for the caller. */
+export async function readRefusal(response: Response): Promise<ApiError | undefined> {
+  if (response.ok) return undefined;
+  const body: unknown = await response
+    .clone()
+    .json()
+    .catch(() => undefined);
+  return new ApiError(response.status, body);
+}
+
 /**
  * Whether `failure` is a decision of the API about the request. A network failure, a server error, a
  * throttled request and the answer of something in between, such as a proxy, say nothing about it.

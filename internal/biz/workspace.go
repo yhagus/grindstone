@@ -15,8 +15,10 @@ type Workspace struct {
 	// Slug is the current address. Former ones lead to the workspace too.
 	Slug string
 	// OwnerID is the user accountable for the workspace, always a member.
-	OwnerID              string
-	CreatedAt, UpdatedAt time.Time
+	OwnerID   string
+	CreatedAt time.Time
+	// UpdatedAt is later after every change, so it tells two states apart.
+	UpdatedAt time.Time
 }
 
 // InstalledWorkspace is a workspace with the owner an Administrator can turn to.
@@ -27,12 +29,30 @@ type InstalledWorkspace struct {
 
 // requireManager returns Forbidden unless the member with userID may change
 // the workspace and who takes part in it. Only the owner may, whatever roles
-// anyone holds.
+// anyone holds. This is interim: once workspaces have roles, Spec 04 lets
+// permissions decide, as the glossary says under "Workspace Owner".
 func (w Workspace) requireManager(userID string) error {
 	if w.OwnerID != userID {
 		return Forbidden
 	}
 	return nil
+}
+
+// workspaceLocker is what WorkspaceWriter and MembershipWriter share to begin a
+// change of a workspace.
+type workspaceLocker interface {
+	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+}
+
+// lockManagedWorkspace returns the workspace with id, locked until the
+// transaction ends, to its manager with userID. It returns NotFound to anyone
+// who is not a member and Forbidden to other members.
+func lockManagedWorkspace(ctx context.Context, w workspaceLocker, id, userID string) (Workspace, error) {
+	workspace, err := w.LockWorkspace(ctx, id, userID)
+	if err != nil {
+		return Workspace{}, err
+	}
+	return workspace, workspace.requireManager(userID)
 }
 
 // reservedSlugs are the first path segments of the pages of web/ and of the
@@ -172,25 +192,29 @@ func lockOwner(ctx context.Context, w WorkspaceWriter, creatorID, email string) 
 
 // WorkspacePatch holds the changes of a workspace. Nil leaves a field as it is.
 type WorkspacePatch struct {
+	// From is the UpdatedAt of the state that the changes started from.
+	From       time.Time
 	Name, Slug *string
 }
 
 // Update applies patch to the workspace with id in the name of the user with
 // userID. It returns NotFound to anyone who is not a member, Forbidden to a
-// member who is not the owner, and WorkspaceSlugReserved or WorkspaceSlugTaken
-// for an address that is not free. The former address stays with the workspace,
+// member who is not the owner, WorkspaceChanged when the workspace is no longer
+// as the patch started from, and WorkspaceSlugReserved or WorkspaceSlugTaken for
+// an address that is not free. The former address stays with the workspace,
 // which can return to it.
 func (uc WorkspaceUsecase) Update(ctx context.Context, userID, id string, patch WorkspacePatch) (_ Workspace, err error) {
 	event := AuditEvent{Action: AuditWorkspaceUpdate, TargetType: TargetWorkspace, TargetID: id, Details: patch.details()}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var saved Workspace
 	err = uc.Repo.WithWorkspaceTransaction(ctx, func(w WorkspaceWriter) error {
-		workspace, err := w.LockWorkspace(ctx, id, userID)
+		workspace, err := lockManagedWorkspace(ctx, w, id, userID)
 		if err != nil {
 			return err
 		}
-		if err := workspace.requireManager(userID); err != nil {
-			return err
+		// PostgreSQL keeps microseconds, and a client may send more digits.
+		if !patch.From.Truncate(time.Microsecond).Equal(workspace.UpdatedAt) {
+			return WorkspaceChanged
 		}
 		if patch.Name != nil {
 			workspace.Name = *patch.Name
@@ -228,10 +252,7 @@ func (uc WorkspaceUsecase) Transfer(ctx context.Context, userID, id, successorID
 		if err != nil {
 			return err
 		}
-		if before, err = w.LockWorkspace(ctx, id, userID); err != nil {
-			return err
-		}
-		if err := before.requireManager(userID); err != nil {
+		if before, err = lockManagedWorkspace(ctx, w, id, userID); err != nil {
 			return err
 		}
 		member, err := w.IsMember(ctx, id, successorID)

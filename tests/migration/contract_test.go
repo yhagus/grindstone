@@ -145,7 +145,7 @@ var (
 			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE",
 			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
 			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE",
-			"WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
+			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
@@ -245,7 +245,7 @@ var operations = map[string]operation{
 		query: map[string]shape{"page": integer, "limit": integer}},
 	"WorkspaceService_GetWorkspace": {method: "GET", path: "/api/v1/workspaces/{workspaceId}", status: 200, reply: workspaceView},
 	"WorkspaceService_UpdateWorkspace": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}", status: 200, reply: workspaceView,
-		request: object(map[string]shape{"name?": text, "slug?": text})},
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "slug?": text})},
 	"WorkspaceService_TransferOwnership": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/transfer-ownership", status: 200, reply: workspaceView,
 		request: object(map[string]shape{"successorId": id})},
 	"WorkspaceService_FindWorkspace": {method: "GET", path: "/api/v1/workspace-addresses/{slug}", status: 200, reply: workspaceView},
@@ -626,7 +626,10 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkspaceService_GetWorkspace", request{token: owner, params: workspaceID})
 	c.fail(t, "WorkspaceService_GetWorkspace", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
 	c.fail(t, "WorkspaceService_GetWorkspace", request{token: owner, params: []string{"not-a-uuid"}}, 400, "BAD_REQUEST")
-	c.ok(t, "WorkspaceService_UpdateWorkspace", request{token: owner, params: workspaceID, body: `{"slug":"contract-renamed"}`})
+	update := request{token: owner, params: workspaceID, body: `{"updatedAt":"` + field(t, created, "updatedAt") + `","slug":"contract-renamed"}`}
+	c.ok(t, "WorkspaceService_UpdateWorkspace", update)
+	c.fail(t, "WorkspaceService_UpdateWorkspace", update, 409, "WORKSPACE_CHANGED")
+	c.fail(t, "WorkspaceService_UpdateWorkspace", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "updatedAt")
 	c.ok(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"contract"}})
 	c.fail(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"Contract"}}, 400, "VALIDATION_FAILED", "slug")
 

@@ -50,6 +50,7 @@ for (const text of SWITCHING_LANGUAGES) {
 
       await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
       await expect(page).toHaveURL(`/${borealis.slug}`);
+      await expect(page).toHaveTitle("Borealis - Web application");
       await expect(
         page.getByRole("button", { name: text.openWorkspace("Borealis"), exact: true }),
       ).toBeVisible();

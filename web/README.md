@@ -135,8 +135,8 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 
 The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay on the device, below `account:` like the copies in [Preferences](#preferences), so the next user of the device starts with the defaults.
 
-- In a workspace, a section with a title can be hidden and moved. `<SidebarSettings>` does that with buttons, which work with a mouse, a finger and the keyboard. The star beside a link makes it a favorite.
-- Hiding a section takes it out of the sidebar, the drawer and the bottom navigation, never out of reach: its screens stay open at their address, and the search of the sidebar still finds them. It changes no permission.
+- In a workspace, a section with a title can be hidden and moved. `<SidebarSettings>` does that with buttons, which work with a mouse, a finger and the keyboard. The star beside a link makes it a favorite. Projects, folders and lists become one through their menu, and all favorites share one order.
+- Hiding a section takes it out of the sidebar, the drawer and the bottom navigation, never out of reach: its screens stay open at their address, and the search of the sidebar still finds them. It also finds projects, folders and lists by name. It changes no permission.
 - The API leaves out favorites that the user may not open now, and they return with the permission. When it refuses a list with such a favorite, the application loads the list and the permissions again and keeps the rest of the change.
 - While the permissions load, the sidebar leaves out what needs one. A change then still sends the whole arrangement, with the favorites and sections that are not in sight.
 - The section of the page that opens is always unfolded, without changing what is saved.
@@ -154,7 +154,7 @@ A list of administration that comes in pages is a `<PagedList>`, which loads, pa
 
 ### Commands and shortcuts
 
-Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both dashboards, and so does the button "Commands" in the header. `useCommands(identity)` in `app/composables/useCommands.ts` holds every command. Screens in the registries above and the workspaces of the user are commands already. To add another one, put an entry into `actions` there:
+Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both dashboards, and so does the button "Commands" in the header. `useCommands(identity)` in `app/composables/useCommands.ts` holds every command. Screens in the registries above, the workspaces of the user, the projects, folders and lists of the open workspace and what the user can do with the open one are commands already. To add another one, put an entry into `actions` there:
 
 ```ts
 {
@@ -168,6 +168,7 @@ Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both 
 },
 ```
 
+- A group with `isSearchOnly` appears only once the user types, for a group that can be long.
 - The list, its search, the help and the keys follow. Bind a key only once its command exists.
 - `scope` says what the command is about: the `identity`, the open `workspace` or the `selection`. It is offered only while that is there. No screen has a selection yet. The first one reports it in `scopes`, in the same file.
 - A command with a `scope` asks the API again before it runs, also for the permissions in the open workspace. When the user lost it since the list was shown, nothing opens and the list explains why. When they went elsewhere meanwhile, nothing happens. Leave `scope` out only for what changes the interface alone, such as the theme.
@@ -295,11 +296,17 @@ A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both add
 - `tree.find(id)`, `childrenOf(id)` and `ancestorsOf(id)` look things up. Keep the ID, never an entry, because each answer replaces the whole tree and with it drops what is gone.
 - An entry with `isPathOnly` only leads to something that the user may see. It has no name and no address. `nameEntry()` of `useTreeNames()` calls it "Project" or "Folder" in the language of the user.
 - `useTreeUpdates()` loads the tree again when the user goes to another page of the workspace or comes back to the tab, after each change of a project, folder, list, role or assignment, and when the API refuses something as hidden or forbidden. The request of such a change ends only after that. A component therefore needs no code to refresh the tree or to restore it after a refusal. When a change below another path matters to the tree, add the path to `TREE_CHANGE_PATHS` there.
-- `useTreeRequests()` creates, renames and moves, and `useTreeErrors()` explains the refusals.
-- `useTreeActions()` lists what the user can do with an entry. To offer something new, add it there. `<TreeDialog>`, which `openTreeDialog()` opens, holds the forms.
-- `listDestinations()` and `listOpenPlaces()` in `app/utils/treeMoves.ts` say where something can go. The API refuses a place directly before a sibling that is path only, so none is offered.
+- `useTreeRequests()` creates, changes and moves, and `useTreeErrors()` explains the refusals. Where no form is open for that, `<TreeNotice>` shows what `useTreeNotice()` was told, and reads out what worked.
+- `useTreeActions()` lists what the user can do with an entry. The menu in the tree, the buttons and the menu on its page, and the commands for the open page all show this one list. To offer something new, add it there. `isFrequent` gives it a button of its own on the page. `<TreeDialog>`, which `openTreeDialog()` opens, holds the forms. The open page stays after each of them.
+- `isOpenPlace()` and the functions beside it in `app/utils/treeMoves.ts` say where something can go. The API refuses a place directly before a sibling that is path only, so none is offered.
+- `useTreeMoves()` sends every move, whether it comes from the dialog, "Move up" and "Move down" or from dragging. The last two show the result at once: `pendingMove` puts it on top of the saved tree until the API has answered, so a failure brings back the saved order, and nothing that is gone from the tree meanwhile. When the move turns out to have cost the user the project, it says so and leaves a page that is gone.
+- `useTreeLinks()` gives a link to everything in the tree with the way to it. The search of the sidebar, the favorites and the commands use it.
 
-`<NavigationTree>` shows the tree in the sidebar and the drawer, one line for each row of `useTreeRows()`. It is one stop for Tab with the keys of a tree. `useTreeBranches()` alone knows which branches are open. They are kept in memory. An archived project is left out unless it is open.
+`<NavigationTree>` shows the tree in the sidebar and the drawer, one line for each row of `useTreeRows()`. Tab leads to one row and its buttons, and the keys of a tree move between the rows. A right click, the menu key, Shift+F10 and the button after the name open the menu. "Rename" there edits the name on its line. `useTreeDrag()` drags a row with a mouse, or with a finger that holds it for a moment. An archived project is left out unless it is open.
+
+`useTreeBranches()` alone knows which branches are open. The account remembers what the user opened and closed, up to 500 branches for each workspace, also those that are not in the tree at the moment. What a page or a move opens stays in memory, so opening a page sends nothing.
+
+`TREE_ICONS` in `app/utils/treeIcons.ts` holds the icons that a project, folder or list can have, with their names in both languages. The API stores only the name. Show an entry with `findEntryIcon()`, which has the default icon for a name that is not in the list. `<TreeIconField>` chooses one.
 
 The tree of the API does not name the features of a project. Once an entry of `PROJECT_FEATURES` has a `path`, `useWorkspaceTree()` also loads the projects for them.
 

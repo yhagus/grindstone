@@ -1732,6 +1732,63 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions": {
+      "get": {
+        "description": "Explains what a member may do with a resource, as the operations on it decide. Members may ask about themselves. Asking about others needs membership.assign_roles in the scope of the resource. Denied permissions are left out. Fails with 404 NOT_FOUND for a resource that the workspace does not have and a user who is not a member.",
+        "operationId": "WorkspaceRoleService_GetEffectivePermissions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EffectivePermissionsView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "resourceKind",
+            "in": "query",
+            "required": true,
+            "type": "string",
+            "enum": [
+              "workspace",
+              "project",
+              "folder"
+            ]
+          },
+          {
+            "name": "resourceId",
+            "in": "query",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkspaceRoleService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/permissions": {
       "get": {
         "description": "Lists what roles of the workspace can grant, for its members. A permission that is not available yet cannot be added to a role.",
@@ -2235,6 +2292,84 @@
     }
   },
   "definitions": {
+    "EffectivePermissionsViewPermission": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": [
+            "workspace.update",
+            "workspace.manage_roles",
+            "membership.invite",
+            "membership.remove",
+            "membership.assign_roles",
+            "folder.view",
+            "folder.create",
+            "folder.delete",
+            "page.view",
+            "page.create",
+            "comment.create",
+            "work_item.view",
+            "work_item.view_field",
+            "work_item.edit_field",
+            "work_item.create",
+            "work_item.edit_relationships",
+            "work_item.edit_sub_items",
+            "work_item.transition"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "description": "Empty for every target, otherwise as in WorkspaceGrant."
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "CREATED_BY_ME",
+              "ASSIGNED_TO_ME"
+            ]
+          }
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "ALLOWED",
+            "CONDITIONAL"
+          ],
+          "description": "CONDITIONAL covers only the work items in the scope that meet one of the conditions."
+        }
+      },
+      "required": [
+        "name",
+        "target",
+        "conditions",
+        "state"
+      ]
+    },
+    "EffectivePermissionsViewScope": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "project",
+            "folder"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ]
+    },
     "InstallationWorkspaceViewOwner": {
       "type": "object",
       "properties": {
@@ -2629,6 +2764,75 @@
       "required": [
         "name",
         "slug"
+      ]
+    },
+    "v1EffectivePermissionsView": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "resourceKind": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "project",
+            "folder"
+          ]
+        },
+        "resourceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "decidingScope": {
+          "$ref": "#/definitions/EffectivePermissionsViewScope",
+          "description": "The nearest scope where the member holds roles, absent when there is none."
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EffectivePermissionsViewRole"
+          },
+          "description": "The roles held there, by name."
+        },
+        "recovery": {
+          "type": "boolean",
+          "description": "Whether the member may manage and assign roles as the owner, whatever they\nhold."
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/EffectivePermissionsViewPermission"
+          }
+        }
+      },
+      "description": "EffectivePermissionsView explains what a member may do with one resource under\nthe Staff identity.",
+      "required": [
+        "userId",
+        "resourceKind",
+        "resourceId",
+        "roles",
+        "recovery",
+        "permissions"
+      ]
+    },
+    "v1EffectivePermissionsViewRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
       ]
     },
     "v1EmailDomains": {

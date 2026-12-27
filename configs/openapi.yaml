@@ -265,6 +265,13 @@ openapiOptions:
           Fails with 409 ASSIGNMENTS_CHANGED unless the member holds expectedRoleIds now, 403
           DELEGATION_EXCEEDED when they would gain a grant that the caller does not hold there, and 404
           NOT_FOUND for a user who is not a member.
+    - method: api.workspace.v1.WorkspaceRoleService.GetEffectivePermissions
+      option:
+        description: >-
+          Explains what a member may do with a resource, as the operations on it decide. Members may ask
+          about themselves. Asking about others needs membership.assign_roles in the scope of the
+          resource. Denied permissions are left out. Fails with 404 NOT_FOUND for a resource that the
+          workspace does not have and a user who is not a member.
     - method: api.role.v1.RoleService.CreateRole
       option:
         responses:
@@ -402,6 +409,14 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.ListScopeAssignmentsResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.EffectivePermissionsView
+      option: {jsonSchema: {required: [userId, resourceKind, resourceId, roles, recovery, permissions]}}
+    - message: api.workspace.v1.EffectivePermissionsView.Scope
+      option: {jsonSchema: {required: [id, kind]}}
+    - message: api.workspace.v1.EffectivePermissionsView.Role
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.EffectivePermissionsView.Permission
+      option: {jsonSchema: {required: [name, target, conditions, state]}}
     - message: api.workspace.v1.ReplaceScopeAssignmentRequest
       option: {jsonSchema: {required: [roleIds, expectedRoleIds]}}
 
@@ -424,6 +439,21 @@ openapiOptions:
       option: *grantCondition
     - field: api.workspace.v1.WorkspacePermissionView.target
       option: {description: Whether a grant names one target., enum: [NONE, OPTIONAL, REQUIRED]}
+    # A query parameter is required when its own option names it.
+    - field: api.workspace.v1.GetEffectivePermissionsRequest.resource_kind
+      option: {enum: [workspace, project, folder], required: [resource_kind]}
+    - field: api.workspace.v1.EffectivePermissionsView.resource_kind
+      option: &resourceKind {enum: [workspace, project, folder]}
+    - field: api.workspace.v1.EffectivePermissionsView.Scope.kind
+      option: *resourceKind
+    - field: api.workspace.v1.EffectivePermissionsView.Permission.name
+      option: *workspacePermission
+    - field: api.workspace.v1.EffectivePermissionsView.Permission.conditions
+      option: *grantCondition
+    - field: api.workspace.v1.EffectivePermissionsView.Permission.state
+      option:
+        description: CONDITIONAL covers only the work items in the scope that meet one of the conditions.
+        enum: [ALLOWED, CONDITIONAL]
     - field: api.workspace.v1.WorkspaceRoleView.preset
       option: {enum: ["", owner, admin, member, guest]}
     - field: api.auth.v1.GetAdmissionResponse.registration_mode
@@ -778,6 +808,20 @@ openapiOptions:
     - field: api.workspace.v1.ReplaceScopeAssignmentRequest.scope_id
       option: *uuid
     - field: api.workspace.v1.ReplaceScopeAssignmentRequest.user_id
+      option: *uuid
+    - field: api.workspace.v1.GetEffectivePermissionsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetEffectivePermissionsRequest.user_id
+      option: *uuid
+    - field: api.workspace.v1.GetEffectivePermissionsRequest.resource_id
+      option: {format: uuid, required: [resource_id]}
+    - field: api.workspace.v1.EffectivePermissionsView.user_id
+      option: *uuid
+    - field: api.workspace.v1.EffectivePermissionsView.resource_id
+      option: *uuid
+    - field: api.workspace.v1.EffectivePermissionsView.Scope.id
+      option: *uuid
+    - field: api.workspace.v1.EffectivePermissionsView.Role.id
       option: *uuid
     - field: api.workspace.v1.ScopeAssignmentView.User.email
       option: *email

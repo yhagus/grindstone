@@ -393,6 +393,59 @@ func (x *UpdateWorkspaceRequest) GetSlug() string {
 	return ""
 }
 
+type TransferOwnershipRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	// The user, not the membership, that becomes the owner.
+	SuccessorId   string `protobuf:"bytes,2,opt,name=successor_id,json=successorId,proto3" json:"successor_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TransferOwnershipRequest) Reset() {
+	*x = TransferOwnershipRequest{}
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TransferOwnershipRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TransferOwnershipRequest) ProtoMessage() {}
+
+func (x *TransferOwnershipRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TransferOwnershipRequest.ProtoReflect.Descriptor instead.
+func (*TransferOwnershipRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *TransferOwnershipRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *TransferOwnershipRequest) GetSuccessorId() string {
+	if x != nil {
+		return x.SuccessorId
+	}
+	return ""
+}
+
 type FindWorkspaceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Slug          string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
@@ -402,7 +455,7 @@ type FindWorkspaceRequest struct {
 
 func (x *FindWorkspaceRequest) Reset() {
 	*x = FindWorkspaceRequest{}
-	mi := &file_api_workspace_v1_workspace_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -414,7 +467,7 @@ func (x *FindWorkspaceRequest) String() string {
 func (*FindWorkspaceRequest) ProtoMessage() {}
 
 func (x *FindWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workspace_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -427,7 +480,7 @@ func (x *FindWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*FindWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{6}
+	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *FindWorkspaceRequest) GetSlug() string {
@@ -452,7 +505,7 @@ type InstallationWorkspaceView struct {
 
 func (x *InstallationWorkspaceView) Reset() {
 	*x = InstallationWorkspaceView{}
-	mi := &file_api_workspace_v1_workspace_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -464,7 +517,7 @@ func (x *InstallationWorkspaceView) String() string {
 func (*InstallationWorkspaceView) ProtoMessage() {}
 
 func (x *InstallationWorkspaceView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workspace_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -477,7 +530,7 @@ func (x *InstallationWorkspaceView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallationWorkspaceView.ProtoReflect.Descriptor instead.
 func (*InstallationWorkspaceView) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{7}
+	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *InstallationWorkspaceView) GetId() string {
@@ -525,7 +578,7 @@ type ListInstallationWorkspacesRequest struct {
 
 func (x *ListInstallationWorkspacesRequest) Reset() {
 	*x = ListInstallationWorkspacesRequest{}
-	mi := &file_api_workspace_v1_workspace_proto_msgTypes[8]
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -537,7 +590,7 @@ func (x *ListInstallationWorkspacesRequest) String() string {
 func (*ListInstallationWorkspacesRequest) ProtoMessage() {}
 
 func (x *ListInstallationWorkspacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workspace_proto_msgTypes[8]
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -550,7 +603,7 @@ func (x *ListInstallationWorkspacesRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListInstallationWorkspacesRequest.ProtoReflect.Descriptor instead.
 func (*ListInstallationWorkspacesRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{8}
+	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListInstallationWorkspacesRequest) GetPage() int32 {
@@ -579,7 +632,7 @@ type ListInstallationWorkspacesResponse struct {
 
 func (x *ListInstallationWorkspacesResponse) Reset() {
 	*x = ListInstallationWorkspacesResponse{}
-	mi := &file_api_workspace_v1_workspace_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -591,7 +644,7 @@ func (x *ListInstallationWorkspacesResponse) String() string {
 func (*ListInstallationWorkspacesResponse) ProtoMessage() {}
 
 func (x *ListInstallationWorkspacesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workspace_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -604,7 +657,7 @@ func (x *ListInstallationWorkspacesResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ListInstallationWorkspacesResponse.ProtoReflect.Descriptor instead.
 func (*ListInstallationWorkspacesResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{9}
+	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListInstallationWorkspacesResponse) GetItems() []*InstallationWorkspaceView {
@@ -646,7 +699,7 @@ type InstallationWorkspaceView_Owner struct {
 
 func (x *InstallationWorkspaceView_Owner) Reset() {
 	*x = InstallationWorkspaceView_Owner{}
-	mi := &file_api_workspace_v1_workspace_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -658,7 +711,7 @@ func (x *InstallationWorkspaceView_Owner) String() string {
 func (*InstallationWorkspaceView_Owner) ProtoMessage() {}
 
 func (x *InstallationWorkspaceView_Owner) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_workspace_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_workspace_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -671,7 +724,7 @@ func (x *InstallationWorkspaceView_Owner) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallationWorkspaceView_Owner.ProtoReflect.Descriptor instead.
 func (*InstallationWorkspaceView_Owner) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{7, 0}
+	return file_api_workspace_v1_workspace_proto_rawDescGZIP(), []int{8, 0}
 }
 
 func (x *InstallationWorkspaceView_Owner) GetId() string {
@@ -734,7 +787,10 @@ const file_api_workspace_v1_workspace_proto_rawDesc = "" +
 	"\xbaH\ar\x05\x10\x01\x18\xc8\x01H\x00R\x04name\x88\x01\x01\x12<\n" +
 	"\x04slug\x18\x03 \x01(\tB#\xbaH r\x1e\x10\x02\x18(2\x18^[a-z0-9]+(-[a-z0-9]+)*$H\x01R\x04slug\x88\x01\x01B\a\n" +
 	"\x05_nameB\a\n" +
-	"\x05_slug\"O\n" +
+	"\x05_slug\"j\n" +
+	"\x18TransferOwnershipRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12+\n" +
+	"\fsuccessor_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vsuccessorId\"O\n" +
 	"\x14FindWorkspaceRequest\x127\n" +
 	"\x04slug\x18\x01 \x01(\tB#\xbaH r\x1e\x10\x02\x18(2\x18^[a-z0-9]+(-[a-z0-9]+)*$R\x04slug\"\x9a\x02\n" +
 	"\x19InstallationWorkspaceView\x12\x0e\n" +
@@ -757,12 +813,13 @@ const file_api_workspace_v1_workspace_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2+.api.workspace.v1.InstallationWorkspaceViewR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit2\x9a\a\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit2\xc4\b\n" +
 	"\x10WorkspaceService\x12\x92\x01\n" +
 	"\x0fCreateWorkspace\x12(.api.workspace.v1.CreateWorkspaceRequest\x1a\x1f.api.workspace.v1.WorkspaceView\"4\xca\xf3\x18\x13\x1a\x11workspaces:create\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/api/v1/workspaces\x12\x85\x01\n" +
 	"\x0eListWorkspaces\x12'.api.workspace.v1.ListWorkspacesRequest\x1a(.api.workspace.v1.ListWorkspacesResponse\" \xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02\x14\x12\x12/api/v1/workspaces\x12\x87\x01\n" +
 	"\fGetWorkspace\x12%.api.workspace.v1.GetWorkspaceRequest\x1a\x1f.api.workspace.v1.WorkspaceView\"/\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02#\x12!/api/v1/workspaces/{workspace_id}\x12\x90\x01\n" +
-	"\x0fUpdateWorkspace\x12(.api.workspace.v1.UpdateWorkspaceRequest\x1a\x1f.api.workspace.v1.WorkspaceView\"2\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02&:\x01*2!/api/v1/workspaces/{workspace_id}\x12\x8a\x01\n" +
+	"\x0fUpdateWorkspace\x12(.api.workspace.v1.UpdateWorkspaceRequest\x1a\x1f.api.workspace.v1.WorkspaceView\"2\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02&:\x01*2!/api/v1/workspaces/{workspace_id}\x12\xa7\x01\n" +
+	"\x11TransferOwnership\x12*.api.workspace.v1.TransferOwnershipRequest\x1a\x1f.api.workspace.v1.WorkspaceView\"E\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x029:\x01*\"4/api/v1/workspaces/{workspace_id}/transfer-ownership\x12\x8a\x01\n" +
 	"\rFindWorkspace\x12&.api.workspace.v1.FindWorkspaceRequest\x1a\x1f.api.workspace.v1.WorkspaceView\"0\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02$\x12\"/api/v1/workspace-addresses/{slug}\x12\xbe\x01\n" +
 	"\x1aListInstallationWorkspaces\x123.api.workspace.v1.ListInstallationWorkspacesRequest\x1a4.api.workspace.v1.ListInstallationWorkspacesResponse\"5\xca\xf3\x18\x11\x1a\x0fworkspaces:read\x82\xd3\xe4\x93\x02\x1a\x12\x18/api/v1/admin/workspacesB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
@@ -778,7 +835,7 @@ func file_api_workspace_v1_workspace_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_workspace_proto_rawDescData
 }
 
-var file_api_workspace_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_api_workspace_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_api_workspace_v1_workspace_proto_goTypes = []any{
 	(*WorkspaceView)(nil),                      // 0: api.workspace.v1.WorkspaceView
 	(*CreateWorkspaceRequest)(nil),             // 1: api.workspace.v1.CreateWorkspaceRequest
@@ -786,34 +843,37 @@ var file_api_workspace_v1_workspace_proto_goTypes = []any{
 	(*ListWorkspacesResponse)(nil),             // 3: api.workspace.v1.ListWorkspacesResponse
 	(*GetWorkspaceRequest)(nil),                // 4: api.workspace.v1.GetWorkspaceRequest
 	(*UpdateWorkspaceRequest)(nil),             // 5: api.workspace.v1.UpdateWorkspaceRequest
-	(*FindWorkspaceRequest)(nil),               // 6: api.workspace.v1.FindWorkspaceRequest
-	(*InstallationWorkspaceView)(nil),          // 7: api.workspace.v1.InstallationWorkspaceView
-	(*ListInstallationWorkspacesRequest)(nil),  // 8: api.workspace.v1.ListInstallationWorkspacesRequest
-	(*ListInstallationWorkspacesResponse)(nil), // 9: api.workspace.v1.ListInstallationWorkspacesResponse
-	(*InstallationWorkspaceView_Owner)(nil),    // 10: api.workspace.v1.InstallationWorkspaceView.Owner
-	(*timestamppb.Timestamp)(nil),              // 11: google.protobuf.Timestamp
+	(*TransferOwnershipRequest)(nil),           // 6: api.workspace.v1.TransferOwnershipRequest
+	(*FindWorkspaceRequest)(nil),               // 7: api.workspace.v1.FindWorkspaceRequest
+	(*InstallationWorkspaceView)(nil),          // 8: api.workspace.v1.InstallationWorkspaceView
+	(*ListInstallationWorkspacesRequest)(nil),  // 9: api.workspace.v1.ListInstallationWorkspacesRequest
+	(*ListInstallationWorkspacesResponse)(nil), // 10: api.workspace.v1.ListInstallationWorkspacesResponse
+	(*InstallationWorkspaceView_Owner)(nil),    // 11: api.workspace.v1.InstallationWorkspaceView.Owner
+	(*timestamppb.Timestamp)(nil),              // 12: google.protobuf.Timestamp
 }
 var file_api_workspace_v1_workspace_proto_depIdxs = []int32{
-	11, // 0: api.workspace.v1.WorkspaceView.created_at:type_name -> google.protobuf.Timestamp
-	11, // 1: api.workspace.v1.WorkspaceView.updated_at:type_name -> google.protobuf.Timestamp
+	12, // 0: api.workspace.v1.WorkspaceView.created_at:type_name -> google.protobuf.Timestamp
+	12, // 1: api.workspace.v1.WorkspaceView.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: api.workspace.v1.ListWorkspacesResponse.items:type_name -> api.workspace.v1.WorkspaceView
-	10, // 3: api.workspace.v1.InstallationWorkspaceView.owner:type_name -> api.workspace.v1.InstallationWorkspaceView.Owner
-	11, // 4: api.workspace.v1.InstallationWorkspaceView.created_at:type_name -> google.protobuf.Timestamp
-	7,  // 5: api.workspace.v1.ListInstallationWorkspacesResponse.items:type_name -> api.workspace.v1.InstallationWorkspaceView
+	11, // 3: api.workspace.v1.InstallationWorkspaceView.owner:type_name -> api.workspace.v1.InstallationWorkspaceView.Owner
+	12, // 4: api.workspace.v1.InstallationWorkspaceView.created_at:type_name -> google.protobuf.Timestamp
+	8,  // 5: api.workspace.v1.ListInstallationWorkspacesResponse.items:type_name -> api.workspace.v1.InstallationWorkspaceView
 	1,  // 6: api.workspace.v1.WorkspaceService.CreateWorkspace:input_type -> api.workspace.v1.CreateWorkspaceRequest
 	2,  // 7: api.workspace.v1.WorkspaceService.ListWorkspaces:input_type -> api.workspace.v1.ListWorkspacesRequest
 	4,  // 8: api.workspace.v1.WorkspaceService.GetWorkspace:input_type -> api.workspace.v1.GetWorkspaceRequest
 	5,  // 9: api.workspace.v1.WorkspaceService.UpdateWorkspace:input_type -> api.workspace.v1.UpdateWorkspaceRequest
-	6,  // 10: api.workspace.v1.WorkspaceService.FindWorkspace:input_type -> api.workspace.v1.FindWorkspaceRequest
-	8,  // 11: api.workspace.v1.WorkspaceService.ListInstallationWorkspaces:input_type -> api.workspace.v1.ListInstallationWorkspacesRequest
-	0,  // 12: api.workspace.v1.WorkspaceService.CreateWorkspace:output_type -> api.workspace.v1.WorkspaceView
-	3,  // 13: api.workspace.v1.WorkspaceService.ListWorkspaces:output_type -> api.workspace.v1.ListWorkspacesResponse
-	0,  // 14: api.workspace.v1.WorkspaceService.GetWorkspace:output_type -> api.workspace.v1.WorkspaceView
-	0,  // 15: api.workspace.v1.WorkspaceService.UpdateWorkspace:output_type -> api.workspace.v1.WorkspaceView
-	0,  // 16: api.workspace.v1.WorkspaceService.FindWorkspace:output_type -> api.workspace.v1.WorkspaceView
-	9,  // 17: api.workspace.v1.WorkspaceService.ListInstallationWorkspaces:output_type -> api.workspace.v1.ListInstallationWorkspacesResponse
-	12, // [12:18] is the sub-list for method output_type
-	6,  // [6:12] is the sub-list for method input_type
+	6,  // 10: api.workspace.v1.WorkspaceService.TransferOwnership:input_type -> api.workspace.v1.TransferOwnershipRequest
+	7,  // 11: api.workspace.v1.WorkspaceService.FindWorkspace:input_type -> api.workspace.v1.FindWorkspaceRequest
+	9,  // 12: api.workspace.v1.WorkspaceService.ListInstallationWorkspaces:input_type -> api.workspace.v1.ListInstallationWorkspacesRequest
+	0,  // 13: api.workspace.v1.WorkspaceService.CreateWorkspace:output_type -> api.workspace.v1.WorkspaceView
+	3,  // 14: api.workspace.v1.WorkspaceService.ListWorkspaces:output_type -> api.workspace.v1.ListWorkspacesResponse
+	0,  // 15: api.workspace.v1.WorkspaceService.GetWorkspace:output_type -> api.workspace.v1.WorkspaceView
+	0,  // 16: api.workspace.v1.WorkspaceService.UpdateWorkspace:output_type -> api.workspace.v1.WorkspaceView
+	0,  // 17: api.workspace.v1.WorkspaceService.TransferOwnership:output_type -> api.workspace.v1.WorkspaceView
+	0,  // 18: api.workspace.v1.WorkspaceService.FindWorkspace:output_type -> api.workspace.v1.WorkspaceView
+	10, // 19: api.workspace.v1.WorkspaceService.ListInstallationWorkspaces:output_type -> api.workspace.v1.ListInstallationWorkspacesResponse
+	13, // [13:20] is the sub-list for method output_type
+	6,  // [6:13] is the sub-list for method input_type
 	6,  // [6:6] is the sub-list for extension type_name
 	6,  // [6:6] is the sub-list for extension extendee
 	0,  // [0:6] is the sub-list for field type_name
@@ -827,14 +887,14 @@ func file_api_workspace_v1_workspace_proto_init() {
 	file_api_workspace_v1_workspace_proto_msgTypes[1].OneofWrappers = []any{}
 	file_api_workspace_v1_workspace_proto_msgTypes[2].OneofWrappers = []any{}
 	file_api_workspace_v1_workspace_proto_msgTypes[5].OneofWrappers = []any{}
-	file_api_workspace_v1_workspace_proto_msgTypes[8].OneofWrappers = []any{}
+	file_api_workspace_v1_workspace_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_workspace_proto_rawDesc), len(file_api_workspace_v1_workspace_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

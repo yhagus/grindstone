@@ -64,8 +64,9 @@ func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, rule b
 //  6. invitations to the installation
 //
 // A transaction that locks several users locks them by ID. One that changes who
-// takes part in a workspace locks the users it concerns first, because deleting
-// a user changes their memberships and invitations without the workspace.
+// takes part in a workspace or owns it locks the users it concerns first,
+// because deleting a user changes their memberships and invitations without the
+// workspace.
 //
 // Everything that assigns, changes or deletes a role locks the settings, so
 // its locks on roles never wait. An acceptance may therefore lock its

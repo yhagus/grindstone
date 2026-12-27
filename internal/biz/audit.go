@@ -50,6 +50,8 @@ const (
 	AuditWorkspaceRoleUpdate         AuditAction = "workspace.role_update"
 	AuditWorkspaceRoleDelete         AuditAction = "workspace.role_delete"
 	AuditWorkspaceAssignmentsReplace AuditAction = "workspace.assignments_replace"
+	AuditProjectCreate               AuditAction = "project.create"
+	AuditProjectUpdate               AuditAction = "project.update"
 )
 
 // AuditOutcome says whether an audited operation succeeded.

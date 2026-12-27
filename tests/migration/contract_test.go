@@ -159,7 +159,8 @@ var (
 	})
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
-		"folder.view", "folder.create", "folder.delete", "page.view", "page.create", "comment.create",
+		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
+		"list.create", "list.update", "list.delete", "trash.purge", "page.view", "page.create", "comment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.transition",
 	)
@@ -192,6 +193,17 @@ var (
 			"name": workspacePermission, "target": text, "conditions": arrayOf(grantCondition), "state": oneOf("ALLOWED", "CONDITIONAL"),
 		})),
 	})
+	projectVisibility = oneOf("workspace", "private")
+	featureKey        = oneOf("work_items", "cycles", "modules", "intake", "views", "analytics")
+	projectView       = object(map[string]shape{
+		"id": id, "name": text, "identifier": text, "description": text, "icon": text, "visibility": projectVisibility,
+		"leadId": text, "defaultAssigneeId": text, "timeZone": text,
+		"features":    arrayOf(*object(map[string]shape{"key": featureKey, "enabled": boolean, "available": boolean})),
+		"permissions": arrayOf(workspacePermission), "archivedAt?": instant, "createdAt": instant, "updatedAt": instant,
+	})
+	projectPage = object(map[string]shape{
+		"items": arrayOf(*projectView), "total": integer, "page": integer, "limit": integer,
+	})
 	healthy = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
@@ -205,7 +217,8 @@ var (
 			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE",
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
-			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -322,6 +335,18 @@ var operations = map[string]operation{
 	"WorkspaceService_FindWorkspace": {method: "GET", path: "/api/v1/workspace-addresses/{slug}", status: 200, reply: workspaceView},
 	"WorkspaceService_ListInstallationWorkspaces": {method: "GET", path: "/api/v1/admin/workspaces", status: 200, reply: installedWorkspacePage,
 		query: map[string]shape{"page": integer, "limit": integer}},
+
+	"ProjectService_ListProjects": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects", status: 200, reply: projectPage,
+		query: map[string]shape{"archived": boolean, "page": integer, "limit": integer}},
+	"ProjectService_CreateProject": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects", status: 201, reply: projectView,
+		request: object(map[string]shape{"name": text, "identifier": text, "description?": text, "icon?": text, "visibility?": projectVisibility,
+			"leadId?": text, "defaultAssigneeId?": text, "timeZone?": text, "listName?": text})},
+	"ProjectService_GetProject":  {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}", status: 200, reply: projectView},
+	"ProjectService_FindProject": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/project-addresses/{identifier}", status: 200, reply: projectView},
+	"ProjectService_UpdateProject": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}", status: 200, reply: projectView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "identifier?": text, "description?": text, "icon?": text,
+			"visibility?": projectVisibility, "leadId?": text, "defaultAssigneeId?": text, "timeZone?": text,
+			"features?": arrayOf(*object(map[string]shape{"key": featureKey, "enabled": boolean}))})},
 
 	"NavigationService_GetNavigation": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/navigation", status: 200, reply: navigationView},
 	"NavigationService_UpdateNavigation": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/navigation", status: 200, reply: navigationView,
@@ -738,6 +763,22 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "NavigationService_GetNavigation", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
 	c.fail(t, "WorkspaceService_FindWorkspace", request{token: owner, params: []string{"Contract"}}, 400, "VALIDATION_FAILED", "slug")
 
+	// Projects of the workspace.
+	newProject := request{token: owner, params: workspaceID, body: `{"name":"Contract","identifier":"CON","visibility":"private"}`}
+	planned, _ := c.ok(t, "ProjectService_CreateProject", newProject)
+	c.fail(t, "ProjectService_CreateProject", newProject, 409, "PROJECT_IDENTIFIER_TAKEN")
+	c.fail(t, "ProjectService_CreateProject", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "identifier", "name")
+	projectID := []string{workspaceID[0], field(t, planned, "id")}
+	c.ok(t, "ProjectService_ListProjects", request{token: owner, params: workspaceID, query: "?archived=false&page=1&limit=1"})
+	c.ok(t, "ProjectService_GetProject", request{token: owner, params: projectID})
+	c.fail(t, "ProjectService_GetProject", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.fail(t, "ProjectService_GetProject", request{token: owner, params: []string{workspaceID[0], "CON"}}, 400, "BAD_REQUEST")
+	c.ok(t, "ProjectService_FindProject", request{token: owner, params: []string{workspaceID[0], "con"}})
+	planning := request{token: owner, params: projectID, body: `{"updatedAt":"` + field(t, planned, "updatedAt") + `","name":"Planned"}`}
+	c.ok(t, "ProjectService_UpdateProject", planning)
+	c.fail(t, "ProjectService_UpdateProject", planning, 409, "PROJECT_CHANGED")
+	c.fail(t, "ProjectService_UpdateProject", request{token: owner, params: projectID, body: `{"features":[{"key":"views"}]}`}, 400, "VALIDATION_FAILED", "features", "updatedAt")
+
 	// Members, invited by the owner.
 	guest, _ := c.ok(t, "UserService_CreateUser", request{token: admin,
 		body: `{"email":"guest@example.test","name":"Guest","password":"` + password + `","emailVerified":true}`})
@@ -776,7 +817,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", newRole, 409, "ROLE_NAME_TAKEN")
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "grants", "name")
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: owner, params: workspaceID,
-		body: `{"name":"Early","grants":[{"permission":"folder.view","condition":"ALL","target":""}]}`}, 409, "PERMISSION_UNAVAILABLE")
+		body: `{"name":"Early","grants":[{"permission":"page.view","condition":"ALL","target":""}]}`}, 409, "PERMISSION_UNAVAILABLE")
 	inviterID := []string{workspaceID[0], field(t, inviter, "id")}
 	c.ok(t, "WorkspaceRoleService_GetWorkspaceRole", request{token: owner, params: inviterID})
 	duplicate, _ := c.ok(t, "WorkspaceRoleService_DuplicateWorkspaceRole", request{token: owner, params: inviterID, body: `{"name":"Copy"}`})
@@ -1006,7 +1047,7 @@ func checkParameters(t *testing.T, doc description, got []parameter, want operat
 		switch param.In {
 		case "path":
 			format := "uuid"
-			if param.Name == "identityType" || param.Name == "slug" {
+			if param.Name == "identityType" || param.Name == "slug" || param.Name == "identifier" {
 				format = ""
 			}
 			if !param.Required || param.Type != "string" || param.Format != format {

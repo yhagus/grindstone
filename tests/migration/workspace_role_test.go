@@ -36,15 +36,17 @@ func all(permissions ...string) []roleGrant {
 // The grants of the presets, by name.
 var (
 	guestGrants  = all("comment.create", "folder.view", "page.view", "work_item.view", "work_item.view_field")
-	memberGrants = all("comment.create", "folder.create", "folder.view", "page.create", "page.view", "work_item.create",
+	memberGrants = all("comment.create", "folder.create", "folder.update", "folder.view", "list.create", "list.update", "page.create", "page.view", "work_item.create",
 		"work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.view", "work_item.view_field")
-	adminPresetGrants = all("comment.create", "folder.create", "folder.delete", "folder.view",
+	adminPresetGrants = all("comment.create", "folder.create", "folder.delete", "folder.update", "folder.view",
+		"list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "page.create", "page.view",
-		"work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
+		"project.create", "project.delete", "project.update", "trash.purge", "work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workspace.update")
-	ownerGrants = all("comment.create", "folder.create", "folder.delete", "folder.view",
+	ownerGrants = all("comment.create", "folder.create", "folder.delete", "folder.update", "folder.view",
+		"list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "page.create", "page.view",
-		"work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
+		"project.create", "project.delete", "project.update", "trash.purge", "work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workspace.manage_roles", "workspace.update")
 )
 
@@ -301,9 +303,17 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"membership.invite", "membership", always, "NONE", true},
 		{"membership.remove", "membership", always, "NONE", true},
 		{"membership.assign_roles", "membership", always, "NONE", true},
-		{"folder.view", "folder", always, "NONE", false},
-		{"folder.create", "folder", always, "NONE", false},
-		{"folder.delete", "folder", always, "NONE", false},
+		{"project.create", "project", always, "NONE", true},
+		{"project.update", "project", always, "NONE", true},
+		{"project.delete", "project", always, "NONE", true},
+		{"folder.view", "folder", always, "NONE", true},
+		{"folder.create", "folder", always, "NONE", true},
+		{"folder.update", "folder", always, "NONE", true},
+		{"folder.delete", "folder", always, "NONE", true},
+		{"list.create", "list", always, "NONE", true},
+		{"list.update", "list", always, "NONE", true},
+		{"list.delete", "list", always, "NONE", true},
+		{"trash.purge", "trash", always, "NONE", true},
 		{"page.view", "page", always, "NONE", false},
 		{"page.create", "page", always, "NONE", false},
 		{"comment.create", "comment", always, "NONE", false},
@@ -405,7 +415,7 @@ func testRoleEditing(t *testing.T, a identityAdmin) {
 
 func testRefusedGrants(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "refusing-grants")
-	member := s.roles(t)["Member"]
+	guest := s.roles(t)["Guest"]
 	for _, unknown := range []roleGrant{
 		{"workspace.fly", "ALL", ""},
 		{"users:read", "ALL", ""},
@@ -422,15 +432,15 @@ func testRefusedGrants(t *testing.T, a identityAdmin) {
 	}
 	// Even the owner cannot add what nothing enforces yet.
 	for _, early := range []roleGrant{
-		{"folder.delete", "ALL", ""},
+		{"page.create", "ALL", ""},
 		{"work_item.view", "CREATED_BY_ME", ""},
 		{"work_item.edit_field", "ASSIGNED_TO_ME", "title"},
 		{"work_item.transition", "ALL", "pending:ready"},
 	} {
 		apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Early", []roleGrant{early}), s.owner, 409, "PERMISSION_UNAVAILABLE")
-		s.edit(t, s.owner, member, `"name":"Early","grants":`+jsonOf(append(all("workspace.update"), early)), 409, "PERMISSION_UNAVAILABLE")
+		s.edit(t, s.owner, guest, `"name":"Early","grants":`+jsonOf(append(all("workspace.update"), early)), 409, "PERMISSION_UNAVAILABLE")
 	}
-	s.requireRole(t, member)
+	s.requireRole(t, guest)
 	if got := len(s.roles(t)); got != 4 {
 		t.Errorf("%d roles, want the 4 presets", got)
 	}
@@ -660,9 +670,10 @@ func testWorkspacePermissions(t *testing.T, a identityAdmin) {
 		{"membership.remove", "DELETE", "/members/" + target, ""},
 		{"membership.assign_roles", "GET", "/scopes/" + s.w.ID + "/assignments", ""},
 		{"workspace.manage_roles", "POST", "/roles", roleBody("Permitted", nil)},
+		{"project.create", "POST", "/projects", `{"name":"Permitted","identifier":"PERMIT","leadId":""}`},
 		{"nothing", "POST", "/transfer-ownership", successorBody(target)},
 	}
-	for _, permission := range []string{"workspace.update", "membership.invite", "membership.remove", "membership.assign_roles", "workspace.manage_roles"} {
+	for _, permission := range []string{"workspace.update", "membership.invite", "membership.remove", "membership.assign_roles", "workspace.manage_roles", "project.create"} {
 		t.Run(permission, func(t *testing.T) {
 			name := "permitted-" + strings.NewReplacer(".", "-", "_", "-").Replace(permission)
 			_, token := s.member(t, name, s.role(t, permission, all(permission)...))

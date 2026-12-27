@@ -42,9 +42,9 @@ func Navigation(ctx context.Context, r navigationReader, actor Actor, workspaceI
 	return state.navigation(actor.UserID, holding), nil
 }
 
-// navigation counts a scope as reached when the user may view all folders, pages
-// or work items in it. A narrow condition does not reach a scope. Those in
-// holding appear as part of the path to their items.
+// navigation holds the scopes that the user reaches, as Decision.Reaches
+// describes, and the path to them. Those in holding appear as part of the path to
+// their items.
 func (s AccessState) navigation(userID string, holding []string) []NavigationScope {
 	found := map[string]NavigationScope{}
 	add := func(id string, pathOnly bool) {
@@ -61,7 +61,7 @@ func (s AccessState) navigation(userID string, holding []string) []NavigationSco
 		}
 	}
 	for id, scope := range s.Scopes {
-		if slices.ContainsFunc([]string{ViewFolder, ViewPage, ViewWorkItem}, s.Decide(userID, id).Allows) {
+		if s.Decide(userID, id).Reaches() {
 			add(id, false)
 			addPath(scope.ParentID)
 		}

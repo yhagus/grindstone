@@ -70,7 +70,8 @@ const {
   save: saveEdits,
   discard,
 } = useRebasedEdit(() => stored.value);
-reportUnsavedEdits(isEdited);
+// Without the permission, nobody could save them.
+reportUnsavedEdits(computed(() => props.canGrant && isEdited.value));
 const editCount = computed(() => Object.keys(edits.value).length);
 const hasTooManyEdits = computed(() => editCount.value > MOST_GRANT_CHANGES);
 
@@ -113,19 +114,24 @@ const rows = computed(() =>
 const hiddenRowCount = computed(() => matchingTransitions.value.length - rows.value.length);
 
 const bulkChoice = ref(toConditionChoice(["ALL"]));
-/** What the last change of several at once did. */
-const bulkResult = ref<string>();
+/** How many permissions the last change of several at once set. */
+const bulkCount = ref<number>();
+const bulkResult = computed(() => {
+  if (bulkCount.value === undefined) return "";
+  const { done, same } = messages.value.matrix.bulk;
+  return bulkCount.value > 0 ? done(bulkCount.value) : same;
+});
 const wasSaved = ref(false);
 
 watch([shownRoleId, fromStatusId, toStatusId], () => {
   mostRows.value = ROWS_AT_ONCE;
-  bulkResult.value = undefined;
+  bulkCount.value = undefined;
 });
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (!isEdited.value || hasTooManyEdits.value) return;
   wasSaved.value = false;
-  bulkResult.value = undefined;
+  bulkCount.value = undefined;
   await saveEdits((edited) => props.save(toChanges(edited)));
   wasSaved.value = true;
 });
@@ -167,7 +173,7 @@ function setCells(changed: Record<string, string>): void {
 
 function handleCellChange(key: string, choice: string): void {
   setCells({ [key]: choice });
-  bulkResult.value = undefined;
+  bulkCount.value = undefined;
 }
 
 function setMatchingCells(): void {
@@ -175,14 +181,13 @@ function setMatchingCells(): void {
     ({ key }) => content.value[key] !== bulkChoice.value,
   );
   setCells(Object.fromEntries(different.map(({ key }) => [key, bulkChoice.value])));
-  const { done, same } = messages.value.matrix.bulk;
-  bulkResult.value = different.length > 0 ? done(different.length) : same;
+  bulkCount.value = different.length;
 }
 
 function handleDiscard(): void {
   discard();
   error.value = undefined;
-  bulkResult.value = undefined;
+  bulkCount.value = undefined;
 }
 
 function describeChoice(choice: string | undefined): string {
@@ -296,7 +301,7 @@ function describeChoice(choice: string | undefined): string {
                       describeChoice(stored[key])
                     }}</span>
                     <p
-                      v-if="edits[key] !== undefined"
+                      v-if="canGrant && edits[key] !== undefined"
                       :id="`${tableNoteId}-${key}`"
                       class="text-xs font-medium"
                     >

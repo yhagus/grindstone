@@ -140,7 +140,7 @@ The links that the user may open are in `useNavigation(identity).sections`. `use
 - The API leaves out favorites that the user may not open now, and they return with the permission. When it refuses a list with such a favorite, the application loads the list and the permissions again and keeps the rest of the change.
 - While the permissions load, the sidebar leaves out what needs one. A change then still sends the whole arrangement, with the favorites and sections that are not in sight.
 - The section of the page that opens is always unfolded, without changing what is saved.
-- A destination that members can pin needs its `id` in `Favorite.openTo` in `../internal/biz/workspace_navigation.go` too, with the same rule as its `visibleTo`. Without it, the API refuses the favorite.
+- A destination that members can pin needs its `id` in `Favorite.openTo` in `../internal/biz/workspace_navigation.go` too, with the same rule as its `visibleTo`. Without it, the API refuses the favorite. A destination that the API does not know yet has `canBeFavorite: false`, which leaves out its star.
 
 On a device that also has a touch screen, the star beside a link is always in sight. With a mouse alone it appears on the row.
 
@@ -269,6 +269,14 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it. For roles in a project or folder, pass an `AssignmentScope`, which names it and what the user may do there. `<MemberRolesEditor>` and `<MemberRolesForm>` take the same. `<ScopeMembers>` puts them together for a project or folder: who holds roles in it, changing and removing these, and a first role for somebody else.
 - `/atlas/access` explains what a member may do with a resource and which roles decide that. Without `membership.assign_roles`, members see only their own access. The chosen member is in the address as `?member=<id>`, so that a reload and Back show the same person. The resource is the workspace or a project or folder from the tree, in the address as `?resource=<id>`. Those who assign roles in only some places see the access of others there. `useAccessPlaces()` lists the places, says where the user assigns roles and gives `useAssignerList()` what it needs for them.
 - A grant for one field without a key yet has the target `UNNAMED_FIELD`, which the API refuses, because an empty target means every field.
+
+### Status categories
+
+`/atlas/workflows/categories` shows the status categories of the workspace in their order to every member, each with its color, its flag and how reports count it. With `workflow.manage` they are also created, edited, deleted and arranged. Until workflows have a list of their own, the destination "Workflows" leads here.
+
+- `useStatusCategories(workspaceId)` holds the categories in one shared answer, and `useStatusCategoryRequests()` changes them.
+- The API has three flags, of which at most one is set. The forms offer the four effects instead, and `toCategoryFlags()` translates the choice. Say how a category counts from its `effect`, never from its name.
+- When the API answers `STATUS_CATEGORY_CHANGED`, `<StatusCategoryForm>` loads the current category and puts the edit on top, like `<WorkspaceRoleForm>`. `useStatusCategoryOrder()` does the same with an order that is not saved yet.
 
 ### Projects
 
@@ -441,7 +449,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. `<ColorField>` chooses a color with the picker of the browser or by its code, and `<ColorMark>` shows one beside the text that says the same. `<ArrangeableList>` puts items in order with buttons. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

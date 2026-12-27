@@ -56,7 +56,7 @@ _Avoid_ Tenant
 
 _Avoid_ Issue, ticket, task
 
-**Work Item Key** — A project's identifier paired with a sequence number, such as `VLD-42`. An item keeps its key within the project. After a move to another project, the former key remains a permanent reference to the same item.
+**Work Item Key** — A project's identifier paired with a sequence number, such as `VLD-42`. An item keeps its key within the project. After a move to another project, the former key remains a permanent reference to the same item. No key is given twice.
 
 **Sub-item** — A work item with a parent work item. It has its own key, assignees, dates, priority and status.
 
@@ -83,6 +83,8 @@ _Avoid_ Issue, ticket, task
 **Status** — A configurable stage of a work item in its workflow, such as Pending or Ready to Test.
 
 **Retirement** — Removing a status from its workflow. Work items in it move to a replacement, while its transitions and their grants end.
+
+**Status Replacement** — The status that work items move to when their own is retired or missing from another workflow. It has the same effect as the former one, unless somebody who manages workflows decides otherwise.
 
 **Workflow Impact** — What retiring a status or choosing another workflow would touch: projects, lists, work items, transitions and the roles that grant them. A change based on an outdated impact is refused.
 

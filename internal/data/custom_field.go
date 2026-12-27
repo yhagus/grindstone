@@ -111,6 +111,10 @@ func (w workspaceWriter) DeleteCustomField(ctx context.Context, f biz.CustomFiel
 	return w.tx.WithContext(ctx).Where("workspace_id = ? AND id = ?", f.WorkspaceID, f.ID).Delete(&customField{}).Error
 }
 
+func (w workspaceWriter) RevokeField(ctx context.Context, f biz.CustomField) ([]biz.RoleGrant, error) {
+	return revokeTargets(w.tx.WithContext(ctx), f.WorkspaceID, []string{biz.ViewWorkItemField, biz.EditWorkItemField}, []string{f.Key})
+}
+
 func (w workspaceWriter) IsFieldRequired(ctx context.Context, f biz.CustomField) (bool, error) {
 	requirement, err := json.Marshal([]map[string]string{{"kind": string(biz.RequiredCustomField), "key": f.Key}})
 	if err != nil {

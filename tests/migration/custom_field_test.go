@@ -46,6 +46,8 @@ func testCustomFields(t *testing.T) {
 	t.Run("refused definitions", func(t *testing.T) { testRefusedFields(t, a) })
 	t.Run("the most fields", func(t *testing.T) { testFieldLimit(t, a) })
 	t.Run("deletion", func(t *testing.T) { testFieldDeletion(t, a) })
+	t.Run("grants of a deleted field", func(t *testing.T) { testDeletedFieldGrants(t, a) })
+	t.Run("the currency of a default", func(t *testing.T) { testFieldCurrency(t, a) })
 	t.Run("who may use the operations", func(t *testing.T) { testFieldAuthority(t, a) })
 	t.Run("their page as a favorite", func(t *testing.T) { testFavoriteCustomFields(t, a) })
 	t.Run("races", func(t *testing.T) { testFieldRaces(t, a) })
@@ -289,6 +291,48 @@ func testFieldDeletion(t *testing.T, a identityAdmin) {
 		"failure NOT_FOUND "+s.w.ID+` {"field_id": "`+theirs.ID+`"}`)
 	// The key is free again.
 	s.field(t, "gone", "Gone", "date", "")
+}
+
+// testDeletedFieldGrants ends the grants for the key of a deleted field, so that a later
+// field with that key starts without any.
+func testDeletedFieldGrants(t *testing.T, a identityAdmin) {
+	s, other := a.newTeam(t, "field-revoking"), a.newTeam(t, "field-revoking-elsewhere")
+	gone := s.field(t, "gone", "Gone", "text", "")
+	s.field(t, "kept", "Kept", "text", "")
+	lasting := []roleGrant{grant("edit_field", "ALL", "kept"), grant("view_field", "ALL", "title"), grant("view_field", "ASSIGNED_TO_ME", "")}
+	both := s.role(t, "Both", append(slices.Clone(lasting), grant("edit_field", "CREATED_BY_ME", "gone"), grant("view_field", "ALL", "gone"))...)
+	untouched := s.role(t, "Untouched", lasting...)
+	theirs := other.role(t, "Theirs", grant("view_field", "ALL", "gone"))
+	seen := a.audited(t)
+	s.undefine(t, s.owner, gone.ID, 204, "")
+	after := s.roles(t)
+	requireGrants(t, after["Both"], lasting)
+	if !after["Both"].UpdatedAt.After(both.UpdatedAt) {
+		t.Error("the role that lost grants has its former revision, want a later one")
+	}
+	s.requireRole(t, untouched)
+	other.requireRole(t, theirs)
+	of := func(permission, condition string) string {
+		return `{"target": "gone", "role_id": "` + both.ID + `", "condition": "` + condition + `", "permission": "` + permission + `"}`
+	}
+	requireAudit(t, a, seen, "custom_field.delete", "success "+s.w.ID+` {"key": "gone", "grants": [`+of("work_item.edit_field", "CREATED_BY_ME")+`, `+of("work_item.view_field", "ALL")+
+		`], "field_id": "`+gone.ID+`"}`)
+	s.field(t, "gone", "Gone", "date", "")
+	requireGrants(t, s.roles(t)["Both"], lasting)
+}
+
+// testFieldCurrency keeps the currency of an amount that is stored.
+func testFieldCurrency(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "field-currency")
+	p, _ := s.project(t, s.owner, "MONEY", "", 201, "")
+	budget := s.field(t, "budget", "Budget", "currency", `{"currency":"IDR"}`)
+	s.enable(t, "projects/"+p.ID, activation(budget, true, false, ""))
+	budget, _ = s.redefine(t, s.owner, budget, `"config":{"currency":"EUR"}`, 200, "")
+	s.enable(t, "projects/"+p.ID, activation(budget, true, false, `"5"`))
+	s.redefine(t, s.owner, budget, `"config":{"currency":"IDR"}`, 409, "CUSTOM_FIELD_IN_USE")
+	budget, _ = s.redefine(t, s.owner, budget, `"config":{"currency":"EUR","max":"5"}`, 200, "")
+	s.enable(t, "projects/"+p.ID, activation(budget, true, false, ""))
+	s.redefine(t, s.owner, budget, `"config":{"currency":"IDR"}`, 200, "")
 }
 
 func testFieldAuthority(t *testing.T, a identityAdmin) {

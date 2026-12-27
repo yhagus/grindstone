@@ -48,7 +48,7 @@ type OutboxRecord struct {
 // OutboxWriter records events inside the caller's business transaction.
 // Data packages give it to producers together with their business writer.
 type OutboxWriter interface {
-	InsertOutboxEvent(context.Context, OutboxRecord) error
+	InsertOutboxEvents(context.Context, []OutboxRecord) error
 }
 
 // Outbox encrypts delivery requests for storage with a key kept apart from
@@ -74,16 +74,36 @@ func NewOutbox(key []byte) (*Outbox, error) {
 // Record encrypts m and writes it as a pending event through w, returning its ID.
 // The event commits or rolls back with the transaction behind w.
 func (o *Outbox) Record(ctx context.Context, w OutboxWriter, m OutboxMessage) (string, error) {
-	id, err := uuid.NewV7()
+	r, err := o.record(m)
 	if err != nil {
 		return "", err
 	}
+	return r.ID, w.InsertOutboxEvents(ctx, []OutboxRecord{r})
+}
+
+// RecordAll is Record for any number of messages.
+func (o *Outbox) RecordAll(ctx context.Context, w OutboxWriter, messages []OutboxMessage) error {
+	if len(messages) == 0 {
+		return nil
+	}
+	records := make([]OutboxRecord, len(messages))
+	for i, m := range messages {
+		var err error
+		if records[i], err = o.record(m); err != nil {
+			return err
+		}
+	}
+	return w.InsertOutboxEvents(ctx, records)
+}
+
+func (o *Outbox) record(m OutboxMessage) (OutboxRecord, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return OutboxRecord{}, err
+	}
 	r := OutboxRecord{ID: id.String(), Kind: m.Kind, ExpiresAt: m.ExpiresAt, CreatedAt: time.Now().UTC()}
 	r.Ciphertext = o.seal(r.ID, m.Payload)
-	if err := w.InsertOutboxEvent(ctx, r); err != nil {
-		return "", err
-	}
-	return r.ID, nil
+	return r, nil
 }
 
 // seal binds the ciphertext to the event ID so it cannot be moved to another row.

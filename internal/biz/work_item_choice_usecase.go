@@ -174,18 +174,21 @@ func (uc WorkItemChoiceUsecase) Delete(ctx context.Context, actor Actor, workspa
 	})
 }
 
-// requireUnused returns WorkItemTypeInUse for the only type that a restricted project
-// offers. It is the one place that decides whether something still needs a choice.
+// requireUnused returns WorkItemTypeInUse or PriorityInUse for a choice that a work item
+// has, and for the only type that a restricted project offers. It is the one place that
+// decides whether something still needs a choice.
 func (uc WorkItemChoiceUsecase) requireUnused(ctx context.Context, w WorkItemChoiceWriter, c WorkItemChoice) error {
-	if uc.Kind != TypeChoice {
-		return nil
-	}
-	only, err := w.IsOnlyTypeOfProject(ctx, c.WorkspaceID, c.ID)
+	used, err := w.IsWorkItemChoiceUsed(ctx, uc.Kind, c.WorkspaceID, c.ID)
 	if err != nil {
 		return err
 	}
-	if only {
-		return WorkItemTypeInUse
+	if !used && uc.Kind == TypeChoice {
+		if used, err = w.IsOnlyTypeOfProject(ctx, c.WorkspaceID, c.ID); err != nil {
+			return err
+		}
+	}
+	if used {
+		return uc.Kind.rules().inUse
 	}
 	return nil
 }

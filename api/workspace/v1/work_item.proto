@@ -1,0 +1,281 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/custom_field.proto";
+import "api/workspace/v1/project_work_item.proto";
+import "api/workspace/v1/work_item_catalog.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// WorkItemService creates, finds and changes the work items of a workspace.
+service WorkItemService {
+  rpc GetWorkItemForm(GetWorkItemFormRequest) returns (WorkItemForm) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/lists/{list_id}/work-item-form"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListAssignableMembers(ListAssignableMembersRequest) returns (ListAssignableMembersResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/lists/{list_id}/assignable-members"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateWorkItem(CreateWorkItemRequest) returns (WorkItemView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetWorkItem(GetWorkItemRequest) returns (WorkItemView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // FindWorkItem finds a work item by a current or former key.
+  rpc FindWorkItem(FindWorkItemRequest) returns (WorkItemView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-addresses/{key}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateWorkItem(UpdateWorkItemRequest) returns (WorkItemView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListWorkItemActivities(ListWorkItemActivitiesRequest) returns (ListWorkItemActivitiesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/activities"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// WorkItemView leaves out every field that the caller may not view.
+message WorkItemView {
+  message Status {
+    string name = 1;
+    string color = 2;
+    string effect = 3;
+  }
+  message Person {
+    string id = 1;
+    string name = 2;
+  }
+  message Assignee {
+    string id = 1;
+    string name = 2;
+    // Absent for a caller who may not view who the primary assignee is.
+    optional bool is_primary = 3;
+  }
+  // Lists of their own, so that a field can be absent instead of empty.
+  message LabelIds { repeated string values = 1; }
+  message Assignees { repeated Assignee values = 1; }
+
+  string id = 1;
+  string key = 2;
+  string title = 3;
+  string list_id = 4;
+  string project_id = 5;
+  string status_id = 6;
+  Status status = 7;
+  optional string type_id = 8;
+  // Empty for none.
+  optional string priority_id = 9;
+  // By name.
+  optional LabelIds label_ids = 10;
+  // By name.
+  optional Assignees assignees = 11;
+  // Absent in a list of work items too.
+  optional string description = 12;
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 13;
+  // YYYY-MM-DD. Empty for none.
+  optional string due_date = 14;
+  // Empty for none.
+  optional string review_link = 15;
+  // Absent once the account is deleted.
+  optional Person created_by = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+  // Absent unless the work item is archived.
+  optional google.protobuf.Timestamp archived_at = 19;
+  // The keys of the fields that the caller may edit.
+  repeated string editable_fields = 20;
+}
+
+message GetWorkItemFormRequest {
+  string workspace_id = 1;
+  string list_id = 2;
+}
+// WorkItemForm is what the caller can choose for a new work item in a list.
+message WorkItemForm {
+  message Status {
+    string id = 1;
+    string name = 2;
+    string color = 3;
+    string effect = 4;
+  }
+  // Those in which work can start, in the order of the workflow.
+  repeated Status statuses = 1;
+  // The status without a choice. Empty when the workflow has none.
+  string status_id = 2;
+  // Those that the project offers, in the order of the workspace.
+  repeated WorkItemTypeView types = 3;
+  // The type without a choice. Empty when the project offers none.
+  string type_id = 4;
+  // The most urgent first.
+  repeated WorkItemPriorityView priorities = 5;
+  // The priority without a choice. Empty for none.
+  string priority_id = 6;
+  // By name.
+  repeated LabelView labels = 7;
+  // The enabled custom fields of the list, as far as the caller may know.
+  repeated FieldConfiguration.Field fields = 8;
+  // The keys of the fields that the caller may fill in.
+  repeated string editable_fields = 9;
+}
+
+message ListAssignableMembersRequest {
+  string workspace_id = 1;
+  string list_id = 2;
+  // A part of the name or the email address, in any case.
+  optional string query = 3 [(buf.validate.field).string.max_len = 200];
+  optional int32 page = 4 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 5 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListAssignableMembersResponse {
+  message Member {
+    string id = 1;
+    string name = 2;
+    string email = 3;
+  }
+  // By name.
+  repeated Member items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message ListWorkItemsRequest {
+  string workspace_id = 1;
+  optional string project_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 3 [(buf.validate.field).string.uuid = true];
+  // A part of the title, or a whole key, in any case.
+  optional string query = 4 [(buf.validate.field).string.max_len = 200];
+  optional int32 page = 5 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 6 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListWorkItemsResponse {
+  // The newest first.
+  repeated WorkItemView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message WorkItemLabelIds {
+  repeated string values = 1 [
+    (buf.validate.field).repeated = {max_items: 50 items: {string: {uuid: true}}},
+    (buf.validate.field).cel = {
+      id: "label_ids.unique"
+      message: "Name each label once"
+      expression: "this.map(id, id.lowerAscii()).unique()"
+    }
+  ];
+}
+message WorkItemAssigneeIds {
+  repeated string values = 1 [
+    (buf.validate.field).repeated = {max_items: 50 items: {string: {uuid: true}}},
+    (buf.validate.field).cel = {
+      id: "assignees.unique"
+      message: "Name each assignee once"
+      expression: "this.map(id, id.lowerAscii()).unique()"
+    }
+  ];
+}
+message CreateWorkItemRequest {
+  string workspace_id = 1;
+  string list_id = 2 [(buf.validate.field).string.uuid = true];
+  string title = 3 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  optional string status_id = 4 [(buf.validate.field).string.uuid = true];
+  optional string type_id = 5 [(buf.validate.field).string.uuid = true];
+  // Empty for none. Without it the least urgent one.
+  optional string priority_id = 6 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  optional string description = 7 [(buf.validate.field).string.max_len = 50000];
+  WorkItemLabelIds label_ids = 8;
+  WorkItemAssigneeIds assignees = 9;
+  // One of assignees. Empty for none.
+  optional string primary_assignee_id = 10 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 11 [(buf.validate.field).string.max_len = 10];
+  // YYYY-MM-DD, not before start_date. Empty for none.
+  optional string due_date = 12 [(buf.validate.field).string.max_len = 10];
+  // An http or https URL. Empty for none.
+  optional string review_link = 13 [(buf.validate.field).string.max_len = 2048];
+}
+
+message GetWorkItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+}
+message FindWorkItemRequest {
+  string workspace_id = 1;
+  string key = 2;
+}
+// UpdateWorkItemRequest changes the fields that are present, all of them or none.
+message UpdateWorkItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // updated_at of the WorkItemView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string title = 4 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  optional string type_id = 5 [(buf.validate.field).string.uuid = true];
+  // Empty for none.
+  optional string priority_id = 6 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  optional string description = 7 [(buf.validate.field).string.max_len = 50000];
+  WorkItemLabelIds label_ids = 8;
+  WorkItemAssigneeIds assignees = 9;
+  // One of the assignees after the change. Empty for none.
+  optional string primary_assignee_id = 10 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 11 [(buf.validate.field).string.max_len = 10];
+  // YYYY-MM-DD, not before the start. Empty for none.
+  optional string due_date = 12 [(buf.validate.field).string.max_len = 10];
+  // An http or https URL. Empty for none.
+  optional string review_link = 13 [(buf.validate.field).string.max_len = 2048];
+}
+
+message ListWorkItemActivitiesRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // next_cursor of the page before.
+  optional string cursor = 3 [(buf.validate.field).string.uuid = true];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+// WorkItemActivity is an entry in the history of a work item.
+message WorkItemActivity {
+  // Actor is who made a change.
+  message Actor {
+    string kind = 1;
+    // Absent, like the name, once the account is deleted.
+    optional string id = 2;
+    optional string name = 3;
+  }
+  // FieldChange is one field with its values as they were called then.
+  message FieldChange {
+    string field = 1;
+    google.protobuf.Value before = 2;
+    google.protobuf.Value after = 3;
+  }
+  string id = 1;
+  string kind = 2;
+  Actor actor = 3;
+  google.protobuf.Timestamp at = 4;
+  repeated FieldChange changes = 5;
+}
+message ListWorkItemActivitiesResponse {
+  // The newest first. What the caller may not view now is left out.
+  repeated WorkItemActivity items = 1;
+  // Absent on the last page.
+  optional string next_cursor = 2;
+}

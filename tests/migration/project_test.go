@@ -32,7 +32,7 @@ type projectFeature struct {
 
 // newFeatures are those of a new project.
 var newFeatures = []projectFeature{
-	{"work_items", true, false}, {"cycles", true, false}, {"modules", true, false},
+	{"work_items", true, true}, {"cycles", true, false}, {"modules", true, false},
 	{"intake", true, false}, {"views", true, false}, {"analytics", true, false},
 }
 
@@ -345,7 +345,7 @@ func testProjectFeatures(t *testing.T, a identityAdmin) {
 	const reordered = `"features":[{"key":"views","enabled":true},{"key":"work_items","enabled":true},{"key":"analytics","enabled":false},` +
 		`{"key":"intake","enabled":false},{"key":"cycles","enabled":true},{"key":"modules","enabled":true}]`
 	changed, _ := s.patch(t, s.owner, p, reordered, 200, "")
-	want := []projectFeature{{"views", true, false}, {"work_items", true, false}, {"analytics", false, false},
+	want := []projectFeature{{"views", true, false}, {"work_items", true, true}, {"analytics", false, false},
 		{"intake", false, false}, {"cycles", true, false}, {"modules", true, false}}
 	if !slices.Equal(changed.Features, want) {
 		t.Errorf("features = %+v, want %+v", changed.Features, want)

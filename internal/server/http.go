@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	authv1 "grindstone/api/auth/v1"
 	healthv1 "grindstone/api/health/v1"
@@ -50,6 +52,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterProjectWorkItemServiceHTTPServer(srv, services.ProjectWorkItems)
 	workspacev1.RegisterCustomFieldServiceHTTPServer(srv, services.CustomFields)
 	workspacev1.RegisterFieldActivationServiceHTTPServer(srv, services.FieldActivations)
+	workspacev1.RegisterWorkItemServiceHTTPServer(srv, services.WorkItems)
 	workspacev1.RegisterWorkflowServiceHTTPServer(srv, services.Workflows)
 	workspacev1.RegisterNavigationServiceHTTPServer(srv, services.Navigations)
 	workspacev1.RegisterWorkspaceRoleServiceHTTPServer(srv, services.WorkspaceRoles)
@@ -93,9 +96,12 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		}
 		data = wrapper.Items
 	}
+	if data, err = unwrapLists(msg.ProtoReflect().Descriptor(), data); err != nil {
+		return err
+	}
 	w.Header().Set("Content-Type", "application/json")
 	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.LabelView, *workspacev1.CustomFieldView:
+	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.WorkItemView:
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
@@ -107,4 +113,70 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	}
 	_, err = w.Write(data)
 	return err
+}
+
+// unwrapLists replaces each list wrapper in the JSON of a message with a bare array, as
+// requests write it. A wrapper lets a reply leave a list out instead of showing it empty.
+func unwrapLists(desc protoreflect.MessageDescriptor, data []byte) ([]byte, error) {
+	if !holdsListWrapper(desc, map[protoreflect.FullName]bool{}) {
+		return data, nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	return json.Marshal(unwrapped(desc, value))
+}
+
+// holdsListWrapper reports whether a message has a list wrapper at any depth. known are the
+// messages that were looked at already.
+func holdsListWrapper(desc protoreflect.MessageDescriptor, known map[protoreflect.FullName]bool) bool {
+	if known[desc.FullName()] {
+		return false
+	}
+	known[desc.FullName()] = true
+	for i := range desc.Fields().Len() {
+		if child := ownMessage(desc.Fields().Get(i)); child != nil && (listWrapper(child) || holdsListWrapper(child, known)) {
+			return true
+		}
+	}
+	return false
+}
+
+// ownMessage returns the message in a field, or nil for a scalar, a map and what Protobuf
+// itself defines.
+func ownMessage(fd protoreflect.FieldDescriptor) protoreflect.MessageDescriptor {
+	if fd.Message() == nil || fd.IsMap() || fd.Message().ParentFile().Package() == "google.protobuf" {
+		return nil
+	}
+	return fd.Message()
+}
+
+func unwrapped(desc protoreflect.MessageDescriptor, value any) any {
+	object, ok := value.(map[string]any)
+	if !ok {
+		return value
+	}
+	for key, member := range object {
+		child := ownMessage(desc.Fields().ByJSONName(key))
+		if child == nil {
+			continue
+		}
+		if listWrapper(child) {
+			wrapper, _ := member.(map[string]any)
+			member = wrapper["values"]
+			child = ownMessage(child.Fields().Get(0))
+		}
+		if items, isList := member.([]any); isList && child != nil {
+			for i, item := range items {
+				items[i] = unwrapped(child, item)
+			}
+		} else if child != nil {
+			member = unwrapped(child, member)
+		}
+		object[key] = member
+	}
+	return object
 }

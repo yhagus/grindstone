@@ -89,7 +89,6 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if err != nil {
 		return err
 	}
-	store.WorkItems = workItems()
 	audit := &biz.Auditor{Repo: store, Logger: logger, Context: service.AuditContext}
 	verification := biz.VerificationRule{Required: cfg.EmailVerificationEnabled, SendsMail: cfg.SendsMail()}
 	auth := &service.AuthService{SecureCookies: cfg.AppEnv == "production", Auth: &biz.AuthUsecase{
@@ -118,8 +117,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		Access: biz.EffectiveAccessUsecase{Repo: store, Catalog: catalog, Resources: resourceKinds(store)}}
 	memberships := &service.MembershipService{Memberships: biz.MembershipUsecase{Repo: store, Catalog: catalog, Audit: audit,
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
-	projects := &service.ProjectService{Projects: biz.ProjectUsecase{Repo: store, Catalog: catalog, Audit: audit}}
-	trees := &service.TreeService{Tree: biz.TreeUsecase{Repo: store, Catalog: catalog, Audit: audit}}
+	projects := &service.ProjectService{Projects: biz.ProjectUsecase{Repo: store, Catalog: catalog, Outbox: outbox, Audit: audit}}
+	trees := &service.TreeService{Tree: biz.TreeUsecase{Repo: store, Catalog: catalog, Outbox: outbox, Audit: audit}}
 	trash := biz.TrashUsecase{Repo: store, Audit: audit}
 	categories := &service.StatusCategoryService{Categories: biz.StatusCategoryUsecase{Repo: store, Audit: audit}}
 	types := &service.WorkItemTypeService{Types: biz.WorkItemChoiceUsecase{Kind: biz.TypeChoice, Repo: store, Audit: audit}}
@@ -127,7 +126,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	projectWorkItems := &service.ProjectWorkItemService{Settings: biz.WorkItemSettingsUsecase{Repo: store, Audit: audit}}
 	customFields := &service.CustomFieldService{Fields: biz.CustomFieldUsecase{Repo: store, Audit: audit}}
 	activations := &service.FieldActivationService{Activations: biz.FieldActivationUsecase{Repo: store, Audit: audit}}
-	workflows := &service.WorkflowService{Workflows: biz.WorkflowUsecase{Repo: store, Audit: audit}, Roles: workspaceRoles.Roles, Tree: trees.Tree}
+	items := &service.WorkItemService{Items: biz.WorkItemUsecase{Repo: store, Outbox: outbox, Audit: audit}}
+	workflows := &service.WorkflowService{Workflows: biz.WorkflowUsecase{Repo: store, Outbox: outbox, Audit: audit}, Roles: workspaceRoles.Roles, Tree: trees.Tree}
 	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
 	preferences := &service.PreferencesService{Preferences: biz.PreferencesUsecase{Repo: store}}
 	guard := server.NewGuard(cfg, cache)
@@ -143,7 +143,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, Workflows: workflows, Navigations: navigations, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Workflows: workflows, Navigations: navigations, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		transports := server.NewTransports(cfg, services, guard, observer)
@@ -196,6 +196,8 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	}
 	handlers := fixtureHandlers(store)
 	maps.Copy(handlers, resourceFixtureHandlers(store, outbox))
+	// Nothing follows a change of a work item yet, so the event is delivered at once.
+	handlers[biz.WorkItemChangedEvent] = func(context.Context, biz.OutboxEvent) error { return nil }
 	for _, kind := range mail.Kinds() {
 		handlers[kind] = send
 	}

@@ -87,11 +87,12 @@ type NavigationRepo interface {
 	// Navigation returns what the member saved, DefaultNavigation when that is
 	// nothing.
 	Navigation(ctx context.Context, workspaceID, userID string) (Navigation, error)
-	// ChangeNavigation runs change on the navigation of the member, saves it and
-	// returns it. Changes of one navigation wait for each other, so each starts
-	// from the result of the previous one. It returns NotFound when the user is
-	// not a member any more.
-	ChangeNavigation(ctx context.Context, workspaceID, userID string, change func(*Navigation)) (Navigation, error)
+	// ChangeNavigation runs change on the navigation of the member and saves it,
+	// unless change returns an error, which it passes on. The workspace stays
+	// locked meanwhile, so its owner stays the one that change sees, and each
+	// change starts from the result of the previous one. It returns NotFound to
+	// anyone who is not a member.
+	ChangeNavigation(ctx context.Context, workspaceID, userID string, change func(Workspace, *Navigation) error) error
 }
 
 // NavigationUsecase shows and changes how a member arranged a workspace. Its
@@ -119,20 +120,21 @@ func (uc NavigationUsecase) Navigation(ctx context.Context, userID, workspaceID 
 // it as Navigation does. It returns UnknownFavorite for a favorite that does
 // not exist or that the member may not open, without telling which.
 func (uc NavigationUsecase) Update(ctx context.Context, userID, workspaceID string, patch NavigationPatch) (Navigation, error) {
-	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, userID)
-	if err != nil {
-		return Navigation{}, err
-	}
-	if patch.Favorites != nil {
-		for _, f := range *patch.Favorites {
-			if !f.openTo(userID, workspace) {
-				return Navigation{}, UnknownFavorite
+	var visible Navigation
+	err := uc.Repo.ChangeNavigation(ctx, workspaceID, userID, func(workspace Workspace, n *Navigation) error {
+		if patch.Favorites != nil {
+			for _, f := range *patch.Favorites {
+				if !f.openTo(userID, workspace) {
+					return UnknownFavorite
+				}
 			}
 		}
-	}
-	n, err := uc.Repo.ChangeNavigation(ctx, workspaceID, userID, patch.apply)
+		patch.apply(n)
+		visible = n.visibleTo(userID, workspace)
+		return nil
+	})
 	if err != nil {
 		return Navigation{}, err
 	}
-	return n.visibleTo(userID, workspace), nil
+	return visible, nil
 }

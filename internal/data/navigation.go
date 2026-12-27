@@ -49,20 +49,26 @@ func (s *Store) Navigation(ctx context.Context, workspaceID, userID string) (biz
 	return row.entity(), err
 }
 
-func (s *Store) ChangeNavigation(ctx context.Context, workspaceID, userID string, change func(*biz.Navigation)) (biz.Navigation, error) {
-	var changed biz.Navigation
+func (s *Store) ChangeNavigation(ctx context.Context, workspaceID, userID string, change func(biz.Workspace, *biz.Navigation) error) error {
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		locked, err := workspaceWriter{tx}.LockWorkspace(ctx, workspaceID, userID)
+		if err != nil {
+			return err
+		}
 		row := navigationRow(workspaceID, userID, biz.DefaultNavigation())
 		if err := lockOrCreate(tx, &row); err != nil {
 			return err
 		}
-		changed = row.entity()
-		change(&changed)
+		changed := row.entity()
+		if err := change(locked, &changed); err != nil {
+			return err
+		}
 		row = navigationRow(workspaceID, userID, changed)
 		return tx.Select("*").Updates(&row).Error
 	})
+	// Deleting a user ends the membership without locking the workspace.
 	if goneMeanwhile(err) {
-		return biz.Navigation{}, biz.NotFound
+		return biz.NotFound
 	}
-	return changed, err
+	return err
 }

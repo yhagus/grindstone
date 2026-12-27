@@ -33,9 +33,9 @@ not reach it.
 
 ## New permission
 
-Add it to `permissionCatalog` in `internal/biz/role.go` with the identity it works under, to the
-`permissions` enum in `configs/openapi.yaml`
-and to the expectations in `tests/migration`. `make db-seed` grants it to administrators.
+Add it to `permissionCatalog` in `internal/biz/role.go` with the one or more identities it
+works under, to the `permissions` enum in `configs/openapi.yaml` and to the expectations in
+`tests/migration`. `make db-seed` grants it to administrators.
 
 ## New error code
 

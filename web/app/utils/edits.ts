@@ -31,3 +31,15 @@ export function rebaseContent<Content extends object>(
   }
   return { ...stored, ...changed };
 }
+
+/** `content` with only the fields that `isKept` names. */
+export function keepFields<Content extends object>(
+  content: Content,
+  isKept: (field: Extract<keyof Content, string>) => boolean,
+): Partial<Content> {
+  const kept: Partial<Content> = { ...content };
+  for (const field in content) {
+    if (!isKept(field)) delete kept[field];
+  }
+  return kept;
+}

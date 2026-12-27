@@ -41,11 +41,6 @@ export const treeMessages = defineMessages({
       empty: "There are no folders or lists here that you can open.",
       pathOnly: "You can open only something inside. The project tree leads there.",
     },
-    list: {
-      emptyTitle: "No work items yet",
-      emptyDetail:
-        "Lists cannot hold work items yet. They will appear here once that is available. The address of this list stays the same, also when the list moves.",
-    },
     unavailable: {
       folder: "This folder is not available",
       list: "This list is not available",
@@ -286,11 +281,6 @@ export const treeMessages = defineMessages({
       title: "Folder dan daftar",
       empty: "Tidak ada folder atau daftar yang dapat Anda buka di sini.",
       pathOnly: "Anda hanya dapat membuka sesuatu di dalamnya. Struktur proyek mengarah ke sana.",
-    },
-    list: {
-      emptyTitle: "Belum ada item kerja",
-      emptyDetail:
-        "Daftar belum dapat memuat item kerja. Item kerja akan muncul di sini begitu tersedia. Alamat daftar ini tetap sama, juga ketika daftar dipindahkan.",
     },
     unavailable: {
       folder: "Folder ini tidak tersedia",

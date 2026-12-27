@@ -695,7 +695,7 @@ export interface paths {
         delete: operations["TrashService_DeleteList"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with 409 TREE_CHANGED when the list changed after the edit started, and with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace. */
+        /** @description Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with 409 TREE_CHANGED when the list changed after the edit started, and with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace. Work items follow to another workflow as they do when the default of a project changes, with the same failures. */
         patch: operations["TreeService_UpdateList"];
         trace?: never;
     };
@@ -725,6 +725,27 @@ export interface paths {
         };
         /** @description Returns the workflow that counts for the work in a list, and whether it is that of the list or the default of its project, with the conditions under which the caller may take each transition in the list. Needs no more than seeing the list. Answers 404 NOT_FOUND as the list itself does. */
         get: operations["TreeService_GetListWorkflow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/workflow-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetListWorkflowImpact tells what another workflow for the list would touch, and
+         *     changes nothing.
+         * @description Shows what another workflow for the list would touch, as the impact on a project does. Changes nothing. Needs list.update at the folder or project that holds the list. Fails with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace.
+         */
+        get: operations["TreeService_GetListWorkflowImpact"];
         put?: never;
         post?: never;
         delete?: never;
@@ -870,7 +891,7 @@ export interface paths {
         delete: operations["TrashService_DeleteProject"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does. */
+        /** @description Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does. With another workflowId, work items in a status that the new workflow does not have move as statusReplacements says. Fails with 409 STATUS_REPLACEMENT_REQUIRED when one is missing, with 409 IMPACT_CHANGED when the impact is no longer the one of impactRevision, and with 400 VALIDATION_FAILED on statusReplacements unless each leads from a status of the former workflow to one of the next. */
         patch: operations["ProjectService_UpdateProject"];
         trace?: never;
     };
@@ -937,6 +958,27 @@ export interface paths {
         put?: never;
         /** @description Ends the archiving of the project. Needs project.update in the project. Fails with 409 PROJECT_CHANGED when the project changed after the edit started. */
         post: operations["ProjectService_UnarchiveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/workflow-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetProjectWorkflowImpact tells what another default workflow would touch, and changes
+         *     nothing.
+         * @description Shows what another default workflow would touch: the lists that follow the project, the work items in each status of the former workflow, and its transitions with the roles that grant them. Changes nothing. Needs project.update in the project. Fails with 400 VALIDATION_FAILED on workflowId unless it is a workflow of the workspace.
+         */
+        get: operations["ProjectService_GetProjectWorkflowImpact"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1236,6 +1278,44 @@ export interface paths {
         /** @description Changes grants in one or more roles, all of them or none, and answers as the GET does. Needs workspace.manage_roles, and fails with 403 DELEGATION_EXCEEDED as a change of the role itself does. Fails with 409 ROLE_CHANGED when a role grants a transition under other conditions than expected, and with 400 VALIDATION_FAILED on a role that is not one of the workspace, a transition that is not one of the workflow and conditions that give a role more than 1000 grants. */
         put: operations["WorkflowService_UpdateTransitionGrants"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/retirement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Removes statuses, all of them or none, and returns the workflow. The work items in one move to its replacement, and their history records it. The transitions of a retired status end with their grants, and the replacement receives neither. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 409 IMPACT_CHANGED when the impact is no longer the one of impactRevision, with 409 STATUS_REPLACEMENT_REQUIRED for a status with work items and no replacement, and with 400 VALIDATION_FAILED on statuses for a status or replacement that the workflow does not have, and for a replacement that is retired too. */
+        post: operations["WorkflowService_RetireStatuses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/retirement-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PreviewStatusRetirement tells what retiring statuses would touch, and changes
+         *     nothing.
+         * @description Shows what retiring statuses of the workflow would touch: the projects and lists that use it, the work items in each status, and the transitions that end, with the roles that grant them. Changes nothing. Needs workflow.manage. Fails with 400 VALIDATION_FAILED on statusIds for a status of another workflow.
+         */
+        post: operations["WorkflowService_PreviewStatusRetirement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1596,6 +1676,9 @@ export interface components {
             features?: components["schemas"]["v1FeatureSettings"];
             /** @description The ID of a workflow of the workspace. Lists without their own use it. Empty for none. */
             workflowId?: string;
+            statusReplacements?: components["schemas"]["v1StatusReplacements"];
+            /** @description That of the WorkflowImpact that the caller saw. */
+            impactRevision?: string;
         };
         /** @description Feature is a part of the project that its members can open. */
         ProjectViewFeature: {
@@ -1799,6 +1882,9 @@ export interface components {
             icon?: string;
             /** @description The ID of a workflow of the workspace. Empty while the list uses the default of its project. */
             workflowId?: string;
+            statusReplacements?: components["schemas"]["v1StatusReplacements"];
+            /** @description That of the WorkflowImpact that the caller saw. */
+            impactRevision?: string;
         };
         /** @description Change makes conditions the only ones of the role for the transition. */
         UpdateTransitionGrantsRequestChange: {
@@ -1825,6 +1911,12 @@ export interface components {
             identityType: "administrator" | "staff";
             enabled: boolean;
             roles: components["schemas"]["v1UserViewRole"][];
+        };
+        /** @description Place is a project or list. */
+        WorkflowImpactPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         WorkflowServiceAddWorkflowStatusBody: {
             /**
@@ -1877,6 +1969,19 @@ export interface components {
             description?: string;
             /** @description The statuses in their order, up to 100. */
             statuses?: components["schemas"]["v1CreateWorkflowRequestStatus"][];
+        };
+        WorkflowServicePreviewStatusRetirementBody: {
+            statusIds: string[];
+        };
+        WorkflowServiceRetireStatusesBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the workflow that the edit started from, which also covers its statuses and transitions. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description That of the WorkflowImpact that the caller saw. */
+            impactRevision: string;
+            statuses: components["schemas"]["v1RetireStatusesRequestStatus"][];
         };
         WorkflowServiceUpdateTransitionGrantsBody: {
             changes: components["schemas"]["UpdateTransitionGrantsRequestChange"][];
@@ -2459,6 +2564,15 @@ export interface components {
             token: string;
             password: string;
         };
+        v1RetireStatusesRequestStatus: {
+            /** Format: uuid */
+            statusId: string;
+            /**
+             * Format: uuid
+             * @description A status of the workflow that stays. Needed when work items are in the retired one.
+             */
+            replacementId?: string;
+        };
         v1RoleIds: string[];
         v1RoleView: {
             /** Format: uuid */
@@ -2548,6 +2662,14 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description StatusReplacement moves the work items in one status to another. */
+        v1StatusReplacement: {
+            /** Format: uuid */
+            statusId: string;
+            /** Format: uuid */
+            replacementId: string;
+        };
+        v1StatusReplacements: components["schemas"]["v1StatusReplacement"][];
         v1TokenPair: {
             accessToken: string;
             refreshToken: string;
@@ -2807,6 +2929,53 @@ export interface components {
         v1VerifyEmailRequest: {
             token: string;
         };
+        /**
+         * @description WorkflowImpact is what retiring statuses, or giving a project or list another workflow,
+         *     touches. What is in the Trash and what the caller may not see is only counted.
+         */
+        v1WorkflowImpact: {
+            /** @description Another one as soon as anything here changes, also what is only counted. */
+            impactRevision: string;
+            /** @description By name. */
+            projects: components["schemas"]["WorkflowImpactPlace"][];
+            /**
+             * Format: int32
+             * @description How many more there are that the caller may not see or that are in the Trash.
+             */
+            hiddenProjects: number;
+            /** @description By name. */
+            lists: components["schemas"]["WorkflowImpactPlace"][];
+            /**
+             * Format: int32
+             * @description How many more there are that the caller may not see or that are in the Trash.
+             */
+            hiddenLists: number;
+            /** @description In the order of the workflow. */
+            statuses: components["schemas"]["v1WorkflowImpactStatus"][];
+            transitions: components["schemas"]["v1WorkflowImpactTransition"][];
+        };
+        /** @description Status is one that the work in the lists loses. */
+        v1WorkflowImpactStatus: {
+            /** Format: uuid */
+            statusId: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description The work items in the status, wherever they are.
+             */
+            items: number;
+        };
+        /** @description Transition is one that the work in the lists loses. */
+        v1WorkflowImpactTransition: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
+            /** @description The names of the roles that grant it. Empty for a caller without workspace.manage_roles and workflow.manage. */
+            roles: string[];
+        };
         v1WorkflowStatusIds: string[];
         v1WorkflowView: {
             /** Format: uuid */
@@ -2947,7 +3116,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, and one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET. Absent otherwise. */
             details?: {
@@ -4946,6 +5115,41 @@ export interface operations {
             };
         };
     };
+    TreeService_GetListWorkflowImpact: {
+        parameters: {
+            query: {
+                /** @description The ID of the workflow to choose. Empty to follow the project. */
+                workflowId: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                listId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowImpact"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     MembershipService_ListMembers: {
         parameters: {
             query?: {
@@ -5551,6 +5755,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1ProjectView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProjectService_GetProjectWorkflowImpact: {
+        parameters: {
+            query: {
+                /** @description The ID of the workflow to choose. Empty for none. */
+                workflowId: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowImpact"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -6466,6 +6705,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1TransitionGrantsView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_RetireStatuses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServiceRetireStatusesBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkflowService_PreviewStatusRetirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowServicePreviewStatusRetirementBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkflowImpact"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

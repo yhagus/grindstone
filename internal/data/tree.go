@@ -33,13 +33,13 @@ func projectNodes(db *gorm.DB, workspaceID string) *gorm.DB {
 
 // WithTreeSnapshot implements biz.TreeRepo.
 func (s *Store) WithTreeSnapshot(ctx context.Context, fn func(biz.TreeSnapshot) error) error {
-	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
+	return s.withItemSnapshot(ctx, func(snapshot itemSnapshot) error { return fn(snapshot) })
 }
 
 // WithTreeTransaction runs fn in a transaction covering the trees of a workspace
 // and the access to them.
 func (s *Store) WithTreeTransaction(ctx context.Context, fn func(biz.TreeWriter) error) error {
-	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
+	return s.withItemTransaction(ctx, func(w itemWriter) error { return fn(w) })
 }
 
 // Node implements the reading of one node in biz.TreeSnapshot.
@@ -70,11 +70,11 @@ func (s *Store) Nodes(ctx context.Context, workspaceID, projectID string) ([]biz
 }
 
 func (w workspaceWriter) Node(ctx context.Context, workspaceID string, kind biz.NodeKind, id string) (biz.Node, error) {
-	return (&Store{w.tx}).Node(ctx, workspaceID, kind, id)
+	return (&Store{db: w.tx}).Node(ctx, workspaceID, kind, id)
 }
 
 func (w workspaceWriter) Nodes(ctx context.Context, workspaceID, projectID string) ([]biz.Node, error) {
-	return (&Store{w.tx}).Nodes(ctx, workspaceID, projectID)
+	return (&Store{db: w.tx}).Nodes(ctx, workspaceID, projectID)
 }
 
 // InsertNode and PlaceNode are the only places that give a folder its scope and

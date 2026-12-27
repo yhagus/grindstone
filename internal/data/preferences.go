@@ -53,6 +53,6 @@ func goneMeanwhile(err error) bool {
 }
 
 func (w accountWriter) ChosenLanguage(ctx context.Context, userID string) (biz.Language, error) {
-	p, err := (&Store{w.tx}).Preferences(ctx, userID)
+	p, err := (&Store{db: w.tx}).Preferences(ctx, userID)
 	return p.Language, err
 }

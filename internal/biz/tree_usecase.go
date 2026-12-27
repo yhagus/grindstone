@@ -123,6 +123,41 @@ func (uc TreeUsecase) Workflow(ctx context.Context, actor Actor, workspaceID, id
 	return effective, nil
 }
 
+// WorkflowImpact returns what choosing the workflow with workflowID for the list with id
+// would touch. An empty workflowID makes the list follow its project. WorkflowImpact
+// changes nothing, needs UpdateList at the list and returns UnknownWorkflow.
+func (uc TreeUsecase) WorkflowImpact(ctx context.Context, actor Actor, workspaceID, id, workflowID string) (impact WorkflowImpact, err error) {
+	workflowID = strings.ToLower(workflowID)
+	err = uc.Repo.WithTreeSnapshot(ctx, func(r TreeSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		tree, project, before, err := uc.node(ctx, r, actor, workspace.ID, ListNode, id)
+		if err != nil {
+			return err
+		}
+		if !tree.allows(before.ScopeID(), UpdateList) {
+			return Forbidden
+		}
+		if err := requireWorkflow(ctx, r, workspace.ID, workflowID); err != nil {
+			return err
+		}
+		after := before
+		after.WorkflowID = workflowID
+		affected, err := changeOverride(ctx, r, project, before, after)
+		if err != nil {
+			return err
+		}
+		impact, err = affected.preview(ctx, r, actor)
+		return err
+	})
+	if err != nil {
+		return WorkflowImpact{}, err
+	}
+	return impact, nil
+}
+
 // load returns what the actor may see of the nodes of projects. projectID is empty
 // for those of the whole workspace.
 func (uc TreeUsecase) load(ctx context.Context, r treeReader, actor Actor, workspaceID, projectID string, projects []Project) (actorTree, error) {
@@ -252,12 +287,13 @@ type NodePatch struct {
 	Name, Icon *string
 	// WorkflowID is only for a list. Empty makes it follow its project.
 	WorkflowID *string
+	WorkflowSwitch
 }
 
 // Update applies patch to the node of that kind with id. It needs the permission
 // to update the kind at Node.ScopeID, and returns TreeChanged when the node is no
-// longer as the patch started from, and UnknownWorkflow for a workflow that the
-// workspace does not have.
+// longer as the patch started from, UnknownWorkflow for a workflow that the
+// workspace does not have, and what WorkflowSwitch describes.
 func (uc TreeUsecase) Update(ctx context.Context, actor Actor, workspaceID string, kind NodeKind, id string, patch NodePatch) (ReachedNode, error) {
 	patch.WorkflowID = lowered(patch.WorkflowID)
 	details := map[string]any{}
@@ -266,18 +302,27 @@ func (uc TreeUsecase) Update(ctx context.Context, actor Actor, workspaceID strin
 			details[key] = *value
 		}
 	}
+	patch.describe(details)
 	return uc.change(ctx, actor, workspaceID, kind, id, nodeChange{
 		from: patch.From, action: kind.operations().auditUpdate, permission: kind.operations().update, details: details,
-		apply: func(w TreeWriter, _ actorTree, n Node) error {
-			replace(&n.Name, patch.Name)
-			replace(&n.Icon, patch.Icon)
-			if patch.WorkflowID != nil && *patch.WorkflowID != n.WorkflowID {
-				if err := requireWorkflow(ctx, w, n.WorkspaceID, *patch.WorkflowID); err != nil {
+		apply: func(w TreeWriter, tree actorTree, before Node) error {
+			after := before
+			replace(&after.Name, patch.Name)
+			replace(&after.Icon, patch.Icon)
+			replace(&after.WorkflowID, patch.WorkflowID)
+			if after.WorkflowID != before.WorkflowID || patch.asked() {
+				if err := requireWorkflow(ctx, w, before.WorkspaceID, after.WorkflowID); err != nil {
 					return err
 				}
-				n.WorkflowID = *patch.WorkflowID
+				affected, err := changeOverride(ctx, w, tree.project(before), before, after)
+				if err != nil {
+					return err
+				}
+				if err := patch.follow(ctx, w, actor, affected, details); err != nil {
+					return err
+				}
 			}
-			return w.UpdateNode(ctx, n)
+			return w.UpdateNode(ctx, after)
 		},
 	})
 }

@@ -762,12 +762,16 @@ follow `/api/v1/workspaces/{workspaceId}`.
 | `POST …/workflows/{workflowId}/statuses` with `{"updatedAt": "<updatedAt>", "name": "Testing", "color": "#0091ff", "categoryId": "<category ID>"}` | `workflow.manage` | Adds a status as the last one |
 | `PATCH …/workflows/{workflowId}/statuses/{statusId}` with `{"updatedAt": "<updatedAt>", "name": "Verifying"}` | `workflow.manage` | Changes the given fields of a status |
 | `PUT …/workflows/{workflowId}/status-order` with `{"updatedAt": "<updatedAt>", "ids": ["<status ID>"]}` | `workflow.manage` | Orders the statuses. The list names every one once |
+| `POST …/workflows/{workflowId}/retirement-preview` with `{"statusIds": ["<status ID>"]}` | `workflow.manage` | Shows what retiring statuses would touch |
+| `POST …/workflows/{workflowId}/retirement` with `{"updatedAt": "<updatedAt>", "impactRevision": "<impactRevision>", "statuses": [{"statusId": "<status ID>", "replacementId": "<status ID>"}]}` | `workflow.manage` | Removes statuses, all or none, and moves the work items in them to the replacements |
 | `POST …/workflows/{workflowId}/transitions` with `{"updatedAt": "<updatedAt>", "fromStatusId": "<status ID>", "toStatusId": "<status ID>"}` | `workflow.manage` | Draws a transition from one status to another |
 | `DELETE …/workflows/{workflowId}/transitions/{transitionId}` | `workflow.manage` | Deletes a transition with its grants |
 | `PUT …/workflows/{workflowId}/transitions/{transitionId}/requirements` with `{"updatedAt": "<updatedAt>", "requirements": [{"kind": "custom_field", "key": "qa_engineer", "name": "QA engineer"}, {"kind": "review_link"}]}` | `workflow.manage` | Replaces what a work item needs before the transition |
 | `POST …/workflows/{workflowId}/transition-checks` with `{"fromStatusId": "<status ID>", "toStatusId": "<status ID>", "item": {"reviewLink": "https://example.com/pull/1"}}` | Reading workflows, or reaching the list in `listId` | Judges a transition of a work item that exists only in the request |
 | `GET …/workflows/{workflowId}/grants` | `workspace.manage_roles` or `workflow.manage` | Shows all roles, and which of them grant which transitions |
 | `PUT …/workflows/{workflowId}/grants` with `{"changes": [{"roleId": "<role ID>", "transitionId": "<transition ID>", "conditions": ["ALL"], "expectedConditions": []}]}` | `workspace.manage_roles` | Changes up to 500 grants, all or none |
+| `GET …/projects/{projectId}/workflow-impact?workflowId=<workflow ID>` | `project.update` there | Shows what another default would touch |
+| `GET …/lists/{listId}/workflow-impact?workflowId=<workflow ID>` | `list.update` there | Shows what another workflow for the list would touch |
 | `GET …/lists/{listId}/workflow` | Reaching the list | Shows the effective workflow of a list, with the `conditions` under which the caller holds each transition there |
 
 - The effective workflow of a list is its own `workflowId`, otherwise that of its project, otherwise none. `source`
@@ -779,7 +783,23 @@ follow `/api/v1/workspaces/{workspaceId}`.
   [read the roles](#roles-of-a-workspace), or holds `project.update` or `list.update` anywhere. Others receive 403.
 - A status keeps its ID when its name, color, category or place changes. `effect` is that of its
   [category](#status-categories). A workflow has up to 100 statuses, and one more answers 400 `VALIDATION_FAILED` on
-  `name`. No operation deletes a status yet.
+  `name`.
+- Retiring a status needs a replacement when work items are in it, otherwise the answer is 409
+  `STATUS_REPLACEMENT_REQUIRED`. The replacement is a status of the same workflow that stays, or the answer is 400
+  `VALIDATION_FAILED` on `statuses`. The transitions of the retired status end with their grants, and the replacement
+  receives neither. A workflow can lose its last status.
+- Another `workflowId` for a project or list needs `statusReplacements`, such as `[{"statusId": "<former>",
+  "replacementId": "<next>"}]`, for each status with work items that the next workflow does not have. Lists with a workflow
+  of their own keep their work items as they are when the default changes. Without a next workflow the work items have
+  nowhere to go, so the change is refused.
+- An impact names the projects, lists, statuses with their number of work items, and transitions with the roles that grant
+  them. What the caller does not reach and what is in the Trash is only a number in `hiddenProjects` and `hiddenLists`. Work
+  items there are counted and moved too. `roles` is empty for whoever may not read the grants.
+- `impactRevision` stands for everything in an impact. When something of it changed since, the change answers 409
+  `IMPACT_CHANGED`: look again and decide again. A retirement needs it, and a project or list compares it when present.
+- The history of a work item records such a move with the names of both statuses, the actor and the time. Earlier entries
+  keep the names of their time. The product stores no work items yet: `Store.WorkItems` in `internal/data` reaches them, and
+  `workItems` in `cmd/server` provides it.
 - One `updatedAt` covers a workflow with its statuses, transitions and requirements, and every change of them makes it
   later. The conflict is 409 `WORKFLOW_CHANGED`. Grants belong to the role and change its `updatedAt` instead.
 - A transition leads in one direction between two different statuses of the workflow. The way back is another one. A

@@ -82,7 +82,7 @@ type ProjectReader interface {
 // ProjectSnapshot reads projects and what decides access to them at one moment.
 type ProjectSnapshot interface {
 	ProjectReader
-	navigationReader
+	impactReader
 	memberWorkspaceReader
 	// ProjectAt returns the project with the current or former identifier, or
 	// NotFound.
@@ -104,7 +104,7 @@ type ProjectWriter interface {
 	peopleLocker
 	restrictionWriter
 	ProjectReader
-	workflowReader
+	impactWriter
 	// InsertScope stores the scope of a new project. InsertNode does it for a
 	// folder.
 	InsertScope(ctx context.Context, workspaceID string, s Scope) error

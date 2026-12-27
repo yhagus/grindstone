@@ -41,6 +41,9 @@ var fieldFailures = []struct {
 	{biz.IncompleteCategoryOrder, "ids", "Name every category once"},
 	{biz.WorkflowStatusLimit, "name", "The workflow has as many statuses as it can"},
 	{biz.IncompleteStatusOrder, "ids", "Name every status once"},
+	{biz.UnknownStatus, "statusIds", "Name statuses of the workflow"},
+	{biz.InvalidRetirement, "statuses", "Name statuses of the workflow, each with a replacement that stays"},
+	{biz.InvalidStatusReplacement, "statusReplacements", "Lead from a status of the former workflow to one of the next"},
 	{biz.UnknownWorkflow, "workflowId", "Name a workflow of the workspace"},
 	{biz.UnknownStatusCategory, "categoryId", "Name a category of the workspace"},
 	{biz.UnknownFromStatus, "fromStatusId", "Name a status of the workflow"},
@@ -117,7 +120,7 @@ func describe(err error) problem {
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
 		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
-		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists,
+		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired,
 		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:

@@ -163,6 +163,20 @@ const (
 	TransitionToItself Failure = "TRANSITION_TO_ITSELF"
 	// WorkflowTransitionLimit rejects one more transition than a workflow can have.
 	WorkflowTransitionLimit Failure = "WORKFLOW_TRANSITION_LIMIT"
+	// ImpactChanged rejects a change whose impact is no longer the one that the actor
+	// saw, as WorkflowImpact.Revision tells.
+	ImpactChanged Failure = "IMPACT_CHANGED"
+	// StatusReplacementRequired rejects a change that would leave a work item in a status
+	// that its list no longer offers.
+	StatusReplacementRequired Failure = "STATUS_REPLACEMENT_REQUIRED"
+	// UnknownStatus rejects the preview for a status that the workflow does not have.
+	UnknownStatus Failure = "UNKNOWN_STATUS"
+	// InvalidRetirement rejects retiring a status that the workflow does not have, and a
+	// replacement that it does not have or that is retired itself.
+	InvalidRetirement Failure = "INVALID_RETIREMENT"
+	// InvalidStatusReplacement rejects a replacement unless it leads from a status of the
+	// former workflow to one of the next.
+	InvalidStatusReplacement Failure = "INVALID_STATUS_REPLACEMENT"
 	// StatusChanged rejects a transition of a work item that left the status from which
 	// the actor started.
 	StatusChanged Failure = "STATUS_CHANGED"

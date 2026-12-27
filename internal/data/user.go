@@ -109,7 +109,7 @@ func (s *Store) CreateUser(ctx context.Context, u biz.User, roles []string) (biz
 			return err
 		}
 		var err error
-		profile, err = (&Store{tx}).Profile(ctx, u.ID)
+		profile, err = (&Store{db: tx}).Profile(ctx, u.ID)
 		return err
 	})
 	return profile, err
@@ -155,7 +155,7 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch, rule
 				return err
 			}
 		}
-		profile, err = (&Store{tx}).Profile(ctx, id)
+		profile, err = (&Store{db: tx}).Profile(ctx, id)
 		return err
 	}
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -209,7 +209,7 @@ func (s *Store) SetIdentity(ctx context.Context, userID string, kind biz.Identit
 		if err != nil {
 			return err
 		}
-		profile, err = (&Store{tx}).Profile(ctx, userID)
+		profile, err = (&Store{db: tx}).Profile(ctx, userID)
 		return err
 	})
 	return profile, err

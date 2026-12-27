@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+import type { Account } from "./accounts";
 
 /** What the pages about members and invitations say in each language. */
 export const MEMBER_LANGUAGES = [
@@ -47,6 +49,16 @@ export const MEMBER_LANGUAGES = [
     leaveQuestion: "Leave Atlas? You lose access to it at once.",
     ownerCannotLeave:
       "You own this workspace. Transfer the ownership to another member before you leave.",
+    onlyMember:
+      "Nobody else is a member yet. Somebody has to join before you can transfer the ownership.",
+    transfer: "Transfer ownership",
+    transferQuestion: (name: string, email: string) =>
+      `Make ${name} (${email}) the owner of this workspace? From then on only they can manage it. You stay a member and can leave, but you cannot take the ownership back yourself.`,
+    transferred: (email: string) =>
+      `${email} now owns this workspace. You are still a member and can leave.`,
+    successorIneligible: (email: string) =>
+      `Nothing was changed. ${email} cannot become the owner, because they left the workspace or lost their Staff access.`,
+    ownershipLost: "Nothing was changed. You no longer own this workspace.",
     name: "Name",
     createAccount: "Create account",
   },
@@ -94,12 +106,22 @@ export const MEMBER_LANGUAGES = [
     leaveQuestion: "Keluar dari Atlas? Akses Anda langsung hilang.",
     ownerCannotLeave:
       "Anda pemilik ruang kerja ini. Alihkan kepemilikannya kepada anggota lain sebelum Anda keluar.",
+    onlyMember:
+      "Belum ada anggota lain. Seseorang harus bergabung dahulu sebelum Anda dapat mengalihkan kepemilikan.",
+    transfer: "Alihkan kepemilikan",
+    transferQuestion: (name: string, email: string) =>
+      `Jadikan ${name} (${email}) pemilik ruang kerja ini? Setelah itu hanya pemilik baru yang dapat mengelolanya. Anda tetap anggota dan dapat keluar, tetapi tidak dapat mengambil kembali kepemilikannya sendiri.`,
+    transferred: (email: string) =>
+      `${email} sekarang memiliki ruang kerja ini. Anda tetap anggota dan dapat keluar.`,
+    successorIneligible: (email: string) =>
+      `Tidak ada yang diubah. ${email} tidak dapat menjadi pemilik, karena sudah keluar dari ruang kerja ini atau kehilangan akses Staf.`,
+    ownershipLost: "Tidak ada yang diubah. Anda bukan lagi pemilik ruang kerja ini.",
     name: "Nama",
     createAccount: "Buat akun",
   },
 ] as const;
 
-type Text = (typeof MEMBER_LANGUAGES)[number];
+export type Text = (typeof MEMBER_LANGUAGES)[number];
 
 /** Invites the address on the members page, once it is open, and expects the explanation. */
 export async function inviteOnPage(page: Page, email: string, text: Text): Promise<void> {
@@ -121,4 +143,20 @@ export async function acceptOnPage(page: Page, workspace: string, text: Text): P
   await expect(invitation).toContainText(text.expires);
   await invitation.getByRole("button", { name: text.accept }).click();
   await expect(page.getByRole("heading", { name: workspace, level: 1 })).toBeVisible();
+}
+
+export function memberRow(page: Page, email: string, text: Text): Locator {
+  return page
+    .getByRole("region", { name: text.allMembers })
+    .getByRole("listitem")
+    .filter({ hasText: email });
+}
+
+/** Transfers the ownership to the member on the open members page, up to the answer of the API. */
+export async function transferOnPage(page: Page, successor: Account, text: Text): Promise<void> {
+  await page.getByRole("button", { name: `${text.transfer}: ${successor.email}` }).click();
+  await page
+    .getByRole("group", { name: text.transferQuestion(successor.name, successor.email) })
+    .getByRole("button", { name: text.transfer })
+    .click();
 }

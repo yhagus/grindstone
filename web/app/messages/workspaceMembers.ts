@@ -9,6 +9,18 @@ export const workspaceMemberMessages = defineMessages({
       count: (total: number) => (total === 1 ? "1 member" : `${total} members`),
       owner: "Owner",
     },
+    ownershipLost: "Nothing was changed. You no longer own this workspace.",
+    transfer: {
+      submit: "Transfer ownership",
+      onlyMember:
+        "Nobody else is a member yet. Somebody has to join before you can transfer the ownership.",
+      question: (name: string, email: string) =>
+        `Make ${name} (${email}) the owner of this workspace? From then on only they can manage it. You stay a member and can leave, but you cannot take the ownership back yourself.`,
+      transferred: (email: string) =>
+        `${email} now owns this workspace. You are still a member and can leave.`,
+      ineligible: (email: string) =>
+        `Nothing was changed. ${email} cannot become the owner, because they left the workspace or lost their Staff access.`,
+    },
     remove: {
       submit: "Remove",
       question: (email: string) =>
@@ -55,6 +67,18 @@ export const workspaceMemberMessages = defineMessages({
       empty: "Ruang kerja ini tidak memiliki anggota.",
       count: (total: number) => `${total} anggota`,
       owner: "Pemilik",
+    },
+    ownershipLost: "Tidak ada yang diubah. Anda bukan lagi pemilik ruang kerja ini.",
+    transfer: {
+      submit: "Alihkan kepemilikan",
+      onlyMember:
+        "Belum ada anggota lain. Seseorang harus bergabung dahulu sebelum Anda dapat mengalihkan kepemilikan.",
+      question: (name: string, email: string) =>
+        `Jadikan ${name} (${email}) pemilik ruang kerja ini? Setelah itu hanya pemilik baru yang dapat mengelolanya. Anda tetap anggota dan dapat keluar, tetapi tidak dapat mengambil kembali kepemilikannya sendiri.`,
+      transferred: (email: string) =>
+        `${email} sekarang memiliki ruang kerja ini. Anda tetap anggota dan dapat keluar.`,
+      ineligible: (email: string) =>
+        `Tidak ada yang diubah. ${email} tidak dapat menjadi pemilik, karena sudah keluar dari ruang kerja ini atau kehilangan akses Staf.`,
     },
     remove: {
       submit: "Keluarkan",

@@ -22,6 +22,7 @@ export const LANGUAGES = [
     verified: "Email verified",
     unverified: "Email not verified",
     staffEnabled: "Staff: Enabled",
+    staffDisabled: "Staff: Disabled",
     administratorEnabled: "Administrator: Enabled",
     administratorDisabled: "Administrator: Disabled",
     disableAdministrator: "Disable Administrator",
@@ -36,6 +37,8 @@ export const LANGUAGES = [
     forbidden: "You do not have permission for this. Ask an administrator for access.",
     lastAdministrator:
       "This is the last active administrator. Give someone else active Administrator access first.",
+    workspaceOwnerProtected:
+      "The owner of a workspace has to transfer its ownership to somebody else first.",
   },
   {
     locale: "id-ID",
@@ -53,6 +56,7 @@ export const LANGUAGES = [
     verified: "Email terverifikasi",
     unverified: "Email belum terverifikasi",
     staffEnabled: "Staf: Aktif",
+    staffDisabled: "Staf: Nonaktif",
     administratorEnabled: "Administrator: Aktif",
     administratorDisabled: "Administrator: Nonaktif",
     disableAdministrator: "Nonaktifkan Administrator",
@@ -67,6 +71,8 @@ export const LANGUAGES = [
     forbidden: "Anda tidak memiliki izin untuk ini. Minta akses kepada administrator.",
     lastAdministrator:
       "Ini administrator aktif terakhir. Beri dahulu orang lain akses Administrator yang aktif.",
+    workspaceOwnerProtected:
+      "Pemilik ruang kerja harus mengalihkan kepemilikannya kepada orang lain terlebih dahulu.",
   },
 ] as const;
 

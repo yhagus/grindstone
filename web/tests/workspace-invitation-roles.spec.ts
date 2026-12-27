@@ -10,6 +10,7 @@ import type { AccessText } from "./support/workspaceAccess";
 import {
   addMemberWith,
   createRole,
+  deleteRole,
   readHeldRoles,
   ROLE_LANGUAGES,
   roleRow,
@@ -156,6 +157,12 @@ for (const text of ACCESS_LANGUAGES) {
       await confirmAction(role, roleText.remove);
       await expect(page.getByText(roleText.removed("Developer"))).toBeVisible();
       await expect(role).toHaveCount(0);
+
+      // The deleted roles are missing from it, so it cannot say that it conferred none.
+      await deleteRole(request, workspace, owner, "Member");
+      await page.goto(`/${workspace.slug}/members`);
+      await expect(invitation).toContainText(text.revoked);
+      await expect(invitation).not.toContainText(text.noRoles);
     });
   });
 }

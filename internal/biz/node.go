@@ -15,15 +15,17 @@ const (
 
 // nodeOperations are the permissions and audit actions for one kind of node.
 type nodeOperations struct {
-	create, update                 string
-	auditCreate, auditUpdate, move AuditAction
+	create, update, delete                           string
+	auditCreate, auditUpdate, auditMove, auditDelete AuditAction
 }
 
 func (k NodeKind) operations() nodeOperations {
 	if k == FolderNode {
-		return nodeOperations{create: CreateFolder, update: UpdateFolder, auditCreate: AuditFolderCreate, auditUpdate: AuditFolderUpdate, move: AuditFolderMove}
+		return nodeOperations{create: CreateFolder, update: UpdateFolder, delete: DeleteFolder,
+			auditCreate: AuditFolderCreate, auditUpdate: AuditFolderUpdate, auditMove: AuditFolderMove, auditDelete: AuditFolderDelete}
 	}
-	return nodeOperations{create: CreateList, update: UpdateList, auditCreate: AuditListCreate, auditUpdate: AuditListUpdate, move: AuditListMove}
+	return nodeOperations{create: CreateList, update: UpdateList, delete: DeleteList,
+		auditCreate: AuditListCreate, auditUpdate: AuditListUpdate, auditMove: AuditListMove, auditDelete: AuditListDelete}
 }
 
 // Node is a folder or list in the tree of a project. A folder is also a scope

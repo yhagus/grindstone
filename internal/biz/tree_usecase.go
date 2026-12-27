@@ -75,7 +75,7 @@ func (uc TreeUsecase) Node(ctx context.Context, actor Actor, workspaceID string,
 		if err != nil {
 			return err
 		}
-		tree, n, err := uc.node(ctx, r, actor, workspace.ID, kind, id)
+		tree, _, n, err := uc.node(ctx, r, actor, workspace.ID, kind, id)
 		if err != nil {
 			return err
 		}
@@ -109,21 +109,21 @@ func (uc TreeUsecase) project(ctx context.Context, r treeReader, actor Actor, wo
 	return tree, p, err
 }
 
-// node returns the node of that kind, which the actor reaches, and the tree of its
-// project. Everything that addresses a folder or list finds it here.
-func (uc TreeUsecase) node(ctx context.Context, r treeReader, actor Actor, workspaceID string, kind NodeKind, id string) (actorTree, Node, error) {
+// node returns the node of that kind, which the actor reaches, with its project and
+// the tree of that. Everything that addresses a folder or list finds it here.
+func (uc TreeUsecase) node(ctx context.Context, r treeReader, actor Actor, workspaceID string, kind NodeKind, id string) (actorTree, Project, Node, error) {
 	n, err := r.Node(ctx, workspaceID, kind, id)
 	if err != nil {
-		return actorTree{}, Node{}, err
+		return actorTree{}, Project{}, Node{}, err
 	}
-	tree, _, err := uc.project(ctx, r, actor, workspaceID, n.ProjectID)
+	tree, project, err := uc.project(ctx, r, actor, workspaceID, n.ProjectID)
 	if err != nil {
-		return actorTree{}, Node{}, err
+		return actorTree{}, Project{}, Node{}, err
 	}
 	if !tree.sees(n) {
-		return actorTree{}, Node{}, NotFound
+		return actorTree{}, Project{}, Node{}, NotFound
 	}
-	return tree, n, nil
+	return tree, project, n, nil
 }
 
 // NewNode describes a folder or list to create.
@@ -189,7 +189,7 @@ func (uc TreeUsecase) Create(ctx context.Context, actor Actor, workspaceID, proj
 
 // stored returns n as it is now, with what the actor may do there.
 func (uc TreeUsecase) stored(ctx context.Context, w TreeWriter, actor Actor, n Node) (ReachedNode, error) {
-	tree, saved, err := uc.node(ctx, w, actor, n.WorkspaceID, n.Kind, n.ID)
+	tree, _, saved, err := uc.node(ctx, w, actor, n.WorkspaceID, n.Kind, n.ID)
 	if err != nil {
 		return ReachedNode{}, err
 	}
@@ -215,7 +215,6 @@ func (uc TreeUsecase) Update(ctx context.Context, actor Actor, workspaceID strin
 	}
 	return uc.change(ctx, actor, workspaceID, kind, id, nodeChange{
 		from: patch.From, action: kind.operations().auditUpdate, permission: kind.operations().update, details: details,
-		permit: func(TreeWriter, actorTree, Node) error { return nil },
 		apply: func(w TreeWriter, _ actorTree, n Node) error {
 			replace(&n.Name, patch.Name)
 			replace(&n.Icon, patch.Icon)
@@ -235,8 +234,8 @@ type nodeChange struct {
 	rearranges bool
 	// details go to the audit trail, with the IDs of the node and its project.
 	details map[string]any
-	// permit checks what the change needs besides permission. It runs before the
-	// state is compared with from, and apply after it.
+	// permit checks what the change needs besides permission, and is nil when that is
+	// nothing. It runs before the state is compared with from, and apply after it.
 	permit, apply func(TreeWriter, actorTree, Node) error
 }
 
@@ -257,11 +256,7 @@ func (uc TreeUsecase) change(ctx context.Context, actor Actor, workspaceID strin
 		if err != nil {
 			return err
 		}
-		tree, n, err := uc.node(ctx, w, actor, workspace.ID, kind, id)
-		if err != nil {
-			return err
-		}
-		project, err := w.Project(ctx, workspace.ID, n.ProjectID)
+		tree, project, n, err := uc.node(ctx, w, actor, workspace.ID, kind, id)
 		if err != nil {
 			return err
 		}
@@ -269,14 +264,15 @@ func (uc TreeUsecase) change(ctx context.Context, actor Actor, workspaceID strin
 		if !tree.allows(n.ScopeID(), c.permission) {
 			return Forbidden
 		}
-		if err := c.permit(w, tree, n); err != nil {
-			return err
+		if c.permit != nil {
+			if err := c.permit(w, tree, n); err != nil {
+				return err
+			}
 		}
 		if err := project.requireActive(); err != nil {
 			return err
 		}
-		// PostgreSQL keeps microseconds, and a client may send more digits.
-		if !c.from.Truncate(time.Microsecond).Equal(n.UpdatedAt) {
+		if !sameRevision(c.from, n.UpdatedAt) {
 			return TreeChanged
 		}
 		if err := c.apply(w, tree, n); err != nil {
@@ -307,7 +303,6 @@ func (uc TreeUsecase) Restrict(ctx context.Context, actor Actor, workspaceID, id
 	details := map[string]any{"restricted": to.Restricted}
 	return uc.change(ctx, actor, workspaceID, FolderNode, id, nodeChange{
 		from: to.From, action: AuditFolderRestrict, permission: AssignWorkspaceRoles, details: details,
-		permit: func(TreeWriter, actorTree, Node) error { return nil },
 		apply: func(w TreeWriter, tree actorTree, n Node) error {
 			if tree.restricted(n) == to.Restricted {
 				return nil
@@ -355,7 +350,7 @@ func (uc TreeUsecase) Move(ctx context.Context, actor Actor, workspaceID string,
 		details["before_id"] = to.BeforeID
 	}
 	return uc.change(ctx, actor, workspaceID, kind, id, nodeChange{
-		from: to.From, action: does.move, permission: does.update, rearranges: true, details: details,
+		from: to.From, action: does.auditMove, permission: does.update, rearranges: true, details: details,
 		permit: func(w TreeWriter, tree actorTree, n Node) error {
 			details["former_parent_id"] = n.ParentID
 			if !tree.allows(n.HolderID(), does.update) {

@@ -220,7 +220,7 @@ func (s AccessState) requireRestorable(userID string, n Node) error {
 			return RestoreParentUnavailable
 		}
 	}
-	if !decision.Reaches() || !decision.Allows(TrashKind(n.Kind).operations().create) {
+	if !decision.Reaches() || !decision.Allows(n.Kind.operations().create) {
 		return Forbidden
 	}
 	return nil

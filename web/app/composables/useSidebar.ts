@@ -18,20 +18,16 @@ export function useSidebar(identity: DashboardIdentity): SidebarControl {
   const lastScope = useLastSidebarScope();
   const shownScope = computed(() => scope.value ?? lastScope.value ?? identity);
 
-  const sidebar = computed(() =>
+  const settings = computed(() =>
     isDashboardScope(shownScope.value)
-      ? dashboardSidebars[shownScope.value].current.value
-      : (workspaceSidebars.get(shownScope.value)?.values.value ?? DEFAULT_SIDEBAR),
+      ? dashboardSidebars[shownScope.value]
+      : workspaceSidebars.get(shownScope.value),
   );
+  const sidebar = computed(() => settings.value?.values.value ?? DEFAULT_SIDEBAR);
 
   function changeSidebar(changes: Partial<SidebarState>): void {
     const { sidebarWidth = sidebar.value.sidebarWidth } = changes;
-    const limited = { ...changes, sidebarWidth: limitSidebarWidth(sidebarWidth) };
-    if (isDashboardScope(shownScope.value)) {
-      dashboardSidebars[shownScope.value].update((latest) => ({ ...latest, ...limited }));
-    } else {
-      workspaceSidebars.get(shownScope.value)?.change(limited);
-    }
+    settings.value?.change({ ...changes, sidebarWidth: limitSidebarWidth(sidebarWidth) });
   }
 
   return {

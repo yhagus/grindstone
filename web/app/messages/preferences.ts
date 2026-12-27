@@ -46,6 +46,9 @@ export const preferenceMessages = defineMessages({
       options: { on: "On", off: "Off" },
     },
     unsaved: "Your latest choices are not saved yet. They still apply here.",
+    changedElsewhere:
+      "Your account has a different setting by now. Try again to keep your choice, or go back to the saved setting.",
+    useSaved: "Use the saved setting",
   },
   id: {
     title: "Preferensi",
@@ -99,5 +102,8 @@ export const preferenceMessages = defineMessages({
       options: { on: "Aktif", off: "Nonaktif" },
     },
     unsaved: "Pilihan terbaru Anda belum tersimpan. Pilihan itu tetap berlaku di sini.",
+    changedElsewhere:
+      "Akun Anda kini memiliki pengaturan lain. Coba lagi untuk mempertahankan pilihan Anda, atau kembali ke pengaturan yang tersimpan.",
+    useSaved: "Pakai pengaturan yang tersimpan",
   },
 });

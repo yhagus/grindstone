@@ -14,7 +14,7 @@ import {
   readPreferences,
   savePreferences,
 } from "./support/preferences";
-import { leaveTab, returnToTab } from "./support/session";
+import { endPagesSilently, leaveTab, returnToTab } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
 
 const LANGUAGES = [
@@ -192,12 +192,7 @@ for (const text of LANGUAGES) {
 }
 
 test("retries a failed save with one press and after a reload", async ({ page, request }) => {
-  // As when the browser ends the page without a word, so nothing is saved on the way out.
-  await page.addInitScript(() => {
-    for (const name of ["pagehide", "visibilitychange"]) {
-      window.addEventListener(name, (event) => event.stopImmediatePropagation(), true);
-    }
-  });
+  await endPagesSilently(page);
   const account = await createUser(request, ["user"]);
   await page.goto("/login");
   await submitSignInForm(page, account);

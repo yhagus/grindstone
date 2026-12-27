@@ -131,7 +131,7 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 - `isFrequent` puts it into the bottom navigation, which has room for four.
 - Give links and buttons of the frame the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger.
 
-The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay in local storage under `sidebar:<identity>`.
+The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay on the device, below `account:` like the copies in [Preferences](#preferences), so the next user of the device starts with the defaults.
 
 - In a workspace, a section with a title can be hidden and moved. `<SidebarSettings>` does that with buttons, which work with a mouse, a finger and the keyboard. The star beside a link makes it a favorite.
 - Hiding a section takes it out of the sidebar, the drawer and the bottom navigation, never out of reach: its screens stay open at their address, and the search of the sidebar still finds them. It changes no permission.
@@ -295,8 +295,10 @@ setPreferences({ theme: "dark" });
 
 - Signed in, they follow the account. The choices of a visitor stay on the device, in local storage under `preferences`, and never move to an account.
 - `createAccountSettings()` in `app/utils/accountSettings.ts` keeps preferences and workspace sidebars in line with the account. A change applies at once and is saved after a moment, or when the user leaves the page. Only changed fields are sent. The settings load at sign-in and when the user comes back to the tab.
+- The API takes changes to a workspace sidebar only while Staff is active. In the Administrator dashboard they wait on the device, without a notice, and are saved when the user is back in Staff.
 - Local storage has a copy below `account:`, for the first paint and the other tabs. It names its sign-in, counts for no other one and is removed when that ends. It also holds changes that are not saved yet.
-- When saving fails, the choice stays and `<UnsavedNotice>` offers to try again. It floats over the page, so a dialog that changes settings needs one of its own, with `is-inline`. The next change, a return to the tab and a reload try again too. After a reload, a field that changed elsewhere in the meantime wins.
+- When saving fails, the choice stays and `<UnsavedNotice>` offers to try again. It floats over the page, so a dialog that changes settings needs one of its own, with `is-inline`. The next change, a return to the tab and a reload try again too.
+- When a page finds an unsaved change from before a reload, and the account got another value for it meanwhile, the choice stays on the screen but is not sent. `<UnsavedNotice>` then lets the user try again, so that their choice wins, or go back to the saved setting.
 
 ### Appearance
 

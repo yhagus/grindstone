@@ -10,6 +10,12 @@ const props = defineProps<{
 const messages = useMessages(projectMessages);
 useHead({ title: () => messages.value.members.titleOf(props.project.name) });
 
+const { reload } = useProjectAddress(props.workspace.id);
+const scope = computed<MemberScope>(() => ({
+  kind: "project",
+  id: props.project.id,
+  ownPermissions: props.project.permissions,
+}));
 const canAssign = computed(() => props.project.permissions.includes("membership.assign_roles"));
 </script>
 
@@ -25,7 +31,13 @@ const canAssign = computed(() => props.project.permissions.includes("membership.
     </PageHeading>
     <ProjectAccessNotice :workspace-id="workspace.id" :project="project" />
 
-    <ProjectMembers v-if="canAssign" :workspace="workspace" :project="project" />
+    <ScopeMembers
+      v-if="canAssign"
+      :workspace="workspace"
+      :scope="scope"
+      :is-restricted="project.visibility === 'private'"
+      :reload-permissions="reload"
+    />
     <p v-else>{{ messages.members.notPermitted }}</p>
   </div>
 </template>

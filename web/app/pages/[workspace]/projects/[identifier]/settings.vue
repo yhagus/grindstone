@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
 import { projectMessages } from "~/messages/projects";
+import { scopeMemberMessages } from "~/messages/scopeMembers";
 
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
@@ -8,6 +9,7 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(projectMessages);
+const memberMessages = useMessages(scopeMemberMessages);
 useHead({ title: () => messages.value.settings.titleOf(props.project.name) });
 
 const { replaceProject } = useProjectAddress(props.workspace.id);
@@ -27,7 +29,7 @@ const canUpdate = computed(() => props.project.permissions.includes("project.upd
     <p v-if="!canUpdate">{{ messages.settings.notPermitted }}</p>
     <LoadFailure v-else-if="error" :error="error.cause" @retry="refresh()" />
     <p v-else-if="!members" role="status" class="text-muted-foreground">
-      {{ messages.members.loading }}
+      {{ memberMessages.loading }}
     </p>
     <ProjectSettingsForm
       v-else

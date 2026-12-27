@@ -29,6 +29,7 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
   const workspace = useOpenWorkspace();
   const isOpeningWorkspace = useIsOpeningWorkspace();
   const { can } = useWorkspacePermissions(workspace);
+  const { tree } = useWorkspaceTree();
 
   const registry = computed<DestinationSection[]>(() => {
     if (identity === "administrator") return ADMINISTRATION_SECTIONS;
@@ -36,8 +37,9 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
     return isOpeningWorkspace.value ? [] : STAFF_SECTIONS;
   });
 
-  function isVisible({ visibleTo }: Destination): boolean {
+  function isVisible({ visibleTo, isForEveryAssigner }: Destination): boolean {
     if (!visibleTo) return true;
+    if (isForEveryAssigner && tree.value && canAssignSomewhere(tree.value)) return true;
     if (typeof visibleTo !== "string") return visibleTo.some(can);
     return profile.value?.permissions.includes(visibleTo) ?? false;
   }

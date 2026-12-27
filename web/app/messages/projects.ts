@@ -109,23 +109,6 @@ export const projectMessages = defineMessages({
           "The project is private. People without a role here cannot see it, unless they have one in a folder inside.",
       },
       notPermitted: "You do not have permission to assign roles in this project.",
-      loading: "Loading the members",
-      listTitle: "Roles in this project",
-      empty: "Nobody has a role in the project itself yet.",
-      remove: "Take roles away",
-      question: (email: string) =>
-        `Take all roles in this project from ${email}? Their roles in the workspace then count here again.`,
-      questionPrivate: (email: string) =>
-        `Take all roles in this project from ${email}? The project is private, so they can no longer open it.`,
-      questionSelf:
-        "Take all your own roles in this project from yourself? You may lose access to it and be unable to undo this.",
-      removed: (email: string) => `${email} has no role in the project itself any more.`,
-      changedMeanwhile:
-        "Nothing was removed, because somebody changed these roles in the meantime. The list now shows the current ones.",
-      addTitle: "Give somebody a role",
-      addDetail: "Everybody in the workspace who has no role in this project yet can be chosen.",
-      person: "Member of the workspace",
-      choosePerson: "Choose a person",
     },
   },
   id: {
@@ -239,24 +222,6 @@ export const projectMessages = defineMessages({
           "Proyek ini privat. Orang tanpa peran di sini tidak dapat melihatnya, kecuali memiliki peran di sebuah folder di dalamnya.",
       },
       notPermitted: "Anda tidak memiliki izin untuk memberikan peran di proyek ini.",
-      loading: "Memuat anggota",
-      listTitle: "Peran di proyek ini",
-      empty: "Belum ada yang memiliki peran di proyek itu sendiri.",
-      remove: "Cabut peran",
-      question: (email: string) =>
-        `Cabut semua peran ${email} di proyek ini? Perannya di ruang kerja lalu berlaku lagi di sini.`,
-      questionPrivate: (email: string) =>
-        `Cabut semua peran ${email} di proyek ini? Proyek ini privat, jadi orang itu tidak dapat membukanya lagi.`,
-      questionSelf:
-        "Cabut semua peran Anda sendiri di proyek ini? Anda mungkin kehilangan akses dan tidak dapat membatalkannya.",
-      removed: (email: string) => `${email} tidak lagi memiliki peran di proyek itu sendiri.`,
-      changedMeanwhile:
-        "Tidak ada yang dicabut, karena seseorang sudah mengubah peran ini sementara itu. Daftar sekarang menampilkan peran terbaru.",
-      addTitle: "Beri seseorang peran",
-      addDetail:
-        "Semua orang di ruang kerja yang belum memiliki peran di proyek ini dapat dipilih.",
-      person: "Anggota ruang kerja",
-      choosePerson: "Pilih orang",
     },
   },
 });

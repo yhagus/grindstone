@@ -18,10 +18,18 @@
       "name": "UserService"
     },
     {
+      "name": "InvitationService",
+      "description": "InvitationService admits new Staff users to an installation without mail."
+    },
+    {
       "name": "RoleService"
     },
     {
       "name": "PermissionService"
+    },
+    {
+      "name": "SettingsService",
+      "description": "SettingsService holds what Administrators decide for the installation."
     }
   ],
   "consumes": [
@@ -31,6 +39,30 @@
     "application/json"
   ],
   "paths": {
+    "/api/v1/auth/admission": {
+      "get": {
+        "description": "How visitors can register now and whether users can sign in with email and password.",
+        "operationId": "AuthService_GetAdmission",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetAdmissionResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "AuthService"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/auth/email/resend": {
       "post": {
         "operationId": "AuthService_ResendVerification",
@@ -91,8 +123,76 @@
         "security": []
       }
     },
+    "/api/v1/auth/identity": {
+      "post": {
+        "description": "Chooses or switches the identity of the caller's session and returns an access token for it. Earlier access tokens fail with 401 AUTH_UNAUTHENTICATED once the identity changes. The refresh token stays valid. An identity that is not available fails with 403 AUTH_IDENTITY_UNAVAILABLE.",
+        "operationId": "AuthService_SelectIdentity",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SelectIdentityResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SelectIdentityRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AuthService"
+        ]
+      }
+    },
+    "/api/v1/auth/invitations/accept": {
+      "post": {
+        "description": "Creates the invited account as Staff with an unverified email. An unknown, expired, revoked or used token fails with 400 AUTH_INVALID_TOKEN, and an address that got an account in the meantime with 409 USER_EMAIL_TAKEN. Fails with 409 INVITATION_UNAVAILABLE unless MAIL_MODE is local, and 403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in.",
+        "operationId": "InvitationService_AcceptInvitation",
+        "responses": {
+          "201": {
+            "description": "The account was created.",
+            "schema": {
+              "$ref": "#/definitions/v1UserView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AcceptInvitationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "InvitationService"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
+        "description": "Opens a session under the user's only available identity. With several, the session has no active identity, and operations that need a permission fail with 403 AUTH_IDENTITY_REQUIRED. Without one the sign-in fails with 403 AUTH_NO_IDENTITY.",
         "operationId": "AuthService_Login",
         "responses": {
           "200": {
@@ -298,7 +398,7 @@
     },
     "/api/v1/auth/refresh": {
       "post": {
-        "description": "Rotates the refresh token, read from the body or, when absent there, from the refresh_token cookie. Reusing a rotated token revokes its session.",
+        "description": "Rotates the refresh token, read from the body or, when absent there, from the refresh_token cookie. Reusing a rotated token revokes its session. Replaces an active identity that is no longer available, and activates the only one left. Without any the session ends with 401 AUTH_INVALID_REFRESH_TOKEN.",
         "operationId": "AuthService_Refresh",
         "responses": {
           "200": {
@@ -338,7 +438,7 @@
     },
     "/api/v1/auth/register": {
       "post": {
-        "description": "Fails with 403 AUTH_REGISTRATION_CLOSED until the installation has its first administrator, and always in local mail mode (MAIL_MODE=local).",
+        "description": "Fails with 403 AUTH_REGISTRATION_CLOSED while registration is closed or by invitation only, 403 AUTH_EMAIL_DOMAIN_NOT_ALLOWED outside the approved domains, and 403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in.",
         "operationId": "AuthService_Register",
         "responses": {
           "201": {
@@ -434,6 +534,107 @@
         ],
         "tags": [
           "SessionService"
+        ]
+      }
+    },
+    "/api/v1/invitations": {
+      "get": {
+        "description": "Lists invitations with the newest first.",
+        "operationId": "InvitationService_ListInvitations",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListInvitationsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Invitations per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "InvitationService"
+        ]
+      },
+      "post": {
+        "description": "Invites a new Staff user. The token is shown only here: hand it over privately. Revokes the open invitation for the same address. Fails with 409 INVITATION_UNAVAILABLE unless MAIL_MODE is local, 409 USER_EMAIL_TAKEN when an account uses the address, and 403 AUTH_LOCAL_SIGN_IN_DISABLED while passwords let nobody sign in.",
+        "operationId": "InvitationService_IssueInvitation",
+        "responses": {
+          "201": {
+            "description": "The invitation was issued.",
+            "schema": {
+              "$ref": "#/definitions/v1IssueInvitationResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1IssueInvitationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "InvitationService"
+        ]
+      }
+    },
+    "/api/v1/invitations/{id}": {
+      "delete": {
+        "description": "Ends an open invitation. Any other answers 404 NOT_FOUND.",
+        "operationId": "InvitationService_RevokeInvitation",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "InvitationService"
         ]
       }
     },
@@ -605,6 +806,100 @@
         ]
       }
     },
+    "/api/v1/sessions": {
+      "get": {
+        "summary": "ListSessions lists the live sessions of every user, the newest first.",
+        "operationId": "SessionService_ListSessions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSessionsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Sessions per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "SessionService"
+        ]
+      }
+    },
+    "/api/v1/settings/admission": {
+      "get": {
+        "operationId": "SettingsService_GetAdmissionSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AdmissionSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "SettingsService"
+        ]
+      },
+      "put": {
+        "description": "Replaces all admission settings. Fails with 409 REGISTRATION_MODE_UNAVAILABLE when the mail configuration does not support the mode, and 409 SIGN_IN_PROVIDER_REQUIRED when no active Administrator could sign in without a password. Sessions stay when local sign-in ends.",
+        "operationId": "SettingsService_UpdateAdmissionSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AdmissionSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateAdmissionSettingsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SettingsService"
+        ]
+      }
+    },
     "/api/v1/users": {
       "get": {
         "operationId": "UserService_ListUsers",
@@ -645,6 +940,17 @@
             "in": "query",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "identity",
+            "description": "Only users who hold this identity, enabled or not.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "administrator",
+              "staff"
+            ]
           }
         ],
         "tags": [
@@ -713,6 +1019,7 @@
         ]
       },
       "delete": {
+        "description": "Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.",
         "operationId": "UserService_DeleteUser",
         "responses": {
           "204": {
@@ -739,6 +1046,7 @@
         ]
       },
       "patch": {
+        "description": "Changes the given fields. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.",
         "operationId": "UserService_UpdateUser",
         "responses": {
           "200": {
@@ -768,6 +1076,54 @@
             "required": false,
             "schema": {
               "$ref": "#/definitions/UserServiceUpdateUserBody"
+            }
+          }
+        ],
+        "tags": [
+          "UserService"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/identities/{identityType}": {
+      "put": {
+        "summary": "SetUserIdentity enables or disables one identity of a user.",
+        "description": "Enables or disables an identity and adds it when the user lacks it. Its roles stay. Disabling voids the access tokens of sessions that act under it at once. Fails with 409 USER_LAST_ADMINISTRATOR when no active Administrator would be left.",
+        "operationId": "UserService_SetUserIdentity",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UserView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "identityType",
+            "description": "Either administrator or staff.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UserServiceSetUserIdentityBody"
             }
           }
         ],
@@ -927,6 +1283,17 @@
         }
       }
     },
+    "UserServiceSetUserIdentityBody": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
+      ]
+    },
     "UserServiceUpdateUserBody": {
       "type": "object",
       "properties": {
@@ -935,7 +1302,9 @@
           "format": "email"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
         },
         "password": {
           "type": "string",
@@ -949,6 +1318,54 @@
           "type": "boolean"
         }
       }
+    },
+    "UserSessionViewUser": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
+    "UserViewIdentity": {
+      "type": "object",
+      "properties": {
+        "identityType": {
+          "type": "string",
+          "enum": [
+            "administrator",
+            "staff"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/UserViewRole"
+          }
+        }
+      },
+      "required": [
+        "identityType",
+        "enabled",
+        "roles"
+      ]
     },
     "UserViewRole": {
       "type": "object",
@@ -964,6 +1381,58 @@
       "required": [
         "id",
         "name"
+      ]
+    },
+    "v1AcceptInvitationRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "password": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 8
+        }
+      },
+      "required": [
+        "token",
+        "name",
+        "password"
+      ]
+    },
+    "v1AdmissionSettings": {
+      "type": "object",
+      "properties": {
+        "registrationMode": {
+          "type": "string",
+          "enum": [
+            "invitation_only",
+            "open",
+            "approved_domains"
+          ]
+        },
+        "approvedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "localSignInEnabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "registrationMode",
+        "approvedDomains",
+        "localSignInEnabled"
       ]
     },
     "v1ChangePasswordRequest": {
@@ -1023,7 +1492,9 @@
           "format": "email"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
         },
         "password": {
           "type": "string",
@@ -1043,6 +1514,12 @@
         "password"
       ]
     },
+    "v1EmailDomains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "v1ForgotPasswordRequest": {
       "type": "object",
       "properties": {
@@ -1053,6 +1530,135 @@
       },
       "required": [
         "email"
+      ]
+    },
+    "v1GetAdmissionResponse": {
+      "type": "object",
+      "properties": {
+        "registrationMode": {
+          "type": "string",
+          "enum": [
+            "closed",
+            "invitation_only",
+            "open",
+            "approved_domains"
+          ],
+          "description": "The value closed means that the installation has no administrator yet. A chosen mode that the mail configuration no longer supports shows as invitation_only."
+        },
+        "localSignInEnabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "registrationMode",
+        "localSignInEnabled"
+      ]
+    },
+    "v1InvitationView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "expired",
+            "accepted",
+            "revoked"
+          ],
+          "description": "Only an open invitation can be accepted or revoked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "status",
+        "createdAt",
+        "expiresAt",
+        "acceptedAt",
+        "revokedAt"
+      ]
+    },
+    "v1IssueInvitationRequest": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "email"
+      ]
+    },
+    "v1IssueInvitationResponse": {
+      "type": "object",
+      "properties": {
+        "invitation": {
+          "$ref": "#/definitions/v1InvitationView"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "invitation",
+        "token"
+      ]
+    },
+    "v1ListInvitationsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InvitationView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
       ]
     },
     "v1ListMySessionsResponse": {
@@ -1076,7 +1682,12 @@
           "roles:update",
           "roles:delete",
           "sessions:read",
-          "sessions:revoke"
+          "sessions:revoke",
+          "settings:read",
+          "settings:update",
+          "invitations:read",
+          "invitations:create",
+          "invitations:revoke"
         ]
       }
     },
@@ -1086,6 +1697,36 @@
         "type": "object",
         "$ref": "#/definitions/v1RoleView"
       }
+    },
+    "v1ListSessionsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1UserSessionView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
     },
     "v1ListUserSessionsResponse": {
       "type": "array",
@@ -1200,7 +1841,12 @@
           "roles:update",
           "roles:delete",
           "sessions:read",
-          "sessions:revoke"
+          "sessions:revoke",
+          "settings:read",
+          "settings:update",
+          "invitations:read",
+          "invitations:create",
+          "invitations:revoke"
         ]
       }
     },
@@ -1225,7 +1871,9 @@
           "minLength": 8
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
         }
       },
       "required": [
@@ -1297,7 +1945,12 @@
               "roles:update",
               "roles:delete",
               "sessions:read",
-              "sessions:revoke"
+              "sessions:revoke",
+              "settings:read",
+              "settings:update",
+              "invitations:read",
+              "invitations:create",
+              "invitations:revoke"
             ]
           }
         },
@@ -1321,6 +1974,49 @@
         "isSystem",
         "createdAt",
         "updatedAt"
+      ]
+    },
+    "v1SelectIdentityRequest": {
+      "type": "object",
+      "properties": {
+        "identityType": {
+          "type": "string",
+          "enum": [
+            "administrator",
+            "staff"
+          ]
+        }
+      },
+      "required": [
+        "identityType"
+      ]
+    },
+    "v1SelectIdentityResponse": {
+      "type": "object",
+      "properties": {
+        "accessToken": {
+          "type": "string"
+        },
+        "expiresIn": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Lifetime of the access token in seconds."
+        },
+        "tokenType": {
+          "type": "string",
+          "enum": [
+            "Bearer"
+          ]
+        },
+        "user": {
+          "$ref": "#/definitions/v1UserView"
+        }
+      },
+      "required": [
+        "accessToken",
+        "expiresIn",
+        "tokenType",
+        "user"
       ]
     },
     "v1SessionView": {
@@ -1352,6 +2048,19 @@
         },
         "current": {
           "type": "boolean"
+        },
+        "provider": {
+          "type": "string",
+          "description": "Where the user signed in. The value local means email and password."
+        },
+        "activeIdentity": {
+          "type": "string",
+          "enum": [
+            "",
+            "administrator",
+            "staff"
+          ],
+          "description": "The identity the session acts under. Empty before a choice."
         }
       },
       "required": [
@@ -1361,7 +2070,9 @@
         "createdAt",
         "lastUsedAt",
         "expiresAt",
-        "current"
+        "current",
+        "provider",
+        "activeIdentity"
       ]
     },
     "v1TokenPair": {
@@ -1383,24 +2094,135 @@
           "enum": [
             "Bearer"
           ]
+        },
+        "activeIdentity": {
+          "type": "string",
+          "enum": [
+            "",
+            "administrator",
+            "staff"
+          ],
+          "description": "The identity the session acts under. Empty before a choice."
+        },
+        "availableIdentities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "administrator",
+              "staff"
+            ]
+          },
+          "description": "Identities the session can act under."
         }
       },
       "required": [
         "accessToken",
         "refreshToken",
         "expiresIn",
-        "tokenType"
+        "tokenType",
+        "activeIdentity",
+        "availableIdentities"
+      ]
+    },
+    "v1UpdateAdmissionSettingsRequest": {
+      "type": "object",
+      "properties": {
+        "registrationMode": {
+          "type": "string",
+          "enum": [
+            "invitation_only",
+            "open",
+            "approved_domains"
+          ]
+        },
+        "approvedDomains": {
+          "$ref": "#/definitions/v1EmailDomains",
+          "description": "Domains such as example.com, in any case. A subdomain needs its own entry. Not empty in the mode approved_domains."
+        },
+        "localSignInEnabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "registrationMode",
+        "approvedDomains",
+        "localSignInEnabled"
       ]
     },
     "v1UpdateProfileRequest": {
       "type": "object",
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
         }
       },
       "required": [
         "name"
+      ]
+    },
+    "v1UserSessionView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "userAgent": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "ip": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastUsedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "current": {
+          "type": "boolean",
+          "description": "Whether the caller makes this request in the session."
+        },
+        "provider": {
+          "type": "string",
+          "description": "Where the user signed in. The value local means email and password."
+        },
+        "activeIdentity": {
+          "type": "string",
+          "enum": [
+            "",
+            "administrator",
+            "staff"
+          ],
+          "description": "The identity the session acts under. Empty before a choice."
+        },
+        "user": {
+          "$ref": "#/definitions/UserSessionViewUser"
+        }
+      },
+      "description": "UserSessionView is a SessionView that also names the user.",
+      "required": [
+        "id",
+        "userAgent",
+        "ip",
+        "createdAt",
+        "lastUsedAt",
+        "expiresAt",
+        "current",
+        "provider",
+        "activeIdentity",
+        "user"
       ]
     },
     "v1UserView": {
@@ -1441,7 +2263,12 @@
               "roles:update",
               "roles:delete",
               "sessions:read",
-              "sessions:revoke"
+              "sessions:revoke",
+              "settings:read",
+              "settings:update",
+              "invitations:read",
+              "invitations:create",
+              "invitations:revoke"
             ]
           }
         },
@@ -1452,6 +2279,33 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "identities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/UserViewIdentity"
+          }
+        },
+        "activeIdentity": {
+          "type": "string",
+          "enum": [
+            "",
+            "administrator",
+            "staff"
+          ],
+          "description": "The identity the caller's own session acts under, whose roles and permissions this view then shows. Empty before a choice, and always when viewing a user as an administrator."
+        },
+        "availableIdentities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "administrator",
+              "staff"
+            ]
+          },
+          "description": "Identities the caller's own session can act under. Empty when viewing a user as an administrator."
         }
       },
       "required": [
@@ -1462,7 +2316,10 @@
         "roles",
         "permissions",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "identities",
+        "activeIdentity",
+        "availableIdentities"
       ]
     },
     "v1VerifyEmailRequest": {
@@ -1496,9 +2353,18 @@
             "AUTH_EMAIL_NOT_VERIFIED",
             "AUTH_REGISTRATION_CLOSED",
             "AUTH_FORBIDDEN",
+            "AUTH_NO_IDENTITY",
+            "AUTH_IDENTITY_REQUIRED",
+            "AUTH_IDENTITY_UNAVAILABLE",
+            "AUTH_EMAIL_DOMAIN_NOT_ALLOWED",
+            "AUTH_LOCAL_SIGN_IN_DISABLED",
+            "REGISTRATION_MODE_UNAVAILABLE",
+            "SIGN_IN_PROVIDER_REQUIRED",
+            "INVITATION_UNAVAILABLE",
             "NOT_FOUND",
             "USER_EMAIL_TAKEN",
             "USER_CANNOT_DELETE_SELF",
+            "USER_LAST_ADMINISTRATOR",
             "ROLE_NAME_TAKEN",
             "ROLE_PROTECTED",
             "CONFLICT",

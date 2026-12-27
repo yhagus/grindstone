@@ -26,6 +26,7 @@ func testMail(t *testing.T, in *installation) {
 	t.Run("mail waits for the queue and survives replacing both processes", func(t *testing.T) {
 		compose(t, "stop", "mailpit")
 		replace(t, []string{"api"})
+		support.OpenRegistration(t, "http://"+address(t, "api", "8000"), "admin@acme.internal", "test-admin-secret")
 		ada := in.register(t)
 		time.Sleep(2500 * time.Millisecond) // More than two dispatch rounds.
 		if e := in.event(t, ada.Event); e.State != "pending" || e.Attempts != 0 {

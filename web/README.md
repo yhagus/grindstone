@@ -77,23 +77,56 @@ To refresh only the types from the current document, without Go, run `pnpm gener
 
 ## Sessions
 
-`$session`, in `app/utils/session.ts`, is the only code that knows the access token. Pages use `isSignedIn`, `endedBy`, `signIn()` and `signOut()`.
+`$session`, in `app/utils/session.ts`, is the only code that knows the access token. Pages use `isSignedIn`, `activeIdentity`, `availableIdentities`, `endedBy`, `signIn()`, `selectIdentity()`, `signOut()` and `check()`.
 
 - The access token lives in memory. A reload or a new tab gets a new one through the refresh cookie before the first page opens, so the user stays signed in.
 - The refresh token arrives as an HttpOnly cookie. The copy in the response body is ignored. Never put either token in `localStorage`, `sessionStorage` or a readable cookie.
-- A page is protected by `definePageMeta({ requiresSession: true })`. `app/plugins/route-guard.ts` sends signed-out visitors to `/login`, both when they open the page and when their session ends while they are on it, and returns them afterwards.
-- When the access token expires, `$api` refreshes it and sends the request once more, in full. Requests in flight share one refresh.
+- A page is protected by the `dashboard` it belongs to. See [Dashboards](#dashboards). `app/plugins/route-guard.ts` sends signed-out visitors to `/login`, both when they open the page and when their session ends while they are on it, and returns them afterwards.
+- When the access token expires, `$api` refreshes it and sends the request once more, in full. Requests in flight share one refresh. A request made under one identity is never repeated under the other: it fails with `AUTH_UNAUTHENTICATED`.
 - Signing out always ends the session in the browser. When the API does not confirm it, the sign-in page says that the session may still be active. A reload does not bring it back, and the user can sign in again.
 - Only the API's refusal of the refresh cookie ends a session. When the API cannot be reached or answers with 429 or a server error, the page shows the problem and the user stays signed in.
 
 This only controls what the browser shows. The API checks every request itself.
 
+### Dashboards
+
+A session acts under one identity, and each identity has its own dashboard. `$session.activeIdentity` says which one, as the API last reported it at sign-in, selection or refresh:
+
+| `activeIdentity`  | Start     | Layout          |
+| ----------------- | --------- | --------------- |
+| `"staff"`         | `/`       | `staff`         |
+| `"administrator"` | `/admin`  | `administrator` |
+| `"not-chosen"`    | `/choose` | `default`       |
+| `undefined`       | none      | none            |
+
+`"not-chosen"` is a user with both identities who has not picked one. `undefined` means that nobody is signed in, or that the API could not be asked yet.
+
+Give every page of a dashboard its layout and its identity:
+
+```ts
+definePageMeta({ layout: "administrator", dashboard: "administrator" });
+```
+
+The route guard sends every other session to its own start, also when the identity changes while the page is open. Following a link never changes the identity. Link to `/` for "the dashboard" of whoever is signed in. `/dashboard` is the former address and redirects there.
+
+`/login` and `/choose` keep the page that the visitor asked for in the query parameter `redirect`, so it survives a reload at each step. `readReturnPath()` in `app/utils/returnPath.ts` accepts only a page with a `dashboard` in this application and ignores everything else. It opens when the identity permits it, and otherwise the session goes to its own start.
+
+After each change of page, `app/plugins/page-focus.ts` moves the focus to the `main` element of `PageFrame`, so that keyboard and screen reader users continue in the new page.
+
+The navigation of the Administrator dashboard is the list in `app/utils/administrationPages.ts`. Add a page there with one line, in both languages. A section shows once it has a page. On a narrow screen the list is behind a button.
+
+A list of administration that comes in pages is a `<PagedList>`, which loads, pages and explains failures. An action on one of its rows is a `<RowAction>`: with a `question` it asks for confirmation in the page, and it shows a refusal beside its button. Let the action call `reload`, so that the list shows what the API reports. `app/pages/admin/sessions.vue` uses both. Start a page of administration with `<PageHeading>`.
+
+`/choose` and the header of both dashboards change the identity with `useIdentitySelection()`, which calls `$session.selectIdentity()`. The header offers it only while `availableIdentities` holds the other identity. A page that changes the identities of a user calls `$session.check()` afterwards, because that user may be the one who is signed in. The API then refuses the earlier access token, and `app/plugins/identity-data.ts` drops everything that `useAsyncData` and `useFetch` loaded. Data kept anywhere else has to be dropped there too.
+
 ### Several tabs
 
 The tabs of a browser share one refresh cookie. Each refresh replaces it, and the API closes the session when an old one is used again. `app/utils/sharedSession.ts` therefore coordinates the tabs:
 
-- One tab at a time signs in, signs out or refreshes, under a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API). Each tab gets an access token of its own, so no token travels between tabs.
+- One tab at a time signs in, signs out, refreshes or selects an identity, under a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API). Each tab gets an access token of its own, so no token travels between tabs.
 - Local storage holds the key `session` with a made-up id for each sign-in and whether that session is open or how it ended. Every tab follows it. An answer that arrives after its session ended or was replaced is ignored.
+- The key `session-identity` holds what that session acts under, so that a tab opens the right dashboard before it has asked the API. When one tab switches, the others drop their access token, their data and the old page at once and open the new dashboard. A tab never sends a request that its page made under the earlier identity.
+- With the identity goes its generation, which the API counts up with every change and puts in the claim `gen` of the access token. An answer with a lower generation than the noted one is out of date and is ignored, in whichever order the answers arrive.
 - When another tab signs in while this one is signed in, this one reloads, so that nothing of the previous user stays on the screen.
 
 Some situations still cost a session or some time:
@@ -101,11 +134,17 @@ Some situations still cost a session or some time:
 - When the connection drops after the API replaced the cookie, the browser never receives the new one. The next refresh is refused and the user signs in again.
 - When a tab is closed or reloaded while it refreshes, its request goes on. The next refresh waits up to 2 seconds for that answer. An answer that takes longer ends the session as above.
 - A tab that cannot get its turn within 10 seconds reports that the server could not be reached. The user can try again.
-- Browsers have Web Locks only on HTTPS and localhost. On any other address, two tabs that refresh in the same instant can end the session.
+- While a tab stays open in front of the user and sends no request, it does not notice that its session was revoked or that its identities changed. It asks the API when the user comes back to it from another tab or window, once for each return, and a page can ask with `$session.check()`. The first tab that learns of the end of the session tells the others.
+- Browsers have Web Locks only on HTTPS and localhost. On any other address, the tabs claim a refresh through a note in local storage, which adds 100 milliseconds to each. Two tabs can still use the same cookie, and end the session, when a refresh takes longer than 2 seconds.
 
 ## Registration
 
 `/register` creates an account and continues at `/login`. It starts no session. When another tab signed in meanwhile, that session stays and `/register` confirms the new account itself. The web application does not know whether the API requires a verified email address, so the same build works when `EMAIL_VERIFICATION_ENABLED` changes. The API decides at sign-in: when it answers `AUTH_EMAIL_NOT_VERIFIED`, the sign-in page explains what to do and offers a new link.
+
+Administrators choose [who may register](../README.md#admission) at `/admin/authentication`. `/register` and `/login` ask `GET /api/v1/auth/admission` through `useAdmission()` and explain what is not possible instead of offering it. This only saves the visitor an attempt:
+
+- Without an answer within 3 seconds, `/register` shows its form and the API decides. `/login` shows its form at once and removes it only when passwords are off.
+- The policy can change while a form is open. The page then explains the refusal and keeps what the visitor entered.
 
 ## Emailed links
 
@@ -120,7 +159,52 @@ The API emails links to `/verify-email?token=...` and `/reset-password?token=...
 
 `/forgot-password` and the form for a new verification link show the same answer for every address, because the API does not say whether an account exists. Keep it that way when you change the text.
 
-Changing the password ends every session of the account, so `/reset-password` also ends the session in this browser and continues at `/login`. To confirm a finished step there, set `useSignInNotice()` before the navigation and add its text to `app/pages/login.vue`.
+Changing the password ends every session of the account, so `/reset-password` also ends the session in this browser and continues at `/login`. To confirm a finished step there, set `useSignInNotice()` before the navigation and add its text to `stepCompleted` in `app/messages/signIn.ts`.
+
+## Invitations
+
+On an installation [without a mail server](../README.md#invitations), Administrators invite colleagues at `/admin/invitations`. The page builds the link `/accept-invitation#token=...` under the address that the Administrator is using. The token is as good as an account until it is used, revoked or expires, so:
+
+- The API returns it once. The page keeps it in memory, shows it until the Administrator leaves, and never lists it.
+- It is in the fragment of the link, which browsers keep out of every request. No access log can contain it.
+- `definePageMeta({ middleware: "invitation-token" })` moves it out of the address before the page loads, and also when a second link is opened in the same tab. `/accept-invitation` reads it from `openedInvitationToken`, in memory only. A reload loses it, and the page then asks for the link again.
+
+`/accept-invitation` creates the account, signs in and opens the Staff dashboard. A visitor who is signed in already has to choose to sign out first. When only the sign-in fails, the visitor continues at `/login`, because the invitation is used up.
+
+The clipboard is missing on plain HTTP under any name but `localhost`. The copy button then selects the link instead.
+
+## Languages
+
+The interface is in English and Bahasa Indonesia. It starts in the language chosen before, else in the first language of the browser that has a translation, else in English. The choice is in local storage under `language`, and `<html lang>` follows it.
+
+Messages are in `app/messages`, one file for each part of the interface, with every language side by side. To add some, extend a file or write a new one:
+
+```ts
+// app/messages/invitations.ts
+export const invitationMessages = defineMessages({
+  en: { title: "Invitations", sentTo: (email: string) => `Sent to ${email}.` },
+  id: { title: "Undangan", sentTo: (email: string) => `Dikirim ke ${email}.` },
+});
+```
+
+```vue
+<script setup lang="ts">
+import { invitationMessages } from "~/messages/invitations";
+
+const messages = useMessages(invitationMessages);
+useHead({ title: () => messages.value.title });
+</script>
+
+<template>
+  <h1>{{ messages.title }}</h1>
+</template>
+```
+
+- English sets the shape. A message that another language lacks fails `pnpm typecheck`.
+- `messages` is a computed value. Read it in a template, a `computed` or a function, so that the text follows a change of language. Never copy it into a constant.
+- `useApiErrorMessages()` explains the failures that any request can have. Put the codes of one page in that page's own messages.
+- Pass `useLocale().locale` to `toLocaleDateString` and the like.
+- To add a language, add it to `LOCALE_NAMES` and to `defineMessages` in `app/utils/locale.ts`. The type check then lists every file to translate.
 
 ## Browser tests
 
@@ -152,6 +236,8 @@ docker run -d --name web --network web-proxy -e API_UPSTREAM=echo:8000 -p 127.0.
 pnpm test:e2e tests/proxy
 ```
 
+The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. Run those in `tests/last-administrator` alone too: they disable the Administrator identity of everyone but the seeded administrator. For those in `tests/local-mail`, which also cover invitations, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
+
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 
 ```sh
@@ -161,9 +247,9 @@ pnpm serve:static 3000 # keeps running; use another terminal for the next comman
 pnpm test:e2e 'tests/[^/]+\.spec\.ts$'
 ```
 
-That runs the tests directly in `tests/`, which need `EMAIL_VERIFICATION_ENABLED=true`. To run those in a directory, restart the API with the settings of its group in `../tests/browser/browser_test.go` and name the directory, such as `pnpm test:e2e verification-off`.
+That runs the tests directly in `tests/`, which need `EMAIL_VERIFICATION_ENABLED=true` and [open registration](../README.md#admission). To run those in a directory, restart the API with the settings of its group in `../tests/browser/browser_test.go` and name the directory, such as `pnpm test:e2e verification-off`.
 
-Tests share the administrator and must not change it. `tests/support/accounts.ts` creates an account for one test, and `tests/support/mail.ts` finds the links it was sent.
+Tests share the administrator and the admission policy and must not change them, except as above. `tests/support/accounts.ts` creates an account for one test, and `tests/support/mail.ts` finds the links it was sent.
 
 `pnpm serve:static` takes the port as its argument or from `PORT`, listens on `HOST` (`localhost` by default) and fails when the port is taken.
 

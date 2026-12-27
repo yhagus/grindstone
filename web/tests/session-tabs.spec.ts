@@ -8,8 +8,11 @@ import {
   expectDashboardOf,
   expectSignedOut,
   expectSignedOutForGood,
+  holdAnswer,
+  openPublicPage,
   PROFILE_URL,
   REFRESH_URL,
+  removeLocks,
 } from "./support/session";
 import { signIn, submitSignInForm } from "./support/signIn";
 import { startSlowApi } from "./support/slowApi";
@@ -22,22 +25,9 @@ async function openTwoTabs(context: BrowserContext, account: Account): Promise<[
   const first = await context.newPage();
   await signIn(first, account);
   const second = await context.newPage();
-  await second.goto("/dashboard");
+  await second.goto("/");
   await expectDashboardOf(second, account);
   return [first, second];
-}
-
-/** Lets the API handle the request but keeps its answer from the page until `release` is called. */
-async function holdAnswer(page: Page, url: string) {
-  const answered = Promise.withResolvers<void>();
-  const released = Promise.withResolvers<void>();
-  await page.route(url, async (route) => {
-    const response = await route.fetch();
-    answered.resolve();
-    await released.promise;
-    await route.fulfill({ response });
-  });
-  return { answered: answered.promise, release: released.resolve };
 }
 
 test("restores the session after a reload and in a new tab", async ({ page, context, request }) => {
@@ -51,7 +41,7 @@ test("restores the session after a reload and in a new tab", async ({ page, cont
   expect(visited).not.toContain("/login");
 
   const newTab = await context.newPage();
-  await newTab.goto("/dashboard");
+  await newTab.goto("/");
   await expectDashboardOf(newTab, account);
   await expectDashboardOf(page, account);
 });
@@ -101,7 +91,7 @@ test("ends access in every tab once the session is revoked elsewhere", async ({
   const [first, second] = await openTwoTabs(context, account);
   await revokeSessions(request, account);
 
-  await first.getByRole("link", { name: "Web application" }).click();
+  await openPublicPage(first);
   await first.getByRole("link", { name: "Dashboard" }).click();
 
   await expect(first.getByRole("main").getByRole("status")).toContainText("session has ended");
@@ -112,7 +102,7 @@ test("ends access in every tab once the session is revoked elsewhere", async ({
 
 test("ignores a refresh that answers after the sign-out", async ({ context, request }) => {
   // Without locks, the sign-out does not wait for the refresh and really finishes first.
-  await context.addInitScript(() => Reflect.deleteProperty(Navigator.prototype, "locks"));
+  await removeLocks(context);
   const [first, second] = await openTwoTabs(context, await createVerifiedAccount(request));
   const refresh = await holdAnswer(second, REFRESH_URL);
   await second.reload();
@@ -218,6 +208,33 @@ test("keeps a new sign-in that finishes after another tab signed out", async ({
   await expectDashboardOf(first, secondUser);
 });
 
+test("opens the dashboard of a new sign-in that it hears of in the middle of a sign-out", async ({
+  context,
+  request,
+}) => {
+  const [firstUser, secondUser] = await Promise.all([
+    createVerifiedAccount(request),
+    createVerifiedAccount(request),
+  ]);
+  const second = await context.newPage();
+  await second.goto("/login");
+  const first = await context.newPage();
+  await signIn(first, firstUser);
+  const login = await holdAnswer(second, LOGIN_URL);
+  await submitSignInForm(second, secondUser);
+  await login.answered;
+  await first.getByRole("button", { name: "Sign out" }).click();
+  await expect(first.getByRole("button", { name: "Signing out" })).toBeVisible();
+  // The browser reports the identity of a new sign-in on its own, before it shows the open session.
+  await first.evaluate(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: "session-identity" }));
+  });
+  login.release();
+
+  await expectDashboardOf(second, secondUser);
+  await expectDashboardOf(first, secondUser);
+});
+
 test("keeps the session when the API cannot be reached", async ({ page, request }) => {
   const account = await createVerifiedAccount(request);
   await signIn(page, account);
@@ -251,7 +268,7 @@ for (const { status, errorCode, explanation } of [
 
 test("sends a refused request only once more", async ({ page, request }) => {
   await signIn(page, await createVerifiedAccount(request));
-  await page.getByRole("link", { name: "Web application" }).click();
+  await openPublicPage(page);
   const requests: string[] = [];
   page.on("request", (sent) => requests.push(`${sent.method()} ${sent.url()}`));
   const refusal = { statusCode: 401, errorCode: "AUTH_UNAUTHENTICATED", message: "Not signed in" };

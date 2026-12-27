@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { CircleAlert } from "@lucide/vue";
 
-useHead({ title: "Forgot your password?" });
+import { commonMessages } from "~/messages/common";
+import { passwordRecoveryMessages } from "~/messages/passwordRecovery";
+
+const common = useMessages(commonMessages);
+const messages = useMessages(passwordRecoveryMessages);
+const { describeApiError, describeEmailRejection } = useApiErrorMessages();
+useHead({ title: () => messages.value.request.title });
 
 const { $api } = useNuxtApp();
 
@@ -30,28 +36,25 @@ watch(requestedEmail, () => heading.value?.focus(), { flush: "post" });
 <template>
   <div class="mx-auto max-w-sm space-y-6">
     <h1 ref="heading" tabindex="-1" class="text-3xl font-semibold tracking-tight outline-none">
-      {{ requestedEmail ? "Check your email" : "Forgot your password?" }}
+      {{ requestedEmail ? messages.requested.title : messages.request.title }}
     </h1>
 
-    <!-- The API never says whether the account exists, so this must not suggest an answer either. -->
     <template v-if="requestedEmail">
       <div class="space-y-3">
         <p>
-          If there is an account for
-          <strong class="font-semibold wrap-anywhere">{{ requestedEmail }}</strong>, we have sent it
-          a link to choose a new password. The link works once, for a limited time.
+          {{ messages.requested.beforeEmail }}
+          <strong class="font-semibold wrap-anywhere">{{ requestedEmail }}</strong
+          >{{ messages.requested.afterEmail }}
         </p>
-        <p class="text-muted-foreground">
-          Nothing after a few minutes? Check your spam folder and the spelling of the address.
-        </p>
+        <p class="text-muted-foreground">{{ messages.requested.nothingArrived }}</p>
       </div>
-      <Button size="lg" variant="outline" class="w-full" @click="handleTryAgain">Try again</Button>
+      <Button size="lg" variant="outline" class="w-full" @click="handleTryAgain">{{
+        common.tryAgain
+      }}</Button>
     </template>
 
     <template v-else>
-      <p class="text-muted-foreground">
-        Enter the email address of your account. We will send you a link to choose a new password.
-      </p>
+      <p class="text-muted-foreground">{{ messages.request.detail }}</p>
 
       <Alert v-if="problem" variant="destructive">
         <CircleAlert aria-hidden="true" />
@@ -62,7 +65,7 @@ watch(requestedEmail, () => heading.value?.focus(), { flush: "post" });
       <form class="space-y-5" novalidate @submit.prevent="submit">
         <TextField
           v-model="email"
-          label="Email"
+          :label="messages.request.email"
           type="email"
           name="email"
           autocomplete="username"
@@ -74,14 +77,14 @@ watch(requestedEmail, () => heading.value?.focus(), { flush: "post" });
           class="w-full aria-disabled:opacity-50"
           :aria-disabled="isSubmitting"
         >
-          {{ isSubmitting ? "Sending" : "Send reset link" }}
+          {{ isSubmitting ? messages.request.submitting : messages.request.submit }}
         </Button>
       </form>
     </template>
 
     <p class="text-sm">
       <NuxtLink to="/login" class="rounded-sm font-medium underline underline-offset-4">
-        Back to sign in
+        {{ messages.backToSignIn }}
       </NuxtLink>
     </p>
   </div>

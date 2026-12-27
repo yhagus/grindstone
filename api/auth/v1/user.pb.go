@@ -29,6 +29,7 @@ type ListUsersRequest struct {
 	Page          *int32                 `protobuf:"varint,1,opt,name=page,proto3,oneof" json:"page,omitempty"`
 	Limit         *int32                 `protobuf:"varint,2,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	Search        string                 `protobuf:"bytes,3,opt,name=search,proto3" json:"search,omitempty"`
+	Identity      *string                `protobuf:"bytes,4,opt,name=identity,proto3,oneof" json:"identity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -80,6 +81,13 @@ func (x *ListUsersRequest) GetLimit() int32 {
 func (x *ListUsersRequest) GetSearch() string {
 	if x != nil {
 		return x.Search
+	}
+	return ""
+}
+
+func (x *ListUsersRequest) GetIdentity() string {
+	if x != nil && x.Identity != nil {
+		return *x.Identity
 	}
 	return ""
 }
@@ -400,6 +408,66 @@ func (x *UpdateUserRequest) GetEmailVerified() bool {
 	return false
 }
 
+type SetUserIdentityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	IdentityType  string                 `protobuf:"bytes,2,opt,name=identity_type,json=identityType,proto3" json:"identity_type,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,3,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetUserIdentityRequest) Reset() {
+	*x = SetUserIdentityRequest{}
+	mi := &file_api_auth_v1_user_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetUserIdentityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetUserIdentityRequest) ProtoMessage() {}
+
+func (x *SetUserIdentityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_auth_v1_user_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetUserIdentityRequest.ProtoReflect.Descriptor instead.
+func (*SetUserIdentityRequest) Descriptor() ([]byte, []int) {
+	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SetUserIdentityRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetUserIdentityRequest) GetIdentityType() string {
+	if x != nil {
+		return x.IdentityType
+	}
+	return ""
+}
+
+func (x *SetUserIdentityRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
 type DeleteUserRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -409,7 +477,7 @@ type DeleteUserRequest struct {
 
 func (x *DeleteUserRequest) Reset() {
 	*x = DeleteUserRequest{}
-	mi := &file_api_auth_v1_user_proto_msgTypes[6]
+	mi := &file_api_auth_v1_user_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -421,7 +489,7 @@ func (x *DeleteUserRequest) String() string {
 func (*DeleteUserRequest) ProtoMessage() {}
 
 func (x *DeleteUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_user_proto_msgTypes[6]
+	mi := &file_api_auth_v1_user_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,7 +502,7 @@ func (x *DeleteUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserRequest.ProtoReflect.Descriptor instead.
 func (*DeleteUserRequest) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{6}
+	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DeleteUserRequest) GetId() string {
@@ -452,7 +520,7 @@ type DeleteUserResponse struct {
 
 func (x *DeleteUserResponse) Reset() {
 	*x = DeleteUserResponse{}
-	mi := &file_api_auth_v1_user_proto_msgTypes[7]
+	mi := &file_api_auth_v1_user_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -464,7 +532,7 @@ func (x *DeleteUserResponse) String() string {
 func (*DeleteUserResponse) ProtoMessage() {}
 
 func (x *DeleteUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_user_proto_msgTypes[7]
+	mi := &file_api_auth_v1_user_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -477,20 +545,22 @@ func (x *DeleteUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserResponse.ProtoReflect.Descriptor instead.
 func (*DeleteUserResponse) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{7}
+	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{8}
 }
 
 var File_api_auth_v1_user_proto protoreflect.FileDescriptor
 
 const file_api_auth_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x16api/auth/v1/user.proto\x12\vapi.auth.v1\x1a\x16api/auth/v1/auth.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\x85\x01\n" +
+	"\x16api/auth/v1/user.proto\x12\vapi.auth.v1\x1a\x16api/auth/v1/auth.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\xd0\x01\n" +
 	"\x10ListUsersRequest\x12 \n" +
 	"\x04page\x18\x01 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01H\x00R\x04page\x88\x01\x01\x12$\n" +
 	"\x05limit\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x01R\x05limit\x88\x01\x01\x12\x16\n" +
-	"\x06search\x18\x03 \x01(\tR\x06searchB\a\n" +
+	"\x06search\x18\x03 \x01(\tR\x06search\x12<\n" +
+	"\bidentity\x18\x04 \x01(\tB\x1b\xbaH\x18r\x16R\radministratorR\x05staffH\x02R\bidentity\x88\x01\x01B\a\n" +
 	"\x05_pageB\b\n" +
-	"\x06_limit\"\x80\x01\n" +
+	"\x06_limitB\v\n" +
+	"\t_identity\"\x80\x01\n" +
 	"\x11ListUsersResponse\x12+\n" +
 	"\x05items\x18\x01 \x03(\v2\x15.api.auth.v1.UserViewR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
@@ -499,18 +569,20 @@ const file_api_auth_v1_user_proto_rawDesc = "" +
 	"\aRoleIds\x12'\n" +
 	"\x06values\x18\x01 \x03(\tB\x0f\xbaH\f\x92\x01\t\x18\x01\"\x05r\x03\xb0\x01\x01R\x06values\" \n" +
 	"\x0eGetUserRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xcf\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xd2\x01\n" +
 	"\x11CreateUserRequest\x12\x1d\n" +
-	"\x05email\x18\x01 \x01(\tB\a\xbaH\x04r\x02`\x01R\x05email\x12\x1b\n" +
-	"\x04name\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12&\n" +
+	"\x05email\x18\x01 \x01(\tB\a\xbaH\x04r\x02`\x01R\x05email\x12\x1e\n" +
+	"\x04name\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\x04name\x12&\n" +
 	"\bpassword\x18\x03 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\b\x18\x80\x01R\bpassword\x12/\n" +
 	"\brole_ids\x18\x04 \x01(\v2\x14.api.auth.v1.RoleIdsR\aroleIds\x12%\n" +
-	"\x0eemail_verified\x18\x05 \x01(\bR\remailVerified\"\xa6\x02\n" +
+	"\x0eemail_verified\x18\x05 \x01(\bR\remailVerified\"\xa9\x02\n" +
 	"\x11UpdateUserRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\"\n" +
-	"\x05email\x18\x02 \x01(\tB\a\xbaH\x04r\x02`\x01H\x00R\x05email\x88\x01\x01\x12 \n" +
-	"\x04name\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01H\x01R\x04name\x88\x01\x01\x12+\n" +
+	"\x05email\x18\x02 \x01(\tB\a\xbaH\x04r\x02`\x01H\x00R\x05email\x88\x01\x01\x12#\n" +
+	"\x04name\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xc8\x01H\x01R\x04name\x88\x01\x01\x12+\n" +
 	"\bpassword\x18\x04 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\b\x18\x80\x01H\x02R\bpassword\x88\x01\x01\x12/\n" +
 	"\brole_ids\x18\x05 \x01(\v2\x14.api.auth.v1.RoleIdsR\aroleIds\x12*\n" +
@@ -518,10 +590,16 @@ const file_api_auth_v1_user_proto_rawDesc = "" +
 	"\x06_emailB\a\n" +
 	"\x05_nameB\v\n" +
 	"\t_passwordB\x11\n" +
-	"\x0f_email_verified\"#\n" +
+	"\x0f_email_verified\"\x9d\x01\n" +
+	"\x16SetUserIdentityRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12@\n" +
+	"\ridentity_type\x18\x02 \x01(\tB\x1b\xbaH\x18r\x16R\radministratorR\x05staffR\fidentityType\x12%\n" +
+	"\aenabled\x18\x03 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\aenabled\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabled\"#\n" +
 	"\x11DeleteUserRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x14\n" +
-	"\x12DeleteUserResponse2\xcf\x04\n" +
+	"\x12DeleteUserResponse2\xeb\x05\n" +
 	"\vUserService\x12q\n" +
 	"\tListUsers\x12\x1d.api.auth.v1.ListUsersRequest\x1a\x1e.api.auth.v1.ListUsersResponse\"%\xca\xf3\x18\f\x1a\n" +
 	"users:read\x82\xd3\xe4\x93\x02\x0f\x12\r/api/v1/users\x12i\n" +
@@ -530,7 +608,8 @@ const file_api_auth_v1_user_proto_rawDesc = "" +
 	"\n" +
 	"CreateUser\x12\x1e.api.auth.v1.CreateUserRequest\x1a\x15.api.auth.v1.UserView\"*\xca\xf3\x18\x0e\x1a\fusers:create\x82\xd3\xe4\x93\x02\x12:\x01*\"\r/api/v1/users\x12t\n" +
 	"\n" +
-	"UpdateUser\x12\x1e.api.auth.v1.UpdateUserRequest\x1a\x15.api.auth.v1.UserView\"/\xca\xf3\x18\x0e\x1a\fusers:update\x82\xd3\xe4\x93\x02\x17:\x01*2\x12/api/v1/users/{id}\x12{\n" +
+	"UpdateUser\x12\x1e.api.auth.v1.UpdateUserRequest\x1a\x15.api.auth.v1.UserView\"/\xca\xf3\x18\x0e\x1a\fusers:update\x82\xd3\xe4\x93\x02\x17:\x01*2\x12/api/v1/users/{id}\x12\x99\x01\n" +
+	"\x0fSetUserIdentity\x12#.api.auth.v1.SetUserIdentityRequest\x1a\x15.api.auth.v1.UserView\"J\xca\xf3\x18\x0e\x1a\fusers:update\x82\xd3\xe4\x93\x022:\x01*\x1a-/api/v1/users/{id}/identities/{identity_type}\x12{\n" +
 	"\n" +
 	"DeleteUser\x12\x1e.api.auth.v1.DeleteUserRequest\x1a\x1f.api.auth.v1.DeleteUserResponse\",\xca\xf3\x18\x0e\x1a\fusers:delete\x82\xd3\xe4\x93\x02\x14*\x12/api/v1/users/{id}B\x14Z\x12api/auth/v1;authv1b\x06proto3"
 
@@ -546,34 +625,37 @@ func file_api_auth_v1_user_proto_rawDescGZIP() []byte {
 	return file_api_auth_v1_user_proto_rawDescData
 }
 
-var file_api_auth_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_api_auth_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_api_auth_v1_user_proto_goTypes = []any{
-	(*ListUsersRequest)(nil),   // 0: api.auth.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),  // 1: api.auth.v1.ListUsersResponse
-	(*RoleIds)(nil),            // 2: api.auth.v1.RoleIds
-	(*GetUserRequest)(nil),     // 3: api.auth.v1.GetUserRequest
-	(*CreateUserRequest)(nil),  // 4: api.auth.v1.CreateUserRequest
-	(*UpdateUserRequest)(nil),  // 5: api.auth.v1.UpdateUserRequest
-	(*DeleteUserRequest)(nil),  // 6: api.auth.v1.DeleteUserRequest
-	(*DeleteUserResponse)(nil), // 7: api.auth.v1.DeleteUserResponse
-	(*UserView)(nil),           // 8: api.auth.v1.UserView
+	(*ListUsersRequest)(nil),       // 0: api.auth.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),      // 1: api.auth.v1.ListUsersResponse
+	(*RoleIds)(nil),                // 2: api.auth.v1.RoleIds
+	(*GetUserRequest)(nil),         // 3: api.auth.v1.GetUserRequest
+	(*CreateUserRequest)(nil),      // 4: api.auth.v1.CreateUserRequest
+	(*UpdateUserRequest)(nil),      // 5: api.auth.v1.UpdateUserRequest
+	(*SetUserIdentityRequest)(nil), // 6: api.auth.v1.SetUserIdentityRequest
+	(*DeleteUserRequest)(nil),      // 7: api.auth.v1.DeleteUserRequest
+	(*DeleteUserResponse)(nil),     // 8: api.auth.v1.DeleteUserResponse
+	(*UserView)(nil),               // 9: api.auth.v1.UserView
 }
 var file_api_auth_v1_user_proto_depIdxs = []int32{
-	8, // 0: api.auth.v1.ListUsersResponse.items:type_name -> api.auth.v1.UserView
+	9, // 0: api.auth.v1.ListUsersResponse.items:type_name -> api.auth.v1.UserView
 	2, // 1: api.auth.v1.CreateUserRequest.role_ids:type_name -> api.auth.v1.RoleIds
 	2, // 2: api.auth.v1.UpdateUserRequest.role_ids:type_name -> api.auth.v1.RoleIds
 	0, // 3: api.auth.v1.UserService.ListUsers:input_type -> api.auth.v1.ListUsersRequest
 	3, // 4: api.auth.v1.UserService.GetUser:input_type -> api.auth.v1.GetUserRequest
 	4, // 5: api.auth.v1.UserService.CreateUser:input_type -> api.auth.v1.CreateUserRequest
 	5, // 6: api.auth.v1.UserService.UpdateUser:input_type -> api.auth.v1.UpdateUserRequest
-	6, // 7: api.auth.v1.UserService.DeleteUser:input_type -> api.auth.v1.DeleteUserRequest
-	1, // 8: api.auth.v1.UserService.ListUsers:output_type -> api.auth.v1.ListUsersResponse
-	8, // 9: api.auth.v1.UserService.GetUser:output_type -> api.auth.v1.UserView
-	8, // 10: api.auth.v1.UserService.CreateUser:output_type -> api.auth.v1.UserView
-	8, // 11: api.auth.v1.UserService.UpdateUser:output_type -> api.auth.v1.UserView
-	7, // 12: api.auth.v1.UserService.DeleteUser:output_type -> api.auth.v1.DeleteUserResponse
-	8, // [8:13] is the sub-list for method output_type
-	3, // [3:8] is the sub-list for method input_type
+	6, // 7: api.auth.v1.UserService.SetUserIdentity:input_type -> api.auth.v1.SetUserIdentityRequest
+	7, // 8: api.auth.v1.UserService.DeleteUser:input_type -> api.auth.v1.DeleteUserRequest
+	1, // 9: api.auth.v1.UserService.ListUsers:output_type -> api.auth.v1.ListUsersResponse
+	9, // 10: api.auth.v1.UserService.GetUser:output_type -> api.auth.v1.UserView
+	9, // 11: api.auth.v1.UserService.CreateUser:output_type -> api.auth.v1.UserView
+	9, // 12: api.auth.v1.UserService.UpdateUser:output_type -> api.auth.v1.UserView
+	9, // 13: api.auth.v1.UserService.SetUserIdentity:output_type -> api.auth.v1.UserView
+	8, // 14: api.auth.v1.UserService.DeleteUser:output_type -> api.auth.v1.DeleteUserResponse
+	9, // [9:15] is the sub-list for method output_type
+	3, // [3:9] is the sub-list for method input_type
 	3, // [3:3] is the sub-list for extension type_name
 	3, // [3:3] is the sub-list for extension extendee
 	0, // [0:3] is the sub-list for field type_name
@@ -587,13 +669,14 @@ func file_api_auth_v1_user_proto_init() {
 	file_api_auth_v1_auth_proto_init()
 	file_api_auth_v1_user_proto_msgTypes[0].OneofWrappers = []any{}
 	file_api_auth_v1_user_proto_msgTypes[5].OneofWrappers = []any{}
+	file_api_auth_v1_user_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_auth_v1_user_proto_rawDesc), len(file_api_auth_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

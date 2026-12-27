@@ -64,9 +64,11 @@ project commands with `docker compose exec app`, such as
 `docker compose exec app make db-status`.
 
 Mail capture and monitoring are optional. `.env.example` sets `MAIL_MODE=local`,
-which sends no mail and keeps registration closed. To register accounts and read
-their mail at http://localhost:8025, set `MAIL_MODE=smtp` and
-`COMPOSE_PROFILES=mail` in `.env` and run `docker compose up -d --wait` again.
+which sends no mail and keeps visitors from registering; an administrator
+[invites](#invitations) them instead. To register accounts and
+read their mail at http://localhost:8025, set `MAIL_MODE=smtp` and
+`COMPOSE_PROFILES=mail` in `.env`, run `docker compose up -d --wait` again and
+[open registration](#admission).
 [Observability](#observability) covers monitoring.
 
 Tests start their own containers, so run `make test` on the host with Go.
@@ -101,12 +103,14 @@ When a container does not start:
   `docker compose restart web`. Do not use `docker compose down --volumes`:
   it deletes the database too.
 
-Run `make db-migrate` and `make db-seed` before accepting registrations: the
-API answers them with `AUTH_REGISTRATION_CLOSED` until the first seed succeeds.
+Run `make db-migrate` and `make db-seed` before accepting registrations.
+Afterwards an administrator [chooses who may register](#admission).
 Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before the first seed.
-This creates a verified administrator. Reruns restore the admin grants and
-verification, preserving passwords and edits to the user role. Seeding fails
-if a custom role occupies a system name or the email belongs to a non-admin.
+This creates a verified account with the Administrator identity alone. Reruns
+restore the admin grants and verification, preserving passwords and edits to
+the user role. Seeding fails if a custom role occupies a system name, or if the
+email belongs to an account without an enabled Administrator identity that
+holds the admin role.
 
 In another terminal, run `curl http://localhost:8001/health`.
 Use Ctrl+C to stop the service. Run `make test` with
@@ -207,17 +211,17 @@ Each refresh restarts the sliding lifetime up to the absolute limit.
 
 List devices with `GET /api/v1/auth/sessions`. Use `DELETE` on that path
 to revoke all other devices, or append `/{id}` to revoke one device.
+Administrators [see and end the sessions of others](#managing-identities-and-sessions).
 
-Register with `POST /api/v1/auth/register`. New accounts get the `user`
-role. With `EMAIL_VERIFICATION_ENABLED` (the default) registration mails a
+Register with `POST /api/v1/auth/register`. New accounts get the Staff
+identity and the `user` role. With `EMAIL_VERIFICATION_ENABLED` (the default) registration mails a
 link to `WEB_APP_URL/verify-email?token=...` and login refuses the account
 until the frontend posts that token to `/api/v1/auth/email/verify`.
 `POST /api/v1/auth/email/resend` mails a new link and voids the earlier
 ones; it answers 202 whether or not the address belongs to an unverified
 account. Both endpoints work while verification is disabled. Links work
-once and expire after `EMAIL_VERIFICATION_TTL` (24h). Registration is refused
-with `AUTH_REGISTRATION_CLOSED` before the first seed and in
-[local mail mode](#without-a-mail-server).
+once and expire after `EMAIL_VERIFICATION_TTL` (24h).
+[Admission](#admission) decides who may register.
 
 `POST /api/v1/auth/password/forgot` answers 202 for any address and mails
 a link to `WEB_APP_URL/reset-password?token=...` only when an account uses
@@ -233,6 +237,157 @@ Set `ACCESS_TOKEN_TTL` (15m), `REFRESH_TOKEN_TTL` (30d) and
 Each protected request checks Redis and the database. An unavailable
 check returns `SERVICE_UNAVAILABLE`. Declare access on each RPC with
 `(api.policy.v1.access)`. Undeclared operations deny access.
+
+### Admission
+
+An installation admits nobody before the first seed and by invitation only after
+it, also after an upgrade. Administrators read and replace the policy with
+`GET` and `PUT /api/v1/settings/admission`, which need `settings:read` and
+`settings:update`:
+
+```json
+{"registrationMode": "approved_domains", "approvedDomains": ["example.com"], "localSignInEnabled": true}
+```
+
+| `registrationMode` | Visitors who register | Needs |
+| --- | --- | --- |
+| `invitation_only` | 403 `AUTH_REGISTRATION_CLOSED` | nothing |
+| `open` | get an account | `MAIL_MODE=smtp` |
+| `approved_domains` | get an account when the domain of their address is listed, else 403 `AUTH_EMAIL_DOMAIN_NOT_ALLOWED` | `MAIL_MODE=smtp` and `EMAIL_VERIFICATION_ENABLED` |
+
+- A domain covers no subdomain. Add each one, up to 100. Case does not matter.
+- A mode without what it needs answers 409 `REGISTRATION_MODE_UNAVAILABLE`. When a
+  restart takes that away, the saved mode stays but visitors cannot register.
+  A mail server that is down changes neither the mode nor the verification rule.
+- `localSignInEnabled: false` refuses new sign-ins with a password, registration and
+  password recovery with 403 `AUTH_LOCAL_SIGN_IN_DISABLED`. It needs another
+  provider through which an active Administrator can sign in, else it answers 409
+  `SIGN_IN_PROVIDER_REQUIRED`. No provider other than `local` exists yet.
+- Sessions that exist keep working when local sign-in ends. Revoke them to end
+  them sooner.
+
+`GET /api/v1/auth/admission` tells visitors the mode in force, `closed` before the
+seed, and whether passwords work. It does not name the domains.
+
+### Invitations
+
+Without a mail server, in [`MAIL_MODE=local`](#without-a-mail-server), an Administrator admits a new
+colleague by handing them a private invitation:
+
+1. `POST /api/v1/invitations` with `{"email": "colleague@example.com"}` answers with the invitation and
+   its `token`. The token is shown only this once, because the database keeps its digest alone.
+2. The Administrator hands `WEB_APP_URL/accept-invitation#token=...` to the colleague. The part after
+   `#` never reaches a server, so no access log holds the token.
+3. The colleague chooses a name and password, which the page posts with the token to
+   `POST /api/v1/auth/invitations/accept`. This creates a Staff user with the role `user`.
+
+`GET /api/v1/invitations` lists invitations, the newest first, as `open`, `expired`, `accepted` or
+`revoked`, and `DELETE /api/v1/invitations/{id}` revokes an open one. These operations need
+`invitations:read`, `invitations:create` and `invitations:revoke`.
+
+- An invitation works once and expires after `INVITATION_TTL` (7d). Another one for the same address
+  revokes the earlier one. A token that no longer works answers 400 `AUTH_INVALID_TOKEN`.
+- It never touches an existing account: issuing and accepting answer 409 `USER_EMAIL_TAKEN` when one
+  uses the address.
+- The email address stays unverified. In local mode invited users sign in all the same; other
+  unverified accounts do not. After a change to `MAIL_MODE=smtp` with `EMAIL_VERIFICATION_ENABLED`, their next
+  sign-in needs a verified address too, whether or not the mail server answers.
+- With `MAIL_MODE=smtp`, issuing and accepting answer 409 `INVITATION_UNAVAILABLE`. Listing and
+  revoking still work.
+
+### Identities
+
+A user holds the `administrator` identity, the `staff` identity or both, and a
+session acts under one of them at a time. It can use the enabled identities of
+the user that its sign-in provider permits. `local`, email and password, is the
+only provider and permits both.
+
+- With one identity available, signing in activates it.
+- With two, `activeIdentity` is empty until the user
+  [chooses](#choosing-and-switching). The profile,
+  sessions, password change and logout work. Operations that need a permission
+  answer 403 `AUTH_IDENTITY_REQUIRED`.
+- With none, signing in answers 403 `AUTH_NO_IDENTITY`.
+
+The replies of login, refresh and `GET /api/v1/auth/me` hold `activeIdentity`
+and `availableIdentities`. The roles and permissions of the profile are those of
+the active identity. Each permission works under one identity, set in
+`internal/biz/role.go`: all current ones need `administrator`, so Staff cannot use
+them even when a role grants them.
+
+Each protected request checks the identities again. When the active one is no
+longer available, access tokens fail with 401 `AUTH_UNAUTHENTICATED`. A refresh
+then activates the only identity left, or ends the session when there is none.
+
+#### Choosing and switching
+
+`POST /api/v1/auth/identity` with `{"identityType": "staff"}` or `"administrator"`
+chooses the identity of the current session, and later switches it without
+another sign-in. The reply holds a new access token and the profile under that
+identity.
+
+- A change voids every earlier access token of the session, so an old tab gets
+  401 `AUTH_UNAUTHENTICATED` until it refreshes. It cannot switch back with its
+  old token either. Selecting the active identity again voids nothing.
+- The refresh token and its cookie stay valid, and a refresh keeps the choice.
+- An identity that is not available answers 403 `AUTH_IDENTITY_UNAVAILABLE` and
+  changes nothing.
+
+#### Roles and identities
+
+Assigning roles through `roleIds` also sets the identities:
+
+- `admin` and roles with grants belong to `administrator`, other roles to `staff`.
+  The `user` role always belongs to `staff`, and to both while it has grants.
+- A custom role that gets its first grant or loses its last one takes its users
+  along: their assignments move to `administrator` or to `staff`, by the rules below.
+  Who loses `administrator` gets 401 on the next request and continues as Staff
+  after a refresh. Who gains it can switch to it.
+- Editing the grants of the `user` role changes no existing assignment, because it
+  would make every registered user an Administrator. They apply to users who
+  are assigned the role afterwards through `roleIds`.
+- An assignment adds a missing identity but never enables a disabled one. A
+  user left without an administrator role loses that identity, unless it is
+  disabled, and a user left without any becomes Staff.
+- Editing a role reactivates nobody: a holder whose identities are all disabled
+  receives the new one disabled too.
+
+`00008_user_identities.sql` applies the same rule to existing accounts. IDs,
+passwords, roles and sessions stay. Undoing it removes the roles of disabled
+identities, so a disabled Administrator does not regain them. The former schema
+cannot disable an account, so users with both identities disabled can sign in
+again, without those roles.
+
+#### Managing identities and sessions
+
+An Administrator manages other users with these operations. A Staff session gets
+403 `AUTH_FORBIDDEN` on each, one without a choice 403 `AUTH_IDENTITY_REQUIRED`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET /api/v1/users?identity=staff` | `users:read` | Lists the users who hold the identity, enabled or not. Combines with `search` |
+| `PUT /api/v1/users/{id}/identities/{identityType}` with `{"enabled": false}` | `users:update` | Disables or enables an identity, and adds one the user lacks |
+| `GET /api/v1/sessions?page=1&limit=20` | `sessions:read` | Lists the live sessions of all users with their `user`, the newest first, up to 100 per page |
+| `DELETE /api/v1/users/{id}/sessions/{sessionId}` | `sessions:revoke` | Ends a session: its access and refresh tokens stop at once |
+
+- Disabling an identity keeps its roles. Sessions that act under it get 401 on
+  their next request, and a refresh moves them to the identity that is left.
+  Enabling it again revives no earlier access token.
+- Disabling both identities deactivates the account.
+- An identity added this way has no roles, so it grants nothing yet.
+
+The last active Administrator stays. Deleting that user, taking the `admin` role,
+disabling the identity or marking the address unverified answers 409
+`USER_LAST_ADMINISTRATOR` and changes nothing, also when two requests arrive at
+the same moment. An active Administrator holds the `admin` role under an enabled
+`administrator` identity and can sign in: through an enabled provider that permits
+the identity, and with a verified address while `EMAIL_VERIFICATION_ENABLED` is on.
+In `MAIL_MODE=local` an invited user counts without one, as they can sign in there.
+A custom role with every permission does not count.
+
+A change that could remove an Administrator must go through `keepAdministrator` in
+`internal/data/settings.go`, before its transaction locks anything else.
+`lockSettings` there documents the order in which transactions lock rows.
 
 ## Health and caching
 
@@ -372,7 +527,7 @@ pipeline does not replace this review.
 ## Request and response conventions
 
 Import `buf/validate/validate.proto` for request rules. The server normalizes
-email, name, description and search before validation. Use optional int32
+email, name, description, search and approved domains before validation. Use optional int32
 fields for `page` and `limit` so missing values default to 1 and 20.
 For updates, use optional scalars and wrap each repeated field in a message
 with a single repeated field called `values`. HTTP clients send a plain array.
@@ -428,11 +583,12 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `EMAIL_VERIFICATION_ENABLED` | `true` | Refuse login until the email is verified |
 | `EMAIL_VERIFICATION_TTL` | `24h` | Verification link lifetime |
 | `PASSWORD_RESET_TTL` | `1h` | Reset link lifetime |
+| `INVITATION_TTL` | `7d` | Lifetime of an [invitation](#invitations) |
 | `CSRF_ENABLED` | `true` | Deny cross-site browser mutations |
 | `CORS_ORIGINS` | `http://localhost:8000` | Comma-separated browser origins allowed to call the API from another address than its own |
 | `TRUST_PROXY` | `false` | Take the client IP from `X-Forwarded-For`; enable only behind your proxy |
 | `THROTTLE_LIMIT`, `THROTTLE_TTL` | `100`, `1m` | Requests per client IP across the API |
-| `AUTH_THROTTLE_REGISTER` | `5/1m` | Registrations per IP |
+| `AUTH_THROTTLE_REGISTER` | `5/1m` | Registrations per IP, and separately accepted invitations |
 | `AUTH_THROTTLE_LOGIN` | `10/1m` | Logins per IP |
 | `AUTH_THROTTLE_MAIL` | `3/15m` | Forgot-password and resend-verification requests per IP |
 | `AUTH_THROTTLE_RESET` | `10/15m` | Password resets per IP |
@@ -472,14 +628,14 @@ because no mail leaves the installation.
 
 ## Audit records
 
-Logins, refreshes and refresh-token reuse, denied access, session
+Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role and user change are recorded with their outcome. Each event is a log
+role, user, invitation and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
 ID and trace ID. Details carry only safe values such as permission names or
-changed field names, never passwords, tokens or links. A failed write is
+changed field names and approved domains, never passwords, tokens or links. A failed write is
 logged and never fails the request. Rows have no foreign keys, so they
 outlive the users and roles they name; nothing deletes them, so archive or
 prune old rows to suit your retention policy.
@@ -541,8 +697,10 @@ address still cannot sign in.
 ### Without a mail server
 
 Set `MAIL_MODE=local` to run without one. The seeded administrator is verified,
-so they can sign in. Visitors cannot register, because nobody could verify
-their address; an administrator creates accounts through `POST /api/v1/users`.
+so they can sign in. Visitors cannot register, whatever
+[mode](#admission) is saved, because nobody could verify their address; an
+administrator hands out [invitations](#invitations) or creates accounts through
+`POST /api/v1/users`.
 The worker logs mail that an operation asks for as undeliverable and erases it,
 so it is not sent later either. An empty `SMTP_ADDR` alone does not select this
 mode: the server then refuses to start.
@@ -707,16 +865,25 @@ targets, `generate`, `generate-check`, `tests-check`, `web-check` and
 [browser tests](#browser-tests). In local development, `dev` and `dev-web`
 use them too. In Docker development, the web container has its own.
 
-The application starts with these account pages:
+The application starts with these pages:
 
 | Path | Shows |
 | --- | --- |
-| `/register` | The form for a new account, which continues at `/login`. |
+| `/register` | The form for a new account, which continues at `/login`, or why nobody can register. |
 | `/verify-email` | The page that a verification email links to. It verifies the address when the visitor presses its button. |
-| `/login` | The sign-in form. Afterwards the visitor returns to the page that asked for it. |
+| `/login` | The sign-in form. Afterwards the visitor returns to the page that asked for it. Says so when passwords are off. |
 | `/forgot-password` | The form that asks for a password reset email. |
 | `/reset-password` | The page that a reset email links to, with the form for the new password. |
-| `/dashboard` | The profile of the signed-in user and a button to sign out. Anyone else is sent to `/login`. |
+| `/accept-invitation` | The page that an [invitation](#invitations) link opens. The visitor enters a name and a password and continues on the Staff dashboard. A signed-in visitor has to choose to sign out first. |
+| `/` | The Staff dashboard: the profile of the signed-in user and a button to sign out. Anyone who is not signed in is sent to `/login`. |
+| `/admin` | The same for the Administrator dashboard. Each user is sent to the dashboard of their active identity. Its navigation leads to the other pages of administration. |
+| `/admin/authentication` | Who may register, the approved email domains and whether passwords work. For Administrators. |
+| `/admin/users` | Every account with its email verification and identities, with a search. For Administrators. |
+| `/admin/identities` | Enables or disables the identities of each user. For Administrators. |
+| `/admin/administrators` | Who has the Administrator identity, whether it is enabled, and the way to demote them. For Administrators. |
+| `/admin/sessions` | Where people are signed in now, and revokes sessions. For Administrators. |
+| `/admin/invitations` | Invites a colleague, shows the link once, lists all invitations and revokes open ones. For Administrators. |
+| `/choose` | Where a user with both identities waits until they choose a dashboard. |
 
 The access token stays in memory and the refresh token in an HttpOnly,
 `SameSite=Strict` cookie, so deploy the API and the web application on the

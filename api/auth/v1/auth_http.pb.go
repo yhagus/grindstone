@@ -19,6 +19,7 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationAuthServiceChangePassword = "/api.auth.v1.AuthService/ChangePassword"
 const OperationAuthServiceForgotPassword = "/api.auth.v1.AuthService/ForgotPassword"
+const OperationAuthServiceGetAdmission = "/api.auth.v1.AuthService/GetAdmission"
 const OperationAuthServiceGetProfile = "/api.auth.v1.AuthService/GetProfile"
 const OperationAuthServiceLogin = "/api.auth.v1.AuthService/Login"
 const OperationAuthServiceLogout = "/api.auth.v1.AuthService/Logout"
@@ -26,12 +27,14 @@ const OperationAuthServiceRefresh = "/api.auth.v1.AuthService/Refresh"
 const OperationAuthServiceRegister = "/api.auth.v1.AuthService/Register"
 const OperationAuthServiceResendVerification = "/api.auth.v1.AuthService/ResendVerification"
 const OperationAuthServiceResetPassword = "/api.auth.v1.AuthService/ResetPassword"
+const OperationAuthServiceSelectIdentity = "/api.auth.v1.AuthService/SelectIdentity"
 const OperationAuthServiceUpdateProfile = "/api.auth.v1.AuthService/UpdateProfile"
 const OperationAuthServiceVerifyEmail = "/api.auth.v1.AuthService/VerifyEmail"
 
 type AuthServiceHTTPServer interface {
 	ChangePassword(context.Context, *ChangePasswordRequest) (*ChangePasswordResponse, error)
 	ForgotPassword(context.Context, *ForgotPasswordRequest) (*ForgotPasswordResponse, error)
+	GetAdmission(context.Context, *GetAdmissionRequest) (*GetAdmissionResponse, error)
 	GetProfile(context.Context, *GetProfileRequest) (*UserView, error)
 	Login(context.Context, *LoginRequest) (*LoginResponse, error)
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
@@ -39,12 +42,14 @@ type AuthServiceHTTPServer interface {
 	Register(context.Context, *RegisterRequest) (*UserView, error)
 	ResendVerification(context.Context, *ResendVerificationRequest) (*ResendVerificationResponse, error)
 	ResetPassword(context.Context, *ResetPasswordRequest) (*ResetPasswordResponse, error)
+	SelectIdentity(context.Context, *SelectIdentityRequest) (*SelectIdentityResponse, error)
 	UpdateProfile(context.Context, *UpdateProfileRequest) (*UserView, error)
 	VerifyEmail(context.Context, *VerifyEmailRequest) (*VerifyEmailResponse, error)
 }
 
 func RegisterAuthServiceHTTPServer(s *http.Server, srv AuthServiceHTTPServer) {
 	r := s.Route("/")
+	r.Handle("GET", "/api/v1/auth/admission", _AuthService_GetAdmission0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/register", _AuthService_Register0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/email/verify", _AuthService_VerifyEmail0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/email/resend", _AuthService_ResendVerification0_HTTP_Handler(srv))
@@ -53,9 +58,29 @@ func RegisterAuthServiceHTTPServer(s *http.Server, srv AuthServiceHTTPServer) {
 	r.Handle("POST", "/api/v1/auth/password/change", _AuthService_ChangePassword0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/auth/me", _AuthService_UpdateProfile0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/refresh", _AuthService_Refresh0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/auth/identity", _AuthService_SelectIdentity0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/login", _AuthService_Login0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/auth/me", _AuthService_GetProfile0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/logout", _AuthService_Logout0_HTTP_Handler(srv))
+}
+
+func _AuthService_GetAdmission0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetAdmissionRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAuthServiceGetAdmission)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetAdmission(ctx, req.(*GetAdmissionRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GetAdmissionResponse)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _AuthService_Register0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.Context) error {
@@ -210,6 +235,25 @@ func _AuthService_Refresh0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http
 	}
 }
 
+func _AuthService_SelectIdentity0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SelectIdentityRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAuthServiceSelectIdentity)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.SelectIdentity(ctx, req.(*SelectIdentityRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SelectIdentityResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _AuthService_Login0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in LoginRequest
@@ -270,6 +314,7 @@ func _AuthService_Logout0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.
 type AuthServiceHTTPClient interface {
 	ChangePassword(ctx context.Context, req *ChangePasswordRequest, opts ...http.CallOption) (rsp *ChangePasswordResponse, err error)
 	ForgotPassword(ctx context.Context, req *ForgotPasswordRequest, opts ...http.CallOption) (rsp *ForgotPasswordResponse, err error)
+	GetAdmission(ctx context.Context, req *GetAdmissionRequest, opts ...http.CallOption) (rsp *GetAdmissionResponse, err error)
 	GetProfile(ctx context.Context, req *GetProfileRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	Login(ctx context.Context, req *LoginRequest, opts ...http.CallOption) (rsp *LoginResponse, err error)
 	Logout(ctx context.Context, req *LogoutRequest, opts ...http.CallOption) (rsp *LogoutResponse, err error)
@@ -277,6 +322,7 @@ type AuthServiceHTTPClient interface {
 	Register(ctx context.Context, req *RegisterRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	ResendVerification(ctx context.Context, req *ResendVerificationRequest, opts ...http.CallOption) (rsp *ResendVerificationResponse, err error)
 	ResetPassword(ctx context.Context, req *ResetPasswordRequest, opts ...http.CallOption) (rsp *ResetPasswordResponse, err error)
+	SelectIdentity(ctx context.Context, req *SelectIdentityRequest, opts ...http.CallOption) (rsp *SelectIdentityResponse, err error)
 	UpdateProfile(ctx context.Context, req *UpdateProfileRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	VerifyEmail(ctx context.Context, req *VerifyEmailRequest, opts ...http.CallOption) (rsp *VerifyEmailResponse, err error)
 }
@@ -317,6 +363,22 @@ func (c *AuthServiceHTTPClientImpl) ForgotPassword(ctx context.Context, in *Forg
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *AuthServiceHTTPClientImpl) GetAdmission(ctx context.Context, in *GetAdmissionRequest, opts ...http.CallOption) (*GetAdmissionResponse, error) {
+	var out GetAdmissionResponse
+	pattern := "/api/v1/auth/admission"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAuthServiceGetAdmission),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -441,6 +503,23 @@ func (c *AuthServiceHTTPClientImpl) ResetPassword(ctx context.Context, in *Reset
 	return &out, nil
 }
 
+func (c *AuthServiceHTTPClientImpl) SelectIdentity(ctx context.Context, in *SelectIdentityRequest, opts ...http.CallOption) (*SelectIdentityResponse, error) {
+	var out SelectIdentityResponse
+	pattern := "/api/v1/auth/identity"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAuthServiceSelectIdentity),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *AuthServiceHTTPClientImpl) UpdateProfile(ctx context.Context, in *UpdateProfileRequest, opts ...http.CallOption) (*UserView, error) {
 	var out UserView
 	pattern := "/api/v1/auth/me"
@@ -476,6 +555,7 @@ func (c *AuthServiceHTTPClientImpl) VerifyEmail(ctx context.Context, in *VerifyE
 }
 
 const OperationSessionServiceListMySessions = "/api.auth.v1.SessionService/ListMySessions"
+const OperationSessionServiceListSessions = "/api.auth.v1.SessionService/ListSessions"
 const OperationSessionServiceListUserSessions = "/api.auth.v1.SessionService/ListUserSessions"
 const OperationSessionServiceRevokeMySession = "/api.auth.v1.SessionService/RevokeMySession"
 const OperationSessionServiceRevokeOtherSessions = "/api.auth.v1.SessionService/RevokeOtherSessions"
@@ -483,6 +563,8 @@ const OperationSessionServiceRevokeUserSession = "/api.auth.v1.SessionService/Re
 
 type SessionServiceHTTPServer interface {
 	ListMySessions(context.Context, *ListMySessionsRequest) (*ListMySessionsResponse, error)
+	// ListSessions ListSessions lists the live sessions of every user, the newest first.
+	ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error)
 	ListUserSessions(context.Context, *ListUserSessionsRequest) (*ListUserSessionsResponse, error)
 	RevokeMySession(context.Context, *RevokeMySessionRequest) (*RevokeMySessionResponse, error)
 	RevokeOtherSessions(context.Context, *RevokeOtherSessionsRequest) (*RevokeOtherSessionsResponse, error)
@@ -491,11 +573,31 @@ type SessionServiceHTTPServer interface {
 
 func RegisterSessionServiceHTTPServer(s *http.Server, srv SessionServiceHTTPServer) {
 	r := s.Route("/")
+	r.Handle("GET", "/api/v1/sessions", _SessionService_ListSessions0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/users/{id}/sessions", _SessionService_ListUserSessions0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/users/{id}/sessions/{session_id}", _SessionService_RevokeUserSession0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/auth/sessions", _SessionService_ListMySessions0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/auth/sessions/{id}", _SessionService_RevokeMySession0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/auth/sessions", _SessionService_RevokeOtherSessions0_HTTP_Handler(srv))
+}
+
+func _SessionService_ListSessions0_HTTP_Handler(srv SessionServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListSessionsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationSessionServiceListSessions)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListSessions(ctx, req.(*ListSessionsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListSessionsResponse)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _SessionService_ListUserSessions0_HTTP_Handler(srv SessionServiceHTTPServer) func(ctx http.Context) error {
@@ -604,6 +706,8 @@ func _SessionService_RevokeOtherSessions0_HTTP_Handler(srv SessionServiceHTTPSer
 
 type SessionServiceHTTPClient interface {
 	ListMySessions(ctx context.Context, req *ListMySessionsRequest, opts ...http.CallOption) (rsp *ListMySessionsResponse, err error)
+	// ListSessions ListSessions lists the live sessions of every user, the newest first.
+	ListSessions(ctx context.Context, req *ListSessionsRequest, opts ...http.CallOption) (rsp *ListSessionsResponse, err error)
 	ListUserSessions(ctx context.Context, req *ListUserSessionsRequest, opts ...http.CallOption) (rsp *ListUserSessionsResponse, err error)
 	RevokeMySession(ctx context.Context, req *RevokeMySessionRequest, opts ...http.CallOption) (rsp *RevokeMySessionResponse, err error)
 	RevokeOtherSessions(ctx context.Context, req *RevokeOtherSessionsRequest, opts ...http.CallOption) (rsp *RevokeOtherSessionsResponse, err error)
@@ -625,6 +729,23 @@ func (c *SessionServiceHTTPClientImpl) ListMySessions(ctx context.Context, in *L
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationSessionServiceListMySessions),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListSessions ListSessions lists the live sessions of every user, the newest first.
+func (c *SessionServiceHTTPClientImpl) ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...http.CallOption) (*ListSessionsResponse, error) {
+	var out ListSessionsResponse
+	pattern := "/api/v1/sessions"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationSessionServiceListSessions),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

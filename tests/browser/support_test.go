@@ -116,9 +116,25 @@ func setup(t *testing.T) *app {
 	a.run(t, "make", "db-seed")
 	a.server = filepath.Join(t.TempDir(), "server")
 	a.run(t, "go", "build", "-o", a.server, "./cmd/server")
+	a.openRegistration(t)
 	a.serveWeb(t, webPort)
 	imageBuilt()
 	return a
+}
+
+// openRegistration lets the specs create accounts. The database keeps the
+// setting for the servers of every group. A spec that changes it has to set it
+// back.
+func (a *app) openRegistration(t *testing.T) {
+	t.Helper()
+	on := reservePort(t)
+	on.release(t)
+	var log buffer
+	url := "http://127.0.0.1:" + on.number
+	server := start(t, &log, []string{"HTTP_ADDR=127.0.0.1:" + on.number}, a.server, "api")
+	a.waitUntilServed(t, server, &log, url+"/health")
+	support.OpenRegistration(t, url, adminEmail, adminPassword)
+	server.stop(t)
 }
 
 // startRedis runs an empty Redis until t ends and returns its address.

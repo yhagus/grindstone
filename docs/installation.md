@@ -17,7 +17,7 @@ commands below remove theirs when they end.
 | `make up` | Starts the deployment and waits until it is healthy. Builds an image only when there is none |
 | `make down` | Removes the containers and keeps the data |
 | `make deploy-db-migrate`, `make deploy-db-status` | Applies the migrations of the image, or lists them |
-| `make deploy-db-seed` | Creates the administrator and opens registration. Keeps passwords when repeated |
+| `make deploy-db-seed` | Creates the administrator. Keeps passwords when repeated |
 | `make deploy-storage-init` | Creates the private bucket or corrects its settings |
 | `make deploy-queue-status` | Shows whether the queue runs and what waits for it |
 | `sh scripts/deploy.sh …` | Any other Docker Compose command on the deployment, such as `ps` or `logs -f api` |
@@ -40,7 +40,9 @@ make deploy-db-seed
 make deploy-storage-init
 ```
 
-Until the migration, the queue logs `outbox dispatch failed`. Registration is refused until the seed.
+Until the migration, the queue logs `outbox dispatch failed`. Registration is refused until
+the seed and by invitation only after it, until an administrator
+[chooses another mode](../README.md#admission).
 
 Open http://localhost:8000 and sign in as `SEED_ADMIN_EMAIL` with `SEED_ADMIN_PASSWORD`, both in `.env`.
 Browsers keep the session over plain HTTP on `localhost` only, and Safari may not even there: see
@@ -68,7 +70,8 @@ and `STORAGE_PUBLIC_ENDPOINT` to its addresses, then run `make up` and `make dep
 host each for the application and the API, send both to `WEB_PORT` and set `CORS_ORIGINS` and
 `NUXT_PUBLIC_API_BASE_URL` too. Then [name the proxy](#behind-your-own-proxy).
 
-`make setup` starts with `MAIL_MODE=local`, which sends no mail and keeps registration closed. See
+`make setup` starts with `MAIL_MODE=local`, which sends no mail and lets no visitor register. An
+administrator [invites](../README.md#invitations) new users privately instead. To use a mail server, see
 [Send mail](#send-mail).
 
 ## Install with your own dependencies
@@ -155,6 +158,12 @@ SEED_ADMIN_EMAIL=you@example.com
 ```
 
 Check them with `make setup APP_ENV=production`, then run `make up` and `make deploy-storage-init`.
+
+Users who joined by invitation have not verified their address, so their next sign-in needs the link that
+`POST /api/v1/auth/email/resend` mails them. New invitations stop working.
+
+Visitors still cannot register: an administrator [opens registration](../README.md#admission) to everyone or
+to approved email domains.
 
 A mailed link opens on any computer, so the application needs an address that others reach. Its pages
 load files from `STORAGE_PUBLIC_ENDPOINT`, so that needs one too: the server refuses `localhost` for

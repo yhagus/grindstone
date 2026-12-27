@@ -42,7 +42,7 @@ func (s *UserService) GetUser(ctx context.Context, in *v1.GetUserRequest) (*v1.U
 
 func (s *UserService) ListUsers(ctx context.Context, in *v1.ListUsersRequest) (*v1.ListUsersResponse, error) {
 	page, limit := in.GetPage(), in.GetLimit()
-	items, total, err := s.Usecase.Repo.ListUsers(ctx, in.Search, int(page-1)*int(limit), int(limit))
+	items, total, err := s.Usecase.Repo.ListUsers(ctx, biz.UserFilter{Search: in.Search, Identity: biz.IdentityType(in.GetIdentity())}, int(page-1)*int(limit), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -51,6 +51,14 @@ func (s *UserService) ListUsers(ctx context.Context, in *v1.ListUsersRequest) (*
 		out.Items = append(out.Items, UserView(p))
 	}
 	return out, nil
+}
+
+func (s *UserService) SetUserIdentity(ctx context.Context, in *v1.SetUserIdentityRequest) (*v1.UserView, error) {
+	p, err := s.Usecase.SetIdentity(ctx, in.Id, biz.IdentityType(in.IdentityType), in.GetEnabled())
+	if err != nil {
+		return nil, err
+	}
+	return UserView(p), nil
 }
 
 func (s *UserService) DeleteUser(ctx context.Context, in *v1.DeleteUserRequest) (*v1.DeleteUserResponse, error) {

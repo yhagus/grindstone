@@ -11,6 +11,10 @@ import "google/protobuf/wrappers.proto";
 option go_package = "api/auth/v1;authv1";
 
 service AuthService {
+  rpc GetAdmission(GetAdmissionRequest) returns (GetAdmissionResponse) {
+    option (google.api.http) = {get: "/api/v1/auth/admission"};
+    option (api.policy.v1.access) = {public: true};
+  }
   rpc Register(RegisterRequest) returns (UserView) {
     option (google.api.http) = {post: "/api/v1/auth/register" body: "*"};
     option (api.policy.v1.access) = {public: true};
@@ -43,6 +47,10 @@ service AuthService {
     option (google.api.http) = {post: "/api/v1/auth/refresh" body: "*"};
     option (api.policy.v1.access) = {public: true};
   }
+  rpc SelectIdentity(SelectIdentityRequest) returns (SelectIdentityResponse) {
+    option (google.api.http) = {post: "/api/v1/auth/identity" body: "*"};
+    option (api.policy.v1.access) = {authenticated: true};
+  }
   rpc Login(LoginRequest) returns (LoginResponse) {
     option (google.api.http) = {post: "/api/v1/auth/login" body: "*"};
     option (api.policy.v1.access) = {public: true};
@@ -57,10 +65,16 @@ service AuthService {
   }
 }
 
+message GetAdmissionRequest {}
+message GetAdmissionResponse {
+  string registration_mode = 1;
+  bool local_sign_in_enabled = 2;
+}
+
 message RegisterRequest {
   string email = 1 [(buf.validate.field).string.email = true];
   string password = 2 [(buf.validate.field).string = {min_len: 8 max_len: 128}];
-  string name = 3 [(buf.validate.field).string.min_len = 1];
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
 }
 
 message VerifyEmailRequest {
@@ -108,6 +122,11 @@ message UserView {
     string id = 1;
     string name = 2;
   }
+  message Identity {
+    string identity_type = 1;
+    bool enabled = 2;
+    repeated Role roles = 3;
+  }
   string id = 1;
   string email = 2;
   string name = 3;
@@ -116,6 +135,9 @@ message UserView {
   repeated string permissions = 6;
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp updated_at = 8;
+  repeated Identity identities = 9;
+  string active_identity = 10;
+  repeated string available_identities = 11;
 }
 
 message LogoutRequest {}
@@ -130,13 +152,30 @@ message TokenPair {
   string refresh_token = 2;
   int32 expires_in = 3;
   string token_type = 4;
+  string active_identity = 5;
+  repeated string available_identities = 6;
+}
+
+message SelectIdentityRequest {
+  string identity_type = 1 [(buf.validate.field).string = {in: ["administrator", "staff"]}];
+}
+message SelectIdentityResponse {
+  string access_token = 1;
+  int32 expires_in = 2;
+  string token_type = 3;
+  UserView user = 4;
 }
 
 message UpdateProfileRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
 }
 
 service SessionService {
+  // ListSessions lists the live sessions of every user, the newest first.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option (google.api.http) = {get: "/api/v1/sessions"};
+    option (api.policy.v1.access) = {permission: "sessions:read"};
+  }
   rpc ListUserSessions(ListUserSessionsRequest) returns (ListUserSessionsResponse) {
     option (google.api.http) = {get: "/api/v1/users/{id}/sessions"};
     option (api.policy.v1.access) = {permission: "sessions:read"};
@@ -171,6 +210,8 @@ message SessionView {
   google.protobuf.Timestamp last_used_at = 5;
   google.protobuf.Timestamp expires_at = 6;
   bool current = 7;
+  string provider = 8;
+  string active_identity = 9;
 }
 message RevokeMySessionRequest {
   string id = 1;
@@ -178,6 +219,35 @@ message RevokeMySessionRequest {
 message RevokeMySessionResponse {}
 message RevokeOtherSessionsRequest {}
 message RevokeOtherSessionsResponse {}
+
+message ListSessionsRequest {
+  optional int32 page = 1 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 2 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListSessionsResponse {
+  repeated UserSessionView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+// UserSessionView is a SessionView that also names the user.
+message UserSessionView {
+  message User {
+    string id = 1;
+    string name = 2;
+    string email = 3;
+  }
+  string id = 1;
+  google.protobuf.StringValue user_agent = 2;
+  google.protobuf.StringValue ip = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp last_used_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  bool current = 7;
+  string provider = 8;
+  string active_identity = 9;
+  User user = 10;
+}
 
 message ListUserSessionsRequest { string id = 1; }
 message ListUserSessionsResponse { repeated SessionView items = 1; }

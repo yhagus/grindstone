@@ -15,14 +15,39 @@ const (
 	Unauthenticated Failure = "AUTH_UNAUTHENTICATED"
 	// Forbidden rejects a request the caller may not make.
 	Forbidden Failure = "AUTH_FORBIDDEN"
+	// NoIdentity rejects a sign-in when the user has no enabled identity that
+	// the sign-in provider permits.
+	NoIdentity Failure = "AUTH_NO_IDENTITY"
+	// IdentityRequired rejects privileged work before the user chose which
+	// identity the session acts under.
+	IdentityRequired Failure = "AUTH_IDENTITY_REQUIRED"
+	// IdentityUnavailable rejects the choice of an identity that the user does
+	// not hold, that is disabled or that the sign-in provider does not permit.
+	IdentityUnavailable Failure = "AUTH_IDENTITY_UNAVAILABLE"
 	// InvalidCredentials rejects a sign-in with an unknown email or wrong password.
 	InvalidCredentials Failure = "AUTH_INVALID_CREDENTIALS"
 	// EmailNotVerified rejects a sign-in before the account proved its email
 	// address, when verification is required.
 	EmailNotVerified Failure = "AUTH_EMAIL_NOT_VERIFIED"
 	// RegistrationClosed rejects a registration before the seed created the
-	// first administrator, and in an installation without a mail server.
+	// first administrator, and while visitors need an invitation.
 	RegistrationClosed Failure = "AUTH_REGISTRATION_CLOSED"
+	// EmailDomainNotAllowed rejects a registration outside the approved domains.
+	EmailDomainNotAllowed Failure = "AUTH_EMAIL_DOMAIN_NOT_ALLOWED"
+	// LocalSignInDisabled rejects what leads to a sign-in with email and
+	// password while the installation does not allow one.
+	LocalSignInDisabled Failure = "AUTH_LOCAL_SIGN_IN_DISABLED"
+	// ApprovedDomainsRequired rejects restricting registration to no domain.
+	ApprovedDomainsRequired Failure = "APPROVED_DOMAINS_REQUIRED"
+	// RegistrationModeUnavailable rejects a registration mode that the mail
+	// configuration does not support.
+	RegistrationModeUnavailable Failure = "REGISTRATION_MODE_UNAVAILABLE"
+	// SignInProviderRequired stops disabling local sign-in while no active
+	// Administrator could sign in through another provider.
+	SignInProviderRequired Failure = "SIGN_IN_PROVIDER_REQUIRED"
+	// InvitationUnavailable rejects issuing and accepting invitations outside
+	// local mail mode.
+	InvitationUnavailable Failure = "INVITATION_UNAVAILABLE"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.
@@ -33,6 +58,8 @@ const (
 	EmailTaken Failure = "USER_EMAIL_TAKEN"
 	// CannotDeleteSelf stops administrators from deleting their own account.
 	CannotDeleteSelf Failure = "USER_CANNOT_DELETE_SELF"
+	// LastAdministrator stops a change that would leave no active Administrator.
+	LastAdministrator Failure = "USER_LAST_ADMINISTRATOR"
 	// UnknownRole rejects a role assignment naming a role that does not exist.
 	UnknownRole Failure = "UNKNOWN_ROLE"
 	// RoleNameTaken rejects a role name another role uses.

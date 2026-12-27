@@ -1,0 +1,90 @@
+package service
+
+import (
+	"context"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "grindstone/api/workspace/v1"
+	"grindstone/internal/biz"
+)
+
+// ProjectService serves the projects of a workspace.
+type ProjectService struct {
+	v1.UnimplementedProjectServiceServer
+	Projects biz.ProjectUsecase
+}
+
+func (s *ProjectService) ListProjects(ctx context.Context, in *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error) {
+	page, limit := in.GetPage(), in.GetLimit()
+	items, total, err := s.Projects.Projects(ctx, CurrentActor(ctx), in.WorkspaceId, in.GetArchived(), int(page-1)*int(limit), int(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListProjectsResponse{Page: page, Limit: limit, Total: int32(total)}
+	for _, p := range items {
+		out.Items = append(out.Items, projectView(p))
+	}
+	return out, nil
+}
+
+func (s *ProjectService) CreateProject(ctx context.Context, in *v1.CreateProjectRequest) (*v1.ProjectView, error) {
+	p, err := s.Projects.Create(ctx, CurrentActor(ctx), in.WorkspaceId, biz.NewProject{
+		Name: in.Name, Identifier: in.Identifier, Description: in.GetDescription(), Icon: in.GetIcon(), Private: in.GetVisibility() == biz.VisiblePrivately,
+		LeadID: in.LeadId, DefaultAssigneeID: in.GetDefaultAssigneeId(), TimeZone: in.GetTimeZone(), ListName: in.GetListName(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return projectView(p), nil
+}
+
+func (s *ProjectService) GetProject(ctx context.Context, in *v1.GetProjectRequest) (*v1.ProjectView, error) {
+	p, err := s.Projects.Project(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId)
+	if err != nil {
+		return nil, err
+	}
+	return projectView(p), nil
+}
+
+func (s *ProjectService) FindProject(ctx context.Context, in *v1.FindProjectRequest) (*v1.ProjectView, error) {
+	p, err := s.Projects.ProjectAt(ctx, CurrentActor(ctx), in.WorkspaceId, in.Identifier)
+	if err != nil {
+		return nil, err
+	}
+	return projectView(p), nil
+}
+
+func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProjectRequest) (*v1.ProjectView, error) {
+	patch := biz.ProjectPatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Identifier: in.Identifier, Description: in.Description, Icon: in.Icon,
+		LeadID: in.LeadId, DefaultAssigneeID: in.DefaultAssigneeId, TimeZone: in.TimeZone}
+	if in.Visibility != nil {
+		private := *in.Visibility == biz.VisiblePrivately
+		patch.Private = &private
+	}
+	if in.Features != nil {
+		features := []biz.FeatureSetting{}
+		for _, f := range in.Features.Values {
+			features = append(features, biz.FeatureSetting{Key: f.GetKey(), Enabled: f.GetEnabled()})
+		}
+		patch.Features = &features
+	}
+	p, err := s.Projects.Update(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, patch)
+	if err != nil {
+		return nil, err
+	}
+	return projectView(p), nil
+}
+
+func projectView(p biz.ReachedProject) *v1.ProjectView {
+	out := &v1.ProjectView{Id: p.ID, Name: p.Name, Identifier: p.Identifier, Description: p.Description, Icon: p.Icon,
+		Visibility: p.Visibility(), LeadId: p.LeadID, DefaultAssigneeId: p.DefaultAssigneeID, TimeZone: p.TimeZone,
+		Permissions: p.Permissions, CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
+	if p.ArchivedAt != nil {
+		out.ArchivedAt = timestamppb.New(*p.ArchivedAt)
+	}
+	for _, f := range p.Features() {
+		out.Features = append(out.Features, &v1.ProjectView_Feature{Key: f.Key, Enabled: f.Enabled, Available: f.Available})
+	}
+	return out
+}

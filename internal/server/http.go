@@ -40,6 +40,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	invitationv1.RegisterInvitationServiceHTTPServer(srv, services.Invitations)
 	workspacev1.RegisterWorkspaceServiceHTTPServer(srv, services.Workspaces)
 	workspacev1.RegisterMembershipServiceHTTPServer(srv, services.Memberships)
+	workspacev1.RegisterProjectServiceHTTPServer(srv, services.Projects)
 	workspacev1.RegisterNavigationServiceHTTPServer(srv, services.Navigations)
 	workspacev1.RegisterWorkspaceRoleServiceHTTPServer(srv, services.WorkspaceRoles)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
@@ -83,9 +84,10 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
-	case *workspacev1.WorkspaceView:
-		// Other operations answer a POST with a workspace that exists already.
-		if tr, ok := transport.FromServerContext(r.Context()); ok && tr.Operation() == workspacev1.OperationWorkspaceServiceCreateWorkspace {
+	case *workspacev1.WorkspaceView, *workspacev1.ProjectView:
+		// Other operations answer a POST with a workspace or project that exists already.
+		if tr, ok := transport.FromServerContext(r.Context()); ok &&
+			(tr.Operation() == workspacev1.OperationWorkspaceServiceCreateWorkspace || tr.Operation() == workspacev1.OperationProjectServiceCreateProject) {
 			w.WriteHeader(http.StatusCreated)
 		}
 	}

@@ -913,7 +913,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -921,7 +921,8 @@ ID and trace ID. Details carry only safe values such as permission names or
 changed field names and approved domains, never passwords, tokens or links. Changes of
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
-projects, such as `project.update`, whose details name the project as `project_id`. So does
+projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
+project as `project_id` and the others as `folder_id` and `list_id`. So does
 `workspace.transfer_ownership`, whose details name both parties as
 `previous_owner_id` and `new_owner_id`; a refused one names only the requested
 `new_owner_id`. A failed write is

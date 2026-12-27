@@ -217,7 +217,7 @@ var (
 	})
 	treeView = object(map[string]shape{
 		"projects": arrayOf(*object(map[string]shape{
-			"id": id, "pathOnly": boolean, "name?": text, "identifier?": text, "icon?": text, "archivedAt?": instant, "updatedAt?": instant,
+			"id": id, "pathOnly": boolean, "name?": text, "identifier?": text, "icon?": text, "visibility?": projectVisibility, "archivedAt?": instant, "updatedAt?": instant,
 			"permissions": arrayOf(workspacePermission), "listCount?": integer, "features": projectFeatures,
 		})),
 		"nodes": arrayOf(*object(map[string]shape{

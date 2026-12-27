@@ -60,7 +60,8 @@ func (n Node) ScopeID() string {
 }
 
 // treeReader reads the trees of a workspace and what decides access to them. What
-// is in the Trash does not exist for it. It does not ask whether the caller may see them.
+// is in the Trash does not exist for it. It does not ask whether the caller may see
+// the rest.
 type treeReader interface {
 	ProjectReader
 	navigationReader

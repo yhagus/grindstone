@@ -108,6 +108,7 @@ message Tree {
     optional int32 list_count = 9;
     // In the order of the project. Empty for a path.
     repeated ProjectView.Feature features = 10;
+    optional string visibility = 11;
   }
   message Node {
     string id = 1;

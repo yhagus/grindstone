@@ -69,8 +69,7 @@ type ReachedProject struct {
 }
 
 // ProjectReader reads the projects of a workspace. One in the Trash does not exist
-// for it. It does not ask whether the
-// caller may see them.
+// for it. It does not ask whether the caller may see the others.
 type ProjectReader interface {
 	accessReader
 	// Project returns the project with id of the workspace, or NotFound.

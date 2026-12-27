@@ -1360,6 +1360,11 @@ export interface components {
             listCount?: number;
             /** @description In the order of the project. Empty for a path. */
             features: components["schemas"]["ProjectViewFeature"][];
+            /**
+             * @description Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it.
+             * @enum {string}
+             */
+            visibility?: "workspace" | "private";
         };
         TreeServiceCreateFolderBody: {
             name: string;

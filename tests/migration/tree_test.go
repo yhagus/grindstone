@@ -240,7 +240,7 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 	b, _ = apiHTTP(t, a.base, "GET", s.path("projects/"+p.ID+"/lists"), "", guest, 200, "")
 	general := decoded[pageOf[node]](t, b).Items[0]
 	b, _ = apiHTTP(t, a.base, "GET", s.path("tree"), "", guest, 200, "")
-	want := `{"projects":[{"id":"` + p.ID + `","pathOnly":false,"name":"Atlas","identifier":"ATL","icon":"map","updatedAt":"` + written(p.UpdatedAt) + `","permissions":` + may + `,"listCount":2,
+	want := `{"projects":[{"id":"` + p.ID + `","pathOnly":false,"name":"Atlas","identifier":"ATL","icon":"map","visibility":"workspace","updatedAt":"` + written(p.UpdatedAt) + `","permissions":` + may + `,"listCount":2,
 		"features":[{"key":"intake","enabled":true,"available":false},{"key":"work_items","enabled":true,"available":false},{"key":"cycles","enabled":false,"available":false},
 			{"key":"modules","enabled":true,"available":false},{"key":"views","enabled":true,"available":false},{"key":"analytics","enabled":true,"available":false}]}],
 		"nodes":[{"id":"` + general.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"","pathOnly":false,"name":"General","icon":"","updatedAt":"` + written(general.UpdatedAt) + `","permissions":` + may + `},
@@ -256,6 +256,18 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 	if !sameJSON(t, b, want) {
 		t.Errorf("the list is %s, want %s", b, want)
 	}
+	hush, _ := s.project(t, s.owner, "HUSH", `"visibility":"private"`, 201, "")
+	b, _ = apiHTTP(t, a.base, "GET", s.path("tree"), "", s.owner, 200, "")
+	visible := map[string]string{}
+	for _, p := range decoded[struct {
+		Projects []struct{ Identifier, Visibility string }
+	}](t, b).Projects {
+		visible[p.Identifier] = p.Visibility
+	}
+	if want := map[string]string{"ATL": "workspace", "HUSH": "private"}; !reflect.DeepEqual(visible, want) {
+		t.Errorf("the tree tells the visibility %v, want %v", visible, want)
+	}
+	s.purge(t, s.owner, s.discard(t, s.owner, "project", hush.ID), 204, "")
 	// An archived project stays in the tree and says so.
 	s.archive(t, s.owner, p, true, 200, "")
 	b, _ = apiHTTP(t, a.base, "GET", s.path("tree"), "", guest, 200, "")

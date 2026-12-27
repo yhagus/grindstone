@@ -717,6 +717,8 @@ openapiOptions:
       option: &projectVisibility
         description: Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it.
         enum: [workspace, private]
+    - field: api.workspace.v1.Tree.Project.visibility
+      option: *projectVisibility
     - field: api.workspace.v1.CreateProjectRequest.visibility
       option: *projectVisibility
     - field: api.workspace.v1.UpdateProjectRequest.visibility

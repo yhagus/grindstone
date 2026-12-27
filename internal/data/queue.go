@@ -43,7 +43,8 @@ func queueRedis(addr string) asynq.RedisClientOpt {
 	return asynq.RedisClientOpt{Addr: addr, DialTimeout: time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 2 * time.Second}
 }
 
-// Queue hands the IDs of outbox events and expired deletions to workers through Redis.
+// Queue hands the IDs of outbox events and expired deletions to workers through
+// Redis.
 type Queue struct{ client *asynq.Client }
 
 // NewQueue connects lazily to Redis at addr. Close releases the connection.

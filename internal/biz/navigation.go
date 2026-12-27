@@ -22,7 +22,8 @@ type NavigationScope struct {
 // navigationReader reads what one actor holds in a whole workspace.
 type navigationReader interface {
 	// ActorWorkspaceAccess returns every scope of the workspace that is not in the
-	// Trash, and what the actor holds there. It fails as accessReader.ActorAccess does.
+	// Trash, and what the actor holds there. It fails as accessReader.ActorAccess
+	// does.
 	ActorWorkspaceAccess(ctx context.Context, actor Actor, workspaceID string) (AccessState, error)
 }
 

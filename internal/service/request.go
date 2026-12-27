@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 
+	"github.com/go-kratos/kratos/v3/transport"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"google.golang.org/grpc/peer"
 
@@ -35,6 +36,15 @@ func RemoteIP(ctx context.Context) string {
 	}
 	ip, _, _ := net.SplitHostPort(addr)
 	return ip
+}
+
+// requestedLanguage returns the language that the caller prefers.
+func requestedLanguage(ctx context.Context) biz.Language {
+	tr, ok := transport.FromServerContext(ctx)
+	if !ok {
+		return biz.DefaultLanguage
+	}
+	return biz.PreferredLanguage(tr.RequestHeader().Get("Accept-Language"))
 }
 
 type identityKey struct{}

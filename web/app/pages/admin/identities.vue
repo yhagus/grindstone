@@ -22,16 +22,12 @@ const { search, load } = useUserSearch(() => identity.value || undefined);
       <UserSearch v-model="search" />
       <div class="w-full space-y-2 sm:w-auto">
         <Label :for="filterId">{{ messages.identities.filter }}</Label>
-        <select
-          :id="filterId"
-          v-model="identity"
-          class="h-9 w-full rounded-md border bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
+        <NativeSelect :id="filterId" v-model="identity" class="w-full">
           <option value="">{{ messages.identities.everyone }}</option>
           <option v-for="option in IDENTITIES" :key="option" :value="option">
             {{ messages.identities.holders[option] }}
           </option>
-        </select>
+        </NativeSelect>
       </div>
     </div>
     <PagedList

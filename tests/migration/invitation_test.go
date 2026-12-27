@@ -163,7 +163,7 @@ func testInvitations(t *testing.T) {
 
 	t.Run("only an active Administrator manages invitations", func(t *testing.T) {
 		open := issue(t, "guarded@invited.test")
-		createDual(t, local, token, state, "inviter")
+		createDual(t, local, token, state, "inviter@selection.test", dualPassword)
 		staff := signInAs(t, local, "colleague@invited.test", password).AccessToken
 		undecided := signInAs(t, local, "inviter@selection.test", dualPassword).AccessToken
 		for _, caller := range []struct {
@@ -364,7 +364,7 @@ func testInvitations(t *testing.T) {
 
 	t.Run("no invitation leads to a sign-in that is switched off", func(t *testing.T) {
 		open := issue(t, "stranded@invited.test")
-		administrator := createDual(t, local, token, state, "federated-inviter")
+		administrator := createDual(t, local, token, state, "federated-inviter@selection.test", dualPassword)
 		state.PermitIdentities(t, "invitation-fixture", "administrator")
 		state.LinkProvider(t, "invitation-fixture", "inviter-1", administrator.ID)
 		apiHTTP(t, local, "PUT", "settings/admission", providerOnly, token, 200, "")

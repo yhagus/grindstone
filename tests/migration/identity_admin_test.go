@@ -31,15 +31,10 @@ func (a identityAdmin) create(t *testing.T, name string, roles ...string) accoun
 	return decoded[account](t, b)
 }
 
-// dual adds a Staff user who is an Administrator too.
+// dual adds a Staff user under @people.test who is an Administrator too.
 func (a identityAdmin) dual(t *testing.T, name string) account {
 	t.Helper()
-	u := a.create(t, name)
-	b, _ := apiHTTP(t, a.base, "PATCH", "users/"+u.ID, `{"roleIds":["`+a.adminRole+`"]}`, a.token, 200, "")
-	if u = decoded[account](t, b); u.held() != "administrator[admin] staff[]" {
-		t.Fatalf("promoted Staff user holds %s, want both identities", u.held())
-	}
-	return u
+	return createDual(t, a.base, a.token, a.state, name+"@people.test", managedPassword)
 }
 
 // set enables or disables an identity and requires what the user then holds.

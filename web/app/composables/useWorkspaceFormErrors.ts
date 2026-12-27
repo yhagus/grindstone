@@ -36,6 +36,8 @@ export function useWorkspaceFormErrors(
   });
   const problem = computed(() => {
     if (!error.value || name.value || address.value || owner.value) return undefined;
+    if (isRefusal(error.value, "WORKSPACE_CHANGED"))
+      return messages.value.settings.changedMeanwhile;
     return describeApiError(error.value);
   });
 

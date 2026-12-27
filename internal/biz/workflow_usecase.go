@@ -69,7 +69,7 @@ func (uc WorkflowUsecase) read(ctx context.Context, actor Actor, workspaceID str
 
 // Create adds wf with its statuses, which have a name, a color and a category. It
 // returns WorkflowNameTaken, StatusNameTaken when two statuses share a name, and a
-// RefusedStatus with UnknownStatusCategory for the first status whose category the
+// RefusedEntry with UnknownStatusCategory for the first status whose category the
 // workspace does not have.
 func (uc WorkflowUsecase) Create(ctx context.Context, actor Actor, workspaceID string, wf Workflow) (_ Workflow, err error) {
 	event := AuditEvent{Action: AuditWorkflowCreate, TargetType: TargetWorkspace, TargetID: workspaceID,
@@ -89,13 +89,14 @@ func (uc WorkflowUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 	var saved Workflow
 	err = uc.manage(ctx, actor, workspaceID, func(w WorkflowWriter, workspaceID string) error {
 		wf.WorkspaceID = workspaceID
+		categories, err := w.StatusCategories(ctx, workspaceID)
+		if err != nil {
+			return err
+		}
 		for i, s := range wf.Statuses {
-			err := requireCategory(ctx, w, workspaceID, s.CategoryID)
-			if errors.Is(err, UnknownStatusCategory) {
-				return RefusedStatus{Index: i, Failure: UnknownStatusCategory}
-			}
-			if err != nil {
-				return err
+			id := strings.ToLower(s.CategoryID)
+			if !slices.ContainsFunc(categories, func(c StatusCategory) bool { return c.ID == id }) {
+				return RefusedEntry{StatusEntry, i, UnknownStatusCategory}
 			}
 		}
 		if err := w.InsertWorkflow(ctx, wf); err != nil {
@@ -189,7 +190,7 @@ func (uc WorkflowUsecase) UpdateStatus(ctx context.Context, actor Actor, workspa
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
 		from: &patch.From, action: AuditWorkflowStatusUpdate, details: details,
 		apply: func(w WorkflowWriter, wf *Workflow) error {
-			i := slices.IndexFunc(wf.Statuses, func(s WorkflowStatus) bool { return s.ID == statusID })
+			i := wf.statusIndex(statusID)
 			if i < 0 {
 				return NotFound
 			}
@@ -214,22 +215,16 @@ func (uc WorkflowUsecase) ArrangeStatuses(ctx context.Context, actor Actor, work
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
 		from: &from, action: AuditWorkflowStatusReorder, details: map[string]any{"status_ids": ids},
 		apply: func(_ WorkflowWriter, wf *Workflow) error {
-			byID := map[string]WorkflowStatus{}
-			for _, s := range wf.Statuses {
-				byID[s.ID] = s
+			current := make([]string, len(wf.Statuses))
+			for i, s := range wf.Statuses {
+				current[i] = s.ID
 			}
-			if len(ids) != len(byID) {
+			if !nameEachOnce(ids, current) {
 				return IncompleteStatusOrder
 			}
 			arranged := make([]WorkflowStatus, len(ids))
 			for i, statusID := range ids {
-				s, found := byID[statusID]
-				if !found {
-					return IncompleteStatusOrder
-				}
-				arranged[i] = s
-				// So that a repeated ID is not found again.
-				delete(byID, statusID)
+				arranged[i], _ = wf.status(statusID)
 			}
 			wf.Statuses = arranged
 			return nil
@@ -269,28 +264,34 @@ func (uc WorkflowUsecase) AddTransition(ctx context.Context, actor Actor, worksp
 
 // SetRequirements makes requirements the only ones of the edge with transitionID. from
 // is as for AddStatus. SetRequirements returns WorkflowChanged as Update does, NotFound
-// for an edge of another workflow, and a RefusedRequirement for the first one whose key
+// for an edge of another workflow, and a RefusedEntry for the first one whose key
 // or name does not fit its kind.
 func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, workspaceID, id, transitionID string, from time.Time, requirements []Requirement) (Workflow, error) {
 	transitionID = strings.ToLower(transitionID)
 	named := make([]string, len(requirements))
 	for i, r := range requirements {
+		// Before the audit event, which would keep a key of any length. A Protobuf rule
+		// could not name the requirement: it reports the list as a whole.
+		if err := r.validate(); err != nil {
+			return Workflow{}, RefusedEntry{RequirementEntry, i, err}
+		}
 		named[i] = r.String()
 	}
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
 		from: &from, action: AuditWorkflowTransitionRequire, details: map[string]any{"transition_id": transitionID, "requirements": named},
 		apply: func(w WorkflowWriter, wf *Workflow) error {
-			if !slices.ContainsFunc(wf.Transitions, func(t Transition) bool { return t.ID == transitionID }) {
+			edge, found := wf.transitionByID(transitionID)
+			if !found {
 				return NotFound
 			}
-			added := make([]Requirement, len(requirements))
+			edge.Requirements = make([]Requirement, len(requirements))
 			for i, r := range requirements {
 				var err error
-				if added[i], err = newRequirement(r); err != nil {
-					return RefusedRequirement{Index: i, Err: err}
+				if edge.Requirements[i], err = newRequirement(r); err != nil {
+					return err
 				}
 			}
-			return w.SetRequirements(ctx, wf.WorkspaceID, Transition{ID: transitionID, Requirements: added})
+			return w.SetRequirements(ctx, wf.WorkspaceID, edge)
 		},
 	})
 }
@@ -304,11 +305,10 @@ func (uc WorkflowUsecase) DeleteTransition(ctx context.Context, actor Actor, wor
 	_, err := uc.change(ctx, actor, workspaceID, id, workflowChange{
 		action: AuditWorkflowTransitionDelete, details: details,
 		apply: func(w WorkflowWriter, wf *Workflow) error {
-			i := slices.IndexFunc(wf.Transitions, func(t Transition) bool { return t.ID == transitionID })
-			if i < 0 {
+			edge, found := wf.transitionByID(transitionID)
+			if !found {
 				return NotFound
 			}
-			edge := wf.Transitions[i]
 			details["from_status_id"], details["to_status_id"] = edge.FromStatusID, edge.ToStatusID
 			revoked, err := w.RevokeTransitions(ctx, wf.WorkspaceID, []Transition{edge})
 			if err != nil {

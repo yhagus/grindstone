@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -433,40 +432,20 @@ func testCategoryAuthority(t *testing.T, a identityAdmin) {
 func testCategoryRaces(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "category-racing")
 	seeded := s.categories(t)
-	// both runs two requests that meet at the locked workspace.
-	both := func(t *testing.T, method, path string, bodies [2]string) []int {
-		t.Helper()
-		release := a.state.HoldRow(t, "workspaces", s.w.ID)
-		statuses := make([]int, 2)
-		var wg sync.WaitGroup
-		for i := range statuses {
-			wg.Go(func() {
-				var err error
-				if statuses[i], _, err = sendHTTP(t.Context(), a.base, method, s.path(path), bodies[i], s.owner); err != nil {
-					t.Error(err)
-				}
-			})
-		}
-		a.state.AwaitBlocked(t, 2)
-		release()
-		wg.Wait()
-		slices.Sort(statuses)
-		return statuses
+	create := sent{"POST", "status-categories", `{"name":"Contested","color":"#0091ff"}`}
+	if got := s.race(t, [2]sent{create, create}); got != [2]int{201, 409} {
+		t.Errorf("creations = %v, want 201 and 409", got)
 	}
-	create := `{"name":"Contested","color":"#0091ff"}`
-	if got := both(t, "POST", "status-categories", [2]string{create, create}); !slices.Equal(got, []int{201, 409}) {
-		t.Errorf("creations = %v, want one 201 and one 409", got)
-	}
-	edit := `{"updatedAt":"` + seeded[2].UpdatedAt.Format(time.RFC3339Nano) + `",`
-	flags := [2]string{edit + `"isStarted":false,"isCompleted":true}`, edit + `"isStarted":false,"isCancelled":true}`}
-	if got := both(t, "PATCH", "status-categories/"+seeded[2].ID, flags); !slices.Equal(got, []int{200, 409}) {
-		t.Errorf("edits from one state = %v, want one 200 and one 409", got)
+	path, edit := "status-categories/"+seeded[2].ID, `{"updatedAt":"`+written(seeded[2].UpdatedAt)+`",`
+	edits := [2]sent{{"PATCH", path, edit + `"isStarted":false,"isCompleted":true}`}, {"PATCH", path, edit + `"isStarted":false,"isCancelled":true}`}}
+	if got := s.race(t, edits); got != [2]int{200, 409} {
+		t.Errorf("edits from one state = %v, want 200 and 409", got)
 	}
 	ids := categoryIDs(s.categories(t))
 	turned := slices.Clone(ids)
 	slices.Reverse(turned)
-	order := orderBody(turned, ids)
-	if got := both(t, "PUT", "status-categories/order", [2]string{order, order}); !slices.Equal(got, []int{200, 409}) {
-		t.Errorf("orders from one state = %v, want one 200 and one 409", got)
+	order := sent{"PUT", "status-categories/order", orderBody(turned, ids)}
+	if got := s.race(t, [2]sent{order, order}); got != [2]int{200, 409} {
+		t.Errorf("orders from one state = %v, want 200 and 409", got)
 	}
 }

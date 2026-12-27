@@ -149,7 +149,7 @@ func (uc StatusCategoryUsecase) Arrange(ctx context.Context, actor Actor, worksp
 		if !slices.Equal(current, expected) {
 			return StatusCategoryChanged
 		}
-		if !slices.Equal(slices.Sorted(slices.Values(ids)), slices.Sorted(slices.Values(current))) {
+		if !nameEachOnce(ids, current) {
 			return IncompleteCategoryOrder
 		}
 		if err := w.ArrangeStatusCategories(ctx, workspaceID, ids); err != nil {
@@ -162,6 +162,11 @@ func (uc StatusCategoryUsecase) Arrange(ctx context.Context, actor Actor, worksp
 		return nil, err
 	}
 	return arranged, nil
+}
+
+// nameEachOnce reports whether ids are those of current, each once and in any order.
+func nameEachOnce(ids, current []string) bool {
+	return slices.Equal(slices.Sorted(slices.Values(ids)), slices.Sorted(slices.Values(current)))
 }
 
 // loweredIDs returns ids as PostgreSQL writes them, in the same order. A client can

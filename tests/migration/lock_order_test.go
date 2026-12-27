@@ -312,6 +312,10 @@ func testLockOrder(t *testing.T) {
 				{"status", 200, func(w workflow, _ project, _ node) (method, path, body string) {
 					return "PATCH", "workflows/" + w.ID + "/statuses/" + w.Statuses[0].ID, `{"updatedAt":"` + written(w.UpdatedAt) + `","name":"Closed"}`
 				}},
+				{"retirement", 200, func(w workflow, _ project, _ node) (method, path, body string) {
+					return "POST", "workflows/" + w.ID + "/retirement", `{"updatedAt":"` + written(w.UpdatedAt) + `","impactRevision":"` +
+						s.foresee(t, s.owner, w, "Open").ImpactRevision + `","statuses":[` + replacing(w.Statuses[0].ID, "") + `]}`
+				}},
 				{"delete", 204, func(w workflow, _ project, _ node) (method, path, body string) {
 					return "DELETE", "workflows/" + w.ID, ""
 				}},

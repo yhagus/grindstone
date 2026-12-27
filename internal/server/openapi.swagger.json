@@ -106,6 +106,10 @@
     {
       "name": "WorkItemDisplayService",
       "description": "WorkItemDisplayService keeps how each member likes to see the work items of a workspace."
+    },
+    {
+      "name": "WorkItemMoveService",
+      "description": "WorkItemMoveService moves work items to another list, of the same project or another one."
     }
   ],
   "consumes": [
@@ -4818,6 +4822,86 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-item-moves": {
+      "post": {
+        "description": "Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds.",
+        "operationId": "WorkItemMoveService_MoveWorkItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1MoveWorkItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemMoveServiceMoveWorkItemsBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemMoveService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-moves/preview": {
+      "post": {
+        "description": "Shows what a move of the work items to another list asks for and what it takes away, and changes nothing. Needs what the move needs and fails like it. A field that the caller may not view is only counted in hiddenDiscarded.",
+        "operationId": "WorkItemMoveService_PreviewWorkItemMove",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemMoveImpact"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemMoveServicePreviewWorkItemMoveBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemMoveService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-item-priorities": {
       "get": {
         "description": "Lists all work item priorities of a workspace, the most urgent first, at most 50. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -6853,6 +6937,24 @@
         "email"
       ]
     },
+    "MoveWorkItemsRequestTypeReplacement": {
+      "type": "object",
+      "properties": {
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "replacementId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "description": "TypeReplacement gives the work items of one type another one.",
+      "required": [
+        "typeId",
+        "replacementId"
+      ]
+    },
     "NavigationServiceUpdateNavigationBody": {
       "type": "object",
       "properties": {
@@ -7973,14 +8075,14 @@
       "properties": {
         "field": {
           "type": "string",
-          "description": "status, or the key of a field. relationship in an entry that is linked or unlinked."
+          "description": "status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved."
         },
         "before": {
-          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         },
         "after": {
-          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         }
       },
@@ -8017,6 +8119,124 @@
         "presentation",
         "propertyOrder",
         "collapsedSections"
+      ]
+    },
+    "WorkItemMoveImpactDiscarded": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "labels, assignees or the key of a custom field."
+        },
+        "name": {
+          "type": "string",
+          "description": "Of the label, the person or the custom field."
+        },
+        "items": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "Discarded is something that the work items lose.",
+      "required": [
+        "key",
+        "name",
+        "items"
+      ]
+    },
+    "WorkItemMoveImpactMissingField": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "MissingField is a custom field in which the destination requires a value that the work items\nlack and that has no default.",
+      "required": [
+        "key",
+        "name",
+        "isRequired",
+        "items"
+      ]
+    },
+    "WorkItemMoveServiceMoveWorkItemsBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "That of the WorkItemMoveImpact that the caller saw."
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The destination."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MoveWorkItemsRequestItem"
+          }
+        },
+        "statusReplacements": {
+          "$ref": "#/definitions/v1StatusReplacements",
+          "description": "One for each status in the preview."
+        },
+        "typeReplacements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/MoveWorkItemsRequestTypeReplacement"
+          },
+          "description": "One for each type in the preview."
+        },
+        "fieldValues": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "A value for the work items that lack one, by the key of each field in the impact."
+        },
+        "acceptDiscarded": {
+          "type": "boolean",
+          "description": "Whether the caller accepts what the work items lose."
+        }
+      },
+      "required": [
+        "revision",
+        "listId",
+        "items"
+      ]
+    },
+    "WorkItemMoveServicePreviewWorkItemMoveBody": {
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The destination."
+        },
+        "itemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "required": [
+        "listId",
+        "itemIds"
       ]
     },
     "WorkItemPriorityServiceArrangeWorkItemPrioritiesBody": {
@@ -10418,6 +10638,46 @@
         "email"
       ]
     },
+    "v1MoveWorkItemsRequestItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "Item is a work item as the caller saw it.",
+      "required": [
+        "id",
+        "updatedAt"
+      ]
+    },
+    "v1MoveWorkItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemView"
+          },
+          "description": "The named work items as a list shows them, in the order of the request. One that the\ncaller may not view any more has only its id and updated_at."
+        },
+        "movedCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many work items moved, with the sub-items that came along."
+        }
+      },
+      "required": [
+        "items",
+        "movedCount"
+      ]
+    },
     "v1Navigation": {
       "type": "object",
       "properties": {
@@ -12132,9 +12392,10 @@
             "status_replaced",
             "linked",
             "unlinked",
-            "parent_changed"
+            "parent_changed",
+            "moved"
           ],
-          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship. moved is another list, with everything that changed on the way."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -12316,6 +12577,123 @@
         "type": "string",
         "format": "uuid"
       }
+    },
+    "v1WorkItemMoveImpact": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "Another one as soon as anything that decides about the move changes."
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemMoveImpactStatus"
+          },
+          "description": "By name."
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemMoveImpactType"
+          },
+          "description": "By name."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkItemMoveImpactMissingField"
+          },
+          "description": "In the order of the destination."
+        },
+        "discarded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkItemMoveImpactDiscarded"
+          },
+          "description": "Labels, assignees and custom fields, each by name."
+        },
+        "hiddenDiscarded": {
+          "type": "integer",
+          "format": "int32",
+          "description": "In how many more fields, which the caller may not view, work items lose something."
+        }
+      },
+      "description": "WorkItemMoveImpact is what a move asks for and takes away. The sub-items that come along\ncount too.",
+      "required": [
+        "revision",
+        "statuses",
+        "types",
+        "fields",
+        "discarded",
+        "hiddenDiscarded"
+      ]
+    },
+    "v1WorkItemMoveImpactStatus": {
+      "type": "object",
+      "properties": {
+        "statusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "items": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "replacementIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The statuses that the caller may choose instead, in the order of the workflow."
+        }
+      },
+      "description": "Status is one that the destination does not have.",
+      "required": [
+        "statusId",
+        "name",
+        "items",
+        "replacementIds"
+      ]
+    },
+    "v1WorkItemMoveImpactType": {
+      "type": "object",
+      "properties": {
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "items": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "replacementIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The types that it offers, in the order of the workspace."
+        }
+      },
+      "description": "Type is one that the project of the destination does not offer.",
+      "required": [
+        "typeId",
+        "name",
+        "items",
+        "replacementIds"
+      ]
     },
     "v1WorkItemPriorities": {
       "type": "array",
@@ -13301,6 +13679,8 @@
             "IMPACT_CHANGED",
             "STATUS_REPLACEMENT_REQUIRED",
             "STATUS_EFFECT_MISMATCH",
+            "MOVE_MAPPING_REQUIRED",
+            "MOVE_HIDDEN_SUB_ITEMS",
             "STATUS_CHANGED",
             "TRANSITION_REQUIREMENTS_UNMET",
             "TRANSITION_CONFIRMATION_REQUIRED",
@@ -13321,7 +13701,7 @@
         },
         "details": {
           "type": "array",
-          "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, and one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED. Absent otherwise.",
+          "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise.",
           "items": {
             "type": "object",
             "properties": {

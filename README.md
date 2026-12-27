@@ -938,6 +938,33 @@ fields, status and assignees. The paths follow `/api/v1/workspaces/{workspaceId}
   what remains top-level, with an entry in its history.
 - Unfinished sub-items decide about completing their parent, see `childrenPolicy` under [Workflows](#workflows).
 
+#### Moves
+
+Up to 100 work items move together to another list of the workspace, all or none. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `POST …/work-item-moves/preview` with `{"listId": "<list ID>", "itemIds": ["<item ID>"]}` | That of the move | Shows what the move asks for and what gets lost |
+| `POST …/work-item-moves` with `{"revision": "<revision>", "listId": "<list ID>", "items": [{"id": "<item ID>", "updatedAt": "<updatedAt>"}]}` | `work_item.view` and `work_item.edit_field` for `list` on each, and `work_item.create` at the destination | Moves the work items |
+
+- Within a project a work item keeps its key, its parent and its sub-items where they are. In another project it gets the next
+  key there, or its former one when it was there before. Every former key leads to the work item for whoever may view it now.
+- To another project the sub-items at any depth come along to the same list and stay nested. They need the same rights, and one that the
+  caller may not view answers 409 `MOVE_HIDDEN_SUB_ITEMS`. The parent of the work item ends. Sub-items in the Trash stay
+  in their project and lose their parent.
+- A preview names in `statuses` and `types` what the destination does not have. The move sends a replacement for each in
+  `statusReplacements` and `typeReplacements`, by the rule for the [effect of a status](#workflows). `fields` need a value in
+  `fieldValues`, with `work_item.edit_field` for the key at the destination. A required field with a default gets that.
+- `discarded` names the labels of another project, assignees who could not view the work item there, and values in custom fields
+  that the destination does not enable. `hiddenDiscarded` counts the fields that the caller may not view. The move needs
+  `"acceptDiscarded": true` for either. A type that the caller may not view counts as lost and becomes the first one offered.
+- 409 `MOVE_MAPPING_REQUIRED` names in `details` each member of the request that lacks a decision. The other conflicts are
+  `WORK_ITEM_CHANGED`, `IMPACT_CHANGED` when anything of the preview changed, `STATUS_EFFECT_MISMATCH`, `LIST_WITHOUT_WORKFLOW` and
+  `PROJECT_ARCHIVED` for either project.
+- Each work item gets one entry `moved` with the list, project, key and every value that changed. A list or project that the reader
+  does not reach is `{"isHidden": true}`. `items` in the answer are those of the request, and `movedCount` counts the sub-items too.
+
 #### Workflows
 
 A workflow is an ordered set of statuses that projects and lists of the workspace can use together. The paths
@@ -1187,7 +1214,8 @@ Omitting the field leaves it unchanged. Sending `[]` clears it.
 Responses containing only a repeated `items` field become bare JSON arrays.
 Use wrapper types for nullable fields. HTTP failures include `statusCode`,
 `errorCode` and `message`. Validation adds `details` sorted by field path.
-`TRANSITION_REQUIREMENTS_UNMET` adds one entry with a `requirement` for each [requirement](#workflows) that is not met.
+`TRANSITION_REQUIREMENTS_UNMET` adds one entry with a `requirement` for each [requirement](#workflows) that is not met,
+and `MOVE_MAPPING_REQUIRED` one for each decision that a [move](#moves) lacks.
 
 ## Project settings
 
@@ -1292,7 +1320,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup

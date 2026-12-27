@@ -83,16 +83,20 @@ func (row workItemFieldValue) scalar() biz.FieldValue {
 	return nil
 }
 
-// itemFieldValues returns the values of a work item in its custom fields.
-func itemFieldValues(db *gorm.DB, itemID string) ([]biz.ItemFieldValue, error) {
+// fillCustomFields gives items the values in their custom fields.
+func fillCustomFields(db *gorm.DB, items []biz.WorkItem) error {
+	ids, index := make([]string, len(items)), make(map[string]int, len(items))
+	for n, i := range items {
+		ids[n], index[i.ID] = i.ID, n
+	}
 	var rows []struct {
 		Value                          workItemFieldValue `gorm:"embedded"`
 		Field                          customField        `gorm:"embedded;embeddedPrefix:definition_"`
 		UserName, OtherKey, OtherTitle string
 	}
 	// The IDs are in order, as biz.ItemFieldValue has them.
-	err := db.Table("work_item_field_values AS value").
-		Select(`value.text_value, value.number_value::text AS number_value, to_char(value.date_value, 'YYYY-MM-DD') AS date_value, value.time_value,
+	err := db.Session(&gorm.Session{NewDB: true}).Table("work_item_field_values AS value").
+		Select(`value.item_id, value.text_value, value.number_value::text AS number_value, to_char(value.date_value, 'YYYY-MM-DD') AS date_value, value.time_value,
 			value.boolean_value, value.option_id, value.user_id, value.other_item_id,
 			custom_fields.id AS definition_id, custom_fields.workspace_id AS definition_workspace_id, custom_fields.key AS definition_key, custom_fields.name AS definition_name,
 			custom_fields.description AS definition_description, custom_fields.type AS definition_type, custom_fields.config AS definition_config,
@@ -101,13 +105,14 @@ func itemFieldValues(db *gorm.DB, itemID string) ([]biz.ItemFieldValue, error) {
 		Joins("JOIN custom_fields ON custom_fields.id = value.field_id").
 		Joins("LEFT JOIN users ON users.id = value.user_id").
 		Joins("LEFT JOIN (?) AS other ON other.id = value.other_item_id", keyedWorkItems(db)).
-		Where("value.item_id = ?", itemID).
-		Order("custom_fields.key, value.option_id, value.user_id, value.other_item_id").Scan(&rows).Error
+		Where("value.item_id = ANY(?::uuid[])", anyOf(ids)).
+		Order("value.item_id, custom_fields.key, value.option_id, value.user_id, value.other_item_id").Scan(&rows).Error
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var values []biz.ItemFieldValue
 	for _, row := range rows {
+		item := &items[index[row.Value.ItemID]]
+		values := item.CustomFields
 		if n := len(values); n == 0 || values[n-1].Field.ID != row.Field.ID {
 			values = append(values, biz.ItemFieldValue{Field: row.Field.entity()})
 		}
@@ -131,8 +136,9 @@ func itemFieldValues(db *gorm.DB, itemID string) ([]biz.ItemFieldValue, error) {
 			ids, _ := v.Value.([]string)
 			v.Value = append(ids, entry)
 		}
+		item.CustomFields = values
 	}
-	return values, nil
+	return nil
 }
 
 // keyedWorkItems selects the ID, title and current key of every work item, also in the

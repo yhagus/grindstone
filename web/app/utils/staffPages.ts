@@ -24,6 +24,17 @@ export const STAFF_SECTIONS: DestinationSection[] = [
   },
 ];
 
+/** What the menu "Create" offers in the Staff dashboard, also in a workspace. Later specs add theirs here. */
+export const STAFF_CREATIONS: Destination[] = [
+  {
+    id: "workspace",
+    path: "/workspaces/new",
+    label: defineMessages({ en: "Workspace", id: "Ruang kerja" }),
+    icon: FolderPlus,
+    visibleTo: "workspaces:create",
+  },
+];
+
 /** The screens of a workspace, in the order of docs/adr/0016. Later specs add theirs here. */
 export const WORKSPACE_SECTIONS: DestinationSection[] = [
   {

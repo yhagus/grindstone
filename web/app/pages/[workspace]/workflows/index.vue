@@ -18,7 +18,7 @@ const hasUnsavedEdits = collectUnsavedEdits();
 const { can, failure, reload } = useWorkspacePermissions(() => props.workspace);
 const { canRead, isDecided } = useWorkflowReading(() => props.workspace);
 const {
-  categories,
+  entries: categories,
   failure: categoriesFailure,
   reload: reloadCategories,
 } = useStatusCategories(props.workspace.id);

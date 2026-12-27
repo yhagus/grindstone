@@ -5,6 +5,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Settings,
+  Shapes,
   ShieldCheck,
   Trash2,
   UsersRound,
@@ -113,6 +114,13 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         icon: Workflow,
         visibleTo: WORKFLOW_READING_PERMISSIONS,
         visibleAnywhereTo: WORKFLOW_READING_PERMISSIONS_ANYWHERE,
+      },
+      {
+        id: "work-item-settings",
+        path: "/work-item-settings",
+        label: defineMessages({ en: "Work item settings", id: "Pengaturan item kerja" }),
+        icon: Shapes,
+        visibleTo: ["work_item.configure"],
       },
       {
         id: "access",

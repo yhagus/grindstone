@@ -6,9 +6,15 @@ import { navigationMessages } from "~/messages/navigation";
 /**
  * A titled list whose items change places with buttons, which work alike with a mouse, a finger and the
  * keyboard. The default slot holds what else can be done with an item, beside its buttons, and `below`
- * what needs a line of its own. `label` shows more of the item than its label.
+ * what needs a line of its own. `label` shows more of the item than its label. With `isFixed`, the items
+ * have an order that nobody can change.
  */
-const props = defineProps<{ title: string; items: Item[]; empty?: string }>();
+const props = defineProps<{
+  title: string;
+  items: Item[];
+  empty?: string;
+  isFixed?: boolean;
+}>();
 const emit = defineEmits<{ move: [id: string, step: -1 | 1] }>();
 defineSlots<{
   default?(props: { item: Item }): unknown;
@@ -65,28 +71,30 @@ watch(
           <span class="mr-auto min-w-0 font-medium wrap-anywhere max-sm:basis-full">
             <slot name="label" :item="item">{{ item.label }}</slot>
           </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            class="touch-target aria-disabled:opacity-50"
-            :aria-label="messages.customize.moveUp(item.label)"
-            :aria-disabled="index === 0"
-            @click="handleMove(item, -1, $event)"
-          >
-            <ArrowUp aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            class="touch-target aria-disabled:opacity-50"
-            :aria-label="messages.customize.moveDown(item.label)"
-            :aria-disabled="index === items.length - 1"
-            @click="handleMove(item, 1, $event)"
-          >
-            <ArrowDown aria-hidden="true" />
-          </Button>
+          <template v-if="!isFixed">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              class="touch-target aria-disabled:opacity-50"
+              :aria-label="messages.customize.moveUp(item.label)"
+              :aria-disabled="index === 0"
+              @click="handleMove(item, -1, $event)"
+            >
+              <ArrowUp aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              class="touch-target aria-disabled:opacity-50"
+              :aria-label="messages.customize.moveDown(item.label)"
+              :aria-disabled="index === items.length - 1"
+              @click="handleMove(item, 1, $event)"
+            >
+              <ArrowDown aria-hidden="true" />
+            </Button>
+          </template>
           <slot :item="item" />
         </div>
         <slot name="below" :item="item" />

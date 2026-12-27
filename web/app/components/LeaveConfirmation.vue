@@ -7,9 +7,14 @@ import { commonMessages } from "~/messages/common";
 /**
  * Asks before the user leaves a page whose edits are not saved, for another page and when the tab
  * closes. `detail` says what is lost. It asks nobody whom the session no longer lets see the page. Another dialog of the frame can
- * take the place of the question. The user then stays.
+ * take the place of the question. The user then stays. `isSamePlace` tells whether another address still
+ * shows what the page is about, for something whose address can change.
  */
-const props = defineProps<{ isEdited: boolean; detail: string }>();
+const props = defineProps<{
+  isEdited: boolean;
+  detail: string;
+  isSamePlace?: (to: RouteLocationNormalized) => boolean;
+}>();
 
 const { isSignedIn, activeIdentity, isReloading } = useNuxtApp().$session;
 const messages = useMessages(commonMessages);
@@ -49,7 +54,10 @@ function readItem({ params }: RouteLocationNormalized): Record<string, unknown> 
 
 onBeforeRouteLeave((_to, from) => confirmLeaving(from));
 // The page also stays open when its workspace moves to another address, which loses nothing.
-onBeforeRouteUpdate((to, from) => isSame(readItem(to), readItem(from)) || confirmLeaving(from));
+onBeforeRouteUpdate(
+  (to, from) =>
+    isSame(readItem(to), readItem(from)) || props.isSamePlace?.(to) || confirmLeaving(from),
+);
 // Without the form, there is nothing left to lose.
 onBeforeUnmount(() => answer(true));
 

@@ -21,10 +21,7 @@ const {
 
 <template>
   <div class="space-y-8">
-    <div class="space-y-2">
-      <h1 class="text-3xl font-semibold tracking-tight">{{ messages.title }}</h1>
-      <p class="text-muted-foreground">{{ messages.detail }}</p>
-    </div>
+    <PageHeading :title="messages.title" :detail="messages.detail" />
 
     <template v-if="error">
       <Alert variant="destructive">

@@ -13,10 +13,7 @@ const { search, load } = useUserSearch();
 
 <template>
   <div class="space-y-8">
-    <div class="space-y-2">
-      <h1 class="text-3xl font-semibold tracking-tight">{{ messages.users.title }}</h1>
-      <p class="text-muted-foreground">{{ messages.users.detail }}</p>
-    </div>
+    <PageHeading :title="messages.users.title" :detail="messages.users.detail" />
     <UserSearch v-model="search" />
     <PagedList v-slot="{ item: user }" name="users" :load="load" :empty="messages.noUsers">
       <UserCell :user="user" />

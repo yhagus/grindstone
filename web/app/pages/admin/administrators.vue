@@ -11,10 +11,7 @@ const { search, load } = useUserSearch(() => "administrator");
 
 <template>
   <div class="space-y-8">
-    <div class="space-y-2">
-      <h1 class="text-3xl font-semibold tracking-tight">{{ messages.administrators.title }}</h1>
-      <p class="text-muted-foreground">{{ messages.administrators.detail }}</p>
-    </div>
+    <PageHeading :title="messages.administrators.title" :detail="messages.administrators.detail" />
     <UserSearch v-model="search" />
     <PagedList
       v-slot="{ item: user, reload }"

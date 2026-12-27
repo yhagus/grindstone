@@ -4,6 +4,7 @@ import type { Locator } from "@playwright/test";
 import { createUser } from "./support/accounts";
 import { findFaintParts } from "./support/contrast";
 import { openUserMenu, refuseOnce } from "./support/dashboards";
+import { apiUrl } from "./support/environment";
 import { expectSidebarWidth, PHONE, sidebarEdge } from "./support/navigation";
 import {
   chooseLanguage,
@@ -13,7 +14,7 @@ import {
   saveNavigation,
   savePreferences,
 } from "./support/preferences";
-import { leaveTab, returnToTab } from "./support/session";
+import { holdAnswer, leaveTab, returnToTab } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
 import { addMember, createWorkspace, transferOwnership } from "./support/workspaces";
 import { switchTo } from "./support/workspaceSwitching";
@@ -538,4 +539,32 @@ test("changes the names of the sidebar with the language", async ({ page, reques
   await expectSections(navigation, ["Favorites", "Team", "Management"]);
   await chooseLanguage(page, "Bahasa Indonesia");
   await expectSections(navigation, ["Favorit", "Tim", "Pengelolaan"]);
+});
+
+test("a change while a workspace opens leaves the sidebar of the previous one alone", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const atlas = await createWorkspace(request, owner);
+  const zephyr = await createWorkspace(request, owner, "Zephyr");
+  await page.goto(`/login?redirect=/${atlas.slug}`);
+  await submitSignInForm(page, owner);
+  await expect(page.getByRole("heading", { name: "Atlas", level: 1 })).toBeVisible();
+  await expectSidebarWidth(page, 240);
+
+  const answer = await holdAnswer(page, `${apiUrl}/api/v1/workspace-addresses/${zephyr.slug}`);
+  await switchTo(page, "Zephyr");
+  await answer.answered;
+  await page.getByRole("button", { name: "Wider sidebar" }).click();
+  answer.release();
+  await expect(page.getByRole("heading", { name: "Zephyr", level: 1 })).toBeVisible();
+  await expectSidebarWidth(page, 240);
+
+  // A change that is saved later shows that an earlier one would have arrived by now.
+  await page.getByRole("button", { name: "Wider sidebar" }).click();
+  await expect
+    .poll(async () => (await readNavigation(request, owner, zephyr.id)).sidebarWidth)
+    .toBe(260);
+  expect((await readNavigation(request, owner, atlas.id)).sidebarWidth).toBe(240);
 });

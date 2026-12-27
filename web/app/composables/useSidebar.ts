@@ -1,6 +1,6 @@
 interface SidebarControl {
   sidebar: ComputedRef<SidebarState>;
-  /** Applies `changes` at once and remembers them. */
+  /** Applies `changes` at once and remembers them. Does nothing while the workspace is not known yet. */
   changeSidebar(changes: Partial<SidebarState>): void;
   /** Shows or hides the whole sidebar of a wide screen. */
   toggleSidebar(): void;
@@ -26,6 +26,9 @@ export function useSidebar(identity: DashboardIdentity): SidebarControl {
   const sidebar = computed(() => settings.value?.values.value ?? DEFAULT_SIDEBAR);
 
   function changeSidebar(changes: Partial<SidebarState>): void {
+    // The sidebar on the screen is still the one of the previous workspace.
+    if (!scope.value) return;
+
     const { sidebarWidth = sidebar.value.sidebarWidth } = changes;
     settings.value?.change({ ...changes, sidebarWidth: limitSidebarWidth(sidebarWidth) });
   }

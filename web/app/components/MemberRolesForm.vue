@@ -6,12 +6,13 @@ import { accessManagementMessages } from "~/messages/accessManagement";
 import { workspaceMemberMessages } from "~/messages/workspaceMembers";
 
 /**
- * Chooses the roles of one member in the whole workspace and shows what these would permit before they
+ * Chooses the roles of one member at `scope` and shows what these would permit before they
  * are saved. The API refuses an edit that started before somebody else's change. The form then shows the
  * current roles with the edit on top, and the user decides whether to save that.
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
+  scope: AssignmentScope;
   user: { id: string; name: string; email: string };
   held: { id: string; name: string }[];
   /** Loads `held` again. */
@@ -31,7 +32,10 @@ const {
   failure: rolesFailure,
   reload: reloadRoles,
   dropDeleted,
-} = useWorkspaceRoles(() => props.workspace);
+} = useWorkspaceRoles(
+  () => props.workspace,
+  () => props.scope.ownPermissions,
+);
 const {
   data: catalog,
   error: catalogError,
@@ -57,12 +61,11 @@ const isPreviewing = ref(false);
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (!isEdited.value) return;
-  const { workspace, user } = props;
+  const { workspace, scope, user } = props;
   const request = $api.PUT(
     "/api/v1/workspaces/{workspaceId}/scopes/{scopeId}/assignments/{userId}",
     {
-      // The scope of the whole workspace has the ID of the workspace.
-      params: { path: { workspaceId: workspace.id, scopeId: workspace.id, userId: user.id } },
+      params: { path: { workspaceId: workspace.id, scopeId: scope.id, userId: user.id } },
       body: { roleIds: selectedIds.value, expectedRoleIds: originalIds.value },
     },
   );
@@ -102,7 +105,7 @@ async function continueFromCurrent(): Promise<void> {
 async function preview(): Promise<void> {
   if (isPreviewing.value) return;
   const roleIds = selectedIds.value;
-  const { workspace, user } = props;
+  const { workspace, scope, user } = props;
   isPreviewing.value = true;
   error.value = undefined;
   try {
@@ -110,9 +113,9 @@ async function preview(): Promise<void> {
       $api.POST("/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions", {
         params: { path: { workspaceId: workspace.id, userId: user.id } },
         body: {
-          resourceKind: "workspace",
-          resourceId: workspace.id,
-          proposed: { scopeId: workspace.id, roleIds },
+          resourceKind: scope.kind,
+          resourceId: scope.id,
+          proposed: { scopeId: scope.id, roleIds },
         },
       }),
     );

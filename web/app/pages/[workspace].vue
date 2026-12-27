@@ -51,11 +51,12 @@ watch(
 </script>
 
 <template>
-  <!-- Another workspace starts its pages afresh, so that nothing of the previous one stays. -->
+  <!-- Another workspace starts its pages afresh, so that nothing of the previous one stays. A page with
+       pages of its own, which is the second record of the route, stays while these change. -->
   <NuxtPage
     v-if="workspace"
     :workspace="workspace"
-    :page-key="(route) => `${workspace?.id}:${String(route.name)}`"
+    :page-key="(route) => `${workspace?.id}:${route.matched[1]?.path}`"
   />
 
   <div v-else-if="isUnavailable" class="space-y-4">

@@ -7,15 +7,16 @@ type Workspace = components["schemas"]["v1WorkspaceView"];
 type Outcome = "removed" | "transferred" | "ineligible";
 
 /**
- * Everyone in the workspace. With `canManage`, each of them but the owner can be removed or become
- * the owner.
+ * Everyone in the workspace. Those who may can remove each of them but the owner, and the owner can
+ * make each of them the owner. Nobody removes themself here, because they can leave.
  */
-const props = defineProps<{ workspace: Workspace; canManage: boolean }>();
+const props = defineProps<{ workspace: Workspace }>();
 /** Somebody else owns the workspace now. */
 const emit = defineEmits<{ transferred: [workspace: Workspace] }>();
 
 const { $api } = useNuxtApp();
 const messages = useMessages(workspaceMemberMessages);
+const { can, isOwner, userId } = useWorkspacePermissions(() => props.workspace);
 const titleId = useId();
 const listKey = `workspace:${props.workspace.id}:members`;
 
@@ -46,7 +47,7 @@ async function remove({ user }: Member, reload: () => Promise<void>): Promise<vo
   try {
     await unwrap($api.DELETE("/api/v1/workspaces/{workspaceId}/members/{userId}", { params }));
   } catch (error) {
-    // They left in the meantime, which is what the owner wanted.
+    // They left in the meantime, which is what the user wanted.
     if (!isRefusal(error, "NOT_FOUND")) throw error;
   }
   await reload();
@@ -93,7 +94,7 @@ async function showOutcome(kind: Outcome, email: string): Promise<void> {
     <PagedList :name="listKey" :load="load" :empty="messages.list.empty">
       <template #summary="{ total }">
         <p class="text-sm text-muted-foreground">{{ messages.list.count(total) }}</p>
-        <p v-if="canManage && total === 1" class="text-sm">{{ messages.transfer.onlyMember }}</p>
+        <p v-if="isOwner && total === 1" class="text-sm">{{ messages.transfer.onlyMember }}</p>
       </template>
       <template #default="{ item: member, reload }">
         <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -102,14 +103,16 @@ async function showOutcome(kind: Outcome, email: string): Promise<void> {
             {{ messages.list.owner }}
           </p>
         </div>
-        <div v-if="canManage && !member.isOwner" class="flex flex-wrap items-start gap-2">
+        <div v-if="!member.isOwner" class="flex flex-wrap items-start gap-2 empty:hidden">
           <RowAction
+            v-if="isOwner"
             :label="messages.transfer.submit"
             :subject="member.user.email"
             :question="messages.transfer.question(member.user.name, member.user.email)"
             :run="() => transfer(member, reload)"
           />
           <RowAction
+            v-if="can('membership.remove') && member.user.id !== userId"
             :label="messages.remove.submit"
             :subject="member.user.email"
             :question="messages.remove.question(member.user.email)"

@@ -35,9 +35,11 @@ const {
 
 const transitions = computed(() => listTransitions(props.workflow));
 const roles = computed(() => grants.value && groupRolesByTransition(grants.value));
-const permissionsPath = computed(
-  () => `/${props.workspace.slug}/workflows/${props.workflow.id}/permissions`,
-);
+const workflowPath = computed(() => `/${props.workspace.slug}/workflows/${props.workflow.id}`);
+
+const requirementEdits = useRequirementEdits(() => props.workflow.transitions);
+const { editedIds } = requirementEdits;
+reportUnsavedEdits(computed(() => props.canManage && editedIds.value.size > 0));
 
 const selectedId = ref<string>();
 const selected = computed(() => transitions.value.find(({ id }) => id === selectedId.value));
@@ -54,10 +56,14 @@ const additionError = shallowRef<unknown>();
 const problem = computed(() => {
   const error = additionError.value;
   if (!error) return undefined;
-  const { changedMeanwhile, existsNow, statusGone } = messages.value.create;
+  const { changedMeanwhile, existsNow, full, statusGone } = messages.value.create;
   if (isRefusal(error, "WORKFLOW_CHANGED")) return changedMeanwhile;
   if (isRefusal(error, "TRANSITION_EXISTS")) return existsNow;
-  if (rejectedFields(error).length > 0) return statusGone;
+  if (rejectedFields(error).length > 0) {
+    // The API names the same field for both.
+    const isFull = props.workflow.transitions.length >= MOST_TRANSITIONS;
+    return isFull ? full : statusGone;
+  }
   return describeApiError(error);
 });
 
@@ -181,11 +187,20 @@ async function closePanel(): Promise<void> {
       :can-read-grants="canReadGrants"
       :can-grant="canGrant"
       :can-manage="canManage"
-      :permissions-path="permissionsPath"
+      :permissions-path="`${workflowPath}/permissions`"
+      :check-path="`${workflowPath}/check`"
       :remove="removeSelected"
       @close="closePanel"
       @retry="reloadGrants"
-    />
+    >
+      <TransitionRequirements
+        :workspace-id="workspace.id"
+        :transition="selected.transition"
+        :can-manage="canManage"
+        :edits="requirementEdits"
+        :change="change"
+      />
+    </WorkflowTransitionPanel>
 
     <section :aria-labelledby="listTitleId" class="max-w-3xl space-y-4">
       <h3 :id="listTitleId" class="font-semibold">{{ messages.list.title }}</h3>
@@ -194,6 +209,7 @@ async function closePanel(): Promise<void> {
         :transitions="transitions"
         :selected-id="selected?.id"
         :roles="roles"
+        :edited-ids="editedIds"
         @select="selectInList"
       />
     </section>

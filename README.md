@@ -800,8 +800,9 @@ follow `/api/v1/workspaces/{workspaceId}`.
   `allow` proceeds, `warn` needs `"confirmed": true` and `block` refuses. A new workflow warns. The requirement
   `children_finished` refuses whatever the policy says and whatever was confirmed.
 - A field that the caller may not view with `work_item.view_field` appears in requirements as the kind `field` with
-  `isHidden`, without `key` and `name`. For a review link, the grant names `review_link`. Whoever holds
-  `workflow.manage` sees every requirement.
+  `isHidden`, without `key` and `name`. For a review link, the grant names `review_link`. A check ignores a value
+  sent for such a field and shows the requirement as not met, so it confirms no guess. A submission judges the
+  stored value. Whoever holds `workflow.manage` sees every requirement.
 - A check stores nothing. Its `outcome` is `allowed`, `confirmation_required` or `refused`, and it explains every part
   of the decision. With a `listId` the grants of the caller in that list count, otherwise those in the whole workspace. A
   list with another effective workflow answers 400 `VALIDATION_FAILED` on `listId`.

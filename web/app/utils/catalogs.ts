@@ -8,10 +8,10 @@ export interface CatalogEntry {
   updatedAt: string;
 }
 
-/** What the form of an entry edits. `icon` and `description` are absent where entries have none. */
+/** What the form of an entry edits. A member is absent where entries have none. */
 export type CatalogContent = {
   name: string;
-  color: string;
+  color?: string;
   icon?: string;
   description?: string;
 };

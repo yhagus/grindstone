@@ -1,7 +1,6 @@
 import type { components } from "../generated/api";
 import { isRefusal } from "./api";
 import type { Workflow } from "./workflows";
-import { isFieldKey } from "./workspaceRoles";
 
 /** What a work item needs before it takes a transition, as the API stores it. */
 export type RequirementContent = components["schemas"]["v1TransitionRequirement"];
@@ -44,18 +43,10 @@ export type RelationshipKind = (typeof RELATIONSHIP_KINDS)[number];
 
 /** How many requirements a transition can have. */
 export const MOST_REQUIREMENTS = 50;
-/** How many characters the name of a custom field can have. */
-const LONGEST_FIELD_NAME = 100;
 
 /** Names what a requirement is about. A transition asks for it only once. */
 export function toRequirementSubject({ kind, key = "" }: RequirementContent): string {
   return `${kind}:${key}`;
-}
-
-/** What is wrong with a custom field that the user describes, if anything. */
-export function findCustomFieldProblem(key: string, name: string): "key" | "name" | undefined {
-  if (!isFieldKey(key)) return "key";
-  return name === "" || [...name].length > LONGEST_FIELD_NAME ? "name" : undefined;
 }
 
 /** The requirements as the API takes them, without the IDs that it gives. */
@@ -104,11 +95,11 @@ export function readUnmetRequirements(error: unknown): JudgedRequirement[] {
   );
 }
 
+/** The name of a custom field says nothing, because the API takes it from the field. */
 function includes(
   requirements: readonly RequirementContent[],
-  { kind, key, name }: RequirementContent,
+  requirement: RequirementContent,
 ): boolean {
-  return requirements.some(
-    (other) => other.kind === kind && other.key === key && other.name === name,
-  );
+  const subject = toRequirementSubject(requirement);
+  return requirements.some((other) => toRequirementSubject(other) === subject);
 }

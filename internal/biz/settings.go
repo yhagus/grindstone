@@ -76,18 +76,17 @@ type SettingsRepo interface {
 	AdmissionReader
 	// SaveAdmission replaces the policy. It returns SignInProviderRequired
 	// when p turns local sign-in off and no active Administrator could sign in
-	// through another provider. requireVerified excludes Administrators with
-	// an unverified email address.
-	SaveAdmission(ctx context.Context, p AdmissionPolicy, requireVerified bool) error
+	// through another provider. An active one has the verified address that
+	// rule requires.
+	SaveAdmission(ctx context.Context, p AdmissionPolicy, rule VerificationRule) error
 }
 
 // SettingsUsecase changes the settings of the installation.
 type SettingsUsecase struct {
 	Repo SettingsRepo
-	// SendsMail and RequireVerified follow the configuration and limit the
-	// registration modes to choose from.
-	SendsMail, RequireVerified bool
-	Audit                      *Auditor
+	// Verification limits the registration modes to choose from.
+	Verification VerificationRule
+	Audit        *Auditor
 }
 
 // UpdateAdmission replaces the admission policy, auditing the outcome. It
@@ -102,8 +101,8 @@ func (uc SettingsUsecase) UpdateAdmission(ctx context.Context, p AdmissionPolicy
 	if p.Mode == ModeApprovedDomains && len(p.ApprovedDomains) == 0 {
 		return ApprovedDomainsRequired
 	}
-	if !p.Mode.supported(uc.SendsMail, uc.RequireVerified) {
+	if !p.Mode.supported(uc.Verification.SendsMail, uc.Verification.Required) {
 		return RegistrationModeUnavailable
 	}
-	return uc.Repo.SaveAdmission(ctx, p, uc.RequireVerified)
+	return uc.Repo.SaveAdmission(ctx, p, uc.Verification)
 }

@@ -85,6 +85,12 @@ ALTER TABLE sessions DROP COLUMN identity_generation;
 ALTER TABLE sessions DROP COLUMN active_identity;
 ALTER TABLE sessions DROP COLUMN provider;
 
+-- The former schema cannot disable an identity. Its roles go, so that nobody
+-- regains what an Administrator took away. A user left with none can sign in
+-- again, without permissions.
+DELETE FROM user_roles USING user_identities AS held
+WHERE held.user_id = user_roles.user_id AND held.identity_type = user_roles.identity_type AND NOT held.enabled;
+
 -- A role held under both identities becomes one assignment again.
 DELETE FROM user_roles AS staff USING user_roles AS administrator
 WHERE staff.identity_type = 'staff' AND administrator.identity_type = 'administrator'

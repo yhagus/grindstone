@@ -24,6 +24,9 @@ const AdminRole = "admin"
 // user, given its grants. A role with grants, or admin, belongs to
 // administrator and any other role to staff. The system role user always
 // belongs to staff and, while it has grants, to administrator too.
+// Existing assignments of a custom role follow when it gets its first grant or
+// loses its last one. Those of the system role user stay as they are: every
+// registered user holds it, and a grant would make all of them Administrators.
 // 00008_user_identities.sql applied the same rule to earlier assignments.
 func (r Role) AssignedTo() []IdentityType {
 	granting := len(r.Permissions) > 0
@@ -80,8 +83,16 @@ func permissionWorksUnder(name string, identity IdentityType) bool {
 	return false
 }
 
+// RoleWriter changes roles inside one transaction, which no other change of
+// roles or of their assignments overlaps.
 type RoleWriter interface {
-	LockedRole(string) (Role, error)
+	// Role returns the role with the given ID and its grants, or NotFound.
+	Role(id string) (Role, error)
+	// MoveAssignments puts the assignments of the role with the given ID under
+	// the identity to. Holders who lack it receive it, and those left without an
+	// administrator role lose that identity. A disabled identity stays disabled.
+	// Call it before changing the role: users are locked before roles.
+	MoveAssignments(id string, to IdentityType) error
 	UpdateRole(Role) error
 	DeleteRole(string) error
 	ReplaceGrants(string, []string) error
@@ -132,7 +143,7 @@ func insertRole(ctx context.Context, repo RoleRepo, role Role) (Role, error) {
 		if err := tx.Grant(ctx, role.ID, role.Permissions); err != nil {
 			return err
 		}
-		saved, err := tx.LockedRole(role.ID)
+		saved, err := tx.Role(role.ID)
 		role = saved
 		return err
 	})
@@ -144,7 +155,8 @@ func insertRole(ctx context.Context, repo RoleRepo, role Role) (Role, error) {
 
 // updateRole applies patch to the role with the given ID in one
 // transaction. System roles keep their names, and the admin role keeps
-// every permission.
+// every permission. A custom role that gets its first grant or loses its last
+// one takes its holders along, see Role.AssignedTo.
 func updateRole(ctx context.Context, repo RoleRepo, id string, patch RolePatch) (Role, error) {
 	if patch.Permissions != nil {
 		if err := validateGrants(*patch.Permissions); err != nil {
@@ -153,7 +165,7 @@ func updateRole(ctx context.Context, repo RoleRepo, id string, patch RolePatch) 
 	}
 	var saved Role
 	err := repo.WithRoleTransaction(ctx, func(tx RoleWriter) error {
-		r, err := tx.LockedRole(id)
+		r, err := tx.Role(id)
 		if err != nil {
 			return err
 		}
@@ -166,19 +178,28 @@ func updateRole(ctx context.Context, repo RoleRepo, id string, patch RolePatch) 
 		if patch.Description != nil {
 			r.Description = *patch.Description
 		}
+		if patch.Permissions != nil {
+			before := r.AssignedTo()
+			r.Permissions = *patch.Permissions
+			if r.IsSystem && r.Name == AdminRole {
+				r.Permissions = Permissions()
+			}
+			// A custom role belongs to exactly one identity.
+			if after := r.AssignedTo(); !r.IsSystem && after[0] != before[0] {
+				if err := tx.MoveAssignments(id, after[0]); err != nil {
+					return err
+				}
+			}
+		}
 		if err := tx.UpdateRole(r); err != nil {
 			return err
 		}
 		if patch.Permissions != nil {
-			grants := *patch.Permissions
-			if r.IsSystem && r.Name == "admin" {
-				grants = Permissions()
-			}
-			if err := tx.ReplaceGrants(id, grants); err != nil {
+			if err := tx.ReplaceGrants(id, r.Permissions); err != nil {
 				return err
 			}
 		}
-		saved, err = tx.LockedRole(id)
+		saved, err = tx.Role(id)
 		return err
 	})
 	return saved, err
@@ -187,7 +208,7 @@ func updateRole(ctx context.Context, repo RoleRepo, id string, patch RolePatch) 
 // deleteRole removes the role with the given ID unless it is a system role.
 func deleteRole(ctx context.Context, repo RoleRepo, id string) error {
 	return repo.WithRoleTransaction(ctx, func(tx RoleWriter) error {
-		r, err := tx.LockedRole(id)
+		r, err := tx.Role(id)
 		if err != nil {
 			return err
 		}

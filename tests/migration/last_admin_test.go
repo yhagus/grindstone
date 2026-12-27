@@ -11,7 +11,7 @@ import (
 // changes: the permissions come from a custom role, so the operator is no
 // active Administrator and no rule about the own account applies.
 func testLastAdministrator(t *testing.T, a identityAdmin, seeded account) {
-	b, _ := apiHTTP(t, a.base, "POST", "roles", `{"name":"operator","permissions":["users:read","users:create","users:update","users:delete","settings:read","settings:update"]}`, a.token, 201, "")
+	b, _ := apiHTTP(t, a.base, "POST", "roles", `{"name":"operator","permissions":["users:read","users:create","users:update","users:delete","settings:read","settings:update","invitations:create"]}`, a.token, 201, "")
 	operatorRole := decoded[account](t, b).ID
 	a.create(t, "operator", operatorRole)
 	a.token = a.signIn(t, "operator").AccessToken
@@ -28,6 +28,7 @@ func testLastAdministrator(t *testing.T, a identityAdmin, seeded account) {
 
 	t.Run("every way is refused", func(t *testing.T) { testLastRefusals(t, a, operatorRole) })
 	t.Run("who counts as another one", func(t *testing.T) { testWhoCounts(t, a, operatorRole) })
+	t.Run("an invited one without mail", func(t *testing.T) { testInvitedCounts(t, a) })
 	t.Run("concurrent removals", func(t *testing.T) { testRemovalRaces(t, a) })
 }
 
@@ -76,7 +77,7 @@ func testLastRefusals(t *testing.T, a identityAdmin, operatorRole string) {
 	requireAudit(t, a, seen, "user.identity_update", "failure USER_LAST_ADMINISTRATOR "+last.ID+` {"enabled": false, "identity_type": "administrator"}`)
 	requireAudit(t, a, seen, "user.delete", "failure USER_LAST_ADMINISTRATOR "+last.ID+" {}")
 	requireAudit(t, a, seen, "user.update",
-		"failure USER_LAST_ADMINISTRATOR "+last.ID+` {"changed": ["roles"], "role_ids": null}`,
+		"failure USER_LAST_ADMINISTRATOR "+last.ID+` {"changed": ["roles"], "role_ids": []}`,
 		"failure USER_LAST_ADMINISTRATOR "+last.ID+` {"changed": ["email_verified"]}`,
 		"failure USER_LAST_ADMINISTRATOR "+last.ID+` {"changed": ["roles"], "role_ids": ["`+operatorRole+`"]}`,
 		"failure USER_LAST_ADMINISTRATOR "+last.ID+` {"changed": ["email", "name", "roles", "password"], "role_ids": ["`+a.userRole+`"]}`)
@@ -136,6 +137,37 @@ func testWhoCounts(t *testing.T, a identityAdmin, operatorRole string) {
 	apiHTTP(t, a.base, "PATCH", "users/"+last.ID, `{"emailVerified":true}`, a.token, 200, "")
 	disable(a.base, 200, "")
 	a.state.SetIdentityEnabled(t, other.ID, "administrator", false)
+}
+
+// testInvitedCounts promotes a user who joined by invitation, so with an
+// unverified address. They count wherever they can sign in: in local mail mode,
+// but not where the same installation sends mail.
+func testInvitedCounts(t *testing.T, a identityAdmin) {
+	addr, _, _ := startServer(t, append([]string{"MAIL_MODE=local", "SMTP_ADDR=", "EMAIL_VERIFICATION_ENABLED=true"}, generousLimits...)...)
+	local := "http://" + addr
+	const refused = "USER_LAST_ADMINISTRATOR"
+	disable := func(base string, u account, want int, code string) {
+		t.Helper()
+		apiHTTP(t, base, "PUT", "users/"+u.ID+"/identities/administrator", enabledBody(false), a.token, want, code)
+	}
+	last := a.create(t, "with-invited", a.adminRole)
+
+	// An unverified account that an Administrator created cannot sign in.
+	created := a.create(t, "unproven", a.adminRole)
+	apiHTTP(t, a.base, "PATCH", "users/"+created.ID, `{"emailVerified":false}`, a.token, 200, "")
+	authHTTP(t, local, "POST", "login", `{"email":"unproven@people.test","password":"`+managedPassword+`"}`, "", 403, "AUTH_EMAIL_NOT_VERIFIED")
+	disable(local, last, 409, refused)
+
+	b, _ := apiHTTP(t, local, "POST", "invitations", `{"email":"invited@people.test"}`, a.token, 201, "")
+	b, _ = authHTTP(t, local, "POST", "invitations/accept", `{"token":"`+decoded[issued](t, b).Token+`","name":"Invited","password":"`+managedPassword+`"}`, "", 201, "")
+	invited := decoded[account](t, b)
+	apiHTTP(t, local, "PATCH", "users/"+invited.ID, `{"roleIds":["`+a.adminRole+`"]}`, a.token, 200, "")
+	signInAs(t, local, "invited@people.test", managedPassword)
+	disable(a.base, last, 409, refused)
+	disable(local, last, 200, "")
+	disable(local, invited, 409, refused)
+	a.state.SetIdentityEnabled(t, invited.ID, "administrator", false)
+	a.state.SetIdentityEnabled(t, created.ID, "administrator", false)
 }
 
 // testRemovalRaces removes two active Administrators at the same moment, each

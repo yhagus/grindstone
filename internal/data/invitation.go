@@ -49,6 +49,16 @@ func (s *Store) Invitations(ctx context.Context, offset, limit int) ([]biz.Invit
 func (s *Store) AddInvitation(ctx context.Context, i biz.Invitation, digest []byte) (int64, error) {
 	var replaced int64
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// The invitation refers to its issuer. Deleting the issuer locks them
+		// before their invitations, so this lock has to come first here too.
+		var issuer user
+		found := tx.Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id").Where("id = ?", i.CreatedBy).Limit(1).Find(&issuer)
+		if found.Error != nil {
+			return found.Error
+		}
+		if found.RowsAffected == 0 {
+			return biz.Unauthenticated
+		}
 		// No row represents an address that has no invitation yet, so this lock
 		// keeps two Administrators from inviting it at once.
 		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended('invitation:' || ?, 0))", i.Email).Error; err != nil {

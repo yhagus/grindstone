@@ -38,7 +38,7 @@ func (w accountWriter) LockAdmission(ctx context.Context) (biz.AdmissionPolicy, 
 }
 
 // SaveAdmission replaces the policy of the installation.
-func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, requireVerified bool) error {
+func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, rule biz.VerificationRule) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		save := func() error {
 			return tx.Exec("UPDATE installation_settings SET registration_mode = ?, approved_domains = string_to_array(?, ','), local_sign_in_enabled = ?",
@@ -47,24 +47,43 @@ func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, requir
 		if p.LocalSignInEnabled {
 			return save()
 		}
-		return keepAdministrator(tx, requireVerified, biz.SignInProviderRequired, save)
+		return keepAdministrator(tx, rule, biz.SignInProviderRequired, save)
 	})
+}
+
+// lockSettings locks the row of installation settings until tx ends, before tx
+// locks anything else. Lock rows in this order, so that no two transactions
+// wait for each other:
+//
+//  1. the settings, "UPDATE" to change which roles grant something, who
+//     administers or how users sign in, "SHARE" to create an account
+//  2. users
+//  3. sessions
+//  4. roles
+//  5. invitations
+//
+// Everything that assigns, changes or deletes a role locks the settings, so
+// its locks on roles never wait. An acceptance may therefore lock its
+// invitation before it inserts the account it is for.
+func lockSettings(tx *gorm.DB, strength string) error {
+	var singleton bool
+	return tx.Table("installation_settings").Clauses(clause.Locking{Strength: strength}).Select("singleton").Take(&singleton).Error
 }
 
 // keepAdministrator runs change and returns refusal when it leaves nobody who
 // can administer the installation. The caller must then roll tx back.
 //
 // Run every change that could remove the last active Administrator through
-// this function, before tx locks anything else. The settings row is the one
-// lock they share: two changes that each spare the Administrator the other
-// removes would otherwise both pass.
+// this function, before tx locks anything else. They share the lock on the
+// settings: two changes that each spare the Administrator the other removes
+// would otherwise both pass.
 //
 // An active Administrator has an enabled administrator identity that holds the
 // system role admin, and an enabled provider that permits this identity and
 // knows the user. Local sign-in counts only while the policy allows it.
-// requireVerified also demands a verified email address.
-func keepAdministrator(tx *gorm.DB, requireVerified bool, refusal error, change func() error) error {
-	if err := tx.Exec("SELECT FROM installation_settings FOR UPDATE").Error; err != nil {
+// rule decides whether they also need a verified email address, as at sign-in.
+func keepAdministrator(tx *gorm.DB, rule biz.VerificationRule, refusal error, change func() error) error {
+	if err := lockSettings(tx, "UPDATE"); err != nil {
 		return err
 	}
 	if err := change(); err != nil {
@@ -81,7 +100,7 @@ func keepAdministrator(tx *gorm.DB, requireVerified bool, refusal error, change 
 		Joins("CROSS JOIN installation_settings").
 		Where("identity_type = ? AND sign_in_providers.enabled", biz.AdministratorIdentity).
 		Where("provider <> ? OR local_sign_in_enabled", biz.LocalProvider).
-		Where("users.email_verified OR NOT ?", requireVerified).
+		Where("users.email_verified OR NOT ? OR (? AND EXISTS (SELECT FROM invitations WHERE accepted_user_id = users.id))", rule.Required, rule.ExemptsInvited()).
 		Count(&active).Error
 	if err != nil {
 		return err

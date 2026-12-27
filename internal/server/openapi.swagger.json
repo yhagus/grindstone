@@ -1302,7 +1302,9 @@
           "format": "email"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
         },
         "password": {
           "type": "string",
@@ -1385,10 +1387,14 @@
       "type": "object",
       "properties": {
         "token": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
         },
         "password": {
           "type": "string",
@@ -1486,7 +1492,9 @@
           "format": "email"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
         },
         "password": {
           "type": "string",
@@ -1863,7 +1871,9 @@
           "minLength": 8
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
         }
       },
       "required": [
@@ -2144,7 +2154,9 @@
       "type": "object",
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
         }
       },
       "required": [

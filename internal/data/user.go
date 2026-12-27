@@ -99,6 +99,9 @@ func userError(err error) error {
 func (s *Store) CreateUser(ctx context.Context, u biz.User, roles []string) (biz.Profile, error) {
 	var profile biz.Profile
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockSettings(tx, "SHARE"); err != nil {
+			return err
+		}
 		if err := insertUser(tx, u); err != nil {
 			return err
 		}
@@ -116,7 +119,7 @@ func revokeAll(tx *gorm.DB, id string) ([]string, error) {
 	return revokeSessions(tx, "user_id = ?", id)
 }
 
-func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch, requireVerified bool) (biz.Profile, []string, error) {
+func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch, rule biz.VerificationRule) (biz.Profile, []string, error) {
 	var profile biz.Profile
 	var revoked []string
 	update := func(tx *gorm.DB) error {
@@ -140,15 +143,15 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch, requ
 		if result.RowsAffected == 0 {
 			return biz.NotFound
 		}
-		if p.RoleIDs != nil {
-			if err := replaceRoles(tx, id, *p.RoleIDs); err != nil {
-				return err
-			}
-		}
 		var err error
 		if p.PasswordDigest != "" {
 			revoked, err = revokeAll(tx, id)
 			if err != nil {
+				return err
+			}
+		}
+		if p.RoleIDs != nil {
+			if err := replaceRoles(tx, id, *p.RoleIDs); err != nil {
 				return err
 			}
 		}
@@ -160,15 +163,15 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch, requ
 		if p.RoleIDs == nil && (p.EmailVerified == nil || *p.EmailVerified) {
 			return update(tx)
 		}
-		return keepAdministrator(tx, requireVerified, biz.LastAdministrator, func() error { return update(tx) })
+		return keepAdministrator(tx, rule, biz.LastAdministrator, func() error { return update(tx) })
 	})
 	return profile, revoked, err
 }
 
-func (s *Store) DeleteUser(ctx context.Context, id string, requireVerified bool) ([]string, error) {
+func (s *Store) DeleteUser(ctx context.Context, id string, rule biz.VerificationRule) ([]string, error) {
 	var ids []string
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		return keepAdministrator(tx, requireVerified, biz.LastAdministrator, func() error {
+		return keepAdministrator(tx, rule, biz.LastAdministrator, func() error {
 			if err := lockUser(tx, id); err != nil {
 				return err
 			}
@@ -190,7 +193,7 @@ func lockUser(tx *gorm.DB, id string) error {
 	return userError(tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&row).Error)
 }
 
-func (s *Store) SetIdentity(ctx context.Context, userID string, kind biz.IdentityType, enabled, requireVerified bool) (biz.Profile, error) {
+func (s *Store) SetIdentity(ctx context.Context, userID string, kind biz.IdentityType, enabled bool, rule biz.VerificationRule) (biz.Profile, error) {
 	var profile biz.Profile
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		set := func() error { return setIdentity(tx, userID, kind, enabled) }
@@ -198,7 +201,7 @@ func (s *Store) SetIdentity(ctx context.Context, userID string, kind biz.Identit
 		if enabled || kind != biz.AdministratorIdentity {
 			err = set()
 		} else {
-			err = keepAdministrator(tx, requireVerified, biz.LastAdministrator, set)
+			err = keepAdministrator(tx, rule, biz.LastAdministrator, set)
 		}
 		if err != nil {
 			return err

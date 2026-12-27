@@ -1,6 +1,9 @@
 package biz
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // WorkspaceNavigation is how a member arranged the sidebar of one workspace. The names
 // of groups and sections belong to the web application.
@@ -31,29 +34,32 @@ type Favorite struct {
 	ID   string
 }
 
-// openTo reports whether the member of workspace with userID may open what f
-// points to. It is the only place that decides it: a new FavoriteType adds its
-// check here. What does not exist and what the member may not open are alike.
-func (f Favorite) openTo(userID string, workspace Workspace) bool {
+// openTo reports whether the member with userID may open what f points to. state
+// holds every scope of the workspace and what the member holds there. It is the
+// only place that decides it: a new FavoriteType adds its check here. What does
+// not exist and what the member may not open are alike.
+func (f Favorite) openTo(userID string, state AccessState) bool {
 	if f.Type != FavoriteDestination {
 		return false
 	}
 	switch f.ID {
-	case "home", "members":
+	case "home", "members", "access":
 		return true
+	case "roles":
+		return state.readsRoles(userID)
 	case "settings":
-		return workspace.OwnerID == userID
+		return state.Decide(userID, state.WorkspaceID).Allows(UpdateWorkspace)
 	default:
 		return false
 	}
 }
 
-// visibleTo returns n without the favorites that the member of workspace with
-// userID may not open now.
-func (n WorkspaceNavigation) visibleTo(userID string, workspace Workspace) WorkspaceNavigation {
+// visibleTo returns n without the favorites that the member with userID may not
+// open in state, which openTo describes.
+func (n WorkspaceNavigation) visibleTo(userID string, state AccessState) WorkspaceNavigation {
 	open := []Favorite{}
 	for _, f := range n.Favorites {
-		if f.openTo(userID, workspace) {
+		if f.openTo(userID, state) {
 			open = append(open, f)
 		}
 	}
@@ -81,18 +87,23 @@ func (patch NavigationPatch) apply(n *WorkspaceNavigation) {
 
 // NavigationRepo stores the navigation of members until their membership ends.
 type NavigationRepo interface {
-	// MemberWorkspace returns the workspace with id to a member and NotFound to
-	// anyone else.
-	MemberWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+	navigationReader
+	memberWorkspaceReader
 	// Navigation returns what the member saved, DefaultNavigation when that is
 	// nothing.
 	Navigation(ctx context.Context, workspaceID, userID string) (WorkspaceNavigation, error)
-	// ChangeNavigation runs change on the navigation of the member and saves it,
-	// unless change returns an error, which it passes on. The workspace stays
-	// locked meanwhile, so its owner stays the one that change sees, and each
-	// change starts from the result of the previous one. It returns NotFound to
-	// anyone who is not a member.
-	ChangeNavigation(ctx context.Context, workspaceID, userID string, change func(Workspace, *WorkspaceNavigation) error) error
+	WithNavigationTransaction(context.Context, func(NavigationWriter) error) error
+}
+
+// NavigationWriter changes the navigation of a member inside one transaction.
+type NavigationWriter interface {
+	workspaceLocker
+	navigationReader
+	// LockNavigation returns what Navigation does, locked until the transaction
+	// ends. Call it after LockForChange, which keeps the membership.
+	LockNavigation(ctx context.Context, workspaceID, userID string) (WorkspaceNavigation, error)
+	// SaveNavigation replaces the navigation that LockNavigation returned.
+	SaveNavigation(ctx context.Context, workspaceID, userID string, n WorkspaceNavigation) error
 }
 
 // NavigationUsecase shows and changes how a member arranged a workspace. Its
@@ -102,39 +113,65 @@ type NavigationUsecase struct {
 	Repo NavigationRepo
 }
 
-// Navigation returns the navigation of the member with userID, without the
-// favorites they may not open now.
-func (uc NavigationUsecase) Navigation(ctx context.Context, userID, workspaceID string) (WorkspaceNavigation, error) {
-	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, userID)
+// Navigation returns the navigation of the actor, without the favorites they may
+// not open now.
+func (uc NavigationUsecase) Navigation(ctx context.Context, actor Actor, workspaceID string) (WorkspaceNavigation, error) {
+	n, err := uc.Repo.Navigation(ctx, workspaceID, actor.UserID)
 	if err != nil {
 		return WorkspaceNavigation{}, err
 	}
-	n, err := uc.Repo.Navigation(ctx, workspaceID, userID)
+	state, err := uc.Repo.ActorWorkspaceAccess(ctx, actor, workspaceID)
 	if err != nil {
-		return WorkspaceNavigation{}, err
+		return WorkspaceNavigation{}, uc.hideFromOthers(ctx, actor, workspaceID, err)
 	}
-	return n.visibleTo(userID, workspace), nil
+	return n.visibleTo(actor.UserID, state), nil
 }
 
-// Update applies patch to the navigation of the member with userID and returns
-// it as Navigation does. It returns UnknownFavorite for a favorite that does
-// not exist or that the member may not open, without telling which.
-func (uc NavigationUsecase) Update(ctx context.Context, userID, workspaceID string, patch NavigationPatch) (WorkspaceNavigation, error) {
+// Update applies patch to the navigation of the actor and returns it as
+// Navigation does. It returns UnknownFavorite for a favorite that does not exist
+// or that the actor may not open, without telling which.
+func (uc NavigationUsecase) Update(ctx context.Context, actor Actor, workspaceID string, patch NavigationPatch) (WorkspaceNavigation, error) {
 	var visible WorkspaceNavigation
-	err := uc.Repo.ChangeNavigation(ctx, workspaceID, userID, func(workspace Workspace, n *WorkspaceNavigation) error {
+	err := uc.Repo.WithNavigationTransaction(ctx, func(w NavigationWriter) error {
+		workspace, err := LockForChange(ctx, w, actor, workspaceID)
+		if err != nil {
+			return err
+		}
+		state, err := w.ActorWorkspaceAccess(ctx, actor, workspace.ID)
+		if err != nil {
+			return err
+		}
 		if patch.Favorites != nil {
 			for _, f := range *patch.Favorites {
-				if !f.openTo(userID, workspace) {
+				if !f.openTo(actor.UserID, state) {
 					return UnknownFavorite
 				}
 			}
 		}
-		patch.apply(n)
-		visible = n.visibleTo(userID, workspace)
-		return nil
+		n, err := w.LockNavigation(ctx, workspace.ID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		patch.apply(&n)
+		visible = n.visibleTo(actor.UserID, state)
+		return w.SaveNavigation(ctx, workspace.ID, actor.UserID, n)
 	})
 	if err != nil {
-		return WorkspaceNavigation{}, err
+		return WorkspaceNavigation{}, uc.hideFromOthers(ctx, actor, workspaceID, err)
 	}
 	return visible, nil
+}
+
+// hideFromOthers returns err, or NotFound in place of Forbidden unless the actor
+// is a member. Checks of access return Forbidden also to someone whose
+// membership or account ended, whom this operation tells nothing. A member whose
+// Staff identity was disabled meanwhile keeps Forbidden.
+func (uc NavigationUsecase) hideFromOthers(ctx context.Context, actor Actor, workspaceID string, err error) error {
+	if !errors.Is(err, Forbidden) {
+		return err
+	}
+	if _, notMember := uc.Repo.MemberWorkspace(ctx, workspaceID, actor.UserID); notMember != nil {
+		return notMember
+	}
+	return err
 }

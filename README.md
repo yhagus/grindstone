@@ -544,11 +544,14 @@ navigation of their own in each workspace, which ends with the membership.
 | `favorites` | `[]` | Up to 50 different `{"type": "destination", "id": "home"}`, in the order of the member |
 
 - A list replaces the former one, and `[]` clears it.
-- The destinations are `home`, `members` and, for the owner only, `settings`.
-- Answers leave out favorites that the caller may not open now. Saving one answers 400
-  `VALIDATION_FAILED` on `favorites`, exactly like one that does not exist.
+- The destinations are `home`, `members` and `access` for every member, `roles` for
+  whoever may [read the roles](#roles-of-a-workspace), and `settings` for whoever holds
+  `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
+- Answers leave out favorites that the caller may not open now. They stay saved and
+  return with the permission. Saving one answers 400 `VALIDATION_FAILED` on
+  `favorites`, exactly like one that does not exist.
 - A new type of favorite adds its check to `Favorite.openTo` in
-  `internal/biz/navigation.go`.
+  `internal/biz/workspace_navigation.go`.
 
 #### Roles of a workspace
 

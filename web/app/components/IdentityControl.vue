@@ -54,8 +54,9 @@ async function toggle(): Promise<void> {
     }),
   );
   await props.reload();
-  // The user may be the one who is signed in, and the header offers their other dashboard.
-  await $session.check();
+  // The user may be the one who is signed in, and the header offers their other dashboard. The row is
+  // up to date already, so its next action does not wait for this.
+  void $session.check();
 }
 </script>
 

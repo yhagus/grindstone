@@ -25,6 +25,7 @@ import { apiUrl } from "./support/environment";
 import {
   expectSignedOut,
   expectSignedOutForGood,
+  holdAnswer,
   PROFILE_URL,
   REFRESH_URL,
 } from "./support/session";
@@ -333,6 +334,23 @@ test("ends every use of an account whose last identity is disabled", async ({
   await submitSignInForm(elsewhere, user);
   await expect(elsewhere.getByRole("alert")).toContainText("no access to a dashboard");
   await elsewhere.context().close();
+});
+
+test("offers the next action before the header has caught up", async ({ page, request }) => {
+  const user = await createUser(request, ["admin", "user"]);
+  await signInAsAdministrator(page, await createUser(request, ["admin"]));
+  await page.goto("/admin/administrators");
+  const row = await findUser(page, user.email);
+  const check = await holdAnswer(page, PROFILE_URL);
+
+  await row.getByRole("button", { name: ENGLISH.disableAdministrator }).click();
+  await row.getByRole("group").getByRole("button").first().click();
+  await check.answered;
+  await expect(row.getByRole("group")).toBeHidden();
+  await row.getByRole("button", { name: ENGLISH.enableAdministrator }).click();
+  await expect(row).toContainText(ENGLISH.administratorEnabled);
+  check.release();
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("signs out for good when the current session is revoked", async ({ page, request }) => {

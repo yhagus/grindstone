@@ -16,6 +16,7 @@ import {
 } from "./support/preferences";
 import { holdAnswer, leaveTab, returnToTab } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
+import { addMemberWith, assignRoles, changeRole } from "./support/workspaceRoles";
 import { addMember, createWorkspace, transferOwnership } from "./support/workspaces";
 import { switchTo } from "./support/workspaceSwitching";
 
@@ -35,6 +36,8 @@ const LANGUAGES = [
     management: "Management",
     favorites: "Favorites",
     addMembers: "Add Members to favorites",
+    addRoles: "Add Roles to favorites",
+    addAccess: "Add Access to favorites",
     addSettings: "Add Settings to favorites",
     removeMembers: "Remove Members from favorites",
     removeSettings: "Remove Settings from favorites",
@@ -68,6 +71,8 @@ const LANGUAGES = [
     management: "Pengelolaan",
     favorites: "Favorit",
     addMembers: "Tambahkan Anggota ke favorit",
+    addRoles: "Tambahkan Peran ke favorit",
+    addAccess: "Tambahkan Akses ke favorit",
     addSettings: "Tambahkan Pengaturan ke favorit",
     removeMembers: "Hapus Anggota dari favorit",
     removeSettings: "Hapus Pengaturan dari favorit",
@@ -219,6 +224,45 @@ for (const text of LANGUAGES) {
         text.access,
         text.settings,
       ]);
+    });
+
+    test("takes the favorites that a role edit closes, and brings them back", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const member = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const role = await addMemberWith(request, workspace, owner, member, [
+        "workspace.manage_roles",
+        "workspace.update",
+      ]);
+      await page.goto(`/${workspace.slug}`);
+      await submitSignInForm(page, member, text);
+      const navigation = page.getByRole("navigation", { name: text.navigation });
+      for (const name of [text.addRoles, text.addAccess, text.addSettings]) {
+        await navigation.getByRole("button", { name }).click();
+      }
+      const favorites = linksOf(navigation, text.favorites);
+      await expect(favorites).toHaveText([text.roles, text.access, text.settings]);
+      await expect
+        .poll(async () => (await readNavigation(request, member, workspace.id)).favorites)
+        .toEqual([favorite("roles"), favorite("access"), favorite("settings")]);
+
+      await leaveTab(page);
+      await changeRole(request, workspace, owner, role.name, { permissions: [] });
+      await returnToTab(page);
+      await expect(favorites).toHaveText([text.access]);
+      await expect(linksOf(navigation, text.management)).toHaveText([text.access]);
+      await page.reload();
+      await expect(favorites).toHaveText([text.access]);
+
+      await leaveTab(page);
+      await changeRole(request, workspace, owner, role.name, {
+        permissions: ["workspace.manage_roles", "workspace.update"],
+      });
+      await returnToTab(page);
+      await expect(favorites).toHaveText([text.roles, text.access, text.settings]);
     });
 
     test("keeps an arrangement that was not saved until it is", async ({ page, request }) => {
@@ -455,6 +499,57 @@ test("loads the favorites again when the API refuses an outdated list", async ({
   await expect
     .poll(async () => (await readNavigation(request, owner, workspace.id)).favorites)
     .toEqual([favorite("home"), favorite("members")]);
+});
+
+test("drops a favorite that a role edit closed when the API refuses the list", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const member = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const role = await addMemberWith(request, workspace, owner, member, [
+    "workspace.manage_roles",
+    "workspace.update",
+  ]);
+  await saveNavigation(request, member, workspace.id, {
+    favorites: [favorite("roles"), favorite("settings"), favorite("access")],
+  });
+  await page.goto(`/${workspace.slug}`);
+  await submitSignInForm(page, member);
+  const navigation = page.getByRole("navigation", { name: "Staff navigation" });
+  await expect(linksOf(navigation, "Favorites")).toHaveText(["Roles", "Settings", "Access"]);
+
+  await changeRole(request, workspace, owner, role.name, {
+    permissions: ["workspace.manage_roles"],
+  });
+  await navigation.getByRole("button", { name: "Add Members to favorites" }).click();
+
+  await expect(linksOf(navigation, "Favorites")).toHaveText(["Roles", "Access", "Members"]);
+  await expect(linksOf(navigation, "Management")).toHaveText(["Roles", "Access"]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect
+    .poll(async () => (await readNavigation(request, member, workspace.id)).favorites)
+    .toEqual([favorite("roles"), favorite("access"), favorite("members")]);
+});
+
+test("leaves an owner without roles the roles, but not the settings", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await saveNavigation(request, owner, workspace.id, {
+    favorites: [favorite("settings"), favorite("roles")],
+  });
+  await assignRoles(request, workspace, owner, owner, []);
+  await page.goto(`/${workspace.slug}`);
+  await submitSignInForm(page, owner);
+
+  const navigation = page.getByRole("navigation", { name: "Staff navigation" });
+  await expect(linksOf(navigation, "Favorites")).toHaveText(["Roles"]);
+  await expect(linksOf(navigation, "Management")).toHaveText(["Roles", "Access"]);
+  await navigation.getByRole("button", { name: "Add Home to favorites" }).click();
+  await expect
+    .poll(async () => (await readNavigation(request, owner, workspace.id)).favorites)
+    .toEqual([favorite("roles"), favorite("home")]);
 });
 
 test("follows another tab in the same workspace", async ({ page, context, request }) => {

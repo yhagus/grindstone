@@ -31,7 +31,7 @@ const { tree } = useWorkspaceTree();
 const arrangementId = useId();
 const { offered, priorities, nameChoice, reload } = useWorkItemChoices(
   props.workspace.id,
-  props.item,
+  () => props.item,
 );
 const {
   fields: customFields,
@@ -124,7 +124,7 @@ const isArranging = ref(false);
     </div>
 
     <div v-for="{ id, label, customField, record } in arranged" :key="id" class="space-y-2">
-      <!-- What depends on the list starts afresh in another one. -->
+      <!-- Another list can have another workflow, so the choice of a status starts afresh there. -->
       <WorkItemStatusProperty
         v-if="id === 'status'"
         :key="`status:${item.listId}`"
@@ -150,7 +150,6 @@ const isArranging = ref(false);
       />
       <WorkItemPeopleProperty
         v-else-if="id === 'assignees'"
-        :key="`assignees:${item.listId}`"
         :workspace-id="workspace.id"
         :open-item="openItem"
         :item="item"
@@ -170,7 +169,7 @@ const isArranging = ref(false);
       />
       <WorkItemCustomFieldProperty
         v-else-if="customField"
-        :key="`${customField.field.id}:${item.listId}`"
+        :key="customField.field.id"
         :workspace="workspace"
         :open-item="openItem"
         :list-id="item.listId"

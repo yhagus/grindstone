@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
+import { workItemMoveMessages } from "~/messages/workItemMoves";
 import { workItemMessages } from "~/messages/workItems";
 
 /**
  * The work items that the user may view, the newest first: those of a list, of a project or of the whole
  * workspace. The address keeps the search, the page and the open work item, which `<WorkItemFrame>` shows.
+ * The user can choose several, also from different pages, for `<WorkItemBulkActions>`.
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
@@ -15,6 +17,8 @@ const { $api } = useNuxtApp();
 const route = useRoute();
 const router = useRouter();
 const messages = useMessages(workItemMessages);
+const moveTexts = useMessages(workItemMoveMessages);
+const hasUnsavedEdits = collectUnsavedEdits();
 const { tree } = useWorkspaceTree();
 const { entries: types } = useWorkItemTypes(props.workspace.id);
 const { entries: priorities } = useWorkItemPriorities(props.workspace.id);
@@ -69,7 +73,16 @@ function findListName(item: WorkItem): string | undefined {
 
 const frame = useTemplateRef("frame");
 const pages = useTemplateRef("pages");
+const openFrame = useTemplateRef("openFrame");
 const items = shallowRef<readonly WorkItem[]>([]);
+const selection = useWorkItemSelection(props.workspace.id, items);
+const { isChosen, isFull, setChosen } = selection;
+/** Only what the user can do something with. */
+const selectable = computed(() => items.value.filter((item) => canMoveItem(tree.value, item)));
+
+function canChoose(item: WorkItem): boolean {
+  return isChosen(item.id) || selectable.value.includes(item);
+}
 
 function focusItem(itemId: string | undefined): void {
   const link = frame.value?.querySelector<HTMLElement>(`[data-item-id="${itemId}"]`);
@@ -97,6 +110,13 @@ defineExpose({
       :label="messages.list.search.label"
       :submit="messages.list.search.submit"
     />
+    <WorkItemBulkActions
+      :workspace-id="workspace.id"
+      :selection="selection"
+      :selectable="selectable"
+      :open-item="openFrame?.openItem"
+      @changed="pages?.checkAgain()"
+    />
     <PagedList
       ref="pages"
       v-model:page="shownPage"
@@ -112,22 +132,34 @@ defineExpose({
         </p>
       </template>
       <template #default="{ item }">
-        <WorkItemRow
-          :item="item"
-          :is-selected="item.id === selectedId"
-          :names="names"
-          :list-name="findListName(item)"
-          @focusin="select(item.id)"
-        />
+        <div class="flex items-start gap-3" @focusin="select(item.id)">
+          <Label v-if="canChoose(item)" class="touch-target justify-center pt-1">
+            <Checkbox
+              :model-value="isChosen(item.id)"
+              :disabled="isFull && !isChosen(item.id)"
+              @update:model-value="setChosen([item], $event)"
+            />
+            <span class="sr-only">{{ moveTexts.selection.choose(nameWorkItem(item)) }}</span>
+          </Label>
+          <WorkItemRow
+            :item="item"
+            :is-selected="item.id === selectedId"
+            :names="names"
+            :list-name="findListName(item)"
+            class="min-w-0 flex-1"
+          />
+        </div>
       </template>
     </PagedList>
     <WorkItemFrame
       v-if="openKey && navigation.presentation"
+      ref="openFrame"
       :workspace="workspace"
       :item-key="openKey"
       :presentation="navigation.presentation"
       :navigation="navigation"
       @changed="pages?.checkAgain()"
     />
+    <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="moveTexts.unsavedChoices" />
   </div>
 </template>

@@ -161,7 +161,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "page.view", "page.create", "comment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "page.view", "page.create", "comment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.transition",
 	)
@@ -233,13 +233,18 @@ var (
 		})),
 		"total": integer, "page": integer, "limit": integer,
 	})
-	trashSettings = object(map[string]shape{"retentionDays": integer})
-	revision      = object(map[string]shape{"updatedAt": instant})
-	newNode       = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})
-	nodePatch     = object(map[string]shape{"updatedAt": instant, "name?": text, "icon?": text})
-	nodePlace     = object(map[string]shape{"updatedAt": instant, "parentId": text, "beforeId?": id})
-	restriction   = object(map[string]shape{"updatedAt": instant, "restricted": boolean})
-	healthy       = object(map[string]shape{"status": oneOf("ok")})
+	statusCategoryView = object(map[string]shape{
+		"id": id, "name": text, "color": text, "isStarted": boolean, "isCompleted": boolean, "isCancelled": boolean,
+		"effect": oneOf("not_started", "in_progress", "completed", "cancelled"), "createdAt": instant, "updatedAt": instant,
+	})
+	statusCategories = arrayOf(*statusCategoryView)
+	trashSettings    = object(map[string]shape{"retentionDays": integer})
+	revision         = object(map[string]shape{"updatedAt": instant})
+	newNode          = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})
+	nodePatch        = object(map[string]shape{"updatedAt": instant, "name?": text, "icon?": text})
+	nodePlace        = object(map[string]shape{"updatedAt": instant, "parentId": text, "beforeId?": id})
+	restriction      = object(map[string]shape{"updatedAt": instant, "restricted": boolean})
+	healthy          = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
 		"statusCode": integer,
@@ -253,7 +258,7 @@ var (
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
-			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "NOT_FOUND", "USER_EMAIL_TAKEN",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
@@ -394,6 +399,15 @@ var operations = map[string]operation{
 	"TrashService_PurgeDeletion":       {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/trash/{deletionId}", status: 204},
 	"TrashService_GetTrashSettings":    {method: "GET", path: "/api/v1/workspaces/{workspaceId}/trash-settings", status: 200, reply: trashSettings},
 	"TrashService_UpdateTrashSettings": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/trash-settings", status: 200, reply: trashSettings, request: trashSettings},
+
+	"StatusCategoryService_ListStatusCategories": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/status-categories", status: 200, reply: statusCategories},
+	"StatusCategoryService_CreateStatusCategory": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/status-categories", status: 201, reply: statusCategoryView,
+		request: object(map[string]shape{"name": text, "color": text, "isStarted?": boolean, "isCompleted?": boolean, "isCancelled?": boolean})},
+	"StatusCategoryService_UpdateStatusCategory": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/status-categories/{categoryId}", status: 200, reply: statusCategoryView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "color?": text, "isStarted?": boolean, "isCompleted?": boolean, "isCancelled?": boolean})},
+	"StatusCategoryService_ArrangeStatusCategories": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/status-categories/order", status: 200, reply: statusCategories,
+		request: object(map[string]shape{"ids": arrayOf(id), "expectedIds": arrayOf(id)})},
+	"StatusCategoryService_DeleteStatusCategory": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/status-categories/{categoryId}", status: 204},
 
 	"ProjectService_ArchiveProject":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/archive", status: 200, reply: projectView, request: revision},
 	"ProjectService_UnarchiveProject": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/unarchive", status: 200, reply: projectView, request: revision},
@@ -909,6 +923,28 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "TrashService_GetTrashSettings", request{token: owner, params: workspaceID})
 	c.ok(t, "TrashService_UpdateTrashSettings", request{token: owner, params: workspaceID, body: `{"retentionDays":14}`})
 	c.fail(t, "TrashService_UpdateTrashSettings", request{token: owner, params: workspaceID, body: `{"retentionDays":0}`}, 400, "VALIDATION_FAILED", "retentionDays")
+
+	// Status categories.
+	newCategory := request{token: owner, params: workspaceID, body: `{"name":"Verification","color":"#0091ff","isStarted":true}`}
+	category, _ := c.ok(t, "StatusCategoryService_CreateStatusCategory", newCategory)
+	c.fail(t, "StatusCategoryService_CreateStatusCategory", newCategory, 409, "STATUS_CATEGORY_NAME_TAKEN")
+	c.fail(t, "StatusCategoryService_CreateStatusCategory", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "color", "name")
+	categoryID := []string{workspaceID[0], field(t, category, "id")}
+	recoloring := request{token: owner, params: categoryID, body: `{"updatedAt":"` + field(t, category, "updatedAt") + `","color":"#000000"}`}
+	c.ok(t, "StatusCategoryService_UpdateStatusCategory", recoloring)
+	c.fail(t, "StatusCategoryService_UpdateStatusCategory", recoloring, 409, "STATUS_CATEGORY_CHANGED")
+	c.ok(t, "StatusCategoryService_DeleteStatusCategory", request{token: owner, params: categoryID})
+	c.fail(t, "StatusCategoryService_DeleteStatusCategory", request{token: owner, params: categoryID}, 404, "NOT_FOUND")
+	listed, _ := c.ok(t, "StatusCategoryService_ListStatusCategories", request{token: owner, params: workspaceID})
+	var order []string
+	for _, item := range listed.([]any) {
+		order = append(order, field(t, item, "id"))
+	}
+	turned := slices.Clone(order)
+	slices.Reverse(turned)
+	arranging := request{token: owner, params: workspaceID, body: orderBody(turned, order)}
+	c.ok(t, "StatusCategoryService_ArrangeStatusCategories", arranging)
+	c.fail(t, "StatusCategoryService_ArrangeStatusCategories", arranging, 409, "STATUS_CATEGORY_CHANGED")
 
 	// Members, invited by the owner.
 	guest, _ := c.ok(t, "UserService_CreateUser", request{token: admin,

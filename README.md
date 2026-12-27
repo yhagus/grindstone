@@ -714,7 +714,8 @@ retention of the workspace is over or somebody purges it. The paths follow `/api
   `parentId`, which can be empty for the root, it becomes the last there.
 - While the parent is in the Trash too, a restore answers 409 `RESTORE_PARENT_UNAVAILABLE` and
   needs another folder of the same project.
-- A purge also removes what was deleted earlier inside. Only then are the identifiers of a project free again.
+- A purge also removes what was deleted earlier inside. Only then are the identifiers of a project free again,
+  unless it ever gave a work item a [key](#work-items). Those stay reserved for good.
 - `purgeAt` is when the cleanup removes it, see [Cleanup of the Trash](#cleanup-of-the-trash).
 
 A query on projects starts at `currentProjects` and one on folders and lists at `projectNodes`, in
@@ -769,8 +770,8 @@ in the place of `work-item-types`.
 - A workspace has up to 100 types and 50 priorities. One more answers 400 `VALIDATION_FAILED` on `name`.
 - The conflicts are 409 `WORK_ITEM_TYPE_CHANGED` and `WORK_ITEM_TYPE_NAME_TAKEN`, and for priorities
   `WORK_ITEM_PRIORITY_CHANGED` and `WORK_ITEM_PRIORITY_NAME_TAKEN`.
-- The only type that a restricted project offers cannot be deleted, also while the project is in the Trash. That
-  answers 409 `WORK_ITEM_TYPE_IN_USE`.
+- A type or priority that a work item has cannot be deleted, nor can the only type that a restricted project offers. The
+  Trash counts too. That answers 409 `WORK_ITEM_TYPE_IN_USE` or `WORK_ITEM_PRIORITY_IN_USE`.
 
 A project chooses among the types and has labels of its own:
 
@@ -822,7 +823,42 @@ no migration. The paths follow `/api/v1/workspaces/{workspaceId}`.
 - The conflicts are 409 `CUSTOM_FIELD_KEY_TAKEN`, `CUSTOM_FIELD_CHANGED`, and `FIELD_CONFIGURATION_CHANGED` when `revision` is
   no longer that of the project or list. In a list it covers the fields of the project too.
 - 409 `CUSTOM_FIELD_IN_USE` refuses to delete a field that a project or list enables or a transition requires, and to
-  remove an option or narrow a limit that a default needs. What is in the Trash counts too.
+  remove an option, narrow a limit or change a currency that a default needs. What is in the Trash counts too.
+- Deleting a field ends the grants of `work_item.view_field` and `work_item.edit_field` for its key in every role.
+
+#### Work items
+
+A work item belongs to one list and has a key that is unique in its project, such as `ATL-142`. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/lists/{listId}/work-item-form` | `work_item.create` there | Shows what a new work item can be, and what it gets without a choice |
+| `GET …/lists/{listId}/assignable-members?query=ada` | Reaching the list | Lists the members who could be assigned there |
+| `POST …/work-items` with `{"listId": "<list ID>", "title": "Sign in fails"}` | `work_item.create` there, and `work_item.edit_field` for any value but the title, type and status | Creates a work item |
+| `GET …/work-items?projectId=<project ID>&listId=<list ID>&query=sign` | Member | Lists the work items that the caller may view, the newest first, without descriptions |
+| `GET …/work-items/{itemId}` | `work_item.view` | Shows a work item |
+| `GET …/work-item-addresses/{key}` | `work_item.view` | Finds a work item by a current or former key, in any case |
+| `PATCH …/work-items/{itemId}` with `{"updatedAt": "<updatedAt>", "priorityId": "<priority ID>"}` | `work_item.edit_field` for each field that changes | Changes the given fields, all or none |
+| `GET …/work-items/{itemId}/activities?cursor=<nextCursor>` | `work_item.view` | Shows the history, the newest entry first |
+
+- A field that the caller may not view with `work_item.view_field` is absent. The title, key, status, place, creator and
+  dates of the record need only `work_item.view`. `editableFields` names what the caller may change.
+- A right counts for the work item as it was before the change, and for a new one with the caller as its creator. One that is
+  missing refuses the whole request. A field that has the value already needs none, unless the caller may not view it.
+- Work starts in a status that counts as `not_started`. Only a workflow without one starts at its first status. A list
+  without an [effective workflow](#workflows) holds no work items and answers 409 `LIST_WITHOUT_WORKFLOW`.
+- `assignees` are up to 50 user IDs, and `primaryAssigneeId` is one of them. New ones have to be members with an enabled Staff
+  identity who could view the work item then. Losing access later leaves an assignment, and leaving the workspace ends it.
+- Dates are written as `YYYY-MM-DD`, with `dueDate` not before `startDate`. An empty text or list ends a value.
+- A required [custom field](#custom-fields) without a default refuses a new work item with 400 `VALIDATION_FAILED` on
+  `customFields.<key>`. Values of custom fields are not stored yet.
+- The conflict is 409 `WORK_ITEM_CHANGED`. Every change adds one entry to the history and an outbox event of the kind
+  `work_item.changed`, in the same transaction. Entries hold the names of their time. A change of a field that the reader
+  may not view now is left out. The [audit trail](#audit-records) records only the refused attempts.
+- A key is never given twice, whatever is purged, and a former identifier of the project works in it too.
+- Start a query for work items at `VisibleRecords` with `workItemAccess` in `internal/data/work_item.go`, so that counts and
+  pages hold nothing that the caller may not view.
 
 #### Workflows
 
@@ -871,14 +907,17 @@ follow `/api/v1/workspaces/{workspaceId}`.
   "replacementId": "<next>"}]`, for each status with work items that the next workflow does not have. Lists with a workflow
   of their own keep their work items as they are when the default changes. Without a next workflow the work items have
   nowhere to go, so the change is refused.
+- A replacement has to have the same `effect` as the status it replaces, otherwise the answer is 409
+  `STATUS_EFFECT_MISMATCH`. Only `workflow.manage` in the whole workspace allows another one. A status without work items is no
+  matter. `replacementIds` in an impact names what the caller may choose for each status. `AccessState.mayReplaceStatus` in
+  `internal/biz/workflow_impact.go` is the only place that decides this.
 - An impact names the projects, lists, statuses with their number of work items, and transitions with the roles that grant
   them. What the caller does not reach and what is in the Trash is only a number in `hiddenProjects` and `hiddenLists`. Work
   items there are counted and moved too. `roles` is empty for whoever may not read the grants.
 - `impactRevision` stands for everything in an impact. When something of it changed since, the change answers 409
   `IMPACT_CHANGED`: look again and decide again. A retirement needs it, and a project or list compares it when present.
 - The history of a work item records such a move with the names of both statuses, the actor and the time. Earlier entries
-  keep the names of their time. The product stores no work items yet: `Store.WorkItems` in `internal/data` reaches them, and
-  `workItems` in `cmd/server` provides it.
+  keep the names of their time.
 - One `updatedAt` covers a workflow with its statuses, transitions and requirements, and every change of them makes it
   later. The conflict is 409 `WORKFLOW_CHANGED`. Grants belong to the role and change its `updatedAt` instead.
 - A transition leads in one direction between two different statuses of the workflow. The way back is another one. A
@@ -909,8 +948,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
   `Workflow.decideTransition` in `internal/biz/transition_check.go`. It answers 409 `STATUS_CHANGED` when the work item
   left the status that the caller saw, 403 without the transition or its grant, 409 `TRANSITION_REQUIREMENTS_UNMET` with
   one entry in `details` for each unmet requirement, and 409 `TRANSITION_CONFIRMATION_REQUIRED`. A policy that blocks
-  counts as an unmet `children_finished` without an `id`. No operation of the product submits one before work items
-  exist.
+  counts as an unmet `children_finished` without an `id`. No operation of the product submits one yet.
 - A name that another workflow of the workspace has answers 409 `WORKFLOW_NAME_TAKEN`, and one that another
   status of the workflow has 409 `STATUS_NAME_TAKEN`.
 - A workflow that a project or list names cannot be deleted, also when that is in the [Trash](#trash), because it can
@@ -1046,8 +1084,8 @@ function returns.
 Two entry points are still missing. No operation issues storage links yet, so
 `tests/storage` requests them from a fixture that calls `internal/storage`.
 When the attachment operations exist, test the links through those instead.
-Work items are missing too, so `tests/migration` checks conditional grants,
-lists of records, submitted transitions and background changes against a server built with the tag
+Work items have no transitions, relationships and sub-items yet, so `tests/migration` checks these,
+filters by hidden fields and background changes against a server built with the tag
 `resourcefixture`. Its operations are in
 `cmd/server/internal/resourcefixture`, and the test creates their tables.
 
@@ -1172,7 +1210,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup

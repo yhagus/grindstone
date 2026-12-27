@@ -53,16 +53,21 @@ func (s *FieldActivationService) replace(ctx context.Context, workspaceID string
 }
 
 func fieldConfigurationView(c biz.FieldConfiguration) (*v1.FieldConfiguration, error) {
-	view := &v1.FieldConfiguration{Revision: c.Revision}
-	for _, f := range c.Fields {
+	fields, err := configuredFieldViews(c.Fields)
+	return &v1.FieldConfiguration{Revision: c.Revision, Fields: fields}, err
+}
+
+func configuredFieldViews(fields []biz.ConfiguredField) ([]*v1.FieldConfiguration_Field, error) {
+	views := make([]*v1.FieldConfiguration_Field, len(fields))
+	for i, f := range fields {
 		value, err := fieldValueView(f.Default)
 		if err != nil {
 			return nil, err
 		}
-		view.Fields = append(view.Fields, &v1.FieldConfiguration_Field{Field: customFieldView(f.Field), Source: string(f.Source),
-			IsEnabled: f.Enabled, IsRequired: f.Required, DefaultValue: value})
+		views[i] = &v1.FieldConfiguration_Field{Field: customFieldView(f.Field), Source: string(f.Source),
+			IsEnabled: f.Enabled, IsRequired: f.Required, DefaultValue: value}
 	}
-	return view, nil
+	return views, nil
 }
 
 func fieldValueView(value biz.FieldValue) (*structpb.Value, error) {

@@ -1,0 +1,208 @@
+package biz
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// ActivityKind says what an entry in the history of a work item is about.
+type ActivityKind string
+
+const (
+	ItemCreated ActivityKind = "created"
+	ItemUpdated ActivityKind = "updated"
+	// StatusReplaced is a change of the status that came with one of the workflow.
+	StatusReplaced ActivityKind = "status_replaced"
+)
+
+// WorkItemActivity is an entry in the history of a work item. Nothing changes it later
+// but the end of the account of its actor.
+type WorkItemActivity struct {
+	ID, WorkspaceID, ItemID string
+	Kind                    ActivityKind
+	// Actor is empty once the user is deleted.
+	Actor   NamedReference
+	At      time.Time
+	Changes []FieldChange
+}
+
+// FieldChange is one field of a WorkItemActivity.
+type FieldChange struct {
+	// Field is the key that ViewWorkItemField names, or that of the title or the status.
+	Field string
+	// Before and After are nil for no value, a string, a NamedReference or a
+	// []NamedReference. A stored one is what encoding/json reads of these. They hold the
+	// names of the time of the change.
+	Before, After any
+}
+
+// newItemActivity returns the entry about changes for the item, with a new UUIDv7.
+func newItemActivity(kind ActivityKind, i WorkItem, actor Actor, changes []FieldChange) (WorkItemActivity, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return WorkItemActivity{}, err
+	}
+	return WorkItemActivity{ID: id.String(), WorkspaceID: i.WorkspaceID, ItemID: i.ID, Kind: kind, Actor: NamedReference{ID: actor.UserID},
+		At: time.Now().UTC(), Changes: changes}, nil
+}
+
+// itemFieldValues are the fields that the history follows, in the order in which people see
+// them. A field without a value is nil.
+var itemFieldValues = []struct {
+	key   string
+	value func(WorkItem) any
+}{
+	{titleField, func(i WorkItem) any { return textValue(i.Title) }},
+	{StatusItemField, func(i WorkItem) any { return referenceValue(NamedReference{i.Status.ID, i.Status.Name}) }},
+	{DescriptionField, func(i WorkItem) any { return textValue(i.Description) }},
+	{TypeItemField, func(i WorkItem) any { return referenceValue(i.Type) }},
+	{PriorityItemField, func(i WorkItem) any { return referenceValue(i.Priority) }},
+	{LabelsField, func(i WorkItem) any { return referencesValue(i.Labels) }},
+	{AssigneesField, func(i WorkItem) any { return referencesValue(i.assigned()) }},
+	{PrimaryField, func(i WorkItem) any { return referenceValue(i.primary()) }},
+	{StartDateField, func(i WorkItem) any { return textValue(i.StartDate) }},
+	{DueDateField, func(i WorkItem) any { return textValue(i.DueDate) }},
+	{ReviewLinkItemField, func(i WorkItem) any { return textValue(i.ReviewLink) }},
+}
+
+func textValue(text string) any {
+	if text == "" {
+		return nil
+	}
+	return text
+}
+
+func referenceValue(r NamedReference) any {
+	if r.ID == "" {
+		return nil
+	}
+	return r
+}
+
+func referencesValue(references []NamedReference) any {
+	if len(references) == 0 {
+		return nil
+	}
+	return references
+}
+
+// itemChanges returns the fields in which after differs from before.
+func itemChanges(before, after WorkItem) []FieldChange {
+	var changes []FieldChange
+	for _, f := range itemFieldValues {
+		if was, is := f.value(before), f.value(after); !reflect.DeepEqual(was, is) {
+			changes = append(changes, FieldChange{Field: f.key, Before: was, After: is})
+		}
+	}
+	return changes
+}
+
+// activityWriter adds to the history of work items.
+type activityWriter interface {
+	InsertActivity(ctx context.Context, a WorkItemActivity) error
+}
+
+// ActivityView says which entries of a history a reader may see. An entry about nothing
+// but hidden fields is not there for them.
+type ActivityView struct {
+	// AllFields is set when no field is hidden, and Fields are the keys of the visible ones
+	// otherwise.
+	AllFields bool
+	Fields    []string
+}
+
+// activityReader reads the history of work items.
+type activityReader interface {
+	// Activities returns limit entries of the history of the work item that the view shows,
+	// the newest first, after the one with the ID after, or from the newest one when that is
+	// empty. It returns UnknownCursor when the work item has no such entry.
+	Activities(ctx context.Context, workspaceID, itemID string, view ActivityView, after string, limit int) ([]WorkItemActivity, error)
+}
+
+// activityView returns what d lets a reader see of the history.
+func (d Decision) activityView() ActivityView {
+	if d.Permits(Action{Permission: ViewWorkItemField}) {
+		return ActivityView{AllFields: true}
+	}
+	visible := []string{titleField, StatusItemField}
+	for g := range d.grants {
+		if g.Permission == ViewWorkItemField && g.Target != "" && d.viewsItemField(g.Target) {
+			visible = append(visible, g.Target)
+		}
+	}
+	return ActivityView{Fields: visible}
+}
+
+// Activities returns limit entries of the history of the work item with id, the newest
+// first, after the one with the ID after, and whether there are more. It leaves out the
+// changes of fields that the actor may not view now, and the entries that hold no other.
+// It returns UnknownCursor when after is no entry of this history.
+func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspaceID, id, after string, limit int) (page []WorkItemActivity, more bool, err error) {
+	err = uc.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		i, err := r.WorkItem(ctx, workspace.ID, id)
+		if err != nil {
+			return err
+		}
+		reached, err := reachWorkItem(ctx, r, actor, i)
+		if err != nil {
+			return err
+		}
+		page, err = r.Activities(ctx, workspace.ID, i.ID, reached.rights.activityView(), after, limit+1)
+		if err != nil {
+			return err
+		}
+		if more = len(page) > limit; more {
+			page = page[:limit]
+		}
+		for n := range page {
+			page[n].Changes = slices.DeleteFunc(page[n].Changes, func(c FieldChange) bool { return !reached.Views(c.Field) })
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	return page, more, nil
+}
+
+// WorkItemChangedEvent tells the consumers of the outbox about a new entry in the history of a
+// work item. Read the entry by its ID, under the rights of whoever is to see it.
+const WorkItemChangedEvent = "work_item.changed"
+
+// RecordedActivity names a stored entry in the history of a work item.
+type RecordedActivity struct{ ID, ItemID string }
+
+// announceActivities records an event of the kind WorkItemChangedEvent for each of
+// activities, inside the transaction that stored them.
+func announceActivities(ctx context.Context, w OutboxWriter, outbox *Outbox, workspaceID string, activities []RecordedActivity) error {
+	messages := make([]OutboxMessage, len(activities))
+	for i, a := range activities {
+		payload, err := json.Marshal(map[string]string{"workspaceId": workspaceID, "itemId": a.ItemID, "activityId": a.ID})
+		if err != nil {
+			return err
+		}
+		messages[i] = OutboxMessage{Kind: WorkItemChangedEvent, Payload: payload}
+	}
+	return outbox.RecordAll(ctx, w, messages)
+}
+
+// recordItemActivity adds an entry about changes to the history of i and announces it.
+func (uc WorkItemUsecase) recordItemActivity(ctx context.Context, w WorkItemWriter, kind ActivityKind, i WorkItem, actor Actor, changes []FieldChange) error {
+	a, err := newItemActivity(kind, i, actor, changes)
+	if err != nil {
+		return err
+	}
+	if err := w.InsertActivity(ctx, a); err != nil {
+		return err
+	}
+	return announceActivities(ctx, w, uc.Outbox, i.WorkspaceID, []RecordedActivity{{a.ID, a.ItemID}})
+}

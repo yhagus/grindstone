@@ -36,8 +36,8 @@ type WorkItemChoice struct {
 type choiceRules struct {
 	// limit is how many a workspace can have. The request that orders them has room
 	// for no more.
-	limit              int
-	changed, nameTaken Failure
+	limit                     int
+	changed, nameTaken, inUse Failure
 	// detail names the ID of a choice in the audit trail.
 	detail                          string
 	create, update, reorder, delete AuditAction
@@ -48,7 +48,7 @@ type choiceRules struct {
 func (k ChoiceKind) rules() choiceRules {
 	if k == PriorityChoice {
 		return choiceRules{
-			limit: 50, changed: PriorityChanged, nameTaken: PriorityNameTaken, detail: "priority_id",
+			limit: 50, changed: PriorityChanged, nameTaken: PriorityNameTaken, inUse: PriorityInUse, detail: "priority_id",
 			create: AuditPriorityCreate, update: AuditPriorityUpdate, reorder: AuditPriorityReorder, delete: AuditPriorityDelete,
 			seeds: []WorkItemChoice{
 				{Name: "Urgent", Icon: "octagon-alert", Color: "#e5484d"},
@@ -60,7 +60,7 @@ func (k ChoiceKind) rules() choiceRules {
 		}
 	}
 	return choiceRules{
-		limit: 100, changed: WorkItemTypeChanged, nameTaken: WorkItemTypeNameTaken, detail: "type_id",
+		limit: 100, changed: WorkItemTypeChanged, nameTaken: WorkItemTypeNameTaken, inUse: WorkItemTypeInUse, detail: "type_id",
 		create: AuditWorkItemTypeCreate, update: AuditWorkItemTypeUpdate, reorder: AuditWorkItemTypeReorder, delete: AuditWorkItemTypeDelete,
 		seeds: []WorkItemChoice{
 			{Name: "Task", Icon: "list-checks", Color: "#3e63dd"},
@@ -160,6 +160,9 @@ type WorkItemChoiceWriter interface {
 	// IsOnlyTypeOfProject reports whether a restricted project, also one in the Trash,
 	// offers no other type.
 	IsOnlyTypeOfProject(ctx context.Context, workspaceID, typeID string) (bool, error)
+	// IsWorkItemChoiceUsed reports whether a work item, also one in the Trash, has the
+	// choice.
+	IsWorkItemChoiceUsed(ctx context.Context, kind ChoiceKind, workspaceID, id string) (bool, error)
 	// DeleteWorkItemChoice removes a choice that nothing needs. A restricted project
 	// no longer offers it.
 	DeleteWorkItemChoice(ctx context.Context, kind ChoiceKind, workspaceID, id string) error

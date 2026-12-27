@@ -121,10 +121,11 @@ func (uc CustomFieldUsecase) Update(ctx context.Context, actor Actor, workspaceI
 		replace(&f.Name, patch.Name)
 		replace(&f.Description, patch.Description)
 		if patch.Config != nil {
-			if f.Config, err = f.Type.configured(*patch.Config, f.Config); err != nil {
+			former := f.Config
+			if f.Config, err = f.Type.configured(*patch.Config, former); err != nil {
 				return err
 			}
-			if err := requireFitting(ctx, w, f); err != nil {
+			if err := requireFitting(ctx, w, former, f); err != nil {
 				return err
 			}
 		}
@@ -141,15 +142,19 @@ func (uc CustomFieldUsecase) Update(ctx context.Context, actor Actor, workspaceI
 }
 
 // requireFitting returns CustomFieldInUse when something stored does not fit the
-// options or limits that f is about to have. It is the one place that decides whether a
+// configuration that f is about to have instead of former. An amount means another one in
+// another currency, so it never fits that. It is the one place that decides whether a
 // field can change like that.
-func requireFitting(ctx context.Context, w CustomFieldWriter, f CustomField) error {
+func requireFitting(ctx context.Context, w CustomFieldWriter, former FieldConfig, f CustomField) error {
 	if !f.Type.hasOptions() && !f.Type.isNumeric() {
 		return nil
 	}
 	defaults, err := w.FieldDefaults(ctx, f)
 	if err != nil {
 		return err
+	}
+	if len(defaults) > 0 && f.Config.Currency != former.Currency {
+		return CustomFieldInUse
 	}
 	for _, stored := range defaults {
 		// These types refer to nobody.
@@ -162,7 +167,8 @@ func requireFitting(ctx context.Context, w CustomFieldWriter, f CustomField) err
 	return nil
 }
 
-// Delete removes the field with id, unless requireUnusedField refuses it.
+// Delete removes the field with id and the grants for its key in every role, unless
+// requireUnusedField refuses it. Taking away needs no right over the roles.
 func (uc CustomFieldUsecase) Delete(ctx context.Context, actor Actor, workspaceID, id string) (err error) {
 	id = strings.ToLower(id)
 	event := AuditEvent{Action: AuditCustomFieldDelete, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"field_id": id}}
@@ -176,8 +182,24 @@ func (uc CustomFieldUsecase) Delete(ctx context.Context, actor Actor, workspaceI
 		if err := requireUnusedField(ctx, w, f); err != nil {
 			return err
 		}
+		revoked, err := w.RevokeField(ctx, f)
+		if err != nil {
+			return err
+		}
+		if len(revoked) > 0 {
+			event.Details["grants"] = fieldGrantDetails(revoked)
+		}
 		return w.DeleteCustomField(ctx, f)
 	})
+}
+
+// fieldGrantDetails is roleGrantDetails for grants of more than one permission.
+func fieldGrantDetails(grants []RoleGrant) []map[string]string {
+	details := roleGrantDetails(grants)
+	for i, g := range grants {
+		details[i]["permission"] = g.Grant.Permission
+	}
+	return details
 }
 
 // requireUnusedField returns CustomFieldInUse while a project or list enables f or a

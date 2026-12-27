@@ -2286,9 +2286,11 @@ type WorkflowImpact_Status struct {
 	StatusId string                 `protobuf:"bytes,1,opt,name=status_id,json=statusId,proto3" json:"status_id,omitempty"`
 	Name     string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// The work items in it, wherever they are.
-	Items         int32 `protobuf:"varint,3,opt,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Items int32 `protobuf:"varint,3,opt,name=items,proto3" json:"items,omitempty"`
+	// The statuses to which the caller may move them, in the order of the workflow.
+	ReplacementIds []string `protobuf:"bytes,4,rep,name=replacement_ids,json=replacementIds,proto3" json:"replacement_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *WorkflowImpact_Status) Reset() {
@@ -2340,6 +2342,13 @@ func (x *WorkflowImpact_Status) GetItems() int32 {
 		return x.Items
 	}
 	return 0
+}
+
+func (x *WorkflowImpact_Status) GetReplacementIds() []string {
+	if x != nil {
+		return x.ReplacementIds
+	}
+	return nil
 }
 
 // Transition is one that the work in the lists loses.
@@ -3006,7 +3015,7 @@ const file_api_workspace_v1_workflow_proto_rawDesc = "" +
 	"workflowId\x12A\n" +
 	"\n" +
 	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12=\n" +
-	"\x03ids\x18\x04 \x01(\v2#.api.workspace.v1.WorkflowStatusIdsB\x06\xbaH\x03\xc8\x01\x01R\x03ids\"\x95\x05\n" +
+	"\x03ids\x18\x04 \x01(\v2#.api.workspace.v1.WorkflowStatusIdsB\x06\xbaH\x03\xc8\x01\x01R\x03ids\"\xbe\x05\n" +
 	"\x0eWorkflowImpact\x12'\n" +
 	"\x0fimpact_revision\x18\x01 \x01(\tR\x0eimpactRevision\x12B\n" +
 	"\bprojects\x18\x02 \x03(\v2&.api.workspace.v1.WorkflowImpact.PlaceR\bprojects\x12'\n" +
@@ -3017,11 +3026,12 @@ const file_api_workspace_v1_workflow_proto_rawDesc = "" +
 	"\vtransitions\x18\a \x03(\v2+.api.workspace.v1.WorkflowImpact.TransitionR\vtransitions\x1a+\n" +
 	"\x05Place\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x1aO\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x1ax\n" +
 	"\x06Status\x12\x1b\n" +
 	"\tstatus_id\x18\x01 \x01(\tR\bstatusId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05items\x18\x03 \x01(\x05R\x05items\x1az\n" +
+	"\x05items\x18\x03 \x01(\x05R\x05items\x12'\n" +
+	"\x0freplacement_ids\x18\x04 \x03(\tR\x0ereplacementIds\x1az\n" +
 	"\n" +
 	"Transition\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12$\n" +

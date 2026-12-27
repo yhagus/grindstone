@@ -80,6 +80,9 @@ message ProjectView {
   google.protobuf.Timestamp updated_at = 14;
   // What lists without a workflow of their own have. Empty for none.
   string workflow_id = 15;
+  // The work items that the caller may view, without the archived ones. Only a request for
+  // one project counts them.
+  optional int32 work_item_count = 16;
 }
 
 message ListProjectsRequest {

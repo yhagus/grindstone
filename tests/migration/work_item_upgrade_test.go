@@ -35,6 +35,7 @@ func TestWorkItemUpgrade(t *testing.T) {
 		workspaceID string
 		after       []string
 	}
+	working := []string{"list.create", "project.create", "project.delete", "trash.purge", "work_item.create", "work_item.edit_field", "work_item.view", "workflow.manage"}
 	roles := []upgraded{
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e1", Name: "Boss", Preset: "owner", Permissions: []string{"folder.view", "project.update", "workspace.update"}},
 			workspaceID, []string{"field.manage", "folder.view", "project.update", "work_item.configure", "workspace.update"}},
@@ -45,6 +46,7 @@ func TestWorkItemUpgrade(t *testing.T) {
 		// A custom role is no preset, whatever it grants.
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e4", Name: "Editor", Permissions: []string{"workspace.update"}},
 			workspaceID, []string{"workspace.update"}},
+		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e6", Name: "Worker", Permissions: working}, workspaceID, working},
 		// This preset lost workspace.update.
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e5", Name: "Admin", Preset: "admin", Permissions: []string{"membership.invite"}},
 			customizedID, []string{"membership.invite"}},
@@ -53,6 +55,7 @@ func TestWorkItemUpgrade(t *testing.T) {
 		state.InsertWorkspaceRole(t, r.workspaceID, r.StoredRole)
 	}
 	state.AssignRole(t, workspaceID, workspaceID, owner.ID, roles[0].ID)
+	state.AssignRole(t, workspaceID, workspaceID, owner.ID, roles[4].ID)
 	const projectID, listID = "01930000-0000-7000-8000-0000000000d1", "01930000-0000-7000-8000-0000000000d2"
 	state.InsertProject(t, workspaceID, projectID, "LEGACY", listID, "Existing")
 
@@ -69,7 +72,8 @@ func TestWorkItemUpgrade(t *testing.T) {
 				t.Errorf("%s %s grants %v, want %v", when, r.Name, got, want)
 			}
 		}
-		for _, table := range []string{"work_item_types", "work_item_priorities", "project_work_item_types", "project_labels", "custom_fields", "field_activations"} {
+		for _, table := range []string{"work_item_types", "work_item_priorities", "project_work_item_types", "project_labels", "custom_fields", "field_activations", "work_items",
+			"work_item_assignees", "work_item_labels", "work_item_keys", "work_item_activities"} {
 			if got := state.HasTable(t, table); got != migrated {
 				t.Errorf("%s the table %s exists = %t, want %t", when, table, got, migrated)
 			}
@@ -95,6 +99,18 @@ func TestWorkItemUpgrade(t *testing.T) {
 		s.choice(t, priorityCatalog, s.owner, `{"name":"Used","color":"#123abc"}`, 201, "")
 		s.restrictTypes(t, s.owner, projectID, s.offers(t, projectID).UpdatedAt, []string{used.ID}, 200, "")
 		s.label(t, s.owner, projectID, `{"name":"Used","color":"#123abc"}`, 201, "")
+		started, _ := s.category(t, s.owner, `{"name":"Unstarted","color":"#123abc"}`, 201, "")
+		w, _ := s.design(t, s.owner, `{"name":"Used","statuses":[`+newStatus("Open", "#123abc", started.ID)+`]}`, 201, "")
+		legacy := s.refreshed(t, project{ID: projectID})
+		legacy, _ = s.patch(t, s.owner, legacy, selects(w.ID), 200, "")
+		if first := s.newItem(t, listID, "Used", assignment(owner.ID, owner.ID)); first.Key != "LEGACY-1" {
+			t.Errorf("the key is %s, want LEGACY-1", first.Key)
+		}
+		// The former release knows no identifier without a project.
+		purged, _ := s.project(t, s.owner, "PURGED", selects(w.ID), 201, "")
+		s.newItem(t, s.list(t, purged, "List", "").ID, "Purged", "")
+		s.purge(t, s.owner, s.discard(t, s.owner, "project", purged.ID), 204, "")
+		s.patch(t, s.owner, legacy, selects(""), 409, "STATUS_REPLACEMENT_REQUIRED")
 		s.enable(t, "projects/"+projectID, activation(s.field(t, "used", "Used", "text", ""), true, true, `"Used"`))
 	}()
 	rollBack()

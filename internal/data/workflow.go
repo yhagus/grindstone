@@ -60,13 +60,13 @@ func requirementDocuments(requirements []biz.Requirement) []requirementDocument 
 
 // WithWorkflowSnapshot implements biz.WorkflowRepo.
 func (s *Store) WithWorkflowSnapshot(ctx context.Context, fn func(biz.WorkflowSnapshot) error) error {
-	return s.withItemSnapshot(ctx, func(snapshot itemSnapshot) error { return fn(snapshot) })
+	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
 }
 
 // WithWorkflowTransaction runs fn in a transaction covering the workflows of a
 // workspace.
 func (s *Store) WithWorkflowTransaction(ctx context.Context, fn func(biz.WorkflowWriter) error) error {
-	return s.withItemTransaction(ctx, func(w itemWriter) error { return fn(w) })
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
 }
 
 // Workflow implements the reading of one workflow in biz.WorkflowSnapshot and
@@ -198,15 +198,20 @@ func (w workspaceWriter) RevokeTransitions(ctx context.Context, workspaceID stri
 	for i, t := range transitions {
 		targets[i] = t.Target()
 	}
-	tx := w.tx.WithContext(ctx)
+	return revokeTargets(w.tx.WithContext(ctx), workspaceID, []string{biz.TransitionWorkItem}, targets)
+}
+
+// revokeTargets removes every grant of permissions for one of targets from the roles of the
+// workspace, whose UpdatedAt becomes later, and returns what it removed by role.
+func revokeTargets(tx *gorm.DB, workspaceID string, permissions, targets []string) ([]biz.RoleGrant, error) {
 	var rows []workspaceGrant
 	err := tx.Raw(`WITH revoked AS (
 			DELETE FROM role_permissions USING roles
 			WHERE roles.id = role_permissions.role_id AND roles.workspace_id = ?
-				AND role_permissions.permission = ? AND role_permissions.target = ANY(?::text[])
+				AND role_permissions.permission = ANY(?::text[]) AND role_permissions.target = ANY(?::text[])
 			RETURNING role_permissions.*
 		)
-		SELECT * FROM revoked ORDER BY role_id, target, condition`, workspaceID, biz.TransitionWorkItem, anyOf(targets)).Scan(&rows).Error
+		SELECT * FROM revoked ORDER BY role_id, permission, target, condition`, workspaceID, anyOf(permissions), anyOf(targets)).Scan(&rows).Error
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}

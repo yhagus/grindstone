@@ -114,12 +114,21 @@ async function findRoleIds(
   return names.map((name) => roles.find((role) => role.name === name)?.id ?? `no role ${name}`);
 }
 
-/** Runs `task` in a session of its own, ends that session and returns what `task` returned. */
+/** Runs `task` as the administrator, like `asUser`. */
 export async function asAdministrator<Result>(
   request: APIRequestContext,
   task: (headers: AuthorizationHeader) => Promise<Result>,
 ): Promise<Result> {
-  const headers = await signInElsewhere(request, administrator);
+  return asUser(request, administrator, task);
+}
+
+/** Runs `task` in a session of its own, ends that session and returns what `task` returned. */
+export async function asUser<Result>(
+  request: APIRequestContext,
+  account: Credentials,
+  task: (headers: AuthorizationHeader) => Promise<Result>,
+): Promise<Result> {
+  const headers = await signInElsewhere(request, account);
   const result = await task(headers);
   expect((await request.post(LOGOUT_URL, { headers })).status()).toBe(204);
 

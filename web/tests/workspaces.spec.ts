@@ -262,12 +262,13 @@ test("fits a narrow screen", async ({ page, request }) => {
   await submitSignInForm(page, creator);
   await expect(page.getByRole("heading", { name: ENGLISH.staff })).toBeVisible();
 
-  for (const path of ["/", "/workspaces/new", `/${workspace.slug}`]) {
+  for (const path of ["/", "/workspaces/new", `/${workspace.slug}`, `/${workspace.slug}/members`]) {
     await page.goto(path);
     await expect(
       page
         .getByRole("link", { name: "Atlas" })
-        .or(page.getByRole("textbox", { name: ENGLISH.address })),
+        .or(page.getByRole("textbox", { name: ENGLISH.address }))
+        .first(),
     ).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

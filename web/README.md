@@ -183,6 +183,9 @@ The address of a workspace is its first path segment, such as `/atlas`. `app/pag
 - `useWorkspaceAddress()` gives the same workspace to a component elsewhere on the page. After a change, call its `replaceWorkspace()` with the answer of the API.
 - A former address is replaced by the current one, with the rest of the link. The page stays as it is when its workspace moves, and starts afresh for another workspace.
 - An address without a workspace and one that the user may not open look the same, because the API does not tell them apart. A visitor who is not signed in goes to `/login` first, also for an address where nothing is.
+- When the API answers 404 to a request with the `workspaceId` of the open workspace, `useWorkspaceAccess()` asks for the workspace again. If the user is no longer a member, the page and everything it loaded give way to the same "not available" state. A page there needs no code for this. Start the keys of its data with `workspace:<id>:`.
+
+Members see each other at `/atlas/members` and can leave there. The owner also invites and removes people on that page. No mail is sent: an invitation waits on the Staff dashboard of the account with that address. Someone without an account has to be [admitted to the installation](../README.md#admission) first.
 
 A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 

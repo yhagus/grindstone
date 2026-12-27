@@ -113,8 +113,9 @@ type NewProject struct {
 }
 
 // Create stores a project with one list at its root. It needs CreateProject in
-// the whole workspace. In a private project the creator holds the roles that
-// decide for them in the workspace. Create returns ProjectIdentifierTaken for an
+// the whole workspace, and AssignWorkspaceRoles there as well for a private one, in
+// which the creator holds the roles that decide for them in the workspace. Create
+// returns ProjectIdentifierTaken for an
 // identifier that another project of the workspace has or had, UnknownTimeZone,
 // and ProjectLeadIneligible or ProjectAssigneeIneligible unless these are members
 // with an enabled Staff identity who reach the project.
@@ -147,6 +148,11 @@ func (uc ProjectUsecase) Create(ctx context.Context, actor Actor, workspaceID st
 		workspace, err := lockWorkspaceFor(ctx, w, actor, workspaceID, CreateProject, named(p.LeadID, p.DefaultAssigneeID)...)
 		if err != nil {
 			return err
+		}
+		if n.Private {
+			if err := requirePermission(ctx, w, actor, workspace.ID, workspace.ID, AssignWorkspaceRoles); err != nil {
+				return err
+			}
 		}
 		p.WorkspaceID, list.WorkspaceID = workspace.ID, workspace.ID
 		if err := requireTimeZone(p.TimeZone); err != nil {

@@ -443,6 +443,18 @@ func testPrivateProjects(t *testing.T, a identityAdmin) {
 	_, b = s.project(t, admin, "LEAD", `"visibility":"private","leadId":"`+s.w.OwnerID+`"`, 400, "VALIDATION_FAILED")
 	requireField(t, b, "leadId")
 
+	t.Run("the creator may not assign roles", func(t *testing.T) {
+		_, founder := s.member(t, "project-hiding-founder", s.role(t, "Founder", all("project.create", "folder.view")...))
+		before, seen := a.state.ProjectRows(t), a.audited(t)
+		s.project(t, founder, "FOUND", `"visibility":"private"`, 403, "AUTH_FORBIDDEN")
+		if got := a.state.ProjectRows(t); got != before {
+			t.Errorf("the refusal changed the records from %+v to %+v", before, got)
+		}
+		requireAudit(t, a, seen, "project.create", "failure AUTH_FORBIDDEN "+s.w.ID+` {"name": "FOUND", "identifier": "FOUND", "visibility": "private"}`)
+		s.requireHeld(t, "project-hiding "+s.w.ID+" Owner", "project-hiding-member "+s.w.ID+" Member", "project-hiding-admin "+s.w.ID+" Admin",
+			"project-hiding-admin "+hidden.ID+" Admin", "project-hiding-founder "+s.w.ID+" Founder")
+		s.project(t, founder, "FOUND", "", 201, "")
+	})
 	t.Run("a role in the project opens it", func(t *testing.T) {
 		guest, token := s.member(t, "project-hiding-guest")
 		s.requireHidden(t, token, hidden)

@@ -830,7 +830,7 @@ export interface paths {
         /** @description Lists the projects of a workspace by name, only those where the caller may view all folders, pages or work items. The total counts no others. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member. */
         get: operations["ProjectService_ListProjects"];
         put?: never;
-        /** @description Creates a project with one list at its root. Needs project.create in the whole workspace. The caller leads the project unless leadId names somebody else or is empty. In a private project the caller holds the roles that decide for them in the workspace, and nobody else has access. Fails with 409 PROJECT_IDENTIFIER_TAKEN for an identifier that another project of the workspace has or had, and with 400 VALIDATION_FAILED on leadId or defaultAssigneeId for anyone but a member with an enabled Staff identity who may see the project. */
+        /** @description Creates a project with one list at its root. Needs project.create in the whole workspace, and membership.assign_roles there as well for a private project. The caller leads the project unless leadId names somebody else or is empty. In a private project the caller holds the roles that decide for them in the workspace, and nobody else has access. Fails with 409 PROJECT_IDENTIFIER_TAKEN for an identifier that another project of the workspace has or had, and with 400 VALIDATION_FAILED on leadId or defaultAssigneeId for anyone but a member with an enabled Staff identity who may see the project. */
         post: operations["ProjectService_CreateProject"];
         delete?: never;
         options?: never;

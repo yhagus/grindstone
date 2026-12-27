@@ -5,6 +5,7 @@ import type { components } from "../app/generated/api";
 import { confirmAction } from "./support/accessManagement";
 import { asUser, createUser } from "./support/accounts";
 import { findFaintParts } from "./support/contrast";
+import { openUserMenu } from "./support/dashboards";
 import { apiUrl } from "./support/environment";
 import { PHONE } from "./support/navigation";
 import { leaveTab, returnToTab } from "./support/session";
@@ -335,6 +336,49 @@ for (const text of ROLE_LANGUAGES) {
       await expect(otherTab.getByRole("alert")).toHaveCount(0);
     });
 
+    test("asks before the user leaves an edit behind", async ({ page, request }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const role = await createRole(request, workspace, owner, "Developer");
+      await page.goto(`/${workspace.slug}/roles`);
+      await submitSignInForm(page, owner, text);
+      const question = page.getByRole("dialog", { name: text.leaveQuestion });
+      const toList = page
+        .getByRole("navigation", { name: /^(Breadcrumbs|Jejak halaman)$/ })
+        .getByRole("link", { name: text.roles });
+      const invite = permissionBox(page, permissions.invite);
+
+      // Nothing is edited, and then the edit is saved.
+      await openRole(page, "Developer", text);
+      await toList.click();
+      await openRole(page, "Developer", text);
+      await invite.check();
+      await saveRole(page, text);
+      await toList.click();
+      await openRole(page, "Developer", text);
+
+      await invite.uncheck();
+      await toList.click();
+      await question.getByRole("button", { name: text.stay }).click();
+      await expect(question).toHaveCount(0);
+      await expect(invite).not.toBeChecked();
+      await page.goBack();
+      await expect(question).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(question).toHaveCount(0);
+      await expect(page).toHaveURL(`/${workspace.slug}/roles/${role.id}`);
+      await expect(invite).not.toBeChecked();
+
+      await toList.click();
+      await question.getByRole("button", { name: text.leave }).click();
+      await expect(roleRow(page, "Developer", text)).toBeVisible();
+      await expect(page.getByRole("main")).toBeFocused();
+      await expect(page).toHaveURL(`/${workspace.slug}/roles`);
+      expect(await readPermissions(request, workspace, owner, "Developer")).toEqual([
+        "membership.invite",
+      ]);
+    });
+
     test("deletes a role that nobody holds, and explains why another one stays", async ({
       page,
       request,
@@ -452,6 +496,67 @@ test("shows the current role to a user who returns to the tab, and one that is g
   await expect(page.getByRole("heading", { name: ENGLISH.missing })).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Go to the roles" }).click();
   await expect(roleRow(page, "Developer", ENGLISH)).toBeVisible();
+});
+
+test("asks before a tab with an unsaved edit closes", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const role = await createRole(request, workspace, owner, "Developer");
+  await page.goto(`/${workspace.slug}/roles/${role.id}`);
+  await submitSignInForm(page, owner);
+  await permissionBox(page, "Invite people").click();
+
+  const asked = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const question = await asked;
+  expect(question.type()).toBe("beforeunload");
+  await question.dismiss();
+  await expect(permissionBox(page, "Invite people")).toBeChecked();
+
+  await page.getByRole("button", { name: ENGLISH.discard }).click();
+  const closed = page.waitForEvent("close");
+  await page.close({ runBeforeUnload: true });
+  await closed;
+});
+
+test("signs out a user with an unsaved edit without asking", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const role = await createRole(request, workspace, owner, "Developer");
+  await page.goto(`/${workspace.slug}/roles/${role.id}`);
+  await submitSignInForm(page, owner);
+  await permissionBox(page, "Invite people").click();
+
+  await openUserMenu(page);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("drops an unsaved edit without asking when somebody else signs in", async ({
+  page,
+  request,
+  context,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const successor = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const role = await createRole(request, workspace, owner, "Developer");
+  const otherTab = await context.newPage();
+  await otherTab.goto("/login");
+  await page.goto(`/${workspace.slug}/roles/${role.id}`);
+  await submitSignInForm(page, owner);
+  await permissionBox(page, "Invite people").click();
+  const questions: string[] = [];
+  page.on("dialog", async (dialog) => {
+    questions.push(dialog.type());
+    await dialog.accept();
+  });
+
+  await submitSignInForm(otherTab, successor);
+  await expect(
+    page.getByRole("heading", { name: "This workspace is not available" }),
+  ).toBeVisible();
+  expect(questions).toEqual([]);
 });
 
 test("never turns an empty field key into a grant for every field", async ({ page, request }) => {

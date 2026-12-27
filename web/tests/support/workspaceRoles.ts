@@ -176,6 +176,9 @@ export const ROLE_LANGUAGES = [
     saved: "The changes are saved.",
     unsaved: "You have unsaved changes.",
     discard: "Discard my changes",
+    leaveQuestion: "Leave without saving?",
+    leave: "Leave page",
+    stay: "Keep editing",
     changedMeanwhile:
       "Somebody changed this role in the meantime, so nothing is saved yet. The form now shows the current role with your changes on top. Check it, then save again.",
     storedNow: (value: string) => `Stored now: ${value}`,
@@ -240,6 +243,9 @@ export const ROLE_LANGUAGES = [
     saved: "Perubahan sudah disimpan.",
     unsaved: "Ada perubahan yang belum disimpan.",
     discard: "Buang perubahan saya",
+    leaveQuestion: "Tinggalkan halaman tanpa menyimpan?",
+    leave: "Tinggalkan halaman",
+    stay: "Lanjutkan mengedit",
     changedMeanwhile:
       "Seseorang sudah mengubah peran ini sementara itu, jadi belum ada yang disimpan. Formulir sekarang menampilkan peran terbaru dengan perubahan Anda di atasnya. Periksa dahulu, lalu simpan lagi.",
     storedNow: (value: string) => `Tersimpan sekarang: ${value}`,

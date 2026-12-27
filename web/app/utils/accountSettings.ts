@@ -2,7 +2,10 @@
 export interface AccountSettings<Values> {
   /** What applies now: the values of the account, and the changes that it does not have yet. */
   readonly values: ComputedRef<Values>;
-  /** Whether changes need the user: the last attempt to save failed, or `isContested`. They still apply here. */
+  /**
+   * Whether changes need the user, because the last attempt to save failed or because they are
+   * contested. They still apply here.
+   */
   readonly hasProblem: ComputedRef<boolean>;
   /**
    * Whether the account got another value for an unsaved change that an earlier page left behind. That

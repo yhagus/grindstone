@@ -38,6 +38,7 @@ const {
   readProjectConfiguration: () => props.projectConfiguration,
 });
 reportUnsavedEdits(isEdited);
+const listId = computed(() => (props.place.kind === "list" ? props.place.id : undefined));
 const { isSubmitting, error, submit } = useFormSubmission(save);
 
 const rejections = computed(() => readRejections(error.value));
@@ -91,6 +92,7 @@ function handleDiscard(): void {
             :workspace-id="workspaceId"
             :kind="place.kind"
             :row="row"
+            :list-id="listId"
             :rejection="rejections.get(row.field.id)"
             @decide="decide(row.field.id, $event)"
             @change="change(row.field.id, $event)"
@@ -128,6 +130,6 @@ function handleDiscard(): void {
         @discard="handleDiscard"
       />
     </form>
-    <FieldFormPreview :fields="formFields" :is-unsaved="isEdited" />
+    <FieldFormPreview :fields="formFields" :is-unsaved="isEdited" :list-id="listId" />
   </div>
 </template>

@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Settings,
   ShieldCheck,
+  Trash2,
   UsersRound,
 } from "@lucide/vue";
 
@@ -117,6 +118,12 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         icon: Settings,
         isFrequent: true,
         visibleTo: ["workspace.update"],
+      },
+      {
+        id: "trash",
+        path: "/trash",
+        label: defineMessages({ en: "Trash", id: "Sampah" }),
+        icon: Trash2,
       },
     ],
   },

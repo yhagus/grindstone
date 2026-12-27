@@ -29,6 +29,9 @@ export const treeMessages = defineMessages({
       share: "Share",
       restrict: "Restrict access",
       unrestrict: "Lift restriction",
+      archive: "Archive",
+      unarchive: "Unarchive",
+      trash: "Move to Trash",
       createIn: (name: string) => `Create in ${name}`,
       more: (name: string) => `More actions for ${name}`,
     },
@@ -142,8 +145,59 @@ export const treeMessages = defineMessages({
       exceeds:
         "Nothing was changed. Without the restriction, people would get permissions here that your own roles in this folder do not contain. Ask somebody with more permissions in this folder to lift it.",
     },
+    archive: {
+      title: (name: string) => `Archive ${name}`,
+      detail:
+        "The project stays readable at the same addresses and is not on the way to deletion. It leaves the sidebar, and you find it among the archived projects.",
+      effect:
+        "Nothing in it can change until somebody unarchives it, except who has access. It can still be deleted.",
+      submit: "Archive",
+      submitting: "Archiving",
+      done: (name: string) => `${name} is now archived.`,
+      changedMeanwhile:
+        "Nothing was changed, because somebody changed this project in the meantime. Check whether you still want to archive it, then confirm again.",
+    },
+    unarchive: {
+      title: (name: string) => `Unarchive ${name}`,
+      detail: "The project returns to the sidebar of everybody who can open it.",
+      effect: "It can then change again, with the same roles as before.",
+      submit: "Unarchive",
+      submitting: "Unarchiving",
+      done: (name: string) => `${name} is no longer archived.`,
+      changedMeanwhile:
+        "Nothing was changed, because somebody changed this project in the meantime. Check whether you still want to unarchive it, then confirm again.",
+    },
+    trash: {
+      title: (name: string) => `Move ${name} to the Trash`,
+      detail: {
+        project: "Nobody can open the project then, until somebody restores it.",
+        folder: "Nobody can open the folder then, until somebody restores it.",
+        list: "Nobody can open the list then, until somebody restores it.",
+      },
+      /** What goes along, as far as the user sees it. */
+      contents: (folders: number, lists: number) => {
+        const folderCount = folders === 1 ? "1 folder" : `${folders} folders`;
+        const listCount = lists === 1 ? "1 list" : `${lists} lists`;
+        return `Everything in it goes along: ${folderCount} and ${listCount} that you can see, and also what is in it that you cannot see.`;
+      },
+      nothingSeen:
+        "Everything in it goes along. You see nothing in it, but there may be something that is closed to you.",
+      until: (date: string) =>
+        `It can be restored from the Trash until ${date}, by the current setting of this workspace. After that it is deleted for good.`,
+      untilLoading: "Checking how long it can be restored",
+      untilUnknown:
+        "It can be restored from the Trash for a limited time. How long could not be loaded just now.",
+      submit: "Move to Trash",
+      submitting: "Moving to the Trash",
+      done: (name: string) => `${name} is in the Trash.`,
+    },
     notice: {
       notMoved: (name: string) => `${name} was not moved`,
+      droppedMoves: (names: string) =>
+        `What you moved after it was not moved either: ${names}. Move that again if it is still needed.`,
+      notRefreshed: "The project tree could not be refreshed",
+      notRefreshedDetail:
+        "The change is saved, but the server could not be reached after it. What you see may still be the former state.",
       notRenamed: (name: string) => `${name} was not renamed`,
       changedMeanwhile:
         "Somebody changed the tree in the meantime. It now shows the current order. Move it again if that is still needed.",
@@ -198,6 +252,9 @@ export const treeMessages = defineMessages({
       share: "Bagikan",
       restrict: "Batasi akses",
       unrestrict: "Cabut pembatasan",
+      archive: "Arsipkan",
+      unarchive: "Batalkan pengarsipan",
+      trash: "Pindahkan ke Sampah",
       createIn: (name: string) => `Buat di ${name}`,
       more: (name: string) => `Tindakan lain untuk ${name}`,
     },
@@ -311,8 +368,57 @@ export const treeMessages = defineMessages({
       exceeds:
         "Tidak ada yang diubah. Tanpa pembatasan, orang akan mendapat izin di sini yang tidak ada dalam peran Anda sendiri di folder ini. Minta orang yang memiliki izin lebih banyak di folder ini untuk mencabutnya.",
     },
+    archive: {
+      title: (name: string) => `Arsipkan ${name}`,
+      detail:
+        "Proyek tetap dapat dibaca di alamat yang sama dan tidak sedang menuju penghapusan. Proyek keluar dari bilah sisi, dan Anda menemukannya di antara proyek terarsip.",
+      effect:
+        "Isinya tidak dapat diubah sampai seseorang membatalkan pengarsipannya, kecuali siapa yang memiliki akses. Proyek tetap dapat dihapus.",
+      submit: "Arsipkan",
+      submitting: "Mengarsipkan",
+      done: (name: string) => `${name} sekarang diarsipkan.`,
+      changedMeanwhile:
+        "Tidak ada yang diubah, karena seseorang sudah mengubah proyek ini sementara itu. Periksa apakah Anda masih ingin mengarsipkannya, lalu konfirmasi lagi.",
+    },
+    unarchive: {
+      title: (name: string) => `Batalkan pengarsipan ${name}`,
+      detail: "Proyek kembali ke bilah sisi semua orang yang dapat membukanya.",
+      effect: "Setelah itu isinya dapat diubah lagi, dengan peran yang sama seperti sebelumnya.",
+      submit: "Batalkan pengarsipan",
+      submitting: "Membatalkan pengarsipan",
+      done: (name: string) => `${name} tidak lagi diarsipkan.`,
+      changedMeanwhile:
+        "Tidak ada yang diubah, karena seseorang sudah mengubah proyek ini sementara itu. Periksa apakah Anda masih ingin membatalkan pengarsipannya, lalu konfirmasi lagi.",
+    },
+    trash: {
+      title: (name: string) => `Pindahkan ${name} ke Sampah`,
+      detail: {
+        project:
+          "Setelah ini tidak ada yang dapat membuka proyek ini, sampai seseorang memulihkannya.",
+        folder:
+          "Setelah ini tidak ada yang dapat membuka folder ini, sampai seseorang memulihkannya.",
+        list: "Setelah ini tidak ada yang dapat membuka daftar ini, sampai seseorang memulihkannya.",
+      },
+      contents: (folders: number, lists: number) =>
+        `Semua isinya ikut: ${folders} folder dan ${lists} daftar yang dapat Anda lihat, dan juga isi yang tidak dapat Anda lihat.`,
+      nothingSeen:
+        "Semua isinya ikut. Anda tidak melihat apa pun di dalamnya, tetapi mungkin ada yang tertutup bagi Anda.",
+      until: (date: string) =>
+        `Ini dapat dipulihkan dari Sampah sampai ${date}, menurut pengaturan ruang kerja saat ini. Setelah itu dihapus secara permanen.`,
+      untilLoading: "Memeriksa berapa lama ini dapat dipulihkan",
+      untilUnknown:
+        "Ini dapat dipulihkan dari Sampah selama waktu terbatas. Lamanya tidak dapat dimuat saat ini.",
+      submit: "Pindahkan ke Sampah",
+      submitting: "Memindahkan ke Sampah",
+      done: (name: string) => `${name} ada di Sampah.`,
+    },
     notice: {
       notMoved: (name: string) => `${name} tidak dipindahkan`,
+      droppedMoves: (names: string) =>
+        `Yang Anda pindahkan setelahnya juga tidak dipindahkan: ${names}. Pindahkan lagi jika masih perlu.`,
+      notRefreshed: "Struktur proyek tidak dapat dimuat ulang",
+      notRefreshedDetail:
+        "Perubahannya sudah disimpan, tetapi server tidak dapat dihubungi setelah itu. Yang Anda lihat mungkin masih keadaan sebelumnya.",
       notRenamed: (name: string) => `Nama ${name} tidak diganti`,
       changedMeanwhile:
         "Seseorang sudah mengubah strukturnya sementara itu. Sekarang urutan terbaru yang ditampilkan. Pindahkan lagi jika masih perlu.",

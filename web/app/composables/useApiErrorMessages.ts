@@ -36,6 +36,8 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.workspaceOwnerProtected;
         case "DELEGATION_EXCEEDED":
           return messages.value.delegationExceeded;
+        case "PROJECT_ARCHIVED":
+          return messages.value.projectArchived;
         case "NOT_FOUND":
           return messages.value.notFound;
         default:

@@ -15,6 +15,8 @@ export const apiErrorMessages = defineMessages({
       "The owner of a workspace has to transfer its ownership to somebody else first.",
     delegationExceeded:
       "Nothing was changed. This would give more than you may pass on. You can only give permissions that your own roles contain, with the same limits.",
+    projectArchived:
+      "Nothing was changed, because this project is archived. It has to be unarchived first.",
     notFound: "This no longer exists. Reload the page to see what is there now.",
     unexpected: "Something went wrong on the server. Try again later.",
     invalidEmail: "Enter a valid email address, such as name@example.com.",
@@ -35,6 +37,8 @@ export const apiErrorMessages = defineMessages({
       "Pemilik ruang kerja harus mengalihkan kepemilikannya kepada orang lain terlebih dahulu.",
     delegationExceeded:
       "Tidak ada yang diubah. Ini akan memberikan lebih dari yang boleh Anda teruskan. Anda hanya dapat memberikan izin yang ada dalam peran Anda sendiri, dengan batasan yang sama.",
+    projectArchived:
+      "Tidak ada yang diubah, karena proyek ini diarsipkan. Pengarsipannya harus dibatalkan dahulu.",
     notFound: "Data ini sudah tidak ada. Muat ulang halaman untuk melihat keadaan terbaru.",
     unexpected: "Terjadi kesalahan pada server. Coba lagi nanti.",
     invalidEmail: "Masukkan alamat email yang valid, misalnya nama@example.com.",

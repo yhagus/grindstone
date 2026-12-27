@@ -13,7 +13,7 @@ const route = useRoute();
 const router = useRouter();
 const messages = useMessages(projectMessages);
 const { project, isUnavailable, failure, reload } = useProjectAddress(props.workspace.id);
-useProjectAccess(project, reload);
+useProjectAccess(project, isUnavailable, reload);
 
 useHead({
   title: () => (isUnavailable.value ? messages.value.unavailable.title : undefined),
@@ -34,7 +34,7 @@ const screens = computed(() => {
     {
       path: `${path}/settings`,
       label: messages.value.settings.title,
-      isOffered: permissions.includes("project.update"),
+      isOffered: permissions.includes("project.update") || permissions.includes("project.delete"),
     },
   ];
 });
@@ -69,6 +69,11 @@ watch(
 <template>
   <div v-if="project" class="space-y-8">
     <ProjectNavigation :links="offeredScreens" />
+    <ArchivedNotice
+      v-if="project.archivedAt"
+      :project-id="project.id"
+      :archived-at="project.archivedAt"
+    />
     <NuxtPage
       :workspace="workspace"
       :project="project"

@@ -4,10 +4,13 @@ import type { Middleware } from "openapi-fetch";
  * Asks again for the open project whenever the user may have lost it or a permission in it: when they go
  * to another page of the project or come back to the tab, and when the API answers NOT_FOUND to a
  * request about the project. It also asks when the tree has another revision of the project, because the
- * sidebar can rename it, or no longer shows that the user can open it. The page of the project calls this once, for every page below it.
+ * sidebar can rename or archive it, or no longer shows that the user can open it. A page without its project
+ * finds it as soon as it is back, for example from the Trash. The page of the project calls this once, for
+ * every page below it.
  */
 export function useProjectAccess(
   project: Ref<Project | undefined>,
+  isUnavailable: Ref<boolean>,
   reload: () => Promise<void>,
 ): void {
   const { $api } = useNuxtApp();
@@ -34,7 +37,20 @@ export function useProjectAccess(
     },
   );
 
-  onScopeDispose(onTabReturn(check));
+  const openEntry = useOpenTreeEntry();
+  watch(
+    () => openEntry.value?.id,
+    (id) => {
+      if (id && isUnavailable.value) void reload();
+    },
+  );
+
+  onScopeDispose(
+    onTabReturn(() => {
+      // The tree does not know the former identifiers, so the page asks about those itself.
+      if (project.value || isUnavailable.value) void reload();
+    }),
+  );
 
   const refusalCheck: Middleware = {
     async onResponse({ response, params }) {

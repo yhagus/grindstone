@@ -43,7 +43,6 @@ export function useTreeDrag(
   onDrop: (nodeId: string, place: TreePlace) => void,
 ): TreeDrag {
   const { tree } = useWorkspaceTree();
-  const { isMoving } = useTreeMoves();
 
   const draggedId = ref<string>();
   const pointer = shallowRef({ x: 0, y: 0 });
@@ -61,7 +60,7 @@ export function useTreeDrag(
 
   function startDrag(event: PointerEvent, nodeId: string): void {
     // With Ctrl, the press opens the menu on an Apple device.
-    if (event.button !== 0 || event.ctrlKey || !event.isPrimary || isMoving.value) return;
+    if (event.button !== 0 || event.ctrlKey || !event.isPrimary) return;
     const node = findNode(nodeId);
     if (!tree.value || !node || !isMovable(tree.value, node)) return;
 

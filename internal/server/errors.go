@@ -27,6 +27,9 @@ func describe(err error) problem {
 	if errors.Is(err, biz.ApprovedDomainsRequired) {
 		err = violations{"approvedDomains": {"Add at least one domain"}}
 	}
+	if errors.Is(err, biz.WorkspaceOwnerRequired) {
+		err = violations{"ownerEmail": {"Name the owner"}}
+	}
 	var fields violations
 	if errors.As(err, &fields) {
 		return problem{fields.details(), 400, "VALIDATION_FAILED", fields.Error()}
@@ -45,7 +48,8 @@ func describe(err error) problem {
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.LastAdministrator, biz.RoleProtected,
-		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable:
+		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable,
+		biz.WorkspaceOwnerIneligible, biz.WorkspaceSlugReserved, biz.WorkspaceSlugTaken:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

@@ -77,7 +77,7 @@ func testLastRefusals(t *testing.T, a identityAdmin, operatorRole string) {
 	requireAudit(t, a, seen, "user.identity_update", "failure USER_LAST_ADMINISTRATOR "+last.ID+` {"enabled": false, "identity_type": "administrator"}`)
 	requireAudit(t, a, seen, "user.delete", "failure USER_LAST_ADMINISTRATOR "+last.ID+" {}")
 	requireAudit(t, a, seen, "user.update",
-		"failure USER_LAST_ADMINISTRATOR "+last.ID+` {"changed": ["roles"], "role_ids": null}`,
+		"failure USER_LAST_ADMINISTRATOR "+last.ID+` {"changed": ["roles"], "role_ids": []}`,
 		"failure USER_LAST_ADMINISTRATOR "+last.ID+` {"changed": ["email_verified"]}`,
 		"failure USER_LAST_ADMINISTRATOR "+last.ID+` {"changed": ["roles"], "role_ids": ["`+operatorRole+`"]}`,
 		"failure USER_LAST_ADMINISTRATOR "+last.ID+` {"changed": ["email", "name", "roles", "password"], "role_ids": ["`+a.userRole+`"]}`)

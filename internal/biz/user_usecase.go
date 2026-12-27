@@ -17,7 +17,7 @@ type UserUsecase struct {
 }
 
 func (uc UserUsecase) Create(ctx context.Context, u User, password string, roles []string) (_ Profile, err error) {
-	event := AuditEvent{Action: AuditUserCreate, TargetType: TargetUser, Details: map[string]any{"role_ids": roles, "email_verified": u.EmailVerified}}
+	event := AuditEvent{Action: AuditUserCreate, TargetType: TargetUser, Details: map[string]any{"role_ids": append([]string{}, roles...), "email_verified": u.EmailVerified}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	u, err = newUser(u, password)
 	event.TargetID = u.ID

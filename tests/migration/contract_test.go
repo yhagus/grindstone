@@ -223,10 +223,11 @@ var (
 			"updatedAt?": instant, "permissions": arrayOf(workspacePermission), "listCount?": integer,
 		})),
 	})
-	newNode   = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})
-	nodePatch = object(map[string]shape{"updatedAt": instant, "name?": text, "icon?": text})
-	nodePlace = object(map[string]shape{"updatedAt": instant, "parentId": text, "beforeId?": id})
-	healthy   = object(map[string]shape{"status": oneOf("ok")})
+	newNode     = object(map[string]shape{"name": text, "icon?": text, "parentId?": text})
+	nodePatch   = object(map[string]shape{"updatedAt": instant, "name?": text, "icon?": text})
+	nodePlace   = object(map[string]shape{"updatedAt": instant, "parentId": text, "beforeId?": id})
+	restriction = object(map[string]shape{"updatedAt": instant, "restricted": boolean})
+	healthy     = object(map[string]shape{"status": oneOf("ok")})
 
 	problem = object(map[string]shape{
 		"statusCode": integer,
@@ -361,14 +362,15 @@ var operations = map[string]operation{
 	"TreeService_GetTree": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/tree", status: 200, reply: treeView},
 	"TreeService_ListProjectLists": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/lists", status: 200, reply: nodePage,
 		query: map[string]shape{"page": integer, "limit": integer}},
-	"TreeService_CreateFolder": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/folders", status: 201, reply: nodeView, request: newNode},
-	"TreeService_CreateList":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/lists", status: 201, reply: nodeView, request: newNode},
-	"TreeService_GetFolder":    {method: "GET", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 200, reply: nodeView},
-	"TreeService_GetList":      {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 200, reply: nodeView},
-	"TreeService_UpdateFolder": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 200, reply: nodeView, request: nodePatch},
-	"TreeService_UpdateList":   {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 200, reply: nodeView, request: nodePatch},
-	"TreeService_MoveFolder":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}/move", status: 200, reply: nodeView, request: nodePlace},
-	"TreeService_MoveList":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/move", status: 200, reply: nodeView, request: nodePlace},
+	"TreeService_CreateFolder":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/folders", status: 201, reply: nodeView, request: newNode},
+	"TreeService_CreateList":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/lists", status: 201, reply: nodeView, request: newNode},
+	"TreeService_GetFolder":      {method: "GET", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 200, reply: nodeView},
+	"TreeService_GetList":        {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 200, reply: nodeView},
+	"TreeService_UpdateFolder":   {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 200, reply: nodeView, request: nodePatch},
+	"TreeService_UpdateList":     {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 200, reply: nodeView, request: nodePatch},
+	"TreeService_MoveFolder":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}/move", status: 200, reply: nodeView, request: nodePlace},
+	"TreeService_RestrictFolder": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}/restriction", status: 200, reply: nodeView, request: restriction},
+	"TreeService_MoveList":       {method: "POST", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/move", status: 200, reply: nodeView, request: nodePlace},
 
 	"ProjectService_ListProjects": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects", status: 200, reply: projectPage,
 		query: map[string]shape{"archived": boolean, "page": integer, "limit": integer}},
@@ -841,6 +843,11 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "TreeService_MoveList", request{token: owner, params: listID, body: changing(list, `"parentId":""`)})
 	c.fail(t, "TreeService_MoveList", request{token: owner, params: listID, body: "{}"}, 400, "VALIDATION_FAILED", "parentId", "updatedAt")
 	c.ok(t, "TreeService_MoveFolder", request{token: owner, params: folderID, body: changing(folder, `"parentId":"","beforeId":"`+listID[1]+`"`)})
+	folder, _ = c.ok(t, "TreeService_GetFolder", request{token: owner, params: folderID})
+	restricting := request{token: owner, params: folderID, body: changing(folder, `"restricted":true`)}
+	c.ok(t, "TreeService_RestrictFolder", restricting)
+	c.fail(t, "TreeService_RestrictFolder", restricting, 409, "TREE_CHANGED")
+	c.fail(t, "TreeService_RestrictFolder", request{token: owner, params: folderID, body: "{}"}, 400, "VALIDATION_FAILED", "restricted", "updatedAt")
 	near, _ := c.ok(t, "ProjectService_CreateProject", request{token: owner, params: workspaceID, body: `{"name":"Near","identifier":"NEAR"}`})
 	near, _ = c.ok(t, "TreeService_CreateFolder", request{token: owner, params: []string{workspaceID[0], field(t, near, "id")}, body: `{"name":"Near"}`})
 	list, _ = c.ok(t, "TreeService_GetList", request{token: owner, params: listID})

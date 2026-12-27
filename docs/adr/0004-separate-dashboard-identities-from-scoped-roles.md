@@ -38,6 +38,8 @@ People managing roles can delegate only permissions they hold within the relevan
 
 A change may give nobody, in any scope, a grant they did not have there unless the person making it holds that grant in the same scope. The owner is exempt only as far as [recovery](#access-boundaries) goes. The limit covers everyone who holds or inherits a changed role. It also covers removing an assignment, because the member may inherit more without it. A change that exceeds the limit is refused as a whole.
 
+Opening a private project or restricted folder lets people inherit there again and has the same limit. Only grants that mean something in the scope concerned count for it. An Admin can therefore open a project they closed, although the owner may also manage roles, which nobody can do inside a project. Roles, assignments and invitations count every grant.
+
 An open invitation counts as a person who holds the roles it names. Their grants are checked when it is issued and whenever one of the roles changes, and the roles cannot be deleted. Accepting it therefore needs no further check, even when the issuer has lost their rights. It confers those roles on a new member only.
 
 ## Central authorization

@@ -6,8 +6,9 @@ import { workspaceMemberMessages } from "~/messages/workspaceMembers";
 /** A button that opens the roles of one member for editing, in its place in the row. */
 defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
+  scope: AssignmentScope;
   user: { id: string; name: string; email: string };
-  /** The roles of the member in the whole workspace. */
+  /** The roles of the member at `scope` itself. */
   held: { id: string; name: string }[];
   /** Loads `held` again. */
   reload: () => Promise<void>;
@@ -36,6 +37,7 @@ function handleSaved(): void {
   >
     <MemberRolesForm
       :workspace="workspace"
+      :scope="scope"
       :user="user"
       :held="held"
       :reload="reload"

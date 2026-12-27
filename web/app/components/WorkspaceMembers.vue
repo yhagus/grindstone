@@ -21,13 +21,19 @@ const {
   can,
   isOwner,
   userId,
+  permissions,
   reload: reloadPermissions,
 } = useWorkspacePermissions(() => props.workspace);
+const wholeWorkspace = computed<AssignmentScope>(() => ({
+  kind: "workspace",
+  id: props.workspace.id,
+  ownPermissions: permissions.value,
+}));
 const {
   items: assignments,
   failure: assignmentsFailure,
   reload: reloadAssignments,
-} = useWorkspaceAssignments(() => props.workspace);
+} = useWorkspaceAssignments(() => props.workspace, wholeWorkspace);
 const titleId = useId();
 const listKey = `workspace:${props.workspace.id}:members`;
 
@@ -141,6 +147,7 @@ async function showOutcome(kind: Outcome, email: string): Promise<void> {
           <MemberRolesEditor
             v-if="assignments"
             :workspace="workspace"
+            :scope="wholeWorkspace"
             :user="member.user"
             :held="rolesOf(member)"
             :reload="reloadAssignments"

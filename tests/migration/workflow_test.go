@@ -14,6 +14,7 @@ import (
 type workflow struct {
 	ID, Name, Description string
 	Statuses              []workflowStatus
+	Transitions           []transition
 	CreatedAt, UpdatedAt  time.Time
 }
 
@@ -172,6 +173,7 @@ func testWorkflowCreation(t *testing.T, a identityAdmin) {
 		t.Fatalf("created %s, want four statuses", b)
 	}
 	want := workflow{ID: delivery.ID, Name: "Delivery", Description: "How we ship", CreatedAt: delivery.CreatedAt, UpdatedAt: delivery.UpdatedAt,
+		Transitions: []transition{},
 		Statuses: []workflowStatus{
 			{delivery.Statuses[0].ID, "Pending", "#8b8d98", categories[1].ID, "not_started"},
 			{delivery.Statuses[1].ID, "Developing", "#f5a524", categories[2].ID, "in_progress"},
@@ -439,7 +441,7 @@ func testWorkflowDeletion(t *testing.T, a identityAdmin) {
 	requireAudit(t, a, seen, "workflow.delete",
 		"failure WORKFLOW_IN_USE "+s.w.ID+` {"name": "Of a project", "workflow_id": "`+ofProject.ID+`"}`,
 		"failure WORKFLOW_IN_USE "+s.w.ID+` {"name": "Of a list", "workflow_id": "`+ofList.ID+`"}`,
-		"success "+s.w.ID+` {"name": "Unused", "workflow_id": "`+unused.ID+`"}`,
+		"success "+s.w.ID+` {"name": "Unused", "grants": [], "workflow_id": "`+unused.ID+`"}`,
 		"failure NOT_FOUND "+s.w.ID+` {"workflow_id": "`+unused.ID+`"}`)
 
 	// What is in the Trash can return and still needs its workflow.
@@ -591,31 +593,35 @@ func testWorkflowChoosers(t *testing.T, a identityAdmin) {
 	}
 }
 
+// sent is a request below the address of a workspace.
+type sent struct{ method, path, body string }
+
+// race sends two requests of the owner that meet at the locked workspace, the first
+// one in front, and returns their statuses.
+func (s team) race(t *testing.T, requests [2]sent) [2]int {
+	t.Helper()
+	release := s.state.HoldRow(t, "workspaces", s.w.ID)
+	var statuses [2]int
+	var wg sync.WaitGroup
+	for i, r := range requests {
+		wg.Go(func() {
+			var err error
+			if statuses[i], _, err = sendHTTP(t.Context(), s.base, r.method, s.path(r.path), r.body, s.owner); err != nil {
+				t.Error(err)
+			}
+		})
+		s.state.AwaitBlocked(t, i+1)
+	}
+	release()
+	wg.Wait()
+	return statuses
+}
+
 func testWorkflowRaces(t *testing.T, a identityAdmin) {
 	s := a.newTeam(t, "workflow-racing")
-	type sent struct{ method, path, body string }
-	// both runs two requests that meet at the locked workspace.
-	both := func(t *testing.T, requests [2]sent) [2]int {
-		t.Helper()
-		release := a.state.HoldRow(t, "workspaces", s.w.ID)
-		var statuses [2]int
-		var wg sync.WaitGroup
-		for i, r := range requests {
-			wg.Go(func() {
-				var err error
-				if statuses[i], _, err = sendHTTP(t.Context(), a.base, r.method, s.path(r.path), r.body, s.owner); err != nil {
-					t.Error(err)
-				}
-			})
-		}
-		a.state.AwaitBlocked(t, 2)
-		release()
-		wg.Wait()
-		return statuses
-	}
 	w := s.workflow(t, "Contested")
 	from := `{"updatedAt":"` + written(w.UpdatedAt) + `",`
-	edits := both(t, [2]sent{
+	edits := s.race(t, [2]sent{
 		{"PATCH", "workflows/" + w.ID, from + `"name":"First"}`},
 		{"PATCH", "workflows/" + w.ID + "/statuses/" + w.Statuses[0].ID, from + `"name":"Second"}`},
 	})
@@ -623,7 +629,7 @@ func testWorkflowRaces(t *testing.T, a identityAdmin) {
 		t.Errorf("edits from one state = %v, want one 200 and one 409", edits)
 	}
 	p, _ := s.project(t, s.owner, "RACE", "", 201, "")
-	choice := both(t, [2]sent{
+	choice := s.race(t, [2]sent{
 		{"DELETE", "workflows/" + w.ID, ""},
 		{"PATCH", "projects/" + p.ID, `{"updatedAt":"` + written(p.UpdatedAt) + `",` + selects(w.ID) + `}`},
 	})

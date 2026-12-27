@@ -640,6 +640,34 @@ project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
 - `updatedAt` says what an edit started from, as for [a workspace](#concurrent-edits). The
   conflict is 409 `PROJECT_CHANGED`.
 
+#### Folders and lists
+
+A project arranges its lists in folders of any depth. The paths follow
+`/api/v1/workspaces/{workspaceId}`. Those of lists work like those of folders, with
+`list` in the place of `folder`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/tree` | Member | Shows every project, folder and list that the caller finds, with the number of lists in each |
+| `GET …/projects/{projectId}/lists` | Reaching the project | Lists the lists that the caller sees at any depth, in the order of the tree |
+| `POST …/projects/{projectId}/folders` with `{"name": "Design", "parentId": "<folder ID>"}` | `folder.create` at the parent | Creates a folder, last among its neighbors. Without `parentId` it is at the root |
+| `GET …/folders/{folderId}` | Reaching it | Shows a folder with its ancestors |
+| `PATCH …/folders/{folderId}` with `{"updatedAt": "<updatedAt>", "name": "Design"}` | `folder.update` at it | Changes the given fields |
+| `POST …/folders/{folderId}/move` with `{"updatedAt": "<updatedAt>", "parentId": "", "beforeId": "<ID>"}` | `folder.update` at it and at the parent it leaves, `folder.create` at another parent | Moves it. An empty `parentId` is the root, and without `beforeId` it becomes the last |
+
+- A folder is a [scope](#roles-of-a-workspace). A list belongs to the folder or project it is in, so
+  whoever reaches that sees the list, and permissions on the list are those there.
+- What only leads to something that the caller reaches is a path: `pathOnly` is true, and
+  the answer gives its ID, kind and place alone. Its own address answers 404 `NOT_FOUND`.
+- A move keeps every ID and the roles assigned in the folder and below. Inherited access
+  follows the new place on the next request.
+- A parent has to be a folder that the caller reaches, or the request answers 400
+  `VALIDATION_FAILED` on `parentId`. One in another project answers 409
+  `MOVE_OUTSIDE_PROJECT`, and the folder itself or one below it 409 `MOVE_INTO_DESCENDANT`.
+- `updatedAt` says what an edit or move started from. The conflict is 409 `TREE_CHANGED`,
+  also for a `beforeId` that the caller does not see at the destination. A move
+  changes `updatedAt` of what moved, not of its neighbors.
+
 ## Health and caching
 
 Use `/livez` to check the process and `/readyz` to route traffic.

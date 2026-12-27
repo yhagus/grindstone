@@ -233,6 +233,57 @@ openapiOptions:
           when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project
           changed after the edit started, and otherwise as the creation does. The lead and the default assignee are
           checked when they change and when the visibility does.
+    - method: api.workspace.v1.TreeService.GetTree
+      option:
+        description: >-
+          Shows the projects, folders and lists of a workspace that the caller may see, archived projects included.
+          A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place.
+          Answers 404 NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.TreeService.ListProjectLists
+      option:
+        description: >-
+          Lists the lists of a project that the caller may see at any depth, in the order of the tree. The total counts
+          no others. Answers 404 NOT_FOUND as the project itself does.
+    - method: api.workspace.v1.TreeService.CreateFolder
+      option:
+        description: >-
+          Creates a folder, last among those with the same parent. Needs folder.create at the parent, which is the
+          project without parentId. Fails with 400 VALIDATION_FAILED on parentId unless it is a folder of the project
+          that the caller may see.
+        responses: &nodeCreated
+          "201": {description: The folder or list was created., schema: {jsonSchema: {ref: .api.workspace.v1.NodeView}}}
+    - method: api.workspace.v1.TreeService.CreateList
+      option:
+        description: Creates a list as a folder is created. Needs list.create at the parent.
+        responses: *nodeCreated
+    - method: api.workspace.v1.TreeService.GetFolder
+      option: {description: "Answers 404 NOT_FOUND for a folder that the caller may not see, like an unknown one, also when it is part of a path."}
+    - method: api.workspace.v1.TreeService.GetList
+      option: {description: "Answers 404 NOT_FOUND for a list that the caller may not see, like an unknown one."}
+    - method: api.workspace.v1.TreeService.UpdateFolder
+      option:
+        description: >-
+          Changes the given fields. Needs folder.update at the folder. Fails with 409 TREE_CHANGED when the folder
+          changed after the edit started.
+    - method: api.workspace.v1.TreeService.UpdateList
+      option:
+        description: >-
+          Changes the given fields. Needs list.update at the folder or project that holds the list. Fails with
+          409 TREE_CHANGED when the list changed after the edit started.
+    - method: api.workspace.v1.TreeService.MoveFolder
+      option:
+        description: >-
+          Moves a folder with everything in it to a place in the same project. IDs stay, and so do the roles assigned
+          in it, while inherited access follows the new place. Needs folder.update at the folder and at the parent it
+          leaves, and folder.create at another parent. Fails with 400 VALIDATION_FAILED on parentId unless it is
+          a folder that the caller may see, with 409 MOVE_OUTSIDE_PROJECT when that is in another project,
+          MOVE_INTO_DESCENDANT when it is the folder itself or below it, and TREE_CHANGED when the folder changed
+          after the move started or beforeId is not at the destination.
+    - method: api.workspace.v1.TreeService.MoveList
+      option:
+        description: >-
+          Moves a list to a place in the same project, as a folder is moved. Needs list.update at the parent it
+          leaves, and list.create at another parent.
     - method: api.workspace.v1.MembershipService.ListMembers
       option: {description: "Lists the members of a workspace by name. Needs the Staff identity. Answers 404 NOT_FOUND to anyone who is not a member."}
     - method: api.workspace.v1.MembershipService.RemoveMember
@@ -453,6 +504,31 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.FeatureSetting
       option: {jsonSchema: {required: [key, enabled]}}
+    - message: api.workspace.v1.NodeView
+      option:
+        jsonSchema: {required: [id, kind, projectId, parentId, name, icon, permissions, ancestors, createdAt, updatedAt]}
+    - message: api.workspace.v1.NodeView.Ancestor
+      option: {jsonSchema: {required: [id, kind, pathOnly]}}
+    - message: api.workspace.v1.Tree
+      option: {jsonSchema: {required: [projects, nodes]}}
+    - message: api.workspace.v1.Tree.Project
+      option: {jsonSchema: {required: [id, pathOnly, permissions]}}
+    - message: api.workspace.v1.Tree.Node
+      option: {jsonSchema: {required: [id, kind, projectId, parentId, pathOnly, permissions]}}
+    - message: api.workspace.v1.ListProjectListsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreateFolderRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.CreateListRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdateFolderRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.UpdateListRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.MoveFolderRequest
+      option: {jsonSchema: {required: [updatedAt, parentId]}}
+    - message: api.workspace.v1.MoveListRequest
+      option: {jsonSchema: {required: [updatedAt, parentId]}}
     - message: api.workspace.v1.MemberView
       option: {jsonSchema: {required: [id, user, isOwner, joinedAt]}}
     - message: api.workspace.v1.MemberView.User
@@ -571,6 +647,18 @@ openapiOptions:
       option: *projectFeature
     - field: api.workspace.v1.UpdateProjectRequest.features
       option: {description: "Every feature once, in the new order. One that is not available yet can be set in advance."}
+    - field: api.workspace.v1.NodeView.permissions
+      option: *workspacePermission
+    - field: api.workspace.v1.Tree.Project.permissions
+      option: *workspacePermission
+    - field: api.workspace.v1.Tree.Node.permissions
+      option: *workspacePermission
+    - field: api.workspace.v1.NodeView.kind
+      option: &nodeKind {enum: [folder, list]}
+    - field: api.workspace.v1.Tree.Node.kind
+      option: *nodeKind
+    - field: api.workspace.v1.NodeView.Ancestor.kind
+      option: {enum: [project, folder]}
     - field: api.workspace.v1.WorkspaceRoleView.preset
       option: {enum: ["", owner, admin, member, guest]}
     - field: api.auth.v1.GetAdmissionResponse.registration_mode
@@ -838,6 +926,42 @@ openapiOptions:
       option: *defaultAssignee
     - field: api.workspace.v1.UpdateProjectRequest.updated_at
       option: {description: The updatedAt of the project that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.CreateFolderRequest.name
+      option: *name
+    - field: api.workspace.v1.CreateListRequest.name
+      option: *name
+    - field: api.workspace.v1.CreateFolderRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.CreateListRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.UpdateFolderRequest.name
+      option: *name
+    - field: api.workspace.v1.UpdateFolderRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.UpdateListRequest.name
+      option: *name
+    - field: api.workspace.v1.UpdateListRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.CreateFolderRequest.parent_id
+      option: {description: The ID of a folder of the project. Empty or absent for its root.}
+    - field: api.workspace.v1.CreateListRequest.parent_id
+      option: {description: The ID of a folder of the project. Empty or absent for its root.}
+    - field: api.workspace.v1.UpdateFolderRequest.updated_at
+      option: {description: The updatedAt of the folder that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.MoveFolderRequest.updated_at
+      option: {description: The updatedAt of the folder that the move started from. Send it exactly as received.}
+    - field: api.workspace.v1.MoveFolderRequest.parent_id
+      option: {description: The ID of a folder of the same project. Empty for its root.}
+    - field: api.workspace.v1.MoveFolderRequest.before_id
+      option: {description: The ID of the folder or list at the destination that the folder goes before. Absent for the last place., format: uuid}
+    - field: api.workspace.v1.UpdateListRequest.updated_at
+      option: {description: The updatedAt of the list that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.MoveListRequest.updated_at
+      option: {description: The updatedAt of the list that the move started from. Send it exactly as received.}
+    - field: api.workspace.v1.MoveListRequest.parent_id
+      option: {description: The ID of a folder of the same project. Empty for its root.}
+    - field: api.workspace.v1.MoveListRequest.before_id
+      option: {description: The ID of the folder or list at the destination that the list goes before. Absent for the last place., format: uuid}
     - field: api.workspace.v1.CreateWorkspaceRequest.slug
       option: &slug
         description: The address of the workspace in lower-case letters, digits and single dashes, such as atlas-team.
@@ -879,6 +1003,10 @@ openapiOptions:
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.workspace.v1.ListProjectsRequest.limit
       option: {description: Projects per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListProjectListsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListProjectListsRequest.limit
+      option: {description: Lists per page from 1 to 100. Defaults to 20.}
     - field: api.workspace.v1.ListInstallationWorkspacesRequest.page
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.workspace.v1.ListInstallationWorkspacesRequest.limit
@@ -977,6 +1105,56 @@ openapiOptions:
     - field: api.workspace.v1.UpdateProjectRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.UpdateProjectRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.NodeView.id
+      option: *uuid
+    - field: api.workspace.v1.NodeView.project_id
+      option: *uuid
+    - field: api.workspace.v1.NodeView.Ancestor.id
+      option: *uuid
+    - field: api.workspace.v1.Tree.Project.id
+      option: *uuid
+    - field: api.workspace.v1.Tree.Node.id
+      option: *uuid
+    - field: api.workspace.v1.Tree.Node.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetTreeRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListProjectListsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListProjectListsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CreateFolderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateListRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateFolderRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CreateListRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetFolderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetFolderRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.GetListRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetListRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateFolderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateFolderRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateListRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateListRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.MoveFolderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.MoveFolderRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.MoveListRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.MoveListRequest.list_id
       option: *uuid
     - field: api.workspace.v1.MemberView.id
       option: *uuid

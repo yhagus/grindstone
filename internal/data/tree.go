@@ -1,0 +1,114 @@
+package data
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"grindstone/internal/biz"
+)
+
+type projectNode struct {
+	ID, WorkspaceID, ProjectID string
+	Kind                       biz.NodeKind
+	ParentID                   *string
+	Position                   int
+	Name, Icon                 string
+	CreatedBy                  *string
+	CreatedAt, UpdatedAt       time.Time
+}
+
+func (row projectNode) entity() biz.Node {
+	return biz.Node{ID: row.ID, WorkspaceID: row.WorkspaceID, ProjectID: row.ProjectID, Kind: row.Kind, ParentID: valueOf(row.ParentID),
+		Position: row.Position, Name: row.Name, Icon: row.Icon, CreatedBy: valueOf(row.CreatedBy), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+}
+
+// projectNodes selects the folders and lists of the workspace. Everything that
+// reads them starts here.
+func projectNodes(db *gorm.DB, workspaceID string) *gorm.DB {
+	return db.Model(&projectNode{}).Where("project_nodes.workspace_id = ?", workspaceID)
+}
+
+// WithTreeSnapshot implements biz.TreeRepo.
+func (s *Store) WithTreeSnapshot(ctx context.Context, fn func(biz.TreeSnapshot) error) error {
+	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
+}
+
+// WithTreeTransaction runs fn in a transaction covering the trees of a workspace
+// and the access to them.
+func (s *Store) WithTreeTransaction(ctx context.Context, fn func(biz.TreeWriter) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
+}
+
+func (s *Store) Node(ctx context.Context, workspaceID string, kind biz.NodeKind, id string) (biz.Node, error) {
+	var row projectNode
+	err := projectNodes(s.db.WithContext(ctx), workspaceID).Where("kind = ? AND id = ?", kind, id).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return biz.Node{}, biz.NotFound
+	}
+	return row.entity(), err
+}
+
+func (s *Store) Nodes(ctx context.Context, workspaceID, projectID string) ([]biz.Node, error) {
+	query := projectNodes(s.db.WithContext(ctx), workspaceID)
+	if projectID != "" {
+		query = query.Where("project_id = ?", projectID)
+	}
+	var rows []projectNode
+	if err := query.Order("position, id").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	nodes := make([]biz.Node, len(rows))
+	for i, row := range rows {
+		nodes[i] = row.entity()
+	}
+	return nodes, nil
+}
+
+func (w workspaceWriter) Node(ctx context.Context, workspaceID string, kind biz.NodeKind, id string) (biz.Node, error) {
+	return (&Store{w.tx}).Node(ctx, workspaceID, kind, id)
+}
+
+func (w workspaceWriter) Nodes(ctx context.Context, workspaceID, projectID string) ([]biz.Node, error) {
+	return (&Store{w.tx}).Nodes(ctx, workspaceID, projectID)
+}
+
+// InsertNode and PlaceNode are the only places that give a folder its scope and
+// the scope its parent, so that access follows the tree.
+func (w workspaceWriter) InsertNode(ctx context.Context, n biz.Node) error {
+	if n.Kind == biz.FolderNode {
+		if err := w.InsertScope(ctx, n.WorkspaceID, biz.Scope{ID: n.ID, Kind: biz.FolderScope, ParentID: n.HolderID()}); err != nil {
+			return err
+		}
+	}
+	return w.tx.WithContext(ctx).Create(&projectNode{ID: n.ID, WorkspaceID: n.WorkspaceID, ProjectID: n.ProjectID, Kind: n.Kind,
+		ParentID: nullable(n.ParentID), Position: n.Position, Name: n.Name, Icon: n.Icon, CreatedBy: nullable(n.CreatedBy)}).Error
+}
+
+func (w workspaceWriter) UpdateNode(ctx context.Context, n biz.Node) error {
+	return projectNodes(w.tx.WithContext(ctx), n.WorkspaceID).Where("id = ?", n.ID).
+		UpdateColumns(map[string]any{"name": n.Name, "icon": n.Icon, "updated_at": nextUpdate()}).Error
+}
+
+func (w workspaceWriter) PlaceNode(ctx context.Context, n biz.Node, siblings []string) error {
+	tx := w.tx.WithContext(ctx)
+	if n.Kind == biz.FolderNode {
+		err := tx.Model(&accessScope{}).Where("workspace_id = ? AND id = ?", n.WorkspaceID, n.ID).Update("parent_id", n.HolderID()).Error
+		if err != nil {
+			return err
+		}
+	}
+	err := projectNodes(tx, n.WorkspaceID).Where("id = ?", n.ID).
+		UpdateColumns(map[string]any{"parent_id": nullable(n.ParentID), "updated_at": nextUpdate()}).Error
+	if err != nil {
+		return err
+	}
+	// The neighbors did not change themselves, so they keep updated_at.
+	return tx.Exec(`UPDATE project_nodes SET position = place.number - 1
+		FROM unnest(string_to_array(?, ',')::uuid[]) WITH ORDINALITY AS place (id, number)
+		WHERE project_nodes.workspace_id = ? AND project_nodes.id = place.id AND position <> place.number - 1`,
+		strings.Join(siblings, ","), n.WorkspaceID).Error
+}

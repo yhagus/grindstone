@@ -52,7 +52,7 @@ type InvitationRepo interface {
 	Invitations(ctx context.Context, offset, limit int) ([]Invitation, int64, error)
 	// AddInvitation stores i and revokes the open invitations for its address,
 	// whose number it returns. It returns EmailTaken when an account uses the
-	// address.
+	// address and Unauthenticated when the issuer no longer exists.
 	AddInvitation(ctx context.Context, i Invitation, digest []byte) (replaced int64, err error)
 	// RevokeInvitation ends the open invitation with id. It returns NotFound
 	// when there is none.
@@ -93,8 +93,8 @@ type InvitationUsecase struct {
 // issuerID and returns it with its token, which cannot be read again. It
 // replaces an open invitation for the same address. Issue returns
 // InvitationUnavailable outside local mode, LocalSignInDisabled when the
-// invited user could not sign in and EmailTaken when an account uses the
-// address.
+// invited user could not sign in, EmailTaken when an account uses the address
+// and Unauthenticated when the issuer was deleted in the meantime.
 func (uc InvitationUsecase) Issue(ctx context.Context, issuerID, email string) (_ Invitation, token string, err error) {
 	event := AuditEvent{Action: AuditInvitationIssue, TargetType: TargetInvitation}
 	defer func() { uc.Audit.Result(ctx, event, err) }()

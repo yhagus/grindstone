@@ -26,7 +26,7 @@ func testAudit(t *testing.T, s *suite) {
 				// alone, and a pipeline can run the containers on another host.
 				t.Setenv("DB_ADDR", loopbackProxy(t, os.Getenv("DB_ADDR")))
 			}
-			since := s.state.Now(t)
+			since := support.AuditStart()
 			api := start(t, s.binary, "api")
 			worker := start(t, s.binary, "worker")
 			api.waitHealthy(t)

@@ -190,7 +190,7 @@ func testAdmission(t *testing.T, base, token string) {
 	t.Run("a change is audited", func(t *testing.T) {
 		b, _ := authHTTP(t, base, "GET", "me", "", token, 200, "")
 		actor := decoded[account](t, b).ID
-		since := state.Now(t)
+		since := support.AuditStart()
 		save(t, approvedDomains("acme.test"), 200, "")
 		save(t, providerOnly, 409, "SIGN_IN_PROVIDER_REQUIRED")
 		var got []support.AuditEvent

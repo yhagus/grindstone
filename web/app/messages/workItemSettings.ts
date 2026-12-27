@@ -44,6 +44,12 @@ export const workItemSettingsMessages = defineMessages({
           ...priorities.en.create,
           hint: "It becomes the last one, which is the least urgent. Move it up afterwards to rank it higher.",
         },
+        remove: {
+          ...priorities.en.remove,
+          /** For the refusal WORK_ITEM_PRIORITY_IN_USE. */
+          inUse:
+            "Work items have this priority, possibly some in the Trash or some that you cannot open. Give them another one first.",
+        },
       },
     },
     labels: {
@@ -113,6 +119,11 @@ export const workItemSettingsMessages = defineMessages({
         create: {
           ...priorities.id.create,
           hint: "Prioritas ini menjadi yang terakhir, yaitu yang paling tidak mendesak. Setelah itu, naikkan untuk memberinya peringkat lebih tinggi.",
+        },
+        remove: {
+          ...priorities.id.remove,
+          inUse:
+            "Ada item kerja dengan prioritas ini, mungkin di Sampah atau yang tidak dapat Anda buka. Beri item itu prioritas lain terlebih dahulu.",
         },
       },
     },

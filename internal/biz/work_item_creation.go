@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
@@ -25,6 +26,9 @@ type WorkItemForm struct {
 	// StatusID, TypeID and PriorityID are what a work item gets without a choice, each empty
 	// when there is nothing to choose.
 	StatusID, TypeID, PriorityID string
+	// Assignee is who gets it without a choice. It is empty for nobody and for a user who may
+	// not view the assignees.
+	Assignee NamedReference
 }
 
 // initialStatuses returns those in which work can start: those that count as not started
@@ -49,11 +53,23 @@ type newItemPlace struct {
 	access   AccessState
 	workflow Workflow
 	settings WorkItemSettings
+	// defined are the custom fields of the workspace, and configured what counts in the list,
+	// with the defaults that are valid.
+	defined    []CustomField
+	configured []ConfiguredField
+	// assignee is the default one of the project, or empty without one who could view a
+	// work item here.
+	assignee NamedReference
+}
+
+// resource returns what decides access to a work item that the actor is about to create.
+func (p newItemPlace) resource(actor Actor) Resource {
+	return Resource{Kind: WorkItemResource, ScopeID: p.list.ScopeID(), CreatorID: actor.UserID}
 }
 
 // rights returns what the actor may do with a work item that they are about to create.
 func (p newItemPlace) rights(actor Actor) Decision {
-	return p.access.DecideOn(actor.UserID, Resource{Kind: WorkItemResource, ScopeID: p.list.ScopeID(), CreatorID: actor.UserID})
+	return p.access.DecideOn(actor.UserID, p.resource(actor))
 }
 
 // blank returns what a new work item has without any choice.
@@ -69,13 +85,40 @@ func (p newItemPlace) blank() WorkItem {
 		lowest := p.settings.Priorities[n-1]
 		i.Priority = NamedReference{lowest.ID, lowest.Name}
 	}
+	if p.assignee.ID != "" {
+		i.Assignees = []Assignee{{NamedReference: p.assignee}}
+	}
 	return i
 }
 
+// findDefaultAssignee returns the default assignee of the project if they could be assigned
+// at p, and otherwise nobody.
+func findDefaultAssignee(ctx context.Context, r itemValuesReader, p itemPlace) (NamedReference, error) {
+	ids := named(p.project.DefaultAssigneeID)
+	if len(ids) == 0 {
+		return NamedReference{}, nil
+	}
+	fits, err := assignableUsers(r, p.fields())(ctx, ids)
+	if err != nil || !fits {
+		return NamedReference{}, err
+	}
+	members, err := r.MemberNames(ctx, p.list.WorkspaceID, ids)
+	if err != nil || len(members) == 0 {
+		return NamedReference{}, err
+	}
+	return members[0], nil
+}
+
+// newItemReader reads the lists in which somebody can create work items.
+type newItemReader interface {
+	itemPlaceReader
+	itemValuesReader
+}
+
 // findNewItemPlace returns the list with id. It returns NotFound unless the actor reaches
-// it, Forbidden without CreateWorkItem or, there, the right to edit one of the fields with
-// keys, ProjectArchived, and ListWithoutWorkflow.
-func findNewItemPlace(ctx context.Context, r itemPlaceReader, actor Actor, workspaceID, id string, keys ...string) (newItemPlace, error) {
+// it, Forbidden without CreateWorkItem or, there, the right to edit one of the fields that n
+// needs, ProjectArchived, and ListWithoutWorkflow.
+func findNewItemPlace(ctx context.Context, r newItemReader, actor Actor, workspaceID, id string, n NewWorkItem) (newItemPlace, error) {
 	place, err := findItemPlace(ctx, r, workspaceID, id)
 	if err != nil {
 		return newItemPlace{}, err
@@ -91,7 +134,20 @@ func findNewItemPlace(ctx context.Context, r itemPlaceReader, actor Actor, works
 	if !at.Allows(CreateWorkItem) {
 		return newItemPlace{}, Forbidden
 	}
-	if err := p.rights(actor).requireAll(WorkItemChange{Fields: keys}.Actions()); err != nil {
+	if p.defined, err = r.CustomFields(ctx, workspaceID); err != nil {
+		return newItemPlace{}, err
+	}
+	if p.configured, err = configuredFields(ctx, r, p.fields(), fieldsByID(p.defined)); err != nil {
+		return newItemPlace{}, err
+	}
+	if p.assignee, err = findDefaultAssignee(ctx, r, p.itemPlace); err != nil {
+		return newItemPlace{}, err
+	}
+	edited, err := n.editedFields(ctx, p, p.rights(actor))
+	if err != nil {
+		return newItemPlace{}, err
+	}
+	if err := p.rights(actor).requireAll(WorkItemChange{Fields: edited}.Actions()); err != nil {
 		return newItemPlace{}, err
 	}
 	if err := p.project.requireActive(); err != nil {
@@ -116,21 +172,26 @@ func (uc WorkItemUsecase) Form(ctx context.Context, actor Actor, workspaceID, li
 		if err != nil {
 			return err
 		}
-		p, err := findNewItemPlace(ctx, r, actor, workspace.ID, listID)
-		if err != nil {
-			return err
-		}
-		configuration, err := readFieldConfiguration(ctx, r, actor, p.fields())
+		p, err := findNewItemPlace(ctx, r, actor, workspace.ID, listID, NewWorkItem{})
 		if err != nil {
 			return err
 		}
 		blank, rights := p.blank(), p.rights(actor)
+		views := p.access.fieldViewer(actor.UserID, p.resource(actor), ManageFields)
 		form = WorkItemForm{Statuses: p.workflow.initialStatuses(), Types: p.settings.offeredTypes(), Priorities: p.settings.Priorities, Labels: p.settings.Labels,
-			Fields:   slices.DeleteFunc(configuration.Fields, func(f ConfiguredField) bool { return !f.Enabled }),
+			Fields:   slices.DeleteFunc(p.configured, func(f ConfiguredField) bool { return !f.Enabled || !views(f.Field.Key) }),
 			StatusID: blank.Status.ID, TypeID: blank.Type.ID, PriorityID: blank.Priority.ID}
+		if rights.viewsItemField(AssigneesField) {
+			form.Assignee = p.assignee
+		}
 		for _, key := range editableItemFields {
 			if createdFreely(key) || rights.Permits(Action{Permission: EditWorkItemField, Target: key}) {
 				form.EditableFields = append(form.EditableFields, key)
+			}
+		}
+		for _, f := range form.Fields {
+			if rights.Permits(Action{Permission: EditWorkItemField, Target: f.Field.Key}) {
+				form.EditableFields = append(form.EditableFields, f.Field.Key)
 			}
 		}
 		return nil
@@ -150,20 +211,35 @@ type NewWorkItem struct {
 	// StatusID is nil for the first status in which work can start.
 	StatusID *string
 	// WorkItemValues hold a title. Without a type the work item gets the first one that the
-	// project offers, and without a priority the least urgent one.
+	// project offers, without a priority the least urgent one, without assignees the default
+	// one of the project, and without a value in a custom field its default.
 	WorkItemValues
 }
 
 // editedFields returns the keys of the fields for which n, which is canonical, needs a
-// right besides CreateWorkItem. No priority is a choice too, because it replaces a default.
-func (n NewWorkItem) editedFields() []string {
+// right at p besides CreateWorkItem. No priority is a choice too, because it replaces a
+// default, and so are nobody and no value in a custom field when there is a default. A custom field that the
+// actor, who has rights, may not view needs one in any case: the answer would tell them
+// about it.
+func (n NewWorkItem) editedFields(ctx context.Context, p newItemPlace, rights Decision) ([]string, error) {
 	var keys []string
-	for _, f := range n.named(WorkItem{}) {
-		if !createdFreely(f.key) && (f.differs || f.key == PriorityItemField) {
+	for _, f := range n.standardNamed(WorkItem{}) {
+		replaces := f.key == PriorityItemField || f.key == AssigneesField && p.assignee.ID != ""
+		if !createdFreely(f.key) && (f.differs || replaces) {
 			keys = append(keys, f.key)
 		}
 	}
-	return keys
+	custom, err := n.customNamed(ctx, p.defined, WorkItem{})
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range custom {
+		c, _ := fieldKeyed(p.configured, f.key)
+		if f.differs || c.Default != nil || !rights.viewsItemField(f.key) {
+			keys = append(keys, f.key)
+		}
+	}
+	return keys, nil
 }
 
 // Create stores a work item in a list, in a status in which work can start, under the next
@@ -182,11 +258,12 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 	}
 	var saved ReachedWorkItem
 	err = uc.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
-		workspace, err := LockForChange(ctx, w, actor, workspaceID, n.people()...)
+		// The defaults of the project and the list can name users too.
+		workspace, err := lockAround(ctx, w, actor, workspaceID, n.ListID, n.people()...)
 		if err != nil {
 			return err
 		}
-		p, err := findNewItemPlace(ctx, w, actor, workspace.ID, n.ListID, n.editedFields()...)
+		p, err := findNewItemPlace(ctx, w, actor, workspace.ID, n.ListID, n)
 		if err != nil {
 			return err
 		}
@@ -198,6 +275,9 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 		if err := w.InsertWorkItem(ctx, created); err != nil {
 			return err
 		}
+		if err := w.SaveFieldValues(ctx, created, created.customKeys()); err != nil {
+			return err
+		}
 		if err := uc.recordItemActivity(ctx, w, ItemCreated, created, actor, itemChanges(WorkItem{}, created)); err != nil {
 			return err
 		}
@@ -205,8 +285,8 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 		if err != nil {
 			return err
 		}
-		saved = ReachedWorkItem{stored, p.access.DecideOn(actor.UserID, stored.resource())}
-		return nil
+		saved, err = ReachedWorkItem{WorkItem: stored, rights: p.access.DecideOn(actor.UserID, stored.resource())}.detailed(ctx, w, actor)
+		return err
 	})
 	if err != nil {
 		return ReachedWorkItem{}, err
@@ -227,38 +307,18 @@ func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor A
 	if blank.Type.ID == "" && n.TypeID == nil {
 		refused = errors.Join(refused, UnavailableType)
 	}
-	created, err := n.valued(ctx, w, p.itemPlace, p.settings, blank)
-	missing, missingErr := missingFieldValues(ctx, w, p.fields(), p.rights(actor))
-	if missingErr != nil {
-		return WorkItem{}, missingErr
+	custom := itemFieldEditor{reader: w, actor: actor, fields: p.configured, views: p.rights(actor).viewsItemField, isNew: true,
+		// Nobody hid anything there yet.
+		hides: func(string) bool { return false }}
+	for _, c := range p.configured {
+		if c.Enabled && c.Default != nil {
+			value, err := custom.valued(ctx, blank, c.Field, ItemFieldValue{}, c.Default)
+			if err != nil {
+				return WorkItem{}, err
+			}
+			blank = blank.withCustomValue(value)
+		}
 	}
-	if len(missing) > 0 {
-		refused = errors.Join(refused, missing)
-	}
+	created, err := n.valued(ctx, custom, p.itemPlace, p.settings, blank, slices.Sorted(maps.Keys(n.CustomFields)))
 	return created, errors.Join(refused, err)
-}
-
-// missingFieldValues returns the custom fields at p that need a value and have no default.
-// rights are those of whoever learns about it.
-func missingFieldValues(ctx context.Context, r fieldActivationReader, p FieldPlace, rights Decision) (RefusedValues, error) {
-	fields, err := r.CustomFields(ctx, p.WorkspaceID)
-	if err != nil {
-		return nil, err
-	}
-	configured, err := configuredFields(ctx, r, p, fieldsByID(fields))
-	if err != nil {
-		return nil, err
-	}
-	missing := RefusedValues{}
-	for _, f := range configured {
-		if !f.Enabled || !f.Required || f.Default != nil {
-			continue
-		}
-		if rights.viewsItemField(f.Field.Key) {
-			missing[f.Field.Key] = FieldValueRequired
-		} else {
-			missing[""] = FieldValueRequired
-		}
-	}
-	return missing, nil
 }

@@ -192,6 +192,14 @@ type CustomFieldWriter interface {
 	// IsFieldEnabled reports whether a project or list enables the field, also one in
 	// the Trash.
 	IsFieldEnabled(ctx context.Context, f CustomField) (bool, error)
+	// UsedFieldValues returns values of the field in work items, also in the Trash, such that
+	// a configuration that fits them fits all others: every option in use, and of numbers the
+	// smallest, the largest and the one with the most decimals. The type of the field has to
+	// have options or be numeric.
+	UsedFieldValues(ctx context.Context, f CustomField) ([]FieldValue, error)
+	// IsFieldFilled reports whether a work item has a value in the field, also one in the
+	// Trash.
+	IsFieldFilled(ctx context.Context, f CustomField) (bool, error)
 	// IsFieldRequired reports whether a transition of any workflow requires the field.
 	IsFieldRequired(ctx context.Context, f CustomField) (bool, error)
 	// RevokeField removes every grant to view or edit the field by its key from the roles of

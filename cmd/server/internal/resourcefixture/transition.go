@@ -10,7 +10,7 @@ import (
 	"grindstone/internal/service"
 )
 
-// SubmitTransition changes the status of an item if its stored state and the workflow
+// SubmitTransition changes the status of an item if its stored sub-items and the workflow
 // of its list allow that now.
 func (s *Service) SubmitTransition(ctx context.Context, in *SubmitTransitionRequest) (*SubmitTransitionResponse, error) {
 	err := s.Store.WithAccessTransaction(ctx, func(tx *gorm.DB, w biz.AccessWriter) error {
@@ -30,10 +30,9 @@ func (s *Service) SubmitTransition(ctx context.Context, in *SubmitTransitionRequ
 		if err != nil {
 			return err
 		}
-		err = biz.RequireTransition(ctx, w, actor, workspace.ID, biz.SubmittedTransition{Resource: resource, ListID: *stored.ListID,
+		_, err = biz.RequireTransition(ctx, w, actor, workspace.ID, biz.SubmittedTransition{Resource: resource, ListID: *stored.ListID,
 			StatusID: stored.Status, ExpectedStatusID: in.ExpectedStatusId, ToStatusID: in.StatusId, Confirmed: in.GetConfirmed(),
-			Item: biz.TransitionItem{Fields: stored.Fields, CustomFields: stored.CustomFields, Relationships: stored.Relationships,
-				ReviewLink: stored.ReviewLink, SubItems: children}})
+			Item: biz.TransitionItem{SubItems: children}})
 		if err != nil {
 			return err
 		}

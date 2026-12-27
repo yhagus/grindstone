@@ -67,6 +67,8 @@ func testPreferences(t *testing.T) {
 	t.Run("navigation", func(t *testing.T) { testSavedNavigation(t, a) })
 	t.Run("access to navigation", func(t *testing.T) { testNavigationAccess(t, a) })
 	t.Run("refused navigation", func(t *testing.T) { testRefusedNavigation(t, a) })
+	t.Run("the display of work items", func(t *testing.T) { testSavedDisplay(t, a) })
+	t.Run("refused displays", func(t *testing.T) { testRefusedDisplay(t, a) })
 	t.Run("visibility of favorites", func(t *testing.T) { testFavoriteVisibility(t, a) })
 	t.Run("favorites follow the permissions", func(t *testing.T) { testFavoritePermissions(t, a) })
 	t.Run("favorite projects, folders and lists", func(t *testing.T) { testFavoriteResources(t, a) })

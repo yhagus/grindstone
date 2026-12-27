@@ -94,6 +94,10 @@
     {
       "name": "WorkItemService",
       "description": "WorkItemService creates, finds and changes the work items of a workspace."
+    },
+    {
+      "name": "WorkItemDisplayService",
+      "description": "WorkItemDisplayService keeps how each member likes to see the work items of a workspace."
     }
   ],
   "consumes": [
@@ -4585,6 +4589,76 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-item-display": {
+      "get": {
+        "description": "How the caller likes to see the work items of the workspace, with the defaults until they save something. Needs the Staff identity, and fails with 404 for anyone who is not a member.",
+        "operationId": "WorkItemDisplayService_GetWorkItemDisplay",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemDisplay"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemDisplayService"
+        ]
+      },
+      "put": {
+        "description": "Replaces how the caller likes to see the work items of the workspace. The last change counts. A key that names no property is accepted and left out of every answer.",
+        "operationId": "WorkItemDisplayService_ReplaceWorkItemDisplay",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemDisplay"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemDisplayServiceReplaceWorkItemDisplayBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemDisplayService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-item-priorities": {
       "get": {
         "description": "Lists all work item priorities of a workspace, the most urgent first, at most 50. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -5034,7 +5108,7 @@
         ]
       },
       "post": {
-        "description": "Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, and without a status the first in which work can start. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them, and on customFields for a required custom field without a default.",
+        "description": "Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it.",
         "operationId": "WorkItemService_CreateWorkItem",
         "responses": {
           "201": {
@@ -5111,7 +5185,7 @@
         ]
       },
       "patch": {
-        "description": "Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item before the change, unless it has the value already. Fails with 409 WORK_ITEM_CHANGED when the work item changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does. Assignees who are there already may stay without access.",
+        "description": "Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item before the change, unless it has the value already. Another status needs a transition of the workflow from expectedStatusId and work_item.transition for it, and counts with the values after the change. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right for a part of the change. With all rights they get only its id and updatedAt. Fails with 409 STATUS_CHANGED when the work item left expectedStatusId, with 409 WORK_ITEM_CHANGED when it changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may stay without access, and so do work items in a custom field that the caller may not view.",
         "operationId": "WorkItemService_UpdateWorkItem",
         "responses": {
           "200": {
@@ -7454,14 +7528,14 @@
       "properties": {
         "field": {
           "type": "string",
-          "description": "status, or a key as in editableFields."
+          "description": "status, or the key of a field."
         },
         "before": {
-          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change.",
+          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. The names are those of the time of the change.",
           "x-nullable": true
         },
         "after": {
-          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. The names are those of the time of the change.",
+          "description": "null for none. A string for title, description, start_date, due_date and review_link, {id, name} for status, type, priority and primary_assignee, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view. The names are those of the time of the change.",
           "x-nullable": true
         }
       },
@@ -7470,6 +7544,34 @@
         "field",
         "before",
         "after"
+      ]
+    },
+    "WorkItemDisplayServiceReplaceWorkItemDisplayBody": {
+      "type": "object",
+      "properties": {
+        "presentation": {
+          "type": "string",
+          "enum": [
+            "panel",
+            "modal",
+            "page"
+          ],
+          "description": "How a work item opens. A new member has panel."
+        },
+        "propertyOrder": {
+          "$ref": "#/definitions/v1PropertyKeys",
+          "description": "Up to 250 keys. A property is a custom field, a field as grants of work_item.view_field name it, or one of status, list, project, created_by, created_at and updated_at."
+        },
+        "collapsedSections": {
+          "$ref": "#/definitions/v1SectionNames",
+          "description": "Up to 50 names of the web application."
+        }
+      },
+      "description": "ReplaceWorkItemDisplayRequest replaces everything that the member saved.",
+      "required": [
+        "presentation",
+        "propertyOrder",
+        "collapsedSections"
       ]
     },
     "WorkItemPriorityServiceArrangeWorkItemPrioritiesBody": {
@@ -7591,6 +7693,13 @@
         "reviewLink": {
           "type": "string",
           "description": "An http or https URL. Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
         }
       },
       "required": [
@@ -7645,6 +7754,27 @@
         "reviewLink": {
           "type": "string",
           "description": "An http or https URL. Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Another status, by a transition that the caller holds a grant for."
+        },
+        "expectedStatusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The status that the caller saw. Needed with status_id."
+        },
+        "confirmed": {
+          "type": "boolean",
+          "description": "Whether the caller accepts unfinished sub-items."
         }
       },
       "description": "UpdateWorkItemRequest changes the fields that are present, all of them or none.",
@@ -7756,6 +7886,12 @@
         "$ref": "#/definitions/WorkItemViewAssignee"
       }
     },
+    "WorkItemViewFieldKeys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "WorkItemViewLabelIds": {
       "type": "array",
       "items": {
@@ -7778,6 +7914,13 @@
         "id",
         "name"
       ]
+    },
+    "WorkItemViewTransitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemViewTransition"
+      }
     },
     "WorkflowImpactPlace": {
       "type": "object",
@@ -10132,6 +10275,12 @@
         "updatedAt"
       ]
     },
+    "v1PropertyKeys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "v1ReceivedInvitationView": {
       "type": "object",
       "properties": {
@@ -10360,6 +10509,12 @@
         "name",
         "email"
       ]
+    },
+    "v1SectionNames": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "v1SelectIdentityRequest": {
       "type": "object",
@@ -11263,9 +11418,10 @@
           "enum": [
             "created",
             "updated",
+            "transitioned",
             "status_replaced"
           ],
-          "description": "status_replaced is a change of the status that came with one of the workflow."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -11297,6 +11453,39 @@
         "type": "string",
         "format": "uuid"
       }
+    },
+    "v1WorkItemDisplay": {
+      "type": "object",
+      "properties": {
+        "presentation": {
+          "type": "string",
+          "enum": [
+            "panel",
+            "modal",
+            "page"
+          ],
+          "description": "How a work item opens. A new member has panel."
+        },
+        "propertyOrder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Up to 250 keys. A property is a custom field, a field as grants of work_item.view_field name it, or one of status, list, project, created_by, created_at and updated_at."
+        },
+        "collapsedSections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The sections that the member closed, by the names that the web application gives them."
+        }
+      },
+      "required": [
+        "presentation",
+        "propertyOrder",
+        "collapsedSections"
+      ]
     },
     "v1WorkItemForm": {
       "type": "object",
@@ -11356,21 +11545,13 @@
         "editableFields": {
           "type": "array",
           "items": {
-            "type": "string",
-            "enum": [
-              "title",
-              "description",
-              "type",
-              "priority",
-              "labels",
-              "assignees",
-              "primary_assignee",
-              "start_date",
-              "due_date",
-              "review_link"
-            ]
+            "type": "string"
           },
-          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them."
+          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields."
+        },
+        "defaultAssignee": {
+          "$ref": "#/definitions/WorkItemViewPerson",
+          "description": "Who is assigned without a choice: the default assignee of the project, if they could view\nthe work item. Absent for nobody, and for a caller who may not view the assignees."
         }
       },
       "description": "WorkItemForm is what the caller can choose for a new work item in a list.",
@@ -11692,26 +11873,22 @@
           "description": "Absent unless the work item is archived."
         },
         "editableFields": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "title",
-              "description",
-              "type",
-              "priority",
-              "labels",
-              "assignees",
-              "primary_assignee",
-              "start_date",
-              "due_date",
-              "review_link"
-            ]
-          },
-          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them."
+          "$ref": "#/definitions/WorkItemViewFieldKeys",
+          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields, which a list of work items leaves out."
+        },
+        "customFields": {
+          "type": "object",
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has each field that the list enables and each other one with a value, as far as the caller may view them. Work items that the caller may not view are left out of a value. Absent in a list of work items.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "transitions": {
+          "$ref": "#/definitions/WorkItemViewTransitions",
+          "description": "Those from the present status that the caller holds a grant for. The work item can still lack what one requires."
         }
       },
-      "description": "WorkItemView leaves out every field that the caller may not view.",
+      "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
       "required": [
         "id",
         "key",
@@ -11722,7 +11899,8 @@
         "status",
         "createdAt",
         "updatedAt",
-        "editableFields"
+        "editableFields",
+        "transitions"
       ]
     },
     "v1WorkItemViewStatus": {
@@ -11748,6 +11926,24 @@
         "name",
         "color",
         "effect"
+      ]
+    },
+    "v1WorkItemViewTransition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "toStatusId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "description": "Transition is one that the caller holds a grant for from the present status. The work\nitem can still lack what it requires.",
+      "required": [
+        "id",
+        "toStatusId"
       ]
     },
     "v1WorkflowImpact": {

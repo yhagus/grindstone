@@ -27,5 +27,6 @@ type Services struct {
 	WorkItems          *service.WorkItemService
 	Workflows          *service.WorkflowService
 	Navigations        *service.NavigationService
+	WorkItemDisplays   *service.WorkItemDisplayService
 	Preferences        *service.PreferencesService
 }

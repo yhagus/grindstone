@@ -56,11 +56,7 @@ func testResourceAccess(t *testing.T) {
 	t.Run("conditions", func(t *testing.T) { testItemConditions(t, a) })
 	t.Run("Developer and QA", func(t *testing.T) { testCombinedRoles(t, a) })
 	t.Run("a change of several parts", func(t *testing.T) { testCombinedChange(t, a) })
-	t.Run("a drawn transition", func(t *testing.T) { testDrawnTransition(t, a) })
-	t.Run("submitted transitions", func(t *testing.T) { testSubmittedTransitions(t, a) })
-	t.Run("a submission after a retirement", func(t *testing.T) { testSubmissionAfterRetirement(t, a) })
-	t.Run("a change after the check", func(t *testing.T) { testOutdatedChecks(t, a) })
-	t.Run("unmet requirements", func(t *testing.T) { testUnmetRequirements(t, a) })
+	t.Run("stored sub-items", func(t *testing.T) { testStoredSubItems(t, a) })
 	t.Run("undeclared actions", func(t *testing.T) { testUndeclaredActions(t, a) })
 	t.Run("another identity", func(t *testing.T) { testItemIdentity(t, a) })
 	t.Run("another scope", func(t *testing.T) { testMovedItem(t, a) })
@@ -547,4 +543,61 @@ func testNavigation(t *testing.T, a identityAdmin) {
 		a.create(t, "navigating-stranger")
 		apiHTTP(t, a.base, "GET", "fixture/workspaces/"+s.w.ID+"/navigation", "", a.signIn(t, "navigating-stranger").AccessToken, 404, "NOT_FOUND")
 	})
+}
+
+// testStoredSubItems submits transitions of an item with a sub-item, which the work items of
+// the product do not have yet.
+func testStoredSubItems(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "submitting-parents")
+	w, edge := s.draw(t, s.release(t, "Delivery"), "Ready to Test", "Done")
+	l := s.itemsIn(t, "PARENT", w)
+	_, token := s.worker(t, "submitting-parents-developer", w, edge)
+	parent, child := a.state.InsertFixtureItem(t, s.w.ID, l.project.ID, s.w.OwnerID), a.state.InsertFixtureItem(t, s.w.ID, l.project.ID, s.w.OwnerID)
+	a.state.LinkFixtureItems(t, parent, "sub_item", child)
+	place := func(id, status string) {
+		t.Helper()
+		a.state.PlaceFixtureItem(t, id, l.list.ID, w.status(t, status))
+	}
+	place(parent, "Ready to Test")
+	place(child, "Pending")
+	const confirmed = `,"confirmed":true`
+	submit := func(members string, status int, code string) []byte {
+		t.Helper()
+		events := a.state.CountEvents(t, "fixture_item_changed")
+		b, _ := apiHTTP(t, a.base, "POST", s.itemPath(parent)+"/transitions", `{"expectedStatusId":"`+edge.FromStatusID+`","statusId":"`+edge.ToStatusID+`"`+members+`}`, token, status, code)
+		want := "Untouched 1 " + edge.FromStatusID + " sub_item"
+		if status == 200 {
+			want, events = "Untouched 1 "+edge.ToStatusID+" sub_item", events+1
+		}
+		if got := a.state.FixtureItem(t, parent); got != want || a.state.CountEvents(t, "fixture_item_changed") != events {
+			t.Errorf("the parent is %q, want %q and an event only for a change", got, want)
+		}
+		return b
+	}
+	policy := func(name string) {
+		t.Helper()
+		w, _ = s.alter(t, s.owner, "PATCH", "", s.reread(t, w), `"childrenPolicy":"`+name+`"`, 200, "")
+	}
+	unfinished := unmetDetail{"statusId", []string{"Finish all sub-items"}, requirement{Kind: "children_finished"}}
+	policy("warn")
+	submit("", 409, "TRANSITION_CONFIRMATION_REQUIRED")
+	policy("block")
+	requireUnmet(t, submit(confirmed, 409, "TRANSITION_REQUIREMENTS_UNMET"), unfinished)
+	// The stored sub-item counts, and a cancelled one is finished.
+	place(child, "Dropped")
+	submit("", 200, "")
+	place(parent, "Ready to Test")
+	place(child, "Pending")
+	policy("warn")
+	submit(confirmed, 200, "")
+	place(parent, "Ready to Test")
+	policy("allow")
+	submit("", 200, "")
+	place(parent, "Ready to Test")
+	// A requirement of finished sub-items holds against the policy and a confirmation.
+	w = s.require(t, w, edge, needsChildren)
+	unfinished.Requirement = w.Transitions[0].Requirements[0]
+	requireUnmet(t, submit(confirmed, 409, "TRANSITION_REQUIREMENTS_UNMET"), unfinished)
+	policy("block")
+	requireUnmet(t, submit(confirmed, 409, "TRANSITION_REQUIREMENTS_UNMET"), unfinished)
 }

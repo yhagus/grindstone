@@ -153,10 +153,15 @@ func requireFitting(ctx context.Context, w CustomFieldWriter, former FieldConfig
 	if err != nil {
 		return err
 	}
-	if len(defaults) > 0 && f.Config.Currency != former.Currency {
+	used, err := w.UsedFieldValues(ctx, f)
+	if err != nil {
+		return err
+	}
+	values := slices.Concat(defaults, used)
+	if len(values) > 0 && f.Config.Currency != former.Currency {
 		return CustomFieldInUse
 	}
-	for _, stored := range defaults {
+	for _, stored := range values {
 		// These types refer to nobody.
 		if _, err := f.value(ctx, stored, fieldReferences{}); errors.Is(err, InvalidFieldValue) {
 			return CustomFieldInUse
@@ -202,11 +207,15 @@ func fieldGrantDetails(grants []RoleGrant) []map[string]string {
 	return details
 }
 
-// requireUnusedField returns CustomFieldInUse while a project or list enables f or a
-// transition requires it. It is the one place that decides whether something still
-// needs a field.
+// requireUnusedField returns CustomFieldInUse while a project or list enables f, a work item
+// has a value in it or a transition requires it. It is the one place that decides whether
+// something still needs a field.
 func requireUnusedField(ctx context.Context, w CustomFieldWriter, f CustomField) error {
 	enabled, err := w.IsFieldEnabled(ctx, f)
+	if err != nil {
+		return err
+	}
+	filled, err := w.IsFieldFilled(ctx, f)
 	if err != nil {
 		return err
 	}
@@ -214,7 +223,7 @@ func requireUnusedField(ctx context.Context, w CustomFieldWriter, f CustomField)
 	if err != nil {
 		return err
 	}
-	if enabled || required {
+	if enabled || filled || required {
 		return CustomFieldInUse
 	}
 	return nil

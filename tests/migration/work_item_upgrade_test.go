@@ -73,7 +73,7 @@ func TestWorkItemUpgrade(t *testing.T) {
 			}
 		}
 		for _, table := range []string{"work_item_types", "work_item_priorities", "project_work_item_types", "project_labels", "custom_fields", "field_activations", "work_items",
-			"work_item_assignees", "work_item_labels", "work_item_keys", "work_item_activities"} {
+			"work_item_assignees", "work_item_labels", "work_item_keys", "work_item_activities", "work_item_field_values", "work_item_displays"} {
 			if got := state.HasTable(t, table); got != migrated {
 				t.Errorf("%s the table %s exists = %t, want %t", when, table, got, migrated)
 			}
@@ -112,6 +112,8 @@ func TestWorkItemUpgrade(t *testing.T) {
 		s.purge(t, s.owner, s.discard(t, s.owner, "project", purged.ID), 204, "")
 		s.patch(t, s.owner, legacy, selects(""), 409, "STATUS_REPLACEMENT_REQUIRED")
 		s.enable(t, "projects/"+projectID, activation(s.field(t, "used", "Used", "text", ""), true, true, `"Used"`))
+		s.newItem(t, listID, "Filled", "")
+		s.display(t, s.owner, workspaceID, defaultDisplay, defaultDisplay)
 	}()
 	rollBack()
 	// The former release would not know the permissions in a custom role either.

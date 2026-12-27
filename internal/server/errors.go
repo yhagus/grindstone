@@ -53,6 +53,7 @@ var fieldFailures = []struct {
 	{biz.InvalidFieldMinimum, "config.min", "Name a decimal number that the field can hold. Other types have no limits"},
 	{biz.InvalidFieldMaximum, "config.max", "Name a decimal number that the field can hold, not below the smallest. Other types have no limits"},
 	{biz.InvalidInitialStatus, "statusId", "Name a status of the list in which work can start"},
+	{biz.MissingExpectedStatus, "expectedStatusId", "Name the status that the work item had when you saw it"},
 	{biz.UnavailableType, "typeId", "Name a type that the project offers"},
 	{biz.UnknownPriority, "priorityId", "Name a priority of the workspace, or nothing for none"},
 	{biz.UnknownLabel, "labelIds", "Name labels of the project"},

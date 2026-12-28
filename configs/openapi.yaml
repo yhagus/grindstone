@@ -581,6 +581,68 @@ openapiOptions:
           Lets cycles of the project overlap and several be active, or ends that. Needs project.update there. Fails with 409
           PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started, and with 409
           PARALLEL_CYCLES_IN_USE for the end while cycles that are not closed overlap or several are active.
+    - method: api.workspace.v1.ModuleService.ListModules
+      option:
+        description: >-
+          Lists the modules of a project by name, without the archived ones unless archived asks for them alone. A caller who reaches
+          only a part of the project gets those with a work item of which they may view the modules, with isLimited and without the
+          description, members and links. The progress counts only such work items. Answers 404 NOT_FOUND to anyone who
+          reaches nothing in the project.
+    - method: api.workspace.v1.ModuleService.CreateModule
+      option:
+        description: >-
+          Adds a module. Needs module.manage in the project. Fails with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on
+          startDate or dueDate for something that is no date and for a due date before the start, on leadId or memberIds for somebody who
+          cannot see the project, on links.N.url for one that is no http or https URL and on name when the project has 200 modules
+          that are not archived.
+        responses:
+          "201": {description: The module was added., schema: {jsonSchema: {ref: .api.workspace.v1.ModuleView}}}
+    - method: api.workspace.v1.ModuleService.GetModule
+      option:
+        description: Shows one module, also an archived one, as the list does. Answers 404 NOT_FOUND for one that the lists leave out.
+    - method: api.workspace.v1.ModuleService.UpdateModule
+      option:
+        description: >-
+          Changes the given fields of a module. memberIds and links replace the whole list. Needs module.manage in the project. Fails
+          with 409 MODULE_ARCHIVED, with 409 MODULE_CHANGED when the module changed after the edit started, and otherwise as the
+          creation does.
+    - method: api.workspace.v1.ModuleService.DeleteModule
+      option:
+        description: >-
+          Deletes a module, also an archived one. Its work items stay. Needs module.manage in the project. Fails with 409
+          PROJECT_ARCHIVED.
+        responses: *empty
+    - method: api.workspace.v1.ModuleService.ArchiveModule
+      option:
+        description: >-
+          Sets the module aside with its work items, which stay as they are. It stays readable, and every change of it fails with 409
+          MODULE_ARCHIVED until it is unarchived, except its deletion. Needs module.manage in the project. Fails with 409
+          MODULE_CHANGED when the module changed after the edit started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.ModuleService.UnarchiveModule
+      option:
+        description: >-
+          Brings the module back with its work items. One that is not archived stays as it is. Needs module.manage in the project.
+          Fails with 409 MODULE_CHANGED when the module changed after the edit started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.ModuleService.ListModuleItems
+      option:
+        description: >-
+          Lists the work items of a module of which the caller may view the modules, the newest first, without the archived ones.
+          Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the module.
+    - method: api.workspace.v1.ModuleService.AddModuleItems
+      option:
+        description: >-
+          Adds 1 to 100 work items of the project to a module, all of them or none, and tells their histories. One that the
+          module has already stays there, and all keep their other modules and their cycles. Needs work_item.edit_field and
+          work_item.view_field for modules on each, and no right in the project. Fails with 400 VALIDATION_FAILED on itemIds for a
+          work item of another project or one that the caller may not view, like for an unknown one, and with 409 PROJECT_ARCHIVED,
+          MODULE_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.ModuleService.RemoveModuleItem
+      option:
+        description: >-
+          Takes a work item out of a module and tells its history. Needs what adding it needs. Answers 404 NOT_FOUND for a work item
+          that the module does not have or that the caller may not view. Fails with 409 PROJECT_ARCHIVED, MODULE_ARCHIVED or
+          WORK_ITEM_ARCHIVED.
+        responses: *empty
     - method: api.workspace.v1.ProjectWorkItemService.CreateLabel
       option:
         description: >-
@@ -1267,6 +1329,24 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt, allowsParallelCycles]}}
     - message: api.workspace.v1.WorkItemView.Cycle
       option: {jsonSchema: {required: [id, name, state]}}
+    - message: api.workspace.v1.ModuleView
+      option: {jsonSchema: {required: [id, name, status, startDate, dueDate, isLimited, progress, createdAt, updatedAt]}}
+    - message: api.workspace.v1.ModuleLink
+      option: {jsonSchema: {required: [title, url]}}
+    - message: api.workspace.v1.CreateModuleRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdateModuleRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ArchiveModuleRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.UnarchiveModuleRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ListModuleItemsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.AddModuleItemsRequest
+      option: {jsonSchema: {required: [itemIds]}}
+    - message: api.workspace.v1.WorkItemView.Module
+      option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.RelationshipKindView
       option: {jsonSchema: {required: [id, name, inverseName, isDirectional, outwardKey, inwardKey, createdAt, updatedAt]}}
     - message: api.workspace.v1.CreateRelationshipKindRequest
@@ -1568,7 +1648,7 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, page.view, page.create,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, page.view, page.create,
           comment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
@@ -1682,8 +1762,8 @@ openapiOptions:
       option:
         description: >-
           The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type,
-          priority, estimate, labels, cycles, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields,
-          which a list of work items leaves out. estimate is missing while the project does not estimate. cycles are for the operations of a cycle, not for a change of the work item. With list the caller may move the work item to a list where they may create one.
+          priority, estimate, labels, cycles, modules, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields,
+          which a list of work items leaves out. estimate is missing while the project does not estimate. cycles and modules are for the operations of a cycle or module, not for a change of the work item. With list the caller may move the work item to a list where they may create one.
     - field: api.workspace.v1.WorkItemForm.editable_fields
       option:
         description: >-
@@ -1761,7 +1841,7 @@ openapiOptions:
       option: &itemValue
         description: >-
           null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type,
-          priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles and assignees. A custom field has its value, with {id, name}
+          priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles, modules and assignees. A custom field has its value, with {id, name}
           for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project.
           A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field.
           The names are those of the time of the change.
@@ -2175,6 +2255,72 @@ openapiOptions:
       option: *parallelCycles
     - field: api.workspace.v1.UpdateCycleSettingsRequest.updated_at
       option: {description: The updatedAt of the project that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.ModuleView.status
+      option: &moduleStatus {description: "Set by people. The work items do not change it.", enum: [BACKLOG, PLANNED, IN_PROGRESS, PAUSED, COMPLETED, CANCELLED]}
+    - field: api.workspace.v1.CreateModuleRequest.status
+      option: *moduleStatus
+    - field: api.workspace.v1.UpdateModuleRequest.status
+      option: *moduleStatus
+    - field: api.workspace.v1.ModuleView.description
+      option: {description: "Absent while isLimited is true."}
+    - field: api.workspace.v1.ModuleView.members
+      option: {description: "By name. Absent while isLimited is true."}
+    - field: api.workspace.v1.ModuleView.links
+      option: {description: "In their order. Absent while isLimited is true."}
+    - field: api.workspace.v1.ModuleView.lead
+      option: {description: "Absent for nobody, and once the lead left the workspace."}
+    - field: api.workspace.v1.ModuleView.archived_at
+      option: {description: Absent unless the module is archived.}
+    - field: api.workspace.v1.ModuleView.is_limited
+      option: {description: Whether the caller reaches only a part of the project.}
+    - field: api.workspace.v1.ListModulesRequest.archived
+      option: {description: Whether to list the archived modules instead of the others. Defaults to false.}
+    - field: api.workspace.v1.ModuleView.start_date
+      option: &moduleStart {description: "YYYY-MM-DD, or empty for none."}
+    - field: api.workspace.v1.ModuleView.due_date
+      option: &moduleDue {description: "YYYY-MM-DD, not before the start, or empty for none."}
+    - field: api.workspace.v1.CreateModuleRequest.start_date
+      option: *moduleStart
+    - field: api.workspace.v1.CreateModuleRequest.due_date
+      option: *moduleDue
+    - field: api.workspace.v1.UpdateModuleRequest.start_date
+      option: *moduleStart
+    - field: api.workspace.v1.UpdateModuleRequest.due_date
+      option: *moduleDue
+    - field: api.workspace.v1.CreateModuleRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.CreateModuleRequest.description
+      option: *itemDescription
+    - field: api.workspace.v1.UpdateModuleRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateModuleRequest.description
+      option: *itemDescription
+    - field: api.workspace.v1.CreateModuleRequest.lead_id
+      option: {description: "A member who can see the project, or empty for nobody. The caller when it is absent."}
+    - field: api.workspace.v1.UpdateModuleRequest.lead_id
+      option: {description: "A member who can see the project, or empty for nobody."}
+    - field: api.workspace.v1.CreateModuleRequest.member_ids
+      option: &moduleMembers {description: "Up to 100 members who can see the project."}
+    - field: api.workspace.v1.UpdateModuleRequest.member_ids
+      option: *moduleMembers
+    - field: api.workspace.v1.CreateModuleRequest.links
+      option: &moduleLinks {description: "Up to 50 links in their order."}
+    - field: api.workspace.v1.UpdateModuleRequest.links
+      option: *moduleLinks
+    - field: api.workspace.v1.ModuleLink.title
+      option: {minLength: 1, maxLength: 200}
+    - field: api.workspace.v1.ModuleLink.url
+      option: {description: An http or https URL., minLength: 1, maxLength: 2048}
+    - field: api.workspace.v1.UpdateModuleRequest.updated_at
+      option: &moduleRevision {description: The updatedAt of the module that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.ArchiveModuleRequest.updated_at
+      option: *moduleRevision
+    - field: api.workspace.v1.UnarchiveModuleRequest.updated_at
+      option: *moduleRevision
+    - field: api.workspace.v1.ListModuleItemsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListModuleItemsRequest.limit
+      option: {description: Work items per page from 1 to 100. Defaults to 20.}
     - field: api.workspace.v1.SelectWorkItemTypesRequest.updated_at
       option: {description: The updatedAt of the project that the change started from. Send it exactly as received.}
     - field: api.workspace.v1.SelectWorkItemTypesRequest.restricted
@@ -2584,6 +2730,72 @@ openapiOptions:
     - field: api.workspace.v1.AddCycleItemsRequest.item_ids
       option: *uuid
     - field: api.workspace.v1.RemoveCycleItemRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ModuleView.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.Module.id
+      option: *uuid
+    - field: api.workspace.v1.ModuleMemberIds.values
+      option: *uuid
+    - field: api.workspace.v1.ListModulesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListModulesRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CreateModuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateModuleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetModuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetModuleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetModuleRequest.module_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateModuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateModuleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateModuleRequest.module_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteModuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteModuleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteModuleRequest.module_id
+      option: *uuid
+    - field: api.workspace.v1.ArchiveModuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ArchiveModuleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ArchiveModuleRequest.module_id
+      option: *uuid
+    - field: api.workspace.v1.UnarchiveModuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnarchiveModuleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.UnarchiveModuleRequest.module_id
+      option: *uuid
+    - field: api.workspace.v1.ListModuleItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListModuleItemsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ListModuleItemsRequest.module_id
+      option: *uuid
+    - field: api.workspace.v1.AddModuleItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AddModuleItemsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.AddModuleItemsRequest.module_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveModuleItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveModuleItemRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveModuleItemRequest.module_id
+      option: *uuid
+    - field: api.workspace.v1.AddModuleItemsRequest.item_ids
+      option: *uuid
+    - field: api.workspace.v1.RemoveModuleItemRequest.item_id
       option: *uuid
     - field: api.workspace.v1.WorkItemTypeView.id
       option: *uuid

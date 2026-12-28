@@ -53,6 +53,7 @@ func (w workspaceWriter) MoveWorkItems(ctx context.Context, to biz.Node, items [
 	args := map[string]any{"workspace": to.WorkspaceID, "project": to.ProjectID, "list": to.ID, "ids": anyOf(ids), "places": string(document), "at": time.Now().UTC()}
 	for _, statement := range []string{
 		"DELETE FROM work_item_labels WHERE item_id = ANY(CAST(@ids AS uuid[])) AND project_id <> @project",
+		"DELETE FROM module_items WHERE item_id = ANY(CAST(@ids AS uuid[])) AND project_id <> @project",
 		// An estimate comes along when both projects have its scale. The others, of which nobody
 		// sees anything now, end here, or one could appear in a project that never gave it.
 		`DELETE FROM work_item_estimates USING work_items, projects AS origin, projects AS destination

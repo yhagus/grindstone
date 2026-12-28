@@ -52,6 +52,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterEstimationScaleServiceHTTPServer(srv, services.EstimationScales)
 	workspacev1.RegisterProgressServiceHTTPServer(srv, services.Progress)
 	workspacev1.RegisterCycleServiceHTTPServer(srv, services.Cycles)
+	workspacev1.RegisterModuleServiceHTTPServer(srv, services.Modules)
 	workspacev1.RegisterRelationshipKindServiceHTTPServer(srv, services.RelationshipKinds)
 	workspacev1.RegisterProjectWorkItemServiceHTTPServer(srv, services.ProjectWorkItems)
 	workspacev1.RegisterCustomFieldServiceHTTPServer(srv, services.CustomFields)
@@ -79,11 +80,11 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 // with the same view and 200.
 var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, workspacev1.OperationProjectServiceCreateProject,
 	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList, workspacev1.OperationWorkflowServiceCreateWorkflow,
-	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCycleServiceCreateCycle}
+	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCycleServiceCreateCycle, workspacev1.OperationModuleServiceCreateModule}
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
-	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.DeleteWorkItemResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkItemTypeResponse, *workspacev1.DeleteWorkItemPriorityResponse, *workspacev1.DeleteEstimationScaleResponse, *workspacev1.DeleteCycleResponse, *workspacev1.RemoveCycleItemResponse, *workspacev1.DeleteRelationshipKindResponse, *workspacev1.DeleteRelationshipResponse, *workspacev1.DeleteWorkItemDraftResponse, *workspacev1.DeleteWorkItemTemplateResponse, *workspacev1.DeleteLabelResponse, *workspacev1.DeleteCustomFieldResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
+	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.DeleteWorkItemResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkItemTypeResponse, *workspacev1.DeleteWorkItemPriorityResponse, *workspacev1.DeleteEstimationScaleResponse, *workspacev1.DeleteCycleResponse, *workspacev1.RemoveCycleItemResponse, *workspacev1.DeleteModuleResponse, *workspacev1.RemoveModuleItemResponse, *workspacev1.DeleteRelationshipKindResponse, *workspacev1.DeleteRelationshipResponse, *workspacev1.DeleteWorkItemDraftResponse, *workspacev1.DeleteWorkItemTemplateResponse, *workspacev1.DeleteLabelResponse, *workspacev1.DeleteCustomFieldResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
 		w.WriteHeader(http.StatusNoContent)
 		_, err := w.Write(nil)
 		return err
@@ -115,7 +116,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
-	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.CycleView:
+	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.CycleView, *workspacev1.ModuleView:
 		// Other operations answer a POST with something that exists already.
 		if tr, ok := transport.FromServerContext(r.Context()); ok && slices.Contains(creations, tr.Operation()) {
 			w.WriteHeader(http.StatusCreated)

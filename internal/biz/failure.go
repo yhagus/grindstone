@@ -190,6 +190,16 @@ const (
 	// ParallelCyclesInUse stops the end of parallel cycles in a project while cycles overlap
 	// or several are active.
 	ParallelCyclesInUse Failure = "PARALLEL_CYCLES_IN_USE"
+	// ModuleChanged rejects a change that started from an earlier state of the module.
+	ModuleChanged Failure = "MODULE_CHANGED"
+	// ModuleArchived stops every change of a module that is set aside, except its deletion and
+	// its restoration.
+	ModuleArchived Failure = "MODULE_ARCHIVED"
+	// ModuleMemberIneligible rejects a member of a module who is not a member of the workspace
+	// with an enabled Staff identity or does not reach the project.
+	ModuleMemberIneligible Failure = "MODULE_MEMBER_INELIGIBLE"
+	// InvalidModuleLink rejects a link of a module that is no http or https URL.
+	InvalidModuleLink Failure = "INVALID_MODULE_LINK"
 	// EstimationValueInUse stops deleting a value that a work item has, also one in the
 	// Trash, and giving it another amount.
 	EstimationValueInUse Failure = "ESTIMATION_VALUE_IN_USE"
@@ -462,6 +472,8 @@ const (
 	ActivationEntry EntryKind = "activation"
 	// SubItemEntry is a sub-item of a proposed work item.
 	SubItemEntry EntryKind = "sub-item"
+	// ModuleLinkEntry is a link of a module.
+	ModuleLinkEntry EntryKind = "module link"
 )
 
 // RefusedEntry is what is wrong with one entry of a list in a request.

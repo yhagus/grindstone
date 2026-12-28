@@ -68,6 +68,8 @@ var fieldFailures = []struct {
 	{biz.InvalidEndDate, "endDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.UnknownSetItem, "itemIds", "Name work items of the project that you may view"},
 	{biz.CycleOwnerIneligible, "ownerId", "Name a member who can see the project"},
+	{biz.ModuleMemberIneligible, "memberIds", "Name members who can see the project"},
+	{biz.InvalidModuleLink, "url", "Name an http or https address"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
 	{biz.UnknownCursor, "cursor", "Name the nextCursor of a page"},
@@ -113,6 +115,7 @@ var entryLists = map[biz.EntryKind]string{
 	biz.EstimationValueEntry: "values",
 	biz.ActivationEntry:      "fields",
 	biz.SubItemEntry:         "item.children",
+	biz.ModuleLinkEntry:      "links",
 }
 
 // asViolations returns err, or what it says about fields of the request.
@@ -207,6 +210,7 @@ func describe(err error) problem {
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
 		biz.EstimationScaleChanged, biz.EstimationScaleNameTaken, biz.EstimationScaleInUse, biz.EstimationValueInUse,
 		biz.CycleChanged, biz.CyclesOverlap, biz.CycleAlreadyActive, biz.CycleNotPlanned, biz.CycleClosed, biz.WorkItemInActiveCycle, biz.ParallelCyclesInUse,
+		biz.ModuleChanged, biz.ModuleArchived,
 		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems,

@@ -192,6 +192,8 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 			UNION SELECT user_id FROM work_item_assignees WHERE item_id IN (SELECT id FROM items)
 			UNION SELECT user_id FROM work_item_field_values WHERE item_id IN (SELECT id FROM items)
 			UNION SELECT owner_id FROM cycles WHERE project_id IN (SELECT id FROM project)
+			UNION SELECT lead_id FROM modules WHERE project_id IN (SELECT id FROM project)
+			UNION SELECT user_id FROM module_members WHERE module_id IN (SELECT id FROM modules WHERE project_id IN (SELECT id FROM project))
 			UNION SELECT unnest(ARRAY[added_by, removed_by]) FROM cycle_memberships WHERE item_id IN (SELECT id FROM items)
 				OR cycle_id IN (SELECT id FROM cycles WHERE project_id IN (SELECT id FROM project))
 			-- A new work item gets the defaults.

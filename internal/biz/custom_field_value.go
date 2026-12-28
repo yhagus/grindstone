@@ -36,6 +36,9 @@ type FieldValue any
 // with ids. Without a function no value can refer to any.
 type fieldReferences struct {
 	users, items func(ctx context.Context, ids []string) (bool, error)
+	// kept are the IDs that are there already. A list that adds nothing to them can be longer
+	// than the limit, which others can have passed with entries that they did not see.
+	kept []string
 }
 
 // value returns raw in the form to store, which raw can be in already. A blank text and
@@ -72,7 +75,7 @@ func (f CustomField) value(ctx context.Context, raw FieldValue, references field
 			return text, nil
 		}
 	case []any:
-		ids, valid := f.parseIDs(raw)
+		ids, valid := f.parseIDs(raw, references.kept)
 		if !valid {
 			return nil, InvalidFieldValue
 		}
@@ -116,8 +119,9 @@ func (f CustomField) parse(text string) (stored string, valid bool) {
 }
 
 // parseIDs returns the IDs in raw as PostgreSQL writes them, each once. They are not
-// valid for a type that holds no more than one.
-func (f CustomField) parseIDs(raw []any) (ids []string, valid bool) {
+// valid for a type that holds no more than one, nor above its limit unless all are among
+// kept.
+func (f CustomField) parseIDs(raw []any, kept []string) (ids []string, valid bool) {
 	most := maxFieldIDs
 	switch f.Type {
 	case MultiSelectField, UsersField:
@@ -126,7 +130,7 @@ func (f CustomField) parseIDs(raw []any) (ids []string, valid bool) {
 	default:
 		return nil, false
 	}
-	if len(raw) > most {
+	if len(raw) > max(most, len(kept)) {
 		return nil, false
 	}
 	for _, entry := range raw {
@@ -137,7 +141,24 @@ func (f CustomField) parseIDs(raw []any) (ids []string, valid bool) {
 		}
 		ids = append(ids, id)
 	}
-	return ids, true
+	adds := slices.ContainsFunc(ids, func(id string) bool { return !slices.Contains(kept, id) })
+	return ids, len(ids) <= most || !adds
+}
+
+// requireBounded returns RefusedValues for the lists in values, which are by the key of a
+// field, that have more entries than any type holds. Call it before their IDs reach a lock
+// or a query, whatever fields they are for.
+func requireBounded(values map[string]FieldValue) error {
+	refused := RefusedValues{}
+	for key, value := range values {
+		if list, _ := value.([]any); len(list) > maxFieldIDs {
+			refused[key] = InvalidFieldValue
+		}
+	}
+	if len(refused) > 0 {
+		return refused
+	}
+	return nil
 }
 
 // requireKnown returns InvalidFieldValue unless f can name everything with ids.

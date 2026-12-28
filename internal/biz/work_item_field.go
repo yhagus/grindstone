@@ -24,6 +24,13 @@ type ItemFieldValue struct {
 	Items []ItemReference
 }
 
+// ChangedValues names the custom fields of a work item, by key, in which it has other values
+// than the stored ones.
+type ChangedValues struct {
+	Item WorkItem
+	Keys []string
+}
+
 // itemValue is value for a work item, where the order of several IDs means nothing. It
 // returns them sorted, so that equal values are the same.
 func (f CustomField) itemValue(ctx context.Context, raw FieldValue, references fieldReferences) (FieldValue, error) {
@@ -103,19 +110,19 @@ func (i WorkItem) withCustomValue(v ItemFieldValue) WorkItem {
 // customChanges returns the custom fields in which after differs from before, by key.
 func customChanges(before, after WorkItem) []FieldChange {
 	was, is := map[string]any{}, map[string]any{}
-	keys := map[string]bool{}
+	ids := map[string]string{}
 	for _, side := range []struct {
 		item   WorkItem
 		values map[string]any
 	}{{before, was}, {after, is}} {
 		for _, v := range side.item.CustomFields {
-			side.values[v.Field.Key], keys[v.Field.Key] = v.historic(), true
+			side.values[v.Field.Key], ids[v.Field.Key] = v.historic(), v.Field.ID
 		}
 	}
 	var changes []FieldChange
-	for _, key := range slices.Sorted(maps.Keys(keys)) {
+	for _, key := range slices.Sorted(maps.Keys(ids)) {
 		if !reflect.DeepEqual(was[key], is[key]) {
-			changes = append(changes, FieldChange{Field: key, Before: was[key], After: is[key]})
+			changes = append(changes, FieldChange{Field: key, FieldID: ids[key], Before: was[key], After: is[key]})
 		}
 	}
 	return changes
@@ -171,11 +178,13 @@ func (v WorkItemValues) customNamed(ctx context.Context, fields []CustomField, i
 		at := slices.IndexFunc(fields, func(f CustomField) bool { return f.Key == key })
 		differs := true
 		if at >= 0 {
-			value, err := fields[at].itemValue(ctx, v.CustomFields[key], anything)
+			present, _ := i.customValue(key)
+			references := anything
+			references.kept = valueIDs(present.Value)
+			value, err := fields[at].itemValue(ctx, v.CustomFields[key], references)
 			if err != nil && !errors.Is(err, InvalidFieldValue) {
 				return nil, err
 			}
-			present, _ := i.customValue(key)
 			differs = err != nil || !reflect.DeepEqual(value, present.Value)
 		}
 		named = append(named, namedField{key, differs})
@@ -198,8 +207,14 @@ type itemFieldEditor struct {
 	isNew bool
 }
 
-// fill returns i with values in the custom fields with keys. What i has already may stay,
-// also when it could not be chosen any more, and a work item that the actor may not view
+// newItemFieldEditor returns the editor for a work item in which nothing is hidden from the
+// actor. Set views and hides where something can be.
+func newItemFieldEditor(r itemValuesReader, actor Actor, fields []ConfiguredField) itemFieldEditor {
+	return itemFieldEditor{reader: r, actor: actor, fields: fields, views: func(string) bool { return true }, hides: func(string) bool { return false }}
+}
+
+// fill returns i with values in the custom fields with keys. What i has already may stay in a
+// field that the actor may view, also when it could not be chosen any more, and a work item that the actor may not view
 // stays in any case. fill returns RefusedValues for the values that the fields cannot hold
 // and for a required field without one. It does not name a required field that the actor may
 // not view.
@@ -214,7 +229,7 @@ func (e itemFieldEditor) fill(ctx context.Context, i WorkItem, values map[string
 	for _, key := range keys {
 		c, found := fieldKeyed(e.fields, key)
 		present, _ := i.customValue(key)
-		if !found && present.Value != nil {
+		if !found && present.Value != nil && e.views(key) {
 			c, found = ConfiguredField{Field: present.Field}, true
 		}
 		if !found {
@@ -249,7 +264,10 @@ func (e itemFieldEditor) fill(ctx context.Context, i WorkItem, values map[string
 // valued returns raw as the value of i in f instead of present. It returns
 // InvalidFieldValue as CustomField.value does.
 func (e itemFieldEditor) valued(ctx context.Context, i WorkItem, f CustomField, present ItemFieldValue, raw FieldValue) (ItemFieldValue, error) {
-	had := valueIDs(present.Value)
+	var had []string
+	if e.views(f.Key) {
+		had = valueIDs(present.Value)
+	}
 	assignable := assignableUsers(e.reader, i.place())
 	var items []ItemReference
 	value, err := f.itemValue(ctx, raw, fieldReferences{
@@ -260,6 +278,7 @@ func (e itemFieldEditor) valued(ctx context.Context, i WorkItem, f CustomField, 
 			items, err = e.reader.ItemReferences(ctx, e.actor, i.WorkspaceID, ids)
 			return len(items) == len(ids), err
 		},
+		kept: had,
 	})
 	if err != nil {
 		return ItemFieldValue{}, err
@@ -380,7 +399,7 @@ func withoutItems(value any, hides func(id string) bool) any {
 	return shown
 }
 
-// namedIDs returns every UUID in the values, whatever it names.
+// namedIDs returns every UUID in the values, whatever it names. requireBounded limits them.
 func namedIDs(values map[string]FieldValue) []string {
 	var ids []string
 	add := func(entry any) {

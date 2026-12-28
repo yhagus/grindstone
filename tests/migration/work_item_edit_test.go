@@ -29,6 +29,8 @@ func testWorkItemEdits(t *testing.T) {
 	t.Run("who may edit", func(t *testing.T) { testItemEditors(t, a) })
 	t.Run("changes without a view", func(t *testing.T) { testBlindItemEdits(t, a) })
 	t.Run("hidden fields", func(t *testing.T) { testHiddenItemFields(t, a) })
+	t.Run("fields that are judged together", func(t *testing.T) { testHiddenCounterparts(t, a) })
+	t.Run("values that nobody could choose", func(t *testing.T) { testHiddenOutdatedValues(t, a) })
 	t.Run("assignees who leave", func(t *testing.T) { testLeavingAssignees(t, a) })
 	t.Run("lasting names", func(t *testing.T) { testLastingItemHistory(t, a) })
 	t.Run("pages of the history", func(t *testing.T) { testActivityPages(t, a) })
@@ -281,8 +283,10 @@ func testBlindItemEdits(t *testing.T, a identityAdmin) {
 	s.requireValues(t, s.owner, item.ID, map[string]string{"note": `"New"`})
 	made, b := s.addItem(t, token, s.list.ID, "Created blindly", "", 201, "")
 	requireBareItem(t, b, made.ID)
+	// The answer to another due date would tell the start date.
+	s.editItem(t, token, made, `"dueDate":"2026-01-01"`, 403, "AUTH_FORBIDDEN")
 	// Somebody can give away their view with the change that they make.
-	id, helper := s.member(t, "edit-blind-helper", s.role(t, "Helper", append(all("folder.view"), grant("view", "ASSIGNED_TO_ME", ""), grant("edit_field", "ASSIGNED_TO_ME", "assignees"))...))
+	id, helper := s.member(t, "edit-blind-helper", s.role(t, "Helper", append(all("folder.view"), grant("view", "ASSIGNED_TO_ME", ""), grant("view_field", "ASSIGNED_TO_ME", "primary_assignee"), grant("edit_field", "ASSIGNED_TO_ME", "assignees"))...))
 	mine := s.newItem(t, s.list.ID, "Mine", `"assignees":["`+id+`"]`)
 	_, b = s.editItem(t, helper, mine, `"assignees":[]`, 200, "")
 	requireBareItem(t, b, mine.ID)
@@ -311,7 +315,9 @@ func testHiddenItemFields(t *testing.T, a identityAdmin) {
 
 	want := workItem{ID: first.ID, Key: "HIDE-1", Title: "Renamed", ListID: first.ListID, ProjectID: first.ProjectID, StatusID: first.StatusID, Status: first.Status,
 		Assignees: []assignee{{person{id, "item-hiding-partial"}, nil}}, DueDate: new("2026-05-06"),
-		CreatedBy: first.CreatedBy, CreatedAt: first.CreatedAt, UpdatedAt: first.UpdatedAt, EditableFields: everyItemField}
+		CreatedBy: first.CreatedBy, CreatedAt: first.CreatedAt, UpdatedAt: first.UpdatedAt,
+		// Neither the assignees nor the due date without a view of what they are judged with.
+		EditableFields: []string{"title", "description", "type", "priority", "labels", "primary_assignee", "start_date", "review_link", "list"}}
 	if got := s.readItem(t, partial, first.ID); !reflect.DeepEqual(got, want) {
 		t.Errorf("reads %+v, want %+v", got, want)
 	}
@@ -481,5 +487,104 @@ func testFailedItemChanges(t *testing.T, a identityAdmin) {
 	// A creation that failed takes no number.
 	if next := s.newItem(t, s.list.ID, "Next", ""); next.Key != "FAIL-2" || len(s.foundItems(t, s.owner, "")) != 2 {
 		t.Errorf("the key is %s, want FAIL-2 of two items", next.Key)
+	}
+}
+
+// testHiddenCounterparts has people edit a field that is judged together with one that they
+// may not view. Whatever they send, the answer is the same.
+func testHiddenCounterparts(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "edit-pairs", "PAIR")
+	member := s.roles(t)["Member"]
+	ada, _ := s.member(t, "edit-pairs-ada", member)
+	bob, _ := s.member(t, "edit-pairs-bob", member)
+	pair := func(name string, viewed ...string) string {
+		grants := all("folder.view", "work_item.view")
+		for _, key := range viewed {
+			grants = append(grants, grant("view_field", "ALL", key))
+		}
+		for _, key := range []string{"start_date", "due_date", "assignees", "primary_assignee"} {
+			grants = append(grants, grant("edit_field", "ALL", key))
+		}
+		_, token := s.member(t, "edit-pairs-"+strings.ToLower(name), s.role(t, name, grants...))
+		return token
+	}
+	early, late := pair("Early", "start_date", "assignees"), pair("Late", "due_date", "primary_assignee")
+	item := s.newItem(t, s.list.ID, "Paired", `"startDate":"2026-03-05","dueDate":"2026-03-10",`+assignment(ada, ada))
+	for _, c := range []struct {
+		token    string
+		editable []string
+		refused  []string
+	}{
+		{early, []string{"primary_assignee", "due_date"}, []string{`"startDate":"2026-03-10"`, `"startDate":"2026-03-11"`, `"startDate":""`, `"startDate":"2026-03-10","dueDate":"2026-03-11"`,
+			`"assignees":[]`, `"assignees":["` + bob + `"]`, `"assignees":["` + ada + `","` + bob + `"]`}},
+		{late, []string{"assignees", "start_date"}, []string{`"dueDate":"2026-03-05"`, `"dueDate":"2026-03-04"`, `"dueDate":""`,
+			`"primaryAssigneeId":"` + bob + `"`, `"primaryAssigneeId":"` + s.w.OwnerID + `"`, `"primaryAssigneeId":""`}},
+	} {
+		if got := s.readItem(t, c.token, item.ID).EditableFields; !slices.Equal(got, c.editable) {
+			t.Errorf("may edit %v, want %v", got, c.editable)
+		}
+		if got := s.foundItems(t, c.token, "")[0].EditableFields; !slices.Equal(got, c.editable) {
+			t.Errorf("in a list they may edit %v, want %v", got, c.editable)
+		}
+		for _, changes := range c.refused {
+			s.editItem(t, c.token, item, changes, 403, "AUTH_FORBIDDEN")
+		}
+	}
+	// The present value is still no change, and the other field of the pair is theirs.
+	same, _ := s.editItem(t, early, item, `"startDate":"2026-03-05","assignees":["`+ada+`"]`, 200, "")
+	if !same.UpdatedAt.Equal(item.UpdatedAt) {
+		t.Error("the present values changed the work item")
+	}
+	_, b := s.editItem(t, early, item, `"dueDate":"2026-03-04"`, 400, "VALIDATION_FAILED")
+	requireFields(t, b, "dueDate")
+	item, _ = s.editItem(t, early, item, `"dueDate":"2026-03-06","primaryAssigneeId":""`, 200, "")
+	item, _ = s.editItem(t, late, item, `"startDate":"2026-03-06","assignees":["`+bob+`"]`, 200, "")
+	if got := s.readItem(t, s.owner, item.ID); *got.StartDate != "2026-03-06" || *got.DueDate != "2026-03-06" || got.people() != "edit-pairs-bob" {
+		t.Errorf("reads %+v, want the changes of both", got)
+	}
+	// A creation has no stored values to tell.
+	_, author := s.member(t, "edit-pairs-author", s.role(t, "Author", append(all("folder.view", "work_item.view", "work_item.create"), grant("edit_field", "ALL", "start_date"), grant("edit_field", "ALL", "due_date"))...))
+	s.addItem(t, author, s.list.ID, "New", `"startDate":"2026-03-05","dueDate":"2026-03-10"`, 201, "")
+}
+
+// testHiddenOutdatedValues names values that a work item can only keep. Whoever may edit but
+// not view the field gets the same answer for one that is there and one that is not.
+func testHiddenOutdatedValues(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "edit-outdated", "PAST")
+	reviewer, former := s.field(t, "reviewer", "Reviewer", "user", ""), s.field(t, "former", "Former", "text", "")
+	s.enable(t, "projects/"+s.project.ID, activation(reviewer, true, false, ""), activation(former, true, false, ""))
+	member, types := s.roles(t)["Member"], s.choices(t, typeCatalog)
+	ada, _ := s.member(t, "edit-outdated-ada", member)
+	bob, _ := s.member(t, "edit-outdated-bob", member)
+	item := s.newItem(t, s.list.ID, "Old", `"typeId":"`+types[1].ID+`","assignees":["`+ada+`"],"customFields":{"reviewer":"`+ada+`","former":"Kept"}`)
+	bare := s.newItem(t, s.list.ID, "Bare", "")
+	for _, id := range []string{ada, bob} {
+		s.replace(t, s.owner, s.w.ID, id, nil, []workspaceRole{member}, 200, "")
+	}
+	s.restrictTypes(t, s.owner, s.project.ID, s.refreshed(t, s.project).UpdatedAt, []string{types[0].ID}, 200, "")
+	s.enable(t, "projects/"+s.project.ID, activation(reviewer, true, false, ""))
+	_, blind := s.member(t, "edit-outdated-blind", s.role(t, "Blind", append(all("folder.view", "work_item.view", "work_item.edit_field"), grant("view_field", "ALL", "primary_assignee"))...))
+	for _, c := range []struct {
+		field   string
+		changes []string
+	}{
+		{"typeId", []string{`"typeId":"` + types[1].ID + `"`, `"typeId":"` + types[2].ID + `"`}},
+		{"assignees", []string{`"assignees":["` + ada + `"]`, `"assignees":["` + bob + `"]`}},
+		{"customFields.reviewer", []string{setting("reviewer", `"`+ada+`"`), setting("reviewer", `"`+bob+`"`)}},
+	} {
+		for _, changes := range c.changes {
+			_, b := s.editItem(t, blind, item, changes, 400, "VALIDATION_FAILED")
+			requireFields(t, b, c.field)
+		}
+	}
+	// Nor does a field that the list gave up say whether it still has a value.
+	for _, i := range []workItem{item, bare} {
+		_, b := s.editItem(t, blind, i, setting("former", "null"), 400, "VALIDATION_FAILED")
+		requireFields(t, b, "customFields.former")
+	}
+	// Who sees them can send them back with another change.
+	item, _ = s.editItem(t, s.owner, item, `"title":"Renamed","typeId":"`+types[1].ID+`","assignees":["`+ada+`","`+s.w.OwnerID+`"],"customFields":{"reviewer":"`+ada+`"}`, 200, "")
+	if item.Title != "Renamed" || *item.TypeID != types[1].ID || item.people() != "edit-outdated edit-outdated-ada" {
+		t.Errorf("changed to %+v, want another title and one more assignee", item)
 	}
 }

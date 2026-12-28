@@ -56,8 +56,7 @@ func (w workspaceWriter) MoveWorkItems(ctx context.Context, to biz.Node, items [
 		`DELETE FROM work_item_assignees USING jsonb_to_recordset(CAST(@places AS jsonb)) AS place(id uuid, assignees jsonb)
 		WHERE item_id = place.id AND NOT place.assignees @> to_jsonb(user_id::text)`,
 		// One statement, because a sub-item and its parent have to be in the same project.
-		`UPDATE work_items SET project_id = @project, list_id = @list, status_id = place.status_id, type_id = place.type_id, parent_id = place.parent_id,
-			updated_at = GREATEST(CAST(@at AS timestamptz), updated_at + interval '1 microsecond')
+		`UPDATE work_items SET project_id = @project, list_id = @list, status_id = place.status_id, type_id = place.type_id, parent_id = place.parent_id, ` + laterUpdate + `
 		FROM jsonb_to_recordset(CAST(@places AS jsonb)) AS place(id uuid, status_id uuid, type_id uuid, parent_id uuid)
 		WHERE work_items.workspace_id = @workspace AND work_items.id = place.id`,
 		"UPDATE work_item_keys SET is_current = false WHERE item_id = ANY(CAST(@ids AS uuid[])) AND is_current AND project_id <> @project",

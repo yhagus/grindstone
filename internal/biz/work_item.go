@@ -88,9 +88,12 @@ func referenceIDs(references []NamedReference) []string {
 	return ids
 }
 
-// The keys of the fields of a work item, beside those that transition_requirement.go
-// names. Status is no field that anybody can be allowed to edit: its transitions are.
+// The keys under which a work item shows something, in grants, requirements and histories.
 const (
+	// titleField names what everybody sees who may view the work item, so only
+	// EditWorkItemField is about it.
+	titleField = "title"
+	// StatusItemField is no field that anybody can be allowed to edit: its transitions are.
 	StatusItemField     = "status"
 	DescriptionField    = "description"
 	TypeItemField       = "type"
@@ -100,119 +103,22 @@ const (
 	PrimaryField        = "primary_assignee"
 	StartDateField      = "start_date"
 	DueDateField        = "due_date"
-	ReviewLinkItemField = reviewLinkField
+	ReviewLinkItemField = "review_link"
+	// ListField is a field for EditWorkItemField alone, which allows a move with it.
+	ListField = "list"
+	// ProjectField and KeyField change with a move to another project. No grant is about them.
+	ProjectField = "project"
+	KeyField     = "key"
+	// ParentField and SubItemsField are the hierarchy. No grant is about them either: whoever
+	// views the work item may know that there is a parent or a sub-item.
+	ParentField   = "parent"
+	SubItemsField = "sub_items"
 )
 
 // editableItemFields are the keys that EditWorkItemField can name for a change of the work
 // item itself, in the order in which people see them. Moving, which the key of the list
 // allows, is another operation.
 var editableItemFields = []string{titleField, DescriptionField, TypeItemField, PriorityItemField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField, ReviewLinkItemField}
-
-// ReachedWorkItem is a work item with what the user who asked may do with it.
-type ReachedWorkItem struct {
-	WorkItem
-	rights Decision
-	// fields are the custom fields that the work item has: those that count in its list,
-	// enabled or not. They are missing in a list of work items.
-	fields []ConfiguredField
-	// transitions are those of the workflow that lead from the present status.
-	transitions []Transition
-	// hides reports whether the user may not view the work item with an ID, which has to be
-	// one to which this one refers. In a list of work items that is only the parent.
-	hides func(id string) bool
-}
-
-// Viewable reports whether the user may view the work item at all. Otherwise tell them
-// nothing about it but its ID and UpdatedAt, after a change that they could make.
-func (i ReachedWorkItem) Viewable() bool { return i.rights.Allows(ViewWorkItem) }
-
-// Views reports whether the user may view the field with key. Whoever may view the work
-// item sees its title, key, status, place, creator and dates without asking. Leave out any
-// other field of which Views says no, without a trace.
-func (i ReachedWorkItem) Views(key string) bool { return i.Viewable() && i.rights.viewsItemField(key) }
-
-// VisibleParent returns the parent, nil for none. Of one that the user may not view it only
-// tells that it is there.
-func (i ReachedWorkItem) VisibleParent() (parent *ItemReference, hidden bool) {
-	switch {
-	case i.Parent.ID == "" || i.Parent.Trashed:
-		return nil, false
-	case i.hides(i.Parent.ID):
-		return nil, true
-	default:
-		return &i.Parent.ItemReference, false
-	}
-}
-
-// VisibleValues returns the value of each custom field that the user may view, by key: of
-// those that the list enables, nil for none, and of every other one with a value. A work
-// item that the user may not view is left out of the value that refers to it.
-func (i ReachedWorkItem) VisibleValues() map[string]FieldValue {
-	values := map[string]FieldValue{}
-	for _, c := range i.visibleFields() {
-		v, _ := i.seen(i.hides).customValue(c.Key)
-		values[c.Key] = v.Value
-	}
-	return values
-}
-
-// visibleFields returns the custom fields that the list enables and those with a value, as
-// far as the user may view them.
-func (i ReachedWorkItem) visibleFields() []CustomField {
-	var visible []CustomField
-	for _, c := range i.fields {
-		if c.Enabled && i.Views(c.Field.Key) {
-			visible = append(visible, c.Field)
-		}
-	}
-	for _, v := range i.CustomFields {
-		if c, _ := fieldKeyed(i.fields, v.Field.Key); !c.Enabled && i.Views(v.Field.Key) {
-			visible = append(visible, v.Field)
-		}
-	}
-	return visible
-}
-
-// GrantedTransitions returns the transitions from the present status for which the user
-// holds a grant. The work item can still lack what one requires.
-func (i ReachedWorkItem) GrantedTransitions() []Transition {
-	var granted []Transition
-	for _, t := range i.transitions {
-		if i.rights.Permits(Action{Permission: TransitionWorkItem, Target: t.Target()}) {
-			granted = append(granted, t)
-		}
-	}
-	return granted
-}
-
-// EditableFields returns the keys of the fields that the user may edit, in their order.
-// ListField among them allows a move, for which the destination decides as well. A
-// custom field that they may not view is not among them, because its key would disclose it.
-func (i ReachedWorkItem) EditableFields() []string {
-	editable := []string{}
-	for _, key := range editableItemFields {
-		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: key}) {
-			editable = append(editable, key)
-		}
-	}
-	if i.rights.Permits(Action{Permission: EditWorkItemField, Target: ListField}) {
-		editable = append(editable, ListField)
-	}
-	for _, f := range i.visibleFields() {
-		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: f.Key}) {
-			editable = append(editable, f.Key)
-		}
-	}
-	return editable
-}
-
-// shownItemFields are the keys in a history that need no grant of ViewWorkItemField.
-var shownItemFields = []string{titleField, StatusItemField, ParentField, SubItemsField, ListField, ProjectField, KeyField}
-
-// viewsItemField is ReachedWorkItem.Views for the decision on a work item.
-func (d Decision) viewsItemField(key string) bool {
-	return slices.Contains(shownItemFields, key) || d.Permits(Action{Permission: ViewWorkItemField, Target: key})
-}
 
 // WorkItemFilter chooses among the work items that somebody may view. Empty members
 // choose all.
@@ -222,93 +128,6 @@ type WorkItemFilter struct {
 	Query string
 	// Archived chooses the work items that are set aside instead of all others.
 	Archived bool
-}
-
-// workItemReader reads one work item. One in the Trash does not exist for it. It does not
-// ask whether the caller may see it.
-type workItemReader interface {
-	// WorkItem returns the work item with id of the workspace, or NotFound.
-	WorkItem(ctx context.Context, workspaceID, id string) (WorkItem, error)
-}
-
-// transitionsReader reads where work items can go.
-type transitionsReader interface {
-	// TransitionsFrom returns the transitions of the workspace that lead from one of the
-	// statuses, without their requirements, in the order of the statuses that they lead to.
-	TransitionsFrom(ctx context.Context, workspaceID string, statusIDs []string) ([]Transition, error)
-}
-
-// itemDetailReader reads what a user may do with a work item.
-type itemDetailReader interface {
-	fieldActivationReader
-	itemReferenceReader
-	transitionsReader
-}
-
-// itemPlaceReader reads the lists of work items and what work items there can be.
-type itemPlaceReader interface {
-	fieldPlaceReader
-	workflowReader
-	workItemSettingsReader
-}
-
-// WorkItemSnapshot reads work items and what decides access to them at one moment.
-type WorkItemSnapshot interface {
-	memberWorkspaceReader
-	workspaceAccessReader
-	navigationReader
-	itemPlaceReader
-	itemValuesReader
-	itemDetailReader
-	workItemReader
-	relationshipReader
-	hierarchyReader
-	movedItemReader
-	startReader
-	// WorkItemAt returns the work item with a current or former key, whose identifier is
-	// written in capitals, or NotFound.
-	WorkItemAt(ctx context.Context, workspaceID, identifier string, number int) (WorkItem, error)
-	// VisibleWorkItems returns limit of the work items that match and that the actor may
-	// view after offset, the newest first, and how many there are.
-	VisibleWorkItems(ctx context.Context, actor Actor, workspaceID string, matching WorkItemFilter, offset, limit int) ([]WorkItem, int, error)
-	// StaffMembers returns the members of the workspace with an enabled Staff identity
-	// whose name or address contains query in any case, by name.
-	StaffMembers(ctx context.Context, workspaceID, query string) ([]Member, error)
-	activityReader
-}
-
-// WorkItemRepo stores work items with their keys and their history.
-type WorkItemRepo interface {
-	WithWorkItemSnapshot(context.Context, func(WorkItemSnapshot) error) error
-	WithWorkItemTransaction(context.Context, func(WorkItemWriter) error) error
-}
-
-// WorkItemWriter changes work items inside one transaction. Call its methods with the
-// workspace locked.
-type WorkItemWriter interface {
-	peopleLocker
-	itemPlaceReader
-	itemValuesReader
-	itemDetailReader
-	workItemReader
-	relationshipWriter
-	hierarchyWriter
-	itemArchiver
-	workItemMover
-	navigationReader
-	draftEnder
-	// InsertWorkItem stores i under the next key of its project, which nobody had before.
-	// It ignores the key of i and its custom fields.
-	InsertWorkItem(ctx context.Context, i WorkItem) error
-	// UpdateWorkItem stores the status of i and what EditWorkItemField can change, except
-	// custom fields, and makes UpdatedAt later. Call it with the users locked whom
-	// PeopleAround returns, and those newly assigned.
-	UpdateWorkItem(ctx context.Context, i WorkItem) error
-	// SaveFieldValues makes the values of i its only ones in the custom fields with keys.
-	// Lock the users to whom they refer first, as for UpdateWorkItem.
-	SaveFieldValues(ctx context.Context, i WorkItem, keys []string) error
-	activityWriter
-	OutboxWriter
 }
 
 // WorkItemUsecase creates, finds and changes work items. It returns NotFound to anyone who
@@ -370,43 +189,6 @@ func (uc WorkItemUsecase) find(ctx context.Context, actor Actor, workspaceID str
 		return ReachedWorkItem{}, err
 	}
 	return found, nil
-}
-
-// reachWorkItem returns i with the rights of the actor, or NotFound unless they may view
-// it.
-func reachWorkItem(ctx context.Context, r accessReader, actor Actor, i WorkItem) (ReachedWorkItem, error) {
-	state, err := r.ActorAccess(ctx, actor, i.WorkspaceID, i.ScopeID)
-	if err != nil {
-		return ReachedWorkItem{}, err
-	}
-	rights := state.DecideOn(actor.UserID, i.resource())
-	if !rights.Allows(ViewWorkItem) {
-		return ReachedWorkItem{}, NotFound
-	}
-	return ReachedWorkItem{WorkItem: i, rights: rights}, nil
-}
-
-// detailed returns i, whose rights are those of the actor, with everything else that a
-// ReachedWorkItem tells.
-func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor Actor) (ReachedWorkItem, error) {
-	fields, err := r.CustomFields(ctx, i.WorkspaceID)
-	if err != nil {
-		return ReachedWorkItem{}, err
-	}
-	if i.fields, err = placedFields(ctx, r, i.place(), fields); err != nil {
-		return ReachedWorkItem{}, err
-	}
-	referred := named(i.Parent.ID)
-	for _, v := range i.CustomFields {
-		for _, item := range v.Items {
-			referred = append(referred, item.ID)
-		}
-	}
-	if i.hides, err = hiddenItems(ctx, r, actor, i.WorkspaceID, referred); err != nil {
-		return ReachedWorkItem{}, err
-	}
-	i.transitions, err = r.TransitionsFrom(ctx, i.WorkspaceID, []string{i.Status.ID})
-	return i, err
 }
 
 // WorkItems returns limit of the work items that match and that the actor may view after

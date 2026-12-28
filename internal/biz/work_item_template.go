@@ -87,6 +87,9 @@ type WorkItemTemplateWriter interface {
 	// WorkflowWithStatus returns the workflow of the workspace that has the status with id,
 	// or NotFound.
 	WorkflowWithStatus(ctx context.Context, workspaceID, id string) (Workflow, error)
+	// CountWorkItemTemplates returns how many the project has, or the workspace for itself when
+	// projectID is empty.
+	CountWorkItemTemplates(ctx context.Context, workspaceID, projectID string) (int, error)
 	InsertWorkItemTemplate(ctx context.Context, t WorkItemTemplate) error
 	// UpdateWorkItemTemplate stores the name, the description and the values of t.
 	UpdateWorkItemTemplate(ctx context.Context, t WorkItemTemplate) error
@@ -236,11 +239,11 @@ func (uc WorkItemTemplateUsecase) Create(ctx context.Context, actor Actor, works
 		if err := p.project.requireActive(); err != nil {
 			return err
 		}
-		present, err := w.WorkItemTemplates(ctx, workspace.ID, named(t.ProjectID))
+		count, err := w.CountWorkItemTemplates(ctx, workspace.ID, t.ProjectID)
 		if err != nil {
 			return err
 		}
-		if len(slices.DeleteFunc(present, func(other WorkItemTemplate) bool { return other.ProjectID != t.ProjectID })) >= maxTemplates {
+		if count >= maxTemplates {
 			return ChoiceLimit
 		}
 		values := t.Values
@@ -380,6 +383,10 @@ func (p templatePlace) reread(ctx context.Context, w WorkItemTemplateWriter, act
 func (p templatePlace) fill(ctx context.Context, w WorkItemTemplateWriter, actor Actor, t WorkItemTemplate, values SavedItemValues) (WorkItemTemplate, error) {
 	views := p.views(actor)
 	values = values.canonical()
+	// Without the hidden values, or the limit would tell how long those are.
+	if err := values.validate(); err != nil {
+		return WorkItemTemplate{}, err
+	}
 	// To name a hidden value again is a change, or its acceptance would tell what it is.
 	if err := p.requireValid(ctx, w, actor, values.changedFrom(t.Values.keeping(views)), views); err != nil {
 		return WorkItemTemplate{}, err
@@ -389,7 +396,7 @@ func (p templatePlace) fill(ctx context.Context, w WorkItemTemplateWriter, actor
 		return !views(key) && (defined || isStandardFieldKey(key))
 	})
 	t.Values = values.completed(hidden)
-	return t, t.Values.validate()
+	return t, nil
 }
 
 // changedFrom returns the fields of v that differ from those of former. Fields that are
@@ -410,9 +417,6 @@ func (v SavedItemValues) changedFrom(former SavedItemValues) SavedItemValues {
 
 // requireValid returns what templatePlace.fill does about v.
 func (p templatePlace) requireValid(ctx context.Context, w WorkItemTemplateWriter, actor Actor, v SavedItemValues, views func(key string) bool) error {
-	if err := v.validate(); err != nil {
-		return err
-	}
 	settings, err := p.settings(ctx, w)
 	if err != nil {
 		return err
@@ -430,13 +434,15 @@ func (p templatePlace) requireValid(ctx context.Context, w WorkItemTemplateWrite
 			refused = errors.Join(refused, InvalidInitialStatus)
 		}
 	}
-	custom := itemFieldEditor{reader: w, actor: actor, views: views, hides: func(string) bool { return false }}
+	var fields []ConfiguredField
 	for _, f := range p.defined {
 		// Not everybody who uses the template could view the same work items.
 		if f.Type != WorkItemsField && views(f.Key) {
-			custom.fields = append(custom.fields, ConfiguredField{Field: f, Enabled: true})
+			fields = append(fields, ConfiguredField{Field: f, Enabled: true})
 		}
 	}
+	custom := newItemFieldEditor(w, actor, fields)
+	custom.views = views
 	blank := WorkItem{WorkspaceID: p.fields.WorkspaceID, ProjectID: p.fields.ProjectID, ScopeID: p.fields.ScopeID}
 	_, err = v.valued(ctx, custom, p.fields, settings, blank, slices.Sorted(maps.Keys(v.CustomFields)))
 	if err != nil && !refusesValues(err) {

@@ -70,10 +70,12 @@ func testWorkItemMoves(t *testing.T) {
 	t.Run("hidden fields", func(t *testing.T) { testHiddenMoveLosses(t, a) })
 	t.Run("a hierarchy", func(t *testing.T) { testMovedHierarchy(t, a) })
 	t.Run("a hierarchy within the project", func(t *testing.T) { testHierarchyWithinProject(t, a) })
+	t.Run("an archived parent", func(t *testing.T) { testMoveFromArchivedParent(t, a) })
 	t.Run("sub-items in the Trash", func(t *testing.T) { testTrashedSubItemsOfMove(t, a) })
 	t.Run("rights on sub-items", func(t *testing.T) { testMovedSubItemRights(t, a) })
 	t.Run("hidden places in the history", func(t *testing.T) { testHiddenMovePlaces(t, a) })
 	t.Run("a hundred at once", func(t *testing.T) { testLargeMove(t, a) })
+	t.Run("hundreds of sub-items", func(t *testing.T) { testLargeHierarchyMove(t, a) })
 }
 
 // foreseeMove asks what a move of the work items to the list would take.
@@ -934,5 +936,59 @@ func testLargeMove(t *testing.T, a identityAdmin) {
 	}
 	if next := s.newItem(t, there.ID, "Next", ""); next.Key != "LAB-101" {
 		t.Errorf("the next key is %s, want LAB-101", next.Key)
+	}
+}
+
+// testMoveFromArchivedParent keeps an archived parent as it is, which would lose a sub-item to
+// another project.
+func testMoveFromArchivedParent(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "move-shelved", "ATL")
+	other := s.team.list(t, s.project, "Other", "")
+	lab, _ := s.team.project(t, s.owner, "LAB", selects(s.flow.ID), 201, "")
+	there := s.team.list(t, lab, "There", "")
+	parent := s.newItem(t, s.list.ID, "Parent", "")
+	item := s.newItem(t, s.list.ID, "Item", childOf(parent.ID))
+	parent, _ = s.shelve(t, s.owner, s.readItem(t, s.owner, parent.ID), true, 200, "")
+	item, _ = s.shelve(t, s.owner, s.readItem(t, s.owner, item.ID), false, 200, "")
+	before := s.itemState(t, parent.ID)
+	s.refuseMove(t, s.owner, there.ID, 409, "WORK_ITEM_ARCHIVED", item)
+	// Within the project the two stay together.
+	item = s.moveOne(t, other.ID, item)
+	if after := s.itemState(t, parent.ID); after != before {
+		t.Errorf("the archived parent is\n%s\nwant\n%s", after, before)
+	}
+	s.shelve(t, s.owner, parent, false, 200, "")
+	s.moveOne(t, there.ID, item)
+	s.requireSubItems(t, s.owner, parent.ID, 0, 0)
+}
+
+// testLargeHierarchyMove takes hundreds of sub-items to another project, each of which loses a
+// value, gets a default and has an entry of its own.
+func testLargeHierarchyMove(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "move-branch", "ATL")
+	lab, _ := s.team.project(t, s.owner, "LAB", selects(s.flow.ID), 201, "")
+	there := s.team.list(t, lab, "There", "")
+	lost, kept, needed := s.field(t, "lost", "Lost", "text", ""), s.field(t, "kept", "Kept", "text", ""), s.field(t, "needed", "Needed", "text", "")
+	s.enable(t, "projects/"+s.project.ID, activation(lost, true, false, ""), activation(kept, true, false, ""))
+	s.enable(t, "projects/"+lab.ID, activation(kept, true, false, ""), activation(needed, true, true, `"Default"`))
+	top := s.newItem(t, s.list.ID, "Top", `"customFields":{"lost":"Old","kept":"Same"}`)
+	a.state.InsertSubItems(t, top.ID, 1200, false)
+	events := a.state.CountEvents(t, "work_item.changed")
+	done, _ := s.relocate(t, s.owner, there.ID, acceptingLoss, 200, "", top)
+	if done.MovedCount != 1201 {
+		t.Errorf("moved %d work items, want 1201", done.MovedCount)
+	}
+	if n := a.state.CountEvents(t, "work_item.changed"); n != events+1201 {
+		t.Errorf("the move left %d events, want 1201", n-events)
+	}
+	// The first and the last ones are in different batches.
+	for _, key := range []string{"LAB-2", "LAB-1000", "LAB-1201"} {
+		i := s.itemAt(t, s.owner, key, 200, "")
+		s.requireParent(t, s.owner, i.ID, &parentItem{ID: top.ID, Key: "LAB-1", Title: "Top"})
+		s.requireValues(t, s.owner, i.ID, map[string]string{"kept": `"Same"`, "needed": `"Default"`})
+		entries, _ := s.history(t, s.owner, i.ID, "")
+		if len(entries) != 1 || !strings.HasSuffix(entries[0].describe(), `; key "ATL-`+key[4:]+`" to "`+key+`"; lost "Old" to null; needed null to "Default"`) {
+			t.Errorf("the history of %s is %+v, want one move with its key and values", key, entries)
+		}
 	}
 }

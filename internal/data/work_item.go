@@ -107,7 +107,7 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 		IsPrimary            bool
 	}
 	err = fresh.Table("work_item_assignees").Select("work_item_assignees.item_id, users.id AS user_id, users.name, work_item_assignees.is_primary").
-		Joins("JOIN users ON users.id = work_item_assignees.user_id").Where("work_item_assignees.item_id IN ?", ids).Order("users.name, users.id").Scan(&assignees).Error
+		Joins("JOIN users ON users.id = work_item_assignees.user_id").Where("work_item_assignees.item_id = ANY(?::uuid[])", anyOf(ids)).Order("users.name, users.id").Scan(&assignees).Error
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 	}
 	var labels []struct{ ItemID, LabelID, Name string }
 	err = fresh.Table("work_item_labels").Select("work_item_labels.item_id, project_labels.id AS label_id, project_labels.name").
-		Joins("JOIN project_labels ON project_labels.id = work_item_labels.label_id").Where("work_item_labels.item_id IN ?", ids).Order("project_labels.name, project_labels.id").Scan(&labels).Error
+		Joins("JOIN project_labels ON project_labels.id = work_item_labels.label_id").Where("work_item_labels.item_id = ANY(?::uuid[])", anyOf(ids)).Order("project_labels.name, project_labels.id").Scan(&labels).Error
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +202,7 @@ func (s *Store) VisibleWorkItems(ctx context.Context, actor biz.Actor, workspace
 	if err := visible.Order("work_items.id DESC").Limit(limit).Offset(offset).Pluck("work_items.id", &ids).Error; err != nil || len(ids) == 0 {
 		return nil, int(count), err
 	}
-	items, err := findWorkItems(db, "record.id IN ?", ids)
+	items, err := findWorkItems(db, "record.id = ANY(?::uuid[])", anyOf(ids))
 	return items, int(count), err
 }
 

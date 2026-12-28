@@ -65,7 +65,9 @@ func (s *Store) WorkItemDraft(ctx context.Context, workspaceID, userID, id strin
 // WorkItemDrafts implements biz.WorkItemDraftRepo.
 func (s *Store) WorkItemDrafts(ctx context.Context, workspaceID, userID string) ([]biz.WorkItemDraft, error) {
 	var rows []workItemDraft
-	if err := s.db.WithContext(ctx).Where("workspace_id = ? AND user_id = ?", workspaceID, userID).Order("updated_at DESC, id DESC").Find(&rows).Error; err != nil {
+	err := s.db.WithContext(ctx).Select("id, workspace_id, user_id, list_id, template_id, item_values #- '{fields,description}' #- '{fields,customFields}' AS item_values, updated_at").
+		Where("workspace_id = ? AND user_id = ?", workspaceID, userID).Order("updated_at DESC, id DESC").Find(&rows).Error
+	if err != nil {
 		return nil, err
 	}
 	drafts := make([]biz.WorkItemDraft, len(rows))

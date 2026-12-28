@@ -90,11 +90,16 @@ func (w workspaceWriter) CustomField(ctx context.Context, workspaceID, id string
 
 func (w workspaceWriter) InsertCustomField(ctx context.Context, f biz.CustomField) error {
 	row := customField{ID: f.ID, WorkspaceID: f.WorkspaceID, Key: f.Key, Name: f.Name, Description: f.Description, Type: f.Type, Config: newFieldConfigDocument(f.Config)}
-	err := w.tx.WithContext(ctx).Create(&row).Error
+	tx := w.tx.WithContext(ctx)
+	err := tx.Create(&row).Error
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		return biz.CustomFieldKeyTaken
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return tx.Exec("UPDATE work_item_templates SET item_values = item_values #- CAST(@path AS text[]) WHERE workspace_id = @workspace AND item_values #> CAST(@path AS text[]) IS NOT NULL",
+		map[string]any{"workspace": f.WorkspaceID, "path": anyOf([]string{"fields", "customFields", f.Key})}).Error
 }
 
 func (w workspaceWriter) UpdateCustomField(ctx context.Context, f biz.CustomField) error {

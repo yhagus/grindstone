@@ -284,12 +284,16 @@ func (n NewWorkItem) editedFields(ctx context.Context, p newItemPlace, rights De
 // EditWorkItemField for any other value, with the actor as the creator.
 // It returns NotFound for a list that the actor does not reach, ProjectArchived, WorkItemArchived for the parent,
 // ListWithoutWorkflow, WorkItemDraftUsed and, joined, InvalidInitialStatus, UnavailableParent, what WorkItemValues.valued does,
-// and RefusedValues for the required custom fields that would stay without a value.
+// and RefusedValues for the required custom fields that would stay without a value. Before all
+// of these comes what requireBounded returns.
 func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID string, n NewWorkItem) (_ ReachedWorkItem, err error) {
 	n.ListID, n.ParentID = strings.ToLower(n.ListID), strings.ToLower(n.ParentID)
 	n.StatusID, n.WorkItemValues = lowered(n.StatusID), n.canonical()
 	event := AuditEvent{Action: AuditWorkItemCreate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"list_id": n.ListID}}
 	defer func() { uc.auditRefusal(ctx, event, err) }()
+	if err := requireBounded(n.CustomFields); err != nil {
+		return ReachedWorkItem{}, err
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return ReachedWorkItem{}, err
@@ -317,7 +321,7 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 		if err := w.InsertWorkItem(ctx, created); err != nil {
 			return err
 		}
-		if err := w.SaveFieldValues(ctx, created, created.customKeys()); err != nil {
+		if err := w.SaveFieldValues(ctx, workspace.ID, ChangedValues{created, created.customKeys()}); err != nil {
 			return err
 		}
 		if draft.ID != "" {
@@ -366,9 +370,8 @@ func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor A
 	if n.ParentID != p.parent.ID {
 		refused = errors.Join(refused, UnavailableParent)
 	}
-	custom := itemFieldEditor{reader: w, actor: actor, fields: p.configured, views: p.rights(actor).viewsItemField, isNew: true,
-		// Nobody hid anything there yet.
-		hides: func(string) bool { return false }}
+	custom := newItemFieldEditor(w, actor, p.configured)
+	custom.views, custom.isNew = p.rights(actor).viewsItemField, true
 	for _, c := range p.configured {
 		if c.Enabled && c.Default != nil {
 			value, err := custom.valued(ctx, blank, c.Field, ItemFieldValue{}, c.Default)

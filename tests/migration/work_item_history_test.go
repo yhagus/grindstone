@@ -101,3 +101,41 @@ func testWholeHistory(t *testing.T, a identityAdmin) {
 		t.Errorf("somebody with fewer rights reads\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// testDeletedFieldHistory gives the key of a deleted field to a new one. A right to view the
+// new one opens nothing about the former.
+func testDeletedFieldHistory(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "past-field", "KEYS")
+	place := "projects/" + s.project.ID
+	secret := s.field(t, "salary", "Salary", "number", "")
+	s.enable(t, place, activation(secret, true, false, ""))
+	reader := s.role(t, "Reader", all("folder.view", "work_item.view")...)
+	_, token := s.member(t, "past-field-reader", reader)
+	item := s.newItem(t, s.list.ID, "Paid", setting("salary", `"900"`))
+	item, _ = s.editItem(t, s.owner, item, `"title":"Hired",`+setting("salary", `"901"`), 200, "")
+	item, _ = s.editItem(t, s.owner, item, setting("salary", "null"), 200, "")
+	kept, _ := s.template(t, s.owner, "Hire", `"values":{"title":"Hire",`+setting("salary", `"900"`)+`}`, 201, "")
+	s.enable(t, place)
+	s.undefine(t, s.owner, secret.ID, 204, "")
+
+	next := s.field(t, "salary", "Salary band", "text", "")
+	s.enable(t, place, activation(next, true, false, ""))
+	s.edit(t, s.owner, s.roles(t)["Reader"], `"grants":`+jsonOf(append(all("folder.view", "work_item.view", "work_item.create"), grant("view_field", "ALL", "salary"))), 200, "")
+	s.editItem(t, s.owner, item, setting("salary", `"B"`), 200, "")
+	pending, types, priorities := reference(item.StatusID, "Pending"), s.choices(t, typeCatalog), s.choices(t, priorityCatalog)
+	const by = " by past-field: "
+	band := "updated" + by + `salary null to "B"`
+	created := "created" + by + `title null to "Paid"; status null to ` + pending
+	s.requireItemHistory(t, token, item.ID, band, "updated"+by+`title "Paid" to "Hired"`, created)
+	// Who may view every field still reads what the former one held.
+	s.requireItemHistory(t, s.owner, item.ID, band, "updated"+by+`salary "901" to null`, "updated"+by+`title "Paid" to "Hired"; salary "900" to "901"`,
+		created+"; type null to "+reference(types[0].ID, "Task")+"; priority null to "+reference(priorities[4].ID, "None")+`; salary null to "900"`)
+	// A template does not hand the former value to the new field either.
+	for _, reading := range []string{token, s.owner} {
+		found := s.templates(t, reading, s.list.ID)
+		if len(found) != 1 || found[0].ID != kept.ID {
+			t.Fatalf("found %+v, want the template", found)
+		}
+		requireTemplateValues(t, found[0], `{"title":"Hire","customFields":{}}`)
+	}
+}

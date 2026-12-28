@@ -65,26 +65,40 @@ func findTrashed(db, query *gorm.DB) ([]biz.TrashedResource, error) {
 	if len(ids) == 0 {
 		return resources, nil
 	}
-	var items []struct {
-		ID, DeletionID, ScopeID string
-		CreatedBy               *string
-		// Assignees are IDs, separated by commas.
-		Assignees   string
-		ListTrashed bool
-	}
-	err := db.Raw(`SELECT work_items.id, work_items.deletion_id, COALESCE(project_nodes.parent_id, project_nodes.project_id) AS scope_id, work_items.created_by,
-			ARRAY_TO_STRING(ARRAY(SELECT user_id FROM work_item_assignees WHERE item_id = work_items.id), ',') AS assignees, project_nodes.deletion_id IS NOT NULL AS list_trashed
-		FROM work_items JOIN project_nodes ON project_nodes.id = work_items.list_id
-		WHERE work_items.deletion_id = ANY(?::uuid[]) ORDER BY work_items.id`, anyOf(ids)).Scan(&items).Error
+	items, err := findPlacedWorkItems(db, "work_items.deletion_id = ANY(?::uuid[])", anyOf(ids))
 	if err != nil {
 		return nil, err
 	}
 	for _, i := range items {
-		r := &resources[index[i.DeletionID]]
-		r.Items = append(r.Items, biz.TrashedItem{ListTrashed: i.ListTrashed, Resource: biz.Resource{Kind: biz.WorkItemResource, ID: i.ID, ScopeID: i.ScopeID,
-			CreatorID: valueOf(i.CreatedBy), AssigneeIDs: strings.Split(i.Assignees, ",")}})
+		r := &resources[index[valueOf(i.DeletionID)]]
+		r.Items = append(r.Items, biz.TrashedItem{ListTrashed: i.ListTrashed, Resource: i.resource()})
 	}
 	return resources, nil
+}
+
+// placedWorkItem is what decides about access to a work item, without what it shows.
+type placedWorkItem struct {
+	ID, ScopeID           string
+	DeletionID, CreatedBy *string
+	// Assignees are IDs, separated by commas.
+	Assignees   string
+	ListTrashed bool
+	ArchivedAt  *time.Time
+}
+
+func (row placedWorkItem) resource() biz.Resource {
+	return biz.Resource{Kind: biz.WorkItemResource, ID: row.ID, ScopeID: row.ScopeID, CreatorID: valueOf(row.CreatedBy), AssigneeIDs: strings.Split(row.Assignees, ",")}
+}
+
+// findPlacedWorkItems returns the work items for which the condition on "work_items" holds,
+// those in the Trash included, in the order of their creation.
+func findPlacedWorkItems(db *gorm.DB, condition string, args ...any) ([]placedWorkItem, error) {
+	var rows []placedWorkItem
+	err := db.Table("work_items").
+		Select(`work_items.id, work_items.deletion_id, COALESCE(project_nodes.parent_id, project_nodes.project_id) AS scope_id, work_items.created_by, work_items.archived_at,
+			ARRAY_TO_STRING(ARRAY(SELECT user_id FROM work_item_assignees WHERE item_id = work_items.id), ',') AS assignees, project_nodes.deletion_id IS NOT NULL AS list_trashed`).
+		Joins("JOIN project_nodes ON project_nodes.id = work_items.list_id").Where(condition, args...).Order("work_items.id").Scan(&rows).Error
+	return rows, err
 }
 
 // WithTrashSnapshot implements biz.TrashRepo.
@@ -305,6 +319,7 @@ func (w workspaceWriter) EndParents(ctx context.Context, d biz.Deletion, actorID
 func endParents(tx *gorm.DB, condition string, args map[string]any, workspaceID, actorID string, at time.Time) ([]biz.RecordedActivity, error) {
 	maps.Copy(args, map[string]any{"keyed": keyedWorkItems(tx), "workspace": workspaceID, "at": at,
 		"kind": biz.ItemParentChanged, "actor": nullable(actorID), "field": biz.ParentField})
+	fields, changes := changedField("jsonb_build_object('id', parent_id, 'key', key, 'title', title)", "NULL")
 	var recorded []biz.RecordedActivity
 	err := tx.Raw(`WITH freed AS (
 			SELECT child.id, gone.id AS parent_id, gone.key, gone.title FROM work_items AS child
@@ -312,15 +327,10 @@ func endParents(tx *gorm.DB, condition string, args map[string]any, workspaceID,
 			JOIN (@keyed) AS gone ON gone.id = parent.id
 			WHERE child.workspace_id = @workspace AND `+condition+`
 		), changed AS (
-			UPDATE work_items SET parent_id = NULL, updated_at = GREATEST(CAST(@at AS timestamptz), updated_at + interval '1 microsecond')
+			UPDATE work_items SET parent_id = NULL, `+laterUpdate+`
 			FROM freed WHERE work_items.id = freed.id
 			RETURNING freed.*
-		)
-		INSERT INTO work_item_activities(id, workspace_id, item_id, kind, actor_id, at, fields, changes)
-		SELECT gen_random_uuid(), CAST(@workspace AS uuid), id, @kind, CAST(@actor AS uuid), CAST(@at AS timestamptz), ARRAY[CAST(@field AS text)], jsonb_build_array(jsonb_build_object('field', CAST(@field AS text),
-			'before', jsonb_build_object('id', parent_id, 'key', key, 'title', title), 'after', NULL))
-		FROM changed
-		RETURNING id, item_id`, args).Scan(&recorded).Error
+		)`+insertActivities("changed", fields, changes), args).Scan(&recorded).Error
 	return recorded, err
 }
 

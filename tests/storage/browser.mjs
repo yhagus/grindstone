@@ -28,19 +28,23 @@ const commands = {
     return { status: response.status() };
   },
   // Requests url from the script of the open page, under its origin.
-  fetch: ({ url, method, body }) =>
+  fetch: ({ url, method, contentType, body }) =>
     page.evaluate(
-      async ({ url, method, body }) => {
+      async ({ url, method, contentType, body }) => {
         try {
           const bytes = body && Uint8Array.from(atob(body), (char) => char.charCodeAt(0));
-          const response = await fetch(url, { method, body: bytes || undefined });
+          const response = await fetch(url, {
+            method,
+            headers: contentType ? { "Content-Type": contentType } : {},
+            body: bytes || undefined,
+          });
           const received = new Uint8Array(await response.arrayBuffer());
           return { status: response.status, body: received.toBase64() };
         } catch (error) {
           return { error: String(error) };
         }
       },
-      { url, method, body },
+      { url, method, contentType, body },
     ),
   async seen() {
     return { text: [...(await Promise.all(seen)), await page.content()].join("\n") };

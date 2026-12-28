@@ -1,6 +1,7 @@
 package storage_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"grindstone/internal/biz"
 	"grindstone/internal/conf"
 	"grindstone/internal/storage"
 )
@@ -16,6 +18,9 @@ import (
 // fixturePath issues signed links to anyone who asks. Only test files hold it,
 // so no command of the project can serve it: see TestFixtureStaysInTests.
 const fixturePath = "/signed-transfer-fixture"
+
+// uploaded is what every link for an upload takes.
+var uploaded = biz.FileContent{Type: "application/octet-stream", Size: 1 << 20}
 
 // linkRequest asks the fixture for a link.
 type linkRequest struct {
@@ -45,7 +50,9 @@ func startFixture(t *testing.T, store func() *storage.Store) string {
 		}
 		sign := store().SignDownload
 		if request.Method == http.MethodPut {
-			sign = store().SignUpload
+			sign = func(ctx context.Context, key string, lifetime time.Duration) (string, error) {
+				return store().SignUpload(ctx, key, uploaded, lifetime)
+			}
 		}
 		link, err := sign(r.Context(), request.Object, lifetime)
 		if err != nil {

@@ -67,8 +67,8 @@ func (s team) subItems(t *testing.T, token, itemID, query string) (subItemPage, 
 	return decoded[subItemPage](t, b), b
 }
 
-// requireSubItems requires these titles in order, and how many more are hidden and how many
-// of all are finished.
+// requireSubItems requires these titles in order, how many of them are finished and how many
+// more are hidden.
 func (s team) requireSubItems(t *testing.T, token, itemID string, hidden, finished int, want ...string) {
 	t.Helper()
 	got, b := s.subItems(t, token, itemID, "limit=100")
@@ -92,8 +92,9 @@ func testThreeLevels(t *testing.T, a identityAdmin) {
 	other := s.team.list(t, s.project, "Other", "")
 	ada, _ := s.member(t, "nest-ada", s.roles(t)["Member"])
 	bob, _ := s.member(t, "nest-bob", s.roles(t)["Member"])
+	cleo, _ := s.member(t, "nest-cleo", s.roles(t)["Member"])
 	priorities := s.choices(t, priorityCatalog)
-	top := s.newItem(t, s.list.ID, "Release", `"priorityId":"`+priorities[0].ID+`","dueDate":"2026-03-31"`)
+	top := s.newItem(t, s.list.ID, "Release", `"priorityId":"`+priorities[0].ID+`","dueDate":"2026-03-31","assignees":["`+cleo+`"]`)
 	events := a.state.CountEvents(t, "work_item.changed")
 	middle := s.newItem(t, other.ID, "Sign in", childOf(strings.ToUpper(top.ID))+`,"priorityId":"`+priorities[1].ID+`","dueDate":"2026-03-20","assignees":["`+ada+`"]`)
 	if n := a.state.CountEvents(t, "work_item.changed"); n != events+2 {
@@ -102,6 +103,7 @@ func testThreeLevels(t *testing.T, a identityAdmin) {
 	if got := s.readItem(t, s.owner, top.ID); !got.UpdatedAt.After(top.UpdatedAt) || got.Parent != nil {
 		t.Errorf("the parent is %+v, want only a later update than %+v", got, top)
 	}
+	a.state.PlaceWorkItem(t, middle.ID, other.ID, s.flow.status(t, "Ready to Test"))
 	bottom := s.newItem(t, s.list.ID, "Button", `"priorityId":"`+priorities[2].ID+`","dueDate":"2026-03-10","assignees":["`+bob+`"]`)
 	a.state.PlaceWorkItem(t, bottom.ID, s.list.ID, s.flow.status(t, "Done"))
 	middleBefore, events := s.readItem(t, s.owner, middle.ID), a.state.CountEvents(t, "work_item.changed")
@@ -120,8 +122,8 @@ func testThreeLevels(t *testing.T, a identityAdmin) {
 	s.requireSubItems(t, s.owner, bottom.ID, 0, 0)
 	// Each level has its own fields, whatever the others have.
 	for _, want := range []struct{ id, key, status, priority, due, people, list string }{
-		{top.ID, "ATL-1", "Pending", priorities[0].ID, "2026-03-31", "", s.list.ID},
-		{middle.ID, "ATL-2", "Pending", priorities[1].ID, "2026-03-20", "nest-ada", other.ID},
+		{top.ID, "ATL-1", "Pending", priorities[0].ID, "2026-03-31", "nest-cleo", s.list.ID},
+		{middle.ID, "ATL-2", "Ready to Test", priorities[1].ID, "2026-03-20", "nest-ada", other.ID},
 		{bottom.ID, "ATL-3", "Done", priorities[2].ID, "2026-03-10", "nest-bob", s.list.ID},
 	} {
 		if got := s.readItem(t, s.owner, want.id); got.Key != want.key || got.Status.Name != want.status || *got.PriorityID != want.priority || *got.DueDate != want.due ||
@@ -275,13 +277,16 @@ func testHiddenParents(t *testing.T, a identityAdmin) {
 	concealed := s.newItem(t, inside.ID, "Concealed step", childOf(parent.ID))
 	a.state.PlaceWorkItem(t, concealed.ID, inside.ID, s.flow.status(t, "Done"))
 	s.newItem(t, s.list.ID, "Open step", childOf(parent.ID))
+	finished := s.newItem(t, s.list.ID, "Finished step", childOf(parent.ID))
+	a.state.PlaceWorkItem(t, finished.ID, s.list.ID, s.flow.status(t, "Done"))
 	s.restrict(t, s.owner, secret, true, 200, "")
 	_, token := s.member(t, "nest-hiding-member", s.roles(t)["Member"])
 
 	s.requireParent(t, token, child.ID, &parentItem{IsHidden: true})
 	s.requireParent(t, s.owner, child.ID, shownParent(hidden))
-	s.requireSubItems(t, token, parent.ID, 1, 1, "Open step")
-	s.requireSubItems(t, s.owner, parent.ID, 0, 1, "Concealed step", "Open step")
+	// Nothing tells whether the hidden one is finished.
+	s.requireSubItems(t, token, parent.ID, 1, 1, "Open step", "Finished step")
+	s.requireSubItems(t, s.owner, parent.ID, 0, 2, "Concealed step", "Open step", "Finished step")
 	alone, _ := apiHTTP(t, a.base, "GET", s.path("work-items/"+child.ID), "", token, 200, "")
 	list, _ := apiHTTP(t, a.base, "GET", s.path("work-items"), "", token, 200, "")
 	_, below := s.subItems(t, token, parent.ID, "")

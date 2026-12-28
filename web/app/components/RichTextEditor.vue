@@ -212,6 +212,17 @@ function insertReference(node: RichTextInline): void {
     .run();
 }
 
+/** Refers to a file where the cursor is, or was when the user left the text. The focus stays where it is. */
+function insertAttachment({ id, name }: RichTextName): void {
+  const { from, to } = editor.state.selection;
+  editor.commands.insertContentAt({ from, to }, [
+    ...(isAfterWord(from) ? [{ type: "text", text: " " }] : []),
+    { type: "attachment", attrs: { attachmentId: id, label: name } },
+    { type: "text", text: " " },
+  ]);
+}
+defineExpose({ insertAttachment });
+
 function choosePerson({ id, name }: RichTextOption): void {
   chosenPeople.value = [...chosenPeople.value, { id, name }];
   insertReference({ type: "mention", attrs: { userId: id, label: name } });

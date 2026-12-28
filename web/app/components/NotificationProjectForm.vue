@@ -8,22 +8,29 @@ const props = defineProps<{
   name: string;
   /** The stored choices, or none for a project that was just added. */
   events: readonly EventDelivery[];
+  /** Whether the stored choices were removed elsewhere, so that only the edits are left. */
+  isRemoved: boolean;
   settings: NotificationSettings;
   /** Ends once `events` has the state after the change. */
-  save: (edits: Partial<ProjectDeliveries>) => Promise<void>;
+  save: (edit: AppliedEdit<ProjectDeliveries>) => Promise<void>;
   remove: () => Promise<void>;
 }>();
+/** Tells whether there are unsaved edits, at the start and after each change of that. */
+const emit = defineEmits<{ edited: [isEdited: boolean] }>();
 
 const messages = useMessages(notificationSettingsMessages);
 const { describeApiError } = useApiErrorMessages();
 const titleId = useId();
 
-const edit = useRebasedEdit(() => readProjectDeliveries(props.events));
+const inherited = computed(() => readDeliveries(props.settings.events));
+const edit = useRebasedEdit(
+  () => readProjectDeliveries(props.events),
+  (before, edited, stored) => rebaseProjectDeliveries(before, edited, stored, inherited.value),
+);
 const { content, isEdited, isContested } = edit;
 reportUnsavedEdits(isEdited);
+watch(isEdited, (isNow) => emit("edited", isNow), { immediate: true });
 const wasSaved = ref(false);
-
-const inherited = computed(() => readDeliveries(props.settings.events));
 
 function change(event: NotificationEventGroup, delivery: Delivery | null): void {
   content.value = { ...content.value, [event]: delivery };
@@ -49,8 +56,8 @@ function describeDelivery({ inbox, email, push }: Delivery): string {
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (!isEdited.value) return;
-  await edit.save(async (edits) => {
-    await props.save(edits);
+  await edit.save(async (_edits, applyEdit) => {
+    await props.save(applyEdit);
     await nextTick();
   });
   wasSaved.value = true;
@@ -74,9 +81,11 @@ function handleDiscard(): void {
         <CircleAlert aria-hidden="true" />
         <AlertDescription>{{ problem }}</AlertDescription>
       </Alert>
-      <Alert v-if="isContested" variant="warning">
+      <Alert v-if="isRemoved || isContested" variant="warning">
         <CircleAlert aria-hidden="true" />
-        <AlertDescription class="text-foreground">{{ messages.changedMeanwhile }}</AlertDescription>
+        <AlertDescription class="text-foreground">
+          {{ isRemoved ? messages.projects.removedMeanwhile : messages.changedMeanwhile }}
+        </AlertDescription>
       </Alert>
       <div class="border-t">
         <NotificationEventRow v-for="event in NOTIFICATION_EVENTS" :key="event" :event="event">

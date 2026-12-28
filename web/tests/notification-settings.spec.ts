@@ -16,7 +16,7 @@ import {
 import type { SettingsText } from "./support/notificationSettings";
 import { leaveTab, returnToTab } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
-import { createProject, createWorkItem } from "./support/workItems";
+import { createProject, createWorkItem, findProjectId } from "./support/workItems";
 
 // How a member chooses what they hear of, and what then arrives in the inbox. The installation sends email
 // here and has no browser push, which has its specs in push/. Without email, see local-mail/.
@@ -31,7 +31,9 @@ async function createTwoProjects(request: APIRequestContext) {
     cem: await createUser(request, ["user"], "Cem Demir"),
   });
   const { workspace, ada } = team;
-  return { ...team, orbitListId: await createProject(request, workspace, ada, "Orbit", "ORB") };
+  const orbitListId = await createProject(request, workspace, ada, "Orbit", "ORB");
+  const orbitId = await findProjectId(request, workspace, ada, "Orbit");
+  return { ...team, orbitListId, orbitId };
 }
 type TwoProjects = Awaited<ReturnType<typeof createTwoProjects>>;
 
@@ -209,6 +211,91 @@ for (const [index, text] of SETTINGS_LANGUAGES.entries()) {
         { event: "mentions", inbox: true, email: "daily", push: "off" },
         { event: "replies", inbox: false, email: "off", push: "off" },
       ]);
+    });
+
+    test("keeps what another device chose for the other channels and times", async ({
+      page,
+      request,
+    }) => {
+      const team = await createTwoProjects(request);
+      const { workspace, ben, orbitId } = team;
+      const initial = { event: "mentions", inbox: true, email: "off", push: "off" } as const;
+      const muted = { ...initial, inbox: false } as const;
+      await changeSettings(request, workspace, ben, {
+        quietHours: { hours: { from: "22:00", until: "07:00" } },
+      });
+      await replaceProjectSettings(request, workspace, ben, orbitId, [initial]);
+      const settings = await openSettings(page, team, text);
+      const mentions = settings.event(text.mentions);
+      const orbitMentions = settings.projectEvent("Orbit", text.mentions);
+
+      await mentions.getByLabel(text.email).selectOption(text.daily);
+      await settings.main.getByLabel(text.from).fill("21:30");
+      // The page has not heard of these, and saving must not undo them.
+      await changeSettings(request, workspace, ben, {
+        events: [muted],
+        quietHours: { hours: { from: "22:00", until: "06:15" } },
+      });
+      await settings.save.click();
+      await expect(settings.main.getByText(text.saved)).toBeVisible();
+      await expect(mentions.getByLabel(text.inbox)).not.toBeChecked();
+      await expect(settings.main.getByLabel(text.until)).toHaveValue("06:15");
+
+      await orbitMentions.getByLabel(text.email).selectOption(text.daily);
+      await replaceProjectSettings(request, workspace, ben, orbitId, [muted]);
+      // Here the page hears of it before the user saves.
+      await leaveTab(page);
+      await returnToTab(page);
+      await expect(orbitMentions.getByLabel(text.inbox)).not.toBeChecked();
+      await expect(orbitMentions.getByLabel(text.email)).toHaveValue("daily");
+      await settings.project("Orbit").getByRole("button", { name: text.saveProject }).click();
+      await expect(settings.main.getByText(text.projectSaved)).toBeVisible();
+
+      const stored = await readSettings(request, workspace, ben);
+      const both = { event: "mentions", inbox: false, email: "daily", push: "off" };
+      expect(stored.events).toContainEqual(both);
+      expect(stored.quietHours).toEqual({ from: "21:30", until: "06:15" });
+      expect(stored.projects).toEqual([{ projectId: orbitId, name: "Orbit", events: [both] }]);
+    });
+
+    test("keeps the edits of a project whose choices were removed elsewhere", async ({
+      page,
+      request,
+    }) => {
+      const team = await createTwoProjects(request);
+      const { workspace, ben, orbitId } = team;
+      const own = { event: "mentions", inbox: true, email: "off", push: "off" } as const;
+      await replaceProjectSettings(request, workspace, ben, orbitId, [
+        own,
+        { ...own, event: "replies" },
+      ]);
+      const settings = await openSettings(page, team, text);
+      const orbit = settings.project("Orbit");
+      const mentions = settings.projectEvent("Orbit", text.mentions);
+      await mentions.getByLabel(text.email).selectOption(text.daily);
+
+      await replaceProjectSettings(request, workspace, ben, orbitId, []);
+      await leaveTab(page);
+      await returnToTab(page);
+      await expect(orbit.getByText(text.removedElsewhere)).toBeVisible();
+      await expect(mentions.getByLabel(text.email)).toHaveValue("daily");
+      await expect(settings.projectEvent("Orbit", text.replies)).not.toContainText(text.own);
+      await orbit.getByRole("button", { name: text.saveProject }).click();
+      await expect(orbit.getByText(text.projectSaved)).toBeVisible();
+      await expect(orbit.getByText(text.removedElsewhere)).toHaveCount(0);
+      const { projects } = await readSettings(request, workspace, ben);
+      const saved = [{ ...own, email: "daily" }];
+      expect(projects).toEqual([{ projectId: orbitId, name: "Orbit", events: saved }]);
+
+      await mentions.getByLabel(text.inbox).click();
+      await replaceProjectSettings(request, workspace, ben, orbitId, []);
+      await leaveTab(page);
+      await returnToTab(page);
+      await expect(orbit.getByText(text.removedElsewhere)).toBeVisible();
+      await orbit.getByRole("button", { name: text.discard }).click();
+      await expect(settings.main.getByText(text.removed)).toBeVisible();
+      await expect(orbit).toHaveCount(0);
+      expect((await readSettings(request, workspace, ben)).projects).toEqual([]);
     });
 
     test("fits a phone and stays readable in the dark", async ({ page, request }) => {

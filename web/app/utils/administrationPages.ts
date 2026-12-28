@@ -1,6 +1,7 @@
 import {
   Building2,
   Fingerprint,
+  HardDrive,
   KeyRound,
   LayoutDashboard,
   MailPlus,
@@ -93,6 +94,13 @@ export const ADMINISTRATION_SECTIONS: DestinationSection[] = [
         label: defineMessages({ en: "Authentication", id: "Autentikasi" }),
         icon: KeyRound,
         visibleTo: "settings:read",
+      },
+      {
+        id: "storage",
+        path: "/admin/storage",
+        label: defineMessages({ en: "Storage", id: "Penyimpanan" }),
+        icon: HardDrive,
+        visibleTo: "storage:read",
       },
     ],
   },

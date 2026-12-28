@@ -141,6 +141,8 @@ async function drag(page: Page, dragged: Locator, target: Locator): Promise<void
 
 /** Holds a finger on `dragged` until it can be dragged, and leads it to `target`. */
 async function dragByTouch(client: CDPSession, dragged: Locator, target: Locator): Promise<void> {
+  // The notice about the lost live connection can cover what is at the bottom of the screen.
+  await dragged.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const from = await centerOf(dragged);
   const to = await centerOf(target);
   const touch = (
@@ -479,7 +481,6 @@ for (const text of LANGUAGES) {
 
         const client = await context.newCDPSession(page);
         await dayCell(page, "2026-03-14").tap();
-        await flyers.scrollIntoViewIfNeeded();
         await dragByTouch(client, flyers, dayCell(page, "2026-03-16"));
         await expect(monday.getByRole("link")).toHaveText(["Print flyers", "Book a room"]);
         await expect

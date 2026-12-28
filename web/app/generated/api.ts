@@ -1062,7 +1062,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the cycles of a project by their dates. A caller who reaches only a part of the project gets those with a work item of which they may view the cycles, with isLimited and without the description. The progress counts only such work items. Answers 404 NOT_FOUND to anyone who reaches nothing in the project. */
+        /** @description Lists the cycles of a project by their dates. A caller who reaches only a part of the project gets those with a work item of which they may view the cycles, with isLimited and without the description. The progress counts only such work items. That of a closed cycle is the one of its closure, whatever changed since then. Answers 404 NOT_FOUND to anyone who reaches nothing in the project. */
         get: operations["CycleService_ListCycles"];
         put?: never;
         /** @description Plans a cycle. Needs cycle.manage in the project. Fails with 409 PROJECT_ARCHIVED, with 400 VALIDATION_FAILED on startDate or endDate for something that is no date and for an end before the start, on ownerId for somebody who cannot see the project and on name when the project has 200 cycles that are not closed, and with 409 CYCLES_OVERLAP when another cycle that is not closed has one of the days, unless the project allows parallel cycles. */
@@ -1092,6 +1092,23 @@ export interface paths {
         patch: operations["CycleService_UpdateCycle"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Closes an active cycle, whatever its dates are, and keeps a snapshot of its work items with the facts of this moment. With a destinationId it also transfers the unfinished work as the transfer does, in one change. A repeated closure changes nothing and answers as the first one did, and with a destinationId after a closure without one it does the transfer. Needs cycle.manage in the project. Fails with 409 CYCLE_NOT_ACTIVE for a planned cycle, with 409 PROJECT_ARCHIVED, and otherwise as the transfer does. */
+        post: operations["CycleService_CloseCycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/items": {
         parameters: {
             query?: never;
@@ -1099,7 +1116,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the work items of a cycle of which the caller may view the cycles, the newest first, without the archived ones. Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the cycle. */
+        /** @description Lists the work items of a cycle of which the caller may view the cycles, the newest first, without the archived ones. Those of a closed cycle are shown as they are now, and its results as they were. Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the cycle. */
         get: operations["CycleService_ListCycleItems"];
         put?: never;
         /** @description Adds 1 to 100 work items of the project to a planned or active cycle, all of them or none, and tells their histories. One that the cycle has already stays there. Needs work_item.edit_field and work_item.view_field for cycles on each, and no right in the project. Fails with 400 VALIDATION_FAILED on itemIds for a work item of another project or one that the caller may not view, like for an unknown one, with 409 PROJECT_ARCHIVED, CYCLE_CLOSED or WORK_ITEM_ARCHIVED, and with 409 WORK_ITEM_IN_ACTIVE_CYCLE when the cycle is active and another active one has a work item, with conflictingItems in the detail. */
@@ -1127,6 +1144,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Compares the plan of a cycle with its delivery: the workload by assignee and what came and went after the start. An open cycle is reported from its work items as they are now, without archived ones, and a closed cycle from the snapshot of its closure, with archived ones and those in the Trash. It counts only work items of which the caller may view the cycles now. Somebody who may not view the estimates or assignees of a work item finds it in no number that comes from them. Answers 404 NOT_FOUND as for the cycle. */
+        get: operations["CycleService_GetCycleReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the work items that a closed cycle had at its closure as they were then, the newest first. It leaves out those of which the caller may not view the cycles now, and those purged since. Fails with 409 CYCLE_NOT_CLOSED. Answers 404 NOT_FOUND as for the cycle. */
+        get: operations["CycleService_ListCycleResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/start": {
         parameters: {
             query?: never;
@@ -1138,6 +1189,23 @@ export interface paths {
         put?: never;
         /** @description Makes a planned cycle active, whatever its dates are. Needs cycle.manage in the project. Fails with 409 CYCLE_NOT_PLANNED, with 409 CYCLE_ALREADY_ACTIVE while another cycle of a project without parallel cycles is active, with 409 WORK_ITEM_IN_ACTIVE_CYCLE when another active cycle has one of its work items, also one in the Trash, with conflictingItems in the detail, and with 409 PROJECT_ARCHIVED. */
         post: operations["CycleService_StartCycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Puts the unfinished work of a closed cycle into another cycle of the project, once, and tells the histories of the work items. It takes what was neither completed nor cancelled at the closure and is not so now. It leaves behind what is archived, in the Trash, in another project or in another active cycle. What the destination has already stays there once. The closed cycle keeps its work items and results. A repeated transfer to the same cycle changes nothing. Needs cycle.manage in the project, and no right for the work items. Fails with 409 CYCLE_NOT_CLOSED, with 409 PROJECT_ARCHIVED, with 409 CYCLE_ALREADY_TRANSFERRED for another destination than the first one, and with 400 VALIDATION_FAILED on destinationId for a cycle that the project does not have, that is closed or that does not start after this one starts. */
+        post: operations["CycleService_TransferCycle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2437,9 +2505,58 @@ export interface components {
             description?: string;
             config?: components["schemas"]["v1CustomFieldConfig"];
         };
+        /** @description Transfer counts the work items that were unfinished at the closure. */
+        CycleClosureTransfer: {
+            /**
+             * Format: int32
+             * @description The unfinished work items that the destination has since the transfer.
+             */
+            transferredCount: number;
+            /**
+             * Format: int32
+             * @description Those among transferredCount that the caller may not view.
+             */
+            hiddenCount: number;
+            /**
+             * Format: int32
+             * @description Those that were unfinished at the closure and stayed behind, also ones that the caller may not view.
+             */
+            skippedCount: number;
+        };
+        CycleReportScopeChange: {
+            /** Format: int32 */
+            count: number;
+            /** @description The sum of the estimates as a decimal string, also of cancelled work items. Absent for a scale without amounts and when the caller may view none of the estimates. */
+            estimate?: string;
+            /** @description The first 50, the oldest first. */
+            items: components["schemas"]["CycleReportScopeItem"][];
+        };
+        CycleReportScopeItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+        };
+        /**
+         * @description Workload divides the work items among their assignees. It leaves out those whose assignees
+         *     the caller may not view.
+         */
+        CycleReportWorkload: {
+            /** @description By name. A work item with several assignees counts in full for each of them, so the shares can add up to more than the progress of the cycle. */
+            people: components["schemas"]["WorkloadShare"][];
+            unassigned: components["schemas"]["v1ItemProgress"];
+        };
+        CycleResultPeople: components["schemas"]["WorkItemViewPerson"][];
         CycleServiceAddCycleItemsBody: {
             /** @description Work items of the project, in any of its lists. One that the cycle has already stays. */
             itemIds: string[];
+        };
+        CycleServiceCloseCycleBody: {
+            /**
+             * Format: uuid
+             * @description The cycle that takes the unfinished work. Leave it out to transfer nothing now.
+             */
+            destinationId?: string;
         };
         CycleServiceCreateCycleBody: {
             name: string;
@@ -2450,6 +2567,13 @@ export interface components {
             startDate: string;
             /** @description YYYY-MM-DD. The last day, not before the first. */
             endDate: string;
+        };
+        CycleServiceTransferCycleBody: {
+            /**
+             * Format: uuid
+             * @description A cycle of the project that is not closed and starts after this one starts.
+             */
+            destinationId: string;
         };
         CycleServiceUpdateCycleBody: {
             /**
@@ -2474,6 +2598,12 @@ export interface components {
             updatedAt: string;
             /** @description Whether cycles may overlap and several be active. */
             allowsParallelCycles: boolean;
+        };
+        /** @description Destination is the cycle that took the unfinished work of a closed one. */
+        CycleViewDestination: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
@@ -3052,15 +3182,6 @@ export interface components {
             /** @description That of the WorkflowImpact that the caller saw. */
             impactRevision?: string;
         };
-        /** @description Change makes conditions the only ones of the role for the transition. */
-        UpdateTransitionGrantsRequestChange: {
-            /** Format: uuid */
-            roleId: string;
-            /** Format: uuid */
-            transitionId: string;
-            conditions: components["schemas"]["v1GrantConditions"];
-            expectedConditions: components["schemas"]["v1GrantConditions"];
-        };
         UserServiceSetUserIdentityBody: {
             enabled: boolean;
         };
@@ -3459,7 +3580,7 @@ export interface components {
             statuses: components["schemas"]["v1RetireStatusesRequestStatus"][];
         };
         WorkflowServiceUpdateTransitionGrantsBody: {
-            changes: components["schemas"]["UpdateTransitionGrantsRequestChange"][];
+            changes: components["schemas"]["v1UpdateTransitionGrantsRequestChange"][];
         };
         WorkflowServiceUpdateTransitionRequirementsBody: {
             /**
@@ -3494,6 +3615,11 @@ export interface components {
             color?: string;
             /** Format: uuid */
             categoryId?: string;
+        };
+        /** @description One with several assignees counts for each of them. */
+        WorkloadShare: {
+            person: components["schemas"]["WorkItemViewPerson"];
+            progress: components["schemas"]["v1ItemProgress"];
         };
         WorkspaceInvitationViewAssignmentRole: {
             /** Format: uuid */
@@ -3686,6 +3812,58 @@ export interface components {
             color: string;
         };
         v1CustomFields: components["schemas"]["v1CustomFieldView"][];
+        /** @description CycleClosure is what the closure of a cycle and the transfer of its work came to. */
+        v1CycleClosure: {
+            cycle: components["schemas"]["v1CycleView"];
+            transfer?: components["schemas"]["CycleClosureTransfer"];
+        };
+        /**
+         * @description CycleReport compares the plan of a cycle with its delivery. It counts only the work items
+         *     that the caller may view.
+         */
+        v1CycleReport: {
+            /** @description The estimation scale. Absent when the report has no estimates for the caller. */
+            scaleName?: string;
+            workload?: components["schemas"]["CycleReportWorkload"];
+            scope?: components["schemas"]["v1CycleReportScope"];
+        };
+        /** @description Scope tells which work items came and went after the start. */
+        v1CycleReportScope: {
+            /**
+             * Format: int32
+             * @description The work items that the cycle had when it started.
+             */
+            initialCount: number;
+            /** @description The sum of their estimates as they are now, or at the closure. It has the rules of estimate in added. */
+            initialEstimate?: string;
+            added: components["schemas"]["CycleReportScopeChange"];
+            removed: components["schemas"]["CycleReportScopeChange"];
+        };
+        /** @description CycleResult is a work item as it was when its cycle was closed. */
+        v1CycleResult: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+            status: components["schemas"]["v1CycleResultStatus"];
+            /** @description Empty for none. Absent when the project did not estimate at the closure, or when the caller may not view the estimate. */
+            estimateLabel?: string;
+            assignees?: components["schemas"]["CycleResultPeople"];
+            /** @description Whether the work item came after the start of the cycle. */
+            isAdded: boolean;
+            /** @description Whether the unfinished work item went to transferredTo. */
+            isTransferred: boolean;
+            /** @description Whether the work item is in the Trash now, where nobody can open it. */
+            isTrashed: boolean;
+        };
+        v1CycleResultStatus: {
+            name: string;
+            color: string;
+            /** @description The name of the status category at the closure. */
+            category: string;
+            /** @enum {string} */
+            effect: "not_started" | "in_progress" | "completed" | "cancelled";
+        };
         /** @description CycleSettings are how a project plans its cycles. */
         v1CycleSettings: {
             /** @description Whether cycles may overlap and several be active. */
@@ -3724,6 +3902,12 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent until the cycle is closed.
+             */
+            closedAt?: string;
+            transferredTo?: components["schemas"]["CycleViewDestination"];
         };
         /**
          * @description EffectivePermissionsView explains what a member may do with one resource under
@@ -3933,6 +4117,16 @@ export interface components {
         v1ListCycleItemsResponse: {
             /** @description The newest first. */
             items: components["schemas"]["v1WorkItemView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListCycleResultsResponse: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1CycleResult"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -4782,6 +4976,15 @@ export interface components {
         v1UpdateProfileRequest: {
             name: string;
         };
+        /** @description Change makes conditions the only ones of the role for the transition. */
+        v1UpdateTransitionGrantsRequestChange: {
+            /** Format: uuid */
+            roleId: string;
+            /** Format: uuid */
+            transitionId: string;
+            conditions: components["schemas"]["v1GrantConditions"];
+            expectedConditions: components["schemas"]["v1GrantConditions"];
+        };
         /** @description UserSessionView is a SessionView that also names the user. */
         v1UserSessionView: {
             /** Format: uuid */
@@ -5305,7 +5508,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise. */
             details?: {
@@ -8527,6 +8730,43 @@ export interface operations {
             };
         };
     };
+    CycleService_CloseCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CycleServiceCloseCycleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleClosure"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     CycleService_ListCycleItems: {
         parameters: {
             query?: {
@@ -8634,6 +8874,77 @@ export interface operations {
             };
         };
     };
+    CycleService_GetCycleReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleReport"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_ListCycleResults: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Work items per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListCycleResultsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     CycleService_StartCycle: {
         parameters: {
             query?: never;
@@ -8654,6 +8965,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1CycleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_TransferCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CycleServiceTransferCycleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleClosure"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

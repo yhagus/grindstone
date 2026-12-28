@@ -27,9 +27,10 @@ const losses = computed(() =>
 const isMissing = computed(() => props.wasTried && !isAccepted.value);
 
 function nameKind(key: string): string {
-  const { label, estimate, assignee, field } = messages.value.losses;
+  const { label, estimate, cycle, assignee, field } = messages.value.losses;
   if (key === "labels") return label;
   if (key === "estimate") return estimate;
+  if (key === "cycles") return cycle;
   return key === "assignees" ? assignee : field;
 }
 </script>

@@ -47,6 +47,29 @@ func (s *AttachmentService) ConfirmAttachment(ctx context.Context, in *v1.Confir
 	return attachmentView(a), nil
 }
 
+func (s *AttachmentService) RenewUploadLink(ctx context.Context, in *v1.RenewUploadLinkRequest) (*v1.AttachmentUpload, error) {
+	upload, err := s.Attachments.Relink(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.AttachmentId)
+	if err != nil {
+		return nil, err
+	}
+	return attachmentUpload(upload), nil
+}
+
+func (s *AttachmentService) CancelUpload(ctx context.Context, in *v1.CancelUploadRequest) (*v1.CancelUploadResponse, error) {
+	if err := s.Attachments.Cancel(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.AttachmentId); err != nil {
+		return nil, err
+	}
+	return &v1.CancelUploadResponse{}, nil
+}
+
+func (s *AttachmentService) CreateDownloadLink(ctx context.Context, in *v1.CreateDownloadLinkRequest) (*v1.AttachmentDownload, error) {
+	link, err := s.Attachments.Download(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.AttachmentId)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.AttachmentDownload{Url: link.URL, ExpiresAt: timestamppb.New(link.ExpiresAt)}, nil
+}
+
 // attachmentView shows a complete file.
 func attachmentView(a biz.Attachment) *v1.AttachmentView {
 	view := &v1.AttachmentView{Id: a.ID, Name: a.Name, ContentType: a.File.Content.Type, SizeBytes: float64(a.File.Content.Size), CreatedAt: timestamppb.New(*a.File.CompletedAt)}

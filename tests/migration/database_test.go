@@ -95,6 +95,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("submissions", testSubmissions)
 	t.Run("relationships", testRelationships)
 	t.Run("attachments", testAttachments)
+	t.Run("attachment transfers", testAttachmentTransfers)
 	t.Run("attachment cleanup", testAttachmentCleanup)
 	t.Run("attachment lifecycle", testAttachmentLifecycle)
 	t.Run("sub-items", testSubItems)

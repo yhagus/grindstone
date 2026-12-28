@@ -24,6 +24,18 @@ service AttachmentService {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/confirmation"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc RenewUploadLink(RenewUploadLinkRequest) returns (AttachmentUpload) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/upload-link"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CancelUpload(CancelUploadRequest) returns (CancelUploadResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateDownloadLink(CreateDownloadLinkRequest) returns (AttachmentDownload) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/download-link"};
+    option (api.policy.v1.access) = {staff: true};
+  }
 }
 
 // AttachmentView is a completed file of a work item.
@@ -73,6 +85,13 @@ message AttachmentUpload {
   // When the reservation ends.
   google.protobuf.Timestamp expires_at = 5;
 }
+// AttachmentDownload says where to get the bytes of a completed file.
+message AttachmentDownload {
+  // Answers a GET request with the bytes under the name of the file. Whoever has the link can use it.
+  string url = 1;
+  // When the transfer has to have started.
+  google.protobuf.Timestamp expires_at = 2;
+}
 
 message ListAttachmentsRequest {
   string workspace_id = 1;
@@ -87,6 +106,22 @@ message CreateAttachmentRequest {
   int64 size_bytes = 5 [(buf.validate.field).int64.gte = 1];
 }
 message ConfirmAttachmentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string attachment_id = 3;
+}
+message RenewUploadLinkRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string attachment_id = 3;
+}
+message CancelUploadRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string attachment_id = 3;
+}
+message CancelUploadResponse {}
+message CreateDownloadLinkRequest {
   string workspace_id = 1;
   string item_id = 2;
   string attachment_id = 3;

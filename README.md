@@ -976,6 +976,9 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
 | `GET …/attachments` | `work_item.view` | Lists the completed files, the newest first, and the `limits` for the next one |
 | `POST …/attachments` with `{"name": "notes.txt", "contentType": "text/plain", "sizeBytes": 5}` | `work_item.view` and `attachment.create` | Reserves room for a file and answers with a link for it |
 | `POST …/attachments/{attachmentId}/confirmation` | The same, for one's own upload | Checks what arrived and shows the file to everybody |
+| `POST …/attachments/{attachmentId}/upload-link` | The same, for one's own upload | Answers with another link, to try the transfer again |
+| `DELETE …/attachments/{attachmentId}` | `work_item.view`, for one's own upload | Cancels an upload that is not complete |
+| `POST …/attachments/{attachmentId}/download-link` | `work_item.view` | Answers with a link for the bytes of a completed file |
 
 - Send the bytes to `url` with a PUT request and the given `headers` before `linkExpiresAt`, at most five minutes later. The
   store refuses another type or size. Confirm before `expiresAt`, which `STORAGE_UPLOAD_EXPIRY` decides.
@@ -990,6 +993,15 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
   more than 200 files of a work item, `ATTACHMENT_LIMIT`. A confirmation fails with 409 `ATTACHMENT_NOT_UPLOADED` while the
   file is not there, `ATTACHMENT_MISMATCH` for another size or type, which ends the reservation, and `ATTACHMENT_EXPIRED`.
   Both fail with 409 `PROJECT_ARCHIVED` or `WORK_ITEM_ARCHIVED`.
+- To try an interrupted transfer again, ask for another link instead of another reservation, so the work item gets one file.
+  The reservation still ends at `expiresAt`. A link fails with 409 `ATTACHMENT_EXPIRED` after that, and with
+  `ATTACHMENT_COMPLETE` once the file is confirmed.
+- A cancelled upload frees its room at once, also in an archived work item or after the caller lost `attachment.create`.
+  Cancelling it again answers 204 too, until the [cleanup](#cleanup-of-the-object-storage) removes it. A completed file stays and answers 409 `ATTACHMENT_COMPLETE`.
+- A download link works for 60 seconds, and a transfer that started by then may finish. Every link needs a view of the work item at that moment, so
+  whoever loses it gets no more of them. The browser saves the file under its name instead of showing it. A file that
+  is not complete answers 404 `NOT_FOUND`, and an archived work item keeps its files readable.
+- Whoever has a link can use it. The replies with one carry `Cache-Control: no-store`, and the log never shows it.
 - A completed file adds one entry `attached` to the history. The work item keeps its `updatedAt`.
 - The copy happens within `REQUEST_TIMEOUT`. Raise that with `STORAGE_MAX_FILE_MB` when the store copies slowly.
 
@@ -1271,10 +1283,7 @@ the behavior is wrong. For example, after creating a user, compare the
 response with the email you sent, not with what the server's own mapping
 function returns.
 
-Two entry points are still missing. No operation issues storage links yet, so
-`tests/storage` requests them from a fixture that calls `internal/storage`.
-When the attachment operations exist, test the links through those instead.
-No operation on work items changes several parts such as relationships and sub-items at
+One entry point is still missing. No operation on work items changes several parts such as relationships and sub-items at
 once, filters by hidden fields or works in the background, so `tests/migration` checks
 these against a server built with the tag `resourcefixture`. Its operations are in
 `cmd/server/internal/resourcefixture`, and the test creates their tables.
@@ -1747,8 +1756,8 @@ are missing, it prints what to run.
 
 `make test-feature` also runs the Playwright specs in `web/tests` in
 Chromium. `tests/browser` builds the web application, serves the static
-files and starts the API with its worker, the database, Redis and Mailpit,
-all on free ports. It also builds the production image of the web application
+files and starts the API with its worker, the database, Redis, Mailpit and
+object storage, all on free ports. It also builds the production image of the web application
 and repeats the sign-in journey through it, with one address and with a host
 each for the application and the API. It installs nothing: without Node.js,
 pnpm, the web dependencies or the pinned Chromium it fails and prints what to
@@ -1783,6 +1792,11 @@ The tests with a host each use names below `localhost`, such as
 `app.grindstone.localhost`. Chromium finds them by itself, but the specs also
 need them from the system: when a spec reports `ENOTFOUND`, add
 `127.0.0.1 app.grindstone.localhost api.grindstone.localhost` to `/etc/hosts`.
+
+Browsers transfer files at `E2E_STORAGE_URL`, another name than the
+`127.0.0.1` that the API uses: `localhost`, or `files.grindstone.localhost` with
+a host each. The bucket accepts the pages of the group that runs. Transfer files
+from the page, not from the spec, so the system need not know that name.
 
 `make tests-check` also reads `web/tests`. It rejects assertions that
 cannot fail, such as `expect(name).toBe(name)`, with the rule in

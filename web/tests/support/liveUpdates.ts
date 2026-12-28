@@ -12,6 +12,8 @@ export interface LiveLine {
   countOpen(): number;
   /** Delivers a message to the page as if it came from the API, also on a connection that the page has left. */
   deliver(message: object): void;
+  /** Lets each message from the API take that many milliseconds longer from now on. */
+  delayBy(milliseconds: number): void;
   /** Closes the present connection as the API would, with one of its codes. */
   close(code: number): Promise<void>;
 }
@@ -19,6 +21,7 @@ export interface LiveLine {
 /** Call this before the page opens a workspace. */
 export async function watchLiveLine(page: Page): Promise<LiveLine> {
   const connections: { route: WebSocketRoute; isOpen: boolean }[] = [];
+  let delay = 0;
   const line: LiveLine = {
     addresses: [],
     sent: [],
@@ -26,6 +29,9 @@ export async function watchLiveLine(page: Page): Promise<LiveLine> {
     countOpen: () => connections.filter(({ isOpen }) => isOpen).length,
     deliver(message) {
       connections.at(-1)?.route.send(JSON.stringify(message));
+    },
+    delayBy(milliseconds) {
+      delay = milliseconds;
     },
     async close(code) {
       await connections.at(-1)?.route.close({ code });
@@ -42,7 +48,8 @@ export async function watchLiveLine(page: Page): Promise<LiveLine> {
     });
     server.onMessage((message) => {
       line.received.push(String(message));
-      route.send(message);
+      if (delay > 0) setTimeout(() => route.send(message), delay);
+      else route.send(message);
     });
     route.onClose((code, reason) => {
       connection.isOpen = false;
@@ -54,6 +61,14 @@ export async function watchLiveLine(page: Page): Promise<LiveLine> {
     });
   });
   return line;
+}
+
+/**
+ * Keeps the page without live updates, for what has to be true without them. The page also asks only once for its
+ * first work items then. Otherwise, it asks again when its connection begins after the first answer.
+ */
+export async function blockLiveLine(page: Page): Promise<void> {
+  await page.routeWebSocket(/\/api\/v1\/live/, (connection) => connection.close());
 }
 
 /** Waits until changes arrive at the page. */

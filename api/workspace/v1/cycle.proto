@@ -37,6 +37,22 @@ service CycleService {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/start" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc CloseCycle(CloseCycleRequest) returns (CycleClosure) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/close" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc TransferCycle(TransferCycleRequest) returns (CycleClosure) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/transfer" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetCycleReport(GetCycleReportRequest) returns (CycleReport) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/report"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListCycleResults(ListCycleResultsRequest) returns (ListCycleResultsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/results"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc ListCycleItems(ListCycleItemsRequest) returns (ListCycleItemsResponse) {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/items"};
     option (api.policy.v1.access) = {staff: true};
@@ -60,6 +76,11 @@ service CycleService {
 }
 
 message CycleView {
+  // Destination is the cycle that took the unfinished work of a closed one.
+  message Destination {
+    string id = 1;
+    string name = 2;
+  }
   string id = 1;
   string name = 2;
   // Absent for a caller who reaches only a part of the project.
@@ -75,9 +96,14 @@ message CycleView {
   optional google.protobuf.Timestamp started_at = 8;
   // Whether the caller reaches only a part of the project.
   bool is_limited = 9;
+  // That of the closure in a closed cycle.
   ItemProgress progress = 10;
   google.protobuf.Timestamp created_at = 11;
   google.protobuf.Timestamp updated_at = 12;
+  // Absent until the cycle is closed.
+  optional google.protobuf.Timestamp closed_at = 13;
+  // Absent without a transfer, and for a caller who does not find that cycle.
+  optional Destination transferred_to = 14;
 }
 // Cycles are those of a project that the caller finds, by their dates.
 message Cycles { repeated CycleView items = 1; }
@@ -128,6 +154,128 @@ message StartCycleRequest {
   string workspace_id = 1;
   string project_id = 2;
   string cycle_id = 3;
+}
+
+message CloseCycleRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string cycle_id = 3;
+  // The cycle that takes the unfinished work. Absent to leave that work.
+  optional string destination_id = 4 [(buf.validate.field).string.uuid = true];
+}
+message TransferCycleRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string cycle_id = 3;
+  // The cycle that takes the unfinished work.
+  string destination_id = 4 [(buf.validate.field).string.uuid = true];
+}
+// CycleClosure is what the closure of a cycle and the transfer of its work came to.
+message CycleClosure {
+  // Transfer counts the work items that were unfinished at the closure.
+  message Transfer {
+    // Those that the destination has since the transfer.
+    int32 transferred_count = 1;
+    // Those among them that the caller may not view.
+    int32 hidden_count = 2;
+    // Those that stayed behind.
+    int32 skipped_count = 3;
+  }
+  CycleView cycle = 1;
+  // Absent while nobody transferred the work.
+  optional Transfer transfer = 2;
+}
+
+message GetCycleReportRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string cycle_id = 3;
+}
+// CycleReport compares the plan of a cycle with its delivery. It counts only the work items
+// that the caller may view.
+message CycleReport {
+  // Workload divides the work items among their assignees. It leaves out those whose assignees
+  // the caller may not view.
+  message Workload {
+    // One with several assignees counts for each of them.
+    message Share {
+      WorkItemView.Person person = 1;
+      ItemProgress progress = 2;
+    }
+    // By name.
+    repeated Share people = 1;
+    ItemProgress unassigned = 2;
+  }
+  // Scope tells which work items came and went after the start.
+  message Scope {
+    message Item {
+      string id = 1;
+      string key = 2;
+      string title = 3;
+    }
+    message Change {
+      int32 count = 1;
+      // A decimal string, also of the cancelled ones. Absent for a scale without amounts, and
+      // when the caller may view none of the estimates.
+      optional string estimate = 2;
+      // The first 50, the oldest first.
+      repeated Item items = 3;
+    }
+    // What the cycle had at the start.
+    int32 initial_count = 1;
+    // As in Change.
+    optional string initial_estimate = 2;
+    // What came after the start, also when it left again.
+    Change added = 3;
+    // What left after the start.
+    Change removed = 4;
+  }
+  // The name of the estimation scale. Absent when no estimates are part of the report.
+  optional string scale_name = 1;
+  // Absent when the caller may view the assignees of none of the work items.
+  optional Workload workload = 2;
+  // Absent while the cycle is planned.
+  optional Scope scope = 3;
+}
+
+message ListCycleResultsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string cycle_id = 3;
+  optional int32 page = 4 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 5 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+// CycleResult is a work item as it was when its cycle was closed.
+message CycleResult {
+  message Status {
+    string name = 1;
+    string color = 2;
+    string category = 3;
+    string effect = 4;
+  }
+  // A list of its own, so that it can be absent instead of empty.
+  message People { repeated WorkItemView.Person values = 1; }
+  string id = 1;
+  string key = 2;
+  string title = 3;
+  Status status = 4;
+  // Empty for none. Absent when the project did not estimate, or when the caller may not view it.
+  optional string estimate_label = 5;
+  // By name. Absent when the caller may not view them.
+  optional People assignees = 6;
+  // Whether it came after the start of the cycle.
+  bool is_added = 7;
+  // Whether the unfinished work item went to the next cycle.
+  bool is_transferred = 8;
+  // Whether it is in the Trash now.
+  bool is_trashed = 9;
+}
+message ListCycleResultsResponse {
+  // The newest first.
+  repeated CycleResult items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
 }
 
 message ListCycleItemsRequest {

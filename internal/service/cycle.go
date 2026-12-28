@@ -52,6 +52,14 @@ func (s *CycleService) StartCycle(ctx context.Context, in *v1.StartCycleRequest)
 	return cycleReply(s.Cycles.Start(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.CycleId))
 }
 
+func (s *CycleService) CloseCycle(ctx context.Context, in *v1.CloseCycleRequest) (*v1.CycleClosure, error) {
+	return cycleClosureReply(s.Cycles.Close(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.CycleId, in.GetDestinationId()))
+}
+
+func (s *CycleService) TransferCycle(ctx context.Context, in *v1.TransferCycleRequest) (*v1.CycleClosure, error) {
+	return cycleClosureReply(s.Cycles.Transfer(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.CycleId, in.DestinationId))
+}
+
 func (s *CycleService) ListCycleItems(ctx context.Context, in *v1.ListCycleItemsRequest) (*v1.ListCycleItemsResponse, error) {
 	page, limit := in.GetPage(), in.GetLimit()
 	items, total, err := s.Cycles.Items(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.CycleId, int(page-1)*int(limit), int(limit))
@@ -101,10 +109,20 @@ func cycleView(c biz.ReachedCycle) *v1.CycleView {
 		view.Description = &c.Description
 	}
 	if c.Owner.ID != "" {
-		view.Owner = &v1.WorkItemView_Person{Id: c.Owner.ID, Name: c.Owner.Name}
+		view.Owner = personView(c.Owner)
 	}
 	if c.StartedAt != nil {
 		view.StartedAt = timestamppb.New(*c.StartedAt)
 	}
+	if c.Snapshot != nil {
+		view.ClosedAt = timestamppb.New(c.Snapshot.ClosedAt)
+	}
+	if to := c.TransferredTo; to.ID != "" {
+		view.TransferredTo = &v1.CycleView_Destination{Id: to.ID, Name: to.Name}
+	}
 	return view
+}
+
+func personView(p biz.NamedReference) *v1.WorkItemView_Person {
+	return &v1.WorkItemView_Person{Id: p.ID, Name: p.Name}
 }

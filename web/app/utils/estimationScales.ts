@@ -32,6 +32,21 @@ export function countWantedItems({ total, cancelled }: ItemProgress): number {
   return total - cancelled;
 }
 
+/** How many work items somebody still has to finish. */
+export function countUnfinishedItems({ notStarted, inProgress }: ItemProgress): number {
+  return notStarted + inProgress;
+}
+
+/** The number of work items by how their status counts, with the color of its icon. */
+export function countByEffect({ completed, inProgress, notStarted, cancelled }: ItemProgress) {
+  return [
+    { effect: "completed", count: completed, color: "text-success" },
+    { effect: "in_progress", count: inProgress, color: "text-theme-text" },
+    { effect: "not_started", count: notStarted, color: "text-muted-foreground" },
+    { effect: "cancelled", count: cancelled, color: "text-muted-foreground" },
+  ] as const;
+}
+
 /** How many scales a workspace can have, and values a scale. */
 export const MOST_ESTIMATION_SCALES = 50;
 export const MOST_ESTIMATION_VALUES = 50;

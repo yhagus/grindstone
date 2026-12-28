@@ -14,6 +14,7 @@ export function useCycleRefusals(): CycleRefusals {
     describeCycleRefusal(error) {
       const { refused } = messages.value;
       if (rejectedFields(error).includes("itemIds")) return refused.itemsUnavailable;
+      if (rejectedFields(error).includes("destinationId")) return refused.destination;
       switch (error instanceof ApiError ? error.errorCode : undefined) {
         case "CYCLE_CHANGED":
           return refused.changedMeanwhile;
@@ -23,6 +24,12 @@ export function useCycleRefusals(): CycleRefusals {
           return refused.otherActive;
         case "CYCLE_NOT_PLANNED":
           return refused.notPlanned;
+        case "CYCLE_NOT_ACTIVE":
+          return refused.notActive;
+        case "CYCLE_NOT_CLOSED":
+          return refused.notClosed;
+        case "CYCLE_ALREADY_TRANSFERRED":
+          return refused.alreadyTransferred;
         case "CYCLE_CLOSED":
           return refused.closed;
         case "WORK_ITEM_IN_ACTIVE_CYCLE":

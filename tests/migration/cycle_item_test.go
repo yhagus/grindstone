@@ -176,7 +176,8 @@ func testCycleItems(t *testing.T, a identityAdmin) {
 	s.requireCycled(t, s.owner, second.ID, "")
 	s.requireCycled(t, s.owner, first.ID, "February PLANNED")
 	// A closed cycle is no longer part of what the work item shows.
-	a.state.CloseCycle(t, february.ID)
+	s.startCycle(t, s.owner, p.ID, february.ID, 200, "")
+	s.closeCycle(t, s.owner, p.ID, february, "", 200, "")
 	s.requireCycled(t, s.owner, first.ID, "")
 	s.commit(t, s.owner, p.ID, february, itemIDs(second), 409, "CYCLE_CLOSED")
 	s.withdraw(t, s.owner, p.ID, february, first.ID, 409, "CYCLE_CLOSED")

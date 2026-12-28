@@ -25,6 +25,22 @@ type EstimateProgress struct {
 	Unestimated int
 }
 
+// EstimateMeasure is how the estimates of an EstimationScale add up.
+type EstimateMeasure struct {
+	ScaleName string
+	Unit      EstimationUnit
+	// HasAmounts is unset for a scale whose values have no sum.
+	HasAmounts bool
+}
+
+// measure returns how the estimates of s add up, or nil without a scale.
+func (s *EstimationScale) measure() *EstimateMeasure {
+	if s == nil {
+		return nil
+	}
+	return &EstimateMeasure{ScaleName: s.Name, Unit: s.Kind.Unit(), HasAmounts: s.hasAmounts()}
+}
+
 // ItemTally is what a set of work items adds up to, whatever the scale is.
 type ItemTally struct {
 	NotStarted, InProgress, Completed, Cancelled int
@@ -37,16 +53,16 @@ type ItemTally struct {
 	EstimateTotal, EstimateCompleted string
 }
 
-// Progress returns what t says about work items of a project with the scale, which is nil
-// while the project does not estimate.
-func (t ItemTally) Progress(scale *EstimationScale) ItemProgress {
+// Progress returns what t says about work items whose estimates add up as m tells. m is nil
+// for a project that does not estimate.
+func (t ItemTally) Progress(m *EstimateMeasure) ItemProgress {
 	p := ItemProgress{NotStarted: t.NotStarted, InProgress: t.InProgress, Completed: t.Completed, Cancelled: t.Cancelled}
-	if scale == nil || t.Estimable == 0 {
+	if m == nil || t.Estimable == 0 {
 		return p
 	}
 	p.Estimates = &EstimateProgress{Unestimated: t.Unestimated}
-	if scale.hasAmounts() {
-		p.Estimates.Unit, p.Estimates.Total, p.Estimates.Completed = scale.Kind.Unit(), t.EstimateTotal, t.EstimateCompleted
+	if m.HasAmounts {
+		p.Estimates.Unit, p.Estimates.Total, p.Estimates.Completed = m.Unit, t.EstimateTotal, t.EstimateCompleted
 	}
 	return p
 }
@@ -92,7 +108,7 @@ func (uc ProgressUsecase) Project(ctx context.Context, actor Actor, workspaceID,
 			return err
 		}
 		tally, err := r.TallyProject(ctx, actor, workspace.ID, p.ID)
-		progress = tally.Progress(scale)
+		progress = tally.Progress(scale.measure())
 		return err
 	})
 	if err != nil {

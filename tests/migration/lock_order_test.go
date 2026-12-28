@@ -347,6 +347,11 @@ func testLockOrder(t *testing.T) {
 				{"withdraw", 204, func(l stockedList, _, _ workflow, last workItem) (method, path, body string) {
 					return "DELETE", "projects/" + l.project.ID + "/cycles/" + s.cycles(t, s.owner, l.project.ID)[0].ID + "/items/" + last.ID, ""
 				}},
+				{"carry", 200, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					c := s.cycles(t, s.owner, l.project.ID)[0]
+					s.startCycle(t, s.owner, l.project.ID, c.ID, 200, "")
+					return "POST", "projects/" + l.project.ID + "/cycles/" + c.ID + "/close", into(s.newCycle(t, l.project.ID, "Next", "2027-02-01", "2027-02-28"))
+				}},
 				{"shelve", 200, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
 					parent := above(l)
 					return "POST", "work-items/" + parent.ID + "/archive", `{"updatedAt":"` + written(parent.UpdatedAt) + `"}`
@@ -396,13 +401,16 @@ func testLockOrder(t *testing.T) {
 			for i, c := range []struct {
 				method, rest, body string
 				status             int
-			}{{"PATCH", "", `"name":"Renamed"`, 200}, {"POST", "/start", "", 200}, {"DELETE", "", "", 204}} {
+			}{{"PATCH", "", `"name":"Renamed"`, 200}, {"POST", "/start", "", 200}, {"POST", "/close", "", 200}, {"DELETE", "", "", 204}} {
 				for j, deletionFirst := range []bool{false, true} {
 					t.Run(fmt.Sprintf("%s%s, deletion first %t", c.method, c.rest, deletionFirst), func(t *testing.T) {
 						authorID, author := s.member(t, fmt.Sprintf("cycle-author-%d-%d-%d", i, j, round), s.roles(t)["Admin"])
 						l := s.itemsIn(t, fmt.Sprintf("CYC%d%d", i, j), w)
 						planned, _ := s.cycle(t, author, l.project.ID, "January", "2027-01-01", "2027-01-31", "", 201, "")
 						s.commit(t, author, l.project.ID, planned, itemIDs(s.newItem(t, l.list.ID, "One", ""), s.newItem(t, l.list.ID, "Two", "")), 200, "")
+						if c.rest == "/close" {
+							s.startCycle(t, s.owner, l.project.ID, planned.ID, 200, "")
+						}
 						body := c.body
 						if body != "" {
 							body = `{"updatedAt":"` + written(planned.UpdatedAt) + `",` + body + `}`

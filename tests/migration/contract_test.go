@@ -262,6 +262,28 @@ var (
 	cycleView  = object(map[string]shape{
 		"id": id, "name": text, "description?": text, "owner?": *object(map[string]shape{"id": id, "name": text}), "startDate": text, "endDate": text, "state": cycleState,
 		"startedAt?": instant, "isLimited": boolean, "progress": *itemProgress, "createdAt": instant, "updatedAt": instant,
+		"closedAt?": instant, "transferredTo?": *object(map[string]shape{"id": id, "name": text}),
+	})
+	cycleClosureView = object(map[string]shape{
+		"cycle": *cycleView, "transfer?": *object(map[string]shape{"transferredCount": integer, "hiddenCount": integer, "skippedCount": integer}),
+	})
+	cycleScopeChange = object(map[string]shape{
+		"count": integer, "estimate?": text, "items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})),
+	})
+	cycleReportView = object(map[string]shape{
+		"scaleName?": text,
+		"workload?": *object(map[string]shape{
+			"people":     arrayOf(*object(map[string]shape{"person": *object(map[string]shape{"id": id, "name": text}), "progress": *itemProgress})),
+			"unassigned": *itemProgress,
+		}),
+		"scope?": *object(map[string]shape{"initialCount": integer, "initialEstimate?": text, "added": *cycleScopeChange, "removed": *cycleScopeChange}),
+	})
+	cycleResultPage = object(map[string]shape{
+		"items": arrayOf(*object(map[string]shape{
+			"id": id, "key": text, "title": text, "status": *object(map[string]shape{"name": text, "color": text, "category": text, "effect": categoryEffect}),
+			"estimateLabel?": text, "assignees?": arrayOf(*object(map[string]shape{"id": id, "name": text})), "isAdded": boolean, "isTransferred": boolean, "isTrashed": boolean,
+		})),
+		"total": integer, "page": integer, "limit": integer,
 	})
 	cycleSettingsView = object(map[string]shape{"allowsParallelCycles": boolean, "updatedAt": instant})
 	moduleStatus      = oneOf("BACKLOG", "PLANNED", "IN_PROGRESS", "PAUSED", "COMPLETED", "CANCELLED")
@@ -427,7 +449,7 @@ var (
 			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
-			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
+			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
 			"MODULE_CHANGED", "MODULE_ARCHIVED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
@@ -637,6 +659,13 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "ownerId?": text, "startDate?": text, "endDate?": text})},
 	"CycleService_DeleteCycle": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}", status: 204},
 	"CycleService_StartCycle":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/start", status: 200, reply: cycleView},
+	"CycleService_CloseCycle": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/close", status: 200, reply: cycleClosureView,
+		request: object(map[string]shape{"destinationId?": id})},
+	"CycleService_TransferCycle": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/transfer", status: 200, reply: cycleClosureView,
+		request: object(map[string]shape{"destinationId": id})},
+	"CycleService_GetCycleReport": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/report", status: 200, reply: cycleReportView},
+	"CycleService_ListCycleResults": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/results", status: 200, reply: cycleResultPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
 	"CycleService_ListCycleItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/items", status: 200, reply: workItemPage,
 		query: map[string]shape{"page": integer, "limit": integer}},
 	"CycleService_AddCycleItems": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/items", status: 200, reply: cycleView,
@@ -1486,6 +1515,23 @@ func testResponses(t *testing.T, base, inbox string) {
 	withdrawing := request{token: owner, params: append(slices.Clone(januaryID), itemID[1])}
 	c.ok(t, "CycleService_RemoveCycleItem", withdrawing)
 	c.fail(t, "CycleService_RemoveCycleItem", withdrawing, 404, "NOT_FOUND")
+	// Both close, and the work of one goes to the next cycle.
+	committing.params = januaryID
+	c.ok(t, "CycleService_AddCycleItems", committing)
+	c.fail(t, "CycleService_ListCycleResults", request{token: owner, params: januaryID}, 409, "CYCLE_NOT_CLOSED")
+	c.ok(t, "CycleService_GetCycleReport", request{token: owner, params: januaryID})
+	upcoming, _ := c.ok(t, "CycleService_CreateCycle", request{token: owner, params: cycles, body: `{"name":"February","startDate":"2027-02-01","endDate":"2027-02-28"}`})
+	carrying := request{token: owner, params: januaryID, body: `{"destinationId":"` + field(t, upcoming, "id") + `"}`}
+	c.fail(t, "CycleService_TransferCycle", carrying, 409, "CYCLE_NOT_CLOSED")
+	c.fail(t, "CycleService_CloseCycle", request{token: owner, params: append(slices.Clone(cycles), field(t, upcoming, "id"))}, 409, "CYCLE_NOT_ACTIVE")
+	c.ok(t, "CycleService_CloseCycle", request{token: owner, params: januaryID})
+	c.fail(t, "CycleService_TransferCycle", request{token: owner, params: januaryID}, 400, "VALIDATION_FAILED", "destinationId")
+	c.ok(t, "CycleService_TransferCycle", carrying)
+	c.fail(t, "CycleService_TransferCycle", request{token: owner, params: januaryID, body: `{"destinationId":"` + parallelID[2] + `"}`}, 409, "CYCLE_ALREADY_TRANSFERRED")
+	c.ok(t, "CycleService_CloseCycle", carrying)
+	c.ok(t, "CycleService_GetCycle", request{token: owner, params: januaryID})
+	c.ok(t, "CycleService_GetCycleReport", request{token: owner, params: januaryID})
+	c.ok(t, "CycleService_ListCycleResults", request{token: owner, params: januaryID, query: "?page=1&limit=1"})
 	unwanted, _ := c.ok(t, "CycleService_CreateCycle", scheduling)
 	unwantedID := request{token: owner, params: append(slices.Clone(cycles), field(t, unwanted, "id"))}
 	c.ok(t, "CycleService_DeleteCycle", unwantedID)

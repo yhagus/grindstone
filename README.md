@@ -1677,7 +1677,7 @@ but `docker compose down --volumes` deletes the volume. The console is off.
 ### Storage diagnostics
 
 `GET /api/v1/storage/diagnostics` shows an Administrator with the permission `storage:read` how the storage is
-doing. `make storage-status`, or `/app/storage status` in the production image, prints the same without a browser and
+doing. The web application shows it at `/admin/storage`. `make storage-status`, or `/app/storage status` in the production image, prints the same without a browser and
 ends with an error unless the storage is ready. Both name workspaces, but no file, work item, link or key.
 
 | Field | Holds |

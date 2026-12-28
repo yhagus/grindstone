@@ -17,6 +17,24 @@ export interface FormStart {
   values: SavedWorkItemValues;
 }
 
+/** What the API needs to create the work item from a comment, besides its values. */
+export interface CommentConversionRequest {
+  itemId: string;
+  commentId: string;
+  /** Made once for the open form. With it, the API answers a retry with the work item that it created before. */
+  conversionKey: string;
+}
+
+/** `crypto.randomUUID()` would need HTTPS. */
+export function createConversionKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  // The digits that say which kind of UUID this is.
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const digits = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return digits.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
+
 /** Local storage has the list of the last new work item under this key, by the ID of the workspace. */
 const LAST_LISTS_KEY = "last-work-item-lists";
 

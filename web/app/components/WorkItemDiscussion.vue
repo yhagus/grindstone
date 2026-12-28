@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { MessageSquarePlus } from "@lucide/vue";
 
+import type { components } from "~/generated/api";
 import { commentMessages } from "~/messages/comments";
 
 /**
  * The discussion of the open work item. `?comment=<ID>` in the address leads to one comment: its thread then
  * stands above the others, whichever page of them it is on.
  */
-const props = defineProps<{ workspaceId: string; openItem: OpenWorkItem; item: WorkItem }>();
+const props = defineProps<{
+  workspace: components["schemas"]["v1WorkspaceView"];
+  openItem: OpenWorkItem;
+  item: WorkItem;
+}>();
 
 const route = useRoute();
 const router = useRouter();
@@ -25,14 +30,14 @@ const linkedId = computed(() => {
 const drafts = useCommentDrafts();
 const readItem = (): WorkItem => props.item;
 const discussion = useDiscussion({
-  workspaceId: props.workspaceId,
+  workspaceId: props.workspace.id,
   readItem,
   readLinkedId: () => linkedId.value,
   isNeeded: drafts.isNeeded,
 });
 const { threads, linked, isLinkBroken, failure, canComment, hasMore, loadMore, reload } =
   discussion;
-const attachments = useWorkItemAttachments(props.workspaceId, props.openItem, props.item.id);
+const attachments = useWorkItemAttachments(props.workspace.id, props.openItem, props.item.id);
 const { openAttachment, problem: downloadProblem } = useReferencedFiles(attachments);
 
 const outcome = shallowRef<CommentOutcome>();
@@ -68,7 +73,8 @@ async function perform(
 }
 
 provideDiscussionContext({
-  workspaceId: props.workspaceId,
+  workspaceId: props.workspace.id,
+  workspaceSlug: props.workspace.slug,
   openItem: props.openItem,
   readItem,
   discussion,
@@ -146,7 +152,7 @@ async function showMore(): Promise<void> {
 <template>
   <WorkItemSection
     ref="section"
-    :workspace-id="workspaceId"
+    :workspace-id="workspace.id"
     name="discussion"
     :title="messages.title"
   >

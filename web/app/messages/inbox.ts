@@ -47,6 +47,7 @@ export const inboxMessages = defineMessages({
       archive: "Archive",
       unarchive: "Unarchive",
     },
+    convert: "Create work item",
     /** The name of a button in the row of one entry. */
     actionFor: (action: string, entry: string) => `${action}: ${entry}`,
     done: {
@@ -144,6 +145,7 @@ export const inboxMessages = defineMessages({
       archive: "Arsipkan",
       unarchive: "Keluarkan dari arsip",
     },
+    convert: "Buat item kerja",
     actionFor: (action: string, entry: string) => `${action}: ${entry}`,
     done: {
       read: (count: number) => `Ditandai sudah dibaca: ${count}`,

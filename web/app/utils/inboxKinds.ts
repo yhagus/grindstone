@@ -9,13 +9,15 @@ import {
 } from "@lucide/vue";
 import type { Component } from "vue";
 
+import InboxConversion from "~/components/InboxConversion.vue";
+
 import type { InboxNotification } from "./inbox";
 
 interface InboxKind {
   icon: Component;
   /**
-   * What only an entry of this kind offers, in front of the actions that all have. The component gets the
-   * latest notification as `notification`, and `workspaceId` and `workspaceSlug`.
+   * What only this kind offers, in front of the actions that all entries have. The component gets the latest
+   * notification of the kind in the entry as `notification`.
    */
   actions?: Component;
 }
@@ -25,7 +27,7 @@ export const INBOX_KINDS: Record<InboxNotification["kind"], InboxKind> = {
   assigned_item: { icon: UserCheck },
   mention: { icon: AtSign },
   reply: { icon: MessageSquare },
-  assigned_comment: { icon: MessageSquareDot },
+  assigned_comment: { icon: MessageSquareDot, actions: InboxConversion },
   status: { icon: CircleDot },
   due: { icon: CalendarClock },
   subscribed: { icon: Bell },

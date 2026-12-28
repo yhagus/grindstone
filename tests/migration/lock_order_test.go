@@ -157,6 +157,23 @@ func testLockOrder(t *testing.T) {
 			}
 			a.requireMembers(t, hostToken, w.ID, host)
 		})
+		// The deletion changes the comment and the reaction of the account in either order.
+		t.Run("the end of an account and the deletion of its comment", func(t *testing.T) {
+			s := a.newWorkplace(t, fmt.Sprintf("commented-%d", round), "TALK")
+			item := s.newItem(t, s.list.ID, "Ship", "")
+			for _, deletionFirst := range []bool{false, true} {
+				id, token := s.member(t, fmt.Sprintf("commenting-%t-%d", deletionFirst, round), s.roles(t)["Member"])
+				c := s.said(t, token, item.ID, "", "mine")
+				s.react(t, token, "PUT", item.ID, c.ID, "heart", 200, "")
+				remove := request("DELETE", s.commentPath(item.ID, "/comments/"+c.ID), "", s.owner, 204)
+				end := request("DELETE", "users/"+id, "", a.token, 204)
+				if deletionFirst {
+					meet(t, "work_item_comments", c.ID, end, remove)
+				} else {
+					meet(t, "work_item_comments", c.ID, remove, end)
+				}
+			}
+		})
 		// A deletion ends the membership without the workspace, which a save locks.
 		t.Run("the end of an account and a save of its navigation", func(t *testing.T) {
 			host := fmt.Sprintf("arranged-%d", round)

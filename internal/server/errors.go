@@ -83,6 +83,7 @@ var fieldFailures = []struct {
 	{biz.InvalidModuleLink, "url", "Name an http or https address"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
+	{biz.UnknownThread, "threadId", "Name the comment that started a thread of the work item"},
 	{biz.UnknownCursor, "cursor", "Name the nextCursor of a page"},
 	{biz.InvalidInverseName, "inverseName", "Name the other direction of a directional kind differently, and leave it out for another one"},
 	{biz.UnknownRelationshipKind, "kindId", "Name a kind of relationship of the workspace"},
@@ -159,6 +160,14 @@ func asViolations(err error) error {
 	if refused, ok := errors.AsType[biz.RefusedQuery](err); ok {
 		for _, p := range refused {
 			found.add(prefix+p.Position(), queryFailures[p.Failure])
+		}
+	}
+	if refused, ok := errors.AsType[biz.RefusedReferences](err); ok {
+		if refused.Mentions {
+			found.add(prefix+refused.Field, "Mention people who can see the work item")
+		}
+		if refused.Attachments {
+			found.add(prefix+refused.Field, "Refer to completed files of the work item")
 		}
 	}
 	for _, f := range fieldFailures {
@@ -255,7 +264,7 @@ func describe(err error) problem {
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
 		biz.EstimationScaleChanged, biz.EstimationScaleNameTaken, biz.EstimationScaleInUse, biz.EstimationValueInUse,
 		biz.CycleChanged, biz.CyclesOverlap, biz.CycleAlreadyActive, biz.CycleNotPlanned, biz.CycleClosed, biz.CycleNotActive, biz.CycleNotClosed, biz.CycleAlreadyTransferred, biz.WorkItemInActiveCycle, biz.ParallelCyclesInUse,
-		biz.ModuleChanged, biz.ModuleArchived,
+		biz.ModuleChanged, biz.ModuleArchived, biz.CommentChanged,
 		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems, biz.WorkItemEditsRefused,

@@ -112,6 +112,7 @@ func (p itemPlace) fields() FieldPlace {
 // itemValuesReader reads what decides whether a work item can have some values.
 type itemValuesReader interface {
 	accessReader
+	textReferenceReader
 	itemReferenceReader
 	// MemberNames returns those of the users with ids who are members of the workspace,
 	// by name.
@@ -124,9 +125,14 @@ type itemValuesReader interface {
 // any more, but only in a field that the actor may view: for anybody else the answer would
 // tell whether it is there. valued returns every failure about v joined: UnavailableType, UnknownPriority,
 // UnknownEstimate, UnknownLabel, ItemLabelLimit, AssigneeIneligible, UnassignedPrimary, AssigneeLimit, InvalidStartDate, InvalidDueDate,
-// InvalidReviewLink and what itemFieldEditor.fill does.
+// InvalidReviewLink, what itemFieldEditor.fill does and, for a work item that is written,
+// RefusedReferences.
 func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p FieldPlace, settings WorkItemSettings, i WorkItem, keys []string) (WorkItem, error) {
 	var refused error
+	var formerText string
+	if custom.views(DescriptionField) {
+		formerText = i.Description
+	}
 	replace(&i.Title, v.Title)
 	replace(&i.Description, v.Description)
 	replace(&i.ReviewLink, v.ReviewLink)
@@ -179,6 +185,15 @@ func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p Fi
 	refused = errors.Join(refused, err)
 	i, err = custom.fill(ctx, i, v.CustomFields, keys)
 	if _, invalid := errors.AsType[RefusedValues](err); err != nil && !invalid {
+		return WorkItem{}, err
+	}
+	refused = errors.Join(refused, err)
+	if !custom.isWritten || v.Description == nil {
+		return i, refused
+	}
+	// An assignment in the same change can let somebody view i.
+	err = addedReferences(formerText, i.Description).require(ctx, custom.reader, i, DescriptionField)
+	if err != nil && !refusesReferences(err) {
 		return WorkItem{}, err
 	}
 	return i, errors.Join(refused, err)

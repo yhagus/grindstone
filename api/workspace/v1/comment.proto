@@ -1,0 +1,204 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// CommentService holds the discussions of the work items of a workspace. A thread is a
+// comment with its replies, one level deep, and has the ID of that comment.
+service CommentService {
+  rpc ListCommentThreads(ListCommentThreadsRequest) returns (ListCommentThreadsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comment-threads"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // GetCommentThread shows the thread of any comment, with the replies around it.
+  rpc GetCommentThread(GetCommentThreadRequest) returns (CommentThread) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/thread"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListCommentReplies(ListCommentRepliesRequest) returns (CommentReplies) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/replies"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // CreateComment starts a thread or replies in one.
+  rpc CreateComment(CreateCommentRequest) returns (CommentView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateComment(UpdateCommentRequest) returns (CommentView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteComment(DeleteCommentRequest) returns (DeleteCommentResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc AddCommentReaction(AddCommentReactionRequest) returns (CommentView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/reactions/{reaction}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc RemoveCommentReaction(RemoveCommentReactionRequest) returns (CommentView) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/reactions/{reaction}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc PinCommentThread(PinCommentThreadRequest) returns (CommentThread) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/pin"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnpinCommentThread(UnpinCommentThreadRequest) returns (CommentThread) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/pin"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ResolveCommentThread(ResolveCommentThreadRequest) returns (CommentThread) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/resolution"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ReopenCommentThread(ReopenCommentThreadRequest) returns (CommentThread) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/resolution"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// CommentView is one comment. A deleted one, which only stays while it has replies, has an
+// empty body and neither an author nor reactions.
+message CommentView {
+  message Reaction {
+    string reaction = 1;
+    int32 count = 2;
+    // Whether the caller is among them.
+    bool is_mine = 3;
+  }
+  string id = 1;
+  // The comment that started the thread, which is this one unless it is a reply.
+  string thread_id = 2;
+  // Absent once the account or the comment is deleted.
+  optional WorkItemView.Person author = 3;
+  // Markdown. mention:<user ID> and attachment:<attachment ID> are targets of its links.
+  string body = 4;
+  // The people whom the body mentions and who may view the work item now.
+  repeated TextMention mentions = 5;
+  // The files of the work item to which the body refers.
+  repeated TextAttachment attachments = 6;
+  // Those that somebody chose, in a fixed order.
+  repeated Reaction reactions = 7;
+  bool is_edited = 8;
+  bool is_deleted = 9;
+  bool can_edit = 10;
+  bool can_delete = 11;
+  bool can_react = 12;
+  google.protobuf.Timestamp created_at = 13;
+  // Changes with the body alone.
+  google.protobuf.Timestamp updated_at = 14;
+}
+// CommentReplies are some replies of a thread, the oldest first.
+message CommentReplies {
+  repeated CommentView items = 1;
+  // Leads to the replies before these. Absent without any, and on a page that next_cursor led to.
+  optional string previous_cursor = 2;
+  // Leads to the replies after these. Absent without any, and on a page that previous_cursor led to.
+  optional string next_cursor = 3;
+}
+message CommentThread {
+  CommentView comment = 1;
+  // The latest replies, or those around the comment that the caller asked for.
+  CommentReplies replies = 2;
+  // How many there are on all pages.
+  int32 reply_count = 3;
+  bool is_pinned = 4;
+  // Absent unless the thread is resolved.
+  optional google.protobuf.Timestamp resolved_at = 5;
+  // Absent unless the thread is resolved, and once the account is deleted.
+  optional WorkItemView.Person resolved_by = 6;
+  bool can_pin = 7;
+  // Whether the caller may resolve and reopen the thread.
+  bool can_resolve = 8;
+}
+
+message ListCommentThreadsRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // next_cursor of the page before.
+  optional string cursor = 3 [(buf.validate.field).string.max_len = 500];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListCommentThreadsResponse {
+  // The pinned ones first, and otherwise the newest first.
+  repeated CommentThread items = 1;
+  // Absent on the last page.
+  optional string next_cursor = 2;
+  // Whether the caller may comment on the work item now.
+  bool can_comment = 3;
+}
+message GetCommentThreadRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+}
+message ListCommentRepliesRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // The comment that started the thread.
+  string comment_id = 3;
+  // previous_cursor or next_cursor of other replies. Without it the oldest ones.
+  optional string cursor = 4 [(buf.validate.field).string.max_len = 500];
+  optional int32 limit = 5 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message CreateCommentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string body = 3 [(buf.validate.field).string = {min_len: 1 max_len: 20000 pattern: "^[^\\x00]*$"}];
+  // The comment that started the thread to reply in. Absent for a new thread.
+  optional string thread_id = 4 [(buf.validate.field).string.uuid = true];
+}
+message UpdateCommentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+  // updated_at of the CommentView that the edit started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  string body = 5 [(buf.validate.field).string = {min_len: 1 max_len: 20000 pattern: "^[^\\x00]*$"}];
+}
+message DeleteCommentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+}
+message DeleteCommentResponse {}
+message AddCommentReactionRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+  string reaction = 4 [(buf.validate.field).string = {in: ["thumbs_up", "thumbs_down", "smile", "celebrate", "confused", "heart", "rocket", "eyes"]}];
+}
+message RemoveCommentReactionRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+  string reaction = 4 [(buf.validate.field).string = {in: ["thumbs_up", "thumbs_down", "smile", "celebrate", "confused", "heart", "rocket", "eyes"]}];
+}
+message PinCommentThreadRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+}
+message UnpinCommentThreadRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+}
+message ResolveCommentThreadRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+}
+message ReopenCommentThreadRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+}

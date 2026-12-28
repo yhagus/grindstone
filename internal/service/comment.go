@@ -1,0 +1,144 @@
+package service
+
+import (
+	"context"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "grindstone/api/workspace/v1"
+	"grindstone/internal/biz"
+)
+
+// CommentService serves the discussions of the work items of a workspace.
+type CommentService struct {
+	v1.UnimplementedCommentServiceServer
+	Comments biz.CommentUsecase
+}
+
+func (s *CommentService) ListCommentThreads(ctx context.Context, in *v1.ListCommentThreadsRequest) (*v1.ListCommentThreadsResponse, error) {
+	page, err := s.Comments.Threads(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.GetCursor(), int(in.GetLimit()))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListCommentThreadsResponse{NextCursor: optional(page.Next), CanComment: page.Commentable}
+	for _, thread := range page.Items {
+		out.Items = append(out.Items, commentThread(thread))
+	}
+	return out, nil
+}
+
+func (s *CommentService) GetCommentThread(ctx context.Context, in *v1.GetCommentThreadRequest) (*v1.CommentThread, error) {
+	return threadReply(s.Comments.Thread(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId))
+}
+
+func (s *CommentService) ListCommentReplies(ctx context.Context, in *v1.ListCommentRepliesRequest) (*v1.CommentReplies, error) {
+	replies, err := s.Comments.Replies(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.GetCursor(), int(in.GetLimit()))
+	if err != nil {
+		return nil, err
+	}
+	return commentReplies(replies), nil
+}
+
+func (s *CommentService) CreateComment(ctx context.Context, in *v1.CreateCommentRequest) (*v1.CommentView, error) {
+	return commentReply(s.Comments.Create(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, biz.NewComment{Body: in.Body, ThreadID: in.GetThreadId()}))
+}
+
+func (s *CommentService) UpdateComment(ctx context.Context, in *v1.UpdateCommentRequest) (*v1.CommentView, error) {
+	return commentReply(s.Comments.Edit(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.UpdatedAt.AsTime(), in.Body))
+}
+
+func (s *CommentService) DeleteComment(ctx context.Context, in *v1.DeleteCommentRequest) (*v1.DeleteCommentResponse, error) {
+	if err := s.Comments.Delete(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId); err != nil {
+		return nil, err
+	}
+	return &v1.DeleteCommentResponse{}, nil
+}
+
+func (s *CommentService) AddCommentReaction(ctx context.Context, in *v1.AddCommentReactionRequest) (*v1.CommentView, error) {
+	return commentReply(s.Comments.React(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.Reaction, true))
+}
+
+func (s *CommentService) RemoveCommentReaction(ctx context.Context, in *v1.RemoveCommentReactionRequest) (*v1.CommentView, error) {
+	return commentReply(s.Comments.React(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.Reaction, false))
+}
+
+func (s *CommentService) PinCommentThread(ctx context.Context, in *v1.PinCommentThreadRequest) (*v1.CommentThread, error) {
+	return threadReply(s.Comments.Pin(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, true))
+}
+
+func (s *CommentService) UnpinCommentThread(ctx context.Context, in *v1.UnpinCommentThreadRequest) (*v1.CommentThread, error) {
+	return threadReply(s.Comments.Pin(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, false))
+}
+
+func (s *CommentService) ResolveCommentThread(ctx context.Context, in *v1.ResolveCommentThreadRequest) (*v1.CommentThread, error) {
+	return threadReply(s.Comments.Resolve(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, true))
+}
+
+func (s *CommentService) ReopenCommentThread(ctx context.Context, in *v1.ReopenCommentThreadRequest) (*v1.CommentThread, error) {
+	return threadReply(s.Comments.Resolve(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, false))
+}
+
+func commentReply(c biz.ReachedComment, err error) (*v1.CommentView, error) {
+	if err != nil {
+		return nil, err
+	}
+	return commentView(c), nil
+}
+
+func threadReply(t biz.ReachedThread, err error) (*v1.CommentThread, error) {
+	if err != nil {
+		return nil, err
+	}
+	return commentThread(t), nil
+}
+
+func commentView(c biz.ReachedComment) *v1.CommentView {
+	view := &v1.CommentView{Id: c.ID, ThreadId: c.ThreadID, Author: knownPerson(c.Author), Body: c.Body, Mentions: textMentions(c.Mentions), Attachments: textAttachments(c.Attachments),
+		IsEdited: c.Edited(), IsDeleted: c.Deleted(), CanEdit: c.Editable, CanDelete: c.Deletable, CanReact: c.Reactable,
+		CreatedAt: timestamppb.New(c.CreatedAt), UpdatedAt: timestamppb.New(c.UpdatedAt)}
+	for _, r := range c.Reactions {
+		view.Reactions = append(view.Reactions, &v1.CommentView_Reaction{Reaction: r.Reaction, Count: int32(r.Count), IsMine: r.Mine})
+	}
+	return view
+}
+
+func commentReplies(r biz.CommentReplies) *v1.CommentReplies {
+	out := &v1.CommentReplies{PreviousCursor: optional(r.Previous), NextCursor: optional(r.Next)}
+	for _, c := range r.Items {
+		out.Items = append(out.Items, commentView(c))
+	}
+	return out
+}
+
+func commentThread(t biz.ReachedThread) *v1.CommentThread {
+	view := &v1.CommentThread{Comment: commentView(t.ReachedComment), Replies: commentReplies(t.Replies), ReplyCount: int32(t.ReplyCount),
+		IsPinned: t.PinnedAt != nil, ResolvedBy: knownPerson(t.ResolvedBy), CanPin: t.Pinnable, CanResolve: t.Resolvable}
+	if t.ResolvedAt != nil {
+		view.ResolvedAt = timestamppb.New(*t.ResolvedAt)
+	}
+	return view
+}
+
+// knownPerson returns nil for nobody and for a deleted account.
+func knownPerson(p biz.NamedReference) *v1.WorkItemView_Person {
+	if p.ID == "" {
+		return nil
+	}
+	return personView(p)
+}
+
+func textMentions(people []biz.NamedReference) []*v1.TextMention {
+	views := make([]*v1.TextMention, len(people))
+	for n, p := range people {
+		views[n] = &v1.TextMention{UserId: p.ID, Name: p.Name}
+	}
+	return views
+}
+
+func textAttachments(files []biz.NamedReference) []*v1.TextAttachment {
+	views := make([]*v1.TextAttachment, len(files))
+	for n, f := range files {
+		views[n] = &v1.TextAttachment{AttachmentId: f.ID, Name: f.Name}
+	}
+	return views
+}

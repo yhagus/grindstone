@@ -24,7 +24,18 @@ type ReachedWorkItem struct {
 	// hides reports whether the user may not view the work item with an ID, which has to be
 	// one to which this one refers.
 	hides func(id string) bool
+	// described are the references of the description that lead somewhere. In a list of work
+	// items they are missing, like the description.
+	described resolvedReferences
 }
+
+// DescribedPeople returns those whom the description mentions and who may view the work item
+// now, by name. They belong to the description, so leave them out with it.
+func (i ReachedWorkItem) DescribedPeople() []NamedReference { return i.described.mentions }
+
+// DescribedFiles returns the files of the work item to which the description refers, as
+// DescribedPeople does the people.
+func (i ReachedWorkItem) DescribedFiles() []NamedReference { return i.described.attachments }
 
 // Viewable reports whether the user may view the work item at all. Otherwise tell them
 // nothing about it but its ID and UpdatedAt, after a change that they could make.
@@ -166,6 +177,11 @@ func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor
 	}
 	if i.hides, err = hiddenItems(ctx, r, actor, i.WorkspaceID, i.referredItems()); err != nil {
 		return ReachedWorkItem{}, err
+	}
+	if i.Views(DescriptionField) {
+		if i.described, err = referencesIn(i.Description).resolve(ctx, r, i.WorkItem); err != nil {
+			return ReachedWorkItem{}, err
+		}
 	}
 	i.transitions, err = r.TransitionsFrom(ctx, i.WorkspaceID, []string{i.Status.ID})
 	return i, err

@@ -56,8 +56,9 @@ export async function createVerifiedAccount(request: APIRequestContext): Promise
 export async function createUser(
   request: APIRequestContext,
   roles: SeededRole[],
+  name = "Grace Hopper",
 ): Promise<Account> {
-  const account = newAccount();
+  const account = { ...newAccount(), name };
   await asAdministrator(request, async (headers) => {
     const roleIds = await findRoleIds(request, headers, roles);
     const data = { ...account, roleIds, emailVerified: true };

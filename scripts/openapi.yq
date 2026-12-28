@@ -24,7 +24,7 @@
         "LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED",
         "RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
         "CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
-        "WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS",
+        "WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS", "WORK_ITEM_EDITS_REFUSED",
         "STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED",
         "NOT_FOUND", "USER_EMAIL_TAKEN", "USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED",
         "CONFLICT", "RATE_LIMITED", "INTERNAL_ERROR", "SERVICE_UNAVAILABLE"
@@ -33,12 +33,13 @@
     "message": {"type": "string"},
     "details": {
       "type": "array",
-      "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise.",
+      "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise.",
       "items": {
         "type": "object",
         "properties": {
-          "field": {"type": "string", "description": "Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept."},
+          "field": {"type": "string", "description": "Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept. For WORK_ITEM_EDITS_REFUSED it starts with the position of the work item, such as items.2 or items.2.typeId."},
           "errors": {"type": "array", "items": {"type": "string"}},
+          "errorCode": {"type": "string", "enum": ["VALIDATION_FAILED", "AUTH_FORBIDDEN", "NOT_FOUND", "STATUS_CHANGED", "WORK_ITEM_CHANGED", "PROJECT_ARCHIVED", "WORK_ITEM_ARCHIVED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED"], "description": "Why the work item stops the change. Present only for WORK_ITEM_EDITS_REFUSED."},
           "requirement": {
             "type": "object",
             "description": "The unmet requirement. Present only for TRANSITION_REQUIREMENTS_UNMET.",
@@ -85,6 +86,7 @@
 | .definitions.v1WorkItemView.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.WorkItemServiceCreateWorkItemBody.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.WorkItemServiceUpdateWorkItemBody.properties.customFields.additionalProperties = {"x-nullable": true}
+| .definitions.v1WorkItemChanges.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.v1SavedWorkItemValues.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.WorkItemMoveServiceMoveWorkItemsBody.properties.fieldValues.additionalProperties = {"x-nullable": true}
 

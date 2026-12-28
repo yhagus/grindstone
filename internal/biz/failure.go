@@ -303,6 +303,13 @@ const (
 	// MoveHiddenSubItems stops a move to another project that would take a sub-item along that
 	// the actor may not view.
 	MoveHiddenSubItems Failure = "MOVE_HIDDEN_SUB_ITEMS"
+	// WorkItemEditsRefused rejects one change of several work items. RefusedEdits says which of
+	// them stop it, and why.
+	WorkItemEditsRefused Failure = "WORK_ITEM_EDITS_REFUSED"
+	// ItemLabelLimit and AssigneeLimit reject one more label or assignee than a work item can
+	// have.
+	ItemLabelLimit Failure = "ITEM_LABEL_LIMIT"
+	AssigneeLimit  Failure = "ASSIGNEE_LIMIT"
 	// WorkItemArchived rejects a change of a work item that is set aside.
 	WorkItemArchived Failure = "WORK_ITEM_ARCHIVED"
 	// HiddenSubItems stops a change that takes sub-items along when the actor may not view one
@@ -450,6 +457,8 @@ const (
 	ActivationEntry EntryKind = "activation"
 	// SubItemEntry is a sub-item of a proposed work item.
 	SubItemEntry EntryKind = "sub-item"
+	// EditedItemEntry is one of several work items to change.
+	EditedItemEntry EntryKind = "item"
 )
 
 // RefusedEntry is what is wrong with one entry of a list in a request.

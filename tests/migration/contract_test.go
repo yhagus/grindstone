@@ -425,13 +425,15 @@ var (
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
-			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS",
+			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS", "WORK_ITEM_EDITS_REFUSED",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
 			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
 		"message": text,
 		"details?": arrayOf(*object(map[string]shape{"field": text, "errors": arrayOf(text),
+			"errorCode?": oneOf("VALIDATION_FAILED", "AUTH_FORBIDDEN", "NOT_FOUND", "STATUS_CHANGED", "WORK_ITEM_CHANGED", "PROJECT_ARCHIVED", "WORK_ITEM_ARCHIVED",
+				"TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED"),
 			"requirement?":        *object(map[string]shape{"id?": id, "kind": requirementKind, "key?": text, "name?": text, "isHidden": boolean}),
 			"unfinishedSubItems?": *object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "total": integer, "hiddenCount": integer})})),
 	})
@@ -653,6 +655,12 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "title?": text, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id),
 			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue),
 			"statusId?": id, "expectedStatusId?": id, "confirmed?": boolean})},
+	"WorkItemService_UpdateWorkItems": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-edits", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*workItemView), "changedCount": integer}),
+		request: object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "updatedAt": instant, "expectedStatusId?": id})),
+			"changes": *object(map[string]shape{"title?": text, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id), "assignees?": arrayOf(id),
+				"primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "statusId?": id, "confirmed?": boolean,
+				"addLabelIds?": arrayOf(id), "removeLabelIds?": arrayOf(id), "addAssigneeIds?": arrayOf(id), "removeAssigneeIds?": arrayOf(id)})})},
 	"WorkItemService_ChangeWorkItemParent": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent", status: 200, reply: workItemView,
 		request: object(map[string]shape{"updatedAt": instant, "parentId": text})},
 	"WorkItemService_ArchiveWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/archive", status: 200, reply: workItemView,
@@ -1388,6 +1396,14 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkItemService_UpdateWorkItem", renaming)
 	c.fail(t, "WorkItemService_UpdateWorkItem", renaming, 409, "WORK_ITEM_CHANGED")
 	c.fail(t, "WorkItemService_UpdateWorkItem", request{token: owner, params: itemID, body: changing(item, `"statusId":"`+field(t, item, "statusId")+`","expectedStatusId":"`+unknown+`"`)}, 409, "STATUS_CHANGED")
+	several := request{token: owner, params: workspaceID, body: `{"items":[{"id":"` + itemID[1] + `","updatedAt":"` + field(t, item, "updatedAt") + `"}],"changes":{"title":"Renamed again"}}`}
+	c.fail(t, "WorkItemService_UpdateWorkItems", several, 409, "WORK_ITEM_EDITS_REFUSED", "items.0")
+	renamed, _ := c.ok(t, "WorkItemService_GetWorkItem", request{token: owner, params: itemID})
+	c.ok(t, "WorkItemService_UpdateWorkItems", request{token: owner, params: workspaceID, body: `{"items":[{"id":"` + itemID[1] + `","updatedAt":"` + field(t, renamed, "updatedAt") +
+		`","expectedStatusId":"` + field(t, item, "statusId") + `"}],"changes":{"title":"Renamed","typeId":"` + field(t, item, "typeId") + `","priorityId":"","description":"Short","addLabelIds":["` + field(t, itemLabel, "id") +
+		`"],"removeLabelIds":[],"addAssigneeIds":["` + assigneeID + `"],"removeAssigneeIds":[],"primaryAssigneeId":"` + assigneeID +
+		`","startDate":"2026-01-01","dueDate":"2026-01-03","reviewLink":"","customFields":{"stage":false},"statusId":"` + field(t, item, "statusId") + `","confirmed":true}}`})
+	c.fail(t, "WorkItemService_UpdateWorkItems", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "changes", "items")
 	c.fail(t, "WorkItemService_CreateWorkItem", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","title":"First","customFields":{"stage":"yes"}}`}, 400, "VALIDATION_FAILED", "customFields.stage")
 	c.ok(t, "WorkItemService_GetWorkItem", request{token: owner, params: itemID})
 	c.ok(t, "WorkItemService_FindWorkItem", request{token: owner, params: []string{workspaceID[0], "item-1"}})

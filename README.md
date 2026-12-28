@@ -1120,6 +1120,39 @@ gives a right. The paths follow `/api/v1/workspaces/{workspaceId}`.
 - The conflicts of an edit are 409 `WORK_ITEM_DRAFT_CHANGED` and `WORK_ITEM_TEMPLATE_CHANGED`. The
   [audit trail](#audit-records) records changes of templates, but not of drafts.
 
+#### Changes of several work items
+
+Up to 100 work items of any lists and projects get the same changes together, all or none. The path follows
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `POST …/work-item-edits` with `{"items": [{"id": "<item ID>", "updatedAt": "<updatedAt>", "expectedStatusId": "<status ID>"}], "changes": {"priorityId": "<priority ID>"}}` | That of the same change of each work item | Changes the given fields of all |
+
+- `changes` takes what a change of one work item does, custom fields, `statusId` and `confirmed` included. `expectedStatusId` belongs
+  to each work item and is only needed with `statusId`.
+- `labelIds` and `assignees` name the only ones afterwards. `addLabelIds`, `removeLabelIds`, `addAssigneeIds` and `removeAssigneeIds` leave
+  the others alone instead. A work item has up to 50 of each. The primary assignee cannot go unless `primaryAssigneeId` names another one or nobody.
+- Each work item is judged on its state before all of the changes. Only a sub-item that gets the status in the same request counts with
+  it, so a parent can be completed together with its sub-items.
+- The reply has the work items in `items` in the order of the request, and in `changedCount` how many are different now. Each of those has
+  an entry of its own in its history.
+- A work item that cannot change stops all with 409 `WORK_ITEM_EDITS_REFUSED`. `details` names every one of them by its position from 0, such
+  as `items.2` or `items.2.typeId`, with the `errorCode` that its change alone would get. One that the caller may not view is `NOT_FOUND`,
+  like one that does not exist. The [audit trail](#audit-records) records which ones were forbidden.
+
+```json
+{
+  "statusCode": 409,
+  "errorCode": "WORK_ITEM_EDITS_REFUSED",
+  "message": "Conflict",
+  "details": [
+    {"field": "items.0", "errors": ["You may not make this change here"], "errorCode": "AUTH_FORBIDDEN"},
+    {"field": "items.2.typeId", "errors": ["Name a type that the project offers"], "errorCode": "VALIDATION_FAILED"}
+  ]
+}
+```
+
 #### Relationships
 
 A relationship links two work items of a workspace, also of different projects. It moves nothing and gives nobody access.
@@ -1548,7 +1581,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup

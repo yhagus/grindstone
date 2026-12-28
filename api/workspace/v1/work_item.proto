@@ -50,6 +50,11 @@ service WorkItemService {
     option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // UpdateWorkItems makes the same changes to several work items, all or none.
+  rpc UpdateWorkItems(UpdateWorkItemsRequest) returns (UpdateWorkItemsResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-edits" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   // ChangeWorkItemParent nests a work item below another one of its project, or below none.
   rpc ChangeWorkItemParent(ChangeWorkItemParentRequest) returns (WorkItemView) {
     option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/parent" body: "*"};
@@ -450,6 +455,85 @@ message UpdateWorkItemRequest {
   optional string expected_status_id = 16 [(buf.validate.field).string.uuid = true];
   // Whether the caller accepts unfinished sub-items.
   optional bool confirmed = 17;
+}
+
+// WorkItemChanges are what several work items get. Only the fields that are present change.
+message WorkItemChanges {
+  option (buf.validate.message).cel = {
+    id: "changes.labels"
+    message: "Name either labelIds, or addLabelIds and removeLabelIds"
+    expression: "!has(this.label_ids) || !has(this.add_label_ids) && !has(this.remove_label_ids)"
+  };
+  option (buf.validate.message).cel = {
+    id: "changes.assignees"
+    message: "Name either assignees, or addAssigneeIds and removeAssigneeIds"
+    expression: "!has(this.assignees) || !has(this.add_assignee_ids) && !has(this.remove_assignee_ids)"
+  };
+  option (buf.validate.message).cel = {
+    id: "changes.contradiction"
+    message: "Do not add and remove the same label or person"
+    expression:
+      "!this.add_label_ids.values.exists(a, this.remove_label_ids.values.exists(r, r.lowerAscii() == a.lowerAscii()))"
+      " && !this.add_assignee_ids.values.exists(a, this.remove_assignee_ids.values.exists(r, r.lowerAscii() == a.lowerAscii()))"
+  };
+  optional string title = 1 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  optional string type_id = 2 [(buf.validate.field).string.uuid = true];
+  // Empty for none.
+  optional string priority_id = 3 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  optional string description = 4 [(buf.validate.field).string.max_len = 50000];
+  // The only labels afterwards. add_label_ids and remove_label_ids leave the others alone instead.
+  WorkItemLabelIds label_ids = 5;
+  // The only assignees afterwards. add_assignee_ids and remove_assignee_ids leave the others
+  // alone instead.
+  WorkItemAssigneeIds assignees = 6;
+  // One of the assignees after the change. Empty for none.
+  optional string primary_assignee_id = 7 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 8 [(buf.validate.field).string.max_len = 10];
+  // YYYY-MM-DD, not before the start. Empty for none.
+  optional string due_date = 9 [(buf.validate.field).string.max_len = 10];
+  // An http or https URL. Empty for none.
+  optional string review_link = 10 [(buf.validate.field).string.max_len = 2048];
+  // Values by the key of a custom field. Null and an empty list are none.
+  map<string, google.protobuf.Value> custom_fields = 11 [(buf.validate.field).map = {
+    max_pairs: 200
+    keys: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
+  // Another status, by a transition that the caller holds a grant for.
+  optional string status_id = 12 [(buf.validate.field).string.uuid = true];
+  // Whether the caller accepts unfinished sub-items.
+  optional bool confirmed = 13;
+  WorkItemLabelIds add_label_ids = 14;
+  WorkItemLabelIds remove_label_ids = 15;
+  WorkItemAssigneeIds add_assignee_ids = 16;
+  WorkItemAssigneeIds remove_assignee_ids = 17;
+}
+message UpdateWorkItemsRequest {
+  // Item is a work item as the caller saw it.
+  message Item {
+    string id = 1 [(buf.validate.field).string.uuid = true];
+    google.protobuf.Timestamp updated_at = 2 [(buf.validate.field).required = true];
+    // The status that the caller saw. Needed with status_id.
+    optional string expected_status_id = 3 [(buf.validate.field).string.uuid = true];
+  }
+  string workspace_id = 1;
+  repeated Item items = 2 [
+    (buf.validate.field).repeated = {min_items: 1 max_items: 100},
+    (buf.validate.field).cel = {
+      id: "items.unique"
+      message: "Name each work item once"
+      expression: "this.map(i, i.id.lowerAscii()).unique()"
+    }
+  ];
+  WorkItemChanges changes = 3 [(buf.validate.field).required = true];
+}
+message UpdateWorkItemsResponse {
+  // As UpdateWorkItem returns each of them, in the order of the request.
+  repeated WorkItemView items = 1;
+  // How many work items are different now.
+  int32 changed_count = 2;
 }
 
 message ChangeWorkItemParentRequest {

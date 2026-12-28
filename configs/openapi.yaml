@@ -612,6 +612,17 @@ openapiOptions:
           the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the
           transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may
           stay without access, and so do work items in a custom field that the caller may not view.
+    - method: api.workspace.v1.WorkItemService.UpdateWorkItems
+      option:
+        description: >-
+          Makes the same changes to up to 100 work items of any lists and projects, all or none. Each work item needs what the
+          change of it alone needs, judged before all of the changes, and gets its own entry in its history. A sub-item that gets
+          statusId here counts with that status for its parent. addLabelIds, removeLabelIds, addAssigneeIds and removeAssigneeIds
+          leave the other labels and assignees alone. The primary assignee cannot go unless primaryAssigneeId names another one or
+          nobody. Returns the work items in the order of the request, and in changedCount how many are different now. One that the
+          caller may not view has only its id and updatedAt. Fails with 400 VALIDATION_FAILED for a malformed request and with 409
+          WORK_ITEM_EDITS_REFUSED when a work item stops the change. The details name every such work item by its position,
+          with the errorCode, and the errors, requirement or unfinishedSubItems that its change alone would get.
     - method: api.workspace.v1.WorkItemService.ChangeWorkItemParent
       option:
         description: >-
@@ -1314,6 +1325,12 @@ openapiOptions:
       option: {jsonSchema: {required: [listId, title]}}
     - message: api.workspace.v1.UpdateWorkItemRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.UpdateWorkItemsRequest
+      option: {jsonSchema: {required: [items, changes]}}
+    - message: api.workspace.v1.UpdateWorkItemsRequest.Item
+      option: {jsonSchema: {required: [id, updatedAt]}}
+    - message: api.workspace.v1.UpdateWorkItemsResponse
+      option: {jsonSchema: {required: [items, changedCount]}}
     - message: api.workspace.v1.ListWorkItemActivitiesResponse
       option: {jsonSchema: {required: [items]}}
     - message: api.workspace.v1.PreviewWorkItemMoveRequest
@@ -1645,6 +1662,8 @@ openapiOptions:
           are none.
     - field: api.workspace.v1.UpdateWorkItemRequest.custom_fields
       option: *customValues
+    - field: api.workspace.v1.WorkItemChanges.custom_fields
+      option: *customValues
     - field: api.workspace.v1.SavedWorkItemValues.custom_fields
       option: *customValues
     - field: api.workspace.v1.WorkItemView.transitions
@@ -1689,6 +1708,18 @@ openapiOptions:
     - field: api.workspace.v1.UpdateWorkItemRequest.assignees
       option: *itemAssignees
     - field: api.workspace.v1.UpdateWorkItemRequest.updated_at
+      option: {description: The updatedAt of the work item that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.WorkItemChanges.title
+      option: *itemTitle
+    - field: api.workspace.v1.WorkItemChanges.description
+      option: *itemDescription
+    - field: api.workspace.v1.WorkItemChanges.assignees
+      option: {description: "The only assignees afterwards, up to 50 user IDs. Leave it out with addAssigneeIds or removeAssigneeIds."}
+    - field: api.workspace.v1.WorkItemChanges.label_ids
+      option: {description: "The only labels afterwards, up to 50. Leave it out with addLabelIds or removeLabelIds."}
+    - field: api.workspace.v1.UpdateWorkItemsRequest.items
+      option: {description: Each work item once., minItems: 1, maxItems: 100}
+    - field: api.workspace.v1.UpdateWorkItemsRequest.Item.updated_at
       option: {description: The updatedAt of the work item that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.WorkItemActivity.Actor.kind
       option: {enum: [user]}
@@ -2628,6 +2659,16 @@ openapiOptions:
     - field: api.workspace.v1.UpdateWorkItemRequest.status_id
       option: *uuid
     - field: api.workspace.v1.UpdateWorkItemRequest.expected_status_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemsRequest.Item.id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemsRequest.Item.expected_status_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemChanges.type_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemChanges.status_id
       option: *uuid
     - field: api.workspace.v1.WorkItemView.Transition.id
       option: *uuid

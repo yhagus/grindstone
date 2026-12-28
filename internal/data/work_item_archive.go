@@ -37,12 +37,9 @@ func markWorkItems(tx *gorm.DB, kind biz.ActivityKind, change, condition string,
 	maps.Copy(args, map[string]any{"workspace": workspaceID, "kind": kind, "actor": nullable(actorID), "at": at})
 	var recorded []biz.RecordedActivity
 	err := tx.Raw(`WITH marked AS (
-			UPDATE work_items SET `+change+`, updated_at = GREATEST(CAST(@at AS timestamptz), updated_at + interval '1 microsecond')
+			UPDATE work_items SET `+change+`, `+laterUpdate+`
 			WHERE workspace_id = @workspace AND `+condition+`
 			RETURNING id
-		)
-		INSERT INTO work_item_activities(id, workspace_id, item_id, kind, actor_id, at, fields, changes)
-		SELECT gen_random_uuid(), CAST(@workspace AS uuid), id, @kind, CAST(@actor AS uuid), CAST(@at AS timestamptz), '{}', '[]' FROM marked
-		RETURNING id, item_id`, args).Scan(&recorded).Error
+		)`+insertActivities("marked", "'{}'", "'[]'"), args).Scan(&recorded).Error
 	return recorded, err
 }

@@ -7,7 +7,7 @@ import { notificationSettingsMessages } from "~/messages/notificationSettings";
 const props = defineProps<{
   settings: NotificationSettings;
   /** Ends once `settings` has the state after the change. */
-  save: (change: NotificationSettingsChange) => Promise<void>;
+  save: (edit: AppliedEdit<WorkspaceChoices>) => Promise<void>;
 }>();
 
 const messages = useMessages(notificationSettingsMessages);
@@ -17,8 +17,8 @@ const timingId = useId();
 const quietId = useId();
 const quietErrorId = `${quietId}-error`;
 
-const edit = useRebasedEdit(() => readWorkspaceChoices(props.settings));
-const { content, edits, isEdited, isContested } = edit;
+const edit = useRebasedEdit(() => readWorkspaceChoices(props.settings), rebaseWorkspaceChoices);
+const { content, isEdited, isContested } = edit;
 reportUnsavedEdits(isEdited);
 const wasSaved = ref(false);
 
@@ -27,10 +27,14 @@ function change(changes: Partial<WorkspaceChoices>): void {
   wasSaved.value = false;
 }
 
+function changeQuietHours(changes: Partial<QuietHours>): void {
+  change({ quietHours: { ...content.value.quietHours, ...changes } });
+}
+
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (!isEdited.value) return;
-  await edit.save(async () => {
-    await props.save(toSettingsChange(content.value, edits.value));
+  await edit.save(async (_edits, applyEdit) => {
+    await props.save(applyEdit);
     await nextTick();
   });
   wasSaved.value = true;
@@ -116,30 +120,30 @@ const zones = computed(() => {
           <div class="flex items-center gap-2">
             <Checkbox
               :id="quietId"
-              :model-value="content.hasQuietHours"
+              :model-value="content.quietHours.isOn"
               :aria-describedby="`${quietId}-detail`"
-              @update:model-value="change({ hasQuietHours: $event })"
+              @update:model-value="changeQuietHours({ isOn: $event })"
             />
             <Label :for="quietId" class="touch-target">{{ messages.timing.quiet }}</Label>
           </div>
           <p :id="`${quietId}-detail`" class="max-w-prose text-sm text-muted-foreground">
             {{ messages.timing.quietDetail }}
           </p>
-          <template v-if="content.hasQuietHours">
+          <template v-if="content.quietHours.isOn">
             <div class="flex flex-wrap gap-4">
               <TextField
                 type="time"
                 :label="messages.timing.from"
-                :model-value="content.quietFrom"
+                :model-value="content.quietHours.from"
                 :problem-id="quietError && quietErrorId"
-                @update:model-value="change({ quietFrom: $event })"
+                @update:model-value="changeQuietHours({ from: $event })"
               />
               <TextField
                 type="time"
                 :label="messages.timing.until"
-                :model-value="content.quietUntil"
+                :model-value="content.quietHours.until"
                 :problem-id="quietError && quietErrorId"
-                @update:model-value="change({ quietUntil: $event })"
+                @update:model-value="changeQuietHours({ until: $event })"
               />
             </div>
             <p v-if="quietError" :id="quietErrorId" class="text-sm text-destructive">

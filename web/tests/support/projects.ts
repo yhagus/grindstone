@@ -12,6 +12,7 @@ type Workflow = Schemas["v1WorkflowView"];
 type Effect = Schemas["v1StatusCategoryView"]["effect"];
 export type WorkItem = Schemas["v1WorkItemView"];
 export type Cycle = Schemas["v1CycleView"];
+export type Module = Schemas["v1ModuleView"];
 export type EstimationScale = Schemas["v1EstimationScaleView"];
 
 /** Statuses of the workflow that `openPlanner()` makes, each with a category of the same effect. */
@@ -58,6 +59,16 @@ export interface Planner {
   startCycle(project: PlannedProject, cycle: Cycle): Promise<Cycle>;
   renameCycle(project: PlannedProject, cycle: Cycle, name: string): Promise<Cycle>;
   allowParallelCycles(project: PlannedProject): Promise<void>;
+  /** Creates a module with these work items. The owner of the workspace leads it. */
+  createModule(
+    project: PlannedProject,
+    content: { name: string } & Partial<
+      Pick<Module, "description" | "status" | "startDate" | "dueDate" | "links">
+    >,
+    items?: WorkItem[],
+  ): Promise<Module>;
+  renameModule(project: PlannedProject, module: Module, name: string): Promise<Module>;
+  archiveModule(project: PlannedProject, module: Module): Promise<Module>;
   /** Asks the API to give the work item the estimate, and returns the status and what it refused. */
   tryEstimate(key: string, estimateId: string): Promise<{ status: number; fields: string[] }>;
 }
@@ -185,6 +196,17 @@ export async function planWork<Result>(
         const { updatedAt } = await read<Schemas["v1CycleSettings"]>(path);
         await send("PUT", path, { updatedAt, allowsParallelCycles: true });
       },
+      async createModule({ id }, content, items = []) {
+        const path = `projects/${id}/modules`;
+        const module = await send<Module>("POST", path, content);
+        if (items.length === 0) return module;
+        const itemIds = items.map((item) => item.id);
+        return send("POST", `${path}/${module.id}/items`, { itemIds });
+      },
+      renameModule: ({ id }, { id: moduleId, updatedAt }, name) =>
+        send("PATCH", `projects/${id}/modules/${moduleId}`, { updatedAt, name }),
+      archiveModule: ({ id }, { id: moduleId, updatedAt }) =>
+        send("POST", `projects/${id}/modules/${moduleId}/archive`, { updatedAt }),
       async tryEstimate(key, estimateId) {
         const { id, updatedAt } = await planner.readItem(key);
         const data = { updatedAt, estimateId };

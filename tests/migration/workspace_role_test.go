@@ -40,12 +40,12 @@ var (
 		"work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.view", "work_item.view_field")
 	adminPresetGrants = all("comment.create", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
-		"membership.assign_roles", "membership.invite", "membership.remove", "page.create", "page.view",
+		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.create", "page.view",
 		"project.create", "project.delete", "project.update", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.update")
 	ownerGrants = all("comment.create", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
-		"membership.assign_roles", "membership.invite", "membership.remove", "page.create", "page.view",
+		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.create", "page.view",
 		"project.create", "project.delete", "project.update", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.manage_roles", "workspace.update")
 )
@@ -318,6 +318,7 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"work_item.configure", "work_item", always, "NONE", true},
 		{"field.manage", "field", always, "NONE", true},
 		{"cycle.manage", "cycle", always, "NONE", true},
+		{"module.manage", "module", always, "NONE", true},
 		{"page.view", "page", always, "NONE", false},
 		{"page.create", "page", always, "NONE", false},
 		{"comment.create", "comment", always, "NONE", false},

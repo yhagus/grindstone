@@ -57,6 +57,7 @@ export const workItemMoveMessages = defineMessages({
       label: "Label",
       estimate: "Estimate",
       cycle: "Cycle",
+      module: "Module",
       assignee: "Assignee",
       field: "Field",
       hidden: (count: number) =>
@@ -191,6 +192,7 @@ export const workItemMoveMessages = defineMessages({
       label: "Label",
       estimate: "Estimasi",
       cycle: "Siklus",
+      module: "Modul",
       assignee: "Penerima tugas",
       field: "Bidang",
       hidden: (count: number) => `Sesuatu di ${count} bidang lain yang tidak dapat Anda lihat`,

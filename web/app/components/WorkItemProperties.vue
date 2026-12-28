@@ -2,6 +2,7 @@
 import type { components } from "~/generated/api";
 import { customFieldMessages } from "~/messages/customFields";
 import { cycleMessages } from "~/messages/cycles";
+import { moduleMessages } from "~/messages/modules";
 import { workItemMessages } from "~/messages/workItems";
 import { workItemViewMessages } from "~/messages/workItemView";
 
@@ -28,6 +29,7 @@ const messages = useMessages(workItemMessages);
 const viewTexts = useMessages(workItemViewMessages);
 const fieldTexts = useMessages(customFieldMessages);
 const cycleTexts = useMessages(cycleMessages);
+const moduleTexts = useMessages(moduleMessages);
 const { formatDateTime } = useDates();
 const { tree } = useWorkspaceTree();
 const arrangementId = useId();
@@ -70,6 +72,7 @@ const properties = computed((): ShownProperty[] => {
     dates.length > 0 && { id: "start_date", label: dates.join(", ") },
     item.labelIds !== undefined && { id: "labels", label: fields.labelIds },
     item.cycles !== undefined && { id: "cycles", label: cycleTexts.value.title },
+    item.modules !== undefined && { id: "modules", label: moduleTexts.value.title },
     item.reviewLink !== undefined && { id: "review_link", label: fields.reviewLink },
     ...(customFields.value ?? []).map((customField) => ({
       id: customField.field.key,
@@ -184,6 +187,14 @@ const isArranging = ref(false);
       <WorkItemCyclesProperty
         v-else-if="id === 'cycles'"
         :key="`cycles:${item.id}:${item.projectId}`"
+        :workspace-id="workspace.id"
+        :workspace-slug="workspace.slug"
+        :open-item="openItem"
+        :item="item"
+      />
+      <WorkItemModulesProperty
+        v-else-if="id === 'modules'"
+        :key="`modules:${item.id}:${item.projectId}`"
         :workspace-id="workspace.id"
         :workspace-slug="workspace.slug"
         :open-item="openItem"

@@ -8,8 +8,8 @@ import (
 // counterparts names for each field that is judged together with another one the key of that:
 // a due date is not before the start date, and the primary assignee is among the assignees.
 // The cycles need a view of their own, because the answer to another one tells whether the
-// work item has an active one.
-var counterparts = map[string]string{CyclesField: CyclesField, StartDateField: DueDateField, DueDateField: StartDateField, AssigneesField: PrimaryField, PrimaryField: AssigneesField}
+// work item has an active one. So do the modules: a refused removal tells whether one has it.
+var counterparts = map[string]string{CyclesField: CyclesField, ModulesField: ModulesField, StartDateField: DueDateField, DueDateField: StartDateField, AssigneesField: PrimaryField, PrimaryField: AssigneesField}
 
 // ReachedWorkItem is a work item with what the user who asked may do with it.
 type ReachedWorkItem struct {

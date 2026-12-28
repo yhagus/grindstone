@@ -80,6 +80,10 @@
       "description": "MembershipService invites Staff users into workspaces and ends their\nmembership."
     },
     {
+      "name": "ModuleService",
+      "description": "ModuleService groups the work of a project by deliverable."
+    },
+    {
       "name": "NavigationService",
       "description": "NavigationService keeps how each member arranged the sidebar of a workspace."
     },
@@ -4312,6 +4316,508 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules": {
+      "get": {
+        "description": "Lists the modules of a project by name, without the archived ones unless archived asks for them alone. A caller who reaches only a part of the project gets those with a work item of which they may view the modules, with isLimited and without the description, members and links. The progress counts only such work items. Answers 404 NOT_FOUND to anyone who reaches nothing in the project.",
+        "operationId": "ModuleService_ListModules",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/workspaceV1Modules"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "archived",
+            "description": "Whether to list the archived modules instead of the others. Defaults to false.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "tags": [
+          "ModuleService"
+        ]
+      },
+      "post": {
+        "description": "Adds a module. Needs module.manage in the project. Fails with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on startDate or dueDate for something that is no date and for a due date before the start, on leadId or memberIds for somebody who cannot see the project, on links.N.url for one that is no http or https URL and on name when the project has 200 modules that are not archived.",
+        "operationId": "ModuleService_CreateModule",
+        "responses": {
+          "201": {
+            "description": "The module was added.",
+            "schema": {
+              "$ref": "#/definitions/v1ModuleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ModuleServiceCreateModuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "ModuleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}": {
+      "get": {
+        "description": "Shows one module, also an archived one, as the list does. Answers 404 NOT_FOUND for one that the lists leave out.",
+        "operationId": "ModuleService_GetModule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ModuleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ModuleService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes a module, also an archived one. Its work items stay. Needs module.manage in the project. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "ModuleService_DeleteModule",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ModuleService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields of a module. memberIds and links replace the whole list. Needs module.manage in the project. Fails with 409 MODULE_ARCHIVED, with 409 MODULE_CHANGED when the module changed after the edit started, and otherwise as the creation does.",
+        "operationId": "ModuleService_UpdateModule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ModuleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ModuleServiceUpdateModuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "ModuleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/archive": {
+      "post": {
+        "description": "Sets the module aside with its work items, which stay as they are. It stays readable, and every change of it fails with 409 MODULE_ARCHIVED until it is unarchived, except its deletion. Needs module.manage in the project. Fails with 409 MODULE_CHANGED when the module changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "ModuleService_ArchiveModule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ModuleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ModuleServiceArchiveModuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "ModuleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/items": {
+      "get": {
+        "description": "Lists the work items of a module of which the caller may view the modules, the newest first, without the archived ones. Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the module.",
+        "operationId": "ModuleService_ListModuleItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListModuleItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Work items per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ModuleService"
+        ]
+      },
+      "post": {
+        "description": "Adds 1 to 100 work items of the project to a module, all of them or none, and tells their histories. One that the module has already stays there, and all keep their other modules and their cycles. Needs work_item.edit_field and work_item.view_field for modules on each, and no right in the project. Fails with 400 VALIDATION_FAILED on itemIds for a work item of another project or one that the caller may not view, like for an unknown one, and with 409 PROJECT_ARCHIVED, MODULE_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "ModuleService_AddModuleItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ModuleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ModuleServiceAddModuleItemsBody"
+            }
+          }
+        ],
+        "tags": [
+          "ModuleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/items/{itemId}": {
+      "delete": {
+        "description": "Takes a work item out of a module and tells its history. Needs what adding it needs. Answers 404 NOT_FOUND for a work item that the module does not have or that the caller may not view. Fails with 409 PROJECT_ARCHIVED, MODULE_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "ModuleService_RemoveModuleItem",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ModuleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/unarchive": {
+      "post": {
+        "description": "Brings the module back with its work items. One that is not archived stays as it is. Needs module.manage in the project. Fails with 409 MODULE_CHANGED when the module changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "ModuleService_UnarchiveModule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ModuleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ModuleServiceUnarchiveModuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "ModuleService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/progress": {
       "get": {
         "description": "Shows how far the work items of a project are that the caller may view, without the archived ones, by the effect of their status. Answers 404 NOT_FOUND to anyone who does not reach the project.",
@@ -8038,6 +8544,7 @@
             "work_item.configure",
             "field.manage",
             "cycle.manage",
+            "module.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -8392,6 +8899,165 @@
       "required": [
         "email"
       ]
+    },
+    "ModuleServiceAddModuleItemsBody": {
+      "type": "object",
+      "properties": {
+        "itemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Work items of the project, in any of its lists. One that the module has already stays."
+        }
+      },
+      "required": [
+        "itemIds"
+      ]
+    },
+    "ModuleServiceArchiveModuleBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the module that the edit started from. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "ModuleServiceCreateModuleBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "leadId": {
+          "type": "string",
+          "description": "A member who can see the project, or empty for nobody. The caller when it is absent."
+        },
+        "memberIds": {
+          "$ref": "#/definitions/v1ModuleMemberIds",
+          "description": "Up to 100 members who can see the project."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "BACKLOG",
+            "PLANNED",
+            "IN_PROGRESS",
+            "PAUSED",
+            "COMPLETED",
+            "CANCELLED"
+          ],
+          "description": "Set by people. The work items do not change it."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, or empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, not before the start, or empty for none."
+        },
+        "links": {
+          "$ref": "#/definitions/v1ModuleLinks",
+          "description": "Up to 50 links in their order."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "ModuleServiceUnarchiveModuleBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the module that the edit started from. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "ModuleServiceUpdateModuleBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the module that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "leadId": {
+          "type": "string",
+          "description": "A member who can see the project, or empty for nobody."
+        },
+        "memberIds": {
+          "$ref": "#/definitions/v1ModuleMemberIds",
+          "description": "Up to 100 members who can see the project."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "BACKLOG",
+            "PLANNED",
+            "IN_PROGRESS",
+            "PAUSED",
+            "COMPLETED",
+            "CANCELLED"
+          ],
+          "description": "Set by people. The work items do not change it."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, or empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, not before the start, or empty for none."
+        },
+        "links": {
+          "$ref": "#/definitions/v1ModuleLinks",
+          "description": "Up to 50 links in their order."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "ModuleViewLinks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1ModuleLink"
+      }
+    },
+    "ModuleViewMembers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/WorkItemViewPerson"
+      }
     },
     "MoveWorkItemsRequestTypeReplacement": {
       "type": "object",
@@ -9136,6 +9802,7 @@
               "work_item.configure",
               "field.manage",
               "cycle.manage",
+              "module.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -9223,6 +9890,7 @@
               "work_item.configure",
               "field.manage",
               "cycle.manage",
+              "module.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -9558,11 +10226,11 @@
           "description": "status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved."
         },
         "before": {
-          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles, modules and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         },
         "after": {
-          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles, modules and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         }
       },
@@ -10233,6 +10901,22 @@
         "type": "string",
         "format": "uuid"
       }
+    },
+    "WorkItemViewModule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
     },
     "WorkItemViewParent": {
       "type": "object",
@@ -11944,6 +12628,37 @@
         "limit"
       ]
     },
+    "v1ListModuleItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemView"
+          },
+          "description": "The newest first."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListMySessionsResponse": {
       "type": "array",
       "items": {
@@ -12570,6 +13285,120 @@
         "email"
       ]
     },
+    "v1ModuleLink": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "description": "An http or https URL.",
+          "maxLength": 2048,
+          "minLength": 1
+        }
+      },
+      "description": "ModuleLink leads to something about a module.",
+      "required": [
+        "title",
+        "url"
+      ]
+    },
+    "v1ModuleLinks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1ModuleLink"
+      }
+    },
+    "v1ModuleMemberIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "v1ModuleView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "description": "Absent while isLimited is true."
+        },
+        "lead": {
+          "$ref": "#/definitions/WorkItemViewPerson",
+          "description": "Absent for nobody, and once the lead left the workspace."
+        },
+        "members": {
+          "$ref": "#/definitions/ModuleViewMembers",
+          "description": "By name. Absent while isLimited is true."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "BACKLOG",
+            "PLANNED",
+            "IN_PROGRESS",
+            "PAUSED",
+            "COMPLETED",
+            "CANCELLED"
+          ],
+          "description": "Set by people. The work items do not change it."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, or empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, not before the start, or empty for none."
+        },
+        "links": {
+          "$ref": "#/definitions/ModuleViewLinks",
+          "description": "In their order. Absent while isLimited is true."
+        },
+        "archivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the module is archived."
+        },
+        "isLimited": {
+          "type": "boolean",
+          "description": "Whether the caller reaches only a part of the project."
+        },
+        "progress": {
+          "$ref": "#/definitions/v1ItemProgress"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "status",
+        "startDate",
+        "dueDate",
+        "isLimited",
+        "progress",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "v1MoveWorkItemsRequestItem": {
       "type": "object",
       "properties": {
@@ -12732,6 +13561,7 @@
               "work_item.configure",
               "field.manage",
               "cycle.manage",
+              "module.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -12997,6 +13827,7 @@
               "work_item.configure",
               "field.manage",
               "cycle.manage",
+              "module.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -15110,7 +15941,7 @@
         },
         "editableFields": {
           "$ref": "#/definitions/WorkItemViewFieldKeys",
-          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, estimate, labels, cycles, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields, which a list of work items leaves out. estimate is missing while the project does not estimate. cycles are for the operations of a cycle, not for a change of the work item. With list the caller may move the work item to a list where they may create one."
+          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, estimate, labels, cycles, modules, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields, which a list of work items leaves out. estimate is missing while the project does not estimate. cycles and modules are for the operations of a cycle or module, not for a change of the work item. With list the caller may move the work item to a list where they may create one."
         },
         "customFields": {
           "type": "object",
@@ -15138,6 +15969,10 @@
         "cycles": {
           "$ref": "#/definitions/v1WorkItemViewCycles",
           "description": "Those that are planned or active, by their dates."
+        },
+        "modules": {
+          "$ref": "#/definitions/v1WorkItemViewModules",
+          "description": "Those that are not archived, by name."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
@@ -15160,6 +15995,13 @@
       "items": {
         "type": "object",
         "$ref": "#/definitions/WorkItemViewCycle"
+      }
+    },
+    "v1WorkItemViewModules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/WorkItemViewModule"
       }
     },
     "v1WorkItemViewStatus": {
@@ -15488,6 +16330,7 @@
             "work_item.configure",
             "field.manage",
             "cycle.manage",
+            "module.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -15635,6 +16478,7 @@
             "work_item.configure",
             "field.manage",
             "cycle.manage",
+            "module.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -15778,6 +16622,13 @@
         "$ref": "#/definitions/v1CycleView"
       }
     },
+    "workspaceV1Modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1ModuleView"
+      }
+    },
     "ErrorResponse": {
       "type": "object",
       "properties": {
@@ -15846,6 +16697,8 @@
             "CYCLE_CLOSED",
             "WORK_ITEM_IN_ACTIVE_CYCLE",
             "PARALLEL_CYCLES_IN_USE",
+            "MODULE_CHANGED",
+            "MODULE_ARCHIVED",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",

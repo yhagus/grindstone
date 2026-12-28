@@ -112,6 +112,7 @@ const RESERVED_KEYS: readonly string[] = [
   ...STANDARD_FIELDS,
   "title",
   "cycles",
+  "modules",
   "review_link",
   "status",
   "list",

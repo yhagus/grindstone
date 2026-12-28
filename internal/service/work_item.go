@@ -249,6 +249,14 @@ func workItemView(i biz.ReachedWorkItem) *v1.WorkItemView {
 			out.Cycles.Values = append(out.Cycles.Values, &v1.WorkItemView_Cycle{Id: c.ID, Name: c.Name, State: string(c.State)})
 		}
 	}
+	if i.Views(biz.ModulesField) {
+		out.Modules = &v1.WorkItemView_Modules{}
+		for _, m := range i.Modules {
+			if !m.Archived {
+				out.Modules.Values = append(out.Modules.Values, &v1.WorkItemView_Module{Id: m.ID, Name: m.Name})
+			}
+		}
+	}
 	if i.Views(biz.AssigneesField) {
 		out.Assignees = &v1.WorkItemView_Assignees{}
 		for _, a := range i.Assignees {

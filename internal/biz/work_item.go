@@ -32,6 +32,8 @@ type WorkItem struct {
 	Description string
 	// Cycles are those that have the work item and are not closed, by their dates.
 	Cycles []ItemCycle
+	// Modules are those that have the work item, by name, also the archived ones.
+	Modules []ItemModule
 	// Labels and Assignees are ordered by name.
 	Labels    []NamedReference
 	Assignees []Assignee
@@ -108,7 +110,9 @@ const (
 	LabelsField       = "labels"
 	// CyclesField needs EditWorkItemField for a change of the cycles that have the work item,
 	// which is an operation of its own.
-	CyclesField         = "cycles"
+	CyclesField = "cycles"
+	// ModulesField is for the modules what CyclesField is for the cycles.
+	ModulesField        = "modules"
 	AssigneesField      = "assignees"
 	PrimaryField        = "primary_assignee"
 	StartDateField      = "start_date"
@@ -126,9 +130,9 @@ const (
 )
 
 // editableItemFields are the keys that EditWorkItemField can name for a change of the work
-// item itself, in the order in which people see them. The cycles have operations of their own.
-// So has moving, which the key of the list allows.
-var editableItemFields = []string{titleField, DescriptionField, TypeItemField, PriorityItemField, EstimateField, LabelsField, CyclesField, AssigneesField, PrimaryField, StartDateField, DueDateField, ReviewLinkItemField}
+// item itself, in the order in which people see them. The cycles and modules have
+// operations of their own. So has moving, which the key of the list allows.
+var editableItemFields = []string{titleField, DescriptionField, TypeItemField, PriorityItemField, EstimateField, LabelsField, CyclesField, ModulesField, AssigneesField, PrimaryField, StartDateField, DueDateField, ReviewLinkItemField}
 
 // WorkItemFilter chooses among the work items that somebody may view. Empty members
 // choose all.

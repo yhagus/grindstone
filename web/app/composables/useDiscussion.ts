@@ -26,6 +26,10 @@ export interface Discussion {
   edit(comment: WorkItemComment, updatedAt: string, body: string): Promise<void>;
   remove(comment: WorkItemComment): Promise<void>;
   react(comment: WorkItemComment, reaction: ReactionName, isOn: boolean): Promise<void>;
+  /** Asks somebody to follow the comment up, in the place of whoever it was before, or nobody any more. */
+  assign(comment: WorkItemComment, userId: string | undefined): Promise<void>;
+  /** Marks the assignment of the comment as done, or as open again. */
+  completeAssignment(comment: WorkItemComment, isDone: boolean): Promise<void>;
   pin(thread: CommentThread, isPinned: boolean): Promise<void>;
   resolve(thread: CommentThread, isResolved: boolean): Promise<void>;
 }
@@ -345,6 +349,28 @@ export function useDiscussion({
       const params = { path: { ...path, commentId: comment.id, reaction } };
       const changed = await change(() =>
         unwrap(isOn ? $api.PUT(address, { params }) : $api.DELETE(address, { params })),
+      );
+      updateThread(comment.threadId, (thread) => replaceComment(thread, changed));
+    },
+    async assign(comment, userId) {
+      const address =
+        "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment";
+      const params = toParams(comment);
+      const changed = await change(() =>
+        unwrap(
+          userId === undefined
+            ? $api.DELETE(address, { params })
+            : $api.PUT(address, { params, body: { userId } }),
+        ),
+      );
+      updateThread(comment.threadId, (thread) => replaceComment(thread, changed));
+    },
+    async completeAssignment(comment, isDone) {
+      const address =
+        "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment/completion";
+      const params = toParams(comment);
+      const changed = await change(() =>
+        unwrap(isDone ? $api.PUT(address, { params }) : $api.DELETE(address, { params })),
       );
       updateThread(comment.threadId, (thread) => replaceComment(thread, changed));
     },

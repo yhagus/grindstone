@@ -336,7 +336,7 @@ To edit and create them:
 - `<WorkItemMove>` moves the open work item, or those chosen in a list, to another list. `useWorkItemMove()` loads the preview, keeps the decisions of the user and sends both. After a refusal it loads the preview again and asks for a new confirmation. Like every task of `<WorkItemTaskDialog>`, it takes a `WorkItemSource`: it saves the edits of the open work item first, and does not start while any input there is left.
 - `<WorkItemPicker>` chooses other work items by title or key, all or those of one project, without those that `isOffered` refuses, and `useWorkItemReferences()` has the names for their IDs, which everyone on the page shares.
 - `<WorkItemForm>` creates a work item in a list, wherever it stands, with its custom fields and the default assignee of the project. Without a workflow it shows `<ListWithoutWorkflow>`. With `parent-id` it creates a sub-item. Bind `entered` to keep the input while the user chooses another list. `start` is the draft or template to begin with, and `finish` is called with the new work item.
-- `openCreation({ listId, values })` of `useWorkItemCreation()` opens `<WorkItemCreationDialog>` over any page of a workspace. Call it from every place where work comes up, such as a board, with the values that the place decides. Without a list, `findListToOffer()` takes the one that fits the open page. The key C, the menu "Create" and the commands call it too.
+- `openCreation({ listId, values })` of `useWorkItemCreation()` opens `<WorkItemCreationDialog>` over any page of a workspace. Call it from every place where work comes up, such as a board, with the values that the place decides. Without a list, `findListToOffer()` takes the one that fits the open page. The key C, the menu "Create" and the commands call it too. With `source`, the work item comes from a comment, as [Follow-up of a comment](#follow-up-of-a-comment) explains.
 - `useWorkItemCreationSession()` holds the input of that dialog, also while another dialog is open in its place, and decides what becomes of it: a work item, a draft or, after a question, nothing. When a draft or template is gone, its values become input of the user. A template fills in what the user did not enter, and a question decides about the rest.
 - `/atlas/work-items/drafts` lists the drafts of the user, with `useWorkItemDrafts()`.
 - `useAssignablePeople()` has the people who could be assigned in a list, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
@@ -364,8 +364,17 @@ A new work item can mention only people who can view its list, and has no files 
 - The live message `comments` names work items whose discussions changed. As much is then loaded again as was shown: pages of threads, and for each thread the replies back to the first one that was there. A `comments` message changes no work item, so lists ignore it.
 - `useCommentDrafts()` keeps what the user is typing apart from the forms, by its `DraftPlace`. A comment or thread that is deleted meanwhile keeps its place, without its text, until the user discards theirs.
 - A form asks the user when somebody else changed the comment since the edit started. Saving then sends the present `updatedAt`, because the user saw what it replaces.
-- The API says with `canEdit`, `canDelete`, `canReact`, `canPin`, `canResolve` and `canComment` what to offer. Do not work that out from permissions.
+- The API says with `canEdit`, `canDelete`, `canReact`, `canPin`, `canResolve`, `canComment`, `canAssign`, `canComplete` and `canConvert` what to offer. Do not work that out from permissions.
 - In a browser test, `discussionOf()` in `tests/support/comments.ts` finds the parts, and `createComments()` writes through the API.
+
+#### Follow-up of a comment
+
+The menu of a comment assigns it to somebody, with `<CommentAssignmentForm>`, and makes a work item of it. `<CommentFollowUp>` shows below the text who follows it up, whether that is done, and which work items came from it.
+
+- `openCreation({ source: { itemId, commentId } })` opens the usual form for a new work item, from a comment as from its entry in the inbox. It reads the comment first, and starts with its first line as the title and its text as the description.
+- The session makes one `conversionKey` when the form opens and sends it with each attempt, so that a retry after a lost answer creates nothing twice. A form that opens later has another one, and names the work items that came from the comment before.
+- After a refusal, the session reads the comment again to tell whether that is gone or no longer the user's to convert, or whether the list or a value is the reason. The input stays either way. There is no draft of such a form, because a draft cannot hold the link to the comment.
+- The open work item links back with `sourceComment`, through `?comment=`.
 
 ### Inbox
 
@@ -378,7 +387,7 @@ A new work item can mention only people who can view its list, and has no files 
 - `useKeptFocus()` keeps the focus while rows move, and gives it to the row in the place of one that goes. The browser keeps the scroll position. What the user chose stays chosen as long as it is in the view.
 - A notification about no work item has no link. Its excerpt is the title of the entry.
 
-To add a kind of notification, give it an icon in `INBOX_KINDS` in `app/utils/inboxKinds.ts` and a sentence in `useInboxTexts()`. If its entries offer something of their own, name a component as `actions` there: it stands before the actions that all entries have, which `<InboxActions>` holds. The page stays as it is.
+To add a kind of notification, give it an icon in `INBOX_KINDS` in `app/utils/inboxKinds.ts` and a sentence in `useInboxTexts()`. If its entries offer something of their own, name a component as `actions` there, such as `<InboxConversion>`: it stands before the actions that all entries have, which `<InboxActions>` holds. It gets the latest notification of its kind, also when the entry has something newer. The page stays as it is.
 
 ### My Work
 

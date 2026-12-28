@@ -192,6 +192,7 @@ for (const [index, text] of SETTINGS_LANGUAGES.entries()) {
       await returnToTab(page);
       await expect(settings.event(text.replies).getByLabel(text.inbox)).not.toBeChecked();
       await expect(mentions.getByLabel(text.email)).toHaveValue("daily");
+      await expect(settings.main.getByText(text.changedMeanwhile)).toBeVisible();
 
       await page
         .getByRole("navigation")
@@ -202,6 +203,7 @@ for (const [index, text] of SETTINGS_LANGUAGES.entries()) {
       await question.getByRole("button", { name: text.stay }).click();
       await settings.save.click();
       await expect(settings.main.getByText(text.saved)).toBeVisible();
+      await expect(settings.main.getByText(text.changedMeanwhile)).toHaveCount(0);
       const { events } = await readSettings(request, workspace, ben);
       expect(events.slice(1, 3)).toEqual([
         { event: "mentions", inbox: true, email: "daily", push: "off" },

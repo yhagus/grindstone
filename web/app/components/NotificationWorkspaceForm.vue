@@ -40,10 +40,9 @@ const quietError = computed(() =>
     ? messages.value.timing.quietInvalid
     : undefined,
 );
-const problem = computed(() => {
-  if (error.value && !quietError.value) return describeApiError(error.value);
-  return isContested.value ? messages.value.changedMeanwhile : undefined;
-});
+const problem = computed(() =>
+  error.value && !quietError.value ? describeApiError(error.value) : undefined,
+);
 
 function handleDiscard(): void {
   edit.discard();
@@ -88,9 +87,13 @@ const zones = computed(() => {
     </div>
     <!-- The API validates the fields, so the browser's own messages are turned off. -->
     <form class="space-y-5" novalidate @submit.prevent="submit">
-      <Alert v-if="problem" :variant="error ? 'destructive' : 'warning'">
+      <Alert v-if="problem" variant="destructive">
         <CircleAlert aria-hidden="true" />
         <AlertDescription>{{ problem }}</AlertDescription>
+      </Alert>
+      <Alert v-if="isContested" variant="warning">
+        <CircleAlert aria-hidden="true" />
+        <AlertDescription class="text-foreground">{{ messages.changedMeanwhile }}</AlertDescription>
       </Alert>
 
       <div class="border-t">

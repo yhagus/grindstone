@@ -1,14 +1,6 @@
 <script setup lang="ts">
-import { CircleDashed, CircleCheck, CircleX, CircleDot } from "@lucide/vue";
-
 import { statusCategoryMessages } from "~/messages/statusCategories";
 
-const icons = {
-  not_started: CircleDashed,
-  in_progress: CircleDot,
-  completed: CircleCheck,
-  cancelled: CircleX,
-};
 const props = defineProps<{ status: WorkItem["status"]; hasEffect?: boolean }>();
 const messages = useMessages(statusCategoryMessages);
 
@@ -29,7 +21,7 @@ const ink = computed(() => {
         status.effect === 'not_started' ? undefined : { backgroundColor: status.color, color: ink }
       "
     >
-      <component :is="icons[status.effect]" aria-hidden="true" class="size-4 shrink-0" />
+      <component :is="EFFECT_ICONS[status.effect]" aria-hidden="true" class="size-4 shrink-0" />
       <span class="min-w-0 wrap-anywhere">{{ status.name }}</span>
     </span>
     <span v-if="hasEffect" class="text-muted-foreground">

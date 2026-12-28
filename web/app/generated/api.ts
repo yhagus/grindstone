@@ -3640,6 +3640,13 @@ export interface components {
             /** @description The applicationServerKey for which a browser subscribes, in URL-safe Base64. Absent without push. */
             pushPublicKey?: string;
         };
+        NotificationSettingsProjectOverride: {
+            /** Format: uuid */
+            projectId: string;
+            name: string;
+            /** @description Only the groups with a choice for this project. */
+            events: components["schemas"]["v1EventDelivery"][];
+        };
         NotificationSettingsServiceReplaceProjectNotificationSettingsBody: {
             /**
              * @description What is not among them follows the choice for the whole workspace. An empty list ends every
@@ -4068,6 +4075,34 @@ export interface components {
             listCount?: number;
             /** @description The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder and a path. */
             workflowId?: string;
+        };
+        TreeProject: {
+            /** Format: uuid */
+            id: string;
+            pathOnly: boolean;
+            name?: string;
+            identifier?: string;
+            icon?: string;
+            /**
+             * Format: date-time
+             * @description Absent unless the project is archived.
+             */
+            archivedAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            /**
+             * Format: int32
+             * @description The lists that the caller sees at any depth.
+             */
+            listCount?: number;
+            /** @description In the order of the project. Empty for a path. */
+            features: components["schemas"]["ProjectViewFeature"][];
+            /**
+             * @description Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it.
+             * @enum {string}
+             */
+            visibility?: "workspace" | "private";
         };
         TreeServiceCreateFolderBody: {
             name: string;
@@ -5878,7 +5913,7 @@ export interface components {
             /** @description Every group of events with the choice for the whole workspace. */
             events: components["schemas"]["v1EventDelivery"][];
             /** @description The projects with choices of their own, as far as the caller reaches them now. Each has only the groups with a choice there. */
-            projects: components["schemas"]["v1NotificationSettingsProject"][];
+            projects: components["schemas"]["NotificationSettingsProjectOverride"][];
             quietHours?: components["schemas"]["v1QuietHours"];
             /**
              * Format: int32
@@ -5887,13 +5922,6 @@ export interface components {
             digestHour: number;
             /** @description The time zone in which the hours are: that of the preferences, else the latest one of the device, else UTC. */
             timeZone: string;
-        };
-        v1NotificationSettingsProject: {
-            /** Format: uuid */
-            projectId: string;
-            name: string;
-            /** @description Only the groups with a choice for this project. */
-            events: components["schemas"]["v1EventDelivery"][];
         };
         v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read")[];
         v1Preferences: {
@@ -6506,37 +6534,9 @@ export interface components {
          */
         v1Tree: {
             /** @description By name, with the paths last. */
-            projects: components["schemas"]["v1TreeProject"][];
+            projects: components["schemas"]["TreeProject"][];
             /** @description Each below its parent, and those with the same parent in their order. */
             nodes: components["schemas"]["TreeNode"][];
-        };
-        v1TreeProject: {
-            /** Format: uuid */
-            id: string;
-            pathOnly: boolean;
-            name?: string;
-            identifier?: string;
-            icon?: string;
-            /**
-             * Format: date-time
-             * @description Absent unless the project is archived.
-             */
-            archivedAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
-            /**
-             * Format: int32
-             * @description The lists that the caller sees at any depth.
-             */
-            listCount?: number;
-            /** @description In the order of the project. Empty for a path. */
-            features: components["schemas"]["ProjectViewFeature"][];
-            /**
-             * @description Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it.
-             * @enum {string}
-             */
-            visibility?: "workspace" | "private";
         };
         v1UpdateAdmissionSettingsRequest: {
             /** @enum {string} */

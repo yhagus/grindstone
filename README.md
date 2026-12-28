@@ -1216,11 +1216,13 @@ reads those through the operations above, which apply its rights. Every message 
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
-| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields or catalogs changed, more than 100 work items did at once, those that show them included, or messages were lost |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
   one, and one message can stand for several changes. After a reconnect, read everything again.
+- Work items that get an estimate, or go into or out of a cycle or module, are in `changed`. A cycle that starts, closes or hands
+  its work on is a `refresh`, because it changes what others count.
 - A work item is in `changed` as well when it shows another one that got a new title or key, went to the Trash or came back:
   its parent, or one in a custom field.
 - A client may send 60 messages at once, and one more for each second that passes. One that sends more is closed with 4429.
@@ -1292,6 +1294,7 @@ Up to 100 work items of any lists and projects get the same changes together, al
 
 - `changes` takes what a change of one work item does, custom fields, `statusId` and `confirmed` included. `expectedStatusId` belongs
   to each work item and is only needed with `statusId`.
+- `estimateId` has to be a value of the scale with which the project of each work item estimates, or empty for none.
 - `labelIds` and `assignees` name the only ones afterwards. `addLabelIds`, `removeLabelIds`, `addAssigneeIds` and `removeAssigneeIds` leave
   the others alone instead. A work item has up to 50 of each. The primary assignee cannot go unless `primaryAssigneeId` names another one or nobody.
 - Each work item is judged on its state before all of the changes. Only a sub-item that gets the status in the same request counts with

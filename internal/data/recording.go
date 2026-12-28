@@ -146,7 +146,8 @@ var tableEffects = map[string]tableEffect{
 	"saved_views": noEffect, "saved_view_orders": noEffect,
 
 	"work_items": itemEffect, "work_item_assignees": itemEffect, "work_item_labels": itemEffect, "work_item_keys": itemEffect,
-	"work_item_field_values": itemEffect, "work_item_links": itemEffect,
+	"work_item_field_values": itemEffect, "work_item_links": itemEffect, "work_item_estimates": itemEffect,
+	"cycle_memberships": itemEffect, "module_items": itemEffect,
 
 	"sessions": sessionEffect,
 	"users":    accountEffect, "user_identities": accountEffect, "user_provider_links": accountEffect,

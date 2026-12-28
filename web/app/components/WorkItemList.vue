@@ -95,11 +95,14 @@ const { openKey, selectedId, select, navigation } = useWorkItemBrowsing(
   items,
   focusItem,
 );
-defineExpose({
-  /** Loads the list again from the start, where a new work item appears. */
-  async showNewest(): Promise<void> {
-    await pages.value?.showFirstPage();
-  },
+
+const created = useCreatedWorkItem();
+watch(created, (item) => {
+  const isHere =
+    (!projectId.value || item?.projectId === projectId.value) &&
+    (!listId.value || item?.listId === listId.value);
+  // A new work item appears at the start.
+  if (item && isHere) void pages.value?.showFirstPage();
 });
 </script>
 

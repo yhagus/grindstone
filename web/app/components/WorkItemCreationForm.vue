@@ -1,0 +1,249 @@
+<script setup lang="ts">
+import { CircleAlert } from "@lucide/vue";
+import type { RouteLocationRaw } from "vue-router";
+
+import type { components } from "~/generated/api";
+import { workItemCreationMessages } from "~/messages/workItemCreation";
+import { workItemMessages } from "~/messages/workItems";
+
+/**
+ * What `<WorkItemCreationDialog>` shows: the choice of the list and of a template, the form of that list,
+ * and what to do with the input besides creating a work item. `creation` outlives this.
+ */
+const props = defineProps<{
+  workspace: components["schemas"]["v1WorkspaceView"];
+  creation: WorkItemCreationSession;
+}>();
+/** The user wants to see the work item that was created before. */
+const emit = defineEmits<{ open: [target: RouteLocationRaw] }>();
+
+const messages = useMessages(workItemCreationMessages);
+const itemTexts = useMessages(workItemMessages);
+const explainDraftRefusal = useDraftRefusals();
+const linkToCreated = useCreatedItemLink(props.workspace.slug);
+const { tree } = useWorkspaceTree();
+const { namePlace } = useTreeNames();
+const {
+  session,
+  lists,
+  list,
+  outcome,
+  isCreating,
+  isSavingDraft,
+  canSaveDraft,
+  createsAnother,
+  saveDraft,
+} = props.creation;
+const {
+  templates,
+  failure: templatesFailure,
+  reload: reloadTemplates,
+} = useOfferedTemplates(props.workspace.id, () => list.value?.id);
+
+const anotherId = useId();
+const questionId = useId();
+const question = useTemplateRef("question");
+const top = useTemplateRef("top");
+const isBusy = computed(() => isCreating.value || isSavingDraft.value);
+
+const listNames = computed<Record<string, string>>(() => {
+  const { value: openTree } = tree;
+  if (!openTree) return {};
+  const names = lists.value.map((entry) => [entry.id, namePlace(openTree, entry)]);
+  // Once a list is chosen, there is no way back to none.
+  const none = list.value ? {} : { "": messages.value.list.choose };
+  return { ...none, ...Object.fromEntries(names) };
+});
+const isListLost = computed(
+  () => tree.value !== undefined && Boolean(session.value?.listId) && !list.value,
+);
+
+/** The template that waits for the user to give up some input. */
+const pendingTemplate = shallowRef<WorkItemTemplate>();
+const templateNames = computed<Record<string, string>>(() => ({
+  "": messages.value.template.none,
+  ...Object.fromEntries((templates.value ?? []).map(({ id, name }) => [id, name])),
+}));
+const chosenTemplate = computed(() => {
+  const chosenId = pendingTemplate.value?.id ?? session.value?.templateId;
+  return templates.value?.find(({ id }) => id === chosenId);
+});
+
+/** Whether the next form starts at its title. After a choice above it, the focus stays there. */
+const startsAtTitle = ref(true);
+watch(
+  () => session.value?.round,
+  () => {
+    startsAtTitle.value = true;
+  },
+  { flush: "sync" },
+);
+/** Another form for everything that decides what it starts with. */
+const formKey = computed(() => {
+  const { round, start } = session.value ?? {};
+  return [round, list.value?.id, start?.kind, start?.id, start?.revision].join(":");
+});
+
+const notice = computed(() => {
+  const kind = session.value?.notice;
+  return kind && messages.value.notices[kind];
+});
+watch(notice, async (text) => {
+  if (!text) return;
+  startsAtTitle.value = false;
+  // The form with the button that had the focus can be gone.
+  await nextTick();
+  top.value?.focus();
+});
+
+function chooseList(listId: string): void {
+  startsAtTitle.value = false;
+  pendingTemplate.value = undefined;
+  props.creation.chooseList(listId, templates.value ?? []);
+}
+
+async function chooseTemplate(templateId: string): Promise<void> {
+  startsAtTitle.value = false;
+  pendingTemplate.value = undefined;
+  const template = templates.value?.find(({ id }) => id === templateId);
+  if (!template || !props.creation.replacesInput(template)) {
+    return props.creation.chooseTemplate(template);
+  }
+  pendingTemplate.value = template;
+  await nextTick();
+  question.value?.focus();
+}
+
+function answerQuestion(mayReplace: boolean): void {
+  if (mayReplace) props.creation.chooseTemplate(pendingTemplate.value);
+  pendingTemplate.value = undefined;
+  top.value?.focus();
+}
+
+const { error: draftError, submit: submitDraft } = useFormSubmission(async () => {
+  if (canSaveDraft.value) await saveDraft();
+});
+/** `notice` already explains the refusals after which the form continues with something else. */
+const draftProblem = computed(() =>
+  draftError.value && !notice.value ? explainDraftRefusal(draftError.value) : undefined,
+);
+</script>
+
+<template>
+  <div v-if="session" ref="top" tabindex="-1" class="min-w-0 space-y-5 outline-none">
+    <p role="status" :class="outcome?.kind === 'created' ? 'text-sm wrap-anywhere' : 'sr-only'">
+      <template v-if="outcome?.kind === 'created'">
+        {{ outcome.key ? itemTexts.create.created(outcome.key) : messages.createdHidden }}
+        <Button
+          v-if="outcome.key"
+          type="button"
+          variant="link"
+          size="sm"
+          class="touch-target px-0"
+          @click="emit('open', linkToCreated(outcome.key))"
+        >
+          {{ itemTexts.create.open(outcome.key) }}
+        </Button>
+      </template>
+    </p>
+    <Alert v-if="notice" variant="destructive">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription>{{ notice }}</AlertDescription>
+    </Alert>
+
+    <p v-if="tree && lists.length === 0" role="alert" class="text-sm">{{ messages.list.none }}</p>
+    <!-- Another list has a form of its own, which would not hear of a request that is on its way. -->
+    <fieldset v-else :disabled="isBusy" class="max-w-xl min-w-0 space-y-5">
+      <SelectField
+        :model-value="list?.id ?? ''"
+        :name="messages.list.label"
+        :options="listNames"
+        :hint="messages.list.hint"
+        :error="isListLost ? messages.list.lost : undefined"
+        @update:model-value="chooseList"
+      />
+      <template v-if="list">
+        <LoadFailure v-if="templatesFailure" :error="templatesFailure" @retry="reloadTemplates" />
+        <SelectField
+          v-else-if="templates && templates.length > 0"
+          :model-value="chosenTemplate?.id ?? ''"
+          :name="messages.template.label"
+          :options="templateNames"
+          :hint="chosenTemplate?.description || undefined"
+          @update:model-value="chooseTemplate"
+        />
+        <div
+          v-if="pendingTemplate"
+          ref="question"
+          role="group"
+          tabindex="-1"
+          :aria-labelledby="questionId"
+          class="space-y-3 rounded-md border p-3 outline-none"
+        >
+          <p :id="questionId" class="text-sm wrap-anywhere">
+            {{ messages.template.question(pendingTemplate.name) }}
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <Button type="button" size="sm" class="touch-target" @click="answerQuestion(false)">
+              {{ messages.template.keep }}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              class="touch-target"
+              @click="answerQuestion(true)"
+            >
+              {{ messages.template.replace }}
+            </Button>
+          </div>
+        </div>
+      </template>
+    </fieldset>
+
+    <WorkItemForm
+      v-if="list"
+      :key="formKey"
+      :entered="session.entered"
+      :workspace-id="workspace.id"
+      :list-id="list.id"
+      :start="session.start"
+      :given="session.given"
+      :draft-id="session.draft?.id"
+      :send-in-turn="creation.send"
+      :is-locked="isBusy || pendingTemplate !== undefined"
+      :starts-at-title="startsAtTitle"
+      :finish="(item) => creation.finish(item, templates ?? [])"
+      @update:entered="creation.enter"
+      @start-lost="creation.loseStart"
+    >
+      <div class="flex items-center gap-2">
+        <Checkbox :id="anotherId" v-model="createsAnother" />
+        <Label :for="anotherId" class="touch-target">{{ messages.another }}</Label>
+      </div>
+    </WorkItemForm>
+
+    <div class="space-y-3 border-t pt-4">
+      <p v-if="draftProblem" role="alert" class="text-sm text-destructive">{{ draftProblem }}</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          class="touch-target aria-disabled:opacity-50"
+          :aria-disabled="!canSaveDraft || isBusy"
+          @click="submitDraft"
+        >
+          {{ isSavingDraft ? messages.draft.saving : messages.draft.save }}
+        </Button>
+        <Button
+          type="button"
+          variant="link"
+          class="touch-target px-0"
+          @click="emit('open', toDraftsPath(workspace.slug))"
+        >
+          {{ messages.drafts.show }}
+        </Button>
+      </div>
+    </div>
+  </div>
+</template>

@@ -8,21 +8,28 @@ const props = defineProps<{
   workspaceId: string;
   listId: string;
   parentId?: string;
+  given?: Partial<NewWorkItem>;
+  draftId?: string;
   sendInTurn?: OpenWorkItem["changeBeside"];
+  isLocked?: boolean;
+  startsAtTitle?: boolean;
   form: WorkItemForm;
   reloadForm: () => Promise<void>;
+  finish: (item: WorkItem) => void;
 }>();
-const emit = defineEmits<{ created: [item: WorkItem]; edited: [isEdited: boolean] }>();
+defineSlots<{ default?(): unknown }>();
 const entered = defineModel<Partial<NewWorkItem>>("entered", { required: true });
 
 const { $api } = useNuxtApp();
 const messages = useMessages(workItemMessages);
 const { describeApiError } = useApiErrorMessages();
 
-const { content, edits, isEdited, discard } = useRebasedEdit(() => startWorkItem(props.form));
-/** What the user entered for another list and cannot set in this one. It stays for when they go back. */
-const unfitting = keepFields(entered.value, (field) => !fitsList(field));
-content.value = applyEdits<NewWorkItem>(content.value, keepFields(entered.value, fitsList));
+const { content, edits, isEdited, discard } = useRebasedEdit(() =>
+  startWorkItem(props.form, props.given),
+);
+/** `unfitting` is what the user entered for another list and cannot set in this one. It stays for when they go back. */
+const { fitting, unfitting } = fitToList(props.form, entered.value);
+content.value = applyEdits<NewWorkItem>(content.value, fitting);
 watch(
   edits,
   (current) => {
@@ -34,20 +41,36 @@ watch(
 /** Another workflow has statuses of its own, so to lose the choice of one surprises nobody. */
 const isInputUnfitting = Object.keys(unfitting).some((field) => field !== "statusId");
 reportUnsavedEdits(isEdited);
-watch(isEdited, (current) => emit("edited", current), { immediate: true });
+
+const formElement = useTemplateRef("formElement");
+onMounted(() => {
+  if (props.startsAtTitle) formElement.value?.querySelector<HTMLElement>("[name=title]")?.focus();
+});
+
+/** A draft can have a parent too, from another client. */
+const parentId = computed(() => props.parentId ?? (props.form.values?.parentId || undefined));
+const draftParent = computed(() =>
+  props.parentId ? undefined : props.form.items.find(({ id }) => id === parentId.value),
+);
+const knownPeople = computed(() => {
+  const { people, defaultAssignee } = props.form;
+  return defaultAssignee ? [...people, defaultAssignee] : people;
+});
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
+  if (props.isLocked) return;
   const params = { path: { workspaceId: props.workspaceId } };
   const body = {
     ...toWorkItemCreation(props.listId, props.form, content.value),
-    parentId: props.parentId,
+    parentId: parentId.value,
+    draftId: props.draftId,
   };
   const send = () =>
     unwrap($api.POST("/api/v1/workspaces/{workspaceId}/work-items", { params, body }));
   try {
     const item = await (props.sendInTurn ? props.sendInTurn(send) : send());
     discard();
-    emit("created", item);
+    props.finish(item);
   } catch (refusal) {
     // What the form offers, or what the user may set, can have changed.
     if (isVerdict(refusal)) await props.reloadForm();
@@ -62,9 +85,11 @@ const {
 } = useWorkItemFieldErrors(error, () => content.value);
 const problem = computed(() => {
   if (!error.value) return undefined;
+  // Whoever holds the draft says so, because the form then starts again without it.
+  if (isRefusal(error.value, "WORK_ITEM_DRAFT_USED")) return undefined;
   const { permissionChanged, parentForbidden, parentGone } = messages.value.create;
   if (isRefusal(error.value, "AUTH_FORBIDDEN")) {
-    return props.parentId ? parentForbidden : permissionChanged;
+    return parentId.value ? parentForbidden : permissionChanged;
   }
   if (rejectedFields(error.value).includes("parentId")) return parentGone;
   const isExplainedBeside = isExplained.value || customFieldKeys.value.length > 0;
@@ -102,17 +127,7 @@ function nameChoices(choices: readonly { id: string; name: string }[]): Record<s
 }
 
 function canSet(field: keyof WorkItemValues): boolean {
-  const editable: readonly WorkItemFieldKey[] = props.form.editableFields;
-  return editable.includes(toWorkItemFieldKey(field));
-}
-
-/** Whether something entered for another list of the project can be set in this one too. */
-function fitsList(field: keyof NewWorkItem): boolean {
-  if (field === "title" || field === "typeId") return true;
-  if (field === "statusId") {
-    return props.form.statuses.some(({ id }) => id === entered.value.statusId);
-  }
-  return canSet(field);
+  return canSetInForm(props.form, field);
 }
 
 function change(changes: Partial<Pick<NewWorkItem, StandardWorkItemField | "statusId">>): void {
@@ -139,12 +154,16 @@ function chooseAssignees(assignees: readonly string[]): void {
 
 <template>
   <!-- The API validates the fields, so the browser's own messages are turned off. -->
-  <form class="max-w-xl space-y-5" novalidate @submit.prevent="submit">
+  <form ref="formElement" class="max-w-xl space-y-5" novalidate @submit.prevent="submit">
     <Alert v-if="problem" variant="destructive">
       <CircleAlert aria-hidden="true" />
       <AlertDescription>{{ problem }}</AlertDescription>
     </Alert>
     <p v-if="isInputUnfitting" role="status" class="text-sm">{{ messages.create.unfitting }}</p>
+    <WorkItemFormDropped :form="form" />
+    <p v-if="draftParent" class="text-sm wrap-anywhere">
+      {{ messages.list.parent(nameWorkItem(draftParent)) }}
+    </p>
 
     <TextField
       :model-value="content.title"
@@ -195,7 +214,7 @@ function chooseAssignees(assignees: readonly string[]): void {
       :list-id="listId"
       can-edit-assignees
       :can-edit-primary="canSet('primaryAssigneeId')"
-      :known="form.defaultAssignee && [form.defaultAssignee]"
+      :known="knownPeople"
       :errors="errors"
       @update:assignees="chooseAssignees"
       @update:primary-id="change({ primaryAssigneeId: $event })"
@@ -249,10 +268,11 @@ function chooseAssignees(assignees: readonly string[]): void {
       @update:model-value="changeCustomField(field, $event)"
     />
 
+    <slot />
     <Button
       type="submit"
       class="touch-target aria-disabled:opacity-50"
-      :aria-disabled="isSubmitting"
+      :aria-disabled="isSubmitting || isLocked"
     >
       {{ isSubmitting ? messages.create.submitting : messages.create.submit }}
     </Button>

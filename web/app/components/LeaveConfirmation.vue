@@ -10,7 +10,7 @@ import { commonMessages } from "~/messages/common";
  * take the place of the question. The user then stays. `isSamePlace` tells whether another address still
  * shows what the page is about, for something whose address can change. `isLeftOn` tells whether an address
  * of the same page no longer shows it, for something that only the query names. `finishSaving` saves what a page
- * without a button for that still can, so that it asks only about the rest.
+ * without a button for that still can, so that it asks only about the rest. `save` is one more answer, which keeps the edits elsewhere and then leaves.
  */
 const props = defineProps<{
   isEdited: boolean;
@@ -20,7 +20,10 @@ const props = defineProps<{
   isSamePlace?: (to: RouteLocationNormalized) => boolean;
   isLeftOn?: (to: RouteLocationNormalized) => boolean;
   finishSaving?: () => Promise<void>;
+  save?: { label: string; run: () => Promise<void>; explain: (error: unknown) => string };
 }>();
+/** The user chose to go. What was not saved is given up. */
+const emit = defineEmits<{ left: [] }>();
 
 const { isSignedIn, activeIdentity, isReloading } = useNuxtApp().$session;
 const messages = useMessages(commonMessages);
@@ -32,6 +35,7 @@ const isAsking = computed(() => isWaiting.value && openDialog.value === "leave")
 let answerPending: ((mayLeave: boolean) => void) | undefined;
 
 function answer(mayLeave: boolean): void {
+  if (mayLeave && isWaiting.value) emit("left");
   answerPending?.(mayLeave);
   answerPending = undefined;
   if (isAsking.value) closeDialog();
@@ -55,14 +59,31 @@ async function confirmLeaving(from: RouteLocationNormalized): Promise<boolean> {
     if (!props.isEdited) return true;
   }
 
+  return ask();
+}
+
+/** Asks also without a navigation, for something that the user closes. Returns whether they may go. */
+function ask(): Promise<boolean> {
   // A second navigation takes the place of the one that waits.
   answer(false);
+  savingError.value = undefined;
   isWaiting.value = true;
   showDialog("leave");
   return new Promise((resolve) => {
     answerPending = resolve;
   });
 }
+
+defineExpose({ ask });
+
+const {
+  isSubmitting: isSaving,
+  error: savingError,
+  submit: saveAndLeave,
+} = useFormSubmission(async () => {
+  await props.save?.run();
+  if (isAsking.value) answer(true);
+});
 
 /** What the page is about within its workspace, such as one role. */
 function readItem({ params }: RouteLocationNormalized): Record<string, unknown> {
@@ -97,8 +118,20 @@ useEventListener(
         <DialogTitle>{{ messages.leave.question }}</DialogTitle>
         <DialogDescription>{{ detail }}</DialogDescription>
       </div>
+      <p v-if="save && savingError" role="alert" class="text-sm text-destructive">
+        {{ save.explain(savingError) }}
+      </p>
       <div class="flex flex-wrap gap-2">
         <Button class="touch-target" @click="answer(false)">{{ messages.leave.stay }}</Button>
+        <Button
+          v-if="save"
+          variant="outline"
+          class="touch-target aria-disabled:opacity-50"
+          :aria-disabled="isSaving"
+          @click="saveAndLeave"
+        >
+          {{ save.label }}
+        </Button>
         <Button variant="outline" class="touch-target" @click="answer(true)">
           {{ submit ?? messages.leave.submit }}
         </Button>

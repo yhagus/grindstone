@@ -37,15 +37,13 @@ export interface OpenWorkItem {
    * `change()`. `isConfirmed` accepts unfinished sub-items.
    */
   move(toStatusId: string, isConfirmed: boolean): Promise<void>;
-  /** What the last changes came to. */
+  /** What the last changes of this work item came to. While something is not saved, they are not "saved". */
   progress: ComputedRef<"idle" | "saving" | "saved">;
   /**
    * `commit` saves what somebody is still editing, and `isEdited` tells whether anything is left. Both count
    * until the calling component is gone.
    */
   registerEdit(commit: () => Promise<void>, isEdited: Readonly<Ref<boolean>>): void;
-  /** Whether a registered edit is not saved. After `finishSaving()`, only the user can decide about it. */
-  hasUnsavedEdits: ComputedRef<boolean>;
   /** Saves every edit that can be saved, and waits for that. Never throws. */
   finishSaving(): Promise<void>;
   /** `focus` leads to the controls of `fields`. It counts until the calling component is gone. */
@@ -148,6 +146,14 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
 
   const pendingChanges = ref(0);
   const wasSaved = ref(false);
+  // It says nothing about another work item in the place of this one.
+  watch(
+    () => item.value?.id,
+    () => {
+      wasSaved.value = false;
+    },
+    { flush: "sync" },
+  );
 
   /** Sends a change of `current` and shows the state after it. */
   async function patch(
@@ -159,9 +165,9 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
       const changed = await unwrap(
         $api.PATCH("/api/v1/workspaces/{workspaceId}/work-items/{itemId}", { params, body }),
       );
-      wasSaved.value = true;
       // The user may have opened another work item meanwhile.
       if (item.value?.id !== changed.id) return;
+      wasSaved.value = true;
       // Whoever may no longer view the work item after their own change gets nothing but its ID.
       if ("key" in changed) data.value = { address: address.value, item: changed };
       else await reload();
@@ -185,6 +191,9 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   /** Two changes at once would refuse each other, so each waits for the one before it. */
   let lastChange: Promise<unknown> = Promise.resolve();
   const registeredEdits = shallowReactive(new Map<() => Promise<void>, Readonly<Ref<boolean>>>());
+  const hasUnsavedEdits = computed(() =>
+    [...registeredEdits.values()].some((isEdited) => isEdited.value),
+  );
   const controls = shallowReactive(new Map<WorkItemFieldKey, () => void>());
   const sectionControls = shallowReactive(new Map<WorkItemSectionName, () => void>());
 
@@ -221,10 +230,11 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
       return enqueue(() => send(before, edits));
     },
     changeBeside(sendChange) {
+      const changedId = item.value?.id;
       return enqueue(async () => {
         try {
           const result = await sendChange();
-          wasSaved.value = true;
+          if (item.value?.id === changedId) wasSaved.value = true;
           return result;
         } finally {
           endedChanges += 1;
@@ -250,15 +260,12 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     },
     progress: computed(() => {
       if (pendingChanges.value > 0) return "saving";
-      return wasSaved.value ? "saved" : "idle";
+      return wasSaved.value && !hasUnsavedEdits.value ? "saved" : "idle";
     }),
     registerEdit(commit, isEdited) {
       registeredEdits.set(commit, isEdited);
       onScopeDispose(() => registeredEdits.delete(commit));
     },
-    hasUnsavedEdits: computed(() =>
-      [...registeredEdits.values()].some((isEdited) => isEdited.value),
-    ),
     finishSaving,
     registerControls(fields, focus) {
       const own = fields.map((field) => [toWorkItemFieldKey(field), () => focus(field)] as const);

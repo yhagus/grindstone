@@ -14,8 +14,8 @@ const props = defineProps<{
   items: readonly WorkItem[];
   /** Those of `items` that the user may not move. */
   immovable: readonly WorkItem[];
-  /** Whether an edit of a work item is not saved, and what to tell the user about it. */
-  hasUnsavedEdits: boolean;
+  /** Whether input in a work item is not saved, apart from this move, and what to tell the user about it. */
+  hasUnsavedInput: boolean;
   unsavedText: string;
   finishSaving: () => Promise<void>;
   send: <Result>(request: () => Promise<Result>) => Promise<Result>;
@@ -36,7 +36,8 @@ const isSaving = ref(false);
 const move = useWorkItemMove(props.workspaceId, {
   readItems: () => props.items,
   isShown: () => isOpen.value,
-  finishSaving: props.finishSaving,
+  finishSaving: () => props.finishSaving(),
+  hasUnsavedInput: () => props.hasUnsavedInput,
   send: (request) => props.send(request),
   refresh: () => props.refresh(),
   finish(outcome) {
@@ -58,7 +59,7 @@ const title = computed(() => {
   const [first] = props.items;
   return first && props.dialog === "move-item" ? one(first.key) : many(props.items.length);
 });
-const isUnsaved = computed(() => props.hasUnsavedEdits && !isSaving.value);
+const isUnsaved = computed(() => props.hasUnsavedInput && !isSaving.value);
 const canLeaveOut = computed(() => props.immovable.length < props.items.length);
 
 /** What the user entered for a move that they may no longer make. */

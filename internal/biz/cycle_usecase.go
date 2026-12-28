@@ -17,15 +17,9 @@ type CycleUsecase struct {
 	Audit  *Auditor
 }
 
-// read runs find on one snapshot, with the ID of the workspace if the actor is a member.
+// read is readAsMember for a snapshot of cycles.
 func (uc CycleUsecase) read(ctx context.Context, actor Actor, workspaceID string, find func(r CycleReader, workspaceID string) error) error {
-	return uc.Repo.WithCycleReader(ctx, func(r CycleReader) error {
-		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
-		if err != nil {
-			return err
-		}
-		return find(r, workspace.ID)
-	})
+	return readAsMember(ctx, uc.Repo.WithCycleReader, actor, workspaceID, find)
 }
 
 // Cycles returns the cycles of the project that the actor finds, by their dates.
@@ -319,13 +313,7 @@ func cycleEvent(action AuditAction, workspaceID, projectID, id string) AuditEven
 		Details: map[string]any{"project_id": strings.ToLower(projectID), "cycle_id": strings.ToLower(id)}}
 }
 
-// manage runs change with the project that lockManaged returns.
+// manage is changeManaged for cycles.
 func (uc CycleUsecase) manage(ctx context.Context, actor Actor, workspaceID, projectID, permission string, people []string, change func(w CycleWriter, p Project) error) error {
-	return uc.Repo.WithCycleTransaction(ctx, func(w CycleWriter) error {
-		p, err := lockManaged(ctx, w, actor, workspaceID, projectID, permission, people...)
-		if err != nil {
-			return err
-		}
-		return change(w, p)
-	})
+	return changeManaged(ctx, uc.Repo.WithCycleTransaction, actor, workspaceID, projectID, permission, people, change)
 }

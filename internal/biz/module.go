@@ -156,16 +156,21 @@ func reachModules(ctx context.Context, r moduleReader, actor Actor, workspaceID,
 	return reachItemSets(ctx, r, actor, workspaceID, projectID, ModulesField)
 }
 
-// findModule returns the module with id, or NotFound unless the user finds it.
-func findModule(ctx context.Context, r moduleReader, viewer itemSetViewer, id string) (Module, error) {
+// reachModule returns the module with id and how the actor finds the modules of the project. It
+// returns NotFound unless they find this one.
+func reachModule(ctx context.Context, r moduleReader, actor Actor, workspaceID, projectID, id string) (itemSetViewer, Module, error) {
+	viewer, err := reachModules(ctx, r, actor, workspaceID, projectID)
+	if err != nil {
+		return itemSetViewer{}, Module{}, err
+	}
 	m, err := r.Module(ctx, viewer.project.WorkspaceID, viewer.project.ID, id)
 	if err != nil {
-		return Module{}, err
+		return itemSetViewer{}, Module{}, err
 	}
 	if !viewer.finds(m.ID) {
-		return Module{}, NotFound
+		return itemSetViewer{}, Module{}, NotFound
 	}
-	return m, nil
+	return viewer, m, nil
 }
 
 // reachedModules returns those of modules that the user finds, with how far each is for them.
@@ -185,11 +190,7 @@ func reachedModules(ctx context.Context, r moduleReader, viewer itemSetViewer, m
 
 // readModule returns the module with id as the actor finds it, or NotFound.
 func readModule(ctx context.Context, r moduleReader, actor Actor, workspaceID, projectID, id string) (ReachedModule, error) {
-	viewer, err := reachModules(ctx, r, actor, workspaceID, projectID)
-	if err != nil {
-		return ReachedModule{}, err
-	}
-	m, err := findModule(ctx, r, viewer, id)
+	viewer, m, err := reachModule(ctx, r, actor, workspaceID, projectID, id)
 	if err != nil {
 		return ReachedModule{}, err
 	}

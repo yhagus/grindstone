@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 )
@@ -43,11 +42,7 @@ type cycleItemWriter interface {
 // may not view the cycles.
 func (uc CycleUsecase) Items(ctx context.Context, actor Actor, workspaceID, projectID, id string, offset, limit int) (page []ReachedWorkItem, total int, err error) {
 	err = uc.read(ctx, actor, workspaceID, func(r CycleReader, workspaceID string) error {
-		viewer, err := reachCycles(ctx, r, actor, workspaceID, projectID)
-		if err != nil {
-			return err
-		}
-		c, err := findCycle(ctx, r, viewer, id)
+		viewer, c, err := reachCycle(ctx, r, actor, workspaceID, projectID, id)
 		if err != nil {
 			return err
 		}
@@ -74,19 +69,16 @@ func (uc CycleUsecase) AddItems(ctx context.Context, actor Actor, workspaceID, p
 		if err != nil {
 			return err
 		}
-		added := slices.DeleteFunc(items, func(i WorkItem) bool { return slices.Contains(members, i.ID) })
-		if c.State == CycleActive {
-			if err := requireNoneActive(ctx, w, actor, c, workItemIDs(added)); err != nil {
-				return err
+		err = addSetItems(ctx, w, uc.Outbox, actor, items, members, func(added []string) error {
+			if c.State == CycleActive {
+				if err := requireNoneActive(ctx, w, actor, c, added); err != nil {
+					return err
+				}
 			}
-		}
-		if len(added) > 0 {
-			if err := w.AddCycleItems(ctx, c, workItemIDs(added), actor.UserID, time.Now().UTC()); err != nil {
-				return err
-			}
-			if err := recordItemSets(ctx, w, uc.Outbox, actor, added); err != nil {
-				return err
-			}
+			return w.AddCycleItems(ctx, c, added, actor.UserID, time.Now().UTC())
+		})
+		if err != nil {
+			return err
 		}
 		saved, err = readCycle(ctx, w, actor, c.WorkspaceID, c.ProjectID, c.ID)
 		return err
@@ -110,13 +102,9 @@ func (uc CycleUsecase) RemoveItem(ctx context.Context, actor Actor, workspaceID,
 		if err != nil {
 			return err
 		}
-		if !slices.Contains(members, itemID) {
-			return NotFound
-		}
-		if err := w.RemoveCycleItem(ctx, c, itemID, actor.UserID, time.Now().UTC()); err != nil {
-			return err
-		}
-		return recordItemSets(ctx, w, uc.Outbox, actor, items)
+		return removeSetItem(ctx, w, uc.Outbox, actor, items[0], members, func() error {
+			return w.RemoveCycleItem(ctx, c, itemID, actor.UserID, time.Now().UTC())
+		})
 	})
 	if errors.Is(err, UnknownSetItem) {
 		return NotFound
@@ -133,11 +121,7 @@ func (uc CycleUsecase) changeItems(ctx context.Context, actor Actor, workspaceID
 		if err != nil {
 			return err
 		}
-		viewer, err := reachCycles(ctx, w, actor, workspace.ID, projectID)
-		if err != nil {
-			return err
-		}
-		c, err := findCycle(ctx, w, viewer, id)
+		viewer, c, err := reachCycle(ctx, w, actor, workspace.ID, projectID, id)
 		if err != nil {
 			return err
 		}

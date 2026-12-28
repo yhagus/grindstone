@@ -297,23 +297,31 @@ func (uc WorkItemUsecase) Move(ctx context.Context, actor Actor, workspaceID str
 func lockForMove(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID string, m WorkItemMove) (Workspace, error) {
 	// A work item that goes elsewhere before the lock fails the comparison with what the
 	// actor saw.
-	items, err := w.WorkItems(ctx, workspaceID, m.itemIDs())
+	people, err := peopleAroundItems(ctx, w, workspaceID, m.itemIDs())
 	if err != nil {
 		return Workspace{}, err
 	}
-	people := namedIDs(m.FieldValues)
-	var projects []string
+	return lockAround(ctx, w, actor, workspaceID, m.ListID, append(people, namedIDs(m.FieldValues)...)...)
+}
+
+// peopleAroundItems is peopleLocker.PeopleAround for the projects of the work items with ids.
+func peopleAroundItems(ctx context.Context, w WorkItemWriter, workspaceID string, ids []string) ([]string, error) {
+	items, err := w.WorkItems(ctx, workspaceID, ids)
+	if err != nil {
+		return nil, err
+	}
+	var projects, people []string
 	for _, i := range items {
 		projects = append(projects, i.ProjectID)
 	}
 	for _, id := range canonicalIDs(projects) {
 		around, err := w.PeopleAround(ctx, workspaceID, id)
 		if err != nil {
-			return Workspace{}, err
+			return nil, err
 		}
 		people = append(people, around...)
 	}
-	return lockAround(ctx, w, actor, workspaceID, m.ListID, people...)
+	return people, nil
 }
 
 // readMoved returns the work items with ids in this order, with what the actor may do with

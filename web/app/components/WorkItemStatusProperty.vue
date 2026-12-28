@@ -9,7 +9,13 @@ import { workItemStatusMessages } from "~/messages/workItemStatus";
  * The status of the open work item, with the moves that the user may make. It explains a refused move and
  * leads to what is missing. The choice stays, so that the user can try again.
  */
-const props = defineProps<{ workspaceId: string; openItem: OpenWorkItem; item: WorkItem }>();
+const props = defineProps<{
+  workspaceId: string;
+  openItem: OpenWorkItem;
+  item: WorkItem;
+  /** A move that was refused elsewhere, such as on a Board, to go on with. */
+  attempt?: StatusAttempt;
+}>();
 
 /** A move that did not happen, and the status that the work item had after it. */
 interface RefusedMove {
@@ -49,11 +55,13 @@ const options = computed<Record<string, string>>(() => ({
   ...Object.fromEntries(targets.value.map(({ id, name }) => [id, name])),
 }));
 
-const chosenId = ref("");
+const chosenId = ref(props.attempt?.statusId ?? "");
 /** The chosen status, as long as the user may still move the work item there. */
 const target = computed(() => targets.value.find(({ id }) => id === chosenId.value));
 const isMoving = ref(false);
-const refused = shallowRef<RefusedMove>();
+const refused = shallowRef<RefusedMove | undefined>(
+  props.attempt && { error: props.attempt.error, statusId: props.item.statusId },
+);
 /** Why the last move did not happen, until the work item is in another status. */
 const refusal = computed(() =>
   refused.value?.statusId === props.item.statusId ? refused.value.error : undefined,

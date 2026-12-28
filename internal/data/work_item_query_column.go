@@ -68,11 +68,22 @@ type queryColumn struct {
 	rank     string
 	rankArgs []any
 	rankOf   sqlType
+	// placed is set by the function placed. itemQuery.column sets the rankArgs then.
+	placed bool
 }
 
-// named orders the IDs of a table by a name.
+// named orders the IDs of a table by a name. Everybody who sees a value has to be able to find
+// the name elsewhere, because the order tells it and a cursor holds it. Members are such, whom
+// every other member can list.
 func named(value, table, name string) queryColumn {
 	return queryColumn{value: value, of: sqlUUID, rank: "(SELECT " + name + " FROM " + table + " WHERE id = %s)", rankOf: sqlText}
+}
+
+// placed is named for what is in the scope that the SQL scope returns for a row of the table.
+// Only who reaches that scope finds the name elsewhere. For anybody else the value has no
+// rank, so it comes last.
+func placed(value, table, scope string) queryColumn {
+	return queryColumn{value: value, of: sqlUUID, rank: "(SELECT name FROM " + table + " WHERE id = %s AND " + scope + " = ANY(?::uuid[]))", rankOf: sqlText, placed: true}
 }
 
 // plain is a value that is its own place.
@@ -91,14 +102,14 @@ var standardColumns = map[string]queryColumn{
 		of: sqlText, rank: "array_position(ARRAY['not_started', 'in_progress', 'completed', 'cancelled'], %s)", rankOf: sqlNumeric},
 	biz.TypeItemField:       {value: "record.type_id", of: sqlUUID, rank: "(SELECT position FROM work_item_types WHERE id = %s)", rankOf: sqlNumeric},
 	biz.PriorityItemField:   {value: "record.priority_id", of: sqlUUID, rank: "(SELECT position FROM work_item_priorities WHERE id = %s)", rankOf: sqlNumeric},
-	biz.LabelsField:         named("(SELECT array_agg(label_id) FROM work_item_labels WHERE item_id = record.id)", "project_labels", "name"),
+	biz.LabelsField:         placed("(SELECT array_agg(label_id) FROM work_item_labels WHERE item_id = record.id)", "project_labels", "project_id"),
 	biz.AssigneesField:      named("(SELECT array_agg(user_id) FROM work_item_assignees WHERE item_id = record.id)", "users", "name"),
 	biz.PrimaryField:        named("(SELECT user_id FROM work_item_assignees WHERE item_id = record.id AND is_primary)", "users", "name"),
 	biz.StartDateField:      plain("record.start_date", sqlDate),
 	biz.DueDateField:        plain("record.due_date", sqlDate),
 	biz.ReviewLinkItemField: plain("NULLIF(record.review_link, '')", sqlText),
-	biz.ProjectField:        named("record.project_id", "projects", "name"),
-	biz.ListField:           named("record.list_id", "project_nodes", "name"),
+	biz.ProjectField:        placed("record.project_id", "projects", "id"),
+	biz.ListField:           placed("record.list_id", "project_nodes", "COALESCE(parent_id, project_id)"),
 	biz.ParentField:         named("CASE WHEN "+workItemAccess.visible("record.parent_id")+" THEN record.parent_id END", "work_items", "title"),
 	"created_by":            named("record.created_by", "users", "name"),
 	"created_at":            plain("record.created_at", sqlTime),

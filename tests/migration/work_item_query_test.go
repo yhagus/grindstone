@@ -23,6 +23,13 @@ func testQueriedWorkItems(t *testing.T) {
 	t.Run("hidden references", func(t *testing.T) { testHiddenReferences(t, a) })
 	t.Run("many references", func(t *testing.T) { testManyReferences(t, a) })
 	t.Run("every field", func(t *testing.T) { testEveryQueryField(t, a) })
+	t.Run("the order of every field", func(t *testing.T) { testFieldOrders(t, a) })
+	t.Run("names hidden from the viewer", func(t *testing.T) { testHiddenNames(t, a) })
+	t.Run("pages of nested conditions", func(t *testing.T) { testMixedPages(t, a) })
+	t.Run("relative months", func(t *testing.T) { testRelativeMonths(t, a) })
+	t.Run("days without a midnight or with two", func(t *testing.T) { testShiftedMidnights(t, a) })
+	t.Run("a custom field like the effect of the status", func(t *testing.T) { testCustomStatusEffect(t, a) })
+	t.Run("no page", func(t *testing.T) { testQueryWithoutPage(t, a) })
 	t.Run("groups", func(t *testing.T) { testQueryGroups(t, a) })
 	t.Run("places", func(t *testing.T) { testQueryPlaces(t, a) })
 	t.Run("refusals", func(t *testing.T) { testRefusedQueries(t, a) })
@@ -583,7 +590,7 @@ func testQueryGroups(t *testing.T, a identityAdmin) {
 	names := map[string]string{pending: "Pending", ready: "Ready", done: "Done", ada: "Ada", bob: "Bob"}
 	for _, c := range []struct{ groupBy, want string }{
 		{"status", "Pending 3, Ready 1, Done 1"},
-		{"status_effect", "not_started 3, in_progress 1, completed 1"},
+		{"status.effect", "not_started 3, in_progress 1, completed 1"},
 		{"assignees", "Ada 1, Bob 3, - 2"},
 	} {
 		if got := s.query(t, s.owner, `"groupBy":"`+c.groupBy+`"`); got.groups(names) != c.want || got.Total != 5 {
@@ -602,7 +609,7 @@ func testQueryGroups(t *testing.T, a identityAdmin) {
 		t.Errorf("a group without items shows %+v, want none and all groups", got)
 	}
 	s.refuseQuery(t, s.owner, `"group":""`, "group")
-	s.refuseQuery(t, s.owner, `"groupBy":"status_effect","group":"started"`, "group")
+	s.refuseQuery(t, s.owner, `"groupBy":"status.effect","group":"started"`, "group")
 	s.refuseQuery(t, s.owner, `"groupBy":"title","group":"One"`, "groupBy")
 }
 
@@ -685,7 +692,7 @@ func testRefusedQueries(t *testing.T, a identityAdmin) {
 		{condition("assignees", "is_any_of", `{"me":false}`), "filter.condition.operands.0"},
 		{condition("assignees", "is_any_of", `{"me":true,"text":"`+unknownID+`"}`), "filter.condition.operands.0"},
 		{condition("assignees", "is_any_of", `{}`), "filter.condition.operands.0"},
-		{condition("status_effect", "is_any_of", word("started")), "filter.condition.operands.0"},
+		{condition("status.effect", "is_any_of", word("started")), "filter.condition.operands.0"},
 		{condition("checked", "equals", word("true")), "filter.condition.operands.0"},
 		{condition("due_date", "before", word("2026-02-30")), "filter.condition.operands.0"},
 		{condition("due_date", "before", word("2026-02-01T00:00:00Z")), "filter.condition.operands.0"},

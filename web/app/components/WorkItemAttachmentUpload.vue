@@ -31,10 +31,13 @@ const progress = computed(() => {
   }
 });
 const problem = computed(() => {
-  const { state, isOutcomeUnknown } = props.upload;
+  const {
+    state,
+    progress: { reached },
+  } = props.upload;
   if (state.step === "refused") return describeRefusal(state.refusal);
   if (state.step !== "failed") return undefined;
-  if (isOutcomeUnknown) return messages.value.failed.outcomeUnknown;
+  if (reached === "confirmation") return messages.value.failed.outcomeUnknown;
   return describeUploadFailure(state.reason);
 });
 

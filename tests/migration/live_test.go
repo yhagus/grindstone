@@ -152,6 +152,7 @@ func testLiveUpdates(t *testing.T, redis tc.Container) {
 	a, replica := newRoleAdmin(t, addr), "http://"+other
 	t.Run("every change of a work item", func(t *testing.T) { testLiveChanges(t, a, replica) })
 	t.Run("shown references", func(t *testing.T) { testLiveReferences(t, a, replica) })
+	t.Run("planning", func(t *testing.T) { testLivePlanning(t, a, replica) })
 	t.Run("wide changes", func(t *testing.T) { testLiveRefreshes(t, a, replica) })
 	t.Run("viewers with narrow grants", func(t *testing.T) { testNarrowLiveViewers(t, a, replica) })
 	t.Run("lost access", func(t *testing.T) { testLostLiveAccess(t, a, replica) })
@@ -294,6 +295,81 @@ func testLiveReferences(t *testing.T, a identityAdmin, replica string) {
 	w.expectRefresh(t, s.team)
 	s.purge(t, s.owner, deletion, 204, "")
 	w.expectRefresh(t, s.team)
+}
+
+// testLivePlanning estimates work and plans it in cycles and modules. A guest of one folder hears only of
+// the work there.
+func testLivePlanning(t *testing.T, a identityAdmin, replica string) {
+	s := a.newWorkplace(t, "live-planning", "SOON")
+	p := s.project.ID
+	points, hours := s.scales(t)[0], s.scales(t)[3]
+	s.chooseScale(t, p, points.ID)
+	folder := s.folder(t, s.project, "Open", "")
+	inside := s.team.list(t, s.project, "Inside", folder.ID)
+	shown, hidden := s.newItem(t, inside.ID, "Shown", ""), s.newItem(t, s.list.ID, "Hidden", "")
+	first, second := s.newCycle(t, p, "First", "2027-01-01", "2027-01-31"), s.newCycle(t, p, "Second", "2027-02-01", "2027-02-28")
+	m := s.newModule(t, p, "Module")
+	guestID, guestToken := s.member(t, "live-planning-guest")
+	s.assign(t, folder.ID, guestID, s.role(t, "Folder guest", all("folder.view", "work_item.view")...))
+	owner, guest := watch(t, replica, s.owner, s.w.ID), watch(t, replica, guestToken, s.w.ID)
+
+	for _, tt := range []struct {
+		name   string
+		change func(t *testing.T, items ...workItem)
+	}{
+		{"an estimate", func(t *testing.T, items ...workItem) {
+			for _, i := range items {
+				s.editItem(t, s.owner, s.readItem(t, s.owner, i.ID), estimate(points.value(t, "5")), 200, "")
+			}
+		}},
+		{"into a cycle", func(t *testing.T, items ...workItem) { s.commit(t, s.owner, p, first, itemIDs(items...), 200, "") }},
+		{"out of a cycle", func(t *testing.T, items ...workItem) {
+			for _, i := range items {
+				s.withdraw(t, s.owner, p, first, i.ID, 204, "")
+			}
+		}},
+		{"into a module", func(t *testing.T, items ...workItem) { s.group(t, s.owner, p, m, itemIDs(items...), 200, "") }},
+		{"out of a module", func(t *testing.T, items ...workItem) {
+			for _, i := range items {
+				s.ungroup(t, s.owner, p, m, i.ID, 204, "")
+			}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.change(t, hidden)
+			owner.expectChanged(t, s.team, hidden)
+			// It is the first message to the guest, who hears nothing about the other one.
+			tt.change(t, shown)
+			owner.expectChanged(t, s.team, shown)
+			guest.expectChanged(t, s.team, shown)
+		})
+	}
+
+	s.commit(t, s.owner, p, first, itemIDs(shown, hidden), 200, "")
+	owner.expectChanged(t, s.team, shown, hidden)
+	guest.expectChanged(t, s.team, shown)
+	// These change what other work items show and count, whether somebody may view one of them or not.
+	for _, tt := range []struct {
+		name   string
+		change func(t *testing.T)
+	}{
+		{"another scale", func(t *testing.T) { s.chooseScale(t, p, hours.ID) }},
+		{"a renamed value", func(t *testing.T) { s.rescale(t, s.owner, points, `"name":"Points"`, 200, "") }},
+		{"a renamed cycle", func(t *testing.T) { s.replan(t, s.owner, p, second, `"name":"Later"`, 200, "") }},
+		{"a started cycle", func(t *testing.T) { s.startCycle(t, s.owner, p, first.ID, 200, "") }},
+		{"a closed cycle", func(t *testing.T) { s.closeCycle(t, s.owner, p, first, "", 200, "") }},
+		{"a transfer", func(t *testing.T) {
+			s.transfer(t, s.owner, p, first, into(second), 200, "")
+			s.requireCommitted(t, s.owner, p, second, "Hidden", "Shown")
+		}},
+		{"an archived module", func(t *testing.T) { s.shelveModule(t, s.owner, p, m, true, 200, "") }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.change(t)
+			owner.expectRefresh(t, s.team)
+			guest.expectRefresh(t, s.team)
+		})
+	}
 }
 
 func testLiveRefreshes(t *testing.T, a identityAdmin, replica string) {

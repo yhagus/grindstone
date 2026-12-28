@@ -3,6 +3,7 @@ import type { Component } from "vue";
 
 import WorkItemBoardLayout from "~/components/WorkItemBoardLayout.vue";
 import WorkItemListLayout from "~/components/WorkItemListLayout.vue";
+import WorkItemSpreadsheetLayout from "~/components/WorkItemSpreadsheetLayout.vue";
 import type { QueryPlace } from "~/composables/useQueryFieldChoices";
 import type { WorkItemQueryBody } from "~/composables/useWorkItemQuery";
 
@@ -63,12 +64,15 @@ export interface WorkItemLayoutControl {
   holdPlace?(placeKey: string | undefined): void;
   /** Scrolls to that place. Absent when every loaded work item is on the page. */
   revealPlace?(placeKey: string): Promise<void>;
+  /** Moves the focus to that place. Absent when it goes to the link of the work item. */
+  focusPlace?(placeKey: string): Promise<void>;
 }
 
 /** The layouts that the interface has. To add one, write its component and register it here. */
 export const WORK_ITEM_LAYOUTS: Partial<Record<ViewLayout, Component>> = {
   list: WorkItemListLayout,
   board: WorkItemBoardLayout,
+  spreadsheet: WorkItemSpreadsheetLayout,
 };
 
 export const LAYOUT_ICONS: Record<ViewLayout, Component> = {

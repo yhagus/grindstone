@@ -19,6 +19,8 @@ export interface WorkItemContext {
   describeProperty(item: WorkItem, key: string): string | undefined;
   /** Whether to offer a change of the property. The API checks every change itself. */
   canEditProperty(item: WorkItem, key: string): boolean;
+  /** Shows these properties, in this order. */
+  arrangeProperties(keys: readonly string[]): void;
   /** Shows a newer state of a work item everywhere on the page. */
   replaceItem(item: WorkItem): void;
   /** Says that the work item that the user was at is no longer available, once its place is gone. */

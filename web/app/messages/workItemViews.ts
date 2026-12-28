@@ -155,6 +155,12 @@ export const workItemViewMessages = defineMessages({
       unsaved: "Your input is not saved yet. Save it, or discard it to close this.",
       gone: "This work item is no longer available to you.",
     },
+    grid: {
+      column: (name: string) => `Column ${name}`,
+      moveLeft: "Move left",
+      moveRight: "Move right",
+      keys: "The arrow keys, Home, End, Page Up and Page Down move between the cells. Enter opens or edits, and F2 edits, also the title. Shift with the left or right arrow moves the column of a heading.",
+    },
   },
   id: {
     tabs: "Tampilan",
@@ -297,6 +303,12 @@ export const workItemViewMessages = defineMessages({
       close: "Tutup",
       unsaved: "Isian Anda belum disimpan. Simpan atau buang dahulu untuk menutup ini.",
       gone: "Item kerja ini tidak lagi tersedia untuk Anda.",
+    },
+    grid: {
+      column: (name: string) => `Kolom ${name}`,
+      moveLeft: "Pindahkan ke kiri",
+      moveRight: "Pindahkan ke kanan",
+      keys: "Tombol panah, Home, End, Page Up, dan Page Down berpindah antarsel. Enter membuka atau mengubah, dan F2 mengubah, juga judul. Shift dengan panah kiri atau kanan memindahkan kolom dari judul kolomnya.",
     },
   },
 });

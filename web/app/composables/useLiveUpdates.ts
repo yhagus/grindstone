@@ -19,13 +19,17 @@ export function useLiveUpdates(
 }
 
 /**
- * Keeps the workspace, the permissions of the user in it and its tree up to date, for a page whose content
- * follows the live connection too. Pages with settings do not call it, because their forms compare what the
- * user saw with what is there when they save.
+ * Keeps the workspace, the permissions of the user in it and its tree up to date, and takes everything away once
+ * the membership ends. For a page whose content follows the live connection too, before that reads anything.
+ * Pages with settings do not call it, because their forms compare what the user saw with what is there.
  */
 export function useLiveWorkspace(workspaceId: string): void {
   const nuxtApp = useNuxtApp();
   const { reload: reloadTree } = useWorkspaceTree();
+  const { loseAccess } = useWorkspaceAddress();
+  useLiveUpdates(workspaceId, ({ type }) => {
+    if (type === "refused") void loseAccess();
+  });
   useLiveReload(workspaceId, () => nuxtApp.runWithContext(reloadOpenWorkspace), { requests: 2 });
   useLiveReload(workspaceId, reloadTree, { isReadAtStart: true });
 }

@@ -145,6 +145,20 @@ test("shows changes of somebody else in the rows and the count without a reload"
   }
 });
 
+test("shows a change of somebody else in the cells of the Spreadsheet", async ({
+  browser,
+  request,
+}) => {
+  const { owner, member, workspace, listId } = await createSharedList(request, ["Sign in fails"]);
+  const path = `/${workspace.slug}/lists/${listId}?view=spreadsheet`;
+  const { page } = await openAs(browser, member, path);
+  await expect(shownTitles(page)).toHaveText(["Sign in fails"]);
+
+  await changeWorkItem(request, workspace, owner, "ATL-1", { title: "Sign in is slow" });
+
+  await expect(shownTitles(page)).toHaveText(["Sign in is slow"]);
+});
+
 test("moves a card on the Board of a saved tab, and follows a change of that tab", async ({
   browser,
   request,
@@ -340,7 +354,7 @@ test("takes everything away when the membership ends, until the user is invited 
   await page.waitForTimeout(1000);
   await expect(page.getByText(/Secret/)).toHaveCount(0);
   expect(await readCache(page)).not.toContain("Secret");
-  expect(line.countOpen()).toBe(0);
+  await expect.poll(line.countOpen).toBe(0);
 
   await addMember(request, workspace, owner, member);
   await page.reload();

@@ -31,7 +31,7 @@ interface TabDrag {
 }
 
 /**
- * Drags a tab to another place in `row`, which scrolls sideways, with a mouse or a finger. Each tab has its ID
+ * Drags a tab, or a column, to another place in `row`, which scrolls sideways, with a mouse or a finger. Each has its ID
  * in `data-tab-id`. Escape ends the drag without a change.
  */
 export function useTabDrag(

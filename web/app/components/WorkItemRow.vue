@@ -13,14 +13,15 @@ const props = defineProps<{
 
 const route = useRoute();
 const messages = useMessages(workItemMessages);
-const { formatCalendarDate } = useDates();
+const { formatCalendarDate, formatDate } = useDates();
 
 const details = computed(() => {
-  const { typeId = "", priorityId = "", assignees = [], dueDate } = props.item;
+  const { typeId = "", priorityId = "", assignees = [], dueDate, archivedAt } = props.item;
   const { list } = messages.value;
   const priority = props.names.get(priorityId);
   const parent = nameParent(props.item);
   return [
+    archivedAt && list.archived(formatDate(archivedAt)),
     props.names.get(typeId),
     priority && list.priority(priority),
     assignees.length > 0 && list.assignees(assignees.map(({ name }) => name).join(", ")),

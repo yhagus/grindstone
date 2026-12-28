@@ -33,6 +33,7 @@ import {
   SignalLow,
   SignalMedium,
   Smartphone,
+  SquareCheck,
   Star,
   Target,
   UsersRound,
@@ -49,13 +50,14 @@ interface TreeIconEntry {
   icon: Component;
 }
 
-/** What has an icon that users choose. */
-export type IconKind = TreeEntryKind | "work_item_type" | "work_item_priority";
+/** What has an icon. Users choose it for all but a work item. */
+export type IconKind = TreeEntryKind | "work_item" | "work_item_type" | "work_item_priority";
 
 const DEFAULT_ICONS: Record<IconKind, Component> = {
   project: FolderKanban,
   folder: Folder,
   list: List,
+  work_item: SquareCheck,
   work_item_type: CircleDot,
   work_item_priority: Circle,
 };

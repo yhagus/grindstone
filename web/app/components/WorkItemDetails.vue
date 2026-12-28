@@ -29,18 +29,65 @@ watch(
     if (id && id !== moveOutcome.value?.single?.id) moveOutcome.value = undefined;
   },
 );
+
+const rights = useWorkItemRights(props.workspace.id, Object.values(TASK_PERMISSIONS), () =>
+  item.value ? [item.value] : [],
+);
+/** Everything that the user entered about the work item and did not save, also what is about no field. */
+const hasUnsavedInput = collectUnsavedEdits();
+reportUnsavedEdits(hasUnsavedInput);
+
+const article = useTemplateRef("article");
+const taskOutcome = shallowRef<TaskOutcome>();
+/** The work item that the user moved to the Trash, as long as nothing else took its place. */
+const trashed = computed(() => {
+  const { task, done } = taskOutcome.value ?? {};
+  return task === "trash" && isUnavailable.value ? done?.[0] : undefined;
+});
+/** What the notice says. Somebody can restore or archive the work item again, which makes that wrong. */
+const shownTaskOutcome = computed(() => {
+  const outcome = taskOutcome.value;
+  if (!outcome || trashed.value) return undefined;
+  const shown = item.value;
+  const [changed] = outcome.done;
+  if (!shown || !changed) return outcome;
+  const isUndone = isTaskOpen(outcome.task, shown) && isLaterState(shown, changed);
+  return shown.id === changed.id && !isUndone ? outcome : undefined;
+});
+// Another work item takes its place.
+watch(
+  () => item.value?.id,
+  (id) => {
+    if (id && id !== taskOutcome.value?.done[0]?.id) taskOutcome.value = undefined;
+  },
+);
+watch(isUnavailable, (isStillUnavailable) => {
+  if (!isStillUnavailable) taskOutcome.value = undefined;
+});
 </script>
 
 <template>
   <div class="space-y-4">
     <WorkItemMoveNotice :outcome="moveOutcome" />
+    <WorkItemTaskNotice
+      :workspace-id="workspace.id"
+      :workspace-slug="workspace.slug"
+      :outcome="shownTaskOutcome"
+    />
     <!-- Another work item starts afresh, so that no edit of this one moves to it. -->
-    <article v-if="item" :key="item.id" class="@container space-y-8">
+    <article
+      v-if="item"
+      ref="article"
+      :key="item.id"
+      tabindex="-1"
+      class="@container space-y-8 outline-none"
+    >
       <ArchivedNotice
         v-if="archivedProject?.archivedAt"
         :project-id="archivedProject.id"
         :archived-at="archivedProject.archivedAt"
       />
+      <WorkItemArchivedNotice v-if="item.archivedAt" :archived-at="item.archivedAt" />
       <header class="space-y-2">
         <WorkItemParent :workspace="workspace" :open-item="openItem" :item="item" />
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
@@ -67,6 +114,18 @@ watch(
             :open-item="openItem"
             :item="item"
             :finish="(outcome) => (moveOutcome = outcome)"
+          />
+          <WorkItemTaskAction
+            v-for="task in WORK_ITEM_TASKS"
+            :key="task"
+            :task="task"
+            :workspace-id="workspace.id"
+            :open-item="openItem"
+            :item="item"
+            :rights="rights"
+            :has-unsaved-input="hasUnsavedInput"
+            :finish="(outcome) => (taskOutcome = outcome)"
+            @focus-lost="article?.focus()"
           />
         </div>
       </header>
@@ -101,6 +160,8 @@ watch(
         </div>
       </div>
     </article>
+
+    <WorkItemTrashed v-else-if="trashed" :workspace="workspace" :item="trashed" />
 
     <div v-else-if="isUnavailable" class="space-y-4">
       <h1 class="text-3xl font-semibold tracking-tight">

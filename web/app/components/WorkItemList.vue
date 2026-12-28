@@ -5,13 +5,15 @@ import { workItemMessages } from "~/messages/workItems";
 
 /**
  * The work items that the user may view, the newest first: those of a list, of a project or of the whole
- * workspace. The address keeps the search, the page and the open work item, which `<WorkItemFrame>` shows.
+ * workspace, without the archived ones or those alone. The address keeps this choice, the search, the page and the open work item, which `<WorkItemFrame>` shows.
  * The user can choose several, also from different pages, for `<WorkItemBulkActions>`.
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
   place?: { projectId: string } | { listId: string };
 }>();
+
+type Filter = "active" | "archived";
 
 const { $api } = useNuxtApp();
 const route = useRoute();
@@ -34,6 +36,13 @@ const search = computed<string>({
     void router.replace({ query: { ...route.query, search: text || undefined, page: undefined } });
   },
 });
+const filter = computed<Filter>({
+  get: () => (route.query.show === "archived" ? "archived" : "active"),
+  set: (chosen) => {
+    const show = chosen === "archived" ? chosen : undefined;
+    void router.replace({ query: { ...route.query, show, page: undefined } });
+  },
+});
 const shownPage = computed<number>({
   get: () => {
     const asked = Number(route.query.page);
@@ -45,6 +54,10 @@ const shownPage = computed<number>({
     });
   },
 });
+const emptyText = computed(() => {
+  const { noMatch, empty } = messages.value.list;
+  return (search.value ? noMatch : empty)[filter.value];
+});
 const listKey = `workspace:${props.workspace.id}:work-items:${Object.values(props.place ?? {}).join()}`;
 // Values, because another object with the same place must not load the list again.
 const projectId = computed(() =>
@@ -54,13 +67,14 @@ const listId = computed(() =>
   props.place && "listId" in props.place ? props.place.listId : undefined,
 );
 const load = computed(() => {
-  const filter = {
+  const query = {
     projectId: projectId.value,
     listId: listId.value,
     query: search.value || undefined,
+    archived: filter.value === "archived",
   };
   return (page: number) => {
-    const params = { path: { workspaceId: props.workspace.id }, query: { ...filter, page } };
+    const params = { path: { workspaceId: props.workspace.id }, query: { ...query, page } };
     return unwrap($api.GET("/api/v1/workspaces/{workspaceId}/work-items", { params }));
   };
 });
@@ -76,9 +90,19 @@ const pages = useTemplateRef("pages");
 const openFrame = useTemplateRef("openFrame");
 const items = shallowRef<readonly WorkItem[]>([]);
 const selection = useWorkItemSelection(props.workspace.id, items);
-const { isChosen, isFull, setChosen } = selection;
+const { chosen, isChosen, isFull, setChosen } = selection;
+const rights = useWorkItemRights(props.workspace.id, Object.values(TASK_PERMISSIONS), () => [
+  ...items.value,
+  ...chosen.value,
+]);
 /** Only what the user can do something with. */
-const selectable = computed(() => items.value.filter((item) => canMoveItem(tree.value, item)));
+const selectable = computed(() =>
+  items.value.filter(
+    (item) =>
+      canMoveItem(tree.value, item) ||
+      Object.values(TASK_PERMISSIONS).some((permission) => rights.can(permission, item)),
+  ),
+);
 
 function canChoose(item: WorkItem): boolean {
   return isChosen(item.id) || selectable.value.includes(item);
@@ -113,11 +137,14 @@ watch(created, (item) => {
       :label="messages.list.search.label"
       :submit="messages.list.search.submit"
     />
+    <ChoiceGroup v-model="filter" :name="messages.list.filter" :options="messages.list.filters" />
     <WorkItemBulkActions
-      :workspace-id="workspace.id"
+      :workspace="workspace"
       :selection="selection"
       :selectable="selectable"
+      :rights="rights"
       :open-item="openFrame?.openItem"
+      :has-unsaved-input="openFrame?.hasUnsavedEdits ?? false"
       @changed="pages?.checkAgain()"
     />
     <PagedList
@@ -125,7 +152,7 @@ watch(created, (item) => {
       v-model:page="shownPage"
       :name="listKey"
       :load="load"
-      :empty="search ? messages.list.noMatch : messages.list.empty"
+      :empty="emptyText"
       refresh-on-return
       @shown="items = $event"
     >
@@ -133,6 +160,19 @@ watch(created, (item) => {
         <p v-if="total > 0" role="status" class="text-sm text-muted-foreground">
           {{ messages.list.total(total) }}
         </p>
+      </template>
+      <template #empty>
+        <p role="status" class="text-muted-foreground">{{ emptyText }}</p>
+        <!-- Somebody who looks for a key may not know that it is archived. -->
+        <Button
+          v-if="search && filter === 'active'"
+          type="button"
+          variant="outline"
+          class="touch-target"
+          @click="filter = 'archived'"
+        >
+          {{ messages.list.searchArchived }}
+        </Button>
       </template>
       <template #default="{ item }">
         <div class="flex items-start gap-3" @focusin="select(item.id)">

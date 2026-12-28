@@ -162,6 +162,7 @@ const (
 	SortsPart   QueryPart = "sorts"
 	GroupByPart QueryPart = "groupBy"
 	GroupPart   QueryPart = "group"
+	FieldsPart  QueryPart = "fields"
 	// PropertiesPart is only in a SavedViewDefinition.
 	PropertiesPart QueryPart = "properties"
 )

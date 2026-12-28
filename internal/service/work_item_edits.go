@@ -12,7 +12,7 @@ func (s *WorkItemService) UpdateWorkItems(ctx context.Context, in *v1.UpdateWork
 	edits := biz.WorkItemEdits{Changes: biz.WorkItemPatch{StatusID: c.StatusId, Confirmed: c.GetConfirmed(),
 		Labels:    biz.ReferenceChange{Add: c.AddLabelIds.GetValues(), Remove: c.RemoveLabelIds.GetValues()},
 		Assignees: biz.ReferenceChange{Add: c.AddAssigneeIds.GetValues(), Remove: c.RemoveAssigneeIds.GetValues()},
-		WorkItemValues: biz.WorkItemValues{Title: c.Title, TypeID: c.TypeId, PriorityID: c.PriorityId, Description: c.Description, LabelIDs: listOf(c.LabelIds), AssigneeIDs: listOf(c.Assignees),
+		WorkItemValues: biz.WorkItemValues{Title: c.Title, TypeID: c.TypeId, PriorityID: c.PriorityId, EstimateID: c.EstimateId, Description: c.Description, LabelIDs: listOf(c.LabelIds), AssigneeIDs: listOf(c.Assignees),
 			PrimaryAssigneeID: c.PrimaryAssigneeId, StartDate: c.StartDate, DueDate: c.DueDate, ReviewLink: c.ReviewLink, CustomFields: fieldValues(c.CustomFields)}}}
 	for _, i := range in.Items {
 		edits.Items = append(edits.Items, biz.EditedItem{ID: i.Id, From: i.UpdatedAt.AsTime(), ExpectedStatusID: i.GetExpectedStatusId()})

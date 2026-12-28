@@ -5540,6 +5540,8 @@ export interface components {
             removeLabelIds?: components["schemas"]["v1WorkItemLabelIds"];
             addAssigneeIds?: components["schemas"]["v1WorkItemAssigneeIds"];
             removeAssigneeIds?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description A value of the scale of the project of each work item. Empty for none. */
+            estimateId?: string;
         };
         v1WorkItemDisplay: {
             /**

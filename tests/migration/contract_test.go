@@ -773,7 +773,7 @@ var operations = map[string]operation{
 		reply: object(map[string]shape{"items": arrayOf(*workItemView), "changedCount": integer}),
 		request: object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "updatedAt": instant, "expectedStatusId?": id})),
 			"changes": *object(map[string]shape{"title?": text, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id), "assignees?": arrayOf(id),
-				"primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "statusId?": id, "confirmed?": boolean,
+				"primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "statusId?": id, "confirmed?": boolean, "estimateId?": text,
 				"addLabelIds?": arrayOf(id), "removeLabelIds?": arrayOf(id), "addAssigneeIds?": arrayOf(id), "removeAssigneeIds?": arrayOf(id)})})},
 	"WorkItemService_ChangeWorkItemParent": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent", status: 200, reply: workItemView,
 		request: object(map[string]shape{"updatedAt": instant, "parentId": text})},

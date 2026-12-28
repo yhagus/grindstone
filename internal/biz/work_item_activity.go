@@ -158,6 +158,7 @@ func (v ActivityView) shows(c FieldChange) bool {
 
 // activityReader reads the history of work items.
 type activityReader interface {
+	formerSetReader
 	// Activities returns limit entries of the history of the work item that the view shows,
 	// the newest first, after the one with the ID after, or from the newest one when that is
 	// empty. It returns UnknownCursor when the work item has no such entry.
@@ -225,7 +226,10 @@ func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspace
 		if err := hideActivityItems(ctx, r, actor, workspace.ID, page); err != nil {
 			return err
 		}
-		return hideActivityPlaces(ctx, r, actor, workspace.ID, page)
+		if err := hideActivityPlaces(ctx, r, actor, workspace.ID, page); err != nil {
+			return err
+		}
+		return hideActivitySets(ctx, r, actor, i, page)
 	})
 	if err != nil {
 		return nil, false, err
@@ -305,6 +309,91 @@ func hideActivityPlaces(ctx context.Context, r placeReader, actor Actor, workspa
 		}
 	}
 	return nil
+}
+
+// formerSetReader reads where the item sets in the history of a work item belong.
+type formerSetReader interface {
+	navigationReader
+	projectPartReader
+	// FormerProjects returns the IDs of the other projects that had the work item, also of
+	// those that are gone.
+	FormerProjects(ctx context.Context, workspaceID, itemID string) ([]string, error)
+	// ItemSetProjects returns the project of each cycle and module among ids, by its ID. It
+	// leaves out those that are gone.
+	ItemSetProjects(ctx context.Context, workspaceID string, ids []string) (map[string]string, error)
+}
+
+// hideActivitySets leaves out of entries, which are of i, the cycles and modules of former
+// projects of which the actor reaches nothing now. A deleted one can be of any project that had
+// the work item, so it is hidden as soon as the actor does not reach all of them.
+func hideActivitySets(ctx context.Context, r formerSetReader, actor Actor, i WorkItem, entries []WorkItemActivity) error {
+	var values []*any
+	var ids []string
+	for _, e := range entries {
+		for n, c := range e.Changes {
+			if c.FieldID != "" || c.Field != CyclesField && c.Field != ModulesField {
+				continue
+			}
+			for _, side := range []*any{&e.Changes[n].Before, &e.Changes[n].After} {
+				values = append(values, side)
+				ids = append(ids, storedReferenceIDs(*side)...)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	hidden, err := unreachedProjects(ctx, r, actor, i)
+	if err != nil || len(hidden) == 0 {
+		return err
+	}
+	projects, err := r.ItemSetProjects(ctx, i.WorkspaceID, ids)
+	if err != nil {
+		return err
+	}
+	for _, value := range values {
+		sets, _ := (*value).([]any)
+		for n, id := range storedReferenceIDs(*value) {
+			if project, exists := projects[id]; !exists || slices.Contains(hidden, project) {
+				sets[n] = map[string]any{"isHidden": true}
+			}
+		}
+	}
+	return nil
+}
+
+// unreachedProjects returns the former projects of i of which the actor reaches nothing now.
+func unreachedProjects(ctx context.Context, r formerSetReader, actor Actor, i WorkItem) ([]string, error) {
+	former, err := r.FormerProjects(ctx, i.WorkspaceID, i.ID)
+	if err != nil || len(former) == 0 {
+		return nil, err
+	}
+	state, err := r.ActorWorkspaceAccess(ctx, actor, i.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	var unreached []string
+	for _, id := range former {
+		reached, err := reachesPart(ctx, r, state, actor, id)
+		if err != nil {
+			return nil, err
+		}
+		if !reached {
+			unreached = append(unreached, id)
+		}
+	}
+	return unreached, nil
+}
+
+// storedReferenceIDs returns the ID of each entry in a stored list of NamedReference.
+func storedReferenceIDs(value any) []string {
+	entries, _ := value.([]any)
+	ids := make([]string, len(entries))
+	for n, entry := range entries {
+		reference, _ := entry.(map[string]any)
+		ids[n], _ = reference["id"].(string)
+	}
+	return ids
 }
 
 // WorkItemChangedEvent tells the consumers of the outbox about a new entry in the history of a

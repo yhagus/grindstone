@@ -107,10 +107,11 @@ var standardColumns = map[string]queryColumn{
 		WHERE work_item_estimates.item_id = record.id)`,
 		of: sqlUUID, rank: `(SELECT to_char(scale.position, 'FM0000000000') || ' ' || to_char(estimated.position, 'FM0000000000')
 			FROM estimation_values AS estimated JOIN estimation_scales AS scale ON scale.id = estimated.scale_id WHERE estimated.id = %s)`, rankOf: sqlText},
-	// Whoever may view this field of a work item finds its cycles and modules in their project,
-	// as biz.reachItemSets decides, so the names tell nothing new. A closed cycle keeps work
-	// items that moved to another project, and nobody finds it while its own is in the Trash.
-	biz.CyclesField: named(`(SELECT array_agg(cycle_id) FROM cycle_memberships JOIN cycles ON cycles.id = cycle_id JOIN projects ON projects.id = cycles.project_id AND projects.deletion_id IS NULL
+	// Whoever may view this field of a work item finds its cycles and modules in the project
+	// where it is now, as biz.reachItemSets decides, so the names tell nothing new. A closed
+	// cycle keeps work items that moved to another project. It is no value there, because its
+	// name would tell about the former project.
+	biz.CyclesField: named(`(SELECT array_agg(cycle_id) FROM cycle_memberships JOIN cycles ON cycles.id = cycle_id AND cycles.project_id = record.project_id
 		WHERE cycle_memberships.workspace_id = record.workspace_id AND item_id = record.id AND removed_at IS NULL)`, "cycles", "name"),
 	biz.ModulesField:        named("(SELECT array_agg(module_id) FROM module_items WHERE item_id = record.id)", "modules", "name"),
 	biz.LabelsField:         placed("(SELECT array_agg(label_id) FROM work_item_labels WHERE item_id = record.id)", "project_labels", "project_id"),

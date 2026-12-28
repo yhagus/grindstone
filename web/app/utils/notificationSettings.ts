@@ -1,4 +1,6 @@
 import type { components } from "../generated/api";
+import { findDifferences, rebaseContent } from "./edits";
+import { isSame } from "./storedValue";
 
 export type NotificationSettings = components["schemas"]["v1NotificationSettings"];
 export type NotificationSettingsChange =
@@ -23,12 +25,17 @@ export const NOTIFICATION_EVENTS = [
   "followed_items",
 ] as const satisfies NotificationEventGroup[];
 
+/** The hours in which nothing leaves the application. */
+export interface QuietHours {
+  isOn: boolean;
+  /** Times such as "22:00". They keep a proposal while there are no quiet hours. */
+  from: string;
+  until: string;
+}
+
 /** What the form for the whole workspace edits. The groups of events are fields of their own. */
 export interface WorkspaceChoices extends Deliveries {
-  hasQuietHours: boolean;
-  /** Times such as "22:00". They keep a proposal while there are no quiet hours. */
-  quietFrom: string;
-  quietUntil: string;
+  quietHours: QuietHours;
   /** A text, because a drop-down list has only those. */
   digestHour: string;
 }
@@ -78,27 +85,61 @@ export function readWorkspaceChoices(settings: NotificationSettings): WorkspaceC
   const { from, until } = settings.quietHours ?? PROPOSED_QUIET_HOURS;
   return {
     ...readDeliveries(settings.events),
-    hasQuietHours: Boolean(settings.quietHours),
-    quietFrom: from,
-    quietUntil: until,
+    quietHours: { isOn: Boolean(settings.quietHours), from, until },
     digestHour: String(settings.digestHour),
   };
 }
 
-/** The request that brings the edited fields of `choices` to the API, and nothing else. */
+/** The request that leads from the `stored` choices to the `wanted` ones, and changes nothing else. */
 export function toSettingsChange(
-  choices: WorkspaceChoices,
-  edits: Partial<WorkspaceChoices>,
+  stored: WorkspaceChoices,
+  wanted: WorkspaceChoices,
 ): NotificationSettingsChange {
-  const change: NotificationSettingsChange = { events: listEventDeliveries(edits) };
-  const { hasQuietHours, quietFrom: from, quietUntil: until } = choices;
-  const isQuietEdited =
-    edits.hasQuietHours !== undefined ||
-    edits.quietFrom !== undefined ||
-    edits.quietUntil !== undefined;
-  if (isQuietEdited) change.quietHours = hasQuietHours ? { hours: { from, until } } : {};
-  if (edits.digestHour !== undefined) change.digestHour = Number(edits.digestHour);
+  const { quietHours, digestHour, ...deliveries } = findDifferences(stored, wanted);
+  const change: NotificationSettingsChange = { events: listEventDeliveries(deliveries) };
+  if (quietHours) {
+    const { isOn, from, until } = quietHours;
+    change.quietHours = isOn ? { hours: { from, until } } : {};
+  }
+  if (digestHour !== undefined) change.digestHour = Number(digestHour);
   return change;
+}
+
+/** Each channel and each time is a choice of its own, which two devices can change without a conflict. */
+export function rebaseWorkspaceChoices(
+  before: WorkspaceChoices,
+  edited: WorkspaceChoices,
+  stored: WorkspaceChoices,
+): WorkspaceChoices {
+  return {
+    ...rebaseContent(before, edited, stored),
+    ...mapEvents((event) => rebaseContent(before[event], edited[event], stored[event])),
+    quietHours: rebaseQuietHours(before.quietHours, edited.quietHours, stored.quietHours),
+  };
+}
+
+function rebaseQuietHours(before: QuietHours, edited: QuietHours, stored: QuietHours): QuietHours {
+  if (isSame(before, edited)) return stored;
+  if (!edited.isOn) return before.isOn ? { ...stored, isOn: false } : stored;
+  // Without quiet hours, the stored times are only a proposal.
+  return stored.isOn ? rebaseContent(before, edited, stored) : edited;
+}
+
+/** The same for one project. `inherited` is what counts for an event without a choice of its own. */
+export function rebaseProjectDeliveries(
+  before: ProjectDeliveries,
+  edited: ProjectDeliveries,
+  stored: ProjectDeliveries,
+  inherited: Deliveries,
+): ProjectDeliveries {
+  return mapEvents((event) => {
+    const own = edited[event];
+    const storedOwn = stored[event];
+    if (isSame(before[event], own)) return storedOwn;
+    // An edit makes a choice that is gone again.
+    if (!own || !storedOwn) return own;
+    return rebaseContent(before[event] ?? inherited[event], own, storedOwn);
+  });
 }
 
 /** Whether browser push has anything to carry, in the workspace or in one of its projects. */

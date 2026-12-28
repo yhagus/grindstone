@@ -5,7 +5,7 @@ import { notificationSettingsMessages } from "~/messages/notificationSettings";
 const props = defineProps<{
   settings: NotificationSettings;
   /** Both end once `settings` has the state after the change. */
-  save: (projectId: string, edits: Partial<ProjectDeliveries>) => Promise<void>;
+  save: (projectId: string, edit: AppliedEdit<ProjectDeliveries>) => Promise<void>;
   remove: (projectId: string) => Promise<void>;
 }>();
 
@@ -15,8 +15,18 @@ const titleId = useId();
 const title = useTemplateRef("title");
 const list = useTemplateRef("list");
 
-/** Added here and not saved yet, by name. The API knows a project only once it has a choice. */
-const added = shallowRef<readonly { id: string; name: string }[]>([]);
+/** A project whose choices are only in this page. The API knows a project only once it has a choice. */
+interface ProjectDraft {
+  id: string;
+  name: string;
+  /** Whether its choices were removed elsewhere while the user edited them. */
+  isRemoved: boolean;
+}
+const drafts = shallowRef<readonly ProjectDraft[]>([]);
+/** The projects with unsaved edits. */
+const editedIds = new Set<string>();
+/** The projects that the user is removing here. */
+const removingIds = new Set<string>();
 const chosenId = ref("");
 const outcome = ref("");
 
@@ -25,11 +35,43 @@ const shown = computed(() => {
     id: projectId,
     name,
     events,
+    isRemoved: false,
   }));
-  const isStored = (id: string): boolean => stored.some((project) => project.id === id);
-  const drafts = added.value.filter(({ id }) => !isStored(id));
-  return [...stored, ...drafts.map((draft) => ({ ...draft, events: [] }))];
+  const unstored = drafts.value.filter(({ id }) => !isStored(id));
+  return [...stored, ...unstored.map((draft) => ({ ...draft, events: [] }))];
 });
+
+function isStored(id: string): boolean {
+  return props.settings.projects.some(({ projectId }) => projectId === id);
+}
+
+function dropDraft(id: string): void {
+  drafts.value = drafts.value.filter((draft) => draft.id !== id);
+}
+
+// This runs before the list renders, so a form with unsaved edits stays when its project leaves the settings.
+watch(
+  () => props.settings.projects,
+  (_projects, previous) => {
+    for (const { projectId: id, name } of previous) {
+      if (isStored(id) || !editedIds.has(id) || removingIds.has(id)) continue;
+      dropDraft(id);
+      drafts.value = [...drafts.value, { id, name, isRemoved: true }];
+    }
+  },
+);
+
+/** A project whose choices were removed elsewhere is there only for its edits, and leaves with them. */
+async function handleEdited({ id, name, isRemoved }: ProjectDraft, isNow: boolean): Promise<void> {
+  if (isNow) {
+    editedIds.add(id);
+    return;
+  }
+  editedIds.delete(id);
+  if (!isRemoved) return;
+  dropDraft(id);
+  await showInherited(name);
+}
 const addable = computed(() =>
   (tree.value?.projects ?? []).flatMap((project) => {
     if (project.isPathOnly || project.archivedAt) return [];
@@ -44,7 +86,7 @@ const options = computed(() => ({
 async function handleAdd(): Promise<void> {
   const project = addable.value.find(({ id }) => id === chosenId.value);
   if (!project) return;
-  added.value = [...added.value, { id: project.id, name: project.name }];
+  drafts.value = [...drafts.value, { id: project.id, name: project.name, isRemoved: false }];
   chosenId.value = "";
   outcome.value = "";
   await nextTick();
@@ -61,18 +103,22 @@ async function showInherited(name: string): Promise<void> {
 async function saveProject(
   id: string,
   name: string,
-  edits: Partial<ProjectDeliveries>,
+  edit: AppliedEdit<ProjectDeliveries>,
 ): Promise<void> {
   outcome.value = "";
-  await props.save(id, edits);
-  added.value = added.value.filter((draft) => draft.id !== id);
-  if (!props.settings.projects.some(({ projectId }) => projectId === id)) await showInherited(name);
+  await props.save(id, edit);
+  dropDraft(id);
+  if (!isStored(id)) await showInherited(name);
 }
 
 async function removeProject(id: string, name: string): Promise<void> {
-  const isStored = props.settings.projects.some(({ projectId }) => projectId === id);
-  if (isStored) await props.remove(id);
-  added.value = added.value.filter((draft) => draft.id !== id);
+  removingIds.add(id);
+  try {
+    if (isStored(id)) await props.remove(id);
+  } finally {
+    removingIds.delete(id);
+  }
+  dropDraft(id);
   await showInherited(name);
 }
 </script>
@@ -101,9 +147,11 @@ async function removeProject(id: string, name: string): Promise<void> {
         <NotificationProjectForm
           :name="project.name"
           :events="project.events"
+          :is-removed="project.isRemoved"
           :settings="settings"
-          :save="(edits) => saveProject(project.id, project.name, edits)"
+          :save="(edit) => saveProject(project.id, project.name, edit)"
           :remove="() => removeProject(project.id, project.name)"
+          @edited="handleEdited(project, $event)"
         />
       </li>
     </ul>

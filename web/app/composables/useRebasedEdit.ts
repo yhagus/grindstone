@@ -1,6 +1,9 @@
 /** Makes the changes that lead from `before` to `edited` in `stored`. */
 export type Rebase<Content> = (before: Content, edited: Content, stored: Content) => Content;
 
+/** Makes the changes of the user in `stored`, which can be newer than what the form knows. */
+export type AppliedEdit<Content> = (stored: Content) => Content;
+
 interface RebasedEdit<Content> {
   /** What the form shows. Replace it to edit. */
   content: Ref<Content>;
@@ -12,9 +15,12 @@ interface RebasedEdit<Content> {
   isContested: ComputedRef<boolean>;
   /**
    * Sends the edits. `send` ends once `readStored` gives the state after that, also after a refusal. What
-   * the user typed meanwhile stays, and after a refusal the whole edit.
+   * the user typed meanwhile stays, and after a refusal the whole edit. `applyEdit` is for an API that
+   * takes more than the edited fields.
    */
-  save(send: (edits: Partial<Content>) => Promise<unknown>): Promise<void>;
+  save(
+    send: (edits: Partial<Content>, applyEdit: AppliedEdit<Content>) => Promise<unknown>,
+  ): Promise<void>;
   discard(): void;
 }
 
@@ -69,10 +75,11 @@ export function useRebasedEdit<Content extends object>(
     contested,
     isContested: computed(() => Object.keys(contested.value).length > 0),
     async save(send) {
+      const before = original.value;
       const sent = content.value;
       isSaving = true;
       try {
-        await send(edits.value);
+        await send(edits.value, (stored) => rebase(before, sent, stored));
         contestedFields.value = [];
         continueFrom(sent);
       } catch (failure) {

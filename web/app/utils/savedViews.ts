@@ -8,6 +8,8 @@ import type { WorkItemExpression, WorkItemSort } from "./workItemExpressions";
 export type SavedView = components["schemas"]["v1SavedView"];
 export type ViewDefinition = components["schemas"]["v1SavedViewDefinition"];
 export type ViewLayout = SavedView["layout"];
+/** How much a Calendar shows at once. */
+export type CalendarScale = "month" | "week";
 export type ViewVisibility = SavedView["visibility"];
 
 export const LONGEST_VIEW_NAME = 100;
@@ -25,6 +27,8 @@ export interface ViewState {
   groupBy: string;
   /** The keys of the fields to show, in this order. `undefined` for those that the layout shows by itself. */
   properties: readonly string[] | undefined;
+  /** Counts only on a Calendar, but stays while another layout is shown. */
+  calendarScale: CalendarScale;
 }
 
 /** What the tab shows that is not saved: every work item that is not archived. */
@@ -36,6 +40,7 @@ export const DEFAULT_VIEW: ViewState = {
   sorts: [],
   groupBy: "",
   properties: undefined,
+  calendarScale: "month",
 };
 
 /** How a Board groups the work items until somebody chooses a field. */
@@ -62,6 +67,7 @@ export interface ViewTexts {
   sort: string;
   group: string;
   properties: string;
+  calendar: string;
 }
 
 export const VIEW_TEXT_NAMES = [
@@ -72,6 +78,7 @@ export const VIEW_TEXT_NAMES = [
   "sort",
   "group",
   "properties",
+  "calendar",
 ] as const satisfies (keyof ViewTexts)[];
 
 export function writeView(state: ViewState): ViewTexts {
@@ -83,6 +90,7 @@ export function writeView(state: ViewState): ViewTexts {
     sort: writeSorts(state.sorts) ?? "",
     group: state.groupBy,
     properties: state.properties?.join(",") ?? STANDARD_PROPERTIES,
+    calendar: state.calendarScale,
   };
 }
 
@@ -96,6 +104,10 @@ function isLayout(text: string): text is ViewLayout {
 
 export function readProperties(text: string): string[] | undefined {
   return text === STANDARD_PROPERTIES ? undefined : text.split(",").filter(Boolean);
+}
+
+export function readCalendarScale(text: string): CalendarScale {
+  return text === "week" ? "week" : DEFAULT_VIEW.calendarScale;
 }
 
 /** What the address shows: each part that it names, and the others as `saved` has them. */
@@ -122,6 +134,7 @@ export function findViewChanges(
     sort: keep("sort"),
     group: keep("group"),
     properties: keep("properties"),
+    calendar: keep("calendar"),
   };
 }
 
@@ -136,6 +149,7 @@ export function toViewState({ layout, definition }: SavedView): ViewState {
     sorts,
     groupBy,
     properties,
+    calendarScale: readCalendarScale(definition.options?.calendar?.scale ?? ""),
   };
 }
 
@@ -150,7 +164,17 @@ export function toViewDefinition(state: ViewState, former?: ViewDefinition): Vie
     sorts: [...sorts],
     groupBy,
     properties: properties && [...properties],
+    options: toViewOptions(state, former?.options),
   };
+}
+
+/** Holds a setting of a layout only once somebody chose it. */
+function toViewOptions(
+  { calendarScale }: ViewState,
+  former: ViewDefinition["options"],
+): ViewDefinition["options"] {
+  const isKept = readCalendarScale(former?.calendar?.scale ?? "") === calendarScale;
+  return isKept ? former : { ...former, calendar: { scale: calendarScale } };
 }
 
 /** The keys among the visible properties of a view that the user cannot use now. */

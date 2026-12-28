@@ -1,6 +1,7 @@
 package migration_test
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"slices"
@@ -222,6 +223,12 @@ func testQueryCursors(t *testing.T, a identityAdmin) {
 	}
 	if !strings.Contains(string(document), "2026-03-04") {
 		t.Fatalf("the cursor holds %s, want the due date to tamper with", document)
+	}
+	// Another identity would end the cursors that clients got from an earlier version.
+	identity := sha256.Sum256([]byte(`{"WorkspaceID":"` + s.w.ID + `","UserID":"` + s.w.OwnerID + `","Query":{"ProjectID":"","ListID":"","FolderID":"","Query":"","Archived":false,` +
+		`"Expression":null,"Sorts":[{"Field":"due_date","Descending":false}],"GroupBy":"","Group":null,"TimeZone":""}}`))
+	if want := base64.RawURLEncoding.EncodeToString(identity[:]); !strings.Contains(string(document), `"query":"`+want+`"`) {
+		t.Errorf("the cursor holds %s, want the query %s", document, want)
 	}
 	forged := func(old, changed string) string {
 		return base64.RawURLEncoding.EncodeToString([]byte(strings.Replace(string(document), old, changed, 1)))

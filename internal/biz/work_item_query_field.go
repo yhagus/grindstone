@@ -36,7 +36,7 @@ var kindOperators = map[QueryKind][]ConditionOperator{
 // QueryField is a field by which work items can be found.
 type QueryField struct {
 	// Key is that of a standard or custom field. No custom field has the key of a standard
-	// one, see isStandardFieldKey.
+	// one: isStandardFieldKey refuses it, or it has a character that no custom key can have.
 	Key  string
 	Kind QueryKind
 	// Several is set when a work item can have more than one value.
@@ -51,11 +51,14 @@ type QueryField struct {
 	sorts, groupable bool
 }
 
-// StatusEffectField is the CategoryEffect of the status of a work item.
-const StatusEffectField = "status_effect"
+// StatusEffectField is the CategoryEffect of the status of a work item. Workspaces can have a
+// custom field with any key that was free before this one came, so it has a dot, which no
+// custom key can have. Do the same for other standard fields to come.
+const StatusEffectField = "status.effect"
 
 // standardQueryFields are the standard fields that a query can name. For another one add an
-// entry here and its SQL to standardColumns in internal/data/work_item_query_column.go.
+// entry here and its SQL to standardColumns in internal/data/work_item_query_column.go. Its
+// order must not tell the viewer a name that they find nowhere else.
 var standardQueryFields = []QueryField{
 	{Key: titleField, Kind: QueriedText, open: true, filled: true, sorts: true},
 	{Key: DescriptionField, Kind: QueriedText},

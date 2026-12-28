@@ -954,7 +954,7 @@ unless it is the last page. The next page is the same request with that as `curs
 | Fields | Operators |
 | --- | --- |
 | `title`, `description`, `review_link` and custom texts, in any case | `contains`, `does_not_contain`, `equals`, `does_not_equal` |
-| `status`, `status_effect`, `type`, `priority`, `labels`, `project`, `list`, `parent`, custom selects and work items | `is_any_of`, `is_none_of` |
+| `status`, `status.effect`, `type`, `priority`, `labels`, `project`, `list`, `parent`, custom selects and work items | `is_any_of`, `is_none_of` |
 | `assignees`, `primary_assignee`, `created_by` and custom people, also with `me` | `is_any_of`, `is_none_of` |
 | `start_date`, `due_date`, `created_at`, `updated_at` and custom dates | `equals`, `does_not_equal`, `before`, `after`, `on_or_before`, `on_or_after`, `between` |
 | Custom numbers | `equals`, `does_not_equal`, `less_than`, `less_than_or_equal`, `greater_than`, `greater_than_or_equal`, `between` |
@@ -963,10 +963,13 @@ unless it is the last page. The next page is the same request with that as `curs
 
 - `is_none_of`, `does_not_contain` and `does_not_equal` also find what has no value.
 - `relativeDate` is a whole day, week or month, `offset` units after the present one. `equals` is within it, `before` before it
-  starts and `after` once it is over. A date compared with a moment is a whole day too. The time zone and the first day of the
-  week are those in the preferences of the caller. `timeZone` counts while they leave it to the device, and without both it is UTC.
+  starts and `after` once it is over. A date compared with a moment is a whole day too, also when the clocks change at its
+  midnight. The time zone and the first day of the week are those in the preferences of the caller. `timeZone` counts while
+  they leave it to the device, and without both it is UTC.
 - Up to 3 `sorts` order the work items. What has no value comes last either way, and equal ones the newest first. Priorities,
   types and options come in their order, statuses in that of their workflow, and people, labels and places by name.
+  A project, folder or list that the caller does not reach has no name for them, and neither have its labels. The order does not
+  tell it: such values come last either way like missing ones, and their groups follow the named ones by ID.
 - `groupBy` counts the work items by any field but texts, numbers and moments. One with several labels or people is in each of their
   groups, and `total` counts it once. `group` with the `value` of one shows only its items, and leaves `total` and `groups` as they are.
 - A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and

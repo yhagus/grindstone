@@ -41,6 +41,8 @@ func combined(parts []fragment, separator, otherwise string) fragment {
 type itemQuery struct {
 	access  RecordAccess
 	columns map[string]queryColumn
+	// reached is biz.ResolvedQuery.ReachedScopes.
+	reached []string
 }
 
 // column returns the column of f. The first time it becomes one of the work items.
@@ -62,6 +64,9 @@ func (q *itemQuery) column(f biz.QueryField) (queryColumn, error) {
 	}
 	// The key of a custom field can be longer than a name in PostgreSQL.
 	c.name = fmt.Sprintf("value_%d", n)
+	if c.placed {
+		c.rankArgs = []any{anyOf(q.reached)}
+	}
 	if f.Open() {
 		q.access.Open[c.name] = c.value
 	} else {
@@ -209,11 +214,11 @@ func (q *itemQuery) ofGroup(f biz.QueryField, value string) (fragment, error) {
 	}
 }
 
-func newItemQuery(matching biz.WorkItemFilter) itemQuery {
-	access := accessTo(matching)
+func newItemQuery(asked biz.ResolvedQuery) itemQuery {
+	access := accessTo(asked.WorkItemFilter)
 	access.ViewField = biz.ViewWorkItemField
 	access.Fields, access.Targets, access.Open = map[string]string{}, map[string]string{}, map[string]string{}
-	return itemQuery{access: access, columns: map[string]queryColumn{}}
+	return itemQuery{access: access, columns: map[string]queryColumn{}, reached: asked.ReachedScopes}
 }
 
 // matches selects the visible work items for which where holds as "item", with the columns
@@ -259,8 +264,11 @@ func (o itemOrder) after(position biz.ItemPosition) (fragment, error) {
 
 // MatchingWorkItems implements biz.WorkItemSnapshot.
 func (s *Store) MatchingWorkItems(ctx context.Context, actor biz.Actor, workspaceID string, asked biz.ResolvedQuery) ([]biz.WorkItem, *biz.ItemPosition, error) {
+	if asked.Limit < 1 {
+		return nil, nil, nil
+	}
 	db := s.db.WithContext(ctx)
-	q := newItemQuery(asked.WorkItemFilter)
+	q := newItemQuery(asked)
 	var wanted []fragment
 	if asked.Expression != nil {
 		where, err := q.expression(*asked.Expression)
@@ -329,7 +337,7 @@ func (s *Store) MatchingWorkItems(ctx context.Context, actor biz.Actor, workspac
 // CountMatchingWorkItems implements biz.WorkItemSnapshot.
 func (s *Store) CountMatchingWorkItems(ctx context.Context, actor biz.Actor, workspaceID string, asked biz.ResolvedQuery) (int, []biz.ItemGroup, error) {
 	db := s.db.WithContext(ctx)
-	q := newItemQuery(asked.WorkItemFilter)
+	q := newItemQuery(asked)
 	where := fragment{sql: "true"}
 	if asked.Expression != nil {
 		var err error

@@ -187,6 +187,8 @@ func (r RefusedQuery) Error() string {
 // queryViewer is for whom and when a query runs.
 type queryViewer struct {
 	userID string
+	// access covers the workspace without the Trash.
+	access AccessState
 	// fields are those that the viewer may use, by key.
 	fields map[string]QueryField
 	// now is in the time zone of the viewer.
@@ -346,10 +348,27 @@ func (v queryViewer) period(f QueryField, o ConditionOperand) (_ Period, valid b
 	if f.Kind == QueriedDate {
 		return Period{from.Format(time.DateOnly), to.Format(time.DateOnly)}, datable(from) && datable(to)
 	}
-	midnight := func(day time.Time) time.Time {
-		return time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, v.now.Location())
+	return momentPeriod(startOfDay(from, v.now.Location()), startOfDay(to, v.now.Location()))
+}
+
+// startOfDay returns the first moment in zone of day, which is one as civilDay returns it. That is not always midnight: some time
+// zones change their clocks then, so that a day has no midnight or two.
+func startOfDay(day time.Time, zone *time.Location) time.Time {
+	at := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, zone)
+	changed, next := at.ZoneBounds()
+	if civilDay(at).Before(day) {
+		// There is no midnight, and time.Date returned a moment of the day before.
+		return next
 	}
-	return momentPeriod(midnight(from), midnight(to))
+	if changed.IsZero() {
+		return at
+	}
+	_, offset := at.Zone()
+	_, former := changed.Add(-time.Second).Zone()
+	if first := at.Add(time.Duration(offset-former) * time.Second); first.Before(changed) && first.Before(at) {
+		return first
+	}
+	return at
 }
 
 func momentPeriod(from, to time.Time) (_ Period, valid bool) {

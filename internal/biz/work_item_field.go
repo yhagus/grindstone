@@ -219,6 +219,8 @@ type itemFieldEditor struct {
 	// may not view the work item with an ID.
 	views func(key string) bool
 	hides func(id string) bool
+	// keptAssigneeIDs may stay assigned in any case, because the actor did not name them.
+	keptAssigneeIDs []string
 	// isNew is set for a creation, which has to fill in every required field. A work item
 	// that lacks one already can do without.
 	isNew bool

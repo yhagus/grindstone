@@ -1,12 +1,14 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"grindstone/internal/biz"
 )
@@ -65,6 +67,8 @@ var fieldFailures = []struct {
 	{biz.UnknownLabel, "labelIds", "Name labels of the project"},
 	{biz.AssigneeIneligible, "assignees", "Name members who can see the work item"},
 	{biz.UnassignedPrimary, "assignees", "The primary assignee has to be one of them"},
+	{biz.ItemLabelLimit, "labelIds", "A work item has up to 50 labels"},
+	{biz.AssigneeLimit, "assignees", "A work item has up to 50 assignees"},
 	{biz.InvalidStartDate, "startDate", "Write a date as YYYY-MM-DD"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
@@ -110,6 +114,7 @@ var entryLists = map[biz.EntryKind]string{
 	biz.OptionEntry:      "config.options",
 	biz.ActivationEntry:  "fields",
 	biz.SubItemEntry:     "item.children",
+	biz.EditedItemEntry:  "items",
 }
 
 // asViolations returns err, or what it says about fields of the request.
@@ -127,6 +132,9 @@ func asViolations(err error) error {
 	}
 	if _, ok := errors.AsType[biz.RefusedDefinition](err); ok {
 		prefix = "definition."
+	}
+	if _, ok := errors.AsType[biz.RefusedChanges](err); ok {
+		prefix = "changes."
 	}
 	found := violations{}
 	if refused, ok := errors.AsType[biz.RefusedValues](err); ok {
@@ -198,6 +206,9 @@ func describe(err error) problem {
 	if unconfirmed, ok := errors.AsType[biz.UnconfirmedSubItems](err); ok {
 		p.Details = []detail{{Field: "confirmed", Errors: []string{"Accept the unfinished sub-items"}, UnfinishedSubItems: describeUnfinished(unconfirmed.Unfinished)}}
 	}
+	if refused, ok := errors.AsType[biz.RefusedEdits](err); ok {
+		p.Details = refusedEditDetails(refused)
+	}
 	if unmapped, ok := errors.AsType[biz.UnmappedMove](err); ok {
 		p.Details = unmappedDetails(unmapped)
 	}
@@ -223,7 +234,7 @@ func describe(err error) problem {
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
 		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
-		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems,
+		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems, biz.WorkItemEditsRefused,
 		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
@@ -284,6 +295,37 @@ func unmappedDetails(unmapped biz.UnmappedMove) []detail {
 		open.add("acceptDiscarded", "Accept what the work items lose")
 	}
 	return open.details()
+}
+
+// editFailures are what the client is told about a work item that stops a change of several,
+// where the failure has no details of its own.
+var editFailures = map[string]string{
+	string(biz.NotFound):         "Name a work item that you can see",
+	string(biz.Forbidden):        "You may not make this change here",
+	string(biz.StatusChanged):    "The status changed after you saw it",
+	string(biz.WorkItemChanged):  "The work item changed after you saw it",
+	string(biz.ProjectArchived):  "The project is archived",
+	string(biz.WorkItemArchived): "The work item is archived",
+}
+
+// refusedEditDetails says of each work item in the request that stops the change what
+// describe would say of it alone.
+func refusedEditDetails(refused biz.RefusedEdits) []detail {
+	var details []detail
+	for _, entry := range refused {
+		at, p := fmt.Sprintf("%s.%d", entryLists[entry.Kind], entry.Index), describe(entry)
+		if len(p.Details) == 0 {
+			p.Details = []detail{{Field: at, Errors: []string{cmp.Or(editFailures[p.Code], p.Message)}}}
+		}
+		for _, d := range p.Details {
+			if d.Field != at && !strings.HasPrefix(d.Field, at+".") {
+				d.Field = at + "." + d.Field
+			}
+			d.Code = p.Code
+			details = append(details, d)
+		}
+	}
+	return details
 }
 
 func describeUnfinished(s biz.UnfinishedSubItems) *unfinishedSubItems {

@@ -339,6 +339,12 @@ func testLockOrder(t *testing.T) {
 					impact, _ := s.foreseeMove(t, s.owner, there.list.ID, 200, "", items...)
 					return "POST", "work-item-moves", relocationBody(there.list.ID, impact.Revision, "", items...)
 				}},
+				{"several", 200, func(l stockedList, w, _ workflow, last workItem) (method, path, body string) {
+					// The other project has a larger ID, and its work item comes first.
+					other := s.itemsIn(t, "BY"+l.project.Identifier, w)
+					away := s.newItem(t, other.list.ID, "Away", "")
+					return "POST", "work-item-edits", editsBody(`"title":"Renamed","assignees":[],"primaryAssigneeId":""`, append([]workItem{away}, s.foundItems(t, s.owner, "listId="+l.list.ID)...)...)
+				}},
 				{"shelve", 200, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
 					parent := above(l)
 					return "POST", "work-items/" + parent.ID + "/archive", `{"updatedAt":"` + written(parent.UpdatedAt) + `"}`

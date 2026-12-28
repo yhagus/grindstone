@@ -13,11 +13,19 @@ type WorkItemPatch struct {
 	// From is the UpdatedAt of the state that the changes started from.
 	From time.Time
 	WorkItemValues
+	// Labels and Assignees leave alone what they do not name, where LabelIDs and AssigneeIDs
+	// name the only ones.
+	Labels, Assignees ReferenceChange
 	// StatusID is another status, or nil. ExpectedStatusID is the one that the actor saw.
 	StatusID         *string
 	ExpectedStatusID string
 	// Confirmed accepts unfinished sub-items.
 	Confirmed bool
+	// along are the IDs of the work items that get StatusID in the same transaction.
+	along []string
+	// keptAssigneeIDs are those of AssigneeIDs who are assigned already and whom Assignees does
+	// not name.
+	keptAssigneeIDs []string
 }
 
 // editedFields returns the keys of the fields for which patch, which is canonical, needs a
@@ -102,62 +110,11 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		if err != nil {
 			return err
 		}
-		before, err := readForChange(ctx, w, actor, workspace.ID, id)
+		e, err := uc.planEdit(ctx, w, actor, workspace.ID, id, patch, event.Details)
 		if err != nil {
 			return err
 		}
-		defined, err := w.CustomFields(ctx, workspace.ID)
-		if err != nil {
-			return err
-		}
-		standard, custom, err := patch.editedFields(ctx, before, defined)
-		if err != nil {
-			return err
-		}
-		edited, moves := append(append([]string{}, standard...), custom...), patch.movesFrom(before.Status.ID)
-		event.Details["fields"] = edited
-		if moves {
-			event.Details["from_status_id"], event.Details["to_status_id"] = patch.ExpectedStatusID, *patch.StatusID
-		}
-		if err := patch.requireRights(before, edited, moves); err != nil {
-			return err
-		}
-		if !sameRevision(patch.From, before.UpdatedAt) {
-			return WorkItemChanged
-		}
-		after, err := uc.edited(ctx, w, actor, patch, before, custom)
-		if err != nil {
-			return err
-		}
-		kind := ItemUpdated
-		if moves {
-			kind = ItemTransitioned
-			relationships, err := w.Relationships(ctx, workspace.ID, before.ID)
-			if err != nil {
-				return err
-			}
-			subItems, err := w.SubItems(ctx, workspace.ID, before.ID)
-			if err != nil {
-				return err
-			}
-			after.Status, err = RequireTransition(ctx, w, actor, workspace.ID, SubmittedTransition{Resource: before.resource(), ListID: before.ListID,
-				StatusID: before.Status.ID, ExpectedStatusID: patch.ExpectedStatusID, ToStatusID: *patch.StatusID, Item: after.transitionItem(relationships, subItems), Confirmed: patch.Confirmed})
-			if err != nil {
-				return err
-			}
-		}
-		changes := itemChanges(before.WorkItem, after)
-		if len(changes) == 0 {
-			saved = before
-			return nil
-		}
-		if err := w.UpdateWorkItem(ctx, after); err != nil {
-			return err
-		}
-		if err := w.SaveFieldValues(ctx, workspace.ID, ChangedValues{after, custom}); err != nil {
-			return err
-		}
-		if err := uc.recordItemActivity(ctx, w, kind, after, actor, changes); err != nil {
+		if err := uc.saveEdits(ctx, w, actor, workspace.ID, e); err != nil {
 			return err
 		}
 		// The change can take away what allowed it, such as an assignment.
@@ -168,6 +125,95 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		return ReachedWorkItem{}, err
 	}
 	return saved, nil
+}
+
+// itemEdit is a permitted change of a work item before it is stored.
+type itemEdit struct {
+	after WorkItem
+	kind  ActivityKind
+	// custom are the keys of the custom fields that the actor changes.
+	custom []string
+	// changes are empty when after is the present state.
+	changes []FieldChange
+}
+
+// planEdit judges patch, which is canonical, for the work item with id and stores nothing.
+// attempt gets what the actor tried, for the audit trail. planEdit returns from
+// requireRights on what Update does.
+func (uc WorkItemUsecase) planEdit(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID, id string, patch WorkItemPatch, attempt map[string]any) (itemEdit, error) {
+	before, err := readForChange(ctx, w, actor, workspaceID, id)
+	if err != nil {
+		return itemEdit{}, err
+	}
+	patch = patch.resolved(before.WorkItem)
+	defined, err := w.CustomFields(ctx, workspaceID)
+	if err != nil {
+		return itemEdit{}, err
+	}
+	standard, custom, err := patch.editedFields(ctx, before, defined)
+	if err != nil {
+		return itemEdit{}, err
+	}
+	edited, moves := append(append([]string{}, standard...), custom...), patch.movesFrom(before.Status.ID)
+	attempt["fields"] = edited
+	if moves {
+		attempt["from_status_id"], attempt["to_status_id"] = patch.ExpectedStatusID, *patch.StatusID
+	}
+	if err := patch.requireRights(before, edited, moves); err != nil {
+		return itemEdit{}, err
+	}
+	if !sameRevision(patch.From, before.UpdatedAt) {
+		return itemEdit{}, WorkItemChanged
+	}
+	after, err := uc.edited(ctx, w, actor, patch, before, custom)
+	if err != nil {
+		return itemEdit{}, err
+	}
+	kind := ItemUpdated
+	if moves {
+		kind = ItemTransitioned
+		relationships, err := w.Relationships(ctx, workspaceID, before.ID)
+		if err != nil {
+			return itemEdit{}, err
+		}
+		subItems, err := w.SubItems(ctx, workspaceID, before.ID)
+		if err != nil {
+			return itemEdit{}, err
+		}
+		after.Status, err = RequireTransition(ctx, w, actor, workspaceID, SubmittedTransition{Resource: before.resource(), ListID: before.ListID,
+			StatusID: before.Status.ID, ExpectedStatusID: patch.ExpectedStatusID, ToStatusID: *patch.StatusID, Item: after.transitionItem(relationships, subItems), Along: patch.along, Confirmed: patch.Confirmed})
+		if err != nil {
+			return itemEdit{}, err
+		}
+	}
+	return itemEdit{after: after, kind: kind, custom: custom, changes: itemChanges(before.WorkItem, after)}, nil
+}
+
+// saveEdits stores edits of the workspace that change something. The history of each work
+// item gets one entry, and an outbox event announces it.
+func (uc WorkItemUsecase) saveEdits(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID string, edits ...itemEdit) error {
+	var values []ChangedValues
+	var activities []WorkItemActivity
+	for _, e := range edits {
+		if len(e.changes) == 0 {
+			continue
+		}
+		if err := w.UpdateWorkItem(ctx, e.after); err != nil {
+			return err
+		}
+		a, err := newItemActivity(e.kind, e.after, actor, e.changes)
+		if err != nil {
+			return err
+		}
+		values, activities = append(values, ChangedValues{e.after, e.custom}), append(activities, a)
+	}
+	if len(activities) == 0 {
+		return nil
+	}
+	if err := w.SaveFieldValues(ctx, workspaceID, values...); err != nil {
+		return err
+	}
+	return uc.recordActivities(ctx, w, workspaceID, activities)
 }
 
 // readForChange returns the work item with id and what the actor may do with it, also when
@@ -202,7 +248,7 @@ func (uc WorkItemUsecase) edited(ctx context.Context, w WorkItemWriter, actor Ac
 		return WorkItem{}, err
 	}
 	custom := newItemFieldEditor(w, actor, before.fields)
-	custom.views, custom.hides = before.Views, before.hides
+	custom.views, custom.hides, custom.keptAssigneeIDs = before.Views, before.hides, patch.keptAssigneeIDs
 	return patch.valued(ctx, custom, place.fields(), settings, before.WorkItem, keys)
 }
 

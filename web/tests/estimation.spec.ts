@@ -419,6 +419,23 @@ test("shows an estimate to somebody who reaches only a folder of the project", a
   );
 });
 
+test("reads out that a scale needs a value", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await page.goto(`/${workspace.slug}/work-item-settings/estimation`);
+  await submitSignInForm(page, owner);
+  const creation = page
+    .getByRole("region", { name: "Create an estimation scale", exact: true })
+    .locator("form");
+  await creation.getByLabel("Name", { exact: true }).fill("Risk");
+  await creation.getByRole("button", { name: "Create" }).click();
+  const addValue = creation.getByRole("button", { name: "Add value" });
+  await expect(addValue).toBeFocused();
+  await expect(addValue).toHaveAccessibleDescription(
+    "Add at least one value, and give each one a label of up to 100 characters.",
+  );
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`fits estimation on a phone in the ${theme} theme`, async ({ page, request }) => {
     const owner = await createUser(request, ["user"]);

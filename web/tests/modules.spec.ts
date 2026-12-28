@@ -463,6 +463,147 @@ test("marks the section of a project whose page or part is open", async ({ page,
   await expect(current).toHaveText(["Overview"]);
 });
 
+test("says why nothing was added when the only other module is gone", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const { website, launch } = await planWork(request, workspace, owner, async (planner) => {
+    const project = await planner.createProject("Website", "WEB");
+    await planner.createItem(project, "Write the copy");
+    return { website: project, launch: await planner.createModule(project, { name: "Launch" }) };
+  });
+  await page.goto(`/${workspace.slug}/work-items/WEB-1`);
+  await submitSignInForm(page, owner);
+  const property = modulesOf(page);
+  await property.getByRole("button", { name: "Add to a module" }).click();
+  await property.getByRole("combobox", { name: "Module" }).selectOption({ index: 1 });
+  await planWork(request, workspace, owner, (planner) => planner.archiveModule(website, launch));
+  await property.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(
+    property.getByText("There is no other module that you could add this work item to."),
+  ).toBeVisible();
+  await expect(property.getByRole("alert")).toContainText("this module is archived");
+});
+
+test("reads out what is wrong with the links as a whole", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await planWork(request, workspace, owner, (planner) => planner.createProject("Website", "WEB"));
+  await page.goto(`/${workspace.slug}/projects/WEB/modules`);
+  await submitSignInForm(page, owner);
+  const form = creationForm(page);
+  await form.getByLabel("Name", { exact: true }).fill("Launch");
+  const addLink = form.getByRole("button", { name: "Add link" });
+  await addLink.click();
+  await form.getByLabel("Address").fill("https://example.com/design");
+  await form.getByRole("button", { name: "Create module" }).click();
+  await expect(addLink).toBeFocused();
+  await expect(addLink).toHaveAccessibleDescription(
+    "Give every link a title of up to 200 characters and an address.",
+  );
+});
+
+test("keeps one work item the same in two modules and two cycles", async ({
+  page,
+  request,
+  browser,
+}) => {
+  const owner = await createUser(request, ["user"], "Grace Hopper");
+  const guest = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const plan = await planWork(request, workspace, owner, async (planner) => {
+    const website = await planner.createProject("Website", "WEB");
+    const shop = await planner.createProject("Shop", "SHOP");
+    const folder = await planner.createFolder(website, "Copy");
+    const copy = await planner.createItem(folder.project, "Write the copy", {
+      assignees: ["Grace Hopper"],
+    });
+    const photos = await planner.createItem(website, "Take the photos");
+    await planner.createItem(shop, "Write the prices");
+    await planner.createItem(website, "Write the terms");
+    const items = [copy, photos];
+    const january = await planner.createCycle(
+      website,
+      "January",
+      ["2027-01-04", "2027-01-15"],
+      items,
+    );
+    await planner.createCycle(website, "February", ["2027-02-01", "2027-02-12"], items);
+    const launch = await planner.createModule(website, { name: "Launch" }, items);
+    const guide = await planner.createModule(website, { name: "Guide" }, items);
+    return { website, folder, copy, january, launch, guide };
+  });
+  await addMember(request, workspace, owner, guest);
+  const role = await createRole(request, workspace, owner, "Reader", [
+    "folder.view",
+    "work_item.view",
+    "work_item.view_field",
+  ]);
+  await assignRoles(request, workspace, owner, guest, [role], plan.folder.id);
+  const project = `/${workspace.slug}/projects/${plan.website.id}`;
+  const launchPath = `${project}/modules/${plan.launch.id}`;
+  const guidePath = `${project}/modules/${plan.guide.id}`;
+  const cyclePath = `${project}/cycles/${plan.january.id}`;
+  const context = await browser.newContext({ locale: "en-US" });
+  const guestPage = await context.newPage();
+  await guestPage.goto(launchPath);
+  await submitSignInForm(guestPage, guest);
+  await expect(readCounts(guestPage).nth(2)).toHaveText("Not started1");
+
+  // It leaves one module. The other one, the cycles and its place stay.
+  await page.goto(launchPath);
+  await submitSignInForm(page, owner);
+  await itemsOf(page).getByRole("button", { name: "Remove: WEB-1: Write the copy" }).click();
+  await expect(itemsOf(page).getByText("WEB-1: Write the copy is removed.")).toBeVisible();
+  await expect(readCounts(page).nth(2)).toHaveText("Not started1");
+  await guestPage.goto(guidePath);
+  await expect(readCounts(guestPage).nth(2)).toHaveText("Not started1");
+  await guestPage.goto(launchPath);
+  await expect(
+    guestPage.getByRole("heading", { name: "This module is not available" }),
+  ).toBeVisible();
+
+  // The other one is archived and restored.
+  await page.goto(guidePath);
+  await page.getByRole("button", { name: "Archive: Guide" }).click();
+  await expect(page.getByText("Guide is archived.")).toBeVisible();
+  await page.goto(`/${workspace.slug}/work-items/WEB-1`);
+  const cycles = page.getByRole("main").getByRole("group", { name: "Cycles", exact: true });
+  await expect(modulesOf(page)).toContainText("None");
+  await expect(cycles.getByRole("link")).toHaveText(["January", "February"]);
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "List of Copy" }).first(),
+  ).toBeVisible();
+  await page.goto(guidePath);
+  await page.getByRole("button", { name: "Restore: Guide" }).click();
+  await expect(page.getByText("Guide is restored.")).toBeVisible();
+  await expect(readCounts(page).nth(2)).toHaveText("Not started2");
+  await guestPage.goto(guidePath);
+  await expect(readCounts(guestPage).nth(2)).toHaveText("Not started1");
+  await page.goto(`/${workspace.slug}/work-items/WEB-1`);
+  await expect(modulesOf(page).getByRole("link")).toHaveText(["Guide"]);
+
+  await page.goto(cyclePath);
+  await expect(readCounts(page).nth(2)).toHaveText("Not started2");
+  const workload = page.getByRole("region", { name: "Workload", exact: true });
+  await expect(workload.getByText("Grace Hopper").locator("..")).toHaveText(
+    /Grace Hopper\s*1 work item$/,
+  );
+  await expect(workload.getByText("Nobody assigned").locator("..")).toHaveText(
+    /Nobody assigned\s*1 work item$/,
+  );
+  await context.close();
+
+  // A work item of another project is never on offer.
+  await page.goto(guidePath);
+  const items = itemsOf(page);
+  await items.getByRole("button", { name: "Add work items" }).click();
+  const search = items.getByRole("searchbox", { name: "Search by title or key" });
+  await search.fill("write");
+  await search.press("Enter");
+  await expect(items.getByRole("checkbox", { name: /^(WEB|SHOP)-/ })).toHaveCount(1);
+  await expect(items.getByRole("checkbox", { name: "WEB-3: Write the terms" })).toBeVisible();
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`fits modules on a phone in the ${theme} theme`, async ({ page, request }) => {
     const owner = await createUser(request, ["user"]);

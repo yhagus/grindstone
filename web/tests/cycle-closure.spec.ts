@@ -386,7 +386,9 @@ test("transfers later, once there is a cycle that can take the work", async ({ p
     const website = await planner.createProject("Website", "WEB");
     const photos = await planner.createItem(website, "Take the photos");
     const typos = await planner.createItem(website, "Fix the typos");
-    const january = await planner.createCycle(website, "January", JANUARY, [photos, typos]);
+    const prices = await planner.createItem(website, "Write the prices");
+    const items = [photos, typos, prices];
+    const january = await planner.createCycle(website, "January", JANUARY, items);
     await planner.startCycle(website, january);
     return { website, typos, january };
   });
@@ -411,9 +413,14 @@ test("transfers later, once there is a cycle that can take the work", async ({ p
   const february = await planWork(request, workspace, owner, async (planner) => {
     await planner.trashItem(plan.typos);
     await planner.createCycle(plan.website, "March", MARCH);
+    // The results stay as they were at the closure.
+    await planner.finishItem("WEB-3");
     return planner.createCycle(plan.website, "February", FEBRUARY);
   });
   await page.getByRole("button", { name: "Transfer unfinished work" }).click();
+  await expect(
+    dialog.getByText("3 work items that you may view were unfinished at the closure."),
+  ).toBeVisible();
   const destination = dialog.getByRole("combobox", { name: "Transfer unfinished work to" });
   await destination.selectOption({ label: "February (1 Feb 2027 to 12 Feb 2027, Planned)" });
   await planWork(request, workspace, owner, (planner) =>
@@ -428,15 +435,16 @@ test("transfers later, once there is a cycle that can take the work", async ({ p
   await dialog.getByRole("button", { name: "Transfer", exact: true }).click();
   await expect(
     page.getByText(
-      "1 work item moved to March. 1 unfinished work item stayed behind, because it is archived, in the Trash, in another project or in another active cycle.",
+      "1 work item moved to March. 2 work items stayed behind, because they are finished by now, archived, in the Trash, in another project or in another active cycle.",
     ),
   ).toBeVisible();
   const results = region(page, "Results");
   await expect(results.getByRole("listitem")).toHaveText([
+    /^WEB-3\s*Write the prices\s*Planned/,
     /^WEB-2\s*Fix the typos\s*Planned\s*In the Trash now/,
     /^WEB-1\s*Take the photos\s*Planned\s*Transferred/,
   ]);
-  await expect(results.getByRole("link")).toHaveText(["Take the photos"]);
+  await expect(results.getByRole("link")).toHaveText(["Write the prices", "Take the photos"]);
   await expect(page.getByRole("button", { name: "Transfer unfinished work" })).toHaveCount(0);
 });
 

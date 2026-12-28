@@ -12,6 +12,9 @@ export type UploadState =
   | { step: "cancelling" }
   | { step: "failed"; reason: unknown };
 
+/** The steps in which leaving would interrupt an upload. After a failure, there is nothing left to interrupt. */
+const RUNNING_STEPS: readonly UploadState["step"][] = ["waiting", "sending", "confirming"];
+
 /** A file that the user chose and that is not attached yet. */
 export interface AttachmentUpload {
   readonly id: number;
@@ -218,8 +221,9 @@ export function useAttachmentUploads(
     }
   }
 
-  const isUnfinished = computed(() => uploads.value.some(({ state }) => state.step !== "refused"));
-  reportUnsavedEdits(isUnfinished);
+  reportUnsavedEdits(
+    computed(() => uploads.value.some(({ state }) => RUNNING_STEPS.includes(state.step))),
+  );
   onScopeDispose(() => {
     const abandoned = uploads.value.filter(({ state }) => state.step !== "refused");
     uploads.value = [];

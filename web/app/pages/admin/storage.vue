@@ -7,7 +7,7 @@ const messages = useMessages(storageDiagnosticsMessages);
 useHead({ title: () => messages.value.title });
 
 const { $api } = useNuxtApp();
-const { locale } = useLocale();
+const { formatSize } = useFileSizes();
 const limitsTitleId = useId();
 
 const {
@@ -64,13 +64,13 @@ async function checkAgain(): Promise<void> {
           <div class="grid grid-cols-2 gap-x-4 py-3 sm:grid-cols-[12rem_1fr]">
             <dt class="font-medium">{{ messages.limits.maxFile }}</dt>
             <dd class="tabular-nums">
-              {{ formatBytes(diagnostics.limits.maxFileBytes, locale) }}
+              {{ formatSize(diagnostics.limits.maxFileBytes) }}
             </dd>
           </div>
           <div class="grid grid-cols-2 gap-x-4 py-3 sm:grid-cols-[12rem_1fr]">
             <dt class="font-medium">{{ messages.limits.workspaceQuota }}</dt>
             <dd class="tabular-nums">
-              {{ formatBytes(diagnostics.limits.workspaceQuotaBytes, locale) }}
+              {{ formatSize(diagnostics.limits.workspaceQuotaBytes) }}
             </dd>
           </div>
         </dl>

@@ -9,6 +9,7 @@ const STATES = ["complete", "pending", "reclaimable"] as const;
 
 const messages = useMessages(storageDiagnosticsMessages);
 const { locale } = useLocale();
+const { formatSize } = useFileSizes();
 const titleId = useId();
 </script>
 
@@ -22,7 +23,7 @@ const titleId = useId();
         class="grid grid-cols-2 gap-x-4 gap-y-1 py-3 sm:grid-cols-[12rem_6rem_1fr]"
       >
         <dt class="col-span-2 font-medium sm:col-span-1">{{ messages.usage[state].label }}</dt>
-        <dd class="tabular-nums">{{ formatBytes(usage[state].bytes, locale) }}</dd>
+        <dd class="tabular-nums">{{ formatSize(usage[state].bytes) }}</dd>
         <dd class="tabular-nums">
           {{ messages.usage.files(usage[state].files, usage[state].files.toLocaleString(locale)) }}
         </dd>

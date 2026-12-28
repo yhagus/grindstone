@@ -107,6 +107,7 @@
 # The generator does not say that a Struct has members, nor that any value can be null.
 | .definitions.v1WorkItemView.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.WorkItemServiceCreateWorkItemBody.properties.customFields.additionalProperties = {"x-nullable": true}
+| .definitions.CommentServiceConvertCommentBody.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.WorkItemServiceUpdateWorkItemBody.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.v1WorkItemChanges.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.v1SavedWorkItemValues.properties.customFields.additionalProperties = {"x-nullable": true}

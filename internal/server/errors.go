@@ -85,6 +85,7 @@ var fieldFailures = []struct {
 	{biz.InvalidModuleLink, "url", "Name an http or https address"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
+	{biz.CommentAssigneeIneligible, "userId", "Name a member who can see the work item"},
 	{biz.UnknownThread, "threadId", "Name the comment that started a thread of the work item"},
 	{biz.InvalidReminderTime, "localTime", "Name a date and time that is yet to come"},
 	{biz.UnknownReminderSource, "source", "Name a work item that you can view, or a comment of it"},

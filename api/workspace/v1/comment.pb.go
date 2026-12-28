@@ -11,6 +11,7 @@ import (
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	structpb "google.golang.org/protobuf/types/known/structpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	_ "grindstone/api/policy/v1"
 	reflect "reflect"
@@ -49,7 +50,18 @@ type CommentView struct {
 	CanReact  bool                    `protobuf:"varint,12,opt,name=can_react,json=canReact,proto3" json:"can_react,omitempty"`
 	CreatedAt *timestamppb.Timestamp  `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Changes with the body alone.
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Absent unless the comment is assigned.
+	Assignment *CommentView_Assignment `protobuf:"bytes,15,opt,name=assignment,proto3,oneof" json:"assignment,omitempty"`
+	// The work items that were created from the comment and that the caller may view, the oldest
+	// conversion first.
+	ConvertedItems []*CommentView_ConvertedItem `protobuf:"bytes,16,rep,name=converted_items,json=convertedItems,proto3" json:"converted_items,omitempty"`
+	// Whether the caller may assign the comment and end an assignment.
+	CanAssign bool `protobuf:"varint,17,opt,name=can_assign,json=canAssign,proto3" json:"can_assign,omitempty"`
+	// Whether the caller may complete and reopen the assignment.
+	CanComplete bool `protobuf:"varint,18,opt,name=can_complete,json=canComplete,proto3" json:"can_complete,omitempty"`
+	// Whether the caller may create a work item from the comment, wherever they may create one.
+	CanConvert    bool `protobuf:"varint,19,opt,name=can_convert,json=canConvert,proto3" json:"can_convert,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -180,6 +192,41 @@ func (x *CommentView) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *CommentView) GetAssignment() *CommentView_Assignment {
+	if x != nil {
+		return x.Assignment
+	}
+	return nil
+}
+
+func (x *CommentView) GetConvertedItems() []*CommentView_ConvertedItem {
+	if x != nil {
+		return x.ConvertedItems
+	}
+	return nil
+}
+
+func (x *CommentView) GetCanAssign() bool {
+	if x != nil {
+		return x.CanAssign
+	}
+	return false
+}
+
+func (x *CommentView) GetCanComplete() bool {
+	if x != nil {
+		return x.CanComplete
+	}
+	return false
+}
+
+func (x *CommentView) GetCanConvert() bool {
+	if x != nil {
+		return x.CanConvert
+	}
+	return false
 }
 
 // CommentReplies are some replies of a thread, the oldest first.
@@ -1238,6 +1285,457 @@ func (x *ReopenCommentThreadRequest) GetCommentId() string {
 	return ""
 }
 
+type AssignCommentRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ItemId      string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	CommentId   string                 `protobuf:"bytes,3,opt,name=comment_id,json=commentId,proto3" json:"comment_id,omitempty"`
+	// Somebody who may view the work item.
+	UserId        string `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AssignCommentRequest) Reset() {
+	*x = AssignCommentRequest{}
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AssignCommentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AssignCommentRequest) ProtoMessage() {}
+
+func (x *AssignCommentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AssignCommentRequest.ProtoReflect.Descriptor instead.
+func (*AssignCommentRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *AssignCommentRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *AssignCommentRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *AssignCommentRequest) GetCommentId() string {
+	if x != nil {
+		return x.CommentId
+	}
+	return ""
+}
+
+func (x *AssignCommentRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type UnassignCommentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ItemId        string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	CommentId     string                 `protobuf:"bytes,3,opt,name=comment_id,json=commentId,proto3" json:"comment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnassignCommentRequest) Reset() {
+	*x = UnassignCommentRequest{}
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnassignCommentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnassignCommentRequest) ProtoMessage() {}
+
+func (x *UnassignCommentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnassignCommentRequest.ProtoReflect.Descriptor instead.
+func (*UnassignCommentRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *UnassignCommentRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *UnassignCommentRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *UnassignCommentRequest) GetCommentId() string {
+	if x != nil {
+		return x.CommentId
+	}
+	return ""
+}
+
+type CompleteCommentAssignmentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ItemId        string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	CommentId     string                 `protobuf:"bytes,3,opt,name=comment_id,json=commentId,proto3" json:"comment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteCommentAssignmentRequest) Reset() {
+	*x = CompleteCommentAssignmentRequest{}
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteCommentAssignmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteCommentAssignmentRequest) ProtoMessage() {}
+
+func (x *CompleteCommentAssignmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteCommentAssignmentRequest.ProtoReflect.Descriptor instead.
+func (*CompleteCommentAssignmentRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *CompleteCommentAssignmentRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CompleteCommentAssignmentRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *CompleteCommentAssignmentRequest) GetCommentId() string {
+	if x != nil {
+		return x.CommentId
+	}
+	return ""
+}
+
+type ReopenCommentAssignmentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ItemId        string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	CommentId     string                 `protobuf:"bytes,3,opt,name=comment_id,json=commentId,proto3" json:"comment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReopenCommentAssignmentRequest) Reset() {
+	*x = ReopenCommentAssignmentRequest{}
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReopenCommentAssignmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReopenCommentAssignmentRequest) ProtoMessage() {}
+
+func (x *ReopenCommentAssignmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReopenCommentAssignmentRequest.ProtoReflect.Descriptor instead.
+func (*ReopenCommentAssignmentRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ReopenCommentAssignmentRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ReopenCommentAssignmentRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *ReopenCommentAssignmentRequest) GetCommentId() string {
+	if x != nil {
+		return x.CommentId
+	}
+	return ""
+}
+
+// ConvertCommentRequest describes the work item as CreateWorkItemRequest does.
+type ConvertCommentRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ItemId      string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	CommentId   string                 `protobuf:"bytes,3,opt,name=comment_id,json=commentId,proto3" json:"comment_id,omitempty"`
+	// Made by the client for one conversion. A repeated request with it answers the work item of the
+	// first one, whatever else it says.
+	ConversionKey string  `protobuf:"bytes,4,opt,name=conversion_key,json=conversionKey,proto3" json:"conversion_key,omitempty"`
+	ListId        string  `protobuf:"bytes,5,opt,name=list_id,json=listId,proto3" json:"list_id,omitempty"`
+	Title         string  `protobuf:"bytes,6,opt,name=title,proto3" json:"title,omitempty"`
+	StatusId      *string `protobuf:"bytes,7,opt,name=status_id,json=statusId,proto3,oneof" json:"status_id,omitempty"`
+	TypeId        *string `protobuf:"bytes,8,opt,name=type_id,json=typeId,proto3,oneof" json:"type_id,omitempty"`
+	// Empty for none. Without it the least urgent one.
+	PriorityId *string `protobuf:"bytes,9,opt,name=priority_id,json=priorityId,proto3,oneof" json:"priority_id,omitempty"`
+	// Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item
+	// becomes its label.
+	Description *string           `protobuf:"bytes,10,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	LabelIds    *WorkItemLabelIds `protobuf:"bytes,11,opt,name=label_ids,json=labelIds,proto3" json:"label_ids,omitempty"`
+	// Empty for nobody. Without it the default assignee of the project.
+	Assignees *WorkItemAssigneeIds `protobuf:"bytes,12,opt,name=assignees,proto3" json:"assignees,omitempty"`
+	// One of assignees. Empty for none.
+	PrimaryAssigneeId *string `protobuf:"bytes,13,opt,name=primary_assignee_id,json=primaryAssigneeId,proto3,oneof" json:"primary_assignee_id,omitempty"`
+	// YYYY-MM-DD. Empty for none.
+	StartDate *string `protobuf:"bytes,14,opt,name=start_date,json=startDate,proto3,oneof" json:"start_date,omitempty"`
+	// YYYY-MM-DD, not before start_date. Empty for none.
+	DueDate *string `protobuf:"bytes,15,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
+	// An http or https URL. Empty for none.
+	ReviewLink *string `protobuf:"bytes,16,opt,name=review_link,json=reviewLink,proto3,oneof" json:"review_link,omitempty"`
+	// Values by the key of a custom field. Null and an empty list are none.
+	CustomFields map[string]*structpb.Value `protobuf:"bytes,17,rep,name=custom_fields,json=customFields,proto3" json:"custom_fields,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// A work item of the same project, in any list. Empty for none.
+	ParentId *string `protobuf:"bytes,18,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	// A value of the scale of the project. Empty for none.
+	EstimateId    *string `protobuf:"bytes,19,opt,name=estimate_id,json=estimateId,proto3,oneof" json:"estimate_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConvertCommentRequest) Reset() {
+	*x = ConvertCommentRequest{}
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConvertCommentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConvertCommentRequest) ProtoMessage() {}
+
+func (x *ConvertCommentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConvertCommentRequest.ProtoReflect.Descriptor instead.
+func (*ConvertCommentRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ConvertCommentRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetCommentId() string {
+	if x != nil {
+		return x.CommentId
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetConversionKey() string {
+	if x != nil {
+		return x.ConversionKey
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetListId() string {
+	if x != nil {
+		return x.ListId
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetStatusId() string {
+	if x != nil && x.StatusId != nil {
+		return *x.StatusId
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetTypeId() string {
+	if x != nil && x.TypeId != nil {
+		return *x.TypeId
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetPriorityId() string {
+	if x != nil && x.PriorityId != nil {
+		return *x.PriorityId
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetLabelIds() *WorkItemLabelIds {
+	if x != nil {
+		return x.LabelIds
+	}
+	return nil
+}
+
+func (x *ConvertCommentRequest) GetAssignees() *WorkItemAssigneeIds {
+	if x != nil {
+		return x.Assignees
+	}
+	return nil
+}
+
+func (x *ConvertCommentRequest) GetPrimaryAssigneeId() string {
+	if x != nil && x.PrimaryAssigneeId != nil {
+		return *x.PrimaryAssigneeId
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetStartDate() string {
+	if x != nil && x.StartDate != nil {
+		return *x.StartDate
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetDueDate() string {
+	if x != nil && x.DueDate != nil {
+		return *x.DueDate
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetReviewLink() string {
+	if x != nil && x.ReviewLink != nil {
+		return *x.ReviewLink
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetCustomFields() map[string]*structpb.Value {
+	if x != nil {
+		return x.CustomFields
+	}
+	return nil
+}
+
+func (x *ConvertCommentRequest) GetParentId() string {
+	if x != nil && x.ParentId != nil {
+		return *x.ParentId
+	}
+	return ""
+}
+
+func (x *ConvertCommentRequest) GetEstimateId() string {
+	if x != nil && x.EstimateId != nil {
+		return *x.EstimateId
+	}
+	return ""
+}
+
 type CommentView_Reaction struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Reaction string                 `protobuf:"bytes,1,opt,name=reaction,proto3" json:"reaction,omitempty"`
@@ -1250,7 +1748,7 @@ type CommentView_Reaction struct {
 
 func (x *CommentView_Reaction) Reset() {
 	*x = CommentView_Reaction{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[17]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1262,7 +1760,7 @@ func (x *CommentView_Reaction) String() string {
 func (*CommentView_Reaction) ProtoMessage() {}
 
 func (x *CommentView_Reaction) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[17]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1299,11 +1797,143 @@ func (x *CommentView_Reaction) GetIsMine() bool {
 	return false
 }
 
+// Assignment is who has to follow the comment up.
+type CommentView_Assignment struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Assignee *WorkItemView_Person   `protobuf:"bytes,1,opt,name=assignee,proto3" json:"assignee,omitempty"`
+	// Absent once the account is deleted.
+	AssignedBy *WorkItemView_Person   `protobuf:"bytes,2,opt,name=assigned_by,json=assignedBy,proto3,oneof" json:"assigned_by,omitempty"`
+	AssignedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=assigned_at,json=assignedAt,proto3" json:"assigned_at,omitempty"`
+	// Absent while the follow-up is open.
+	CompletedAt   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=completed_at,json=completedAt,proto3,oneof" json:"completed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CommentView_Assignment) Reset() {
+	*x = CommentView_Assignment{}
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommentView_Assignment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommentView_Assignment) ProtoMessage() {}
+
+func (x *CommentView_Assignment) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommentView_Assignment.ProtoReflect.Descriptor instead.
+func (*CommentView_Assignment) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{0, 1}
+}
+
+func (x *CommentView_Assignment) GetAssignee() *WorkItemView_Person {
+	if x != nil {
+		return x.Assignee
+	}
+	return nil
+}
+
+func (x *CommentView_Assignment) GetAssignedBy() *WorkItemView_Person {
+	if x != nil {
+		return x.AssignedBy
+	}
+	return nil
+}
+
+func (x *CommentView_Assignment) GetAssignedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AssignedAt
+	}
+	return nil
+}
+
+func (x *CommentView_Assignment) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
+}
+
+type CommentView_ConvertedItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Key           string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CommentView_ConvertedItem) Reset() {
+	*x = CommentView_ConvertedItem{}
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommentView_ConvertedItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommentView_ConvertedItem) ProtoMessage() {}
+
+func (x *CommentView_ConvertedItem) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommentView_ConvertedItem.ProtoReflect.Descriptor instead.
+func (*CommentView_ConvertedItem) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{0, 2}
+}
+
+func (x *CommentView_ConvertedItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CommentView_ConvertedItem) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *CommentView_ConvertedItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
 var File_api_workspace_v1_comment_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_comment_proto_rawDesc = "" +
 	"\n" +
-	"\x1eapi/workspace/v1/comment.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc2\x05\n" +
+	"\x1eapi/workspace/v1/comment.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe3\n" +
+	"\n" +
 	"\vCommentView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12B\n" +
@@ -1323,12 +1953,36 @@ const file_api_workspace_v1_comment_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x1aU\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12M\n" +
+	"\n" +
+	"assignment\x18\x0f \x01(\v2(.api.workspace.v1.CommentView.AssignmentH\x01R\n" +
+	"assignment\x88\x01\x01\x12T\n" +
+	"\x0fconverted_items\x18\x10 \x03(\v2+.api.workspace.v1.CommentView.ConvertedItemR\x0econvertedItems\x12\x1d\n" +
+	"\n" +
+	"can_assign\x18\x11 \x01(\bR\tcanAssign\x12!\n" +
+	"\fcan_complete\x18\x12 \x01(\bR\vcanComplete\x12\x1f\n" +
+	"\vcan_convert\x18\x13 \x01(\bR\n" +
+	"canConvert\x1aU\n" +
 	"\bReaction\x12\x1a\n" +
 	"\breaction\x18\x01 \x01(\tR\breaction\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x17\n" +
-	"\ais_mine\x18\x03 \x01(\bR\x06isMineB\t\n" +
-	"\a_author\"\xbd\x01\n" +
+	"\ais_mine\x18\x03 \x01(\bR\x06isMine\x1a\xbe\x02\n" +
+	"\n" +
+	"Assignment\x12A\n" +
+	"\bassignee\x18\x01 \x01(\v2%.api.workspace.v1.WorkItemView.PersonR\bassignee\x12K\n" +
+	"\vassigned_by\x18\x02 \x01(\v2%.api.workspace.v1.WorkItemView.PersonH\x00R\n" +
+	"assignedBy\x88\x01\x01\x12;\n" +
+	"\vassigned_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"assignedAt\x12B\n" +
+	"\fcompleted_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampH\x01R\vcompletedAt\x88\x01\x01B\x0e\n" +
+	"\f_assigned_byB\x0f\n" +
+	"\r_completed_at\x1aG\n" +
+	"\rConvertedItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
+	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05titleB\t\n" +
+	"\a_authorB\r\n" +
+	"\v_assignment\"\xbd\x01\n" +
 	"\x0eCommentReplies\x123\n" +
 	"\x05items\x18\x01 \x03(\v2\x1d.api.workspace.v1.CommentViewR\x05items\x12,\n" +
 	"\x0fprevious_cursor\x18\x02 \x01(\tH\x00R\x0epreviousCursor\x88\x01\x01\x12$\n" +
@@ -1433,7 +2087,73 @@ const file_api_workspace_v1_comment_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x1d\n" +
 	"\n" +
-	"comment_id\x18\x03 \x01(\tR\tcommentId2\xda\x12\n" +
+	"comment_id\x18\x03 \x01(\tR\tcommentId\"\x94\x01\n" +
+	"\x14AssignCommentRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x1d\n" +
+	"\n" +
+	"comment_id\x18\x03 \x01(\tR\tcommentId\x12!\n" +
+	"\auser_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06userId\"s\n" +
+	"\x16UnassignCommentRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x1d\n" +
+	"\n" +
+	"comment_id\x18\x03 \x01(\tR\tcommentId\"}\n" +
+	" CompleteCommentAssignmentRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x1d\n" +
+	"\n" +
+	"comment_id\x18\x03 \x01(\tR\tcommentId\"{\n" +
+	"\x1eReopenCommentAssignmentRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x1d\n" +
+	"\n" +
+	"comment_id\x18\x03 \x01(\tR\tcommentId\"\x9a\v\n" +
+	"\x15ConvertCommentRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x1d\n" +
+	"\n" +
+	"comment_id\x18\x03 \x01(\tR\tcommentId\x12/\n" +
+	"\x0econversion_key\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\rconversionKey\x12!\n" +
+	"\alist_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06listId\x12 \n" +
+	"\x05title\x18\x06 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xf4\x03R\x05title\x12*\n" +
+	"\tstatus_id\x18\a \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\bstatusId\x88\x01\x01\x12&\n" +
+	"\atype_id\x18\b \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x01R\x06typeId\x88\x01\x01\x12d\n" +
+	"\vpriority_id\x18\t \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\x02R\n" +
+	"priorityId\x88\x01\x01\x120\n" +
+	"\vdescription\x18\n" +
+	" \x01(\tB\t\xbaH\x06r\x04\x18І\x03H\x03R\vdescription\x88\x01\x01\x12?\n" +
+	"\tlabel_ids\x18\v \x01(\v2\".api.workspace.v1.WorkItemLabelIdsR\blabelIds\x12C\n" +
+	"\tassignees\x18\f \x01(\v2%.api.workspace.v1.WorkItemAssigneeIdsR\tassignees\x12s\n" +
+	"\x13primary_assignee_id\x18\r \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\x04R\x11primaryAssigneeId\x88\x01\x01\x12+\n" +
+	"\n" +
+	"start_date\x18\x0e \x01(\tB\a\xbaH\x04r\x02\x18\n" +
+	"H\x05R\tstartDate\x88\x01\x01\x12'\n" +
+	"\bdue_date\x18\x0f \x01(\tB\a\xbaH\x04r\x02\x18\n" +
+	"H\x06R\adueDate\x88\x01\x01\x12.\n" +
+	"\vreview_link\x18\x10 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10H\aR\n" +
+	"reviewLink\x88\x01\x01\x12\x85\x01\n" +
+	"\rcustom_fields\x18\x11 \x03(\v29.api.workspace.v1.ConvertCommentRequest.CustomFieldsEntryB%\xbaH\"\x9a\x01\x1f\x10\xc8\x01\"\x1ar\x182\x16^[a-z][a-z0-9_]{0,63}$R\fcustomFields\x12`\n" +
+	"\tparent_id\x18\x12 \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\bR\bparentId\x88\x01\x01\x12d\n" +
+	"\vestimate_id\x18\x13 \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\tR\n" +
+	"estimateId\x88\x01\x01\x1aW\n" +
+	"\x11CustomFieldsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
+	"\x05value\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05value:\x028\x01B\f\n" +
+	"\n" +
+	"_status_idB\n" +
+	"\n" +
+	"\b_type_idB\x0e\n" +
+	"\f_priority_idB\x0e\n" +
+	"\f_descriptionB\x16\n" +
+	"\x14_primary_assignee_idB\r\n" +
+	"\v_start_dateB\v\n" +
+	"\t_due_dateB\x0e\n" +
+	"\f_review_linkB\f\n" +
+	"\n" +
+	"_parent_idB\x0e\n" +
+	"\f_estimate_id2\xe9\x1a\n" +
 	"\x0eCommentService\x12\xc5\x01\n" +
 	"\x12ListCommentThreads\x12+.api.workspace.v1.ListCommentThreadsRequest\x1a,.api.workspace.v1.ListCommentThreadsResponse\"T\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02H\x12F/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comment-threads\x12\xc1\x01\n" +
 	"\x10GetCommentThread\x12).api.workspace.v1.GetCommentThreadRequest\x1a\x1f.api.workspace.v1.CommentThread\"a\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02U\x12S/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/thread\x12\xc7\x01\n" +
@@ -1446,7 +2166,12 @@ const file_api_workspace_v1_comment_proto_rawDesc = "" +
 	"\x10PinCommentThread\x12).api.workspace.v1.PinCommentThreadRequest\x1a\x1f.api.workspace.v1.CommentThread\"^\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02R\x1aP/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/pin\x12\xc2\x01\n" +
 	"\x12UnpinCommentThread\x12+.api.workspace.v1.UnpinCommentThreadRequest\x1a\x1f.api.workspace.v1.CommentThread\"^\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02R*P/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/pin\x12\xcd\x01\n" +
 	"\x14ResolveCommentThread\x12-.api.workspace.v1.ResolveCommentThreadRequest\x1a\x1f.api.workspace.v1.CommentThread\"e\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02Y\x1aW/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/resolution\x12\xcb\x01\n" +
-	"\x13ReopenCommentThread\x12,.api.workspace.v1.ReopenCommentThreadRequest\x1a\x1f.api.workspace.v1.CommentThread\"e\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02Y*W/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/resolutionB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
+	"\x13ReopenCommentThread\x12,.api.workspace.v1.ReopenCommentThreadRequest\x1a\x1f.api.workspace.v1.CommentThread\"e\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02Y*W/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/resolution\x12\xc0\x01\n" +
+	"\rAssignComment\x12&.api.workspace.v1.AssignCommentRequest\x1a\x1d.api.workspace.v1.CommentView\"h\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02\\:\x01*\x1aW/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment\x12\xc1\x01\n" +
+	"\x0fUnassignComment\x12(.api.workspace.v1.UnassignCommentRequest\x1a\x1d.api.workspace.v1.CommentView\"e\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02Y*W/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment\x12\xe0\x01\n" +
+	"\x19CompleteCommentAssignment\x122.api.workspace.v1.CompleteCommentAssignmentRequest\x1a\x1d.api.workspace.v1.CommentView\"p\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02d\x1ab/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment/completion\x12\xdc\x01\n" +
+	"\x17ReopenCommentAssignment\x120.api.workspace.v1.ReopenCommentAssignmentRequest\x1a\x1d.api.workspace.v1.CommentView\"p\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02d*b/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment/completion\x12\xc3\x01\n" +
+	"\x0eConvertComment\x12'.api.workspace.v1.ConvertCommentRequest\x1a\x1e.api.workspace.v1.WorkItemView\"h\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02\\:\x01*\"W/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/work-itemsB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
 var (
 	file_api_workspace_v1_comment_proto_rawDescOnce sync.Once
@@ -1460,74 +2185,106 @@ func file_api_workspace_v1_comment_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_comment_proto_rawDescData
 }
 
-var file_api_workspace_v1_comment_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_api_workspace_v1_comment_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_api_workspace_v1_comment_proto_goTypes = []any{
-	(*CommentView)(nil),                  // 0: api.workspace.v1.CommentView
-	(*CommentReplies)(nil),               // 1: api.workspace.v1.CommentReplies
-	(*CommentThread)(nil),                // 2: api.workspace.v1.CommentThread
-	(*ListCommentThreadsRequest)(nil),    // 3: api.workspace.v1.ListCommentThreadsRequest
-	(*ListCommentThreadsResponse)(nil),   // 4: api.workspace.v1.ListCommentThreadsResponse
-	(*GetCommentThreadRequest)(nil),      // 5: api.workspace.v1.GetCommentThreadRequest
-	(*ListCommentRepliesRequest)(nil),    // 6: api.workspace.v1.ListCommentRepliesRequest
-	(*CreateCommentRequest)(nil),         // 7: api.workspace.v1.CreateCommentRequest
-	(*UpdateCommentRequest)(nil),         // 8: api.workspace.v1.UpdateCommentRequest
-	(*DeleteCommentRequest)(nil),         // 9: api.workspace.v1.DeleteCommentRequest
-	(*DeleteCommentResponse)(nil),        // 10: api.workspace.v1.DeleteCommentResponse
-	(*AddCommentReactionRequest)(nil),    // 11: api.workspace.v1.AddCommentReactionRequest
-	(*RemoveCommentReactionRequest)(nil), // 12: api.workspace.v1.RemoveCommentReactionRequest
-	(*PinCommentThreadRequest)(nil),      // 13: api.workspace.v1.PinCommentThreadRequest
-	(*UnpinCommentThreadRequest)(nil),    // 14: api.workspace.v1.UnpinCommentThreadRequest
-	(*ResolveCommentThreadRequest)(nil),  // 15: api.workspace.v1.ResolveCommentThreadRequest
-	(*ReopenCommentThreadRequest)(nil),   // 16: api.workspace.v1.ReopenCommentThreadRequest
-	(*CommentView_Reaction)(nil),         // 17: api.workspace.v1.CommentView.Reaction
-	(*WorkItemView_Person)(nil),          // 18: api.workspace.v1.WorkItemView.Person
-	(*TextMention)(nil),                  // 19: api.workspace.v1.TextMention
-	(*TextAttachment)(nil),               // 20: api.workspace.v1.TextAttachment
-	(*timestamppb.Timestamp)(nil),        // 21: google.protobuf.Timestamp
+	(*CommentView)(nil),                      // 0: api.workspace.v1.CommentView
+	(*CommentReplies)(nil),                   // 1: api.workspace.v1.CommentReplies
+	(*CommentThread)(nil),                    // 2: api.workspace.v1.CommentThread
+	(*ListCommentThreadsRequest)(nil),        // 3: api.workspace.v1.ListCommentThreadsRequest
+	(*ListCommentThreadsResponse)(nil),       // 4: api.workspace.v1.ListCommentThreadsResponse
+	(*GetCommentThreadRequest)(nil),          // 5: api.workspace.v1.GetCommentThreadRequest
+	(*ListCommentRepliesRequest)(nil),        // 6: api.workspace.v1.ListCommentRepliesRequest
+	(*CreateCommentRequest)(nil),             // 7: api.workspace.v1.CreateCommentRequest
+	(*UpdateCommentRequest)(nil),             // 8: api.workspace.v1.UpdateCommentRequest
+	(*DeleteCommentRequest)(nil),             // 9: api.workspace.v1.DeleteCommentRequest
+	(*DeleteCommentResponse)(nil),            // 10: api.workspace.v1.DeleteCommentResponse
+	(*AddCommentReactionRequest)(nil),        // 11: api.workspace.v1.AddCommentReactionRequest
+	(*RemoveCommentReactionRequest)(nil),     // 12: api.workspace.v1.RemoveCommentReactionRequest
+	(*PinCommentThreadRequest)(nil),          // 13: api.workspace.v1.PinCommentThreadRequest
+	(*UnpinCommentThreadRequest)(nil),        // 14: api.workspace.v1.UnpinCommentThreadRequest
+	(*ResolveCommentThreadRequest)(nil),      // 15: api.workspace.v1.ResolveCommentThreadRequest
+	(*ReopenCommentThreadRequest)(nil),       // 16: api.workspace.v1.ReopenCommentThreadRequest
+	(*AssignCommentRequest)(nil),             // 17: api.workspace.v1.AssignCommentRequest
+	(*UnassignCommentRequest)(nil),           // 18: api.workspace.v1.UnassignCommentRequest
+	(*CompleteCommentAssignmentRequest)(nil), // 19: api.workspace.v1.CompleteCommentAssignmentRequest
+	(*ReopenCommentAssignmentRequest)(nil),   // 20: api.workspace.v1.ReopenCommentAssignmentRequest
+	(*ConvertCommentRequest)(nil),            // 21: api.workspace.v1.ConvertCommentRequest
+	(*CommentView_Reaction)(nil),             // 22: api.workspace.v1.CommentView.Reaction
+	(*CommentView_Assignment)(nil),           // 23: api.workspace.v1.CommentView.Assignment
+	(*CommentView_ConvertedItem)(nil),        // 24: api.workspace.v1.CommentView.ConvertedItem
+	nil,                                      // 25: api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry
+	(*WorkItemView_Person)(nil),              // 26: api.workspace.v1.WorkItemView.Person
+	(*TextMention)(nil),                      // 27: api.workspace.v1.TextMention
+	(*TextAttachment)(nil),                   // 28: api.workspace.v1.TextAttachment
+	(*timestamppb.Timestamp)(nil),            // 29: google.protobuf.Timestamp
+	(*WorkItemLabelIds)(nil),                 // 30: api.workspace.v1.WorkItemLabelIds
+	(*WorkItemAssigneeIds)(nil),              // 31: api.workspace.v1.WorkItemAssigneeIds
+	(*structpb.Value)(nil),                   // 32: google.protobuf.Value
+	(*WorkItemView)(nil),                     // 33: api.workspace.v1.WorkItemView
 }
 var file_api_workspace_v1_comment_proto_depIdxs = []int32{
-	18, // 0: api.workspace.v1.CommentView.author:type_name -> api.workspace.v1.WorkItemView.Person
-	19, // 1: api.workspace.v1.CommentView.mentions:type_name -> api.workspace.v1.TextMention
-	20, // 2: api.workspace.v1.CommentView.attachments:type_name -> api.workspace.v1.TextAttachment
-	17, // 3: api.workspace.v1.CommentView.reactions:type_name -> api.workspace.v1.CommentView.Reaction
-	21, // 4: api.workspace.v1.CommentView.created_at:type_name -> google.protobuf.Timestamp
-	21, // 5: api.workspace.v1.CommentView.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 6: api.workspace.v1.CommentReplies.items:type_name -> api.workspace.v1.CommentView
-	0,  // 7: api.workspace.v1.CommentThread.comment:type_name -> api.workspace.v1.CommentView
-	1,  // 8: api.workspace.v1.CommentThread.replies:type_name -> api.workspace.v1.CommentReplies
-	21, // 9: api.workspace.v1.CommentThread.resolved_at:type_name -> google.protobuf.Timestamp
-	18, // 10: api.workspace.v1.CommentThread.resolved_by:type_name -> api.workspace.v1.WorkItemView.Person
-	2,  // 11: api.workspace.v1.ListCommentThreadsResponse.items:type_name -> api.workspace.v1.CommentThread
-	21, // 12: api.workspace.v1.UpdateCommentRequest.updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 13: api.workspace.v1.CommentService.ListCommentThreads:input_type -> api.workspace.v1.ListCommentThreadsRequest
-	5,  // 14: api.workspace.v1.CommentService.GetCommentThread:input_type -> api.workspace.v1.GetCommentThreadRequest
-	6,  // 15: api.workspace.v1.CommentService.ListCommentReplies:input_type -> api.workspace.v1.ListCommentRepliesRequest
-	7,  // 16: api.workspace.v1.CommentService.CreateComment:input_type -> api.workspace.v1.CreateCommentRequest
-	8,  // 17: api.workspace.v1.CommentService.UpdateComment:input_type -> api.workspace.v1.UpdateCommentRequest
-	9,  // 18: api.workspace.v1.CommentService.DeleteComment:input_type -> api.workspace.v1.DeleteCommentRequest
-	11, // 19: api.workspace.v1.CommentService.AddCommentReaction:input_type -> api.workspace.v1.AddCommentReactionRequest
-	12, // 20: api.workspace.v1.CommentService.RemoveCommentReaction:input_type -> api.workspace.v1.RemoveCommentReactionRequest
-	13, // 21: api.workspace.v1.CommentService.PinCommentThread:input_type -> api.workspace.v1.PinCommentThreadRequest
-	14, // 22: api.workspace.v1.CommentService.UnpinCommentThread:input_type -> api.workspace.v1.UnpinCommentThreadRequest
-	15, // 23: api.workspace.v1.CommentService.ResolveCommentThread:input_type -> api.workspace.v1.ResolveCommentThreadRequest
-	16, // 24: api.workspace.v1.CommentService.ReopenCommentThread:input_type -> api.workspace.v1.ReopenCommentThreadRequest
-	4,  // 25: api.workspace.v1.CommentService.ListCommentThreads:output_type -> api.workspace.v1.ListCommentThreadsResponse
-	2,  // 26: api.workspace.v1.CommentService.GetCommentThread:output_type -> api.workspace.v1.CommentThread
-	1,  // 27: api.workspace.v1.CommentService.ListCommentReplies:output_type -> api.workspace.v1.CommentReplies
-	0,  // 28: api.workspace.v1.CommentService.CreateComment:output_type -> api.workspace.v1.CommentView
-	0,  // 29: api.workspace.v1.CommentService.UpdateComment:output_type -> api.workspace.v1.CommentView
-	10, // 30: api.workspace.v1.CommentService.DeleteComment:output_type -> api.workspace.v1.DeleteCommentResponse
-	0,  // 31: api.workspace.v1.CommentService.AddCommentReaction:output_type -> api.workspace.v1.CommentView
-	0,  // 32: api.workspace.v1.CommentService.RemoveCommentReaction:output_type -> api.workspace.v1.CommentView
-	2,  // 33: api.workspace.v1.CommentService.PinCommentThread:output_type -> api.workspace.v1.CommentThread
-	2,  // 34: api.workspace.v1.CommentService.UnpinCommentThread:output_type -> api.workspace.v1.CommentThread
-	2,  // 35: api.workspace.v1.CommentService.ResolveCommentThread:output_type -> api.workspace.v1.CommentThread
-	2,  // 36: api.workspace.v1.CommentService.ReopenCommentThread:output_type -> api.workspace.v1.CommentThread
-	25, // [25:37] is the sub-list for method output_type
-	13, // [13:25] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	26, // 0: api.workspace.v1.CommentView.author:type_name -> api.workspace.v1.WorkItemView.Person
+	27, // 1: api.workspace.v1.CommentView.mentions:type_name -> api.workspace.v1.TextMention
+	28, // 2: api.workspace.v1.CommentView.attachments:type_name -> api.workspace.v1.TextAttachment
+	22, // 3: api.workspace.v1.CommentView.reactions:type_name -> api.workspace.v1.CommentView.Reaction
+	29, // 4: api.workspace.v1.CommentView.created_at:type_name -> google.protobuf.Timestamp
+	29, // 5: api.workspace.v1.CommentView.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 6: api.workspace.v1.CommentView.assignment:type_name -> api.workspace.v1.CommentView.Assignment
+	24, // 7: api.workspace.v1.CommentView.converted_items:type_name -> api.workspace.v1.CommentView.ConvertedItem
+	0,  // 8: api.workspace.v1.CommentReplies.items:type_name -> api.workspace.v1.CommentView
+	0,  // 9: api.workspace.v1.CommentThread.comment:type_name -> api.workspace.v1.CommentView
+	1,  // 10: api.workspace.v1.CommentThread.replies:type_name -> api.workspace.v1.CommentReplies
+	29, // 11: api.workspace.v1.CommentThread.resolved_at:type_name -> google.protobuf.Timestamp
+	26, // 12: api.workspace.v1.CommentThread.resolved_by:type_name -> api.workspace.v1.WorkItemView.Person
+	2,  // 13: api.workspace.v1.ListCommentThreadsResponse.items:type_name -> api.workspace.v1.CommentThread
+	29, // 14: api.workspace.v1.UpdateCommentRequest.updated_at:type_name -> google.protobuf.Timestamp
+	30, // 15: api.workspace.v1.ConvertCommentRequest.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
+	31, // 16: api.workspace.v1.ConvertCommentRequest.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
+	25, // 17: api.workspace.v1.ConvertCommentRequest.custom_fields:type_name -> api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry
+	26, // 18: api.workspace.v1.CommentView.Assignment.assignee:type_name -> api.workspace.v1.WorkItemView.Person
+	26, // 19: api.workspace.v1.CommentView.Assignment.assigned_by:type_name -> api.workspace.v1.WorkItemView.Person
+	29, // 20: api.workspace.v1.CommentView.Assignment.assigned_at:type_name -> google.protobuf.Timestamp
+	29, // 21: api.workspace.v1.CommentView.Assignment.completed_at:type_name -> google.protobuf.Timestamp
+	32, // 22: api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry.value:type_name -> google.protobuf.Value
+	3,  // 23: api.workspace.v1.CommentService.ListCommentThreads:input_type -> api.workspace.v1.ListCommentThreadsRequest
+	5,  // 24: api.workspace.v1.CommentService.GetCommentThread:input_type -> api.workspace.v1.GetCommentThreadRequest
+	6,  // 25: api.workspace.v1.CommentService.ListCommentReplies:input_type -> api.workspace.v1.ListCommentRepliesRequest
+	7,  // 26: api.workspace.v1.CommentService.CreateComment:input_type -> api.workspace.v1.CreateCommentRequest
+	8,  // 27: api.workspace.v1.CommentService.UpdateComment:input_type -> api.workspace.v1.UpdateCommentRequest
+	9,  // 28: api.workspace.v1.CommentService.DeleteComment:input_type -> api.workspace.v1.DeleteCommentRequest
+	11, // 29: api.workspace.v1.CommentService.AddCommentReaction:input_type -> api.workspace.v1.AddCommentReactionRequest
+	12, // 30: api.workspace.v1.CommentService.RemoveCommentReaction:input_type -> api.workspace.v1.RemoveCommentReactionRequest
+	13, // 31: api.workspace.v1.CommentService.PinCommentThread:input_type -> api.workspace.v1.PinCommentThreadRequest
+	14, // 32: api.workspace.v1.CommentService.UnpinCommentThread:input_type -> api.workspace.v1.UnpinCommentThreadRequest
+	15, // 33: api.workspace.v1.CommentService.ResolveCommentThread:input_type -> api.workspace.v1.ResolveCommentThreadRequest
+	16, // 34: api.workspace.v1.CommentService.ReopenCommentThread:input_type -> api.workspace.v1.ReopenCommentThreadRequest
+	17, // 35: api.workspace.v1.CommentService.AssignComment:input_type -> api.workspace.v1.AssignCommentRequest
+	18, // 36: api.workspace.v1.CommentService.UnassignComment:input_type -> api.workspace.v1.UnassignCommentRequest
+	19, // 37: api.workspace.v1.CommentService.CompleteCommentAssignment:input_type -> api.workspace.v1.CompleteCommentAssignmentRequest
+	20, // 38: api.workspace.v1.CommentService.ReopenCommentAssignment:input_type -> api.workspace.v1.ReopenCommentAssignmentRequest
+	21, // 39: api.workspace.v1.CommentService.ConvertComment:input_type -> api.workspace.v1.ConvertCommentRequest
+	4,  // 40: api.workspace.v1.CommentService.ListCommentThreads:output_type -> api.workspace.v1.ListCommentThreadsResponse
+	2,  // 41: api.workspace.v1.CommentService.GetCommentThread:output_type -> api.workspace.v1.CommentThread
+	1,  // 42: api.workspace.v1.CommentService.ListCommentReplies:output_type -> api.workspace.v1.CommentReplies
+	0,  // 43: api.workspace.v1.CommentService.CreateComment:output_type -> api.workspace.v1.CommentView
+	0,  // 44: api.workspace.v1.CommentService.UpdateComment:output_type -> api.workspace.v1.CommentView
+	10, // 45: api.workspace.v1.CommentService.DeleteComment:output_type -> api.workspace.v1.DeleteCommentResponse
+	0,  // 46: api.workspace.v1.CommentService.AddCommentReaction:output_type -> api.workspace.v1.CommentView
+	0,  // 47: api.workspace.v1.CommentService.RemoveCommentReaction:output_type -> api.workspace.v1.CommentView
+	2,  // 48: api.workspace.v1.CommentService.PinCommentThread:output_type -> api.workspace.v1.CommentThread
+	2,  // 49: api.workspace.v1.CommentService.UnpinCommentThread:output_type -> api.workspace.v1.CommentThread
+	2,  // 50: api.workspace.v1.CommentService.ResolveCommentThread:output_type -> api.workspace.v1.CommentThread
+	2,  // 51: api.workspace.v1.CommentService.ReopenCommentThread:output_type -> api.workspace.v1.CommentThread
+	0,  // 52: api.workspace.v1.CommentService.AssignComment:output_type -> api.workspace.v1.CommentView
+	0,  // 53: api.workspace.v1.CommentService.UnassignComment:output_type -> api.workspace.v1.CommentView
+	0,  // 54: api.workspace.v1.CommentService.CompleteCommentAssignment:output_type -> api.workspace.v1.CommentView
+	0,  // 55: api.workspace.v1.CommentService.ReopenCommentAssignment:output_type -> api.workspace.v1.CommentView
+	33, // 56: api.workspace.v1.CommentService.ConvertComment:output_type -> api.workspace.v1.WorkItemView
+	40, // [40:57] is the sub-list for method output_type
+	23, // [23:40] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_comment_proto_init() }
@@ -1543,13 +2300,15 @@ func file_api_workspace_v1_comment_proto_init() {
 	file_api_workspace_v1_comment_proto_msgTypes[4].OneofWrappers = []any{}
 	file_api_workspace_v1_comment_proto_msgTypes[6].OneofWrappers = []any{}
 	file_api_workspace_v1_comment_proto_msgTypes[7].OneofWrappers = []any{}
+	file_api_workspace_v1_comment_proto_msgTypes[21].OneofWrappers = []any{}
+	file_api_workspace_v1_comment_proto_msgTypes[23].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_comment_proto_rawDesc), len(file_api_workspace_v1_comment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

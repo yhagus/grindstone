@@ -131,6 +131,7 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
 - `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. `visibleAnywhereTo` lists those that are enough in a single project, folder or list too. Both only leave the link out. The page still has to explain a refusal, because its address can be opened directly.
 - `isFrequent` puts it into the bottom navigation, which has room for four.
+- A link with an `unreadCount` shows it with `<UnreadCount>`, which also names it for screen readers. Only the [inbox](#inbox) has one.
 - Give links and buttons of the frame and of the pages of a workspace the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger. Fields and drop-down lists have it already. What has its place from a script, such as a bar in a chart, asks `useHasLargeTargets()` for the same.
 
 The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay on the device, below `account:` like the copies in [Preferences](#preferences), so the next user of the device starts with the defaults.
@@ -265,12 +266,12 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 `$live`, in `app/utils/liveConnection.ts`, is the one connection of the tab to `GET /api/v1/live`. The [README of the API](../README.md#live-updates) lists the messages and close codes. It knows nothing about work items: whatever else follows changes in a workspace uses it too.
 
-- `useLiveUpdates(workspaceId, listener)` listens for as long as the component is open. The connection is open only while somebody listens.
+- `useLiveUpdates(workspaceId, listener)` listens for as long as the component is open. The connection is open only while somebody listens. In a workspace that is always so, because the frame listens for the counter of the [inbox](#inbox).
 - A message has IDs and never values. Ask the API for those, through `createLiveReading()`: it merges messages that come together, waits when they would cost too many requests, and reads nothing in a tab that nobody sees. What it calls to read passes each request that it sends to `noteRequests()`. What was missed there is read once, when the user returns. `useLiveReload()` does that for one answer, `useLiveItems()` for a section that shows other work items, `useLiveComments()` for what a comment changes, and `useLiveWorkspace()` for the workspace, its permissions and its tree. That one also takes the workspace away when the membership ends.
 - Take away what `removed` names, and everything after `refused`, before you ask the API. Drop answers to requests from before that. Whatever holds a work item itself, such as an open control or the choice for a bulk edit, uses `useItemAccess()`: it hears of a loss at once, and after a `refresh` or an interruption one request, or two when some are archived or gone, asks which of them the user may still view.
 - Everything that the application reads by itself shares the budget in `app/utils/requestBudget.ts`, over all tabs of the browser: 30 requests at once and 42 a minute after that, of the 100 that the API allows. That includes retries and the return to a tab, for which a page uses `useReadOnReturn()`. What the user does never waits for it. What counts is what is sent: a read takes an estimate when it is planned, and the difference is taken or given back as soon as the read has noted its requests. The check after a change of the user's own counts too, but does not wait. What goes beyond the budget delays later reads by about 45 seconds at most, in addition to their own requests, and a tab that is hidden, closed or loaded again gives back what it has not sent. After a 429, nothing is read by itself for as long as `Retry-After` says, or else for a minute. Only the check of the session on each return is outside of this.
 - `subscribed` comes after each connection. What was read before can be out of date. `untilSubscribed()` lets a first read wait for that, one second at most.
-- Pages with settings do not listen, because their forms compare what the user saw with what is there. They notice a lost membership with their next request.
+- Pages with settings do not listen themselves, because their forms compare what the user saw with what is there. They notice a lost membership with their next request.
 
 `authenticateSocket()` of the session writes the access token into the connection, so that no other code sees it, and renews it before it expires. The connection ends with the session and with the identity, and a new one begins for the next. After an interruption it tries again after 2 to 30 seconds, at random, and at once when the network or the user returns. Meanwhile `<LiveNotice>` says that changes of others may be missing. Closing that returns the focus to where the user was. It checks every minute whether the API still answers, because the browser tells nobody about pings.
 
@@ -365,6 +366,19 @@ A new work item can mention only people who can view its list, and has no files 
 - A form asks the user when somebody else changed the comment since the edit started. Saving then sends the present `updatedAt`, because the user saw what it replaces.
 - The API says with `canEdit`, `canDelete`, `canReact`, `canPin`, `canResolve` and `canComment` what to offer. Do not work that out from permissions.
 - In a browser test, `discussionOf()` in `tests/support/comments.ts` finds the parts, and `createComments()` writes through the API.
+
+### Inbox
+
+`/atlas/inbox` has the notifications of the user in the workspace. The [README of the API](../README.md#inbox) says who gets which. Nothing on this page changes work. `<WorkItemFollowing>` on a work item lets the user get its updates or stop them.
+
+- `?view=` names one of `INBOX_VIEWS` in `app/utils/inbox.ts`. Each tab is a link with the unread notifications of its view.
+- `useInbox()` holds the entries of the open view and follows the live connection. A change of the user's own shows at once, and then the list is read again, as long as it was. It sends `asOf` with each change of whole entries, so that nothing changes that the user has not seen. A work item that goes takes its entries away before the API is asked, and an answer from before that does not count.
+- `followInboxCounts()` runs once, in the frame, and keeps the counts for the navigation and the tabs. `useInboxCounts()` reads them. It also knows when the first unread snooze ends, because the API sends no message then, and raises `wakeUps`. A snooze of something already read is known only in the tab that chose it.
+- Opening the title of an entry marks the entry as read, and one of its other notifications marks that one. A comment opens through `?comment=`, as in [Discussions](#discussions).
+- `useKeptFocus()` keeps the focus while rows move, and gives it to the row in the place of one that goes. The browser keeps the scroll position. What the user chose stays chosen as long as it is in the view.
+- A notification about no work item has no link. Its excerpt is the title of the entry.
+
+To add a kind of notification, give it an icon in `INBOX_KINDS` in `app/utils/inboxKinds.ts` and a sentence in `useInboxTexts()`. If its entries offer something of their own, name a component as `actions` there: it stands before the actions that all entries have, which `<InboxActions>` holds. The page stays as it is.
 
 ### Filters and queries
 

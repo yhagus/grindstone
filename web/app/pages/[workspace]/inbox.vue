@@ -1,0 +1,233 @@
+<script setup lang="ts">
+import { CheckCheck } from "@lucide/vue";
+
+import type { components } from "~/generated/api";
+import { inboxMessages } from "~/messages/inbox";
+
+/** The notifications of the user in the workspace. `?view=` names one of the views. */
+const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
+
+const route = useRoute();
+const messages = useMessages(inboxMessages);
+const { describeApiError } = useApiErrorMessages();
+const { showDialog } = useFrameDialogs();
+const { counts } = useInboxCounts();
+const frame = useTemplateRef("frame");
+const pageId = useId();
+
+useHead({ title: () => messages.value.title });
+useLiveWorkspace(props.workspace.id);
+const view = computed(() => readInboxView(route.query.view));
+const inbox = useInbox(props.workspace.id, () => view.value);
+const { entries, failure, hasMore, losses, arrivals } = inbox;
+
+const chosenKeys = ref<ReadonlySet<string>>(new Set());
+const chosen = computed(() =>
+  (entries.value ?? []).filter(({ groupKey }) => chosenKeys.value.has(groupKey)),
+);
+const isPageChosen = computed({
+  get: () => chosen.value.length > 0 && chosen.value.length === entries.value?.length,
+  set: (isChosenNow) => {
+    const keys = isChosenNow ? (entries.value ?? []).map(({ groupKey }) => groupKey) : [];
+    chosenKeys.value = new Set(keys);
+  },
+});
+
+function setChosen(groupKey: string, isChosen: boolean): void {
+  const others = [...chosenKeys.value].filter((key) => key !== groupKey);
+  chosenKeys.value = new Set(isChosen ? [...others, groupKey] : others);
+}
+
+// What left the view does not come back chosen.
+watch(entries, () => {
+  chosenKeys.value = new Set(chosen.value.map(({ groupKey }) => groupKey));
+});
+
+const { findPlace, focusPlace } = useKeptFocus(frame, () => [entries.value, chosen.value]);
+
+const outcome = ref("");
+const problem = shallowRef<unknown>();
+const isLossTold = ref(false);
+
+/** Says it again too when it is the same as before. */
+async function announce(text: string): Promise<void> {
+  outcome.value = "";
+  await nextTick();
+  outcome.value = text;
+}
+
+watch(view, () => {
+  outcome.value = "";
+  problem.value = undefined;
+  isLossTold.value = false;
+});
+watch(losses, () => {
+  isLossTold.value = true;
+});
+watch(arrivals, () => void announce(messages.value.arrived));
+
+async function perform(change: () => Promise<void>, done?: string): Promise<void> {
+  problem.value = undefined;
+  isLossTold.value = false;
+  try {
+    await change();
+    if (done) await announce(done);
+  } catch (error) {
+    problem.value = error;
+  }
+}
+
+function act(action: InboxAction, subjects: readonly InboxEntry[], until?: string): Promise<void> {
+  const change = toInboxChange(action, until);
+  return perform(
+    () => inbox.change(subjects, change),
+    messages.value.done[action](subjects.length),
+  );
+}
+
+/** What the open dialog is about, and where the focus was then. */
+const snoozedKeys = shallowRef<readonly string[]>([]);
+let snoozedPlace = -1;
+
+function askSnoozeEnd(subjects: readonly InboxEntry[]): void {
+  snoozedKeys.value = subjects.map(({ groupKey }) => groupKey);
+  snoozedPlace = findPlace();
+  showDialog("snooze");
+}
+
+async function snoozeUntil(until: string): Promise<void> {
+  // Some can be gone since the dialog opened.
+  const subjects = (entries.value ?? []).filter(({ groupKey }) =>
+    snoozedKeys.value.includes(groupKey),
+  );
+  await inbox.change(subjects, toInboxChange("snooze", until));
+  await announce(messages.value.done.snooze(subjects.length));
+}
+
+function handleDialogClosed(): void {
+  const { activeElement } = document;
+  // The button that opened the dialog went with its entry.
+  if (activeElement === document.body || activeElement?.id === "main-content") {
+    focusPlace(snoozedPlace);
+  }
+}
+
+const unreadCount = computed(() => countUnread(counts.value, view.value));
+const isBusy = ref(false);
+
+async function runAlone(change: () => Promise<void>, done?: string): Promise<void> {
+  if (isBusy.value) return;
+  isBusy.value = true;
+  await perform(change, done);
+  isBusy.value = false;
+}
+
+async function markAllRead(): Promise<void> {
+  if (unreadCount.value === 0) return;
+  await runAlone(() => inbox.readAll(), messages.value.done.readAll);
+}
+</script>
+
+<template>
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">{{ messages.title }}</h1>
+        <p class="mt-1 text-sm text-muted-foreground">{{ messages.detail }}</p>
+      </div>
+      <Button
+        v-if="entries?.length"
+        type="button"
+        variant="outline"
+        class="touch-target aria-disabled:opacity-50"
+        :aria-disabled="unreadCount === 0 || isBusy"
+        @click="markAllRead"
+      >
+        <CheckCheck aria-hidden="true" />
+        {{ messages.readAll }}
+      </Button>
+    </div>
+    <InboxViewTabs :view="view" />
+
+    <p role="status" class="sr-only">{{ outcome }}</p>
+    <p role="status" class="text-sm text-muted-foreground empty:hidden">
+      {{ isLossTold ? messages.lost : "" }}
+    </p>
+    <p v-if="problem" role="alert" class="text-sm text-destructive">
+      {{ describeApiError(problem) }}
+    </p>
+
+    <LoadFailure v-if="failure" :error="failure" @retry="inbox.reload" />
+    <p v-else-if="!entries" role="status" class="text-muted-foreground">{{ messages.loading }}</p>
+    <div
+      v-else
+      ref="frame"
+      role="group"
+      :aria-label="messages.title"
+      tabindex="-1"
+      class="outline-none"
+    >
+      <p v-if="entries.length === 0" class="py-8 text-center text-sm text-muted-foreground">
+        {{ messages.empty[view] }}
+      </p>
+      <div
+        v-else
+        role="group"
+        :aria-label="messages.selection"
+        class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background py-2 text-sm"
+        :class="{ 'z-5 md:sticky md:top-(--bar-height)': chosen.length > 0 }"
+      >
+        <div class="flex items-center gap-2">
+          <Checkbox :id="pageId" v-model="isPageChosen" />
+          <Label :for="pageId" class="touch-target font-normal">{{ messages.choosePage }}</Label>
+        </div>
+        <p role="status">{{ chosen.length > 0 ? messages.chosen(chosen.length) : "" }}</p>
+        <div v-if="chosen.length > 0" class="flex flex-wrap gap-2">
+          <InboxActions
+            :entries="chosen"
+            :view="view"
+            @act="(action, until) => act(action, chosen, until)"
+            @ask-end="askSnoozeEnd(chosen)"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            class="touch-target"
+            @click="isPageChosen = false"
+          >
+            {{ messages.clear }}
+          </Button>
+        </div>
+      </div>
+      <ul v-if="entries.length > 0" :aria-label="messages.entries">
+        <template v-for="entry in entries" :key="entry.groupKey">
+          <InboxEntryRow
+            v-if="entry.notifications[0]"
+            :chosen="chosenKeys.has(entry.groupKey)"
+            :workspace-id="workspace.id"
+            :workspace-slug="workspace.slug"
+            :entry="entry"
+            :latest="entry.notifications[0]"
+            :view="view"
+            @update:chosen="setChosen(entry.groupKey, $event)"
+            @act="(action, until) => act(action, [entry], until)"
+            @ask-end="askSnoozeEnd([entry])"
+            @read-one="(notification) => perform(() => inbox.read(notification))"
+          />
+        </template>
+      </ul>
+      <Button
+        v-if="hasMore"
+        type="button"
+        variant="outline"
+        class="mt-4 touch-target aria-disabled:opacity-50"
+        :aria-disabled="isBusy"
+        @click="runAlone(inbox.loadMore)"
+      >
+        {{ messages.more }}
+      </Button>
+    </div>
+    <InboxSnoozeDialog :send="snoozeUntil" @closed="handleDialogClosed" />
+  </div>
+</template>

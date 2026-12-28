@@ -24,10 +24,13 @@ const links = computed(() =>
       <li v-for="link in links" :key="link.id" class="min-w-0 flex-1">
         <NuxtLink
           :to="link.path"
-          class="flex touch-target flex-col items-center gap-1 px-1 py-2 text-center text-xs font-medium text-muted-foreground -outline-offset-2 aria-[current=page]:text-primary"
+          class="relative flex touch-target flex-col items-center gap-1 px-1 py-2 text-center text-xs font-medium text-muted-foreground -outline-offset-2 aria-[current=page]:text-primary"
         >
           <component :is="link.icon" aria-hidden="true" class="size-5 shrink-0" />
           <span class="max-w-full wrap-anywhere">{{ link.label }}</span>
+          <span class="absolute top-1 left-1/2 ml-1 flex"
+            ><UnreadCount :count="link.unreadCount"
+          /></span>
         </NuxtLink>
       </li>
     </ul>

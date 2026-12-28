@@ -32,6 +32,7 @@ const isOpen = computed(
 
 loadProfileForEachPage(props.identity);
 loadSidebar(props.identity);
+if (props.identity === "staff") followInboxCounts();
 const { breadcrumbs } = useNavigation(props.identity);
 const { sidebar, changeSidebar, toggleSidebar } = useSidebar(props.identity);
 const { showDialog } = useFrameDialogs();

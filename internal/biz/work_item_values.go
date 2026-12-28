@@ -192,6 +192,11 @@ func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p Fi
 		return i, refused
 	}
 	// An assignment in the same change can let somebody view i.
+	if custom.losesReferences {
+		if i.Description, err = withoutLostReferences(ctx, custom.reader, i); err != nil {
+			return WorkItem{}, err
+		}
+	}
 	err = addedReferences(formerText, i.Description).require(ctx, custom.reader, i, DescriptionField)
 	if err != nil && !refusesReferences(err) {
 		return WorkItem{}, err

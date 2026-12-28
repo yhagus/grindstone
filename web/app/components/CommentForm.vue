@@ -80,6 +80,7 @@ async function submitText(): Promise<void> {
   if (isEmptyRefused.value || countCharacters(body.value) > MOST_COMMENT_CHARACTERS) {
     return field.value?.focus();
   }
+  const { activeElement: pressed } = document;
   isSending.value = true;
   try {
     const outcome = await props.send(body.value);
@@ -93,7 +94,7 @@ async function submitText(): Promise<void> {
   }
   // A refusal can take the button away that was pressed.
   await nextTick();
-  if (error.value && document.activeElement === document.body) field.value?.focus();
+  if (error.value && !pressed?.isConnected) field.value?.focus();
 }
 
 function discard(): void {

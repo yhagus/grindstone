@@ -39,6 +39,8 @@ const field = useTemplateRef("field");
 const editor = useTemplateRef("editor");
 const isReady = ref(false);
 const focusedAtStart = document.activeElement;
+/** Whether somebody asked for the focus before the editor was there. */
+let isFocusWanted = false;
 
 const used = computed(() => countCharacters(model.value));
 const isTooLong = computed(() => used.value > props.mostCharacters);
@@ -64,6 +66,7 @@ const attributes = computed((): Record<string, string> => ({
 }));
 
 function focusEditor(): void {
+  isFocusWanted = !isReady.value;
   field.value?.querySelector<HTMLElement>("[role=textbox]")?.focus();
 }
 
@@ -72,7 +75,7 @@ async function handleReady(): Promise<void> {
   await nextTick();
   const { activeElement } = document;
   const isUndisturbed = activeElement === document.body || activeElement === focusedAtStart;
-  if (props.startsFocused && isUndisturbed) focusEditor();
+  if (isFocusWanted || (props.startsFocused && isUndisturbed)) focusEditor();
 }
 
 defineExpose({

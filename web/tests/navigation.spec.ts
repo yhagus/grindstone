@@ -58,6 +58,7 @@ for (const text of NAVIGATION_LANGUAGES) {
       await page.getByRole("main").getByRole("link", { name: "Atlas" }).click();
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
+        text.inbox,
         text.work,
         text.projects,
         text.members,
@@ -137,7 +138,15 @@ for (const text of NAVIGATION_LANGUAGES) {
       await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
       await expect(
         page.getByRole("navigation", { name: text.staffNavigation }).getByRole("link"),
-      ).toHaveText([text.home, text.work, text.projects, text.members, text.access, text.trash]);
+      ).toHaveText([
+        text.home,
+        text.inbox,
+        text.work,
+        text.projects,
+        text.members,
+        text.access,
+        text.trash,
+      ]);
 
       await page.goto("/admin/users");
       await expect(page).toHaveURL("/");
@@ -213,15 +222,16 @@ for (const text of NAVIGATION_LANGUAGES) {
         await submitSignInForm(page, owner, text);
         await expect(frequent.getByRole("link")).toHaveText([
           text.home,
+          text.inbox,
           text.work,
           text.projects,
-          text.members,
         ]);
 
         await page.getByRole("button", { name: text.menu }).tap();
         await expect(drawer.getByRole("navigation").getByRole("link")).toHaveText([
           text.project,
           text.home,
+          text.inbox,
           text.work,
           text.projects,
           text.members,
@@ -246,8 +256,8 @@ for (const text of NAVIGATION_LANGUAGES) {
           text,
         );
 
-        await frequent.getByRole("link", { name: text.members }).tap();
-        await expect(page).toHaveURL(`/${slug}/members`);
+        await frequent.getByRole("link", { name: text.inbox }).tap();
+        await expect(page).toHaveURL(`/${slug}/inbox`);
         await page.goBack();
         await expect(page).toHaveURL(`/${slug}/settings`);
       });

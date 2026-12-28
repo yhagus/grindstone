@@ -7,6 +7,8 @@ export type LiveMessage =
   | { type: "comments"; changed: readonly string[] }
   /** A shared saved view changed. */
   | { type: "views" }
+  /** The notifications of the user changed there, in any tab or by a worker. */
+  | { type: "inbox" }
   /** Anything can have changed, the rights of the user included. */
   | { type: "refresh" }
   /**
@@ -354,6 +356,7 @@ function readMessage(data: unknown): ReceivedMessage | undefined {
     case "comments":
       return { type, workspaceId, changed: readNames(changed) ?? [] };
     case "views":
+    case "inbox":
     case "refresh":
     case "subscribed":
     case "refused":

@@ -41,6 +41,8 @@ export type NavigationLink = Pick<Destination, "id" | "path" | "icon" | "isFrequ
   label: string;
   /** Tells it apart from others with the same label, for example the way to a list. */
   detail?: string;
+  /** How many unread notifications wait there. Absent for a screen without any of its own. */
+  unreadCount?: number;
 };
 
 export interface NavigationSection {

@@ -89,6 +89,10 @@
       "description": "CycleService plans the work of a project in periods."
     },
     {
+      "name": "ReminderService",
+      "description": "ReminderService holds the reminders that the caller set for themselves in one workspace.\nNobody else can reach them, and none of them changes what it is about."
+    },
+    {
       "name": "InboxService",
       "description": "InboxService holds the notifications of the caller in one workspace. Nothing here changes\nwhat a notification is about."
     },
@@ -2298,7 +2302,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/inbox": {
       "get": {
-        "description": "Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count.",
+        "description": "Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count. Only a reminder stays, without its source.",
         "operationId": "InboxService_ListInboxEntries",
         "responses": {
           "200": {
@@ -5838,6 +5842,174 @@
         ],
         "tags": [
           "RelationshipKindService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reminders": {
+      "get": {
+        "summary": "ListReminders shows those that did not arrive yet, the next one first.",
+        "description": "Lists the reminders of the caller in the workspace that did not arrive yet, the next one first. nextCursor leads on. Nobody else can read them, administrators included. A source that the caller cannot reach now shows only its kind, and the note stays.",
+        "operationId": "ReminderService_ListReminders",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRemindersResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "Reminders per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ReminderService"
+        ]
+      },
+      "post": {
+        "description": "Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that it repeats the first counts. source names a work item that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with 400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source.",
+        "operationId": "ReminderService_CreateReminder",
+        "responses": {
+          "201": {
+            "description": "The reminder was set.",
+            "schema": {
+              "$ref": "#/definitions/v1Reminder"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReminderServiceCreateReminderBody"
+            }
+          }
+        ],
+        "tags": [
+          "ReminderService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reminders/{reminderId}": {
+      "delete": {
+        "summary": "CancelReminder removes a reminder that did not arrive yet.",
+        "description": "Removes a reminder, which then never arrives. Fails with 409 REMINDER_DELIVERED once it arrived.",
+        "operationId": "ReminderService_CancelReminder",
+        "responses": {
+          "204": {
+            "description": "The reminder was cancelled."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ReminderService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given members, and the moment only with localTime or timeZone. An empty source ends the link. Fails with 409 REMINDER_DELIVERED once the reminder arrived, and otherwise as the creation does.",
+        "operationId": "ReminderService_UpdateReminder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Reminder"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/ReminderServiceUpdateReminderBody"
+            }
+          }
+        ],
+        "tags": [
+          "ReminderService"
         ]
       }
     },
@@ -11948,24 +12120,6 @@
         "pathOnly"
       ]
     },
-    "NotificationComment": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "threadId": {
-          "type": "string",
-          "format": "uuid",
-          "description": "The comment that started the thread, which is this one unless it is a reply."
-        }
-      },
-      "required": [
-        "id",
-        "threadId"
-      ]
-    },
     "NotificationSettingsChannels": {
       "type": "object",
       "properties": {
@@ -12480,6 +12634,121 @@
       },
       "required": [
         "itemIds"
+      ]
+    },
+    "ReminderServiceCreateReminderBody": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "localTime": {
+          "type": "string",
+          "description": "The date and time without an offset, such as 2027-03-14T09:30. The moment has to be yet to come."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The IANA name of the time zone in which the time counts."
+        },
+        "source": {
+          "$ref": "#/definitions/v1ReminderTarget",
+          "description": "Absent for a reminder that stands alone."
+        }
+      },
+      "required": [
+        "localTime",
+        "timeZone"
+      ]
+    },
+    "ReminderServiceUpdateReminderBody": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string",
+          "description": "Empty to remove it."
+        },
+        "localTime": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The pattern and the exceptions are those of UpdatePreferencesRequest."
+        },
+        "source": {
+          "$ref": "#/definitions/v1ReminderTarget",
+          "description": "Replaces what the reminder is about. {} ends the link."
+        }
+      }
+    },
+    "ReminderSource": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "work_item",
+            "comment"
+          ]
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent."
+        },
+        "item": {
+          "$ref": "#/definitions/ReminderSourceItem",
+          "description": "The work item, or the one of the comment."
+        },
+        "comment": {
+          "$ref": "#/definitions/ReminderSourceComment"
+        }
+      },
+      "description": "Source is what the reminder is about, as the caller may see it now.",
+      "required": [
+        "kind",
+        "isAvailable"
+      ]
+    },
+    "ReminderSourceComment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The comment that started the thread, which is this one unless it is a reply."
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "The start of its text, without formatting."
+        }
+      },
+      "required": [
+        "id",
+        "threadId",
+        "excerpt"
+      ]
+    },
+    "ReminderSourceItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
       ]
     },
     "RoleServiceUpdateRoleBody": {
@@ -16234,7 +16503,7 @@
           "description": "The latest 5 of them, the newest first."
         }
       },
-      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item.",
+      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item. A reminder has an entry of its own.",
       "required": [
         "groupKey",
         "count",
@@ -16821,6 +17090,25 @@
         "total",
         "page",
         "limit"
+      ]
+    },
+    "v1ListRemindersResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Reminder"
+          }
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent on the last page."
+        }
+      },
+      "required": [
+        "items"
       ]
     },
     "v1ListRolesResponse": {
@@ -17747,7 +18035,7 @@
           "description": "The work item with its present key and title. Absent for a reminder that stands alone."
         },
         "comment": {
-          "$ref": "#/definitions/NotificationComment",
+          "$ref": "#/definitions/v1NotificationComment",
           "description": "The comment to open. Absent for what is about none."
         },
         "change": {
@@ -17772,6 +18060,10 @@
         "createdAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "reminder": {
+          "$ref": "#/definitions/v1Reminder",
+          "description": "The reminder of the caller that arrived. Absent for any other kind."
         },
         "dueDate": {
           "type": "string",
@@ -17815,6 +18107,24 @@
       "required": [
         "kind",
         "fields"
+      ]
+    },
+    "v1NotificationComment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The comment that started the thread, which is this one unless it is a reply."
+        }
+      },
+      "required": [
+        "id",
+        "threadId"
       ]
     },
     "v1NotificationItem": {
@@ -18513,6 +18823,63 @@
         "relationships",
         "hiddenCount"
       ]
+    },
+    "v1Reminder": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "note": {
+          "type": "string",
+          "description": "Plain text, not Markdown. Empty without a note."
+        },
+        "localTime": {
+          "type": "string",
+          "description": "The date and time as the caller chose them, such as 2027-03-14T09:30. With remindAt it tells when a clock change moved it."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The IANA name of the time zone in which the time was chosen."
+        },
+        "remindAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The moment of the reminder. It stays when the caller prefers another time zone later."
+        },
+        "source": {
+          "$ref": "#/definitions/ReminderSource",
+          "description": "What the reminder is about. Absent when it stands alone."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "note",
+        "localTime",
+        "timeZone",
+        "remindAt",
+        "createdAt"
+      ]
+    },
+    "v1ReminderTarget": {
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "commentId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A comment of the work item."
+        }
+      },
+      "description": "ReminderTarget names what a reminder is about. Without any member it is about nothing."
     },
     "v1ResendVerificationRequest": {
       "type": "object",
@@ -21722,6 +22089,7 @@
             "MODULE_CHANGED",
             "MODULE_ARCHIVED",
             "COMMENT_CHANGED",
+            "REMINDER_DELIVERED",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",

@@ -58,6 +58,7 @@ type InboxSnapshot interface {
 	memberWorkspaceReader
 	workspaceAccessReader
 	customFieldReader
+	reminderReader
 	// StaffNames returns those of the users with ids who are members of the workspace with an
 	// enabled Staff identity, by name.
 	StaffNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
@@ -160,12 +161,46 @@ func (uc InboxUsecase) Entries(ctx context.Context, actor Actor, workspaceID str
 			entries.Next = inboxCursor{View: view, Until: *entries.AsOf, At: last.At, ID: last.ID}.String()
 		}
 		entries.Items = found
+		if err := remindOf(ctx, r, actor, workspace.ID, found); err != nil {
+			return err
+		}
 		return describeEntries(ctx, r, workspace.ID, found)
 	})
 	if err != nil {
 		return InboxEntries{}, err
 	}
 	return entries, nil
+}
+
+// remindOf gives the notifications of reminders what these show now.
+func remindOf(ctx context.Context, r InboxSnapshot, actor Actor, workspaceID string, entries []InboxEntry) error {
+	var ids []string
+	for _, e := range entries {
+		for _, n := range e.Latest {
+			if n.ReminderID != "" {
+				ids = append(ids, n.ReminderID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	reminders, err := r.Reminders(ctx, workspaceID, actor.UserID, ids)
+	if err != nil {
+		return err
+	}
+	shown, err := showReminders(ctx, r, actor, workspaceID, reminders)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		for i := range e.Latest {
+			if at := slices.IndexFunc(shown, func(m ShownReminder) bool { return m.ID == e.Latest[i].ReminderID }); at >= 0 {
+				e.Latest[i].Reminder = &shown[at]
+			}
+		}
+	}
+	return nil
 }
 
 // describeEntries gives the notifications the names of their fields and their excerpts.

@@ -45,7 +45,7 @@ const KIND_OPERATORS: Record<QueryKind, readonly ConditionOperator[]> = {
 /** The standard fields, in the order in which the interface offers them. */
 export const STANDARD_QUERY_FIELDS = [
   { key: "status", kind: "choice", canBeEmpty: false, canSort: true },
-  { key: "status_effect", kind: "choice", canBeEmpty: false, canSort: true },
+  { key: "status.effect", kind: "choice", canBeEmpty: false, canSort: true },
   { key: "assignees", kind: "person", canBeEmpty: true, canSort: true },
   { key: "primary_assignee", kind: "person", canBeEmpty: true, canSort: true },
   { key: "priority", kind: "choice", canBeEmpty: true, canSort: true },

@@ -74,6 +74,11 @@ function ask(): Promise<boolean> {
   });
 }
 
+/** Without the answer to `save`, nobody knows whether anything is lost. */
+function leave(): void {
+  if (!isSaving.value) answer(true);
+}
+
 defineExpose({ ask });
 
 const {
@@ -132,7 +137,12 @@ useEventListener(
         >
           {{ save.label }}
         </Button>
-        <Button variant="outline" class="touch-target" @click="answer(true)">
+        <Button
+          variant="outline"
+          class="touch-target aria-disabled:opacity-50"
+          :aria-disabled="isSaving"
+          @click="leave"
+        >
           {{ submit ?? messages.leave.submit }}
         </Button>
       </div>

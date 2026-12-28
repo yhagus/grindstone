@@ -10,6 +10,7 @@ import (
 type StorageStatus string
 
 const (
+	// StorageReady is a store that answers and shows its bucket for the keys of the server.
 	StorageReady StorageStatus = "ready"
 	// StorageUnreachable is a store that gives no answer, or says that it cannot work now.
 	StorageUnreachable StorageStatus = "unreachable"
@@ -19,12 +20,8 @@ const (
 	StorageNotConfigured StorageStatus = "not_configured"
 )
 
-const (
-	// storageCheckTimeout keeps the diagnostics quick when the store does not answer.
-	storageCheckTimeout = 3 * time.Second
-	// largestWorkspaces is how many workspaces the diagnostics name.
-	largestWorkspaces = 10
-)
+// largestWorkspaces is how many workspaces the diagnostics name.
+const largestWorkspaces = 10
 
 // FileTotal counts files and adds up their sizes.
 type FileTotal struct{ Files, Bytes int64 }
@@ -91,7 +88,7 @@ func (uc StorageDiagnosticsUsecase) Diagnose(ctx context.Context) (StorageDiagno
 	if uc.Store == nil {
 		return StorageDiagnosis{Status: StorageNotConfigured, CheckedAt: now, Usage: usage}, nil
 	}
-	checkCtx, cancel := context.WithTimeout(ctx, storageCheckTimeout)
+	checkCtx, cancel := context.WithTimeout(ctx, storageAnswerTimeout)
 	defer cancel()
 	status, cause := uc.Store.Check(checkCtx)
 	if cause != nil {

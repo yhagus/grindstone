@@ -2,7 +2,6 @@ package main
 
 import (
 	"log/slog"
-	"time"
 
 	"grindstone/internal/biz"
 	"grindstone/internal/conf"
@@ -27,7 +26,6 @@ func newAttachments(cfg *conf.Config, logger *slog.Logger, items biz.WorkItemUse
 		return attachments
 	}
 	attachments.Files = storage.New(cfg)
-	attachments.Limits = biz.FileLimits{MaxFileBytes: cfg.StorageMaxFileBytes, WorkspaceQuotaBytes: cfg.StorageWorkspaceQuotaBytes,
-		AllowedTypes: cfg.StorageAllowedTypes, UploadExpiry: time.Duration(cfg.StorageUploadExpirySeconds) * time.Second}
+	attachments.Limits = storage.Limits(cfg)
 	return attachments
 }

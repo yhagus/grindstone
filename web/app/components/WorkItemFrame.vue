@@ -75,7 +75,7 @@ async function showCurrentKey(currentKey: string): Promise<void> {
   const { query } = router.currentRoute.value;
   // The user may have gone on already.
   if (query.item !== props.itemKey || props.itemKey === currentKey) return;
-  await router.replace(toOpenWorkItem(query, currentKey));
+  await router.replace({ query: { ...query, item: currentKey } });
 }
 
 watch(

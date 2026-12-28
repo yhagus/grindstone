@@ -14,7 +14,7 @@ const props = defineProps<{
 const model = defineModel<string>({ required: true });
 
 const messages = useMessages(workItemMessages);
-const { people } = useAssignablePeople(props.workspaceId, () => props.listId);
+const { people, hasStaleReferences } = useNewDescription(props.workspaceId, () => props.listId);
 </script>
 
 <template>
@@ -29,4 +29,7 @@ const { people } = useAssignablePeople(props.workspaceId, () => props.listId);
     :mentions="people"
     :mention-place="{ workspaceId, listId }"
   />
+  <p v-if="hasStaleReferences(model)" role="status" class="text-sm text-muted-foreground">
+    {{ messages.create.staleReferences }}
+  </p>
 </template>

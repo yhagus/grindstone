@@ -22,6 +22,8 @@ const props = defineProps<{
   /** The files of the work item, which the text can refer to. */
   files?: readonly RichTextName[];
   openAttachment?: (attachmentId: string) => void;
+  /** Whether the text gets the focus once the editor is there, unless the user went elsewhere meanwhile. */
+  startsFocused?: boolean;
 }>();
 const model = defineModel<string>({ required: true });
 
@@ -34,7 +36,9 @@ const id = useId();
 const labelId = `${id}-label`;
 const noteId = `${id}-note`;
 const field = useTemplateRef("field");
+const editor = useTemplateRef("editor");
 const isReady = ref(false);
+const focusedAtStart = document.activeElement;
 
 const used = computed(() => countCharacters(model.value));
 const isTooLong = computed(() => used.value > props.mostCharacters);
@@ -62,6 +66,20 @@ const attributes = computed((): Record<string, string> => ({
 function focusEditor(): void {
   field.value?.querySelector<HTMLElement>("[role=textbox]")?.focus();
 }
+
+async function handleReady(): Promise<void> {
+  isReady.value = true;
+  await nextTick();
+  const { activeElement } = document;
+  const isUndisturbed = activeElement === document.body || activeElement === focusedAtStart;
+  if (props.startsFocused && isUndisturbed) focusEditor();
+}
+
+defineExpose({
+  focus: focusEditor,
+  /** Refers to a file of the work item, where the cursor is. */
+  insertAttachment: (file: RichTextName): void => editor.value?.insertAttachment(file),
+});
 </script>
 
 <template>
@@ -78,6 +96,7 @@ function focusEditor(): void {
       {{ messages.loading }}
     </p>
     <LazyRichTextEditor
+      ref="editor"
       v-model="model"
       :surface="surface"
       :attributes="attributes"
@@ -87,7 +106,7 @@ function focusEditor(): void {
       :mention-place="mentionPlace"
       :files="files"
       :open-attachment="openAttachment"
-      @ready="isReady = true"
+      @ready="handleReady"
     />
     <p
       v-if="note"

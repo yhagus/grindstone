@@ -324,11 +324,11 @@ export function toWorkItemPath(slug: string, key: string): string {
 
 /**
  * The open page with the work item over it, as the user likes to see one. `query` is that of the page.
- * Without a key, it is the page alone.
+ * Without a key, it is the page alone. A comment in the address belongs to the work item before.
  */
 export function toOpenWorkItem(
   query: LocationQuery,
   key: string | undefined,
 ): { query: LocationQueryRaw } {
-  return { query: { ...query, item: key } };
+  return { query: { ...query, item: key, comment: undefined } };
 }

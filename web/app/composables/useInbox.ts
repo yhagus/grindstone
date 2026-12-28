@@ -131,13 +131,10 @@ export function useInbox(workspaceId: string, readView: () => InboxView): Inbox 
     if (itemIds.length === 0) return;
     changes += 1;
     if (!list.value) return;
-    const kept = list.value.items.filter(
-      ({ notifications }) =>
-        !notifications.some(({ item }) => item !== undefined && itemIds.includes(item.id)),
-    );
-    if (kept.length === list.value.items.length) return;
-    list.value = { ...list.value, items: kept };
-    losses.value += 1;
+    const items = hideWorkItems(list.value.items, itemIds);
+    const hasLost = items.length < list.value.items.length;
+    list.value = { ...list.value, items };
+    if (hasLost) losses.value += 1;
   }
 
   /** Shows the state after a change of the user's own in `view`, and then asks for that of the API. */

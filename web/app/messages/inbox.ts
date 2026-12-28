@@ -90,7 +90,6 @@ export const inboxMessages = defineMessages({
       other: (actor: string, action: string) => `${actor} ${action}`,
       fields: (actor: string, fields: string) => `${actor} changed: ${fields}`,
       due: "The due date is near",
-      reminder: "Reminder",
     },
     following: {
       follow: "Follow",
@@ -185,7 +184,6 @@ export const inboxMessages = defineMessages({
       other: (actor: string, action: string) => `${actor} ${action}`,
       fields: (actor: string, fields: string) => `${actor} mengubah: ${fields}`,
       due: "Tenggatnya sudah dekat",
-      reminder: "Pengingat",
     },
     following: {
       follow: "Ikuti",

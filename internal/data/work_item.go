@@ -260,6 +260,10 @@ func (s *Store) CountVisibleWorkItems(ctx context.Context, actor biz.Actor, work
 	return int(count), err
 }
 
+func (w workspaceWriter) StaffMembers(ctx context.Context, workspaceID, query string) ([]biz.Member, error) {
+	return (&Store{db: w.tx}).StaffMembers(ctx, workspaceID, query)
+}
+
 // StaffMembers implements biz.WorkItemSnapshot.
 func (s *Store) StaffMembers(ctx context.Context, workspaceID, query string) ([]biz.Member, error) {
 	var members []biz.Member

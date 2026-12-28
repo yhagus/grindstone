@@ -33,7 +33,7 @@ type itemPlaceReader interface {
 // WorkItemSnapshot reads work items and what decides access to them at one moment.
 type WorkItemSnapshot interface {
 	memberWorkspaceReader
-	workspaceAccessReader
+	staffReader
 	navigationReader
 	itemPlaceReader
 	itemValuesReader
@@ -50,9 +50,6 @@ type WorkItemSnapshot interface {
 	// VisibleWorkItems returns limit of the work items that match and that the actor may
 	// view after offset, the newest first, and how many there are.
 	VisibleWorkItems(ctx context.Context, actor Actor, workspaceID string, matching WorkItemFilter, offset, limit int) ([]WorkItem, int, error)
-	// StaffMembers returns the members of the workspace with an enabled Staff identity
-	// whose name or address contains query in any case, by name.
-	StaffMembers(ctx context.Context, workspaceID, query string) ([]Member, error)
 	activityReader
 }
 

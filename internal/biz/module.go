@@ -65,21 +65,26 @@ func (m Module) requireUnarchived() error {
 }
 
 // requirePeople returns ProjectLeadIneligible or ModuleMemberIneligible unless the lead and
-// members of m are eligible in p, as requireEligible describes. Those of before may stay, also
+// members of m are eligible in p, as eligiblePeople describes. Those of before may stay, also
 // when they lost access since.
-func (m Module) requirePeople(ctx context.Context, r accessReader, p Project, before Module) error {
-	if m.Lead.ID != before.Lead.ID {
-		if err := requireEligible(ctx, r, p, m.Lead.ID, ProjectLeadIneligible); err != nil {
-			return err
-		}
+func (m Module) requirePeople(ctx context.Context, r staffReader, p Project, before Module) error {
+	stays := func(member NamedReference) bool {
+		return slices.ContainsFunc(before.Members, func(b NamedReference) bool { return b.ID == member.ID })
 	}
-	for _, member := range m.Members {
-		if slices.ContainsFunc(before.Members, func(b NamedReference) bool { return b.ID == member.ID }) {
-			continue
-		}
-		if err := requireEligible(ctx, r, p, member.ID, ModuleMemberIneligible); err != nil {
-			return err
-		}
+	joining := slices.DeleteFunc(slices.Clone(m.Members), stays)
+	newLead := m.Lead.ID != "" && m.Lead.ID != before.Lead.ID
+	if !newLead && len(joining) == 0 {
+		return nil
+	}
+	eligible, err := eligiblePeople(ctx, r, p)
+	if err != nil {
+		return err
+	}
+	if newLead && !eligible(m.Lead.ID) {
+		return ProjectLeadIneligible
+	}
+	if slices.ContainsFunc(joining, func(member NamedReference) bool { return !eligible(member.ID) }) {
+		return ModuleMemberIneligible
 	}
 	return nil
 }
@@ -124,6 +129,7 @@ type ModuleWriter interface {
 	peopleLocker
 	moduleReader
 	moduleItemWriter
+	staffReader
 	// InsertModule stores m, which is not archived.
 	InsertModule(ctx context.Context, m Module) error
 	// UpdateModule stores everything about m but its archiving and makes its UpdatedAt later.

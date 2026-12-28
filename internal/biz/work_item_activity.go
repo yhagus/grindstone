@@ -39,14 +39,6 @@ const (
 	ItemRestored   ActivityKind = "restored"
 )
 
-// The fields that an entry of the kind ItemMoved has besides those of the work item. No
-// grant is about them.
-const (
-	ListField    = "list"
-	ProjectField = "project"
-	KeyField     = "key"
-)
-
 // WorkItemActivity is an entry in the history of a work item. Nothing changes it later
 // but the end of the account of its actor.
 type WorkItemActivity struct {

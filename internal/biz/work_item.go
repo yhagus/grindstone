@@ -88,9 +88,12 @@ func referenceIDs(references []NamedReference) []string {
 	return ids
 }
 
-// The keys of the fields of a work item, beside those that transition_requirement.go
-// names. Status is no field that anybody can be allowed to edit: its transitions are.
+// The keys under which a work item shows something, in grants, requirements and histories.
 const (
+	// titleField names what everybody sees who may view the work item, so only
+	// EditWorkItemField is about it.
+	titleField = "title"
+	// StatusItemField is no field that anybody can be allowed to edit: its transitions are.
 	StatusItemField     = "status"
 	DescriptionField    = "description"
 	TypeItemField       = "type"
@@ -100,7 +103,16 @@ const (
 	PrimaryField        = "primary_assignee"
 	StartDateField      = "start_date"
 	DueDateField        = "due_date"
-	ReviewLinkItemField = reviewLinkField
+	ReviewLinkItemField = "review_link"
+	// ListField is a field for EditWorkItemField alone, which allows a move with it.
+	ListField = "list"
+	// ProjectField and KeyField change with a move to another project. No grant is about them.
+	ProjectField = "project"
+	KeyField     = "key"
+	// ParentField and SubItemsField are the hierarchy. No grant is about them either: whoever
+	// views the work item may know that there is a parent or a sub-item.
+	ParentField   = "parent"
+	SubItemsField = "sub_items"
 )
 
 // editableItemFields are the keys that EditWorkItemField can name for a change of the work

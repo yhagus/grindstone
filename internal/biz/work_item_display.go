@@ -31,7 +31,7 @@ func DefaultWorkItemDisplay() WorkItemDisplay {
 
 // readableProperties are the keys of the properties that nobody edits as a field, or only
 // by another operation. Together with editableItemFields they are the standard ones.
-var readableProperties = []string{StatusItemField, listField, "project", "created_by", "created_at", "updated_at"}
+var readableProperties = []string{StatusItemField, ListField, ProjectField, "created_by", "created_at", "updated_at"}
 
 // knowing returns d without the keys that name no standard property and none of fields.
 func (d WorkItemDisplay) knowing(fields []CustomField) WorkItemDisplay {

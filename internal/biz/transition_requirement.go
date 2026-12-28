@@ -27,16 +27,7 @@ const (
 	ChildrenFinished RequirementKind = "children_finished"
 )
 
-var standardFields = []string{"description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date"}
-
-// The keys of the other fields that every work item has, in grants of
-// ViewWorkItemField and EditWorkItemField. Only the latter names the title, which
-// whoever views the item sees, and the list, whose change moves the item.
-const (
-	reviewLinkField = "review_link"
-	titleField      = "title"
-	listField       = "list"
-)
+var standardFields = []string{DescriptionField, TypeItemField, PriorityItemField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField}
 
 // maxRequirementName is how many characters the name of a required field can have.
 const maxRequirementName = 100
@@ -121,7 +112,7 @@ func (r Requirement) viewTarget() (field string, shown bool) {
 	case RequiredField, RequiredCustomField:
 		return r.Key, false
 	case RequiredReviewLink:
-		return reviewLinkField, false
+		return ReviewLinkItemField, false
 	default:
 		return "", true
 	}

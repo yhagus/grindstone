@@ -16,13 +16,6 @@ type ParentReference struct {
 	Trashed bool
 }
 
-// The keys under which a work item shows its hierarchy, in its history too. No grant is
-// about them: whoever views the work item may know that there is a parent or a sub-item.
-const (
-	ParentField   = "parent"
-	SubItemsField = "sub_items"
-)
-
 // SubItem is a direct sub-item, stored or, in a TransitionItem, imagined.
 type SubItem struct {
 	// ID is empty for one that nobody stored.

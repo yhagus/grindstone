@@ -2,38 +2,23 @@
 const MERGE_MS = 150;
 const RETRY_MS = 10_000;
 
-/**
- * The API allows 100 requests a minute for one address, which the user needs too. What messages cause may
- * take `MOST_AT_ONCE` of them quickly and `PER_SECOND` in the long run.
- */
-const MOST_AT_ONCE = 30;
-const PER_SECOND = 0.7;
-
-let available = MOST_AT_ONCE;
-let countedAt = 0;
-
-/** Takes `count` requests from what this tab may send. Returns how many milliseconds to wait for them. */
-function takeRequests(count: number): number {
-  const now = Date.now();
-  const regained = ((now - countedAt) / 1000) * PER_SECOND;
-  available = Math.min(MOST_AT_ONCE, available + regained) - count;
-  countedAt = now;
-  return available >= 0 ? 0 : (-available / PER_SECOND) * 1000;
-}
-
 export interface LiveReading {
   /** Reads soon, once for all calls until then. */
   request(): void;
   /** The same after a change of the user's own, which waits only for the message about it. */
   requestOwn(): void;
+  /** The same after a read of the caller's own that got no answer. */
+  retry(): void;
   /** Tells that a read has begun anyway, so that the one that was requested is not needed. */
   settle(): void;
 }
 
 /**
- * Lets messages of the live connection cause a read, but not one each. `read` returns whether it succeeded:
- * otherwise it is tried again. `countRequests` says how many requests it takes. In a tab that nobody sees,
- * nothing is read, because everything is when the user returns to it.
+ * Lets something other than the user cause a read, such as messages of the live connection, but not one each.
+ * All of these reads share one budget, which `countRequests` says how much of this one takes. `read` returns
+ * whether it succeeded: otherwise it is tried again, and also when the API refused requests meanwhile, because
+ * not every read tells. In a tab that nobody sees, nothing is read. What was missed there is read once, when the
+ * user returns to it.
  */
 export function createLiveReading(
   read: () => Promise<boolean>,
@@ -41,37 +26,85 @@ export function createLiveReading(
 ): LiveReading {
   let timer: number | undefined;
   let dueAt = Infinity;
+  /** What the read that is due took from the budget. */
+  let taken = 0;
+  /** From when the budget allows it. */
+  let allowedAt = 0;
+  /** Whether the user waits for it. */
+  let isOwn = false;
+  let isMissed = false;
   let isDisposed = false;
+
+  function take(): void {
+    taken = countRequests();
+    allowedAt = Date.now() + takeRequests(taken);
+  }
 
   function settle(): void {
     window.clearTimeout(timer);
     dueAt = Infinity;
+    isMissed = false;
+    isOwn = false;
+    if (taken > 0) returnRequests(taken);
+    taken = 0;
   }
 
   function schedule(delay: number): void {
     const wantedAt = Date.now() + delay;
-    if (isDisposed || wantedAt >= dueAt) return;
+    if (wantedAt >= dueAt) return;
     window.clearTimeout(timer);
     dueAt = wantedAt;
     timer = window.setTimeout(() => void run(), delay);
   }
 
-  async function run(): Promise<void> {
-    settle();
-    if (document.visibilityState === "hidden") return;
-    if (!(await read())) schedule(RETRY_MS);
+  function request(shortestDelay = MERGE_MS): void {
+    if (isDisposed) return;
+    if (document.visibilityState === "hidden") {
+      isMissed = true;
+      return;
+    }
+    if (dueAt === Infinity) take();
+    schedule(Math.max(shortestDelay, allowedAt - Date.now()));
   }
 
-  onScopeDispose(() => {
-    isDisposed = true;
+  async function run(): Promise<void> {
+    if (document.visibilityState === "hidden") {
+      settle();
+      isMissed = true;
+      return;
+    }
+    // The API can have refused others since this one got its time.
+    if (!isOwn && areAutomaticReadsPaused()) {
+      settle();
+      return request();
+    }
+    // These are sent now.
+    taken = 0;
     settle();
+    if (!(await read()) || areAutomaticReadsPaused()) request(RETRY_MS);
+  }
+
+  const stopWaiting = onTabReturn(() => {
+    if (!isMissed) return;
+    isMissed = false;
+    request();
+  });
+  onScopeDispose(() => {
+    stopWaiting();
+    settle();
+    isDisposed = true;
   });
 
   return {
-    request() {
-      if (dueAt === Infinity) schedule(Math.max(MERGE_MS, takeRequests(countRequests())));
+    request: () => request(),
+    requestOwn() {
+      if (isDisposed) return;
+      // The user does not wait for the budget, but what comes after this does.
+      if (dueAt === Infinity) take();
+      isOwn = true;
+      schedule(MERGE_MS);
     },
-    requestOwn: () => schedule(MERGE_MS),
+    retry: () => request(RETRY_MS),
     settle,
   };
 }

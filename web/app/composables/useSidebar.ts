@@ -52,11 +52,11 @@ export function loadSidebar(identity: DashboardIdentity): void {
   const scope = useSidebarScope(identity);
   const lastScope = useLastSidebarScope();
 
-  function load(): void {
+  async function load(): Promise<void> {
     const shown = scope.value ?? lastScope.value;
     if (!shown || isDashboardScope(shown)) return;
     const sidebar = openWorkspaceSidebar(shown);
-    if (scope.value) void sidebar.refresh();
+    if (scope.value) await sidebar.refresh();
   }
 
   watch(
@@ -66,11 +66,11 @@ export function loadSidebar(identity: DashboardIdentity): void {
         lastScope.value = current;
         storeLastSidebarScope(current);
       }
-      load();
+      void load();
     },
     { immediate: true },
   );
-  onScopeDispose(onTabReturn(load));
+  useReadOnReturn(load);
 }
 
 /** `undefined` while the workspace is not known yet. */

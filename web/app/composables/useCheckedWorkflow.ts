@@ -38,7 +38,7 @@ export function useCheckedWorkflow(
   );
   // Nuxt keeps the answer for the previous list until the next one arrives.
   const loaded = computed(() => (data.value?.listId === listId.value ? data.value : undefined));
-  onScopeDispose(onTabReturn(() => void refresh()));
+  useReadOnReturn(() => refresh());
 
   const isOtherWorkflow = computed(
     () => loaded.value !== undefined && loaded.value.workflow?.id !== readWorkflow().id,

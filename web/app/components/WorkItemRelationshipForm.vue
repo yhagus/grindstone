@@ -26,7 +26,7 @@ const {
   failure: kindsFailure,
   reload: reloadKinds,
 } = useRelationshipKinds(props.workspaceId);
-onScopeDispose(onTabReturn(() => void reloadKinds()));
+useReadOnReturn(() => reloadKinds());
 
 const isOpen = ref(false);
 const chosenKey = ref("");

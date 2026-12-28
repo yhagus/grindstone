@@ -53,7 +53,7 @@ const failure = computed(
 useHead({
   title: () => (isMissing.value ? messages.value.role.missing : (role.value?.name ?? undefined)),
 });
-onScopeDispose(onTabReturn(() => void refreshRole()));
+useReadOnReturn(() => refreshRole());
 
 async function retry(): Promise<void> {
   await Promise.all([refreshRole(), refreshCatalog(), reloadPermissions()]);

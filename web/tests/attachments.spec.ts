@@ -1,4 +1,4 @@
-import { truncate, writeFile } from "node:fs/promises";
+import { rm, truncate, writeFile } from "node:fs/promises";
 
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
@@ -102,6 +102,7 @@ for (const text of ATTACHMENT_LANGUAGES) {
         text.noRoom,
         text.tooLarge,
       ]);
+      await rm(huge);
       await uploads.first().getByRole("button", { name: text.dismiss }).click();
       await expect(uploads).toHaveCount(2);
       await expect(uploads.first()).toContainText("notes.txt");
@@ -237,6 +238,29 @@ test("keeps what the user types while a confirmation takes its time", async ({ p
   const saved = await saveFile(page, downloadOf("notes.txt"));
   expect(saved).toEqual({ name: "notes.txt", bytes: Buffer.from("Delayed bytes") });
   await expect(page.getByRole("heading", { name: "Ship it soon" })).toBeAttached();
+});
+
+test("says when the storage does not answer, and does not send the bytes again", async ({
+  page,
+  request,
+}) => {
+  const { owner, place } = await createItem(request);
+  await openItem(page, owner, place.workspace.slug);
+  const { files, uploads, choose } = attachmentsOf(page);
+  const requests = watchUploads(page);
+  const outage = { errorCode: "SERVICE_UNAVAILABLE", message: "Service unavailable" };
+  await page.route(CONFIRMATIONS, (route) => route.fulfill({ status: 503, json: outage }), {
+    times: 1,
+  });
+  await chooseFiles(page, choose, [textFile("notes.txt")]);
+  await expect(uploads.getByRole("alert")).toHaveText(
+    "The storage for files does not answer. Try again later.",
+  );
+
+  await uploads.getByRole("button", { name: "Try again" }).click();
+
+  await expect(files).toHaveCount(1);
+  expect(requests).toEqual(["reservation", "transfer", "confirmation", "confirmation"]);
 });
 
 test("starts anew after the reservation ended", async ({ page, request }) => {

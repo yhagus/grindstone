@@ -149,11 +149,14 @@ export function useAttachmentUploads(
   async function confirm(upload: Upload): Promise<void> {
     if (!upload.reservationId) throw new Error("There is no reservation to confirm");
     upload.state = { step: "confirming" };
+    const wasOutcomeUnknown = upload.isOutcomeUnknown;
     upload.isOutcomeUnknown = true;
     try {
       await attachments.confirm(upload.reservationId);
     } catch (error) {
       if (isVerdict(error)) upload.isOutcomeUnknown = false;
+      // The API did nothing this time, which says nothing about an earlier attempt.
+      else if (isTurnedAway(error)) upload.isOutcomeUnknown = wasOutcomeUnknown;
       throw error;
     }
   }
@@ -266,4 +269,9 @@ export function useAttachmentUploads(
       return outcome;
     },
   };
+}
+
+/** Whether the API answered that it cannot handle the request now, for want of the storage or of patience. */
+function isTurnedAway(error: unknown): boolean {
+  return isRefusal(error, "SERVICE_UNAVAILABLE") || isRefusal(error, "RATE_LIMITED");
 }

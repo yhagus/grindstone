@@ -59,6 +59,11 @@ func TestAttachmentUpgrade(t *testing.T) {
 		state.InsertWorkspaceRole(t, r.workspaceID, r.StoredRole)
 	}
 	state.AssignRole(t, workspaceID, workspaceID, owner.ID, roles[0].ID)
+	// Two roles of the installation.
+	state.InsertSystemRole(t, legacyAdminRole, "admin")
+	state.ReplaceGrants(t, "admin", "users:read")
+	state.InsertRole(t, legacyLabelRole, "label")
+	state.ReplaceGrants(t, "label", "users:read")
 
 	migrate := olderMigrations(t, migration)
 	requireState := func(when string, migrated bool) {
@@ -71,6 +76,12 @@ func TestAttachmentUpgrade(t *testing.T) {
 			if got := state.RolePermissions(t, r.ID); !slices.Equal(got, want) {
 				t.Errorf("%s %s grants %v, want %v", when, r.Name, got, want)
 			}
+		}
+		if admin, _ := state.Role(t, "admin"); slices.Contains(admin.Permissions, "storage:read") != migrated {
+			t.Errorf("%s the system role admin grants %v, want storage:read = %t", when, admin.Permissions, migrated)
+		}
+		if label, _ := state.Role(t, "label"); !slices.Equal(label.Permissions, []string{"users:read"}) {
+			t.Errorf("%s the custom role grants %v, want users:read alone", when, label.Permissions)
 		}
 		for _, table := range []string{"stored_files", "work_item_attachments"} {
 			if got := state.HasTable(t, table); got != migrated {
@@ -98,7 +109,8 @@ func TestAttachmentUpgrade(t *testing.T) {
 	s.requireAttached(t, s.owner, item.ID, "used.txt")
 
 	rollBack()
-	// The former release would not know the permission in a custom role either.
+	// The former release would not know the permissions in a custom role either.
+	state.ReplaceGrants(t, "label", "storage:read", "users:read")
 	state.AddGrant(t, roles[4].ID, "attachment.create", "CREATED_BY_ME", "")
 	migrate("down")
 	requireState("after the rollback", false)

@@ -402,6 +402,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/storage/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether the server can use the object storage, what the files of the installation take and which workspaces use most. Names no file. A store that is not ready is a status in a 200 reply, and its cause is in the log. The status is about the address of the server, not the one for browsers. */
+        get: operations["StorageService_GetDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -2301,6 +2318,34 @@ export interface components {
             /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
             defaultValue: unknown;
         };
+        GetDiagnosticsResponseFiles: {
+            /** Format: int64 */
+            files: number;
+            /** Format: int64 */
+            bytes: number;
+        };
+        GetDiagnosticsResponseStorageLimits: {
+            /** Format: int64 */
+            maxFileBytes: number;
+            /** Format: int64 */
+            workspaceQuotaBytes: number;
+        };
+        /** @description Usage follows from the records of the database. */
+        GetDiagnosticsResponseUsage: {
+            complete: components["schemas"]["GetDiagnosticsResponseFiles"];
+            pending: components["schemas"]["GetDiagnosticsResponseFiles"];
+            reclaimable: components["schemas"]["GetDiagnosticsResponseFiles"];
+        };
+        GetDiagnosticsResponseWorkspaceUsage: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description What counts for the quota: complete files and pending uploads.
+             */
+            usedBytes: number;
+        };
         InstallationWorkspaceViewOwner: {
             /** Format: uuid */
             id: string;
@@ -3501,6 +3546,26 @@ export interface components {
             registrationMode: "closed" | "invitation_only" | "open" | "approved_domains";
             localSignInEnabled: boolean;
         };
+        /**
+         * @description GetDiagnosticsResponse counts files and names nothing in a workspace. All numbers are whole:
+         *     the JSON of Protobuf writes an int64 as a string, but a double as a number.
+         */
+        v1GetDiagnosticsResponse: {
+            /**
+             * @description misconfigured is a store that answers, but refuses the keys or has no such bucket.
+             * @enum {string}
+             */
+            status: "ready" | "unreachable" | "misconfigured" | "not_configured";
+            /**
+             * Format: date-time
+             * @description When the server asked the store.
+             */
+            checkedAt: string;
+            usage: components["schemas"]["GetDiagnosticsResponseUsage"];
+            limits?: components["schemas"]["GetDiagnosticsResponseStorageLimits"];
+            /** @description The ten that use most, the largest first. */
+            workspaces: components["schemas"]["GetDiagnosticsResponseWorkspaceUsage"][];
+        };
         v1GrantConditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
         /**
          * @description InstallationWorkspaceView is what an Administrator sees of a workspace,
@@ -3595,7 +3660,7 @@ export interface components {
             limit: number;
         };
         v1ListMySessionsResponse: components["schemas"]["v1SessionView"][];
-        v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
+        v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read")[];
         v1ListProjectListsResponse: {
             items: components["schemas"]["v1NodeView"][];
             /** Format: int32 */
@@ -3854,7 +3919,7 @@ export interface components {
             /** @description The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder. */
             workflowId?: string;
         };
-        v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
+        v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read")[];
         v1Preferences: {
             /**
              * @description The colors of the interface. system follows the device.
@@ -4034,7 +4099,7 @@ export interface components {
             id: string;
             name: string;
             description: string;
-            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
+            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read")[];
             isSystem: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -4396,7 +4461,7 @@ export interface components {
             name: string;
             emailVerified: boolean;
             roles: components["schemas"]["v1UserViewRole"][];
-            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create")[];
+            permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read")[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -5918,6 +5983,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1AdmissionSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StorageService_GetDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1GetDiagnosticsResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

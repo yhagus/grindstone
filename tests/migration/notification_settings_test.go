@@ -14,6 +14,8 @@ func testNotificationSettings(t *testing.T) {
 	a := newRoleAdmin(t, addr)
 	t.Run("choices", func(t *testing.T) { testNotificationChoices(t, a) })
 	t.Run("muted events", func(t *testing.T) { testMutedEvents(t, a) })
+	t.Run("several reasons", func(t *testing.T) { testSeveralReasons(t, a) })
+	t.Run("due dates without access", func(t *testing.T) { testUnreachedDueDates(t, a) })
 	t.Run("due dates", func(t *testing.T) { testDueNotifications(t, a) })
 	t.Run("time zones", func(t *testing.T) { testLocalDueDates(t, a) })
 }
@@ -186,6 +188,118 @@ func testMutedEvents(t *testing.T, a identityAdmin) {
 	s.charge(t, s.owner, items[0].ID, c.ID, ada, 200, "")
 	s.settle(t)
 	s.requireArrived(t, adaToken, "assigned_comment MUT-1", "assigned_item LOU-1", "due LOU-1", "mention LOU-1", "reply LOU-1", "reply LOU-1", "status LOU-1", "subscribed LOU-1")
+}
+
+// testSeveralReasons has events that concern somebody in more than one way, of which they muted
+// the most specific one.
+func testSeveralReasons(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "reasoning", "WHY")
+	member := s.roles(t)["Member"]
+	muting := func(name, event string) (id, token string) {
+		t.Helper()
+		id, token = s.member(t, "reasoning-"+name, member)
+		s.settings(t, token, `{"events":[`+chosen(event, "false", "off", "off")+`]}`)
+		return id, token
+	}
+	ada, adaToken := muting("ada", "assignments")
+	_, bobToken := muting("bob", "status_changes")
+	cleo, cleoToken := muting("cleo", "mentions")
+	_, doraToken := muting("dora", "replies")
+	_, edge := s.draw(t, s.flow, "Pending", "Done")
+	s.permit(t, s.owner, s.flow, []matrixChange{allow(s.roles(t)["Owner"], edge)}, 200, "")
+
+	// An assignment is muted, and the mention in the same change is not.
+	s.newItem(t, s.list.ID, "Assigned", assignment("", ada)+`,"description":"[@Ada](mention:`+ada+`)"`)
+	s.settle(t)
+	s.requireInbox(t, adaToken, "all", `mention by reasoning on WHY-1: created description "@reasoning-ada"`)
+	followed := s.newItem(t, s.list.ID, "Followed", "")
+	s.settle(t)
+	for _, token := range []string{adaToken, bobToken, cleoToken, doraToken} {
+		s.follow(t, token, "PUT", followed.ID, 200, "")
+	}
+	followed, _ = s.editItem(t, s.owner, followed, assignment("", ada), 200, "")
+	s.settle(t)
+	s.requireInbox(t, adaToken, "assigned_work_items")
+	s.requireArrived(t, adaToken, "mention WHY-1")
+	followed, _ = s.editItem(t, s.owner, followed, assignment(""), 200, "")
+	s.settle(t)
+	s.editItem(t, s.owner, followed, assignment("", ada)+`,"title":"Again"`, 200, "")
+	s.settle(t)
+	s.requireInbox(t, adaToken, "all", "subscribed by reasoning on WHY-2: updated title | subscribed by reasoning on WHY-2: updated assignees", `mention by reasoning on WHY-1: created description "@reasoning-ada"`)
+
+	// Another status is muted, and the other fields of the transition are not.
+	for title, changes := range map[string]string{"Only the status": "", "More than the status": `,"title":"Shipping"`} {
+		i := s.newItem(t, s.list.ID, title, "")
+		s.follow(t, bobToken, "PUT", i.ID, 200, "")
+		s.follow(t, doraToken, "PUT", i.ID, 200, "")
+		s.editItem(t, s.owner, i, moving(edge)+changes, 200, "")
+		s.settle(t)
+		var got []string
+		for _, e := range s.inbox(t, bobToken, "").Items {
+			for _, n := range e.Notifications {
+				if n.Item.ID == i.ID {
+					got = append(got, n.String())
+				}
+			}
+		}
+		var want []string
+		if changes != "" {
+			want = []string{"subscribed by reasoning on " + i.Key + ": updated title"}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("a change of %q tells %q, want %q", title, got, want)
+		}
+		if got := s.inbox(t, doraToken, "").Items[0].Notifications[0].String(); got != "status by reasoning on "+i.Key+": transitioned Pending to Done" {
+			t.Errorf("a change of %q tells %q to whoever hears of the status", title, got)
+		}
+	}
+
+	// A mention and a reply are muted, and neither comes back as news of the work item.
+	discussed := s.newItem(t, s.list.ID, "Discussed", "")
+	s.follow(t, cleoToken, "PUT", discussed.ID, 200, "")
+	s.settle(t)
+	before := s.arrived(t, cleoToken)
+	s.said(t, s.owner, discussed.ID, "", "[@Cleo](mention:"+cleo+")")
+	discussed, _ = s.editItem(t, s.owner, discussed, `"description":"[@Cleo](mention:`+cleo+`)"`, 200, "")
+	s.settle(t)
+	s.requireArrived(t, cleoToken, before...)
+	discussed, _ = s.editItem(t, s.owner, discussed, `"description":"Nobody"`, 200, "")
+	s.settle(t)
+	s.editItem(t, s.owner, discussed, `"title":"Talked about","description":"[@Cleo](mention:`+cleo+`)"`, 200, "")
+	s.settle(t)
+	if got := s.inbox(t, cleoToken, "").Items[0].Notifications[0].String(); got != "subscribed by reasoning on "+discussed.Key+": updated title" {
+		t.Errorf("the change tells %q, want only the title", got)
+	}
+	question := s.said(t, cleoToken, discussed.ID, "", "When?")
+	s.said(t, s.owner, discussed.ID, question.ID, "[@Cleo](mention:"+cleo+") Monday")
+	s.settle(t)
+	s.requireInbox(t, cleoToken, "replies", `reply by reasoning on `+discussed.Key+`: commented "@reasoning-cleo Monday"`)
+
+	remark := s.said(t, doraToken, discussed.ID, "", "And then?")
+	s.settle(t)
+	before = s.arrived(t, doraToken)
+	s.said(t, s.owner, discussed.ID, remark.ID, "Nothing")
+	s.settle(t)
+	s.requireArrived(t, doraToken, before...)
+}
+
+// testUnreachedDueDates has an assignee who lost the access and gets it back before the date.
+func testUnreachedDueDates(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "unreached", "UNR")
+	member := s.roles(t)["Member"]
+	ada, adaToken := s.member(t, "unreached-ada", member)
+	bob, bobToken := s.member(t, "unreached-bob", member)
+	muted := `{"events":[` + chosen("assignments", "false", "off", "off") + `,` + chosen("followed_items", "false", "off", "off") + `]}`
+	s.settings(t, adaToken, muted)
+	s.settings(t, bobToken, muted)
+	item := s.newItem(t, s.list.ID, "Ship", assignment("", ada, bob))
+	s.replace(t, s.owner, s.w.ID, ada, nil, []workspaceRole{member}, 200, "")
+	s.editItem(t, s.owner, item, `"dueDate":"`+inDays(1)+`"`, 200, "")
+	support.Poll(t, 30*time.Second, "the due date for the other assignee", func() bool { return slices.Contains(s.arrived(t, bobToken), "due UNR-1") })
+	s.requireArrived(t, adaToken)
+	s.assign(t, s.w.ID, ada, member)
+	support.Poll(t, 60*time.Second, "the due date after the access came back", func() bool { return slices.Contains(s.arrived(t, adaToken), "due UNR-1") })
+	s.requireArrived(t, bobToken, "due UNR-1")
 }
 
 func testDueNotifications(t *testing.T, a identityAdmin) {

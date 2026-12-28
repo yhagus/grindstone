@@ -4,7 +4,7 @@
  * "move-item" moves the open work item, and "move-items" those chosen in a list, which "edit-items" changes. The same holds for the names
  * that start with a `WorkItemTask`. Open "tree" with `openTreeDialog()` of `useTreeDialog()`, which says what it is about,
  * and "create-work-item" with `openCreation()` of `useWorkItemCreation()`. "saved-view" is what
- * `<WorkItemViewDialog>` asks about the tabs of a list.
+ * `<WorkItemViewDialog>` asks about the tabs of a list. "snooze" asks until when to set notifications aside.
  */
 export type FrameDialog =
   | "commands"
@@ -19,6 +19,7 @@ export type FrameDialog =
   | "move-items"
   | "edit-items"
   | "cycle-closure"
+  | "snooze"
   | `${WorkItemTask}-${"item" | "items"}`;
 
 interface FrameDialogs {

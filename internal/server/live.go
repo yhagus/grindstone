@@ -12,6 +12,7 @@ import (
 	"github.com/go-kratos/kratos/v3/middleware"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/gorilla/websocket"
+	"golang.org/x/time/rate"
 
 	"grindstone/internal/biz"
 	"grindstone/internal/telemetry"
@@ -35,6 +36,11 @@ const (
 	liveCheckTimeout = 10 * time.Second
 	// liveCloseTimeout is how long the client may take to answer the end of the connection.
 	liveCloseTimeout = time.Second
+	// A client sends one message for each workspace that it starts or stops to follow, and one
+	// now and then to renew its token. It may send liveMessageBurst at once, and gets
+	// room for another each liveMessageInterval.
+	liveMessageBurst    = 60
+	liveMessageInterval = time.Second
 	// liveQueueLength is how many messages may wait for a client that reads slowly.
 	liveQueueLength = 64
 )
@@ -164,7 +170,8 @@ func (l *Live) handler(guard Guard, observer Observer) http.Handler {
 func (l *Live) serve(ctx context.Context, socket *websocket.Conn) {
 	defer l.connections.Done()
 	started := time.Now()
-	c := &liveConnection{live: l, socket: socket, queue: make(chan []byte, liveQueueLength), closing: make(chan struct{}), unread: make(chan struct{})}
+	c := &liveConnection{live: l, socket: socket, queue: make(chan []byte, liveQueueLength),
+		messages: rate.NewLimiter(rate.Every(liveMessageInterval), liveMessageBurst), closing: make(chan struct{}), unread: make(chan struct{})}
 	defer context.AfterFunc(ctx, func() { c.close(closeUnavailable, "restarting") })()
 	var writer sync.WaitGroup
 	writer.Go(c.write)
@@ -189,6 +196,8 @@ type liveConnection struct {
 	// unread is closed once nothing reads from the socket any more.
 	unread chan struct{}
 
+	// messages limits those of the client, because most of them ask the database.
+	messages *rate.Limiter
 	// viewer is nil until the client authenticated. Only the reader uses it.
 	viewer *biz.LiveViewer
 	// expiry closes the connection when its token ends, and before that when none comes.
@@ -312,6 +321,10 @@ func (c *liveConnection) read(ctx context.Context) {
 		case <-c.closing:
 			continue // Only the answer to the end matters now.
 		default:
+		}
+		if !c.messages.Allow() {
+			c.close(closeTooMany, "too many messages")
+			continue
 		}
 		var message liveMessage
 		if kind != websocket.TextMessage || json.Unmarshal(data, &message) != nil {

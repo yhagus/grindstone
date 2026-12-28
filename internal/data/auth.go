@@ -106,6 +106,7 @@ func (s *Store) ChangeIdentity(ctx context.Context, userID, sid string, change f
 			return result.Error
 		}
 		found = true
+		recordOf(tx).noteSessions(row.ID)
 		available, err := availableIdentities(tx, row.UserID, row.Provider)
 		if err != nil {
 			return err
@@ -141,6 +142,7 @@ func (s *Store) RotateRefresh(ctx context.Context, digest []byte, rotate func(*b
 			}
 			return err
 		}
+		recordOf(tx).noteSessions(row.ID)
 		available, err := availableIdentities(tx, row.UserID, row.Provider)
 		if err != nil {
 			return err
@@ -206,6 +208,7 @@ func revokeSessions(tx *gorm.DB, where string, args ...any) ([]string, error) {
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
+	recordOf(tx).noteSessions(ids...)
 	err = tx.Model(&session{}).Where("id IN ?", ids).
 		Updates(map[string]any{"revoked_at": gorm.Expr("CURRENT_TIMESTAMP(6)"), "refresh_digest": nil}).Error
 	return ids, err

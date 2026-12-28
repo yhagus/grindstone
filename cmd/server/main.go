@@ -21,6 +21,7 @@ import (
 	"grindstone/internal/mail"
 	"grindstone/internal/server"
 	"grindstone/internal/service"
+	"grindstone/internal/storage"
 	"grindstone/internal/telemetry"
 )
 
@@ -134,6 +135,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	templates := &service.WorkItemTemplateService{Templates: biz.WorkItemTemplateUsecase{Repo: store, Audit: audit}}
 	savedViews := &service.SavedViewService{Views: biz.SavedViewUsecase{Repo: store, Audit: audit}}
 	relationships := &service.RelationshipService{Items: items.Items}
+	attachments := &service.AttachmentService{Attachments: newAttachments(cfg, logger, items.Items)}
 	workflows := &service.WorkflowService{Workflows: biz.WorkflowUsecase{Repo: store, Outbox: outbox, Audit: audit}, Roles: workspaceRoles.Roles, Tree: trees.Tree}
 	displays := &service.WorkItemDisplayService{Displays: biz.WorkItemDisplayUsecase{Repo: store}}
 	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
@@ -151,7 +153,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		live := server.NewLive(auth.Auth, biz.NewLiveHub(store, logger), data.LiveFeed{Redis: cache, Logger: logger}, logger)
@@ -192,8 +194,8 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox,
 	return biz.NewOutbox(key)
 }
 
-// newWorker wires the dispatchers of the outbox and the Trash and the queue
-// processor. The returned cleanup closes the queue client after the worker stops.
+// newWorker wires the dispatchers of the outbox, the Trash and the object storage
+// and the queue processor. The returned cleanup closes the queue client after the worker stops.
 func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, jobs biz.JobRecorder) (*server.Worker, func()) {
 	logger = logger.With("component", "worker")
 	queue := data.NewQueue(cfg.RedisAddr)
@@ -216,9 +218,23 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	expiry := &biz.TrashExpiry{Trash: trash, Logger: logger, Jobs: jobs}
 	cleaner := &biz.TrashCleaner{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.TrashCleanupIntervalSeconds) * time.Second}
-	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger,
-		data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge})
-	return server.NewWorker(processor, dispatcher, cleaner), func() { queue.Close() }
+	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge}, []server.Dispatcher{dispatcher, cleaner}
+	if cfg.ValidateStorage() == nil {
+		files := &biz.FileCleanup{Repo: store, Files: storage.New(cfg), Logger: logger, Jobs: jobs,
+			OrphanAge: orphanAge(cfg)}
+		tasks.Reclaim, tasks.Sweep = files.Reclaim, files.Sweep
+		dispatchers = append(dispatchers, &biz.FileCleaner{Repo: store, Queue: queue, Logger: logger,
+			Interval: time.Duration(cfg.StorageCleanupIntervalSeconds) * time.Second})
+	}
+	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger, tasks)
+	return server.NewWorker(processor, dispatchers...), func() { queue.Close() }
+}
+
+// orphanAge returns how old an object without a record has to be before the cleanup takes it
+// for lost. A confirmation copies the bytes before it commits their record, both within
+// REQUEST_TIMEOUT. Twice that leaves room for clocks that differ.
+func orphanAge(cfg *conf.Config) time.Duration {
+	return time.Duration(max(int64(cfg.StorageUploadExpirySeconds), 2*int64(cfg.RequestTimeoutSeconds))) * time.Second
 }
 
 func newLogger(mode string, level slog.Level) *slog.Logger {

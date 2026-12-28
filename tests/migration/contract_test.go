@@ -59,7 +59,7 @@ var (
 		"roles:read", "roles:create", "roles:update", "roles:delete",
 		"sessions:read", "sessions:revoke", "settings:read", "settings:update",
 		"invitations:read", "invitations:create", "invitations:revoke",
-		"workspaces:read", "workspaces:create",
+		"workspaces:read", "workspaces:create", "storage:read",
 	))
 	identityType   = oneOf("administrator", "staff")
 	activeIdentity = oneOf("", "administrator", "staff") // empty before a choice
@@ -105,6 +105,13 @@ var (
 	admissionSettings = object(map[string]shape{
 		"registrationMode": oneOf("invitation_only", "open", "approved_domains"),
 		"approvedDomains":  arrayOf(text), "localSignInEnabled": boolean,
+	})
+	fileTotal          = *object(map[string]shape{"files": integer, "bytes": integer})
+	storageDiagnostics = object(map[string]shape{
+		"status": oneOf("ready", "unreachable", "misconfigured", "not_configured"), "checkedAt": instant,
+		"usage":      *object(map[string]shape{"complete": fileTotal, "pending": fileTotal, "reclaimable": fileTotal}),
+		"limits?":    *object(map[string]shape{"maxFileBytes": integer, "workspaceQuotaBytes": integer}),
+		"workspaces": arrayOf(*object(map[string]shape{"id": id, "name": text, "usedBytes": integer})),
 	})
 	invitationView = object(map[string]shape{
 		"id": id, "email": email, "status": oneOf("open", "expired", "accepted", "revoked"),
@@ -167,7 +174,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "page.view", "page.create", "comment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "page.view", "page.create", "comment.create", "attachment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -319,6 +326,17 @@ var (
 		"item": *object(map[string]shape{"id": id, "key": text, "title": text, "projectId": id,
 			"status": *object(map[string]shape{"name": text, "color": text, "effect": categoryEffect})}),
 	})
+	attachmentView = object(map[string]shape{
+		"id": id, "name": text, "contentType": text, "sizeBytes": integer, "createdBy?": *object(map[string]shape{"id": id, "name": text}), "createdAt": instant,
+	})
+	attachmentsView = object(map[string]shape{
+		"items": arrayOf(*attachmentView), "canAdd": boolean,
+		"limits?": *object(map[string]shape{"maxFileBytes": integer, "allowedTypes": arrayOf(text), "availableBytes": integer}),
+	})
+	attachmentUpload = object(map[string]shape{
+		"id": id, "url": text, "headers": mapOf(text), "linkExpiresAt": instant, "expiresAt": instant,
+	})
+	attachmentDownload    = object(map[string]shape{"url": text, "expiresAt": instant})
 	relationshipDirection = oneOf("outward", "inward")
 	relationshipsView     = object(map[string]shape{
 		"canEdit": boolean,
@@ -329,7 +347,7 @@ var (
 	workItemActivities = object(map[string]shape{
 		"nextCursor?": id,
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored"), "at": instant,
+			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored"), "at": instant,
 			"actor":   *object(map[string]shape{"kind": oneOf("user"), "id?": id, "name?": text}),
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
@@ -431,6 +449,7 @@ var (
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
+			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS", "WORK_ITEM_EDITS_REFUSED",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
@@ -530,6 +549,8 @@ var operations = map[string]operation{
 	"RoleService_DeleteRole":            {method: "DELETE", path: "/api/v1/roles/{id}", status: 204},
 	"PermissionService_ListPermissions": {method: "GET", path: "/api/v1/permissions", status: 200, reply: &permissions},
 
+	"StorageService_GetDiagnostics": {method: "GET", path: "/api/v1/storage/diagnostics", status: 200, reply: storageDiagnostics},
+
 	"SettingsService_GetAdmissionSettings": {method: "GET", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings},
 	"SettingsService_UpdateAdmissionSettings": {method: "PUT", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings,
 		request: admissionSettings},
@@ -612,6 +633,13 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "inverseName?": text})},
 	"RelationshipKindService_DeleteRelationshipKind": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/relationship-kinds/{kindId}", status: 204},
 
+	"AttachmentService_ListAttachments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments", status: 200, reply: attachmentsView},
+	"AttachmentService_CreateAttachment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments", status: 201, reply: attachmentUpload,
+		request: object(map[string]shape{"name": text, "contentType": text, "sizeBytes": integer})},
+	"AttachmentService_ConfirmAttachment":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/confirmation", status: 200, reply: attachmentView},
+	"AttachmentService_RenewUploadLink":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/upload-link", status: 200, reply: attachmentUpload},
+	"AttachmentService_CancelUpload":        {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}", status: 204},
+	"AttachmentService_CreateDownloadLink":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload},
 	"RelationshipService_ListRelationships": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 200, reply: relationshipsView},
 	"RelationshipService_QueryWorkItemLinks": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-link-query", status: 200,
 		reply:   new(arrayOf(*object(map[string]shape{"id": id, "kindId": id, "fromId": id, "toId": id, "canDelete": boolean}))),
@@ -827,6 +855,7 @@ func testContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Run("live invitations", testInvitationResponses)
+	startStorage(t)
 	addr, _, _ := startServer(t, "SMTP_ADDR="+smtp, "EMAIL_VERIFICATION_ENABLED=true", "THROTTLE_LIMIT=100000",
 		"AUTH_THROTTLE_LOGIN=1000/1m", "AUTH_THROTTLE_REGISTER=1000/1m", "AUTH_THROTTLE_MAIL=1000/1m", "AUTH_THROTTLE_RESET=1000/1m")
 	base := "http://" + addr
@@ -1120,8 +1149,8 @@ func testResponses(t *testing.T, base, inbox string) {
 
 	// Roles, users and their sessions, as the seeded administrator.
 	granted, _ := c.ok(t, "PermissionService_ListPermissions", request{token: admin})
-	if len(granted.([]any)) != 17 {
-		t.Errorf("permissions = %v, want all 17", granted)
+	if len(granted.([]any)) != 18 {
+		t.Errorf("permissions = %v, want all 18", granted)
 	}
 	role, _ := c.ok(t, "RoleService_CreateRole", request{token: admin, body: `{"name":"contract-reader","permissions":["users:read"]}`})
 	roleID := []string{field(t, role, "id")}
@@ -1505,6 +1534,26 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
 	c.fail(t, "RelationshipKindService_DeleteRelationshipKind", request{token: owner, params: kindID}, 409, "RELATIONSHIP_KIND_IN_USE")
 	linkID := append(slices.Clone(itemID), field(t, linked, "id"))
+
+	// A file in the object storage.
+	attaching := request{token: owner, params: itemID, body: attachmentBody("notes.txt", "text/plain", 5)}
+	c.fail(t, "AttachmentService_CreateAttachment", request{token: owner, params: itemID}, 400, "VALIDATION_FAILED", "contentType", "name", "sizeBytes")
+	c.fail(t, "AttachmentService_CreateAttachment", request{token: owner, params: itemID, body: attachmentBody("a.exe", "application/x-msdownload", 5)}, 400, "ATTACHMENT_TYPE_NOT_ALLOWED")
+	reserved, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
+	fileID := append(slices.Clone(itemID), field(t, reserved, "id"))
+	c.fail(t, "AttachmentService_ConfirmAttachment", request{token: owner, params: fileID}, 409, "ATTACHMENT_NOT_UPLOADED")
+	c.fail(t, "AttachmentService_CreateDownloadLink", request{token: owner, params: fileID}, 404, "NOT_FOUND")
+	c.ok(t, "AttachmentService_RenewUploadLink", request{token: owner, params: fileID})
+	(upload{URL: field(t, reserved, "url"), Headers: map[string]string{"Content-Type": "text/plain"}}).send(t, "hello")
+	c.ok(t, "AttachmentService_ConfirmAttachment", request{token: owner, params: fileID})
+	c.ok(t, "AttachmentService_ListAttachments", request{token: owner, params: itemID})
+	c.ok(t, "AttachmentService_CreateDownloadLink", request{token: owner, params: fileID})
+	c.fail(t, "AttachmentService_RenewUploadLink", request{token: owner, params: fileID}, 409, "ATTACHMENT_COMPLETE")
+	c.fail(t, "AttachmentService_CancelUpload", request{token: owner, params: fileID}, 409, "ATTACHMENT_COMPLETE")
+	abandoned, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
+	abandonedID := append(slices.Clone(itemID), field(t, abandoned, "id"))
+	c.ok(t, "AttachmentService_CancelUpload", request{token: owner, params: abandonedID})
+	c.fail(t, "AttachmentService_RenewUploadLink", request{token: owner, params: abandonedID}, 409, "ATTACHMENT_EXPIRED")
 	c.ok(t, "RelationshipService_DeleteRelationship", request{token: owner, params: linkID})
 	c.fail(t, "RelationshipService_DeleteRelationship", request{token: owner, params: linkID}, 404, "NOT_FOUND")
 	c.ok(t, "RelationshipKindService_DeleteRelationshipKind", request{token: owner, params: kindID})
@@ -1705,6 +1754,13 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "MembershipService_ListWorkspaceInvitations", request{token: owner, params: workspaceID, query: "?page=1&limit=1"})
 	c.fail(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: inviterID}, 409, "ROLE_IN_USE")
 	c.ok(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: []string{workspaceID[0], field(t, duplicate, "id")}})
+
+	// The workspace has files by now.
+	stored, _ := c.ok(t, "StorageService_GetDiagnostics", request{token: admin})
+	if used := stored.(map[string]any)["workspaces"].([]any); len(used) == 0 {
+		t.Error("the diagnostics name no workspace, so the shape of one stays unchecked")
+	}
+	c.fail(t, "StorageService_GetDiagnostics", request{token: owner}, 403, "AUTH_FORBIDDEN")
 
 	c.ok(t, "WorkspaceService_TransferOwnership", succession)
 	c.fail(t, "WorkspaceService_TransferOwnership", succession, 403, "AUTH_FORBIDDEN")

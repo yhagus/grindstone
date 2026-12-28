@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
 import type { Account } from "./support/accounts";
+import { blockLiveLine } from "./support/liveUpdates";
 import { submitSignInForm } from "./support/signIn";
 import {
   allowTransition,
@@ -116,6 +117,7 @@ for (const text of LANGUAGES) {
       const titles = numbered("Import", 170);
       const items = titles.map((title) => ({ listId, title }));
       await createManyWorkItems(request, workspace, owner, items);
+      await blockLiveLine(page);
       let queries = 0;
       page.on("request", (sent) => {
         const isQuery = sent.method() === "POST" && sent.url().endsWith("/work-item-query");

@@ -20,21 +20,20 @@ export function useWorkspaceAccess(
   const { $api } = useNuxtApp();
   const route = useRoute();
 
-  function check(): void {
-    if (workspace.value) void reload();
+  async function check(): Promise<void> {
+    if (workspace.value) await reload();
   }
 
   watch([() => route.params.workspace, () => route.path], ([address], [previousAddress]) => {
     // Another address loads its workspace anyway.
-    if (address === previousAddress) check();
+    if (address === previousAddress) void check();
   });
 
-  function checkWithPermissions(): void {
-    check();
-    if (workspace.value) void reloadPermissions();
+  async function checkWithPermissions(): Promise<void> {
+    if (workspace.value) await Promise.all([reload(), reloadPermissions()]);
   }
 
-  onScopeDispose(onTabReturn(checkWithPermissions));
+  useReadOnReturn(checkWithPermissions, 2);
 
   watch(workspace, (current, previous) => {
     if (current?.id === previous?.id && current?.ownerId !== previous?.ownerId) {
@@ -46,8 +45,8 @@ export function useWorkspaceAccess(
     async onResponse({ response, params }) {
       if (params.path?.workspaceId !== workspace.value?.id) return;
       const refusal = await readRefusal(response);
-      if (isRefusal(refusal, "NOT_FOUND")) check();
-      if (rejectedFields(refusal).includes("favorites")) checkWithPermissions();
+      if (isRefusal(refusal, "NOT_FOUND")) void check();
+      if (rejectedFields(refusal).includes("favorites")) void checkWithPermissions();
     },
   };
   $api.use(refusalCheck);

@@ -62,10 +62,10 @@ const LANGUAGES = [
     invalidName: "Enter a name of up to 100 characters.",
     gone: /^Urgent is no longer available to you\./,
     missing: "This view is not available",
+    noFolder: "This folder is not available",
     broken: "Parts of this view no longer work for you",
     brokenParts: /: filter, order, groups, properties\./,
     copy: "Repair a copy",
-    unavailableLayout: /^This view uses the layout Timeline, which is not available yet\./,
     group: "Group",
     groupBy: "Group by",
     noGroups: "No groups",
@@ -84,6 +84,10 @@ const LANGUAGES = [
     urgent: "Priority: Urgent",
     sort: "Sort",
     addSort: "Add sort field",
+    sortField: "Field",
+    direction: "Direction",
+    descending: "Descending",
+    title: "Title",
     removeSort: (position: number) => `Remove sort field ${position}`,
     removeCondition: (position: number) => `Remove condition ${position}`,
     apply: "Apply filter",
@@ -129,10 +133,10 @@ const LANGUAGES = [
     invalidName: "Masukkan nama sepanjang paling banyak 100 karakter.",
     gone: /^Urgent tidak lagi tersedia untuk Anda\./,
     missing: "Tampilan ini tidak tersedia",
+    noFolder: "Folder ini tidak tersedia",
     broken: "Sebagian dari tampilan ini tidak lagi berfungsi untuk Anda",
     brokenParts: /: filter, urutan, grup, properti\./,
     copy: "Perbaiki salinan",
-    unavailableLayout: /^Tampilan ini memakai tata letak Linimasa, yang belum tersedia\./,
     group: "Grup",
     groupBy: "Kelompokkan menurut",
     noGroups: "Tanpa grup",
@@ -151,6 +155,10 @@ const LANGUAGES = [
     urgent: "Prioritas: Urgent",
     sort: "Urutkan",
     addSort: "Tambah bidang urutan",
+    sortField: "Bidang",
+    direction: "Arah",
+    descending: "Turun",
+    title: "Judul",
     removeSort: (position: number) => `Hapus bidang urutan ${position}`,
     removeCondition: (position: number) => `Hapus syarat ${position}`,
     apply: "Terapkan filter",
@@ -337,6 +345,60 @@ for (const text of LANGUAGES) {
       await expect(shownKeys(main)).toHaveText(["ATL-1"]);
       await expect(viewTabs(page).nth(1)).toBeFocused();
       expect((await readView(request, workspace, owner, view.id)).definition.query).toBe("Pay");
+    });
+
+    test("filters and sorts two tabs of one list independently", async ({ page, request }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const { listId } = await createWorkplace(request, workspace, owner, [], () => [
+        { title: "Pay by bank" },
+        { title: "Sign in" },
+        { title: "Pay by card" },
+      ]);
+      const payments = await createView(request, workspace, owner, {
+        listId,
+        name: "Payments",
+        layout: "list",
+        definition: { query: "Pay" },
+      });
+      const everything = await createView(request, workspace, owner, {
+        listId,
+        name: "Everything",
+        layout: "list",
+        definition: {},
+      });
+      const main = page.getByRole("main");
+      const tab = (name: string) => viewTabs(page).filter({ hasText: name });
+      async function sortByTitle(direction?: string): Promise<void> {
+        await page.getByRole("button", { name: text.sort, exact: true }).click();
+        await page.getByRole("button", { name: text.addSort }).click();
+        await page.getByLabel(text.sortField, { exact: true }).selectOption({ label: text.title });
+        if (direction) await page.getByLabel(text.direction).selectOption({ label: direction });
+      }
+
+      const path = `/${workspace.slug}/lists/${listId}?tab=${payments.id}`;
+      await signInAndOpen(page, owner, text, path);
+      await expect(shownKeys(main)).toHaveText(["ATL-3", "ATL-1"]);
+      await sortByTitle();
+      await expect(shownKeys(main)).toHaveText(["ATL-1", "ATL-3"]);
+
+      await tab("Everything").click();
+      await expect(shownKeys(main)).toHaveText(["ATL-3", "ATL-2", "ATL-1"]);
+      await sortByTitle(text.descending);
+      await expect(shownKeys(main)).toHaveText(["ATL-2", "ATL-3", "ATL-1"]);
+
+      await tab("Payments").click();
+      await expect(shownKeys(main)).toHaveText(["ATL-1", "ATL-3"]);
+      await page.getByRole("button", { name: text.save, exact: true }).click();
+      const readDefinition = async (id: string) =>
+        (await readView(request, workspace, owner, id)).definition;
+      await expect
+        .poll(async () => (await readDefinition(payments.id)).sorts)
+        .toEqual([{ field: "title", descending: false }]);
+      expect((await readDefinition(payments.id)).query).toBe("Pay");
+      expect((await readDefinition(everything.id)).sorts).toEqual([]);
+      await tab("Everything").click();
+      await expect(shownKeys(main)).toHaveText(["ATL-2", "ATL-3", "ATL-1"]);
     });
 
     test("arranges the tabs with the keyboard and by dragging, for one member alone", async ({
@@ -648,6 +710,7 @@ for (const text of LANGUAGES) {
       const context = await browser.newContext({ locale: text.locale });
       const other = await context.newPage();
       await signInAndOpen(other, member, text, link);
+      await expect(other.getByRole("main").getByText(text.noFolder)).toBeVisible();
       await expect(viewTabs(other)).toHaveCount(0);
       await expect(shownKeys(other.getByRole("main"))).toHaveCount(0);
 
@@ -657,6 +720,16 @@ for (const text of LANGUAGES) {
       await other.reload();
       await expect(openTab(other)).toHaveAccessibleName(`Lists ${text.shared}`);
       await expect(shownKeys(groupOf(other, "Checkout"))).toHaveText(["ATL-3"]);
+
+      // Out of the folder with the role of the member, everything in it is out of their reach again.
+      await moveNode(request, workspace, owner, "folder", web, "");
+      await other.reload();
+      await expect(other.getByRole("main").getByText(text.noFolder)).toBeVisible();
+      await expect(viewTabs(other)).toHaveCount(0);
+      await expect(shownKeys(other.getByRole("main"))).toHaveCount(0);
+      await page.reload();
+      await expect(openTab(page)).toHaveAccessibleName(`Lists ${text.shared}`);
+      await expect(shownKeys(groupOf(page, "Checkout"))).toHaveText(["ATL-3"]);
       await context.close();
     });
 
@@ -694,19 +767,6 @@ for (const text of LANGUAGES) {
       await expect(shownKeys(groupOf(page, "5 Jan 2026"))).toHaveText(["ATL-1"]);
     });
 
-    test("opens a view whose layout is not there yet as a list", async ({ page, request }) => {
-      const owner = await createUser(request, ["user"]);
-      const workspace = await createWorkspace(request, owner);
-      await createWorkplace(request, workspace, owner, [], () => [{ title: "Pay by card" }]);
-      const { id } = await createView(request, workspace, owner, {
-        name: "Plan",
-        layout: "timeline",
-      });
-      await signInAndOpen(page, owner, text, `/${workspace.slug}/work-items?tab=${id}`);
-      await expect(page.getByText(text.unavailableLayout)).toBeVisible();
-      await expect(shownKeys(page.getByRole("main"))).toHaveText(["ATL-1"]);
-    });
-
     test.describe("by touch on a phone", () => {
       test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
@@ -729,6 +789,21 @@ for (const text of LANGUAGES) {
           .locator("a, button")
           .evaluateAll((all) => all.map((control) => control.getBoundingClientRect().height));
         expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+
+        // Holding a tab lets it move, so it opens no menu of the browser.
+        const devtools = await page.context().newCDPSession(page);
+        const box = await last.boundingBox();
+        if (!box) throw new Error("The tab is not on the screen.");
+        const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        await devtools.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [finger],
+        });
+        const opensMenu = await last.evaluate((tab) =>
+          tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })),
+        );
+        expect(opensMenu).toBe(false);
+        await devtools.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
         await page.getByRole("button", { name: text.arrange }).tap();
         const dialog = page.getByRole("dialog");

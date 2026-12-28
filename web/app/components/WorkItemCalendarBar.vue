@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX } from "@lucide/vue";
+import { CircleAlert } from "@lucide/vue";
 
 import type { WeekBar } from "~/utils/workItemCalendar";
 
@@ -10,24 +10,18 @@ const props = defineProps<{
   isRefused: boolean;
 }>();
 
-const EFFECT_ICONS = {
-  not_started: CircleDashed,
-  in_progress: CircleDot,
-  completed: CircleCheck,
-  cancelled: CircleX,
-};
-
 const route = useRoute();
-const { isSelected, describeProperty } = useWorkItemContext();
+const { isSelected } = useWorkItemContext();
+const nameBar = useItemBarName();
 const item = computed(() => props.bar.item);
 const isCurrent = computed(() => isSelected(toScheduledPlaceKey(item.value.id)));
-const status = computed(() => describeProperty(item.value, "status"));
+const name = computed(() => nameBar(item.value));
 </script>
 
 <template>
   <div
     :data-place="toScheduledPlaceKey(item.id)"
-    class="flex h-[22px] items-center gap-1 rounded-sm border bg-card text-xs text-foreground select-none [-webkit-touch-callout:none] hover:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-ring"
+    class="flex h-[22px] items-center gap-1 rounded-sm border bg-card text-xs text-foreground select-none [-webkit-touch-callout:none] hover:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-ring pointer-coarse:h-[46px]"
     :class="{
       'cursor-grab': isMovable,
       'rounded-l-none border-l-0': bar.isContinued,
@@ -44,19 +38,18 @@ const status = computed(() => describeProperty(item.value, "status"));
       :aria-current="isCurrent || undefined"
       :aria-describedby="isRefused ? toRefusalId(item.id) : undefined"
       aria-keyshortcuts="F2"
-      :title="[nameWorkItem(item), status].filter(Boolean).join(' · ')"
+      :aria-label="name"
       tabindex="-1"
       class="flex size-full min-w-0 items-center gap-1 px-1 font-medium outline-none"
     >
       <CircleAlert v-if="isRefused" class="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
-      <component
-        :is="EFFECT_ICONS[item.status.effect]"
+      <StatusEffectIcon
         v-else
-        class="size-3.5 shrink-0"
+        :effect="item.status.effect"
+        class="size-3.5"
         :style="item.status.effect === 'not_started' ? undefined : { color: item.status.color }"
-        aria-hidden="true"
       />
-      <span class="truncate">{{ item.title }}</span>
+      <span class="truncate" :title="name">{{ item.title }}</span>
     </NuxtLink>
   </div>
 </template>

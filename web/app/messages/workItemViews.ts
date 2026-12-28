@@ -99,15 +99,19 @@ export const workItemViewMessages = defineMessages({
     },
     gone: (name: string) =>
       `${name} is no longer available to you. What it showed is still here. Save it as a view of your own to keep it.`,
-    unavailableLayout: (layout: string) =>
-      `This view uses the layout ${layout}, which is not available yet. You see the work items in another one.`,
     broken: {
       title: "Parts of this view no longer work for you",
       detail: (parts: string) =>
         `Something that the view uses was removed, or you may not view it: ${parts}. Change or remove what is marked. Everything else stays as it is.`,
       reader: "You may not change this view, but you can repair a copy of your own.",
       copy: "Repair a copy",
-      parts: { filter: "filter", sorts: "order", groupBy: "groups", properties: "properties" },
+      parts: {
+        filter: "filter",
+        sorts: "order",
+        groupBy: "groups",
+        properties: "properties",
+        links: "dependencies",
+      },
     },
     refusals: {
       name: "Enter a name of up to 100 characters.",
@@ -159,6 +163,7 @@ export const workItemViewMessages = defineMessages({
       column: (name: string) => `Column ${name}`,
       moveLeft: "Move left",
       moveRight: "Move right",
+      editTitle: (key: string) => `Edit the title of ${key}`,
       keys: "The arrow keys, Home, End, Page Up and Page Down move between the cells. Enter opens or edits, and F2 edits, also the title. Shift with the left or right arrow moves the column of a heading.",
     },
   },
@@ -247,8 +252,6 @@ export const workItemViewMessages = defineMessages({
     },
     gone: (name: string) =>
       `${name} tidak lagi tersedia untuk Anda. Isi yang ditampilkannya masih ada di sini. Simpan sebagai tampilan milik Anda untuk mempertahankannya.`,
-    unavailableLayout: (layout: string) =>
-      `Tampilan ini memakai tata letak ${layout}, yang belum tersedia. Anda melihat item kerjanya dalam tata letak lain.`,
     broken: {
       title: "Sebagian dari tampilan ini tidak lagi berfungsi untuk Anda",
       detail: (parts: string) =>
@@ -256,7 +259,13 @@ export const workItemViewMessages = defineMessages({
       reader:
         "Anda tidak boleh mengubah tampilan ini, tetapi Anda dapat memperbaiki salinan milik Anda.",
       copy: "Perbaiki salinan",
-      parts: { filter: "filter", sorts: "urutan", groupBy: "grup", properties: "properti" },
+      parts: {
+        filter: "filter",
+        sorts: "urutan",
+        groupBy: "grup",
+        properties: "properti",
+        links: "ketergantungan",
+      },
     },
     refusals: {
       name: "Masukkan nama sepanjang paling banyak 100 karakter.",
@@ -308,6 +317,7 @@ export const workItemViewMessages = defineMessages({
       column: (name: string) => `Kolom ${name}`,
       moveLeft: "Pindahkan ke kiri",
       moveRight: "Pindahkan ke kanan",
+      editTitle: (key: string) => `Ubah judul ${key}`,
       keys: "Tombol panah, Home, End, Page Up, dan Page Down berpindah antarsel. Enter membuka atau mengubah, dan F2 mengubah, juga judul. Shift dengan panah kiri atau kanan memindahkan kolom dari judul kolomnya.",
     },
   },

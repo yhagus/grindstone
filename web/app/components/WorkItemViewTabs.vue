@@ -19,14 +19,17 @@ const row = useTemplateRef("row");
 const isMenuOpen = ref(false);
 const menuButton = useTemplateRef("menuButton");
 
-const { draggedId, mark, startDrag, handleTouchMove } = useTabDrag(row, (tabId, place) => {
-  const ids = (views.value ?? []).map(({ id }) => id);
-  const others = ids.filter((id) => id !== tabId);
-  const index = others.indexOf(place.tabId) + (place.side === "after" ? 1 : 0);
-  const arranged = others.toSpliced(index, 0, tabId);
-  if (isSameOrder(arranged, ids)) return;
-  void runAction(() => props.view.arrange(arranged), messages.value.arrange.failed);
-});
+const { draggedId, mark, startDrag, handleTouchMove, handleContextMenu } = useTabDrag(
+  row,
+  (tabId, place) => {
+    const ids = (views.value ?? []).map(({ id }) => id);
+    const others = ids.filter((id) => id !== tabId);
+    const index = others.indexOf(place.tabId) + (place.side === "after" ? 1 : 0);
+    const arranged = others.toSpliced(index, 0, tabId);
+    if (isSameOrder(arranged, ids)) return;
+    void runAction(() => props.view.arrange(arranged), messages.value.arrange.failed);
+  },
+);
 
 /** The open tab can be out of sight, in a row with many of them or on a narrow screen. */
 async function showOpenTab(): Promise<void> {
@@ -54,6 +57,7 @@ const TAB_CLASS =
           ref="row"
           class="-mb-px flex min-w-0 [scrollbar-width:thin] overflow-x-auto"
           @touchmove="handleTouchMove"
+          @contextmenu="handleContextMenu"
         >
           <li class="flex shrink-0">
             <NuxtLink

@@ -93,7 +93,7 @@ async function checkAgain(): Promise<void> {
   }
 }
 
-if (props.refreshOnReturn) onScopeDispose(onTabReturn(() => void checkAgain()));
+if (props.refreshOnReturn) useReadOnReturn(checkAgain);
 
 defineExpose({ showFirstPage, checkAgain });
 </script>

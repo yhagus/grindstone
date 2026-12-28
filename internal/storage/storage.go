@@ -29,7 +29,7 @@ const MaxDownloadLifetime = 60 * time.Second
 // transfer, not the transfer itself.
 const MaxUploadLifetime = 5 * time.Minute
 
-// Store is the configured bucket. It implements biz.FileStore.
+// Store is the configured bucket. It implements biz.FileStore and biz.ObjectCleaner.
 type Store struct {
 	bucket string
 	server *s3.Client
@@ -164,6 +164,34 @@ func (s *Store) Delete(ctx context.Context, key string) error {
 		return fmt.Errorf("delete object: %w", withoutURL(err))
 	}
 	return nil
+}
+
+// List implements biz.ObjectCleaner. The store decides how much is on a page, 1000 objects at
+// most.
+func (s *Store) List(ctx context.Context, prefix, page string) ([]biz.ListedObject, string, error) {
+	input := &s3.ListObjectsV2Input{Bucket: &s.bucket, Prefix: &prefix}
+	if page != "" {
+		input.ContinuationToken = &page
+	}
+	listed, err := s.server.ListObjectsV2(ctx, input)
+	if err != nil {
+		return nil, "", fmt.Errorf("list objects: %w", withoutURL(err))
+	}
+	objects := make([]biz.ListedObject, len(listed.Contents))
+	for i, object := range listed.Contents {
+		if object.LastModified == nil {
+			return nil, "", errors.New("list objects: the store does not tell the age of an object")
+		}
+		objects[i] = biz.ListedObject{Key: aws.ToString(object.Key), StoredAt: *object.LastModified}
+	}
+	if !aws.ToBool(listed.IsTruncated) {
+		return objects, "", nil
+	}
+	next := aws.ToString(listed.NextContinuationToken)
+	if next == "" || next == page {
+		return nil, "", errors.New("list objects: the store does not continue its listing")
+	}
+	return objects, next, nil
 }
 
 // withoutURL returns what lies below the address of a request that got no answer, and any

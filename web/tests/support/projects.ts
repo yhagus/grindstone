@@ -56,6 +56,8 @@ export interface Planner {
     title: string,
     options?: { estimate?: string; status?: StatusName; assignees?: string[] },
   ): Promise<WorkItem>;
+  /** Moves a work item that is still planned to the status "Done". */
+  finishItem(key: string): Promise<void>;
   /** Moves the work item to the Trash. */
   trashItem(item: WorkItem): Promise<void>;
   /** Moves the work item to the list of `project`, where nothing of it gets lost. */
@@ -77,6 +79,7 @@ export interface Planner {
   /** Makes statuses that counted as completed count as in progress. */
   reopenCompletedCategory(): Promise<void>;
   renameCycle(project: PlannedProject, cycle: Cycle, name: string): Promise<Cycle>;
+  describeCycle(project: PlannedProject, cycle: Cycle, description: string): Promise<Cycle>;
   allowParallelCycles(project: PlannedProject): Promise<void>;
   /** Creates a module with these work items. The owner of the workspace leads it. */
   createModule(
@@ -169,6 +172,12 @@ export async function planWork<Result>(
     const workflow =
       existing.items.find(({ name }) => name === "Delivery") ?? (await createWorkflow());
 
+    async function changeStatus(item: WorkItem, status: StatusName): Promise<WorkItem> {
+      const statusId = workflow.statuses.find(({ name }) => name === status)?.id;
+      const { id, statusId: expectedStatusId, updatedAt } = item;
+      return send("PATCH", `work-items/${id}`, { updatedAt, expectedStatusId, statusId });
+    }
+
     const planner: Planner = {
       async createProject(name, identifier, scale) {
         const { id, updatedAt } = await send<Schemas["v1ProjectView"]>("POST", "projects", {
@@ -223,11 +232,10 @@ export async function planWork<Result>(
           estimateId,
           assignees: await findMemberIds(assignees),
         });
-        if (status === "Planned") return item;
-        const statusId = workflow.statuses.find(({ name }) => name === status)?.id;
-        const { statusId: expectedStatusId, updatedAt } = item;
-        const data = { updatedAt, expectedStatusId, statusId };
-        return send("PATCH", `work-items/${item.id}`, data);
+        return status === "Planned" ? item : changeStatus(item, status);
+      },
+      async finishItem(key) {
+        await changeStatus(await planner.readItem(key), "Done");
       },
       trashItem: ({ id }) => remove(`work-items/${id}`),
       async moveItem(key, { listId }) {
@@ -269,6 +277,8 @@ export async function planWork<Result>(
       },
       renameCycle: ({ id }, { id: cycleId, updatedAt }, name) =>
         send("PATCH", `projects/${id}/cycles/${cycleId}`, { updatedAt, name }),
+      describeCycle: ({ id }, { id: cycleId, updatedAt }, description) =>
+        send("PATCH", `projects/${id}/cycles/${cycleId}`, { updatedAt, description }),
       async allowParallelCycles({ id }) {
         const path = `projects/${id}/cycle-settings`;
         const { updatedAt } = await read<Schemas["v1CycleSettings"]>(path);

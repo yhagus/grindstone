@@ -27,11 +27,6 @@ const emptyText = computed(() => {
   if (props.isLimited) return emptyLimited;
   return props.isArchived ? empty.archived : empty.active;
 });
-
-function describeProgress({ progress }: Module): string {
-  if (progress.total === 0) return messages.value.noItems;
-  return messages.value.completedOf(progress.completed, countWantedItems(progress));
-}
 </script>
 
 <template>
@@ -59,10 +54,7 @@ function describeProgress({ progress }: Module): string {
           {{ messages.ledBy(module.lead?.name ?? messages.nobody) }}
         </p>
       </div>
-      <div class="space-y-2 self-center">
-        <p class="text-muted-foreground">{{ describeProgress(module) }}</p>
-        <ItemProgressBar :progress="module.progress" />
-      </div>
+      <ItemProgressLine :progress="module.progress" class="self-center" />
     </li>
   </ul>
 </template>

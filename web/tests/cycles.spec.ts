@@ -428,6 +428,249 @@ test("shows somebody who reaches only a folder their part of a cycle", async ({
   await expect(page.getByRole("heading", { name: "This project is not available" })).toBeVisible();
 });
 
+test("offers a member of the project what a role in one of its folders lets them add", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const member = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await addMemberWith(request, workspace, owner, member, [
+    "folder.view",
+    "work_item.view",
+    "work_item.view_field",
+  ]);
+  const { copy, january, launch } = await planWork(request, workspace, owner, async (planner) => {
+    const website = await planner.createProject("Website", "WEB");
+    await planner.createFolder(website, "Pictures");
+    const folder = await planner.createFolder(website, "Copy");
+    await planner.createItem(folder.project, "Write the copy");
+    await planner.createItem(website, "Take the photos");
+    return {
+      copy: folder,
+      january: await planner.createCycle(website, "January", ["2027-01-04", "2027-01-15"]),
+      launch: await planner.createModule(website, { name: "Launch" }),
+    };
+  });
+  // It takes the place of the role in the project there.
+  const role = await createRole(request, workspace, owner, "Copywriter", [
+    "folder.view",
+    "work_item.view",
+    "work_item.view_field",
+    "work_item.edit_field",
+  ]);
+  await assignRoles(request, workspace, owner, member, [role], copy.id);
+
+  await page.goto(`/${workspace.slug}/projects/WEB/cycles/${january.id}`);
+  await submitSignInForm(page, member);
+  // It comes after the rest and moves the button.
+  await expect(page.getByRole("region", { name: "Workload" })).toBeVisible();
+  const items = itemsOf(page);
+  await items.getByRole("button", { name: "Add work items" }).click();
+  const photos = items.getByRole("checkbox", { name: "WEB-2: Take the photos" });
+  await expect(photos).toBeDisabled();
+  await expect(photos).toHaveAccessibleDescription(/You may not add this one/);
+  await items.getByRole("checkbox", { name: "WEB-1: Write the copy" }).check();
+  await items.getByRole("button", { name: "Add chosen work items" }).click();
+  await expect(items.getByText("1 work item is added.")).toBeVisible();
+
+  await page.goto(`/${workspace.slug}/projects/WEB/modules/${launch.id}`);
+  await items.getByRole("button", { name: "Add work items" }).click();
+  await items.getByRole("checkbox", { name: "WEB-1: Write the copy" }).check();
+  await items.getByRole("button", { name: "Add chosen work items" }).click();
+  await expect(items.getByText("1 work item is added.")).toBeVisible();
+});
+
+test("offers no management to a member of the project without the permissions for it", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const member = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await addMemberWith(request, workspace, owner, member, [
+    "folder.view",
+    "work_item.view",
+    "work_item.view_field",
+    "work_item.edit_field",
+  ]);
+  const { january, february, launch } = await planWork(
+    request,
+    workspace,
+    owner,
+    async (planner) => {
+      const website = await planner.createProject("Website", "WEB");
+      await planner.createItem(website, "Write the copy");
+      const active = await planner.createCycle(website, "January", ["2027-01-04", "2027-01-15"]);
+      await planner.startCycle(website, active);
+      return {
+        january: active,
+        february: await planner.createCycle(website, "February", ["2027-02-01", "2027-02-12"]),
+        launch: await planner.createModule(website, { name: "Launch" }),
+      };
+    },
+  );
+  const project = `/${workspace.slug}/projects/WEB`;
+  const main = page.getByRole("main");
+  const addItems = main.getByRole("button", { name: "Add work items" });
+  const management = main.getByRole("button", {
+    name: /^(Edit cycle|Start cycle|Close cycle|Edit module|Archive|Delete)/,
+  });
+
+  await page.goto(`${project}/cycles/${january.id}`);
+  await submitSignInForm(page, member);
+  await expect(addItems).toBeVisible();
+  await expect(management).toHaveCount(0);
+  await page.goto(`${project}/cycles/${february.id}`);
+  await expect(addItems).toBeVisible();
+  await expect(management).toHaveCount(0);
+  await page.goto(`${project}/modules/${launch.id}`);
+  await expect(addItems).toBeVisible();
+  await expect(management).toHaveCount(0);
+
+  await page.goto(`${project}/cycles`);
+  await expect(main.getByRole("link", { name: "February" })).toBeVisible();
+  await expect(main.locator("form")).toHaveCount(0);
+  await page.goto(`${project}/modules`);
+  await expect(main.getByRole("link", { name: "Launch" })).toBeVisible();
+  await expect(main.locator("form")).toHaveCount(0);
+});
+
+test("keeps what somebody typed or chose when somebody else closes the cycle", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const { website, january } = await planWork(request, workspace, owner, async (planner) => {
+    const project = await planner.createProject("Website", "WEB");
+    await planner.createItem(project, "Write the copy");
+    const cycle = await planner.createCycle(project, "January", ["2027-01-04", "2027-01-15"]);
+    return { website: project, january: await planner.startCycle(project, cycle) };
+  });
+  await page.goto(`/${workspace.slug}/projects/WEB/cycles/${january.id}`);
+  await submitSignInForm(page, owner);
+  // It comes after the rest and moves the button.
+  await expect(page.getByRole("region", { name: "Workload" })).toBeVisible();
+  const items = itemsOf(page);
+  await items.getByRole("button", { name: "Add work items" }).click();
+  await items.getByRole("checkbox", { name: "WEB-1: Write the copy" }).check();
+  await page.getByRole("button", { name: "Edit cycle" }).click();
+  const form = page.getByRole("group", { name: "Edit cycle" });
+  await form.getByLabel("Description (optional)").fill("What we learned");
+  await planWork(request, workspace, owner, (planner) => planner.closeCycle(website, january));
+  await form.getByRole("button", { name: "Save changes" }).click();
+
+  await expect(form.getByRole("alert")).toHaveText(
+    "This cycle is closed, so your changes cannot be saved. Copy what you still need, then cancel.",
+  );
+  await expect(form.getByLabel("Description (optional)")).toHaveValue("What we learned");
+  const choice = page
+    .getByRole("alert")
+    .filter({ hasText: "You can no longer add work items here, so your choice is not saved." });
+  await expect(choice).toContainText("WEB-1: Write the copy");
+
+  await page.getByRole("link", { name: "Overview" }).click();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await choice.getByRole("button", { name: "Discard my choice" }).click();
+  await expect(choice).toHaveCount(0);
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "January", level: 1 })).toBeFocused();
+});
+
+test("shows the whole active cycle when somebody else started it first", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const { website, january } = await planWork(request, workspace, owner, async (planner) => {
+    const project = await planner.createProject("Website", "WEB");
+    const days: [string, string] = ["2027-01-04", "2027-01-15"];
+    return { website: project, january: await planner.createCycle(project, "January", days) };
+  });
+  await page.goto(`/${workspace.slug}/projects/WEB/cycles/${january.id}`);
+  await submitSignInForm(page, owner);
+  await page.getByRole("button", { name: "Start cycle" }).click();
+  await planWork(request, workspace, owner, (planner) => planner.startCycle(website, january));
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(
+    page.getByText("Nothing was changed, because somebody already started this cycle."),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Scope changes" })).toBeVisible();
+});
+
+test("says that somebody else emptied the description of a cycle", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const { website, january } = await planWork(request, workspace, owner, async (planner) => {
+    const project = await planner.createProject("Website", "WEB");
+    const cycle = await planner.createCycle(project, "January", ["2027-01-04", "2027-01-15"]);
+    return { website: project, january: await planner.describeCycle(project, cycle, "The texts") };
+  });
+  await page.goto(`/${workspace.slug}/projects/WEB/cycles/${january.id}`);
+  await submitSignInForm(page, owner);
+  await page.getByRole("button", { name: "Edit cycle" }).click();
+  const form = page.getByRole("group", { name: "Edit cycle" });
+  const description = form.getByLabel("Description (optional)");
+  await description.fill("The first texts");
+  await planWork(request, workspace, owner, (planner) =>
+    planner.describeCycle(website, january, ""),
+  );
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(description).toHaveAccessibleDescription("Saved now: Nothing");
+});
+
+test("waits for the members before it shows who owns a cycle", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"], "Grace Hopper");
+  const workspace = await createWorkspace(request, owner);
+  const january = await planWork(request, workspace, owner, async (planner) => {
+    const website = await planner.createProject("Website", "WEB");
+    return planner.createCycle(website, "January", ["2027-01-04", "2027-01-15"]);
+  });
+  const slowNetwork = Promise.withResolvers<void>();
+  await page.route(/\/members\?/, async (route) => {
+    await slowNetwork.promise;
+    await route.continue();
+  });
+  await page.goto(`/${workspace.slug}/projects/WEB/cycles/${january.id}`);
+  await submitSignInForm(page, owner);
+  await page.getByRole("button", { name: "Edit cycle" }).click();
+  const form = page.getByRole("group", { name: "Edit cycle" });
+  await expect(form).toHaveText("Loading the members");
+  slowNetwork.resolve();
+  await expect(form.getByLabel("Name", { exact: true })).toBeFocused();
+  await expect(form.getByRole("combobox", { name: "Owner" }).locator("option:checked")).toHaveText(
+    `Grace Hopper (${owner.email})`,
+  );
+});
+
+test("says in words what the bars in the lists of plans show", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await planWork(request, workspace, owner, async (planner) => {
+    const website = await planner.createProject("Website", "WEB");
+    const items = [
+      await planner.createItem(website, "Write the copy", { status: "Done" }),
+      await planner.createItem(website, "Take the photos", { status: "Doing" }),
+      await planner.createItem(website, "Fix the typos"),
+    ];
+    await planner.createCycle(website, "January", ["2027-01-04", "2027-01-15"], items);
+    await planner.createModule(website, { name: "Launch" }, items);
+  });
+  await page.goto(`/${workspace.slug}/projects/WEB/cycles`);
+  await submitSignInForm(page, owner);
+  const row = page.getByRole("main").getByRole("listitem");
+  await expect(row.filter({ hasText: "January" })).toContainText(
+    /1 of 3 work items completed\s*1 in progress/,
+  );
+  await page.goto(`/${workspace.slug}/projects/WEB/modules`);
+  await expect(row.filter({ hasText: "Launch" })).toContainText(
+    /1 of 3 work items completed\s*1 in progress/,
+  );
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`fits cycles on a phone in the ${theme} theme`, async ({ page, request }) => {
     const owner = await createUser(request, ["user"]);

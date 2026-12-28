@@ -38,13 +38,7 @@ export function useCycle(workspaceId: string, projectId: string, cycleId: string
     `workspace:${workspaceId}:cycle:${cycleId}`,
     load,
   );
-  // The API refuses an address that no cycle can have as invalid.
-  const isUnavailable = computed(
-    () =>
-      isRefusal(failure.value, "NOT_FOUND") ||
-      isRefusal(failure.value, "VALIDATION_FAILED") ||
-      isRefusal(failure.value, "BAD_REQUEST"),
-  );
+  const isUnavailable = computed(() => isUnavailableAddress(failure.value));
 
   return {
     cycle: answer,

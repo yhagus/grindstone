@@ -13,7 +13,14 @@ const values = defineModel<EstimationValueContent[]>({ required: true });
 
 const messages = useMessages(estimationMessages);
 const list = useTemplateRef("list");
-const isFull = computed(() => values.value.length >= MOST_ESTIMATION_VALUES);
+const errorId = useId();
+const { isFull, add, change, remove, move, findRefusedPlace } = useEditableList(values, {
+  most: MOST_ESTIMATION_VALUES,
+  start: startEstimationValue,
+  readRefusal: () => props.refusal,
+  frame: list,
+  firstField: "value-label",
+});
 
 const items = computed(() =>
   values.value.map((value, index) => ({
@@ -33,51 +40,14 @@ const rejected = computed(() => rejectedFields(props.refusal));
 const listError = computed(() =>
   rejected.value.includes("values") ? messages.value.values.invalid : undefined,
 );
-/** The IDs of the values in the order that the API refused, because the user can move them since. */
-const refusedIds = shallowRef<string[]>([]);
-watch(
-  () => props.refusal,
-  () => {
-    refusedIds.value = values.value.map(({ id }) => id);
-  },
-  // Before the errors show, and with the values that were sent.
-  { immediate: true, flush: "sync" },
-);
-
 function isRejected(valueId: string, part: "label" | "amount"): boolean {
-  return rejected.value.includes(`values.${refusedIds.value.indexOf(valueId)}.${part}`);
+  return rejected.value.includes(`values.${findRefusedPlace(valueId)}.${part}`);
 }
 
 function explainAmount(valueId: string): string | undefined {
   if (!isRejected(valueId, "amount")) return undefined;
   const { amountInvalid, customAmountInvalid } = messages.value.values;
   return props.kind === "CUSTOM" ? customAmountInvalid : amountInvalid;
-}
-
-async function add(): Promise<void> {
-  if (isFull.value) return;
-  values.value = [...values.value, startEstimationValue()];
-  await nextTick();
-  const labels = list.value?.querySelectorAll<HTMLInputElement>("input[name='value-label']");
-  labels?.item(labels.length - 1).focus();
-}
-
-function change(valueId: string, edits: Partial<EstimationValueContent>): void {
-  values.value = values.value.map((value) =>
-    value.id === valueId ? { ...value, ...edits } : value,
-  );
-}
-
-function remove(valueId: string): void {
-  values.value = values.value.filter(({ id }) => id !== valueId);
-}
-
-function move(valueId: string, step: -1 | 1): void {
-  const arranged = [...values.value];
-  const from = arranged.findIndex(({ id }) => id === valueId);
-  const moved = arranged.splice(from, 1);
-  arranged.splice(from + step, 0, ...moved);
-  values.value = arranged;
 }
 </script>
 
@@ -130,7 +100,7 @@ function move(valueId: string, step: -1 | 1): void {
     </ArrangeableList>
     <p v-if="stored" class="text-sm wrap-anywhere text-muted-foreground">{{ stored }}</p>
     <p class="text-sm text-muted-foreground">{{ messages.values.hint }}</p>
-    <p v-if="listError" class="text-sm text-destructive">{{ listError }}</p>
+    <p v-if="listError" :id="errorId" class="text-sm text-destructive">{{ listError }}</p>
     <p v-if="isFull" class="text-sm">{{ messages.values.full(MOST_ESTIMATION_VALUES) }}</p>
     <Button
       type="button"
@@ -139,6 +109,7 @@ function move(valueId: string, step: -1 | 1): void {
       class="touch-target aria-disabled:opacity-50"
       :aria-disabled="isFull"
       :aria-invalid="listError ? true : undefined"
+      :aria-describedby="listError ? errorId : undefined"
       @click="add"
     >
       <Plus aria-hidden="true" />

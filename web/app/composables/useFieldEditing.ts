@@ -10,27 +10,33 @@ export function useFieldEditing(
 ): ComputedRef<boolean> {
   const { tree } = useWorkspaceTree();
 
-  /** The project, or the parts that the user reaches in it. Roles in them count for what they hold. */
+  /** What can have roles of its own in the project, from the top down. */
   const places = computed(() => {
-    const known = tree.value;
-    const project = known?.find(projectId);
-    if (!known || !project) return [];
-    return listBranch(known, project).filter(
-      (entry) => !entry.isPathOnly && !isReachedIn(known, entry.containerId),
+    const project = tree.value?.find(projectId);
+    if (!tree.value || !project) return [];
+    return listBranch(tree.value, project).filter(
+      (entry) => !entry.isPathOnly && entry.kind !== "list",
     );
   });
-  const readHeldPermissions = usePlacePermissions(workspaceId, () => places.value);
+
+  function allowsEditing(held: readonly HeldPermission[]): boolean {
+    return held.some(
+      ({ name, target }) =>
+        name === "work_item.edit_field" && (target === "" || target === fieldKey),
+    );
+  }
+
+  /** Asks about one place after the other, because the first that allows it settles the question. */
+  function listPlacesToAsk(readHeld: ReadHeldPermissions): readonly TreeEntry[] {
+    const last = places.value.findIndex(({ id }) => {
+      const held = readHeld(id);
+      return !held || allowsEditing(held);
+    });
+    return last < 0 ? places.value : places.value.slice(0, last + 1);
+  }
+  const readHeldPermissions = usePlacePermissions(workspaceId, listPlacesToAsk);
 
   return computed(() =>
-    places.value.some(({ id }) =>
-      readHeldPermissions(id).some(
-        ({ name, target }) =>
-          name === "work_item.edit_field" && (target === "" || target === fieldKey),
-      ),
-    ),
+    places.value.some(({ id }) => allowsEditing(readHeldPermissions(id) ?? [])),
   );
-}
-
-function isReachedIn(tree: WorkspaceTree, containerId: string | undefined): boolean {
-  return containerId !== undefined && tree.find(containerId)?.isPathOnly === false;
 }

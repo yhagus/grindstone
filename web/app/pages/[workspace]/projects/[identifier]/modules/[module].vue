@@ -84,24 +84,23 @@ async function handleRemoval(): Promise<void> {
   await navigateTo({ path: listPath.value, query });
 }
 
+const {
+  data: members,
+  error: membersError,
+  refresh: refreshMembers,
+} = useWorkspaceMembers(props.workspace.id);
 const editTrigger = useTemplateRef("editTrigger");
 const editPanel = useTemplateRef("editPanel");
 const {
   isOpen: isEditing,
   open: openEdit,
   close: closeEdit,
-} = useInlinePanel(editPanel, editTrigger, (opened) => opened.querySelector("input")?.focus());
+} = useEditPanel(editPanel, editTrigger, () => Boolean(members.value));
 
 async function handleEdit(): Promise<void> {
   notice.value = "";
   await openEdit();
 }
-
-const {
-  data: members,
-  error: membersError,
-  refresh: refreshMembers,
-} = useWorkspaceMembers(props.workspace.id);
 </script>
 
 <template>
@@ -176,15 +175,19 @@ const {
         v-if="canManage && isEditing"
         ref="editPanel"
         role="group"
+        tabindex="-1"
         :aria-label="messages.page.edit"
-        class="max-w-xl rounded-md border p-4"
+        class="max-w-xl rounded-md border p-4 outline-none"
       >
         <LoadFailure v-if="membersError" :error="membersError.cause" @retry="refreshMembers" />
+        <p v-else-if="!members" role="status" class="text-sm text-muted-foreground">
+          {{ messages.loadingPeople }}
+        </p>
         <ModuleForm
           v-else
           :workspace-id="workspace.id"
           :module="module"
-          :members="members ?? []"
+          :members="members"
           :change="change"
           :load="load"
           :show="show"
@@ -237,6 +240,7 @@ const {
       :empty="messages.page.noItems"
       field-key="modules"
       :is-open="isOpen"
+      :is-secondary="isEditing"
       :add="(itemIds) => membership.add(moduleId, itemIds)"
       :remove="(itemId) => membership.remove(moduleId, itemId)"
       :explain="describeModuleRefusal"

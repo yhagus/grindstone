@@ -272,7 +272,7 @@ for (const text of REMINDER_LANGUAGES) {
       const delivered = await readDelivered();
       // Opening the source is reading the reminder.
       const read = delivered.map(({ count, unreadCount }) => `${unreadCount} of ${count} unread`);
-      expect(read.sort()).toEqual(["0 of 1 unread", "1 of 1 unread"]);
+      expect(read.toSorted()).toEqual(["0 of 1 unread", "1 of 1 unread"]);
       expect(await readInbox(request, workspace, ada, "reminders")).toEqual([]);
       await expect(inboxOf(adaPage, text).rows).toHaveCount(0);
       const after = await readWorkItem(request, workspace, ada, "ATL-1");

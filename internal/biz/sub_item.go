@@ -62,7 +62,8 @@ type SubItemPage struct {
 	Items []ReachedWorkItem
 	// Total is how many they may view, and Hidden how many more there are.
 	Total, Hidden int
-	// Finished is how many of all are completed or cancelled.
+	// Finished is how many of Total are completed or cancelled. Nothing tells how many of the
+	// hidden ones are.
 	Finished int
 }
 
@@ -89,13 +90,15 @@ func (uc WorkItemUsecase) SubItems(ctx context.Context, actor Actor, workspaceID
 		all := make([]string, len(children))
 		for i, c := range children {
 			all[i] = c.ID
-			if c.finished() {
-				page.Finished++
-			}
 		}
 		hides, err := hiddenItems(ctx, r, actor, workspace.ID, all)
 		if err != nil {
 			return err
+		}
+		for _, c := range children {
+			if c.finished() && !hides(c.ID) {
+				page.Finished++
+			}
 		}
 		visible := slices.DeleteFunc(slices.Clone(all), hides)
 		page.Total, page.Hidden = len(visible), len(all)-len(visible)

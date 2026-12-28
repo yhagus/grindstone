@@ -137,6 +137,17 @@ openapiOptions:
       option: {responses: *empty}
     - method: api.auth.v1.SessionService.RevokeOtherSessions
       option: {responses: *empty}
+    - method: api.auth.v1.PushService.SavePushSubscription
+      option:
+        description: >-
+          Lets the browser of this session receive notifications by Web Push, instead of any subscription it had. Send the endpoint and the keys of
+          PushSubscription.toJSON(), without its other members. The subscription ends with the session, and with one of another session for the same
+          endpoint. Fails with 409 PUSH_UNAVAILABLE while the installation has no key for push.
+        responses: *empty
+    - method: api.auth.v1.PushService.DeletePushSubscription
+      option:
+        description: Ends the subscription of the browser of this session. Repeating it changes nothing.
+        responses: *empty
     - method: api.auth.v1.SessionService.RevokeUserSession
       option: {responses: *empty}
     - method: api.auth.v1.UserService.CreateUser
@@ -699,6 +710,21 @@ openapiOptions:
     - method: api.workspace.v1.InboxService.MarkInboxRead
       option:
         description: Marks everything in the view as read that arrived until the moment asOf of the list, and answers the new counts. What came later stays unread.
+    - method: api.workspace.v1.NotificationSettingsService.GetNotificationSettings
+      option:
+        description: >-
+          Shows how the caller wants to hear of events in the workspace, with the default for what they never chose, and which channels the
+          installation offers besides the inbox. Reminders are not among the events: they always arrive in the inbox.
+    - method: api.workspace.v1.NotificationSettingsService.UpdateNotificationSettings
+      option:
+        description: >-
+          Changes the given parts and leaves the others as they are. Each group of events in the list is replaced as a whole. A choice for a channel
+          that the installation does not offer is kept and has no effect.
+    - method: api.workspace.v1.NotificationSettingsService.ReplaceProjectNotificationSettings
+      option:
+        description: >-
+          Replaces every choice of the caller for one project. A group that is not in the list follows the choice for the workspace, so an empty list ends
+          all of them. Answers 404 NOT_FOUND for a project that the caller does not reach.
     - method: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings
       option:
         description: >-
@@ -1771,6 +1797,22 @@ openapiOptions:
       option: {jsonSchema: {required: [today, overdue, upcoming, noDueDate, created, subscribed, delegated, completed]}}
     - message: api.workspace.v1.InboxCounts
       option: {jsonSchema: {required: [all, unread, mentions, replies, assignedComments, assignedWorkItems, reminders, snoozed, archived]}}
+    - message: api.workspace.v1.NotificationSettings
+      option: {jsonSchema: {required: [channels, events, projects, digestHour, timeZone]}}
+    - message: api.workspace.v1.NotificationSettings.Channels
+      option: {jsonSchema: {required: [email, push]}}
+    - message: api.workspace.v1.NotificationSettings.ProjectOverride
+      option: {jsonSchema: {required: [projectId, name, events]}}
+    - message: api.workspace.v1.EventDelivery
+      option: {jsonSchema: {required: [event, inbox, email, push]}}
+    - message: api.workspace.v1.QuietHours
+      option: {jsonSchema: {required: [from, until]}}
+    - message: api.workspace.v1.ReplaceProjectNotificationSettingsRequest
+      option: {jsonSchema: {required: [events]}}
+    - message: api.auth.v1.SavePushSubscriptionRequest
+      option: {jsonSchema: {required: [endpoint, keys]}}
+    - message: api.auth.v1.SavePushSubscriptionRequest.Keys
+      option: {jsonSchema: {required: [p256dh, auth]}}
     - message: api.workspace.v1.ListInboxEntriesResponse
       option: {jsonSchema: {required: [items]}}
     - message: api.workspace.v1.MarkInboxReadRequest
@@ -3526,6 +3568,52 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.MarkInboxReadRequest.workspace_id
       option: *uuid
+    - field: api.workspace.v1.GetNotificationSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateNotificationSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceProjectNotificationSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceProjectNotificationSettingsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.NotificationSettings.ProjectOverride.project_id
+      option: *uuid
+    - field: api.workspace.v1.NotificationSettings.channels
+      option: {description: The channels that the installation offers besides the inbox.}
+    - field: api.workspace.v1.NotificationSettings.Channels.push_public_key
+      option: {description: "The applicationServerKey for which a browser subscribes, in URL-safe Base64. Absent without push."}
+    - field: api.workspace.v1.NotificationSettings.events
+      option: {description: Every group of events with the choice for the whole workspace.}
+    - field: api.workspace.v1.NotificationSettings.projects
+      option: {description: "The projects with choices of their own, as far as the caller reaches them now. Each has only the groups with a choice there."}
+    - field: api.workspace.v1.NotificationSettings.quiet_hours
+      option: {description: "Mail and push messages that would leave at once wait until these hours are over. The inbox and the digest do not. Absent for none."}
+    - field: api.workspace.v1.NotificationSettings.digest_hour
+      option: {description: "The hour from 0 to 23 at which the daily digest leaves."}
+    - field: api.workspace.v1.NotificationSettings.time_zone
+      option: {description: "The time zone in which the hours are: that of the preferences, else the latest one of the device, else UTC."}
+    - field: api.workspace.v1.EventDelivery.event
+      option:
+        description: >-
+          assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a
+          work item that the caller follows.
+        enum: [assignments, mentions, replies, status_changes, due_dates, followed_items]
+    - field: api.workspace.v1.EventDelivery.inbox
+      option: {description: "False mutes the events. Then no channel carries them."}
+    - field: api.workspace.v1.EventDelivery.email
+      option: {description: "daily collects them for the digest.", enum: ["off", immediate, daily]}
+    - field: api.workspace.v1.EventDelivery.push
+      option: {enum: ["off", immediate]}
+    - field: api.workspace.v1.QuietHours.from
+      option: {description: "HH:MM in the time zone of the caller."}
+    - field: api.workspace.v1.QuietHours.until
+      option: {description: "HH:MM in the time zone of the caller. Before from for hours that pass midnight."}
+    - field: api.workspace.v1.UpdateNotificationSettingsRequest.quiet_hours
+      option: {description: "Sets the quiet hours, or ends them without hours."}
+    - field: api.workspace.v1.UpdateNotificationSettingsRequest.time_zone
+      option: {description: "The IANA time zone of the device. It counts while the preferences leave the time zone to the device."}
+    - field: api.workspace.v1.Notification.due_date
+      option: {description: "The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one."}
     - field: api.workspace.v1.Notification.id
       option: *uuid
     - field: api.workspace.v1.Notification.Item.id
@@ -3539,7 +3627,8 @@ openapiOptions:
     - field: api.workspace.v1.Notification.kind
       option:
         description: >-
-          assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. status is another status and
+          assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date
+          of a work item that is assigned to them. status is another status and
           subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
         enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder]
     - field: api.workspace.v1.Notification.actor

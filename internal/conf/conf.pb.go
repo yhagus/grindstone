@@ -68,6 +68,8 @@ type Config struct {
 	TrashCleanupIntervalSeconds int32 `protobuf:"varint,34,opt,name=trash_cleanup_interval_seconds,json=trashCleanupIntervalSeconds,proto3" json:"trash_cleanup_interval_seconds,omitempty"`
 	// Pause between two searches for reminders that are due.
 	ReminderDispatchIntervalSeconds int32 `protobuf:"varint,35,opt,name=reminder_dispatch_interval_seconds,json=reminderDispatchIntervalSeconds,proto3" json:"reminder_dispatch_interval_seconds,omitempty"`
+	// Pause between two searches for approaching due dates and digests to send.
+	NotificationIntervalSeconds int32 `protobuf:"varint,36,opt,name=notification_interval_seconds,json=notificationIntervalSeconds,proto3" json:"notification_interval_seconds,omitempty"`
 	// Browser and abuse controls. Numbered from 40 to leave room for other settings.
 	CorsOrigins []string  `protobuf:"bytes,40,rep,name=cors_origins,json=corsOrigins,proto3" json:"cors_origins,omitempty"`
 	TrustProxy  bool      `protobuf:"varint,41,opt,name=trust_proxy,json=trustProxy,proto3" json:"trust_proxy,omitempty"`
@@ -94,8 +96,13 @@ type Config struct {
 	StorageUploadExpirySeconds int32 `protobuf:"varint,69,opt,name=storage_upload_expiry_seconds,json=storageUploadExpirySeconds,proto3" json:"storage_upload_expiry_seconds,omitempty"`
 	// Pause between two searches for files that nobody needs.
 	StorageCleanupIntervalSeconds int32 `protobuf:"varint,70,opt,name=storage_cleanup_interval_seconds,json=storageCleanupIntervalSeconds,proto3" json:"storage_cleanup_interval_seconds,omitempty"`
-	unknownFields                 protoimpl.UnknownFields
-	sizeCache                     protoimpl.SizeCache
+	// Browser push. Numbered from 80 to leave room for other settings.
+	VapidPrivateKey string `protobuf:"bytes,80,opt,name=vapid_private_key,json=vapidPrivateKey,proto3" json:"vapid_private_key,omitempty"` // In hex. Empty disables browser push.
+	VapidSubject    string `protobuf:"bytes,81,opt,name=vapid_subject,json=vapidSubject,proto3" json:"vapid_subject,omitempty"`            // The https or mailto URL at which push services reach the operator.
+	// CIDR prefixes of private addresses that push messages may go to nevertheless.
+	PushAllowedNetworks []string `protobuf:"bytes,82,rep,name=push_allowed_networks,json=pushAllowedNetworks,proto3" json:"push_allowed_networks,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Config) Reset() {
@@ -373,6 +380,13 @@ func (x *Config) GetReminderDispatchIntervalSeconds() int32 {
 	return 0
 }
 
+func (x *Config) GetNotificationIntervalSeconds() int32 {
+	if x != nil {
+		return x.NotificationIntervalSeconds
+	}
+	return 0
+}
+
 func (x *Config) GetCorsOrigins() []string {
 	if x != nil {
 		return x.CorsOrigins
@@ -497,6 +511,27 @@ func (x *Config) GetStorageCleanupIntervalSeconds() int32 {
 		return x.StorageCleanupIntervalSeconds
 	}
 	return 0
+}
+
+func (x *Config) GetVapidPrivateKey() string {
+	if x != nil {
+		return x.VapidPrivateKey
+	}
+	return ""
+}
+
+func (x *Config) GetVapidSubject() string {
+	if x != nil {
+		return x.VapidSubject
+	}
+	return ""
+}
+
+func (x *Config) GetPushAllowedNetworks() []string {
+	if x != nil {
+		return x.PushAllowedNetworks
+	}
+	return nil
 }
 
 // Throttle holds per-client-IP request limits. Endpoint limits replace the
@@ -634,7 +669,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\x9a\x12\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xe3\x13\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -676,7 +711,8 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"db_bundled\x18  \x01(\bR\tdbBundled\x12-\n" +
 	"\x12invitation_seconds\x18! \x01(\x05R\x11invitationSeconds\x12C\n" +
 	"\x1etrash_cleanup_interval_seconds\x18\" \x01(\x05R\x1btrashCleanupIntervalSeconds\x12K\n" +
-	"\"reminder_dispatch_interval_seconds\x18# \x01(\x05R\x1freminderDispatchIntervalSeconds\x12!\n" +
+	"\"reminder_dispatch_interval_seconds\x18# \x01(\x05R\x1freminderDispatchIntervalSeconds\x12B\n" +
+	"\x1dnotification_interval_seconds\x18$ \x01(\x05R\x1bnotificationIntervalSeconds\x12!\n" +
 	"\fcors_origins\x18( \x03(\tR\vcorsOrigins\x12\x1f\n" +
 	"\vtrust_proxy\x18) \x01(\bR\n" +
 	"trustProxy\x12*\n" +
@@ -695,7 +731,10 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x1dstorage_workspace_quota_bytes\x18C \x01(\x03R\x1astorageWorkspaceQuotaBytes\x122\n" +
 	"\x15storage_allowed_types\x18D \x03(\tR\x13storageAllowedTypes\x12A\n" +
 	"\x1dstorage_upload_expiry_seconds\x18E \x01(\x05R\x1astorageUploadExpirySeconds\x12G\n" +
-	" storage_cleanup_interval_seconds\x18F \x01(\x05R\x1dstorageCleanupIntervalSeconds\"\xd0\x01\n" +
+	" storage_cleanup_interval_seconds\x18F \x01(\x05R\x1dstorageCleanupIntervalSeconds\x12*\n" +
+	"\x11vapid_private_key\x18P \x01(\tR\x0fvapidPrivateKey\x12#\n" +
+	"\rvapid_subject\x18Q \x01(\tR\fvapidSubject\x122\n" +
+	"\x15push_allowed_networks\x18R \x03(\tR\x13pushAllowedNetworks\"\xd0\x01\n" +
 	"\bThrottle\x12#\n" +
 	"\x06global\x18\x01 \x01(\v2\v.conf.LimitR\x06global\x12'\n" +
 	"\bregister\x18\x02 \x01(\v2\v.conf.LimitR\bregister\x12!\n" +

@@ -121,8 +121,13 @@ func (s *Store) ChangeIdentity(ctx context.Context, userID, sid string, change f
 }
 
 func (s *Store) RevokeSession(ctx context.Context, userID, sid string) (bool, error) {
-	result := s.db.WithContext(ctx).Model(&session{}).Where("id = ? AND user_id = ? AND revoked_at IS NULL", sid, userID).Updates(map[string]any{"revoked_at": time.Now().UTC(), "refresh_digest": nil})
-	return result.RowsAffected == 1, result.Error
+	var ids []string
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var err error
+		ids, err = revokeSessions(tx, "id = ? AND user_id = ?", sid, userID)
+		return err
+	})
+	return len(ids) == 1, err
 }
 
 func (s *Store) RotateRefresh(ctx context.Context, digest []byte, rotate func(*biz.Session, []biz.IdentityType) error) (string, error) {
@@ -209,6 +214,9 @@ func revokeSessions(tx *gorm.DB, where string, args ...any) ([]string, error) {
 		return nil, err
 	}
 	recordOf(tx).noteSessions(ids...)
+	if err := tx.Where("session_id IN ?", ids).Delete(&pushSubscription{}).Error; err != nil {
+		return nil, err
+	}
 	err = tx.Model(&session{}).Where("id IN ?", ids).
 		Updates(map[string]any{"revoked_at": gorm.Expr("CURRENT_TIMESTAMP(6)"), "refresh_digest": nil}).Error
 	return ids, err

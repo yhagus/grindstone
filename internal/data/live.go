@@ -209,6 +209,14 @@ func (f LiveFeed) listen(ctx context.Context, connected func(), receive func(biz
 	}
 }
 
+// canGoOn is SQL for whether Authenticate would still accept a token of a session, apart from the
+// identity that the token names.
+const canGoOn = `sessions.revoked_at IS NULL AND sessions.expires_at > CURRENT_TIMESTAMP(6)
+	AND EXISTS (SELECT FROM user_identities JOIN user_provider_links USING (user_id) JOIN sign_in_providers USING (provider)
+		JOIN sign_in_provider_identities USING (provider, identity_type)
+		WHERE user_id = sessions.user_id AND provider = sessions.provider AND user_identities.enabled AND sign_in_providers.enabled
+		AND identity_type = COALESCE(sessions.active_identity, identity_type))`
+
 // liveSessions returns those of sessions that Authenticate would still accept a token of.
 func liveSessions(db *gorm.DB, sessions []biz.LiveSession) ([]session, error) {
 	ids, generations := make([]string, len(sessions)), make(map[string]int, len(sessions))
@@ -217,11 +225,7 @@ func liveSessions(db *gorm.DB, sessions []biz.LiveSession) ([]session, error) {
 	}
 	var rows []session
 	err := db.Select("id", "user_id", "identity_generation", "active_identity").
-		Where("id = ANY(?::uuid[]) AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP(6)", anyOf(ids)).
-		Where(`EXISTS (SELECT FROM user_identities JOIN user_provider_links USING (user_id) JOIN sign_in_providers USING (provider)
-			JOIN sign_in_provider_identities USING (provider, identity_type)
-			WHERE user_id = sessions.user_id AND provider = sessions.provider AND user_identities.enabled AND sign_in_providers.enabled
-			AND identity_type = COALESCE(sessions.active_identity, identity_type))`).Find(&rows).Error
+		Where("id = ANY(?::uuid[])", anyOf(ids)).Where(canGoOn).Find(&rows).Error
 	return slices.DeleteFunc(rows, func(row session) bool { return generations[row.ID] != row.IdentityGeneration }), err
 }
 

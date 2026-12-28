@@ -40,6 +40,12 @@ var (
 	ErrStale = errors.New("outbox event stale")
 )
 
+// HeldUntil tells the worker that the content may not leave before a moment, for example in the
+// quiet hours of its recipient. The event waits until then without losing an attempt.
+type HeldUntil struct{ At time.Time }
+
+func (HeldUntil) Error() string { return "outbox event held" }
+
 // OutboxClaim identifies one worker's exclusive hold on an event until Until.
 type OutboxClaim struct {
 	Token      string
@@ -105,7 +111,7 @@ type OutboxEvent struct {
 }
 
 // OutboxHandler carries out one event. An error schedules another attempt
-// unless it wraps ErrUndeliverable or ErrStale. Error text is logged, so it
+// unless it wraps ErrUndeliverable, ErrStale or a HeldUntil. Error text is logged, so it
 // must not include payload content.
 //
 // The same event can arrive again, even after its effect took place, because a
@@ -229,6 +235,8 @@ func (w *OutboxWorker) Deliver(ctx context.Context, id string) error {
 		w.Logger.WarnContext(ctx, "outbox claim lost before completion", attrs...)
 	case finish.State == OutboxDelivered:
 		w.Logger.InfoContext(ctx, "outbox event delivered", attrs...)
+	case finish.State == OutboxPending && finish.Error == "":
+		w.Logger.InfoContext(ctx, "outbox event held", append(attrs, "until", finish.RetryAt)...)
 	case finish.State == OutboxPending:
 		w.Logger.WarnContext(ctx, "outbox delivery will retry", append(attrs, "reason", finish.Error, "retry_at", finish.RetryAt)...)
 	default:
@@ -258,9 +266,12 @@ func (w *OutboxWorker) attempt(ctx context.Context, r OutboxRecord, now time.Tim
 	attempt, cancel := context.WithTimeout(ctx, DeliveryTimeout)
 	defer cancel()
 	err = handle(attempt, OutboxEvent{ID: r.ID, Kind: r.Kind, Payload: payload, Attempt: r.Attempts, CreatedAt: r.CreatedAt})
+	held, isHeld := errors.AsType[HeldUntil](err)
 	switch {
 	case err == nil:
 		return OutboxFinish{State: OutboxDelivered}
+	case isHeld:
+		return OutboxFinish{State: OutboxPending, RetryAt: held.At.UTC(), ReturnAttempt: true}
 	case errors.Is(err, ErrStale):
 		return OutboxFinish{State: OutboxExpired, Error: "superseded"}
 	case errors.Is(err, ErrUndeliverable):

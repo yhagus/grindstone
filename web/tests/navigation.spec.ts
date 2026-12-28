@@ -59,6 +59,7 @@ for (const text of NAVIGATION_LANGUAGES) {
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
         text.inbox,
+        text.myWork,
         text.work,
         text.projects,
         text.members,
@@ -141,6 +142,7 @@ for (const text of NAVIGATION_LANGUAGES) {
       ).toHaveText([
         text.home,
         text.inbox,
+        text.myWork,
         text.work,
         text.projects,
         text.members,
@@ -232,6 +234,7 @@ for (const text of NAVIGATION_LANGUAGES) {
           text.project,
           text.home,
           text.inbox,
+          text.myWork,
           text.work,
           text.projects,
           text.members,

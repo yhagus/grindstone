@@ -20,6 +20,10 @@
       "description": "PreferencesService keeps how the caller likes the application to look and to\nwrite dates, on every device and under every identity."
     },
     {
+      "name": "PushService",
+      "description": "PushService lets the browser of the session receive notifications while it is closed."
+    },
+    {
       "name": "UserService"
     },
     {
@@ -107,6 +111,10 @@
     {
       "name": "NavigationService",
       "description": "NavigationService keeps how each member arranged the sidebar of a workspace."
+    },
+    {
+      "name": "NotificationSettingsService",
+      "description": "NotificationSettingsService keeps how the caller wants to hear in one workspace."
     },
     {
       "name": "WorkflowService",
@@ -618,6 +626,56 @@
           "AuthService"
         ],
         "security": []
+      }
+    },
+    "/api/v1/auth/push-subscription": {
+      "delete": {
+        "description": "Ends the subscription of the browser of this session. Repeating it changes nothing.",
+        "operationId": "PushService_DeletePushSubscription",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "PushService"
+        ]
+      },
+      "put": {
+        "summary": "SavePushSubscription replaces the subscription of the session. It ends with the session.",
+        "description": "Lets the browser of this session receive notifications by Web Push, instead of any subscription it had. Send the endpoint and the keys of PushSubscription.toJSON(), without its other members. The subscription ends with the session, and with one of another session for the same endpoint. Fails with 409 PUSH_UNAVAILABLE while the installation has no key for push.",
+        "operationId": "PushService_SavePushSubscription",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "SavePushSubscriptionRequest has the endpoint and the keys of PushSubscription.toJSON() in a\nbrowser, and no other member of it.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SavePushSubscriptionRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PushService"
+        ]
       }
     },
     "/api/v1/auth/refresh": {
@@ -3313,6 +3371,124 @@
         ],
         "tags": [
           "NavigationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/notification-settings": {
+      "get": {
+        "description": "Shows how the caller wants to hear of events in the workspace, with the default for what they never chose, and which channels the installation offers besides the inbox. Reminders are not among the events: they always arrive in the inbox.",
+        "operationId": "NotificationSettingsService_GetNotificationSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1NotificationSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "NotificationSettingsService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given parts and leaves the others as they are. Each group of events in the list is replaced as a whole. A choice for a channel that the installation does not offer is kept and has no effect.",
+        "operationId": "NotificationSettingsService_UpdateNotificationSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1NotificationSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/NotificationSettingsServiceUpdateNotificationSettingsBody"
+            }
+          }
+        ],
+        "tags": [
+          "NotificationSettingsService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/notification-settings/projects/{projectId}": {
+      "put": {
+        "summary": "ReplaceProjectNotificationSettings replaces every choice for one project.",
+        "description": "Replaces every choice of the caller for one project. A group that is not in the list follows the choice for the workspace, so an empty list ends all of them. Answers 404 NOT_FOUND for a project that the caller does not reach.",
+        "operationId": "NotificationSettingsService_ReplaceProjectNotificationSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1NotificationSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/NotificationSettingsServiceReplaceProjectNotificationSettingsBody"
+            }
+          }
+        ],
+        "tags": [
+          "NotificationSettingsService"
         ]
       }
     },
@@ -11944,6 +12120,92 @@
         "pathOnly"
       ]
     },
+    "NotificationSettingsChannels": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "boolean"
+        },
+        "push": {
+          "type": "boolean"
+        },
+        "pushPublicKey": {
+          "type": "string",
+          "description": "The applicationServerKey for which a browser subscribes, in URL-safe Base64. Absent without push."
+        }
+      },
+      "description": "Channels are those that the installation offers besides the inbox.",
+      "required": [
+        "email",
+        "push"
+      ]
+    },
+    "NotificationSettingsProjectOverride": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EventDelivery"
+          },
+          "description": "Only the groups with a choice for this project."
+        }
+      },
+      "required": [
+        "projectId",
+        "name",
+        "events"
+      ]
+    },
+    "NotificationSettingsServiceReplaceProjectNotificationSettingsBody": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EventDelivery"
+          },
+          "description": "What is not among them follows the choice for the whole workspace. An empty list ends every\nchoice for the project."
+        }
+      },
+      "required": [
+        "events"
+      ]
+    },
+    "NotificationSettingsServiceUpdateNotificationSettingsBody": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EventDelivery"
+          },
+          "description": "The groups to change. The others stay as they are."
+        },
+        "quietHours": {
+          "$ref": "#/definitions/UpdateNotificationSettingsRequestQuietHoursChange",
+          "description": "Sets the quiet hours, or ends them without hours."
+        },
+        "digestHour": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The IANA time zone of the device. It counts while the preferences leave the time zone to the device."
+        }
+      }
+    },
     "PreviewAssignmentRequestProposed": {
       "type": "object",
       "properties": {
@@ -12527,6 +12789,22 @@
           "$ref": "#/definitions/v1Permissions"
         }
       }
+    },
+    "SavePushSubscriptionRequestKeys": {
+      "type": "object",
+      "properties": {
+        "p256dh": {
+          "type": "string"
+        },
+        "auth": {
+          "type": "string"
+        }
+      },
+      "description": "Keys are in URL-safe Base64 without padding, as the browser writes them.",
+      "required": [
+        "p256dh",
+        "auth"
+      ]
     },
     "SavedViewOptionsCalendar": {
       "type": "object",
@@ -13289,6 +13567,15 @@
           "type": "string",
           "format": "date-time",
           "description": "Absent to end it."
+        }
+      }
+    },
+    "UpdateNotificationSettingsRequestQuietHoursChange": {
+      "type": "object",
+      "properties": {
+        "hours": {
+          "$ref": "#/definitions/v1QuietHours",
+          "description": "Absent to end the quiet hours."
         }
       }
     },
@@ -16012,6 +16299,50 @@
         "label"
       ]
     },
+    "v1EventDelivery": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "enum": [
+            "assignments",
+            "mentions",
+            "replies",
+            "status_changes",
+            "due_dates",
+            "followed_items"
+          ],
+          "description": "assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a work item that the caller follows."
+        },
+        "inbox": {
+          "type": "boolean",
+          "description": "False mutes the events. Then no channel carries them."
+        },
+        "email": {
+          "type": "string",
+          "enum": [
+            "off",
+            "immediate",
+            "daily"
+          ],
+          "description": "daily collects them for the digest."
+        },
+        "push": {
+          "type": "string",
+          "enum": [
+            "off",
+            "immediate"
+          ]
+        }
+      },
+      "description": "EventDelivery is how the caller hears of one group of events.",
+      "required": [
+        "event",
+        "inbox",
+        "email",
+        "push"
+      ]
+    },
     "v1ExpectedRoleIds": {
       "type": "array",
       "items": {
@@ -17818,7 +18149,7 @@
             "subscribed",
             "reminder"
           ],
-          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first."
+          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first."
         },
         "actor": {
           "$ref": "#/definitions/v1WorkItemViewPerson",
@@ -17858,6 +18189,10 @@
         "reminder": {
           "$ref": "#/definitions/v1Reminder",
           "description": "The reminder of the caller that arrived. Absent for any other kind."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one."
         }
       },
       "description": "Notification tells one recipient about one event.",
@@ -17935,6 +18270,51 @@
         "id",
         "key",
         "title"
+      ]
+    },
+    "v1NotificationSettings": {
+      "type": "object",
+      "properties": {
+        "channels": {
+          "$ref": "#/definitions/NotificationSettingsChannels",
+          "description": "The channels that the installation offers besides the inbox."
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EventDelivery"
+          },
+          "description": "Every group of events with the choice for the whole workspace."
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/NotificationSettingsProjectOverride"
+          },
+          "description": "The projects with choices of their own, as far as the caller reaches them now. Each has only the groups with a choice there."
+        },
+        "quietHours": {
+          "$ref": "#/definitions/v1QuietHours",
+          "description": "Mail and push messages that would leave at once wait until these hours are over. The inbox and the digest do not. Absent for none."
+        },
+        "digestHour": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The hour from 0 to 23 at which the daily digest leaves."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The time zone in which the hours are: that of the preferences, else the latest one of the device, else UTC."
+        }
+      },
+      "required": [
+        "channels",
+        "events",
+        "projects",
+        "digestHour",
+        "timeZone"
       ]
     },
     "v1Permissions": {
@@ -18287,6 +18667,24 @@
       "required": [
         "value",
         "count"
+      ]
+    },
+    "v1QuietHours": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "HH:MM in the time zone of the caller."
+        },
+        "until": {
+          "type": "string",
+          "description": "HH:MM in the time zone of the caller. Before from for hours that pass midnight."
+        }
+      },
+      "description": "QuietHours is the part of each day in which no mail and no push message leaves at once.",
+      "required": [
+        "from",
+        "until"
       ]
     },
     "v1ReceivedInvitationView": {
@@ -18695,6 +19093,22 @@
         "isSystem",
         "createdAt",
         "updatedAt"
+      ]
+    },
+    "v1SavePushSubscriptionRequest": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "keys": {
+          "$ref": "#/definitions/SavePushSubscriptionRequestKeys"
+        }
+      },
+      "description": "SavePushSubscriptionRequest has the endpoint and the keys of PushSubscription.toJSON() in a\nbrowser, and no other member of it.",
+      "required": [
+        "endpoint",
+        "keys"
       ]
     },
     "v1SavedView": {
@@ -21628,6 +22042,7 @@
             "REGISTRATION_MODE_UNAVAILABLE",
             "SIGN_IN_PROVIDER_REQUIRED",
             "INVITATION_UNAVAILABLE",
+            "PUSH_UNAVAILABLE",
             "WORKSPACE_CHANGED",
             "WORKSPACE_OWNER_INELIGIBLE",
             "WORKSPACE_SLUG_RESERVED",

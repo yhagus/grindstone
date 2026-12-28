@@ -398,6 +398,16 @@ The user sets private reminders, and nobody else sees one. The [README of the AP
 - `useReminderTexts()` says what a reminder is about. When a work item goes out of reach, the list, the inbox and the open form forget its key and title before they ask the API. The note and the time stay, because they are the user's own.
 - A reminder has no seconds. In a browser test, `findNextMinute()` in `tests/support/reminders.ts` gives the next one to wait for.
 
+### My Work
+
+`/atlas/my-work` has the personal work of the user in the workspace, over all of its projects. The [README of the API](../README.md#my-work) says what is in each group. The page is `<WorkItemList>` with the place `{ inMyWork: true }`, so the filter, the order, the [saved views](#saved-views), the panel and the live updates are those of every list.
+
+- `?work=` names one of `MY_WORK_GROUPS` in `app/utils/myWork.ts`, and without it the page begins with today. `myWork` is a part of the view, so a saved view keeps the group too. Views are always personal there, which `canShare` of `useOpenView()` says.
+- `MY_WORK_LAYOUTS` names the layouts on offer. Calendar changes dates by dragging, by touch and with the keyboard. In List the button in the column for the due date does that, and in Board the open card.
+- `useMyWorkCounts()` counts the work items of every group, whatever the filter is, and reads them again after each `work_items` message. A work item that the user moved to another day counts in its new group at once. Its row stays until the focus leaves it, as after every edit in a list.
+- `useDayChange()` reads the counts and the open group again at midnight in the time zone of the user, and when they choose another one, because no message says that.
+- It is not in the bottom navigation, whose four places are taken. On a narrow screen, the drawer, the commands and the favorites lead to it.
+
 ### Filters and queries
 
 Work items always come from `POST …/work-item-query`, through `useWorkItemQuery()`, with or without a filter. `useWorkItemPages()` loads them for every [layout](#saved-views).

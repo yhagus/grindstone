@@ -48,11 +48,12 @@ const isCovered = computed(() => presentation.value === "modal" || presentation.
     >
       <template v-if="isOpen">
         <NavigationDrawer
+          v-slot="{ close }"
           :title="messages.sections[identity]"
           :home-path="HOME_PATHS[identity]"
           class="md:hidden"
         >
-          <CreateSection :identity="identity" />
+          <CreateSection :identity="identity" @leave="close" />
           <NavigationPanel :identity="identity" />
         </NavigationDrawer>
         <Button

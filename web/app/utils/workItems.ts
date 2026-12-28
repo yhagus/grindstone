@@ -3,7 +3,7 @@ import type { LocationQuery, LocationQueryRaw } from "vue-router";
 import type { components } from "../generated/api";
 import { readFieldValue } from "./customFields";
 import type { CustomFieldValue } from "./customFields";
-import { findDifferences, keepFields } from "./edits";
+import { applyEdits, findDifferences, keepFields } from "./edits";
 import { toFormField } from "./fieldActivations";
 import { dropMissing, toRecord } from "./storedValue";
 
@@ -14,6 +14,8 @@ export type WorkItemForm = components["schemas"]["v1WorkItemForm"];
 export type WorkItemActivity = components["schemas"]["v1WorkItemActivity"];
 /** A field as grants of `work_item.edit_field` name it. */
 export type WorkItemFieldKey = WorkItem["editableFields"][number];
+/** What a draft or template holds. A value that it does not hold is absent. */
+export type SavedWorkItemValues = components["schemas"]["v1SavedWorkItemValues"];
 type WorkItemCreation = components["schemas"]["WorkItemServiceCreateWorkItemBody"];
 type WorkItemChange = Omit<components["schemas"]["WorkItemServiceUpdateWorkItemBody"], "updatedAt">;
 
@@ -140,8 +142,8 @@ function readPrimaryAssigneeId({ assignees }: WorkItem): string | undefined {
   return assignees.find(({ isPrimary }) => isPrimary)?.id ?? "";
 }
 
-/** What a new work item has before the user chose anything. */
-export function startWorkItem(form: WorkItemForm): NewWorkItem {
+/** What the API gives a new work item in the list without any choice. */
+function readFormDefaults(form: WorkItemForm): NewWorkItem {
   const { statusId, typeId, priorityId, defaultAssignee } = form;
   const defaults = form.fields.map(toFormField);
   return {
@@ -163,17 +165,77 @@ export function startWorkItem(form: WorkItemForm): NewWorkItem {
 }
 
 /**
- * The request for a new work item. It leaves out what the user may not set and what they left as the form
- * offered it, because each value that it names needs a permission. The API fills in the same defaults.
+ * What the form for a new work item starts with: the defaults of the list, on top of them what the draft
+ * or template of the form has, and then those of `given` that can be set in the list.
+ */
+export function startWorkItem(form: WorkItemForm, given: Partial<NewWorkItem> = {}): NewWorkItem {
+  const started = applyEdits(readFormDefaults(form), readSavedValues(form.values ?? {}));
+  return applyEdits(started, fitToList(form, given).fitting);
+}
+
+/** Whether the user may set the field in a new work item in the list. */
+export function canSetInForm(form: WorkItemForm, field: keyof WorkItemValues): boolean {
+  const editable: readonly WorkItemFieldKey[] = form.editableFields;
+  return editable.includes(toWorkItemFieldKey(field));
+}
+
+function isOffered(choices: readonly { id: string }[], chosenId: string | undefined): boolean {
+  return choices.some(({ id }) => id === chosenId);
+}
+
+/** Parts what somebody entered for another list into what they can set in this one and the rest. */
+export function fitToList(
+  form: WorkItemForm,
+  values: Partial<NewWorkItem>,
+): { fitting: Partial<NewWorkItem>; unfitting: Partial<NewWorkItem> } {
+  const labelIds = values.labelIds?.filter((id) => isOffered(form.labels, id));
+
+  function fits(field: keyof NewWorkItem): boolean {
+    if (field === "title") return true;
+    if (field === "typeId") return isOffered(form.types, values.typeId);
+    if (field === "statusId") return isOffered(form.statuses, values.statusId);
+    // Another project has labels of its own.
+    if (field === "labelIds" && values.labelIds?.length && !labelIds?.length) return false;
+    return canSetInForm(form, field);
+  }
+
+  const fitting = keepFields(values, fits);
+  if (fitting.labelIds && labelIds) fitting.labelIds = labelIds;
+  return { fitting, unfitting: keepFields(values, (field) => !fits(field)) };
+}
+
+/** What a draft or template holds, in the form in which people edit it. */
+export function readSavedValues(saved: SavedWorkItemValues): Partial<NewWorkItem> {
+  const { customFields = {}, parentId: _, ...standard } = saved;
+  return { ...dropMissing<NewWorkItem>(standard), ...readCustomFieldValues(customFields) };
+}
+
+/** The values as a draft or template takes them. */
+export function toSavedValues({
+  statusId,
+  typeId,
+  ...others
+}: Partial<NewWorkItem>): SavedWorkItemValues {
+  // The API takes only IDs for these two, and no empty text.
+  return {
+    ...toWorkItemChange(others),
+    statusId: statusId || undefined,
+    typeId: typeId || undefined,
+  };
+}
+
+/**
+ * The request for a new work item. It leaves out what the user may not set and what is the default of the
+ * list, because each value that it names needs a permission. The API fills in the same defaults, but knows
+ * nothing of what a draft or template put into the form.
  */
 export function toWorkItemCreation(
   listId: string,
   form: WorkItemForm,
   { title, statusId, typeId, ...others }: NewWorkItem,
 ): WorkItemCreation {
-  const editable: readonly WorkItemFieldKey[] = form.editableFields;
   const chosen = {
-    ...findDifferences<typeof others>(startWorkItem(form), others),
+    ...findDifferences<typeof others>(readFormDefaults(form), others),
     // Another priority can be the least urgent by now, and the user saw this one.
     priorityId: others.priorityId,
   };
@@ -182,9 +244,7 @@ export function toWorkItemCreation(
     title,
     statusId: statusId || undefined,
     typeId: typeId || undefined,
-    ...toWorkItemChange(
-      keepFields(chosen, (field) => editable.includes(toWorkItemFieldKey(field))),
-    ),
+    ...toWorkItemChange(keepFields(chosen, (field) => canSetInForm(form, field))),
   };
 }
 

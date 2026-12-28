@@ -196,7 +196,7 @@ func describe(err error) problem {
 		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems,
-		biz.AttachmentQuotaExceeded, biz.AttachmentLimit, biz.AttachmentNotUploaded, biz.AttachmentMismatch, biz.AttachmentExpired,
+		biz.AttachmentQuotaExceeded, biz.AttachmentLimit, biz.AttachmentNotUploaded, biz.AttachmentMismatch, biz.AttachmentExpired, biz.AttachmentComplete,
 		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:

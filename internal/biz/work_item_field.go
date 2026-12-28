@@ -206,8 +206,8 @@ func newItemFieldEditor(r itemValuesReader, actor Actor, fields []ConfiguredFiel
 	return itemFieldEditor{reader: r, actor: actor, fields: fields, views: func(string) bool { return true }, hides: func(string) bool { return false }}
 }
 
-// fill returns i with values in the custom fields with keys. What i has already may stay,
-// also when it could not be chosen any more, and a work item that the actor may not view
+// fill returns i with values in the custom fields with keys. What i has already may stay in a
+// field that the actor may view, also when it could not be chosen any more, and a work item that the actor may not view
 // stays in any case. fill returns RefusedValues for the values that the fields cannot hold
 // and for a required field without one. It does not name a required field that the actor may
 // not view.
@@ -222,7 +222,7 @@ func (e itemFieldEditor) fill(ctx context.Context, i WorkItem, values map[string
 	for _, key := range keys {
 		c, found := fieldKeyed(e.fields, key)
 		present, _ := i.customValue(key)
-		if !found && present.Value != nil {
+		if !found && present.Value != nil && e.views(key) {
 			c, found = ConfiguredField{Field: present.Field}, true
 		}
 		if !found {
@@ -257,7 +257,10 @@ func (e itemFieldEditor) fill(ctx context.Context, i WorkItem, values map[string
 // valued returns raw as the value of i in f instead of present. It returns
 // InvalidFieldValue as CustomField.value does.
 func (e itemFieldEditor) valued(ctx context.Context, i WorkItem, f CustomField, present ItemFieldValue, raw FieldValue) (ItemFieldValue, error) {
-	had := valueIDs(present.Value)
+	var had []string
+	if e.views(f.Key) {
+		had = valueIDs(present.Value)
+	}
 	assignable := assignableUsers(e.reader, i.place())
 	var items []ItemReference
 	value, err := f.itemValue(ctx, raw, fieldReferences{

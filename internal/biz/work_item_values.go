@@ -115,7 +115,8 @@ type itemValuesReader interface {
 // valued returns i, at p, with the values of v, which is canonical, those in the
 // custom fields with keys included. settings
 // are those of the project. What i has already may stay, also when it could not be chosen
-// any more. valued returns every failure about v joined: UnavailableType, UnknownPriority,
+// any more, but only in a field that the actor may view: for anybody else the answer would
+// tell whether it is there. valued returns every failure about v joined: UnavailableType, UnknownPriority,
 // UnknownLabel, AssigneeIneligible, UnassignedPrimary, InvalidStartDate, InvalidDueDate,
 // InvalidReviewLink and what itemFieldEditor.fill does.
 func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p FieldPlace, settings WorkItemSettings, i WorkItem, keys []string) (WorkItem, error) {
@@ -126,7 +127,7 @@ func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p Fi
 	if v.ReviewLink != nil && i.ReviewLink != "" && !isWebLink(i.ReviewLink) {
 		refused = errors.Join(refused, InvalidReviewLink)
 	}
-	if v.TypeID != nil && *v.TypeID != i.Type.ID {
+	if v.TypeID != nil && (*v.TypeID != i.Type.ID || !custom.views(TypeItemField)) {
 		chosen, found := choiceWithID(settings.offeredTypes(), *v.TypeID)
 		if !found {
 			refused = errors.Join(refused, UnavailableType)
@@ -152,7 +153,7 @@ func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p Fi
 		}
 	}
 	refused = errors.Join(refused, v.schedule(&i))
-	err := v.assign(ctx, custom.reader, p, &i)
+	err := v.assign(ctx, custom, p, &i)
 	if err != nil && !errors.Is(err, AssigneeIneligible) && !errors.Is(err, UnassignedPrimary) {
 		return WorkItem{}, err
 	}
@@ -191,24 +192,28 @@ func isDate(text string) bool {
 	return text == "" || err == nil && datable(date)
 }
 
-// assign gives i the assignees of v. Only those who are new have to be assignable.
-func (v WorkItemValues) assign(ctx context.Context, r itemValuesReader, p FieldPlace, i *WorkItem) error {
+// assign gives i the assignees of v. Only those who are new have to be assignable, or all when
+// the actor names them without a view of the present ones.
+func (v WorkItemValues) assign(ctx context.Context, custom itemFieldEditor, p FieldPlace, i *WorkItem) error {
 	if v.AssigneeIDs == nil && v.PrimaryAssigneeID == nil {
 		return nil
 	}
 	ids, primary := referenceIDs(i.assigned()), i.primary().ID
-	present := slices.Clone(ids)
+	var present []string
+	if v.AssigneeIDs == nil || custom.views(AssigneesField) {
+		present = slices.Clone(ids)
+	}
 	replace(&ids, v.AssigneeIDs)
 	replace(&primary, v.PrimaryAssigneeID)
 	added := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(present, id) })
-	fits, err := assignableUsers(r, p)(ctx, added)
+	fits, err := assignableUsers(custom.reader, p)(ctx, added)
 	if err != nil {
 		return err
 	}
 	if !fits {
 		return AssigneeIneligible
 	}
-	members, err := r.MemberNames(ctx, p.WorkspaceID, ids)
+	members, err := custom.reader.MemberNames(ctx, p.WorkspaceID, ids)
 	if err != nil {
 		return err
 	}

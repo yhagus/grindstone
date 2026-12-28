@@ -108,6 +108,10 @@ const (
 // allows, is another operation.
 var editableItemFields = []string{titleField, DescriptionField, TypeItemField, PriorityItemField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField, ReviewLinkItemField}
 
+// counterparts names for each field that is judged together with another one the key of that:
+// a due date is not before the start date, and the primary assignee is among the assignees.
+var counterparts = map[string]string{StartDateField: DueDateField, DueDateField: StartDateField, AssigneesField: PrimaryField, PrimaryField: AssigneesField}
+
 // ReachedWorkItem is a work item with what the user who asked may do with it.
 type ReachedWorkItem struct {
 	WorkItem
@@ -130,6 +134,14 @@ func (i ReachedWorkItem) Viewable() bool { return i.rights.Allows(ViewWorkItem) 
 // item sees its title, key, status, place, creator and dates without asking. Leave out any
 // other field of which Views says no, without a trace.
 func (i ReachedWorkItem) Views(key string) bool { return i.Viewable() && i.rights.viewsItemField(key) }
+
+// viewsCounterpart reports whether the user may view the field together with which the one
+// with key is judged, if there is one. Otherwise the answer to a change would tell them what
+// the work item has there.
+func (i ReachedWorkItem) viewsCounterpart(key string) bool {
+	other, paired := counterparts[key]
+	return !paired || i.Views(other)
+}
 
 // VisibleParent returns the parent, nil for none. Of one that the user may not view it only
 // tells that it is there.
@@ -191,7 +203,7 @@ func (i ReachedWorkItem) GrantedTransitions() []Transition {
 func (i ReachedWorkItem) EditableFields() []string {
 	editable := []string{}
 	for _, key := range editableItemFields {
-		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: key}) {
+		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: key}) && i.viewsCounterpart(key) {
 			editable = append(editable, key)
 		}
 	}

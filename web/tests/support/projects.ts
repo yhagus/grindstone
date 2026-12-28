@@ -1,0 +1,172 @@
+import { expect } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
+
+import type { components } from "../../app/generated/api";
+import { asUser } from "./accounts";
+import type { Account } from "./accounts";
+import { apiUrl } from "./environment";
+
+type Schemas = components["schemas"];
+type Workspace = Schemas["v1WorkspaceView"];
+type Workflow = Schemas["v1WorkflowView"];
+type Effect = Schemas["v1StatusCategoryView"]["effect"];
+export type WorkItem = Schemas["v1WorkItemView"];
+export type EstimationScale = Schemas["v1EstimationScaleView"];
+
+/** Statuses of the workflow that `openPlanner()` makes, each with a category of the same effect. */
+const STATUSES = {
+  Planned: "not_started",
+  Doing: "in_progress",
+  Done: "completed",
+  Dropped: "cancelled",
+} as const satisfies Record<string, Effect>;
+type StatusName = keyof typeof STATUSES;
+
+export interface PlannedProject {
+  id: string;
+  identifier: string;
+  listId: string;
+}
+
+/** Sets up projects and work items in one workspace, as its owner, with a single session. */
+export interface Planner {
+  /** Creates a project with one list. Without `scale`, it does not estimate. */
+  createProject(name: string, identifier: string, scale?: string): Promise<PlannedProject>;
+  /** Creates a folder with a list of its own. `project` is the same one, with that list. */
+  createFolder(
+    project: PlannedProject,
+    name: string,
+  ): Promise<{ id: string; project: PlannedProject }>;
+  /** Finds a scale of the workspace, such as "Fibonacci" that each one starts with. */
+  findScale(name: string): Promise<EstimationScale>;
+  chooseScale(project: PlannedProject, scale: string | undefined): Promise<void>;
+  /** `estimate` is the label of a value of the scale that the project uses. */
+  createItem(
+    project: PlannedProject,
+    title: string,
+    options?: { estimate?: string; status?: StatusName },
+  ): Promise<WorkItem>;
+  readItem(key: string): Promise<WorkItem>;
+  /** Asks the API to give the work item the estimate, and returns the status and what it refused. */
+  tryEstimate(key: string, estimateId: string): Promise<{ status: number; fields: string[] }>;
+}
+
+/** Finds the ID of the value with this label. */
+export function findEstimate(scale: EstimationScale | undefined, label: string): string {
+  const id = scale?.values.find((value) => value.label === label)?.id;
+  if (!id) throw new Error(`The scale has no value ${label}.`);
+  return id;
+}
+
+/** Runs `plan` with a workflow that leads from "Planned" to every other status. */
+export async function planWork<Result>(
+  request: APIRequestContext,
+  workspace: Workspace,
+  owner: Account,
+  plan: (planner: Planner) => Promise<Result>,
+): Promise<Result> {
+  return asUser(request, owner, async (headers) => {
+    const root = `${apiUrl}/api/v1/workspaces/${workspace.id}`;
+
+    async function read<Answer>(path: string): Promise<Answer> {
+      const response = await request.get(`${root}/${path}`, { headers });
+      expect(response.status()).toBe(200);
+      return response.json();
+    }
+
+    async function send<Answer>(
+      method: "POST" | "PUT" | "PATCH",
+      path: string,
+      data: object,
+    ): Promise<Answer> {
+      const response = await request.fetch(`${root}/${path}`, { method, headers, data });
+      expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true);
+      return response.json();
+    }
+
+    async function createWorkflow(): Promise<Workflow> {
+      const categories = await read<Schemas["v1StatusCategoryView"][]>("status-categories");
+      const statuses = Object.entries(STATUSES).map(([name, effect]) => ({
+        name,
+        color: "#0880ea",
+        categoryId: categories.find((category) => category.effect === effect)?.id,
+      }));
+      let current = await send<Workflow>("POST", "workflows", { name: "Delivery", statuses });
+      const [first, ...others] = current.statuses;
+      for (const { id } of others) {
+        const { updatedAt } = current;
+        const data = { updatedAt, fromStatusId: first?.id, toStatusId: id };
+        current = await send("POST", `workflows/${current.id}/transitions`, data);
+      }
+      // Nobody has a transition before a role gets it.
+      const roles = await read<Schemas["v1ListWorkspaceRolesResponse"]>("roles?limit=100");
+      const roleId = roles.items.find(({ name }) => name === "Owner")?.id;
+      const changes = current.transitions.map((transition) => ({
+        roleId,
+        transitionId: transition.id,
+        conditions: ["ALL"],
+        expectedConditions: [],
+      }));
+      await send("PUT", `workflows/${current.id}/grants`, { changes });
+      return current;
+    }
+    const existing = await read<{ items: Workflow[] }>("workflows");
+    const workflow =
+      existing.items.find(({ name }) => name === "Delivery") ?? (await createWorkflow());
+
+    const planner: Planner = {
+      async createProject(name, identifier, scale) {
+        const { id, updatedAt } = await send<Schemas["v1ProjectView"]>("POST", "projects", {
+          name,
+          identifier,
+        });
+        await send("PATCH", `projects/${id}`, { updatedAt, workflowId: workflow.id });
+        const lists = await read<{ items: { id: string }[] }>(`projects/${id}/lists`);
+        const project = { id, identifier, listId: lists.items[0]?.id ?? "" };
+        if (scale) await planner.chooseScale(project, scale);
+        return project;
+      },
+      async createFolder(project, name) {
+        const path = `projects/${project.id}`;
+        const folder = await send<{ id: string }>("POST", `${path}/folders`, { name });
+        const data = { name: `List of ${name}`, parentId: folder.id };
+        const list = await send<{ id: string }>("POST", `${path}/lists`, data);
+        return { id: folder.id, project: { ...project, listId: list.id } };
+      },
+      async findScale(name) {
+        const scales = await read<EstimationScale[]>("estimation-scales");
+        const found = scales.find((scale) => scale.name === name);
+        if (!found) throw new Error(`The workspace has no scale ${name}.`);
+        return found;
+      },
+      async chooseScale({ id }, scale) {
+        const scaleId = scale ? (await planner.findScale(scale)).id : "";
+        const { updatedAt } = await read<Schemas["v1WorkItemSettings"]>(
+          `projects/${id}/work-item-settings`,
+        );
+        await send("PUT", `projects/${id}/estimation`, { updatedAt, scaleId });
+      },
+      async createItem({ id, listId }, title, { estimate, status = "Planned" } = {}) {
+        const settings = await read<Schemas["v1WorkItemSettings"]>(
+          `projects/${id}/work-item-settings`,
+        );
+        const estimateId = estimate && findEstimate(settings.estimationScale, estimate);
+        const item = await send<WorkItem>("POST", "work-items", { listId, title, estimateId });
+        if (status === "Planned") return item;
+        const statusId = workflow.statuses.find(({ name }) => name === status)?.id;
+        const { statusId: expectedStatusId, updatedAt } = item;
+        const data = { updatedAt, expectedStatusId, statusId };
+        return send("PATCH", `work-items/${item.id}`, data);
+      },
+      readItem: (key) => read(`work-item-addresses/${key}`),
+      async tryEstimate(key, estimateId) {
+        const { id, updatedAt } = await planner.readItem(key);
+        const data = { updatedAt, estimateId };
+        const response = await request.patch(`${root}/work-items/${id}`, { headers, data });
+        const { details = [] }: Partial<Schemas["ErrorResponse"]> = await response.json();
+        return { status: response.status(), fields: details.map(({ field }) => field) };
+      },
+    };
+    return plan(planner);
+  });
+}

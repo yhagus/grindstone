@@ -413,6 +413,34 @@ openapiOptions:
         description: >-
           Deletes a priority. Needs work_item.configure.
         responses: *empty
+    - method: api.workspace.v1.EstimationScaleService.ListEstimationScales
+      option:
+        description: >-
+          Lists all estimation scales of a workspace, in their order, at most 50. Answers 404 NOT_FOUND to anyone who is not a
+          member.
+    - method: api.workspace.v1.EstimationScaleService.CreateEstimationScale
+      option:
+        description: >-
+          Adds a scale as the last one. Needs work_item.configure. Every value of FIBONACCI, LINEAR, HOURS and DAYS has an amount,
+          none of T_SHIRT, and of CUSTOM all or none. Fails with 400 VALIDATION_FAILED on name when the workspace has 50 scales,
+          on values.<index>.label for a label that an earlier value has and on values.<index>.amount for an amount that does not
+          fit, and with 409 ESTIMATION_SCALE_NAME_TAKEN.
+        responses:
+          "201": {description: The scale was created., schema: {jsonSchema: {ref: .api.workspace.v1.EstimationScaleView}}}
+    - method: api.workspace.v1.EstimationScaleService.UpdateEstimationScale
+      option:
+        description: >-
+          Changes the given fields. The kind stays. Needs work_item.configure. values replaces the whole list: a value with an id
+          stays the same one, whatever its label and place, so the work items keep it. Fails with 409 ESTIMATION_SCALE_CHANGED when
+          the scale changed after the edit started, with 409 ESTIMATION_VALUE_IN_USE when a value is left out or has another
+          amount while a work item has it, also one in the Trash or in a project that chose another scale since, with 400
+          VALIDATION_FAILED on values.<index>.id for a value that the scale does not have, and otherwise as the creation does.
+    - method: api.workspace.v1.EstimationScaleService.DeleteEstimationScale
+      option:
+        description: >-
+          Deletes a scale. Needs work_item.configure. Fails with 409 ESTIMATION_SCALE_IN_USE while a project uses it or a work
+          item has one of its values, also in the Trash or since the project chose another scale.
+        responses: *empty
     - method: api.workspace.v1.RelationshipKindService.ListRelationshipKinds
       option:
         description: >-
@@ -466,13 +494,26 @@ openapiOptions:
       option:
         description: >-
           Shows what the work items of a project can be: every type of the workspace with whether the project offers it,
-          the priorities and the labels of the project. Answers 404 NOT_FOUND to anyone who does not reach the project.
+          the priorities, the labels of the project and the scale with which it estimates. Answers 404 NOT_FOUND to anyone who
+          does not reach the project.
     - method: api.workspace.v1.ProjectWorkItemService.SelectWorkItemTypes
       option:
         description: >-
           Restricts the project to the types in typeIds, or lets it offer every type again. Needs project.update there.
           Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started, and with
           400 VALIDATION_FAILED on typeIds for a restriction without a type of the workspace and for types without a restriction.
+    - method: api.workspace.v1.ProjectWorkItemService.SelectEstimationScale
+      option:
+        description: >-
+          Lets the project estimate with a scale of the workspace, or not at all with an empty scaleId. Needs project.update there.
+          The work items keep their estimates in the former scale. Nothing shows or counts these until the project has that
+          scale again. Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started,
+          and with 400 VALIDATION_FAILED on scaleId for a scale that the workspace does not have.
+    - method: api.workspace.v1.ProgressService.GetProjectProgress
+      option:
+        description: >-
+          Shows how far the work items of a project are that the caller may view, without the archived ones, by the effect of their
+          status. Answers 404 NOT_FOUND to anyone who does not reach the project.
     - method: api.workspace.v1.ProjectWorkItemService.CreateLabel
       option:
         description: >-
@@ -1129,6 +1170,20 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.ArrangeWorkItemPrioritiesRequest
       option: {jsonSchema: {required: [ids, expectedIds]}}
+    - message: api.workspace.v1.EstimationScaleView
+      option: {jsonSchema: {required: [id, name, kind, values, createdAt, updatedAt]}}
+    - message: api.workspace.v1.EstimationScaleView.Value
+      option: {jsonSchema: {required: [id, label]}}
+    - message: api.workspace.v1.EstimationValues.Value
+      option: {jsonSchema: {required: [label]}}
+    - message: api.workspace.v1.CreateEstimationScaleRequest
+      option: {jsonSchema: {required: [name, kind, values]}}
+    - message: api.workspace.v1.UpdateEstimationScaleRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ItemProgress
+      option: {jsonSchema: {required: [total, notStarted, inProgress, completed, cancelled]}}
+    - message: api.workspace.v1.ItemProgress.Estimates
+      option: {jsonSchema: {required: [unestimatedCount]}}
     - message: api.workspace.v1.RelationshipKindView
       option: {jsonSchema: {required: [id, name, inverseName, isDirectional, outwardKey, inwardKey, createdAt, updatedAt]}}
     - message: api.workspace.v1.CreateRelationshipKindRequest
@@ -1153,6 +1208,8 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name, color, createdAt, updatedAt]}}
     - message: api.workspace.v1.SelectWorkItemTypesRequest
       option: {jsonSchema: {required: [updatedAt, restricted]}}
+    - message: api.workspace.v1.SelectEstimationScaleRequest
+      option: {jsonSchema: {required: [updatedAt, scaleId]}}
     - message: api.workspace.v1.CreateLabelRequest
       option: {jsonSchema: {required: [name, color]}}
     - message: api.workspace.v1.UpdateLabelRequest
@@ -1511,7 +1568,7 @@ openapiOptions:
     - field: api.workspace.v1.TransitionRequirement.key
       option:
         description: >-
-          For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For
+          For field one of description, type, priority, estimate, labels, assignees, primary_assignee, start_date and due_date. For
           custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of
           the workspace. Absent for the other kinds.
     - field: api.workspace.v1.TransitionRequirement.name
@@ -1542,13 +1599,14 @@ openapiOptions:
       option:
         description: >-
           The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type,
-          priority, labels, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields,
-          which a list of work items leaves out. With list the caller may move the work item to a list where they may create one.
+          priority, estimate, labels, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields,
+          which a list of work items leaves out. estimate is missing while the project does not estimate. With list the caller may move the work item to a list where they may create one.
     - field: api.workspace.v1.WorkItemForm.editable_fields
       option:
         description: >-
           The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type,
-          priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields.
+          priority, estimate, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields.
+          estimate is missing while the project does not estimate.
     - field: api.workspace.v1.WorkItemView.custom_fields
       option:
         description: >-
@@ -1620,7 +1678,7 @@ openapiOptions:
       option: &itemValue
         description: >-
           null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type,
-          priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name}
+          priority, estimate, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name}
           for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project.
           A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field.
           The names are those of the time of the change.
@@ -1644,7 +1702,7 @@ openapiOptions:
     - field: api.workspace.v1.UpdateRelationshipKindRequest.updated_at
       option: {description: The updatedAt of the kind that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.CheckTransitionRequest.Item.fields
-      option: {description: "Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date."}
+      option: {description: "Values by the key of a standard field: description, type, priority, estimate, labels, assignees, primary_assignee, start_date or due_date."}
     - field: api.workspace.v1.WorkflowImpact.Status.items
       option: {description: "The work items in the status, wherever they are."}
     - field: api.workspace.v1.WorkflowImpact.Transition.roles
@@ -1964,6 +2022,28 @@ openapiOptions:
       option: {description: The updatedAt of the priority that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateLabelRequest.updated_at
       option: {description: The updatedAt of the label that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.EstimationScaleView.kind
+      option: &scaleKind {enum: [FIBONACCI, LINEAR, T_SHIRT, HOURS, DAYS, CUSTOM]}
+    - field: api.workspace.v1.CreateEstimationScaleRequest.kind
+      option: *scaleKind
+    - field: api.workspace.v1.EstimationScaleView.unit
+      option: &estimationUnit {description: "What the amounts count. Absent for T_SHIRT and CUSTOM.", enum: [POINTS, HOURS, DAYS]}
+    - field: api.workspace.v1.ItemProgress.Estimates.unit
+      option: *estimationUnit
+    - field: api.workspace.v1.CreateEstimationScaleRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateEstimationScaleRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.EstimationValues.Value.label
+      option: {minLength: 1, maxLength: 50}
+    - field: api.workspace.v1.EstimationValues.Value.amount
+      option: {description: "A decimal string with up to 15 digits before the point and 6 after it, such as 0.5, and not below 0."}
+    - field: api.workspace.v1.UpdateEstimationScaleRequest.updated_at
+      option: {description: The updatedAt of the scale that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.SelectEstimationScaleRequest.updated_at
+      option: {description: The updatedAt of the project that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.SelectEstimationScaleRequest.scale_id
+      option: {description: "A scale of the workspace, or empty for none."}
     - field: api.workspace.v1.SelectWorkItemTypesRequest.updated_at
       option: {description: The updatedAt of the project that the change started from. Send it exactly as received.}
     - field: api.workspace.v1.SelectWorkItemTypesRequest.restricted
@@ -1971,7 +2051,7 @@ openapiOptions:
     - field: api.workspace.v1.SelectWorkItemTypesRequest.type_ids
       option: {description: "The types to offer, at least one for a restriction and none without it."}
     - field: api.workspace.v1.WorkItemSettings.updated_at
-      option: {description: The updatedAt of the project. Another selection of types starts from it.}
+      option: {description: The updatedAt of the project. Another selection of types or of a scale starts from it.}
     - field: api.workspace.v1.CreateWorkItemTypeRequest.description
       option: &typeDescription {maxLength: 2000}
     - field: api.workspace.v1.UpdateWorkItemTypeRequest.description
@@ -2281,6 +2361,32 @@ openapiOptions:
     - field: api.workspace.v1.UpdateStatusCategoryRequest.category_id
       option: *uuid
     - field: api.workspace.v1.DeleteStatusCategoryRequest.category_id
+      option: *uuid
+    - field: api.workspace.v1.EstimationScaleView.id
+      option: *uuid
+    - field: api.workspace.v1.EstimationScaleView.Value.id
+      option: *uuid
+    - field: api.workspace.v1.EstimationValues.Value.id
+      option: *uuid
+    - field: api.workspace.v1.ListEstimationScalesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateEstimationScaleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateEstimationScaleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateEstimationScaleRequest.scale_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteEstimationScaleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteEstimationScaleRequest.scale_id
+      option: *uuid
+    - field: api.workspace.v1.SelectEstimationScaleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.SelectEstimationScaleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetProjectProgressRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetProjectProgressRequest.project_id
       option: *uuid
     - field: api.workspace.v1.WorkItemTypeView.id
       option: *uuid

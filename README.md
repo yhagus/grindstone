@@ -803,7 +803,7 @@ A project chooses among the types and has labels of its own:
 
 | Operation | Permission | Does |
 | --- | --- | --- |
-| `GET …/projects/{projectId}/work-item-settings` | Reaching the project | Shows all types with `isAvailable`, the priorities and the labels |
+| `GET …/projects/{projectId}/work-item-settings` | Reaching the project | Shows all types with `isAvailable`, the priorities, the labels and the `estimationScale` |
 | `PUT …/projects/{projectId}/work-item-types` with `{"updatedAt": "<updatedAt>", "restricted": true, "typeIds": ["<type ID>"]}` | `project.update` there | Offers only these types. With `"restricted": false` and no `typeIds`, every type again |
 | `POST …/projects/{projectId}/labels` with `{"name": "Backend", "color": "#0091ff"}` | `project.update` there | Adds a label |
 | `PATCH …/projects/{projectId}/labels/{labelId}` with `{"updatedAt": "<updatedAt>", "name": "API"}` | `project.update` there | Changes the given fields |
@@ -814,6 +814,42 @@ A project chooses among the types and has labels of its own:
 - The `updatedAt` of the settings is that of the project, so the conflict of a selection is 409 `PROJECT_CHANGED`.
   Labels have an `updatedAt` of their own, with 409 `LABEL_CHANGED`, and leave that of the project as it is.
 - A project has up to 500 labels. A name that another label of the project has answers 409 `LABEL_NAME_TAKEN`.
+
+#### Estimation
+
+A workspace defines the scales with which its projects can estimate work. Each project uses one of them, or none, which is
+the default. The paths follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/estimation-scales` | Member | Lists all scales with their values, in their order |
+| `POST …/estimation-scales` with `{"name": "Risk", "kind": "CUSTOM", "values": [{"label": "Low", "amount": "1"}, {"label": "High", "amount": "5"}]}` | `work_item.configure` | Adds a scale as the last one |
+| `PATCH …/estimation-scales/{scaleId}` with `{"updatedAt": "<updatedAt>", "values": [{"id": "<value ID>", "label": "Lowest", "amount": "1"}]}` | `work_item.configure` | Changes the name or the whole list of values |
+| `DELETE …/estimation-scales/{scaleId}` | `work_item.configure` | Deletes a scale that nothing uses |
+| `PUT …/projects/{projectId}/estimation` with `{"updatedAt": "<updatedAt>", "scaleId": "<scale ID>"}` | `project.update` there | Lets the project estimate with the scale, or not at all with an empty `scaleId` |
+| `GET …/projects/{projectId}/progress` | Reaching the project | Counts the work items by the effect of their status and sums their estimates |
+
+- `kind` is `FIBONACCI`, `LINEAR`, `T_SHIRT`, `HOURS`, `DAYS` or `CUSTOM` and never changes. Every value has an `amount`, a
+  decimal string from 0, except for `T_SHIRT`, where none has one, and `CUSTOM`, where all or none do. `unit` says what the
+  amounts count: `POINTS`, `HOURS` or `DAYS`, and nothing for the other two.
+- A new workspace starts with one scale of each kind but `CUSTOM`. `make db-seed` adds them once to workspaces from before
+  they existed, except those whose name is taken.
+- A workspace has up to 50 scales, and a scale 1 to 50 values. A label that is there twice, an `id` that the scale does not
+  have and an amount that does not fit the kind answer 400 `VALIDATION_FAILED` on a member such as `values.2.label`.
+- `values` in an edit are all values after it. One with its `id` stays the same, whatever its label and place, so work items
+  keep it. One without is new. To leave out a value that a work item has, or to give it another amount, answers 409
+  `ESTIMATION_VALUE_IN_USE`.
+- A scale that a project uses or whose values work items have cannot be deleted, which answers 409 `ESTIMATION_SCALE_IN_USE`.
+  Both conflicts count the Trash and estimates in a former scale of a project. The others are 409 `ESTIMATION_SCALE_CHANGED`
+  and `ESTIMATION_SCALE_NAME_TAKEN`, and `PROJECT_CHANGED` for the choice of a project.
+- A work item has its estimate in `estimateId`, with the label in `estimateLabel`. The field has the key `estimate` in grants
+  and requirements. A value that is not one of the scale of the project answers 400 `VALIDATION_FAILED` on `estimateId`. While the
+  project does not estimate, both members are absent and every value is refused.
+- When a project chooses another scale, the work items keep their estimates in the former one. Nobody sees or counts them
+  until the project uses that scale again. A move to another project keeps the estimate only when both use the same scale.
+- The progress counts only the work items that the caller may view, without the archived ones. `estimates` leaves out the cancelled
+  ones, and those whose estimate the caller may not view. It is absent when that leaves nothing to tell or the project does not
+  estimate. Only a scale with amounts has a `total` and a `completed` sum.
 
 #### Custom fields
 
@@ -937,7 +973,7 @@ gives a right. The paths follow `/api/v1/workspaces/{workspaceId}`.
   valid now, and stays readable when its list is gone. A member has up to 100 in a workspace.
 - One draft becomes one work item. A second submission answers 409 `WORK_ITEM_DRAFT_USED`, and a refused creation keeps the draft.
 - A template is validated when it is saved: 400 `VALIDATION_FAILED` on a member such as `values.typeId`. It has no parent and names no
-  work items, and only one of a project has labels. What it names can be gone later. An edit can send that back unchanged.
+  work items, and only one of a project has labels and an estimate. What it names can be gone later. An edit can send that back unchanged.
   The workspace and each project have up to 100.
 - Who may not view a field does not see its value in a template. Their change leaves it as it is.
 - The form answers in `values` only what the caller may set in this list now, with the names in `people` and `items`. `dropped`
@@ -1009,7 +1045,7 @@ Up to 100 work items move together to another list of the workspace, all or none
 - A preview names in `statuses` and `types` what the destination does not have. The move sends a replacement for each in
   `statusReplacements` and `typeReplacements`, by the rule for the [effect of a status](#workflows). `fields` need a value in
   `fieldValues`, with `work_item.edit_field` for the key at the destination. A required field with a default gets that.
-- `discarded` names the labels of another project, assignees who could not view the work item there, and values in custom fields
+- `discarded` names the labels of another project, an estimate in another scale than that of the destination, assignees who could not view the work item there, and values in custom fields
   that the destination does not enable. `hiddenDiscarded` counts the fields that the caller may not view. The move needs
   `"acceptDiscarded": true` for either. A type that the caller may not view counts as lost and becomes the first one offered.
 - 409 `MOVE_MAPPING_REQUIRED` names in `details` each member of the request that lacks a decision. The other conflicts are
@@ -1364,7 +1400,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, work item template, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, work item template, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -1375,7 +1411,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

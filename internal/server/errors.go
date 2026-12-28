@@ -42,6 +42,10 @@ var fieldFailures = []struct {
 	{biz.ChoiceLimit, "name", "There is no room for one more"},
 	{biz.IncompleteChoiceOrder, "ids", "Name every one once"},
 	{biz.InvalidTypeSelection, "typeIds", "Name at least one type of the workspace for a restriction, and none without it"},
+	{biz.UnknownEstimationValue, "id", "Name a value of the scale once, or leave the ID out for a new one"},
+	{biz.EstimationLabelTaken, "label", "Give each value a label of its own"},
+	{biz.InvalidEstimationAmount, "amount", "Name a decimal number from 0 for each value, and none for sizes. Custom values have amounts all or none"},
+	{biz.UnknownEstimationScale, "scaleId", "Name a scale of the workspace, or nothing for none"},
 	{biz.UnknownCustomField, "fieldId", "Name a field of the workspace that you may view"},
 	{biz.InvalidFieldValue, "defaultValue", "Name a value that the field can hold here"},
 	{biz.StandardFieldKey, "key", "Every work item has a field with this key"},
@@ -56,6 +60,7 @@ var fieldFailures = []struct {
 	{biz.MissingExpectedStatus, "expectedStatusId", "Name the status that the work item had when you saw it"},
 	{biz.UnavailableType, "typeId", "Name a type that the project offers"},
 	{biz.UnknownPriority, "priorityId", "Name a priority of the workspace, or nothing for none"},
+	{biz.UnknownEstimate, "estimateId", "Name a value of the scale with which the project estimates, or nothing for none"},
 	{biz.UnknownLabel, "labelIds", "Name labels of the project"},
 	{biz.AssigneeIneligible, "assignees", "Name members who can see the work item"},
 	{biz.UnassignedPrimary, "assignees", "The primary assignee has to be one of them"},
@@ -98,12 +103,13 @@ var fieldFailures = []struct {
 
 // entryLists are the paths of the lists in a request that a biz.RefusedEntry is about.
 var entryLists = map[biz.EntryKind]string{
-	biz.StatusEntry:      "statuses",
-	biz.GrantChangeEntry: "changes",
-	biz.RequirementEntry: "requirements",
-	biz.OptionEntry:      "config.options",
-	biz.ActivationEntry:  "fields",
-	biz.SubItemEntry:     "item.children",
+	biz.StatusEntry:          "statuses",
+	biz.GrantChangeEntry:     "changes",
+	biz.RequirementEntry:     "requirements",
+	biz.OptionEntry:          "config.options",
+	biz.EstimationValueEntry: "values",
+	biz.ActivationEntry:      "fields",
+	biz.SubItemEntry:         "item.children",
 }
 
 // asViolations returns err, or what it says about fields of the request.
@@ -193,6 +199,7 @@ func describe(err error) problem {
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
 		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
+		biz.EstimationScaleChanged, biz.EstimationScaleNameTaken, biz.EstimationScaleInUse, biz.EstimationValueInUse,
 		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems,

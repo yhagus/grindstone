@@ -44,6 +44,10 @@
       "description": "FieldActivationService shows and changes which custom fields the work items of a\nproject or list have."
     },
     {
+      "name": "EstimationScaleService",
+      "description": "EstimationScaleService manages what the projects of a workspace can estimate work with."
+    },
+    {
       "name": "WorkspaceService",
       "description": "WorkspaceService creates workspaces and shows them to their members."
     },
@@ -54,6 +58,10 @@
     {
       "name": "NavigationService",
       "description": "NavigationService keeps how each member arranged the sidebar of a workspace."
+    },
+    {
+      "name": "ProgressService",
+      "description": "ProgressService shows how far work is."
     },
     {
       "name": "WorkflowService",
@@ -1815,6 +1823,157 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/estimation-scales": {
+      "get": {
+        "description": "Lists all estimation scales of a workspace, in their order, at most 50. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "EstimationScaleService_ListEstimationScales",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EstimationScales"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "EstimationScaleService"
+        ]
+      },
+      "post": {
+        "description": "Adds a scale as the last one. Needs work_item.configure. Every value of FIBONACCI, LINEAR, HOURS and DAYS has an amount, none of T_SHIRT, and of CUSTOM all or none. Fails with 400 VALIDATION_FAILED on name when the workspace has 50 scales, on values.<index>.label for a label that an earlier value has and on values.<index>.amount for an amount that does not fit, and with 409 ESTIMATION_SCALE_NAME_TAKEN.",
+        "operationId": "EstimationScaleService_CreateEstimationScale",
+        "responses": {
+          "201": {
+            "description": "The scale was created.",
+            "schema": {
+              "$ref": "#/definitions/v1EstimationScaleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EstimationScaleServiceCreateEstimationScaleBody"
+            }
+          }
+        ],
+        "tags": [
+          "EstimationScaleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/estimation-scales/{scaleId}": {
+      "delete": {
+        "description": "Deletes a scale. Needs work_item.configure. Fails with 409 ESTIMATION_SCALE_IN_USE while a project uses it or a work item has one of its values, also in the Trash or since the project chose another scale.",
+        "operationId": "EstimationScaleService_DeleteEstimationScale",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scaleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "EstimationScaleService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. The kind stays. Needs work_item.configure. values replaces the whole list: a value with an id stays the same one, whatever its label and place, so the work items keep it. Fails with 409 ESTIMATION_SCALE_CHANGED when the scale changed after the edit started, with 409 ESTIMATION_VALUE_IN_USE when a value is left out or has another amount while a work item has it, also one in the Trash or in a project that chose another scale since, with 400 VALIDATION_FAILED on values.<index>.id for a value that the scale does not have, and otherwise as the creation does.",
+        "operationId": "EstimationScaleService_UpdateEstimationScale",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EstimationScaleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scaleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EstimationScaleServiceUpdateEstimationScaleBody"
+            }
+          }
+        ],
+        "tags": [
+          "EstimationScaleService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/folders/{folderId}": {
       "get": {
         "description": "Answers 404 NOT_FOUND for a folder that the caller may not see, like an unknown one, also when it is part of a path.",
@@ -3212,6 +3371,53 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/estimation": {
+      "put": {
+        "description": "Lets the project estimate with a scale of the workspace, or not at all with an empty scaleId. Needs project.update there. The work items keep their estimates in the former scale. Nothing shows or counts these until the project has that scale again. Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started, and with 400 VALIDATION_FAILED on scaleId for a scale that the workspace does not have.",
+        "operationId": "ProjectWorkItemService_SelectEstimationScale",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectWorkItemServiceSelectEstimationScaleBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectWorkItemService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/fields": {
       "get": {
         "description": "Shows the custom fields that a project decides about, in their order. Those that the caller may not view with work_item.view_field are left out, unless they hold field.manage. Answers 404 NOT_FOUND to anyone who does not reach the project.",
@@ -3585,6 +3791,45 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/progress": {
+      "get": {
+        "description": "Shows how far the work items of a project are that the caller may view, without the archived ones, by the effect of their status. Answers 404 NOT_FOUND to anyone who does not reach the project.",
+        "operationId": "ProgressService_GetProjectProgress",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ItemProgress"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ProgressService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/unarchive": {
       "post": {
         "description": "Ends the archiving of the project. Needs project.update in the project. Fails with 409 PROJECT_CHANGED when the project changed after the edit started.",
@@ -3634,7 +3879,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/work-item-settings": {
       "get": {
-        "description": "Shows what the work items of a project can be: every type of the workspace with whether the project offers it, the priorities and the labels of the project. Answers 404 NOT_FOUND to anyone who does not reach the project.",
+        "description": "Shows what the work items of a project can be: every type of the workspace with whether the project offers it, the priorities, the labels of the project and the scale with which it estimates. Answers 404 NOT_FOUND to anyone who does not reach the project.",
         "operationId": "ProjectWorkItemService_GetWorkItemSettings",
         "responses": {
           "200": {
@@ -7217,6 +7462,57 @@
         "state"
       ]
     },
+    "EstimationScaleServiceCreateEstimationScaleBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "FIBONACCI",
+            "LINEAR",
+            "T_SHIRT",
+            "HOURS",
+            "DAYS",
+            "CUSTOM"
+          ]
+        },
+        "values": {
+          "$ref": "#/definitions/v1EstimationValues"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "values"
+      ]
+    },
+    "EstimationScaleServiceUpdateEstimationScaleBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the scale that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "values": {
+          "$ref": "#/definitions/v1EstimationValues",
+          "description": "Replaces the whole list. A value that is left out is deleted."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
     "FieldActivationServiceReplaceListFieldsBody": {
       "type": "object",
       "properties": {
@@ -7304,6 +7600,36 @@
         "id",
         "name",
         "email"
+      ]
+    },
+    "ItemProgressEstimates": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "type": "string",
+          "enum": [
+            "POINTS",
+            "HOURS",
+            "DAYS"
+          ],
+          "description": "What the amounts count. Absent for T_SHIRT and CUSTOM."
+        },
+        "total": {
+          "type": "string",
+          "description": "Decimal strings. Absent for a scale without amounts, whose values have no sum."
+        },
+        "completed": {
+          "type": "string"
+        },
+        "unestimatedCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The work items without an estimate."
+        }
+      },
+      "description": "Estimates count only the work items whose estimate the caller may view, and none that is\ncancelled.",
+      "required": [
+        "unestimatedCount"
       ]
     },
     "ListAssignableMembersResponseMember": {
@@ -7753,6 +8079,24 @@
       "required": [
         "name",
         "color"
+      ]
+    },
+    "ProjectWorkItemServiceSelectEstimationScaleBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the project that the change started from. Send it exactly as received."
+        },
+        "scaleId": {
+          "type": "string",
+          "description": "A scale of the workspace, or empty for none."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "scaleId"
       ]
     },
     "ProjectWorkItemServiceSelectWorkItemTypesBody": {
@@ -8591,11 +8935,11 @@
           "description": "status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved."
         },
         "before": {
-          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         },
         "after": {
-          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         }
       },
@@ -8974,6 +9318,10 @@
           "type": "string",
           "description": "A work item of the same project, in any list. Empty for none."
         },
+        "estimateId": {
+          "type": "string",
+          "description": "A value of the scale of the project. Empty for none."
+        },
         "draftId": {
           "type": "string",
           "format": "uuid",
@@ -9066,6 +9414,10 @@
         "confirmed": {
           "type": "boolean",
           "description": "Whether the caller accepts unfinished sub-items."
+        },
+        "estimateId": {
+          "type": "string",
+          "description": "A value of the scale of the project. Empty for none."
         }
       },
       "description": "UpdateWorkItemRequest changes the fields that are present, all of them or none.",
@@ -9828,7 +10180,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date."
+          "description": "Values by the key of a standard field: description, type, priority, estimate, labels, assignees, primary_assignee, start_date or due_date."
         },
         "customFields": {
           "type": "object",
@@ -10234,6 +10586,119 @@
         "type": "string"
       }
     },
+    "v1EstimationScaleView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "FIBONACCI",
+            "LINEAR",
+            "T_SHIRT",
+            "HOURS",
+            "DAYS",
+            "CUSTOM"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "POINTS",
+            "HOURS",
+            "DAYS"
+          ],
+          "description": "What the amounts count. Absent for T_SHIRT and CUSTOM."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EstimationScaleViewValue"
+          },
+          "description": "In their order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "values",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1EstimationScaleViewValue": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "It stays when the label changes. Work items name the value by it."
+        },
+        "label": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string",
+          "description": "A decimal string. Absent in a scale without amounts."
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ]
+    },
+    "v1EstimationScales": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1EstimationScaleView"
+      }
+    },
+    "v1EstimationValues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1EstimationValuesValue"
+      }
+    },
+    "v1EstimationValuesValue": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "That of a value to keep. A new one gets its ID from the server."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 50,
+          "minLength": 1
+        },
+        "amount": {
+          "type": "string",
+          "description": "A decimal string with up to 15 digits before the point and 6 after it, such as 0.5, and not below 0."
+        }
+      },
+      "required": [
+        "label"
+      ]
+    },
     "v1ExpectedRoleIds": {
       "type": "array",
       "items": {
@@ -10524,6 +10989,43 @@
       "required": [
         "scopeId",
         "roleIds"
+      ]
+    },
+    "v1ItemProgress": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "notStarted": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "inProgress": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "completed": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "cancelled": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "estimates": {
+          "$ref": "#/definitions/ItemProgressEstimates",
+          "description": "Absent while the project does not estimate, and when the caller may view the estimate of\nnone of the work items."
+        }
+      },
+      "description": "ItemProgress is how far a set of work items is. It counts only those that the caller may\nview and that are not archived.",
+      "required": [
+        "total",
+        "notStarted",
+        "inProgress",
+        "completed",
+        "cancelled"
       ]
     },
     "v1LabelView": {
@@ -12146,6 +12648,10 @@
           },
           "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
         },
+        "estimateId": {
+          "type": "string",
+          "description": "A value of the scale of the project. Empty for none."
+        },
         "parentId": {
           "type": "string",
           "description": "Empty for none. A template has no parent."
@@ -12580,7 +13086,7 @@
         },
         "key": {
           "type": "string",
-          "description": "For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds."
+          "description": "For field one of description, type, priority, estimate, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds."
         },
         "name": {
           "type": "string",
@@ -13294,7 +13800,7 @@
           "items": {
             "type": "string"
           },
-          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields."
+          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields. estimate is missing while the project does not estimate."
         },
         "defaultAssignee": {
           "$ref": "#/definitions/WorkItemViewPerson",
@@ -13330,6 +13836,10 @@
             "$ref": "#/definitions/v1WorkItemFormItem"
           },
           "description": "The parent and those that custom fields name, by title."
+        },
+        "estimationScale": {
+          "$ref": "#/definitions/v1EstimationScaleView",
+          "description": "What the project estimates with. Absent while it does not."
         }
       },
       "description": "WorkItemForm is what the caller can choose for a new work item in a list.",
@@ -13607,7 +14117,11 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "The updatedAt of the project. Another selection of types starts from it."
+          "description": "The updatedAt of the project. Another selection of types or of a scale starts from it."
+        },
+        "estimationScale": {
+          "$ref": "#/definitions/v1EstimationScaleView",
+          "description": "What the project estimates with. Absent while it does not."
         }
       },
       "required": [
@@ -13829,7 +14343,7 @@
         },
         "editableFields": {
           "$ref": "#/definitions/WorkItemViewFieldKeys",
-          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields, which a list of work items leaves out. With list the caller may move the work item to a list where they may create one."
+          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields, which a list of work items leaves out. estimate is missing while the project does not estimate. With list the caller may move the work item to a list where they may create one."
         },
         "customFields": {
           "type": "object",
@@ -13845,6 +14359,14 @@
         "parent": {
           "$ref": "#/definitions/WorkItemViewParent",
           "description": "Absent for none, and while the parent is in the Trash."
+        },
+        "estimateId": {
+          "type": "string",
+          "description": "A value of the scale of the project. Empty for none, and absent while the project does not\nestimate."
+        },
+        "estimateLabel": {
+          "type": "string",
+          "description": "The label of the estimate. Empty and absent as estimate_id is."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
@@ -14526,6 +15048,10 @@
             "WORK_ITEM_PRIORITY_CHANGED",
             "WORK_ITEM_PRIORITY_NAME_TAKEN",
             "WORK_ITEM_PRIORITY_IN_USE",
+            "ESTIMATION_SCALE_CHANGED",
+            "ESTIMATION_SCALE_NAME_TAKEN",
+            "ESTIMATION_SCALE_IN_USE",
+            "ESTIMATION_VALUE_IN_USE",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",

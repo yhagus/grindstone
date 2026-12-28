@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { workItemMessages } from "~/messages/workItems";
 
-/** Edits the type or the priority of the open work item. A choice is saved at once. */
+/** Edits the type, the priority or the estimate of the open work item. A choice is saved at once. */
 const props = defineProps<{
   openItem: OpenWorkItem;
-  field: "typeId" | "priorityId";
+  field: "typeId" | "priorityId" | "estimateId";
   offered: readonly { id: string; name: string }[];
   /** Also names what is no longer offered. */
   nameChoice: (id: string) => string;
+  hint?: string;
 }>();
 /** The API refused a choice that the list still offered. */
 const emit = defineEmits<{ outdated: [] }>();
@@ -27,8 +28,8 @@ const chosenId = computed({
 });
 const options = computed<Record<string, string>>(() => {
   const storedId = stored.value[props.field] ?? "";
-  // The work item keeps a type that its project no longer offers. Only a priority can be taken away.
-  const isNoneOffered = props.field === "priorityId" || storedId === "";
+  // The work item keeps a type that its project no longer offers. Everything else can be taken away.
+  const isNoneOffered = props.field !== "typeId" || storedId === "";
   return {
     ...(isNoneOffered && { "": messages.value.none }),
     ...(storedId && { [storedId]: describe(stored.value) }),
@@ -54,6 +55,12 @@ watch(isExplained, (isRefused) => {
     :describe="describe"
     :is-explained="isExplained"
   >
-    <SelectField v-model="chosenId" :name="name" :options="options" :error="errors[field]" />
+    <SelectField
+      v-model="chosenId"
+      :name="name"
+      :options="options"
+      :hint="hint"
+      :error="errors[field]"
+    />
   </WorkItemProperty>
 </template>

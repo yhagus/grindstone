@@ -94,12 +94,21 @@ func (i ReachedWorkItem) GrantedTransitions() []Transition {
 	return granted
 }
 
+// Estimates reports whether the user may view the estimate, which a work item has only while
+// its project estimates.
+func (i ReachedWorkItem) Estimates() bool {
+	return i.EstimationScaleID != "" && i.Views(EstimateField)
+}
+
 // EditableFields returns the keys of the fields that the user may edit, in their order.
 // ListField among them allows a move, for which the destination decides as well. A
 // custom field that they may not view is not among them, because its key would disclose it.
 func (i ReachedWorkItem) EditableFields() []string {
 	editable := []string{}
 	for _, key := range editableItemFields {
+		if key == EstimateField && i.EstimationScaleID == "" {
+			continue
+		}
 		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: key}) && i.viewsCounterpart(key) {
 			editable = append(editable, key)
 		}

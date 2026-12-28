@@ -34,6 +34,7 @@ export const workItemMessages = defineMessages({
       status: "Status",
       typeId: "Type",
       priorityId: "Priority",
+      estimateId: "Estimate",
       labelIds: "Labels",
       assignees: "Assignees",
       primaryAssigneeId: "Primary assignee",
@@ -50,6 +51,7 @@ export const workItemMessages = defineMessages({
     unnamed: "Name not available",
     noLabels: "The project has no labels.",
     labelsUnavailable: "You cannot open the project, so its labels are not available here.",
+    estimatesUnavailable: "You cannot open the project, so its estimates are not available here.",
     primaryOf: (name: string) => `${name} (primary)`,
     loadingPeople: "Loading the people",
     invalid: {
@@ -58,6 +60,7 @@ export const workItemMessages = defineMessages({
       statusId: "Work cannot start in this status any more. Choose another one.",
       typeId: "The project does not offer this type any more. Choose another one.",
       priorityId: "This priority no longer exists. Choose another one.",
+      estimateId: "The project does not offer this estimate any more. Choose another one.",
       labelIds: "Choose up to 50 labels that the project still has.",
       assignees:
         "Choose up to 50 people who can open this work item. The primary assignee has to be one of them.",
@@ -199,6 +202,7 @@ export const workItemMessages = defineMessages({
       status: "Status",
       typeId: "Jenis",
       priorityId: "Prioritas",
+      estimateId: "Estimasi",
       labelIds: "Label",
       assignees: "Penerima tugas",
       primaryAssigneeId: "Penerima tugas utama",
@@ -213,6 +217,8 @@ export const workItemMessages = defineMessages({
     unnamed: "Nama tidak tersedia",
     noLabels: "Proyek ini tidak memiliki label.",
     labelsUnavailable: "Anda tidak dapat membuka proyeknya, jadi labelnya tidak tersedia di sini.",
+    estimatesUnavailable:
+      "Anda tidak dapat membuka proyeknya, jadi estimasinya tidak tersedia di sini.",
     primaryOf: (name: string) => `${name} (utama)`,
     loadingPeople: "Memuat daftar orang",
     invalid: {
@@ -221,6 +227,7 @@ export const workItemMessages = defineMessages({
       statusId: "Pekerjaan tidak dapat lagi dimulai dalam status ini. Pilih yang lain.",
       typeId: "Proyek tidak lagi menawarkan jenis ini. Pilih yang lain.",
       priorityId: "Prioritas ini sudah tidak ada. Pilih yang lain.",
+      estimateId: "Proyek tidak lagi menawarkan estimasi ini. Pilih yang lain.",
       labelIds: "Pilih paling banyak 50 label yang masih dimiliki proyek.",
       assignees:
         "Pilih paling banyak 50 orang yang dapat membuka item kerja ini. Penerima tugas utama harus salah satu dari mereka.",

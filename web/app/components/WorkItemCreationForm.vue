@@ -20,7 +20,7 @@ const emit = defineEmits<{ open: [target: RouteLocationRaw] }>();
 const messages = useMessages(workItemCreationMessages);
 const itemTexts = useMessages(workItemMessages);
 const explainDraftRefusal = useDraftRefusals();
-const linkToCreated = useCreatedItemLink(props.workspace.slug);
+const toItemLink = useWorkItemLink(props.workspace.slug);
 const { nameField } = useWorkItemFieldNames();
 const { entries: customFields } = useCustomFields(props.workspace.id);
 const { tree } = useWorkspaceTree();
@@ -166,7 +166,7 @@ function isExplainedByNotice(refusal: unknown): boolean {
           variant="link"
           size="sm"
           class="touch-target px-0"
-          @click="emit('open', linkToCreated(outcome.key))"
+          @click="emit('open', toItemLink(outcome.key))"
         >
           {{ itemTexts.create.open(outcome.key) }}
         </Button>

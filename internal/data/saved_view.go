@@ -167,8 +167,13 @@ func personalTo(v biz.SavedView) *string {
 
 func (w workspaceWriter) InsertSavedView(ctx context.Context, v biz.SavedView) error {
 	projectID, nodeID := viewPlaceColumns(v.Place)
-	return w.tx.WithContext(ctx).Create(&savedView{ID: v.ID, WorkspaceID: v.WorkspaceID, ProjectID: projectID, NodeID: nodeID, OwnerID: nullable(v.OwnerID), PersonalTo: personalTo(v),
+	tx := w.tx.WithContext(ctx)
+	err := tx.Create(&savedView{ID: v.ID, WorkspaceID: v.WorkspaceID, ProjectID: projectID, NodeID: nodeID, OwnerID: nullable(v.OwnerID), PersonalTo: personalTo(v),
 		Name: v.Name, Layout: v.Layout, Definition: v.Definition}).Error
+	if err != nil {
+		return err
+	}
+	return noteSharedView(tx, v.ID)
 }
 
 func (w workspaceWriter) UpdateSavedView(ctx context.Context, v biz.SavedView) error {
@@ -178,11 +183,22 @@ func (w workspaceWriter) UpdateSavedView(ctx context.Context, v biz.SavedView) e
 		return err
 	}
 	changes := map[string]any{"name": v.Name, "personal_to": personalTo(v), "layout": v.Layout, "definition": string(definition), "updated_at": nextUpdate()}
-	return w.tx.WithContext(ctx).Model(&savedView{}).Where("workspace_id = ? AND id = ?", v.WorkspaceID, v.ID).UpdateColumns(changes).Error
+	tx := w.tx.WithContext(ctx)
+	if err := noteSharedView(tx, v.ID); err != nil {
+		return err
+	}
+	if err := tx.Model(&savedView{}).Where("workspace_id = ? AND id = ?", v.WorkspaceID, v.ID).UpdateColumns(changes).Error; err != nil {
+		return err
+	}
+	return noteSharedView(tx, v.ID)
 }
 
 func (w workspaceWriter) DeleteSavedView(ctx context.Context, v biz.SavedView) error {
-	return w.tx.WithContext(ctx).Where("workspace_id = ? AND id = ?", v.WorkspaceID, v.ID).Delete(&savedView{}).Error
+	tx := w.tx.WithContext(ctx)
+	if err := noteSharedView(tx, v.ID); err != nil {
+		return err
+	}
+	return tx.Where("workspace_id = ? AND id = ?", v.WorkspaceID, v.ID).Delete(&savedView{}).Error
 }
 
 func (w workspaceWriter) SaveSavedViewOrder(ctx context.Context, workspaceID, userID string, place biz.ViewPlace, ids []string) error {

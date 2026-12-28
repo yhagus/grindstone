@@ -10,6 +10,9 @@ openapiOptions:
         info:
           title: Service API
           version: v1
+          description: >-
+            GET /api/v1/live opens a WebSocket that announces changes. This format cannot describe its messages:
+            see "Live updates" in README.md.
         securityDefinitions:
           security:
             bearer:

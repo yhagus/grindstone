@@ -16,10 +16,10 @@ export function useCustomFieldErrors(
   const rejected = computed(() => rejectedFields(readRefusal()));
 
   function describeKeyRefusal(): string | undefined {
-    const { keyInvalid, keyStandard, keyTaken } = messages.value.definition;
+    const { keyInvalid, keyReserved, keyTaken } = messages.value.definition;
     if (isRefusal(readRefusal(), "CUSTOM_FIELD_KEY_TAKEN")) return keyTaken;
     if (!rejected.value.includes("key")) return undefined;
-    return isStandardFieldKey(readKey()) ? keyStandard : keyInvalid;
+    return isReservedFieldKey(readKey()) ? keyReserved : keyInvalid;
   }
 
   return {

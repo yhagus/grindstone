@@ -6,6 +6,11 @@ export type CreationNotice =
   | "template-gone"
   | "template-left";
 
+/** Each time something happens, it is another object, also when that happened before. */
+interface HappenedNotice {
+  kind: CreationNotice;
+}
+
 /** What became of the last form. A work item that the user may not view has no key. */
 export type CreationOutcome = { kind: "created"; key: string | undefined } | { kind: "saved" };
 
@@ -24,7 +29,7 @@ export interface CreationSession {
   given: Partial<NewWorkItem>;
   /** What the user entered on top of all that. */
   entered: Partial<NewWorkItem>;
-  notice?: CreationNotice;
+  notice?: HappenedNotice;
 }
 
 /** A draft on its way into the form, or why it did not get there. */
@@ -55,10 +60,13 @@ export interface WorkItemCreationSession {
   end(): void;
   enter(entered: Partial<NewWorkItem>): void;
   chooseList(listId: string, templates: readonly WorkItemTemplate[]): void;
-  /** Whether `template` has values for something that the user entered. */
-  replacesInput(template: WorkItemTemplate): boolean;
-  /** Fills the form in with `template`, or with none. What the template says nothing about stays. */
-  chooseTemplate(template: WorkItemTemplate | undefined): void;
+  /** The fields for which the user entered something and `template` has another value. */
+  listContestedFields(template: WorkItemTemplate): (keyof NewWorkItem)[];
+  /**
+   * Fills the form in with `template`, or with none. What the template says nothing about stays. Where it has
+   * a value, that takes the place of the input, unless `keepsInput`.
+   */
+  chooseTemplate(template: WorkItemTemplate | undefined, keepsInput?: boolean): void;
   /** The form lost its draft or template. The values stay, as input of the user. */
   loseStart(): void;
   /** Sends the creation. Pass it to `<WorkItemForm>`. */
@@ -154,13 +162,13 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
       entered: collectValues(session.value),
       start: undefined,
       templateId: isDraft ? session.value.templateId : "",
-      notice,
+      notice: { kind: notice },
     });
   }
 
   function loseDraft(notice: "draft-used" | "draft-gone"): void {
     if (session.value?.start?.kind === "draft") detachStart(notice);
-    update({ draft: undefined, notice });
+    update({ draft: undefined, notice: { kind: notice } });
     void reloadWorkItemDrafts(workspaceId);
   }
 
@@ -172,7 +180,7 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
       update({
         draft,
         start: isStart ? toFormStart("draft", draft) : session.value?.start,
-        notice: "draft-changed",
+        notice: { kind: "draft-changed" },
       });
     } catch (failure) {
       // Without an answer, the next attempt to save finds out.
@@ -267,20 +275,27 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
       else update({ notice: undefined });
       update({ listId, templateId: isLeft ? "" : templateId });
     },
-    replacesInput(template) {
-      if (!session.value) return false;
+    listContestedFields(template) {
+      if (!session.value) return [];
       const input = collectInput(session.value);
-      return Object.keys(readSavedValues(template.values)).some((field) => field in input);
+      const offered = readSavedValues(template.values);
+      const contested = keepFields(
+        input,
+        (field) => field in offered && !isSame(input[field], offered[field]),
+      );
+      return listFields(contested);
     },
-    chooseTemplate(template) {
+    chooseTemplate(template, keepsInput = false) {
       if (!session.value) return;
       if (!template && session.value.start?.kind === "draft") {
         // The values are those of the draft, and no longer of the template.
         return update({ templateId: "", notice: undefined });
       }
-      const replaced = readSavedValues(template?.values ?? {});
+      const input = collectInput(session.value);
+      const offered = readSavedValues(template?.values ?? {});
+      const kept = keepsInput ? input : keepFields(input, (field) => !(field in offered));
       update({
-        entered: keepFields(collectInput(session.value), (field) => !(field in replaced)),
+        entered: matchPrimaryAssignee(offered, kept),
         templateId: template?.id ?? "",
         start: template && toFormStart("template", template),
         notice: undefined,

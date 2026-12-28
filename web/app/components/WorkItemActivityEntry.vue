@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { customFieldMessages } from "~/messages/customFields";
-import { subItemMessages } from "~/messages/subItems";
 import { workItemMessages } from "~/messages/workItems";
 
 /** One entry in the history of a work item: who changed what, when, with the values before and after. */
@@ -16,7 +15,7 @@ const SUB_ITEMS_FIELD = "sub_items";
 
 const messages = useMessages(workItemMessages);
 const customTexts = useMessages(customFieldMessages);
-const subItemTexts = useMessages(subItemMessages);
+const { nameField } = useWorkItemFieldNames();
 const { formatCalendarDate, formatDateTime } = useDates();
 const describeFieldValue = useFieldValueTexts(props.workspaceId);
 
@@ -42,27 +41,11 @@ const relationship = computed(() => {
 const changes = computed(() =>
   props.entry.changes.map(({ field, before, after }) => ({
     field,
-    name: fieldNames.value.get(field) ?? field,
+    name: findCustomField(field)?.name ?? nameField(field) ?? field,
     before: readValue(field, before),
     after: readValue(field, after),
   })),
 );
-
-/** The names of the fields under the keys that the history uses. */
-const fieldNames = computed(() => {
-  const { fields } = messages.value;
-  const names = new Map<string, string>([
-    ...Object.entries(messages.value.history.places),
-    ["status", fields.status],
-    ["parent", subItemTexts.value.parent.title],
-    [SUB_ITEMS_FIELD, subItemTexts.value.title],
-  ]);
-  for (const field in WORK_ITEM_FIELD_KEYS) {
-    if (isStandardWorkItemField(field)) names.set(WORK_ITEM_FIELD_KEYS[field], fields[field]);
-  }
-  for (const { key, name } of props.customFields) names.set(key, name);
-  return names;
-});
 
 function readValue(field: string, raw: unknown): string {
   return describeParts(field, readActivityValue(raw));

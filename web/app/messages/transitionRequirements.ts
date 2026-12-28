@@ -1,32 +1,5 @@
 import type { TransitionCheck } from "~/utils/transitionChecks";
-import type {
-  ChildrenPolicy,
-  RequirementKind,
-  StandardField,
-} from "~/utils/transitionRequirements";
-
-const fields = defineMessages<Record<StandardField, string>>({
-  en: {
-    description: "Description",
-    type: "Type",
-    priority: "Priority",
-    labels: "Labels",
-    assignees: "Assignees",
-    primary_assignee: "Primary assignee",
-    start_date: "Start date",
-    due_date: "Due date",
-  },
-  id: {
-    description: "Deskripsi",
-    type: "Jenis",
-    priority: "Prioritas",
-    labels: "Label",
-    assignees: "Penerima tugas",
-    primary_assignee: "Penerima tugas utama",
-    start_date: "Tanggal mulai",
-    due_date: "Tenggat",
-  },
-});
+import type { ChildrenPolicy, RequirementKind } from "~/utils/transitionRequirements";
 
 const kinds = defineMessages<Record<RequirementKind, string>>({
   en: {
@@ -101,7 +74,6 @@ export const transitionRequirementMessages = defineMessages({
     detail: "The transition is refused while one of these is missing.",
     none: "This transition has no requirements.",
     count: (count: number) => (count === 1 ? "1 requirement" : `${count} requirements`),
-    fields: fields.en,
     /** For a kind of relationship that is not loaded. */
     unnamedRelationship: "Name not available",
     kinds: kinds.en,
@@ -179,7 +151,6 @@ export const transitionRequirementMessages = defineMessages({
     detail: "Transisi ditolak selama salah satu dari ini belum ada.",
     none: "Transisi ini tidak memiliki persyaratan.",
     count: (count: number) => `${count} persyaratan`,
-    fields: fields.id,
     unnamedRelationship: "Nama tidak tersedia",
     kinds: kinds.id,
     needs: {

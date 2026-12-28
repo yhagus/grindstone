@@ -19,7 +19,7 @@ const explainDraftRefusal = useDraftRefusals();
 const { openDialog, showDialog, closeDialog, returnFocus } = useFrameDialogs();
 const request = useCreationRequest();
 const creation = useWorkItemCreationSession(props.workspace.id);
-const { session, isActive, hasInput, isCreating, outcome } = creation;
+const { session, isActive, hasInput, isCreating, isSavingDraft, outcome } = creation;
 const leaving = useTemplateRef("leaving");
 
 const isShown = computed(() => isActive.value && openDialog.value === "create-work-item");
@@ -60,7 +60,7 @@ watch(isActive, (isStillActive) => {
 /** Returns whether nothing is left that the user would lose. */
 async function close(): Promise<boolean> {
   // Without the answer, nobody knows whether the input is still needed.
-  if (isCreating.value) return false;
+  if (isCreating.value || isSavingDraft.value) return false;
   if (hasInput.value) return (await leaving.value?.ask()) ?? false;
   creation.end();
   return true;
@@ -71,8 +71,10 @@ async function openCreated(target: RouteLocationRaw): Promise<void> {
   if (await close()) await navigateTo(target);
 }
 
-function isLeftOn(to: RouteLocationNormalized): boolean {
-  return to.name !== router.currentRoute.value.name || to.params.workspace !== props.workspace.slug;
+/** The dialog stays over the same page. */
+function isStillShown(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
+  const isSamePage = to.name === from.name && to.params.workspace === props.workspace.slug;
+  return isSamePage && isSamePlace(to, from);
 }
 
 // It opened over a page that is gone now. With input, the user has decided about that already.
@@ -120,7 +122,7 @@ onBeforeUnmount(() => {
       :is-edited="hasInput"
       :detail="messages.unsaved"
       :submit="messages.discard"
-      :is-left-on="isLeftOn"
+      :is-still-shown="isStillShown"
       :save="savingDraft"
       @left="creation.end"
     />

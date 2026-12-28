@@ -104,6 +104,7 @@ onBeforeUnmount(() => {
           <DialogTitle class="wrap-anywhere">{{ title }}</DialogTitle>
           <DialogDescription>{{ texts.effect }}</DialogDescription>
         </div>
+        <ChosenWorkItems v-if="subject === 'items' && !isRunning" :items="permitted" />
         <WorkItemTrashDeadline v-if="task === 'trash'" :workspace-id="workspaceId" />
         <p v-if="excluded.length > 0 && !isRunning" class="text-sm wrap-anywhere">
           {{ texts.excluded(excluded.map(({ key }) => key).join(", ")) }}

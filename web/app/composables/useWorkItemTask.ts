@@ -1,19 +1,3 @@
-/** The work items that a task is about, and what the page around them has to do for it. */
-interface TaskSource {
-  /** Those with which the user may do it, in their current state. */
-  readItems: () => readonly WorkItem[];
-  /** Saves what somebody is still editing in a work item that can be among them. */
-  finishSaving: () => Promise<void>;
-  /** Whether input is left that the task would take away. */
-  hasUnsavedInput: () => boolean;
-  /** Sends a request in turn with other changes. */
-  send: <Result>(request: () => Promise<Result>) => Promise<Result>;
-  /** Loads the work items again, because the ones here are outdated. */
-  refresh: () => Promise<void>;
-  /** Hears of what happened, also when the caller is gone by then. */
-  finish: (outcome: TaskOutcome) => void;
-}
-
 export interface WorkItemTaskRun {
   isRunning: Readonly<Ref<boolean>>;
   /** How many of the work items had their turn, while it runs. */
@@ -32,7 +16,7 @@ export interface WorkItemTaskRun {
 export function useWorkItemTask(
   workspaceId: string,
   task: WorkItemTask,
-  source: TaskSource,
+  source: WorkItemSource<TaskOutcome>,
 ): WorkItemTaskRun {
   const { $api } = useNuxtApp();
   const isRunning = ref(false);

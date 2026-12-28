@@ -7,6 +7,8 @@ export interface WorkItemEdit {
   /** What is saved now in the edited fields that somebody else changed too. */
   contested: ComputedRef<WorkItemEdits>;
   isContested: ComputedRef<boolean>;
+  /** Whether the edit is on its way to the API. */
+  isSaving: Readonly<Ref<boolean>>;
   /** Why the last change was not saved. */
   error: Readonly<ShallowRef<unknown>>;
   /** Edits without saving yet. */
@@ -37,6 +39,7 @@ export function useWorkItemEdit(
     return item ? keepFields(readWorkItemValues(item), (field) => fields.includes(field)) : {};
   });
   const edit = useRebasedEdit<WorkItemEdits>(() => stored.value);
+  const isSaving = ref(false);
   const error = shallowRef<unknown>();
   /** What was not saved, so that nobody sends the same again unasked. */
   let refusedEdits: WorkItemEdits | undefined;
@@ -67,8 +70,10 @@ export function useWorkItemEdit(
 
   function save(mayOverwrite: boolean): Promise<void> {
     isRequested = true;
+    isSaving.value = true;
     running ??= saveRequested(mayOverwrite).finally(() => {
       running = undefined;
+      isSaving.value = false;
     });
     return running;
   }
@@ -83,6 +88,7 @@ export function useWorkItemEdit(
     isEdited: edit.isEdited,
     contested: edit.contested,
     isContested: edit.isContested,
+    isSaving: readonly(isSaving),
     error,
     change(edits) {
       edit.content.value = { ...edit.content.value, ...edits };

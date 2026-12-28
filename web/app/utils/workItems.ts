@@ -124,6 +124,11 @@ export function hasWorkItemValue(item: WorkItem, key: WorkItemFieldKey): boolean
   );
 }
 
+/** The primary assignee once `assignees` are chosen: nobody when they no longer include that person. */
+export function keepPrimaryAssignee(assignees: readonly string[], primaryAssigneeId = ""): string {
+  return assignees.includes(primaryAssigneeId) ? primaryAssigneeId : "";
+}
+
 /** The values as a request takes them, with those of custom fields in an object of their own. */
 export function toWorkItemChange(edits: WorkItemEdits): WorkItemChange {
   const standard = { ...edits };

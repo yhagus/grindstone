@@ -109,18 +109,17 @@ function chooseLabels(labelIds: readonly string[]): void {
 }
 
 function chooseAssignees(assignees: readonly string[]): void {
-  const { primaryAssigneeId } = values.value;
+  const primaryAssigneeId = keepPrimaryAssignee(assignees, values.value.primaryAssigneeId);
   const others = keepFields(
     values.value,
     (field) => field !== "assignees" && field !== "primaryAssigneeId",
   );
   if (assignees.length === 0) return emit("change", { values: others });
-  const staysPrimary = primaryAssigneeId !== undefined && assignees.includes(primaryAssigneeId);
   emit("change", {
     values: {
       ...others,
       assignees: [...assignees],
-      ...(staysPrimary ? { primaryAssigneeId } : {}),
+      ...(primaryAssigneeId ? { primaryAssigneeId } : {}),
     },
   });
 }

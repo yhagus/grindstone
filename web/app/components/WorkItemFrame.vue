@@ -62,8 +62,8 @@ useHead({
   htmlAttrs: { class: () => (props.presentation === "panel" ? "" : "overflow-hidden") },
 });
 
-function isLeftOn({ query }: RouteLocationNormalized): boolean {
-  return String(query.item ?? "").toUpperCase() !== item.value?.key;
+function isStillShown(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
+  return isSamePlace(to, from) && String(to.query.item ?? "").toUpperCase() === item.value?.key;
 }
 
 /** Puts the current key in place of a former one or another spelling. The rest of the link stays. */
@@ -211,7 +211,7 @@ watch(
     :is-edited="hasUnsavedEdits"
     :detail="messages.unsaved(item?.key ?? itemKey)"
     :submit="messages.leave"
-    :is-left-on="isLeftOn"
+    :is-still-shown="isStillShown"
     :finish-saving="finishSaving"
   />
 </template>

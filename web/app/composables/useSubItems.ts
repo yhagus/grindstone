@@ -6,6 +6,8 @@ interface SubItems {
   /** Asks the API again. The page stays when it gives no verdict. */
   reload(): Promise<void>;
   goTo(page: number): Promise<void>;
+  /** The next answer is about the first page. Only the section with the buttons for the pages calls it. */
+  forgetPage(): void;
 }
 
 /**
@@ -16,9 +18,6 @@ export function useSubItems(workspaceId: string, itemId: string): SubItems {
   const { $api } = useNuxtApp();
   const key = `workspace:${workspaceId}:work-item:${itemId}:sub-items`;
   const requestedPage = useState(`${key}:page`, () => 1);
-  onScopeDispose(() => {
-    requestedPage.value = 1;
-  });
 
   function ask(page: number): Promise<SubItemPage> {
     const params = { path: { workspaceId, itemId }, query: { page } };
@@ -43,6 +42,9 @@ export function useSubItems(workspaceId: string, itemId: string): SubItems {
     async goTo(page) {
       requestedPage.value = page;
       await reload();
+    },
+    forgetPage() {
+      requestedPage.value = 1;
     },
   };
 }

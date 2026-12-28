@@ -47,10 +47,8 @@ const isSending = ref(false);
 /** What the user entered. It outlives the form, which each list has its own of. */
 const entered = shallowRef<Partial<NewWorkItem>>({});
 const hasInput = computed(() => Object.keys(entered.value).length > 0);
-const isInputLost = computed(() => !canCreate.value && hasInput.value);
-const lostInput = computed(() =>
-  [entered.value.title, entered.value.description].filter(Boolean).join("\n"),
-);
+// While the creation is on its way, nobody knows whether the input is still needed.
+const isInputLost = computed(() => !canCreate.value && hasInput.value && !isSending.value);
 reportUnsavedEdits(hasInput);
 watch(isInputLost, (isLost) => {
   if (isLost) void revealSection();
@@ -119,6 +117,7 @@ async function handleCreated(created: WorkItem): Promise<void> {
           :label="hasInput ? messages.create.discard : itemTexts.create.close"
           :subject="messages.create.title"
           :question="hasInput ? messages.create.discardQuestion : undefined"
+          :is-locked="isSending"
           :run="close"
         />
       </section>
@@ -126,11 +125,12 @@ async function handleCreated(created: WorkItem): Promise<void> {
         {{ messages.create.open }}
       </Button>
     </template>
-    <LostInput
+    <SubItemLostInput
       v-else-if="isInputLost"
-      :detail="messages.create.permissionLost"
-      :input="lostInput"
-      :discard-label="messages.discardInput"
+      :workspace-id="workspace.id"
+      :parent="item"
+      :list-id="chosenListId"
+      :entered="entered"
       @discard="close"
     />
   </div>

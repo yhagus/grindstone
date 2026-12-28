@@ -166,7 +166,7 @@ function finishTask(result: TaskOutcome): void {
     :workspace-id="workspace.id"
     :items="chosen"
     :immovable="immovable"
-    :has-unsaved-edits="openItem?.hasUnsavedEdits.value ?? false"
+    :has-unsaved-input="hasUnsavedInput"
     :unsaved-text="messages.unsavedOpen(openKey)"
     :finish-saving="finishSaving"
     :send="(request) => request()"

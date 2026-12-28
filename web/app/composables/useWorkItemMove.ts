@@ -217,6 +217,7 @@ function isOutdated(refusal: unknown): boolean {
     isRefusal(refusal, "AUTH_FORBIDDEN") ||
     isRefusal(refusal, "NOT_FOUND") ||
     isRefusal(refusal, "PROJECT_ARCHIVED") ||
+    isRefusal(refusal, "WORK_ITEM_ARCHIVED") ||
     rejectedFields(refusal).includes("listId")
   );
 }

@@ -38,19 +38,18 @@ export function isFinishRequired(error: unknown): boolean {
 
 /** Leaves out those that, as `page` shows, are finished by now or belong to another parent. */
 export function keepUnfinished(
-  { items, hiddenCount }: UnfinishedSubItems,
+  { items, total, hiddenCount }: UnfinishedSubItems,
   page: SubItemPage | undefined,
 ): UnfinishedSubItems {
-  if (!page) return { items, hiddenCount };
+  if (!page) return { items, total, hiddenCount };
   const isWholeList = page.total <= page.items.length;
   const current = new Map(page.items.map((item) => [item.id, item]));
-  return {
-    items: items.filter(({ id }) => {
-      const item = current.get(id);
-      return item ? !isFinished(item) : !isWholeList;
-    }),
-    hiddenCount,
-  };
+  const unfinished = items.filter(({ id }) => {
+    const item = current.get(id);
+    return item ? !isFinished(item) : !isWholeList;
+  });
+  // The API names only the first ones.
+  return { items: unfinished, total: total - items.length + unfinished.length, hiddenCount };
 }
 
 /** The lists of the project in which the user may create work items, in the order of the tree. */

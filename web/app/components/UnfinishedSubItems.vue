@@ -22,6 +22,9 @@ const titleId = useId();
       <li v-for="subItem in unfinished.items" :key="subItem.id" class="wrap-anywhere">
         {{ nameWorkItem(subItem) }}
       </li>
+      <li v-if="unfinished.total > unfinished.items.length">
+        {{ messages.more(unfinished.total - unfinished.items.length) }}
+      </li>
       <li v-if="unfinished.hiddenCount > 0">{{ messages.hidden(unfinished.hiddenCount) }}</li>
     </ul>
     <Button type="button" variant="outline" size="sm" class="touch-target" @click="emit('show')">

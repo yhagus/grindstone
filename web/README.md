@@ -291,7 +291,7 @@ A catalog is a short list that work items or workflows choose from: status categ
 
 ### Work items
 
-`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, and the page of a list its own. All three show `<WorkItemList>`, which keeps its search and its page in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
+`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, and the page of a list its own. All three show `<WorkItemList>`, which keeps its search, its page and the choice between active and archived work items in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
 
 A list opens a work item over its own page, with `?item=ATL-142` in the address. Link to that with `toOpenWorkItem()`.
 
@@ -301,6 +301,7 @@ A list opens a work item over its own page, with `?item=ATL-142` in the address.
 - Each section of `<WorkItemDetails>` is a `<WorkItemSection>` with a name in `WorkItemSectionName`. Its content stays on the page while it is folded. `useSectionReveal()` opens it from inside, as `findControls(key)` and an edit that is not saved do.
 - A new property goes into `properties` of `<WorkItemProperties>`, under a key that the API knows, and into the template below. What the user can do with the whole work item goes into the header of `<WorkItemDetails>`.
 - `useWorkItemSelection()` holds up to 100 work items that the user chose in a list, also from other pages of it. `<WorkItemBulkActions>` has a button for each thing to do with them.
+- `<WorkItemTaskDialog>` archives work items, brings them back or moves them to the Trash, for the open one as for those chosen in a list. `useWorkItemTask()` sends one request for each, parents first, and keeps the reason of each that failed. Those stay chosen. An archived work item is read only: `isReadOnly` of the open work item says so, because `editableFields` and `transitions` ignore it.
 
 To edit and create them:
 
@@ -310,7 +311,7 @@ To edit and create them:
 - The value of a custom field stands beside the standard ones, under a name such as `customFields.effort`, which `toCustomFieldPath()` makes. `toWorkItemChange()` turns the names back into the object that the API takes. `<WorkItemCustomFieldProperty>` edits one.
 - `<WorkItemStatusProperty>` offers only the `transitions` of the user. `move()` of the open work item first saves what somebody is still editing, and never sends a status together with a field. After `TRANSITION_REQUIREMENTS_UNMET` it lists what is missing and leads there: each `<WorkItemProperty>` registers its controls, and `findControls(key)` finds them while they are on the page.
 - `<WorkItemRelationships>` shows and changes the links to other work items, with `useWorkItemRelationships()`. A link gives both work items another `updatedAt`. Send such a change with `changeBeside()` of the open work item, which waits for the changes before it and loads the current state, so that no field reports a conflict. `findSectionControls(name)` leads to a section that edits no field.
-- `<WorkItemParent>` and `<WorkItemSubItems>` show and change the hierarchy, with `useSubItems()` for the page of sub-items and their progress, and `useParentChange()` for each change, sent with `changeBeside()`. `useSubItemRights()` says what to offer, also to somebody whose roles count only for work items that they created or that are assigned to them.
+- `<WorkItemParent>` and `<WorkItemSubItems>` show and change the hierarchy, with `useSubItems()` for the page of sub-items and their progress, and `useParentChange()` for each change, sent with `changeBeside()`. `useWorkItemRights()` says what to offer there and for archiving and deleting, also to somebody whose roles count only for work items that they created or that are assigned to them.
 - `<WorkItemMove>` moves the open work item, or those chosen in a list, to another list. `useWorkItemMove()` loads the preview, keeps the decisions of the user and sends both. After a refusal it loads the preview again and asks for a new confirmation. It saves the edits of the open work item first, and does not start while one of them cannot be saved.
 - `<WorkItemPicker>` chooses other work items by title or key, all or those of one project, without those that `isOffered` refuses, and `useWorkItemReferences()` has the names for their IDs.
 - `<WorkItemForm>` creates a work item in a list, wherever it stands, with its custom fields and the default assignee of the project. Without a workflow it shows `<ListWithoutWorkflow>`. With `parent-id` it creates a sub-item. Bind `entered` to keep the input while the user chooses another list. `start` is the draft or template to begin with, and `finish` is called with the new work item.
@@ -423,9 +424,9 @@ A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both add
 
 `/atlas/trash` lists what was deleted in the workspace, as far as the user may restore it or delete it for good. `useTrashRequests()` reads and changes it.
 
-- `<TrashItem>` first restores to the former place. When the API answers `RESTORE_PARENT_UNAVAILABLE`, refuses that place with `AUTH_FORBIDDEN` or rejects `parentId`, because the user no longer reaches it, `<TrashRestoreForm>` offers the other places in the project, from `listRestorePlaces()` in `app/utils/trash.ts`.
+- `<TrashItem>` first restores to the former place. When the API answers `RESTORE_PARENT_UNAVAILABLE`, refuses that place with `AUTH_FORBIDDEN` or rejects `parentId`, because the user no longer reaches it, `<TrashRestoreForm>` offers the other places in the project, from `listRestorePlaces()` in `app/utils/trash.ts`. A work item returns only to its own list, so `<TrashItem>` says what has to be restored first.
 - The page follows the tree, so it shows what is deleted from the sidebar meanwhile, and links to what was restored once the tree has it.
-- `useTrashSettings()` says how long the workspace keeps what was deleted. `<TreeTrashForm>` names the date before a deletion, and `<TrashRetention>` lets those with `trash.purge` in the whole workspace change the period.
+- `useTrashSettings()` says how long the workspace keeps what was deleted. `<TreeTrashForm>` and `<WorkItemTaskDialog>` name the date before a deletion, with `useTrashDeadline()`, and `<TrashRetention>` lets those with `trash.purge` in the whole workspace change the period.
 
 A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 

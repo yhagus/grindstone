@@ -216,6 +216,21 @@ export async function changeWorkItem(
   });
 }
 
+/** What the API has of the work item with the key now, as `actor` finds it. */
+export async function readWorkItem(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  actor: Account,
+  key: string,
+): Promise<Schemas["v1WorkItemView"]> {
+  return asUser(request, actor, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${id}/work-item-addresses/${key}`;
+    const answer = await request.get(url, { headers });
+    expect(answer.status()).toBe(200);
+    return answer.json();
+  });
+}
+
 /** Creates one more work item, as somebody else would while a page is open. */
 export async function createWorkItem(
   request: APIRequestContext,

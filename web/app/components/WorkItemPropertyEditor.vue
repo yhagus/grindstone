@@ -16,7 +16,7 @@ const props = defineProps<{
 const CHOICE_FIELDS = { type: "typeId", priority: "priorityId" } as const;
 
 const fieldTexts = useMessages(customFieldMessages);
-const isCustom = !isListedProperty(props.property);
+const isCustom = props.property !== "title" && !isListedProperty(props.property);
 
 const choiceField = props.property === "type" ? CHOICE_FIELDS.type : CHOICE_FIELDS.priority;
 const choices = ["type", "priority", "labels"].includes(props.property)
@@ -68,8 +68,8 @@ const customFieldFailure = computed(() => customFields?.failure.value);
     :open-item="openItem"
   />
   <WorkItemTextProperty
-    v-else-if="property === 'review_link'"
-    field="reviewLink"
+    v-else-if="property === 'review_link' || property === 'title'"
+    :field="property === 'title' ? 'title' : 'reviewLink'"
     :open-item="openItem"
   />
   <WorkItemCustomFieldProperty

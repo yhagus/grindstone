@@ -357,7 +357,8 @@ test("takes everything away when the membership ends, until the user is invited 
   await expect.poll(line.countOpen).toBe(0);
 
   await addMember(request, workspace, owner, member);
-  await page.reload();
+  await page.goto(`/${workspace.slug}/work-items`);
+  await expect(page.getByText(TEXT.empty)).toBeVisible();
   await expect.poll(line.countOpen).toBe(1);
   await expect(page.getByRole("heading", { name: "This workspace is not available" })).toHaveCount(
     0,

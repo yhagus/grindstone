@@ -76,13 +76,19 @@ func init() {
 			if subject == "" {
 				panic(fmt.Sprintf("mail kind %s has no subject in language %s", name, language))
 			}
-			dir := "templates/" + string(language) + "/"
-			k.versions[language] = version{
-				subject: subject,
-				text:    template.Must(template.ParseFS(files, dir+name+".txt")),
-				html:    htmltemplate.Must(htmltemplate.ParseFS(files, "templates/layout.html", dir+"footer.html", dir+name+".html")),
-			}
+			k.versions[language] = parseVersion(language, name, subject)
 		}
+	}
+}
+
+// parseVersion reads the templates of a kind of mail in a language. It panics when one is
+// missing or defective.
+func parseVersion(language biz.Language, name, subject string) version {
+	dir := "templates/" + string(language) + "/"
+	return version{
+		subject: subject,
+		text:    template.Must(template.ParseFS(files, dir+name+".txt")),
+		html:    htmltemplate.Must(htmltemplate.ParseFS(files, "templates/layout.html", dir+"footer.html", dir+name+".html")),
 	}
 }
 
@@ -123,11 +129,6 @@ func (s *SMTPSender) Send(ctx context.Context, e biz.OutboxEvent) error {
 	if err := json.Unmarshal(e.Payload, &p); err != nil {
 		return fmt.Errorf("decode mail payload: %w", biz.ErrUndeliverable)
 	}
-	to, err := mail.ParseAddress(p.To)
-	if err != nil {
-		return fmt.Errorf("invalid recipient address: %w", biz.ErrUndeliverable)
-	}
-	to.Name = p.Name
 	language := p.Language.OrDefault()
 	v := k.versions[language]
 	data := templateData{Language: language, Subject: v.subject, Name: p.Name}
@@ -146,11 +147,22 @@ func (s *SMTPSender) Send(ctx context.Context, e biz.OutboxEvent) error {
 		}
 		data.Link = s.WebAppURL + k.linkPath + "?" + url.Values{"token": {p.Token}}.Encode()
 	}
+	return s.send(ctx, e.ID, e.Kind, p.Name, p.To, v, data)
+}
+
+// send renders v with data and hands it to the SMTP server for the recipient. kind names the
+// mail in errors.
+func (s *SMTPSender) send(ctx context.Context, eventID, kind, name, address string, v version, data any) error {
+	to, err := mail.ParseAddress(address)
+	if err != nil {
+		return fmt.Errorf("invalid recipient address: %w", biz.ErrUndeliverable)
+	}
+	to.Name = name
 	from, err := mail.ParseAddress(s.From)
 	if err != nil {
 		return fmt.Errorf("invalid sender address: %w", err)
 	}
-	msg, err := compose(e, from, to, v, data)
+	msg, err := compose(eventID, kind, from, to, v, data)
 	if err != nil {
 		return err
 	}
@@ -160,13 +172,13 @@ func (s *SMTPSender) Send(ctx context.Context, e biz.OutboxEvent) error {
 
 // compose builds a multipart/alternative message. Its Message-ID derives from
 // the event ID so duplicate deliveries of one event can be recognised.
-func compose(e biz.OutboxEvent, from, to *mail.Address, v version, data templateData) ([]byte, error) {
+func compose(eventID, kind string, from, to *mail.Address, v version, data any) ([]byte, error) {
 	var text, html bytes.Buffer
 	if err := v.text.Execute(&text, data); err != nil {
-		return nil, fmt.Errorf("render %s text: %w", e.Kind, err)
+		return nil, fmt.Errorf("render %s text: %w", kind, err)
 	}
 	if err := v.html.ExecuteTemplate(&html, "layout", data); err != nil {
-		return nil, fmt.Errorf("render %s html: %w", e.Kind, err)
+		return nil, fmt.Errorf("render %s html: %w", kind, err)
 	}
 	defer clear(text.Bytes())
 	defer clear(html.Bytes())
@@ -179,7 +191,7 @@ func compose(e biz.OutboxEvent, from, to *mail.Address, v version, data template
 		{"To", to.String()},
 		{"Subject", mime.QEncoding.Encode("utf-8", v.subject)},
 		{"Date", time.Now().Format(time.RFC1123Z)},
-		{"Message-ID", "<" + e.ID + "@" + domain + ">"},
+		{"Message-ID", "<" + eventID + "@" + domain + ">"},
 		{"MIME-Version", "1.0"},
 		{"Content-Type", "multipart/alternative; boundary=" + body.Boundary()},
 	} {

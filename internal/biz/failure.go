@@ -13,6 +13,13 @@ func (f Failure) Error() string { return string(f) }
 const (
 	// NotFound reports that the addressed resource does not exist.
 	NotFound Failure = "NOT_FOUND"
+	// PushUnavailable rejects a browser that asks for push messages while the installation
+	// has no key for them.
+	PushUnavailable Failure = "PUSH_UNAVAILABLE"
+	// InvalidPushEndpoint rejects an address for push messages that is no plain https one.
+	InvalidPushEndpoint Failure = "INVALID_PUSH_ENDPOINT"
+	// InvalidPushKeys rejects keys of a browser for which nothing can be encrypted.
+	InvalidPushKeys Failure = "INVALID_PUSH_KEYS"
 	// Unauthenticated rejects a request without a valid access token.
 	Unauthenticated Failure = "AUTH_UNAUTHENTICATED"
 	// Forbidden rejects a request the caller may not make.

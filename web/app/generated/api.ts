@@ -219,6 +219,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/push-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SavePushSubscription replaces the subscription of the session. It ends with the session.
+         * @description Lets the browser of this session receive notifications by Web Push, instead of any subscription it had. Send the endpoint and the keys of PushSubscription.toJSON(), without its other members. The subscription ends with the session, and with one of another session for the same endpoint. Fails with 409 PUSH_UNAVAILABLE while the installation has no key for push.
+         */
+        put: operations["PushService_SavePushSubscription"];
+        post?: never;
+        /** @description Ends the subscription of the browser of this session. Repeating it changes nothing. */
+        delete: operations["PushService_DeletePushSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -1042,6 +1063,44 @@ export interface paths {
         head?: never;
         /** @description Changes the given fields and leaves the others as they are, so devices can save different fields at the same time. A list replaces the former one. Fails with 400 VALIDATION_FAILED on favorites for one that does not exist or that the caller may not open. */
         patch: operations["NavigationService_UpdateNavigation"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows how the caller wants to hear of events in the workspace, with the default for what they never chose, and which channels the installation offers besides the inbox. Reminders are not among the events: they always arrive in the inbox. */
+        get: operations["NotificationSettingsService_GetNotificationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes the given parts and leaves the others as they are. Each group of events in the list is replaced as a whole. A choice for a channel that the installation does not offer is kept and has no effect. */
+        patch: operations["NotificationSettingsService_UpdateNotificationSettings"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/notification-settings/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * ReplaceProjectNotificationSettings replaces every choice for one project.
+         * @description Replaces every choice of the caller for one project. A group that is not in the list follows the choice for the workspace, so an empty list ends all of them. Answers 404 NOT_FOUND for a project that the caller does not reach.
+         */
+        put: operations["NotificationSettingsService_ReplaceProjectNotificationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/permissions": {
@@ -3541,6 +3600,29 @@ export interface components {
              */
             threadId: string;
         };
+        /** @description Channels are those that the installation offers besides the inbox. */
+        NotificationSettingsChannels: {
+            email: boolean;
+            push: boolean;
+            /** @description The applicationServerKey for which a browser subscribes, in URL-safe Base64. Absent without push. */
+            pushPublicKey?: string;
+        };
+        NotificationSettingsServiceReplaceProjectNotificationSettingsBody: {
+            /**
+             * @description What is not among them follows the choice for the whole workspace. An empty list ends every
+             *     choice for the project.
+             */
+            events: components["schemas"]["v1EventDelivery"][];
+        };
+        NotificationSettingsServiceUpdateNotificationSettingsBody: {
+            /** @description The groups to change. The others stay as they are. */
+            events?: components["schemas"]["v1EventDelivery"][];
+            quietHours?: components["schemas"]["UpdateNotificationSettingsRequestQuietHoursChange"];
+            /** Format: int32 */
+            digestHour?: number;
+            /** @description The IANA time zone of the device. It counts while the preferences leave the time zone to the device. */
+            timeZone?: string;
+        };
         /** @description Proposed is an assignment as ReplaceScopeAssignment would make it. */
         PreviewAssignmentRequestProposed: {
             /** Format: uuid */
@@ -3731,6 +3813,11 @@ export interface components {
             description?: string;
             permissions?: components["schemas"]["v1Permissions"];
         };
+        /** @description Keys are in URL-safe Base64 without padding, as the browser writes them. */
+        SavePushSubscriptionRequestKeys: {
+            p256dh: string;
+            auth: string;
+        };
         SavedViewOptionsCalendar: {
             /**
              * @description What the calendar shows at once.
@@ -3907,34 +3994,6 @@ export interface components {
             /** @description The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder and a path. */
             workflowId?: string;
         };
-        TreeProject: {
-            /** Format: uuid */
-            id: string;
-            pathOnly: boolean;
-            name?: string;
-            identifier?: string;
-            icon?: string;
-            /**
-             * Format: date-time
-             * @description Absent unless the project is archived.
-             */
-            archivedAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
-            /**
-             * Format: int32
-             * @description The lists that the caller sees at any depth.
-             */
-            listCount?: number;
-            /** @description In the order of the project. Empty for a path. */
-            features: components["schemas"]["ProjectViewFeature"][];
-            /**
-             * @description Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it.
-             * @enum {string}
-             */
-            visibility?: "workspace" | "private";
-        };
         TreeServiceCreateFolderBody: {
             name: string;
             /** @description The name of an icon. Empty for the default one. */
@@ -4019,6 +4078,9 @@ export interface components {
              * @description Absent to end it.
              */
             until?: string;
+        };
+        UpdateNotificationSettingsRequestQuietHoursChange: {
+            hours?: components["schemas"]["v1QuietHours"];
         };
         UserServiceSetUserIdentityBody: {
             enabled: boolean;
@@ -5059,6 +5121,23 @@ export interface components {
             /** @description A decimal string with up to 15 digits before the point and 6 after it, such as 0.5, and not below 0. */
             amount?: string;
         };
+        /** @description EventDelivery is how the caller hears of one group of events. */
+        v1EventDelivery: {
+            /**
+             * @description assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a work item that the caller follows.
+             * @enum {string}
+             */
+            event: "assignments" | "mentions" | "replies" | "status_changes" | "due_dates" | "followed_items";
+            /** @description False mutes the events. Then no channel carries them. */
+            inbox: boolean;
+            /**
+             * @description daily collects them for the digest.
+             * @enum {string}
+             */
+            email: "off" | "immediate" | "daily";
+            /** @enum {string} */
+            push: "off" | "immediate";
+        };
         v1ExpectedRoleIds: string[];
         /**
          * @description Favorite points to something the member pinned. The server decides which
@@ -5666,7 +5745,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
+             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
              * @enum {string}
              */
             kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder";
@@ -5685,6 +5764,8 @@ export interface components {
             snoozedUntil?: string;
             /** Format: date-time */
             createdAt: string;
+            /** @description The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one. */
+            dueDate?: string;
         };
         /** @description Change is an entry in the history of the work item. */
         v1NotificationChange: {
@@ -5701,6 +5782,28 @@ export interface components {
             id: string;
             key: string;
             title: string;
+        };
+        v1NotificationSettings: {
+            channels: components["schemas"]["NotificationSettingsChannels"];
+            /** @description Every group of events with the choice for the whole workspace. */
+            events: components["schemas"]["v1EventDelivery"][];
+            /** @description The projects with choices of their own, as far as the caller reaches them now. Each has only the groups with a choice there. */
+            projects: components["schemas"]["v1NotificationSettingsProject"][];
+            quietHours?: components["schemas"]["v1QuietHours"];
+            /**
+             * Format: int32
+             * @description The hour from 0 to 23 at which the daily digest leaves.
+             */
+            digestHour: number;
+            /** @description The time zone in which the hours are: that of the preferences, else the latest one of the device, else UTC. */
+            timeZone: string;
+        };
+        v1NotificationSettingsProject: {
+            /** Format: uuid */
+            projectId: string;
+            name: string;
+            /** @description Only the groups with a choice for this project. */
+            events: components["schemas"]["v1EventDelivery"][];
         };
         v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read")[];
         v1Preferences: {
@@ -5814,6 +5917,13 @@ export interface components {
             items?: components["schemas"]["QueryWorkItemsResponseItems"];
             /** @description The cursor for the rest of the group, with the same query and the value as group. Absent when nothing follows. */
             nextCursor?: string;
+        };
+        /** @description QuietHours is the part of each day in which no mail and no push message leaves at once. */
+        v1QuietHours: {
+            /** @description HH:MM in the time zone of the caller. */
+            from: string;
+            /** @description HH:MM in the time zone of the caller. Before from for hours that pass midnight. */
+            until: string;
         };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
@@ -5937,6 +6047,14 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /**
+         * @description SavePushSubscriptionRequest has the endpoint and the keys of PushSubscription.toJSON() in a
+         *     browser, and no other member of it.
+         */
+        v1SavePushSubscriptionRequest: {
+            endpoint: string;
+            keys: components["schemas"]["SavePushSubscriptionRequestKeys"];
         };
         v1SavedView: {
             /** Format: uuid */
@@ -6270,9 +6388,37 @@ export interface components {
          */
         v1Tree: {
             /** @description By name, with the paths last. */
-            projects: components["schemas"]["TreeProject"][];
+            projects: components["schemas"]["v1TreeProject"][];
             /** @description Each below its parent, and those with the same parent in their order. */
             nodes: components["schemas"]["TreeNode"][];
+        };
+        v1TreeProject: {
+            /** Format: uuid */
+            id: string;
+            pathOnly: boolean;
+            name?: string;
+            identifier?: string;
+            icon?: string;
+            /**
+             * Format: date-time
+             * @description Absent unless the project is archived.
+             */
+            archivedAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            /**
+             * Format: int32
+             * @description The lists that the caller sees at any depth.
+             */
+            listCount?: number;
+            /** @description In the order of the project. Empty for a path. */
+            features: components["schemas"]["ProjectViewFeature"][];
+            /**
+             * @description Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it.
+             * @enum {string}
+             */
+            visibility?: "workspace" | "private";
         };
         v1UpdateAdmissionSettingsRequest: {
             /** @enum {string} */
@@ -6963,7 +7109,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -7498,6 +7644,68 @@ export interface operations {
                 "application/json": components["schemas"]["v1ResetPasswordRequest"];
             };
         };
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PushService_SavePushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description SavePushSubscriptionRequest has the endpoint and the keys of PushSubscription.toJSON() in a
+         *     browser, and no other member of it.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1SavePushSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PushService_DeletePushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Done. The body is empty. */
             204: {
@@ -9872,6 +10080,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1Navigation"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NotificationSettingsService_GetNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1NotificationSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NotificationSettingsService_UpdateNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingsServiceUpdateNotificationSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1NotificationSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NotificationSettingsService_ReplaceProjectNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingsServiceReplaceProjectNotificationSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1NotificationSettings"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

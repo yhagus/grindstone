@@ -79,7 +79,7 @@ func inboxCounts(counts map[biz.InboxView]int, err error) (*v1.InboxCounts, erro
 }
 
 func notificationView(n biz.InboxNotification) *v1.Notification {
-	view := &v1.Notification{Id: n.ID, Kind: string(n.Kind), Actor: knownPerson(n.Actor), Excerpt: n.Excerpt(), IsRead: n.IsRead, IsArchived: n.IsArchived, SnoozedUntil: optionalTime(n.SnoozedUntil), CreatedAt: timestamppb.New(n.CreatedAt)}
+	view := &v1.Notification{Id: n.ID, Kind: string(n.Kind), Actor: knownPerson(n.Actor), Excerpt: n.Excerpt(), IsRead: n.IsRead, IsArchived: n.IsArchived, SnoozedUntil: optionalTime(n.SnoozedUntil), CreatedAt: timestamppb.New(n.CreatedAt), DueDate: optional(n.DueDate)}
 	if n.Item.ID != "" {
 		view.Item = &v1.Notification_Item{Id: n.Item.ID, Key: n.Item.Key, Title: n.Item.Title}
 	}

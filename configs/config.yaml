@@ -19,6 +19,7 @@ REQUEST_TIMEOUT: 10s
 WORKER_CONCURRENCY: 10
 OUTBOX_DISPATCH_INTERVAL: 1s
 TRASH_CLEANUP_INTERVAL: 1h
+NOTIFICATION_INTERVAL: 1m
 # local runs without a mail server: no mail is sent, registration is
 # closed and administrators invite new users.
 MAIL_MODE: smtp
@@ -33,6 +34,11 @@ AUTH_THROTTLE_REGISTER: 5/1m
 AUTH_THROTTLE_LOGIN: 10/1m
 AUTH_THROTTLE_MAIL: 3/15m
 AUTH_THROTTLE_RESET: 10/15m
+# Browser push starts with VAPID_PRIVATE_KEY, which belongs into the environment.
+# Empty uses the address in MAIL_FROM.
+VAPID_SUBJECT: ""
+# Private networks that push messages may go to, such as that of a push service of your own.
+PUSH_ALLOWED_NETWORKS: ""
 # Empty disables trace export; set an OTLP/HTTP collector such as http://127.0.0.1:4318.
 OTEL_EXPORTER_OTLP_ENDPOINT: ""
 METRICS_ENABLED: false

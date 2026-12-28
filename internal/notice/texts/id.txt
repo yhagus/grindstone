@@ -1,0 +1,11 @@
+{{- /* What happened, in one line without a full stop. Actor is empty when nobody did it. */ -}}
+{{- if eq .Kind "assigned_item"}}{{with .Actor}}{{.}} menugaskan item kerja ini kepada Anda{{else}}Item kerja ini ditugaskan kepada Anda{{end}}
+{{- else if eq .Kind "assigned_comment"}}{{with .Actor}}{{.}} meminta Anda menindaklanjuti sebuah komentar{{else}}Anda diminta menindaklanjuti sebuah komentar{{end}}
+{{- else if eq .Kind "mention"}}{{with .Actor}}{{.}} menyebut Anda{{else}}Anda disebut{{end}}
+{{- else if eq .Kind "reply"}}{{with .Actor}}{{.}} membalas dalam sebuah utas{{else}}Ada balasan dalam sebuah utas{{end}}
+{{- else if eq .Kind "status"}}{{with .Actor}}{{.}} mengubah status{{else}}Status berubah{{end}}{{if .StatusAfter}} dari {{.StatusBefore}} menjadi {{.StatusAfter}}{{end}}
+{{- else if eq .Kind "due"}}Jatuh tempo pada {{.Due}}
+{{- else if eq .Change "commented"}}{{with .Actor}}{{.}} berkomentar{{else}}Ada komentar baru{{end}}
+{{- else if eq .Change "thread_resolved"}}{{with .Actor}}{{.}} menyelesaikan sebuah utas{{else}}Sebuah utas diselesaikan{{end}}
+{{- else}}{{with .Actor}}{{.}} mengubah item kerja ini{{else}}Item kerja ini berubah{{end}}
+{{- end -}}

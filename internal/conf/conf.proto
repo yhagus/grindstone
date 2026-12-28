@@ -57,6 +57,9 @@ message Config {
   // Pause between two searches for deletions that expired in the Trash.
   int32 trash_cleanup_interval_seconds = 34;
 
+  // Pause between two searches for approaching due dates and digests to send.
+  int32 notification_interval_seconds = 36;
+
   // Browser and abuse controls. Numbered from 40 to leave room for other settings.
   repeated string cors_origins = 40;
   bool trust_proxy = 41;
@@ -85,6 +88,12 @@ message Config {
   int32 storage_upload_expiry_seconds = 69;
   // Pause between two searches for files that nobody needs.
   int32 storage_cleanup_interval_seconds = 70;
+
+  // Browser push. Numbered from 80 to leave room for other settings.
+  string vapid_private_key = 80; // In hex. Empty disables browser push.
+  string vapid_subject = 81; // The https or mailto URL at which push services reach the operator.
+  // CIDR prefixes of private addresses that push messages may go to nevertheless.
+  repeated string push_allowed_networks = 82;
 }
 
 // Throttle holds per-client-IP request limits. Endpoint limits replace the

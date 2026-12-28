@@ -190,8 +190,9 @@ ALTER TABLE project_identifiers DROP CONSTRAINT project_identifiers_workspace_id
 ALTER TABLE project_identifiers ADD CONSTRAINT project_identifiers_workspace_id_fkey
     FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE;
 
--- The history of the work items. changes lists {field, before, after} with the names of
--- that time, and fields has their keys, which decide who may read them.
+-- The history of the work items. changes lists {field, fieldId, before, after} with the names
+-- of that time. fields decides who may read them: it has the ID of a custom field, whose key
+-- another one can get later, and the key of any other field.
 CREATE TABLE work_item_activities (
     id uuid PRIMARY KEY,
     workspace_id uuid NOT NULL,

@@ -182,7 +182,8 @@ type CustomFieldWriter interface {
 	workspaceLocker
 	customFieldReader
 	// InsertCustomField stores f. It returns CustomFieldKeyTaken when the workspace has
-	// a field with that key.
+	// a field with that key. Templates lose what they still hold for a deleted one with that
+	// key, or f would disclose it.
 	InsertCustomField(ctx context.Context, f CustomField) error
 	// UpdateCustomField stores the name, description and config of f.
 	UpdateCustomField(ctx context.Context, f CustomField) error

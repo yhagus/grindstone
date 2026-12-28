@@ -28,8 +28,8 @@ test("keeps the same work and search when switching between list and status boar
     assignees: [],
     labelIds: [],
   }));
-  await page.route("**/api/v1/workspaces/*/work-items?*", (route) =>
-    route.fulfill({ json: { items, total: 3, page: 1, limit: 20 } }),
+  await page.route("**/api/v1/workspaces/*/work-item-query", (route) =>
+    route.fulfill({ json: { items, total: 3, groups: [] } }),
   );
   await page.goto("/" + workspace.slug + "/work-items?search=Review");
   const main = page.getByRole("main");

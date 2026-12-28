@@ -4,7 +4,8 @@ import { workItemPickerMessages } from "~/messages/workItemPicker";
 /**
  * Chooses up to `most` work items, found by title or key among those that the user may view. The model
  * holds their IDs. With `most` 1, another choice replaces the one before. `projectId` limits the search to
- * one project, and `isOffered` leaves out what makes no sense to choose.
+ * one project, and `isOffered` leaves out what makes no sense to choose. `problemId` is the ID of a text
+ * elsewhere that says what is wrong, instead of `error`.
  */
 const props = defineProps<{
   workspaceId: string;
@@ -13,6 +14,7 @@ const props = defineProps<{
   projectId?: string;
   isOffered?: (item: WorkItem) => boolean;
   error?: string;
+  problemId?: string;
 }>();
 const model = defineModel<readonly string[]>({ required: true });
 /** Has more of the work item than the model does. */
@@ -89,6 +91,7 @@ async function remove(itemId: string): Promise<void> {
       :label="messages.search"
       :hint="isFull ? messages.full(most) : undefined"
       :error="error"
+      :problem-id="problemId"
       :readonly="isFull"
       autocomplete="off"
       autocapitalize="none"

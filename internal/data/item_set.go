@@ -47,7 +47,7 @@ func (s *Store) TallyItemSets(ctx context.Context, actor biz.Actor, workspaceID,
 func (s *Store) VisibleSetItems(ctx context.Context, actor biz.Actor, workspaceID, field, id string, offset, limit int) ([]biz.WorkItem, int, error) {
 	db := s.db.WithContext(ctx)
 	visible := db.Table("(?) AS listed", visibleSetItems(db, actor, workspaceID, field).Where("member.set_id = ?", id)).
-		Joins("JOIN work_items ON work_items.id = listed.item_id AND work_items.archived_at IS NULL").Session(&gorm.Session{})
+		Joins("JOIN work_items AS visible ON visible.id = listed.item_id AND visible.archived_at IS NULL").Session(&gorm.Session{})
 	return pageOfWorkItems(db, visible, offset, limit)
 }
 

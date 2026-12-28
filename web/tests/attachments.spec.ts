@@ -22,15 +22,15 @@ import {
   watchUploads,
 } from "./support/attachments";
 import { findFaintParts } from "./support/contrast";
+import {
+  archiveWorkItem,
+  createItemIn,
+  createPlace,
+  trashAndRestoreWorkItem,
+} from "./support/itemLifecycle";
 import { savePreferences } from "./support/preferences";
 import { holdAnswer, readCache } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
-import {
-  archiveWorkItem,
-  createWorkItem,
-  createWorkPlace,
-  trashAndRestoreWorkItem,
-} from "./support/workItems";
 import { addMemberWith, assignRoles, grantOf } from "./support/workspaceRoles";
 
 const CONFIRMATIONS = "**/attachments/*/confirmation";
@@ -38,8 +38,8 @@ const CONFIRMATIONS = "**/attachments/*/confirmation";
 /** Creates "ATL-1: Ship it" in a workspace of a new user. */
 async function createItem(request: APIRequestContext) {
   const owner = await createUser(request, ["user"]);
-  const place = await createWorkPlace(request, owner);
-  return { owner, place, item: await createWorkItem(request, place, "Ship it") };
+  const place = await createPlace(request, owner);
+  return { owner, place, item: await createItemIn(request, place, "Ship it") };
 }
 
 async function openItem(
@@ -336,7 +336,7 @@ test("asks before an upload is left, and does not take it to another work item",
   request,
 }) => {
   const { owner, place, item } = await createItem(request);
-  await createWorkItem(request, place, "Write it down");
+  await createItemIn(request, place, "Write it down");
   await page.goto(`/${place.workspace.slug}/work-items?item=ATL-1`);
   await submitSignInForm(page, owner);
   const { files, uploads, choose } = attachmentsOf(page);

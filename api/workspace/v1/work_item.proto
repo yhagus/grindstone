@@ -296,6 +296,15 @@ message QueryWorkItemsRequest {
     // Work items without a value come last either way.
     bool descending = 2;
   }
+  // Schedule is either from with to, or undated.
+  message Schedule {
+    // The first and the last day of up to 400, as YYYY-MM-DD. Finds the work items on any of
+    // these: from the start to the due date, or on the day of the only date.
+    optional string from = 1;
+    optional string to = 2;
+    // True for the work items without a start and a due date.
+    optional bool undated = 3;
+  }
   string workspace_id = 1;
   // At most one of project_id, folder_id and list_id.
   optional string project_id = 2 [(buf.validate.field).string.uuid = true];
@@ -327,6 +336,21 @@ message QueryWorkItemsRequest {
   // How many of the first work items to show in each group, instead of items. It needs
   // group_by, and neither group nor cursor.
   optional int32 group_limit = 15 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // The only work items to find, as far as they match the rest of the query and the caller
+  // may view them.
+  optional WorkItemIds item_ids = 16;
+  // A date that the caller may not view on a work item counts as none there.
+  optional Schedule schedule = 17;
+}
+// A list of its own, so that an empty one is refused and does not mean all work items.
+message WorkItemIds {
+  repeated string values = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 100
+    items: {
+      string: {uuid: true}
+    }
+  }];
 }
 message QueryWorkItemsResponse {
   // A list of its own, so that a group without it differs from an empty one.

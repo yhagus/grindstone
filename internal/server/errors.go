@@ -179,16 +179,21 @@ func addRefusedValues(found violations, member string, refused biz.RefusedValues
 
 // queryFailures are what the client is told about a part of a query.
 var queryFailures = map[biz.Failure]string{
-	biz.UnknownQueryField:   "Name a field that you may view",
-	biz.UnsupportedOperator: "Name an operator that the field supports",
-	biz.WrongOperandCount:   "Name as many operands as the operator needs",
-	biz.InvalidOperand:      "Name a value that the field can be compared with",
-	biz.MalformedExpression: "Name exactly one of all, any and condition, with at least one entry",
-	biz.ExpressionTooDeep:   "Put a condition into at most 5 groups",
-	biz.ExpressionTooLarge:  "Name at most 100 conditions",
-	biz.UnsortableField:     "Name a field that has an order",
-	biz.UngroupableField:    "Name a field that has groups",
-	biz.UnknownGroup:        "Name the value of a group of the field in groupBy",
+	biz.UnknownQueryField:       "Name a field that you may view",
+	biz.UnsupportedOperator:     "Name an operator that the field supports",
+	biz.WrongOperandCount:       "Name as many operands as the operator needs",
+	biz.InvalidOperand:          "Name a value that the field can be compared with",
+	biz.MalformedExpression:     "Name exactly one of all, any and condition, with at least one entry",
+	biz.ExpressionTooDeep:       "Put a condition into at most 5 groups",
+	biz.ExpressionTooLarge:      "Name at most 100 conditions",
+	biz.UnsortableField:         "Name a field that has an order",
+	biz.UngroupableField:        "Name a field that has groups",
+	biz.UnknownGroup:            "Name the value of a group of the field in groupBy",
+	biz.UnknownRelationshipKind: "Name a directional kind of relationship of the workspace",
+	biz.MalformedSchedule:       "Name either from and to, or undated as true",
+	biz.InvalidScheduleDay:      "Name a day as YYYY-MM-DD",
+	biz.ReversedSchedule:        "Name a day that is not before from",
+	biz.ScheduleTooLong:         "Name at most 400 days, from and to included",
 }
 
 func describe(err error) problem {

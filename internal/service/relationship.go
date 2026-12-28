@@ -29,6 +29,18 @@ func (s *RelationshipService) ListRelationships(ctx context.Context, in *v1.List
 	return out, nil
 }
 
+func (s *RelationshipService) QueryWorkItemLinks(ctx context.Context, in *v1.QueryWorkItemLinksRequest) (*v1.QueryWorkItemLinksResponse, error) {
+	links, err := s.Items.Links(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.QueryWorkItemLinksResponse{}
+	for _, l := range links {
+		out.Items = append(out.Items, &v1.WorkItemLinkView{Id: l.ID, KindId: l.KindID, FromId: l.FromID, ToId: l.ToID, CanDelete: l.Removable})
+	}
+	return out, nil
+}
+
 func (s *RelationshipService) CreateRelationship(ctx context.Context, in *v1.CreateRelationshipRequest) (*v1.RelationshipView, error) {
 	linked, err := s.Items.Link(ctx, CurrentActor(ctx), in.WorkspaceId, in.WorkItemId,
 		biz.NewRelationship{KindID: in.KindId, Direction: biz.RelationshipDirection(in.Direction), ItemID: in.ItemId})

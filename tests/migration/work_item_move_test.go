@@ -758,7 +758,7 @@ func testMovedHierarchy(t *testing.T, a identityAdmin) {
 	middle := s.newItem(t, other.ID, "Middle", childOf(top.ID))
 	aside := s.newItem(t, s.list.ID, "Aside", childOf(top.ID))
 	bottom := s.newItem(t, s.list.ID, "Bottom", childOf(middle.ID))
-	a.state.ArchiveWorkItem(t, aside.ID)
+	s.shelve(t, s.owner, aside, true, 200, "")
 	stays := s.newItem(t, s.list.ID, "Stays", childOf(parent.ID))
 	parent, top, bottom = s.readItem(t, s.owner, parent.ID), s.readItem(t, s.owner, top.ID), s.readItem(t, s.owner, bottom.ID)
 	past := s.creation(t, middle)
@@ -792,6 +792,7 @@ func testMovedHierarchy(t *testing.T, a identityAdmin) {
 	s.requireParent(t, s.owner, bottom.ID, &parentItem{ID: middle.ID, Key: "LAB-2", Title: "Middle"})
 	s.requireSubItems(t, s.owner, parent.ID, 0, 0, "Stays")
 	s.requireAddress(t, s.owner, "LAB-4", "ATL-5", "LAB-4")
+	s.requireArchived(t, "Aside")
 
 	const by = "moved by move-nesting: "
 	project := "; project " + reference(s.project.ID, "ATL") + " to " + reference(lab.ID, "LAB")

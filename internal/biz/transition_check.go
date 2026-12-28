@@ -282,10 +282,15 @@ func RequireTransition(ctx context.Context, r transitionReader, actor Actor, wor
 
 // UnfinishedSubItems are those of a work item, as one user may know them.
 type UnfinishedSubItems struct {
-	// Visible are in the order of their creation, and Hidden is how many more there are.
+	// Visible are the first maxNamedSubItems that the user may view, in the order of their
+	// creation.
 	Visible []ItemReference
-	Hidden  int
+	// Total is how many they may view, and Hidden how many more there are.
+	Total, Hidden int
 }
+
+// maxNamedSubItems is how many unfinished sub-items a refusal names.
+const maxNamedSubItems = 50
 
 // readUnfinished returns the sub-items as the actor, who has rights on their parent, may
 // know them. Without a view of the parent they learn only how many there are.
@@ -298,5 +303,5 @@ func readUnfinished(ctx context.Context, r itemReferenceReader, actor Actor, wor
 		ids[i] = s.ID
 	}
 	visible, err := r.ItemReferences(ctx, actor, workspaceID, ids)
-	return UnfinishedSubItems{Visible: visible, Hidden: len(ids) - len(visible)}, err
+	return UnfinishedSubItems{Visible: visible[:min(len(visible), maxNamedSubItems)], Total: len(visible), Hidden: len(ids) - len(visible)}, err
 }

@@ -30,6 +30,12 @@ const (
 	ItemParentChanged ActivityKind = "parent_changed"
 	// ItemMoved is another list, with everything that changed on the way.
 	ItemMoved ActivityKind = "moved"
+	// ItemArchived, ItemUnarchived, ItemDeleted and ItemRestored have no changes. Each work
+	// item that came along has an entry, but not one that went with its list.
+	ItemArchived   ActivityKind = "archived"
+	ItemUnarchived ActivityKind = "unarchived"
+	ItemDeleted    ActivityKind = "deleted"
+	ItemRestored   ActivityKind = "restored"
 )
 
 // The fields that an entry of the kind ItemMoved has besides those of the work item. No

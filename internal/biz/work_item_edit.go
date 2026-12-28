@@ -80,8 +80,8 @@ func (patch WorkItemPatch) requireRights(i ReachedWorkItem, fields []string, mov
 // the state before the change. Whoever holds the rights needs none to view the work item,
 // see ReachedWorkItem.Viewable. The history gets one entry, and an outbox event announces
 // it. Update returns, in this order, what requireRights does, WorkItemChanged when the work
-// item is no longer as the patch started from, ProjectArchived, what WorkItemValues.valued
-// does, and what RequireTransition does about the values after the change.
+// item is no longer as the patch started from, ProjectArchived, WorkItemArchived, what
+// WorkItemValues.valued does, and what RequireTransition does about the values after the change.
 func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, id string, patch WorkItemPatch) (_ ReachedWorkItem, err error) {
 	id, patch.WorkItemValues = strings.ToLower(id), patch.canonical()
 	patch.StatusID, patch.ExpectedStatusID = lowered(patch.StatusID), strings.ToLower(patch.ExpectedStatusID)
@@ -179,13 +179,16 @@ func readForChange(ctx context.Context, w WorkItemWriter, actor Actor, workspace
 }
 
 // edited returns before with the values of patch, those in the custom fields with keys
-// included. It returns ProjectArchived and what WorkItemValues.valued does.
+// included. It returns ProjectArchived, WorkItemArchived and what WorkItemValues.valued does.
 func (uc WorkItemUsecase) edited(ctx context.Context, w WorkItemWriter, actor Actor, patch WorkItemPatch, before ReachedWorkItem, keys []string) (WorkItem, error) {
 	place, err := findItemPlace(ctx, w, before.WorkspaceID, before.ListID)
 	if err != nil {
 		return WorkItem{}, err
 	}
 	if err := place.project.requireActive(); err != nil {
+		return WorkItem{}, err
+	}
+	if err := requireUnarchived(before.WorkItem); err != nil {
 		return WorkItem{}, err
 	}
 	settings, err := readWorkItemSettings(ctx, w, place.project)

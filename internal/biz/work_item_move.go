@@ -85,7 +85,7 @@ type workItemMover interface {
 
 // planMove returns what m means, apart from the decisions in it. The preview and the move
 // both start here, so they cannot disagree. It returns what requireMovable and
-// findNewItemPlace do, WorkItemChanged, ProjectArchived for either end, ListWithoutWorkflow,
+// findNewItemPlace do, WorkItemChanged, ProjectArchived for either end, WorkItemArchived, ListWithoutWorkflow,
 // InvalidMoveTarget and what addSubItems does, in this order.
 func planMove(ctx context.Context, r moveReader, actor Actor, workspaceID string, m WorkItemMove) (movePlan, error) {
 	p := movePlan{actor: actor}
@@ -112,7 +112,8 @@ func planMove(ctx context.Context, r moveReader, actor Actor, workspaceID string
 	if !m.startsFrom(named) {
 		return movePlan{}, WorkItemChanged
 	}
-	if err := requireActiveProjects(ctx, r, named...); err != nil {
+	// One below them that is archived comes along as it is.
+	if err := requireChangeable(ctx, r, named...); err != nil {
 		return movePlan{}, err
 	}
 	if unavailable != nil {

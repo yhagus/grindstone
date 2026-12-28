@@ -42,6 +42,8 @@ const (
 	EditWorkItemField     = "work_item.edit_field"
 	EditItemRelationships = "work_item.edit_relationships"
 	EditSubItems          = "work_item.edit_sub_items"
+	ArchiveWorkItem       = "work_item.archive"
+	DeleteWorkItem        = "work_item.delete"
 	TransitionWorkItem    = "work_item.transition"
 )
 
@@ -194,6 +196,8 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: CreateWorkItem, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: EditItemRelationships, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: EditSubItems, Conditions: conditional, Target: NoTarget, On: items, Available: true},
+		{Name: ArchiveWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},
+		{Name: DeleteWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: TransitionWorkItem, Conditions: conditional, Target: RequiredTarget, On: items, Available: true},
 	}
 }

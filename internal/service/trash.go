@@ -9,8 +9,8 @@ import (
 	"grindstone/internal/biz"
 )
 
-// TrashService serves the deletion of projects, folders and lists and the Trash
-// of a workspace.
+// TrashService serves the deletion of projects, folders, lists and work items and the
+// Trash of a workspace.
 type TrashService struct {
 	v1.UnimplementedTrashServiceServer
 	Trash biz.TrashUsecase
@@ -35,6 +35,13 @@ func (s *TrashService) DeleteList(ctx context.Context, in *v1.DeleteListRequest)
 		return nil, err
 	}
 	return &v1.DeleteListResponse{}, nil
+}
+
+func (s *TrashService) DeleteWorkItem(ctx context.Context, in *v1.DeleteWorkItemRequest) (*v1.DeleteWorkItemResponse, error) {
+	if err := s.Trash.DeleteWorkItem(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId); err != nil {
+		return nil, err
+	}
+	return &v1.DeleteWorkItemResponse{}, nil
 }
 
 func (s *TrashService) ListTrash(ctx context.Context, in *v1.ListTrashRequest) (*v1.ListTrashResponse, error) {
@@ -81,7 +88,7 @@ func (s *TrashService) UpdateTrashSettings(ctx context.Context, in *v1.UpdateTra
 
 func trashItem(i biz.TrashItem) *v1.TrashItem {
 	out := &v1.TrashItem{Id: i.ID, Kind: string(i.Kind), ResourceId: i.ResourceID, Name: i.Name, ProjectId: i.ProjectID,
-		DeletedAt: timestamppb.New(i.DeletedAt), PurgeAt: timestamppb.New(i.PurgeAt), CanRestore: i.CanRestore, CanPurge: i.CanPurge}
+		DeletedAt: timestamppb.New(i.DeletedAt), PurgeAt: timestamppb.New(i.PurgeAt), CanRestore: i.CanRestore, CanPurge: i.CanPurge, Key: optional(i.Key)}
 	if i.ProjectReached {
 		out.ProjectName = &i.ProjectName
 	}

@@ -148,6 +148,10 @@ const priorities = computed(() => ({
   "": messages.value.none,
   ...nameChoices(props.form.priorities),
 }));
+const estimates = computed(() => ({
+  "": messages.value.none,
+  ...nameChoices(listEstimates(props.form.estimationScale)),
+}));
 
 function nameChoices(choices: readonly { id: string; name: string }[]): Record<string, string> {
   return Object.fromEntries(choices.map(({ id, name }) => [id, name]));
@@ -221,6 +225,14 @@ function chooseAssignees(assignees: readonly string[]): void {
         :options="priorities"
         :error="errors.priorityId"
         @update:model-value="change({ priorityId: $event })"
+      />
+      <SelectField
+        v-if="canSet('estimateId')"
+        :model-value="content.estimateId"
+        :name="messages.fields.estimateId"
+        :options="estimates"
+        :error="errors.estimateId"
+        @update:model-value="change({ estimateId: $event })"
       />
       <TextAreaField
         v-if="canSet('description')"

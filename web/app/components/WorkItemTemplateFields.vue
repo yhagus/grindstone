@@ -61,22 +61,30 @@ const possibleFields = computed(() =>
 const customFields = computed(() =>
   possibleFields.value.filter(({ key }) => toCustomFieldPath(key) in values.value),
 );
+const estimates = computed(() => listEstimates(props.project?.settings.estimationScale));
+/** A template can still have an estimate from before the project stopped estimating. */
+const hasEstimate = computed(
+  () => estimates.value.length > 0 || values.value.estimateId !== undefined,
+);
 const addableFields = computed<Record<string, string>>(() => {
   const others = possibleFields.value.filter((field) => !customFields.value.includes(field));
   const names = others.map(({ key, name }) => [key, name]);
   return { "": messages.value.chooseField, ...Object.fromEntries(names) };
 });
 
+/** A field in which a template holds one choice. */
+type ChoiceField = "statusId" | "typeId" | "priorityId" | "estimateId";
+
 /** What a drop-down list offers for `field`, also a former choice that is not on offer any more. */
 function nameChoices(
-  field: "statusId" | "typeId" | "priorityId",
+  field: ChoiceField,
   choices: readonly { id: string; name: string }[],
 ): Record<string, string> {
   const chosen = values.value[field];
   const isMissing = Boolean(chosen) && !choices.some(({ id }) => id === chosen);
   return {
     [UNSET]: messages.value.unset,
-    ...(field === "priorityId" ? { "": itemTexts.value.none } : {}),
+    ...(field === "priorityId" || field === "estimateId" ? { "": itemTexts.value.none } : {}),
     ...Object.fromEntries(choices.map(({ id, name }) => [id, name])),
     ...(isMissing && chosen ? { [chosen]: itemTexts.value.unnamed } : {}),
   };
@@ -90,7 +98,7 @@ function leaveOut(...fields: (keyof NewWorkItem)[]): void {
   emit("change", { values: keepFields(values.value, (field) => !fields.includes(field)) });
 }
 
-function choose(field: "statusId" | "typeId" | "priorityId", chosen: string): void {
+function choose(field: ChoiceField, chosen: string): void {
   if (chosen === UNSET) leaveOut(field);
   else setValues({ [field]: chosen });
 }
@@ -176,6 +184,14 @@ function addField(key: string): void {
         :options="nameChoices('priorityId', priorities ?? [])"
         :error="valueErrors.priorityId"
         @update:model-value="choose('priorityId', $event)"
+      />
+      <SelectField
+        v-if="hasEstimate"
+        :model-value="values.estimateId ?? UNSET"
+        :name="itemTexts.fields.estimateId"
+        :options="nameChoices('estimateId', estimates)"
+        :error="valueErrors.estimateId"
+        @update:model-value="choose('estimateId', $event)"
       />
       <TextAreaField
         :model-value="values.description ?? ''"

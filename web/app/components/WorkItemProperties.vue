@@ -29,7 +29,7 @@ const fieldTexts = useMessages(customFieldMessages);
 const { formatDateTime } = useDates();
 const { tree } = useWorkspaceTree();
 const arrangementId = useId();
-const { offered, priorities, nameChoice, reload } = useWorkItemChoices(
+const { offered, areChoicesUnavailable, priorities, nameChoice, reload } = useWorkItemChoices(
   props.workspace.id,
   () => props.item,
 );
@@ -62,6 +62,7 @@ const properties = computed((): ShownProperty[] => {
     { id: "status", label: fields.status },
     item.typeId !== undefined && { id: "type", label: fields.typeId },
     item.priorityId !== undefined && { id: "priority", label: fields.priorityId },
+    item.estimateId !== undefined && { id: "estimate", label: fields.estimateId },
     item.assignees !== undefined && { id: "assignees", label: fields.assignees },
     // Both dates are edited together.
     dates.length > 0 && { id: "start_date", label: dates.join(", ") },
@@ -83,6 +84,12 @@ const properties = computed((): ShownProperty[] => {
   ];
   return shown.filter((property) => property !== false);
 });
+
+/** The work item knows the label itself, for whoever may not read the scale of the project. */
+function nameEstimate(id: string): string {
+  const { estimateId, estimateLabel } = props.item;
+  return (id === estimateId && estimateLabel) || nameChoice(id);
+}
 
 const { arranged, isArranged, move, reset } = usePropertyOrder(
   props.workspace.id,
@@ -146,6 +153,15 @@ const isArranging = ref(false);
         :open-item="openItem"
         :offered="priorities"
         :name-choice="nameChoice"
+        @outdated="reload"
+      />
+      <WorkItemChoiceProperty
+        v-else-if="id === 'estimate'"
+        field="estimateId"
+        :open-item="openItem"
+        :offered="listEstimates(offered?.estimationScale)"
+        :name-choice="nameEstimate"
+        :hint="areChoicesUnavailable ? messages.estimatesUnavailable : undefined"
         @outdated="reload"
       />
       <WorkItemPeopleProperty

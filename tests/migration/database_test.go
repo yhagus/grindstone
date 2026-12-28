@@ -106,6 +106,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("attachment recovery", testAttachmentRecovery)
 	t.Run("comments", testComments)
 	t.Run("inbox", testInbox)
+	t.Run("reminders", testReminders)
 	t.Run("my work", testMyWork)
 	t.Run("sub-items", testSubItems)
 	t.Run("work item moves", testWorkItemMoves)

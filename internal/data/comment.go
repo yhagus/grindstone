@@ -136,6 +136,7 @@ func (s *Store) PeopleAroundComment(ctx context.Context, workspaceID, id string)
 		SELECT author_id FROM around WHERE author_id IS NOT NULL
 		UNION SELECT resolved_by FROM around WHERE resolved_by IS NOT NULL
 		UNION SELECT user_id FROM comment_reactions WHERE comment_id IN (SELECT id FROM around)
+		UNION SELECT user_id FROM reminders WHERE comment_id IN (SELECT id FROM around)
 		UNION SELECT user_id FROM notifications WHERE comment_id IN (SELECT id FROM around)
 		UNION SELECT actor_id FROM notifications WHERE comment_id IN (SELECT id FROM around) AND actor_id IS NOT NULL`, workspaceID, id).Scan(&ids).Error
 	return ids, err

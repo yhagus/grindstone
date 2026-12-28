@@ -38,6 +38,7 @@ const (
 	ViewPage              = "page.view"
 	CreatePage            = "page.create"
 	CreateComment         = "comment.create"
+	ModerateComments      = "comment.moderate"
 	CreateAttachment      = "attachment.create"
 	ViewWorkItem          = "work_item.view"
 	CreateWorkItem        = "work_item.create"
@@ -194,7 +195,8 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: ManageModules, Conditions: always, Target: NoTarget, On: projects, Available: true},
 		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes},
-		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items},
+		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items, Available: true},
+		{Name: ModerateComments, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: CreateAttachment, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items, Available: true},

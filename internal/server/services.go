@@ -23,6 +23,7 @@ type Services struct {
 	WorkItemPriorities *service.WorkItemPriorityService
 	Relationships      *service.RelationshipService
 	Attachments        *service.AttachmentService
+	Comments           *service.CommentService
 	Storage            *service.StorageService
 	WorkItemMoves      *service.WorkItemMoveService
 	WorkItemDrafts     *service.WorkItemDraftService

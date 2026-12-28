@@ -1215,6 +1215,7 @@ reads those through the operations above, which apply its rights. Every message 
 | The server sends | When |
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
+| `{"type":"comments","workspaceId":"…","changed":["<ID>"]}` | The [discussion](#comments) of these work items changed, and with it their history, but nothing else about them. The viewer may view each |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
 | `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
@@ -1393,6 +1394,52 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
 - Whoever has a link can use it. The replies with one carry `Cache-Control: no-store`, and the log never shows it.
 - A completed file adds one entry `attached` to the history. The work item keeps its `updatedAt`.
 - The copy happens within `REQUEST_TIMEOUT`. Raise that with `STORAGE_MAX_FILE_MB` when the store copies slowly.
+
+#### Text with mentions and files
+
+The description of a work item and the body of a comment are Markdown, and HTML in them is text. Two kinds of links have a meaning of their own:
+
+- `[@Ada](mention:<user ID>)` mentions somebody who can view the work item: a member with an enabled Staff identity whose roles reach it.
+- `[notes.txt](attachment:<attachment ID>)` refers to a completed file of the same work item.
+
+A new reference that leads nowhere answers 400 `VALIDATION_FAILED` on `description` or `body`, whether or not what it names exists elsewhere. One in
+code, between backticks or in a fence, is only text, and one that the text had already may stay. An indented line is no code. A draft or template keeps any text, and the creation of the work item
+checks it. A new work item has no files yet, so its description refers to none.
+
+The replies hold `mentions` with `{"userId", "name"}` and `attachments` with `{"attachmentId", "name"}`, and for the description
+`descriptionMentions` and `descriptionAttachments`. They name what the text refers to and what can be seen now, by its present name. Show no name for any
+other reference: the label in the text is only what its author wrote.
+
+#### Comments
+
+The discussion of a work item consists of threads: a comment with its replies, one level deep. The paths follow
+`/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`. Everything needs `work_item.view` there as well.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/comment-threads?limit=20&cursor=<nextCursor>` | | Lists the threads, the pinned ones first and otherwise the newest first, each with its 5 latest replies |
+| `GET …/comments/{commentId}/thread` | | Shows the thread of a comment, for a reply with up to 10 others on each side |
+| `GET …/comments/{commentId}/replies?limit=20&cursor=<cursor>` | | Lists the replies of the thread that this comment started, the oldest first |
+| `POST …/comments` with `{"body": "Ready?", "threadId": "<comment ID>"}` | `comment.create` | Replies in a thread, or starts one without `threadId` |
+| `PATCH …/comments/{commentId}` with `{"updatedAt": "<updatedAt>", "body": "Ready"}` | `comment.create` for one's own, or `comment.moderate` | Changes the text |
+| `DELETE …/comments/{commentId}` | The same | Deletes the comment |
+| `PUT …/comments/{commentId}/reactions/{reaction}`, `DELETE …/comments/{commentId}/reactions/{reaction}` | `comment.create` | Adds a reaction of the caller, or takes it away |
+| `PUT …/comments/{commentId}/resolution`, `DELETE …/comments/{commentId}/resolution` | `comment.create` for a thread that one started, or `comment.moderate` | Resolves the thread, or opens it again |
+| `PUT …/comments/{commentId}/pin`, `DELETE …/comments/{commentId}/pin` | `comment.moderate` | Pins the thread, or ends that |
+
+- `previousCursor` leads to the replies before a page and `nextCursor` to those after it. A cursor is a place and no comment, so a deletion between two
+  pages does not matter.
+- A deleted comment loses its text, author and reactions. While its thread has replies it stays in their place with `isDeleted`, and the last
+  reply takes it along. Without replies it is gone at once.
+- The reactions are `thumbs_up`, `thumbs_down`, `smile`, `celebrate`, `confused`, `heart`, `rocket` and `eyes`. Each person has each of them once. Repeating a
+  reaction, a pin or a resolution changes nothing.
+- A text has up to 20000 characters. The conflict of an edit is 409 `COMMENT_CHANGED`. A comment keeps its `updatedAt` through reactions, a pin
+  and a resolution, and the work item keeps its own through all of this.
+- The discussion follows the work item to another list or project, where the rights of that place count. It is read only while the work item or its project is
+  archived: 409 `WORK_ITEM_ARCHIVED` or `PROJECT_ARCHIVED`. The [Trash](#trash) hides it and brings it back, and a purge ends it.
+- The history gets `commented`, `comment_deleted`, `thread_resolved` and `thread_reopened`, without any text. Outbox events of the kinds `comment.created`,
+  `comment.edited`, `comment.deleted` and `comment.resolved` hold IDs, and those of the people newly mentioned. Nothing follows them yet.
+- The presets Owner and Admin hold `comment.moderate`. The [audit trail](#audit-records) records refused changes, and the edit or deletion of a comment of somebody else.
 
 #### Sub-items
 
@@ -1806,7 +1853,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id`, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup

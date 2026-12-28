@@ -170,6 +170,8 @@ _Avoid_ Saved search
 
 **Discussion** — A comment and its replies on a work item or page. A page discussion can refer to a particular selection of text.
 
+**Thread** — One comment of a discussion together with its replies. People can resolve it, reopen it and pin it before the others.
+
 **Assigned Comment** — A comment that asks a specific person to follow up. The recipient can track it in their Inbox and turn it into a work item.
 
 **Inbox** — A person's collection of notifications, assigned comments and reminders.

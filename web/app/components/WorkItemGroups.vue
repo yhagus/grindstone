@@ -4,12 +4,13 @@ import type { WorkItemLayoutProps, WorkItemPlace } from "~/utils/workItemLayouts
 
 /**
  * Loads the work items of a layout with `useWorkItemPages()` and names their groups. The default slot draws
- * them. Without a field to group by, it gets one group without a name. Key this by `groupBy`. `statuses` are
- * those that have a group even without work items. The keyboard skips what is in `closedGroups`.
+ * them. Without a field to group by, it gets one group without a name. Key this by `groupBy`. `expected` are
+ * the values that have a group even without work items, in their order. No value comes last then. The keyboard
+ * skips what is in `closedGroups`.
  */
 const props = defineProps<
   WorkItemLayoutProps & {
-    statuses?: readonly WorkflowStatus[];
+    expected?: readonly string[];
     closedGroups?: ReadonlySet<string>;
   }
 >();
@@ -42,8 +43,10 @@ watch(refusedFields, (fields) => emit("refused", fields));
 
 const ordered = computed((): readonly WorkItemPart[] => {
   const found = parts.value ?? [];
-  const statusIds = props.statuses?.map(({ id }) => id) ?? [];
-  const ofStatuses = statusIds.map(
+  if (!props.expected) return found;
+  const values = new Set([...props.expected, ...found.map(({ value }) => value)]);
+  const named = [...values].filter((value) => value !== "");
+  return [...named, ...(values.has("") ? [""] : [])].map(
     (value): WorkItemPart =>
       found.find((part) => part.value === value) ?? {
         value,
@@ -54,7 +57,6 @@ const ordered = computed((): readonly WorkItemPart[] => {
         failure: undefined,
       },
   );
-  return [...ofStatuses, ...found.filter(({ value }) => !statusIds.includes(value))];
 });
 const describeGroup = groupBy
   ? useGroupNames(workspaceId, place, groupBy, () => ordered.value.map(({ value }) => value))

@@ -32,6 +32,7 @@ export const COMMAND_LANGUAGES = [
       ],
       Actions: [
         "Show my drafts",
+        "Set a reminder",
         "Show or hide the sidebar",
         "Customize sidebar",
         "Theme: Light",
@@ -111,6 +112,7 @@ export const COMMAND_LANGUAGES = [
       ],
       Tindakan: [
         "Tampilkan draf saya",
+        "Pasang pengingat",
         "Tampilkan atau sembunyikan bilah sisi",
         "Atur bilah sisi",
         "Tema: Terang",

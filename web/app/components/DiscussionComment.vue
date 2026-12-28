@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  AlarmClock,
   CircleCheck,
   Ellipsis,
   Link,
@@ -13,6 +14,7 @@ import {
 } from "@lucide/vue";
 
 import { commentMessages } from "~/messages/comments";
+import { reminderMessages } from "~/messages/reminders";
 import { workItemMessages } from "~/messages/workItems";
 
 /** A comment of the discussion, with what the user can do with it. The first one of a thread stands for that. */
@@ -26,6 +28,8 @@ const { describeApiError } = useApiErrorMessages();
 const { formatDateTime } = useDates();
 const { discussion, drafts, linkedId, openAttachment, perform, readItem } = useDiscussionContext();
 const { canCreate, openCreation } = useWorkItemCreation();
+const reminderTexts = useMessages(reminderMessages);
+const { openReminder } = useReminderForm();
 const frame = useTemplateRef("frame");
 const menuButton = useTemplateRef("menuButton");
 const removal = useTemplateRef("removal");
@@ -126,6 +130,17 @@ const actions = computed((): TreeAction[] => {
           },
         ]
       : []),
+    ...(comment.isDeleted
+      ? []
+      : [
+          {
+            id: "remind",
+            label: reminderTexts.value.remindMe,
+            icon: AlarmClock,
+            group: "personal" as const,
+            run: remind,
+          },
+        ]),
     ...(comment.canDelete
       ? [
           {
@@ -180,6 +195,11 @@ function completeAssignment(isDone: boolean): Promise<void> {
 
 function convert(): void {
   openCreation({ source: { itemId: readItem().id, commentId: props.comment.id } });
+}
+
+function remind(): void {
+  const { comment } = props;
+  openReminder({ source: { kind: "comment", isAvailable: true, item: readItem(), comment } });
 }
 
 async function handleAssigningClosed(): Promise<void> {

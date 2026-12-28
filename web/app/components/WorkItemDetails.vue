@@ -120,6 +120,7 @@ watch(isUnavailable, (isStillUnavailable) => {
         <!-- What the user can do with the whole work item goes here, as a row of buttons. -->
         <div class="flex flex-wrap items-start gap-2 empty:hidden">
           <WorkItemFollowing :workspace-id="workspace.id" :item="item" />
+          <WorkItemReminder :item="item" />
           <WorkItemMoveAction
             :workspace-id="workspace.id"
             :open-item="openItem"

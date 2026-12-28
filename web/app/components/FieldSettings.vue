@@ -37,7 +37,7 @@ const isLoaded = computed(() => {
 async function reloadAll(): Promise<void> {
   await Promise.all([reload(), reloadDefinitions(), ofProject?.reload()]);
 }
-onScopeDispose(onTabReturn(() => void reloadAll()));
+useReadOnReturn(reloadAll, 3);
 </script>
 
 <template>

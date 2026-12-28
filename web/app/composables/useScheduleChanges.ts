@@ -62,6 +62,13 @@ export function useScheduleChanges<Region extends string>(
   },
 ): ScheduleChanges<Region> {
   const editor = shallowRef<OpenEditor<Region>>();
+  const { workspace } = useWorkItemContext();
+  useItemAccess(workspace.value.id, {
+    readIds: () => (editor.value ? [editor.value.item.id] : []),
+    onLost() {
+      editor.value = undefined;
+    },
+  });
   let followedKey: string | undefined;
   /** Where the user changed a work item that is refused now. */
   const refusedPlaces = new Map<string, string>();

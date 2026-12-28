@@ -14,7 +14,7 @@ const messages = computed(() => settingsTexts.value.templates);
 const place = computed(() => (props.project ? messages.value.project : messages.value.workspace));
 
 const catalog = useWorkItemTemplates(props.workspace.id, props.project?.id);
-onScopeDispose(onTabReturn(() => void catalog.reload()));
+useReadOnReturn(() => catalog.reload());
 
 function explainRefusal(error: unknown): string | undefined {
   return rejectedFields(error).some((field) => field.startsWith("values"))

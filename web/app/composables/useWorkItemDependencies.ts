@@ -10,9 +10,8 @@ interface WorkItemDependencies {
   retry(): Promise<void>;
 }
 
-/** The most work items that one request takes, for links and for the work items themselves. */
+/** The most work items that one request for links takes. */
 const MOST_LINKED = 500;
-const MOST_NAMED = 100;
 
 /**
  * The relationships of the loaded work items that say an order, as far as the user may view the work items at
@@ -30,7 +29,8 @@ export function useWorkItemDependencies(
   },
 ): WorkItemDependencies {
   const { $api } = useNuxtApp();
-  const queryWorkItems = useWorkItemQuery(workspaceId);
+  // An archived work item is still at the other end of its links.
+  const findItems = useWorkItemLookup(workspaceId);
   const {
     entries: kinds,
     failure: kindsFailure,
@@ -80,28 +80,6 @@ export function useWorkItemDependencies(
     return [...new Map(answers.flat().map((link) => [link.id, link])).values()];
   }
 
-  async function askForItems(
-    itemIds: readonly string[],
-    archived: boolean,
-  ): Promise<Map<string, WorkItem>> {
-    const answers = await Promise.all(
-      splitInto(itemIds, MOST_NAMED).map((ids) =>
-        queryWorkItems({ itemIds: ids, limit: MOST_NAMED, archived }),
-      ),
-    );
-    return new Map(answers.flatMap(({ items }) => items.map((item) => [item.id, item])));
-  }
-
-  /** An archived work item is still at the other end of its links. */
-  async function findOthers(itemIds: readonly string[]): Promise<Map<string, WorkItem>> {
-    const active = await askForItems(itemIds, false);
-    const archived = await askForItems(
-      itemIds.filter((id) => !active.has(id)),
-      true,
-    );
-    return new Map([...active, ...archived]);
-  }
-
   async function read(): Promise<boolean> {
     const ownRead = ++currentRead;
     const itemIds = [...itemsById.value.keys()];
@@ -113,7 +91,7 @@ export function useWorkItemDependencies(
         .filter(({ kindId }) => drawnKinds.has(kindId))
         .flatMap(({ fromId, toId }) => [fromId, toId])
         .filter((id) => !itemsById.value.has(id));
-      const named = await findOthers([...new Set(missing)]);
+      const named = await findItems([...new Set(missing)]);
       if (ownRead !== currentRead) return true;
       links.value = found;
       others.value = named;
@@ -122,7 +100,7 @@ export function useWorkItemDependencies(
     } catch (refusal) {
       if (ownRead !== currentRead) return true;
       failure.value = refusal;
-      return false;
+      return isVerdict(refusal);
     }
   }
 
@@ -176,11 +154,4 @@ export function useWorkItemDependencies(
       await read();
     },
   };
-}
-
-function splitInto<Value>(values: readonly Value[], size: number): Value[][] {
-  const count = Math.ceil(values.length / size);
-  return Array.from({ length: count }, (_, index) =>
-    values.slice(index * size, (index + 1) * size),
-  );
 }

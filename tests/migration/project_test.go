@@ -548,7 +548,7 @@ func testProjectReopening(t *testing.T, a identityAdmin) {
 	}
 	id, keeper := s.member(t, "project-reopening-keeper")
 	s.assign(t, p.ID, id, s.role(t, "Keeper", all("project.update", "membership.assign_roles", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "cycle.manage", "module.manage")...))
+		"list.create", "list.update", "list.delete", "trash.purge", "cycle.manage", "module.manage", "comment.moderate")...))
 	for _, permission := range []string{"page.view", "page.create", "comment.create", "attachment.create", "work_item.view", "work_item.view_field", "work_item.edit_field",
 		"work_item.create", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete"} {
 		a.state.AddGrant(t, s.roles(t)["Keeper"].ID, permission, "ALL", "")

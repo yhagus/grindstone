@@ -86,6 +86,8 @@ const (
 	AuditCycleUpdate                 AuditAction = "cycle.update"
 	AuditCycleDelete                 AuditAction = "cycle.delete"
 	AuditCycleStart                  AuditAction = "cycle.start"
+	AuditCycleClose                  AuditAction = "cycle.close"
+	AuditCycleTransfer               AuditAction = "cycle.transfer"
 	AuditCycleAddItems               AuditAction = "cycle.add_items"
 	AuditCycleRemoveItem             AuditAction = "cycle.remove_item"
 	AuditModuleCreate                AuditAction = "module.create"

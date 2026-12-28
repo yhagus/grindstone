@@ -97,7 +97,7 @@ func testMyWorkGroups(t *testing.T, a identityAdmin) {
 		s.newItem(t, s.list.ID, "Of others", assignment("", bob)+","+due(early))
 
 		want := myWork{today: "DAY-3", overdue: "DAY-2 DAY-1", upcoming: "FAR-1", noDueDate: "FAR-2", created: "DAY-7 DAY-6",
-			subscribed: "DAY-8 DAY-6 FAR-2 FAR-1 DAY-3 DAY-2 DAY-1", delegated: "DAY-7", completed: "FAR-3 DAY-4"}
+			subscribed: "DAY-8 DAY-6 FAR-2 FAR-1 DAY-3 DAY-2 DAY-1", delegated: "DAY-7", completed: "DAY-4"}
 		authHTTP(t, a.base, "PATCH", "me/preferences", `{"timeZone":"`+earlyZone+`"}`, token, 200, "")
 		s.requireMyWork(t, token, want)
 		// The same work items, for somebody whose day began later.

@@ -1,6 +1,9 @@
 package support
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // WakeNotifications ends the time for which the notifications of the user are set aside, as if
 // it had passed.
@@ -9,11 +12,11 @@ func (s *State) WakeNotifications(t *testing.T, userID string) {
 	s.exec(t, "UPDATE notifications SET snoozed_until = now() WHERE user_id = $1 AND snoozed_until > now()", userID)
 }
 
-// AgeNotifications makes the notifications of the user a day older, as if they had come before
-// the hour of the latest digest.
-func (s *State) AgeNotifications(t *testing.T, userID string) {
+// AgeNotifications makes the notifications of the user older. By a day it is as if they had come
+// before the hour of the latest digest, whichever that is.
+func (s *State) AgeNotifications(t *testing.T, userID string, by time.Duration) {
 	t.Helper()
-	s.exec(t, "UPDATE notifications SET created_at = created_at - interval '1 day' WHERE user_id = $1", userID)
+	s.exec(t, "UPDATE notifications SET created_at = created_at - make_interval(secs => $2) WHERE user_id = $1", userID, by.Seconds())
 }
 
 // AgeDigests makes the latest digest of the user a day older, as if the next one were due.

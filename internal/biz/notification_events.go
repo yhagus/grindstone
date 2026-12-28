@@ -46,8 +46,8 @@ func claimsOf(kind NotificationKind, userIDs []string, fields ...string) []Notif
 	return claims
 }
 
-// mentioned makes those of the users with ids who may view i follow it, and returns their
-// claims.
+// mentioned makes those of the users with ids who may view i, and one of the fields if there are
+// any, follow it, and returns their claims.
 func (n Notifier) mentioned(ctx context.Context, i WorkItem, ids []string, fields ...string) ([]NotificationClaim, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -55,15 +55,46 @@ func (n Notifier) mentioned(ctx context.Context, i WorkItem, ids []string, field
 	var viewers []string
 	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) error {
 		people, err := mentionable(ctx, r, i, ids)
-		for _, p := range people {
-			viewers = append(viewers, p.ID)
+		if err != nil || len(people) == 0 {
+			return err
 		}
-		return err
+		_, permits, err := NotificationSource{WorkspaceID: i.WorkspaceID, ItemID: i.ID}.permits(ctx, r)
+		if err != nil {
+			return err
+		}
+		for _, p := range people {
+			if permits(NotificationClaim{UserID: p.ID, Fields: fields}) {
+				viewers = append(viewers, p.ID)
+			}
+		}
+		return nil
 	})
 	if err != nil || len(viewers) == 0 {
 		return nil, err
 	}
 	return claimsOf(MentionNotification, viewers, fields...), n.Repo.FollowMentioned(ctx, i.WorkspaceID, i.ID, viewers)
+}
+
+// followingClaims tells each of the followers about entry as news of the work item. It leaves out
+// the changed fields that own returns for them, about which they have a more specific claim: when
+// they muted that, the field does not come back under another name.
+func followingClaims(entry WorkItemActivity, followers []string, own func(userID string) []string) []NotificationClaim {
+	if entry.Kind != ItemUpdated && entry.Kind != ItemTransitioned {
+		// Every other kind says something without its fields.
+		return claimsOf(SubscribedNotification, followers)
+	}
+	changed := make([]string, len(entry.Changes))
+	for i, c := range entry.Changes {
+		changed[i] = c.Identity()
+	}
+	var claims []NotificationClaim
+	for _, id := range followers {
+		if rest := without(changed, own(id)); len(rest) > 0 {
+			// What is left of a transition is a change like any other.
+			claims = append(claims, NotificationClaim{UserID: id, Kind: SubscribedNotification, Fields: rest, Change: ItemUpdated})
+		}
+	}
+	return claims
 }
 
 // workItemChanged tells the new assignees, those whom the description mentions now, and the
@@ -86,28 +117,26 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 		return err
 	}
 	switch entry.Kind {
-	case ItemCommented, CommentDeleted, ThreadResolved:
-		return nil // The event of the comment tells more.
+	case ItemCommented, CommentDeleted, ThreadResolved, ThreadReopened:
+		return nil // What concerns anybody comes with the event of the comment.
 	case CommentAssigned, CommentUnassigned, CommentAssignmentCompleted, CommentAssignmentReopened, CommentConverted:
 		return nil // Only an assignee hears of a follow-up, by the event of the comment.
 	}
 	var claims []NotificationClaim
-	var changed, mentions []string
-	kind := SubscribedNotification
+	var assigned, mentions, moved []string
 	for _, c := range entry.Changes {
-		changed = append(changed, c.Identity())
 		switch c.Identity() {
 		case AssigneesField:
-			added := without(storedReferenceIDs(c.After), storedReferenceIDs(c.Before))
+			assigned = without(storedReferenceIDs(c.After), storedReferenceIDs(c.Before))
 			// Who lost the assignment meanwhile has nothing to do any more.
-			added = slices.DeleteFunc(added, func(id string) bool { return !slices.Contains(referenceIDs(i.assigned()), id) })
-			claims = append(claims, claimsOf(AssignedItemNotification, added, AssigneesField)...)
+			current := slices.DeleteFunc(slices.Clone(assigned), func(id string) bool { return !slices.Contains(referenceIDs(i.assigned()), id) })
+			claims = append(claims, claimsOf(AssignedItemNotification, current, AssigneesField)...)
 		case DescriptionField:
 			before, _ := c.Before.(string)
 			after, _ := c.After.(string)
-			mentions = addedReferences(before, after).mentions
+			mentions = canonicalIDs(addedReferences(before, after).mentions)
 		case StatusItemField:
-			kind = StatusNotification
+			moved = []string{StatusItemField}
 		}
 	}
 	mentioned, err := n.mentioned(ctx, i, mentions, DescriptionField)
@@ -116,11 +145,19 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 	}
 	claims = append(claims, mentioned...)
 	if entry.Kind != ItemCreated {
-		// Every other kind says something without its fields.
-		if entry.Kind != ItemUpdated {
-			changed = nil
+		if len(moved) > 0 {
+			claims = append(claims, claimsOf(StatusNotification, followers)...)
 		}
-		claims = append(claims, claimsOf(kind, followers, changed...)...)
+		claims = append(claims, followingClaims(entry, followers, func(userID string) []string {
+			own := slices.Clone(moved)
+			if slices.Contains(assigned, userID) {
+				own = append(own, AssigneesField)
+			}
+			if slices.Contains(mentions, userID) {
+				own = append(own, DescriptionField)
+			}
+			return own
+		})...)
 	}
 	source := NotificationSource{WorkspaceID: i.WorkspaceID, ItemID: i.ID, ActivityID: entry.ID, Change: entry.Kind, ActorID: entry.Actor.ID}
 	return n.Notify(ctx, source, eventID, claims)
@@ -159,7 +196,9 @@ func (n Notifier) commentCreated(ctx context.Context, eventID string, about Comm
 		return err
 	}
 	replied := slices.DeleteFunc(authors, func(id string) bool { return !slices.Contains(followers, id) })
-	claims = slices.Concat(claims, claimsOf(ReplyNotification, replied), claimsOf(SubscribedNotification, followers))
+	// Whoever muted a mention or a reply does not get it as news of the work item instead.
+	others := without(followers, slices.Concat(canonicalIDs(about.MentionedIDs), replied))
+	claims = slices.Concat(claims, claimsOf(ReplyNotification, replied), claimsOf(SubscribedNotification, others))
 	return n.Notify(ctx, about.source(ItemCommented), eventID, claims)
 }
 

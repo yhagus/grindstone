@@ -57,6 +57,11 @@ var groups = []group{
 	// In this build roles can grant what the product does not offer yet, such as
 	// permissions with a condition or a field.
 	{name: "resource-fixture", specs: `web/tests/resource-fixture/[^/]+\.spec\.ts$`, serve: (*app).serveResourceFixture},
+	// Chromium without a window has no push service, so the specs stand in for it. The worker
+	// looks for due dates every second instead of every minute.
+	{name: "push", specs: `web/tests/push/[^/]+\.spec\.ts$`, settings: []string{
+		"VAPID_PRIVATE_KEY=febaa37c5a25015c72015f4393e6d510126f7c901622031e355c9f1994402ca9",
+		"VAPID_SUBJECT=mailto:admin@acme.internal", "NOTIFICATION_INTERVAL=1s"}},
 	{name: "proxy", specs: `web/tests/proxy/[^/]+\.spec\.ts$`, serve: (*app).serveEcho},
 }
 

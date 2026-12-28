@@ -9,6 +9,7 @@ import {
   createWorkItem,
   createWorkplace,
   deleteCustomField,
+  scrollThrough,
 } from "./support/workItems";
 import { assignRoles, readRoles } from "./support/workspaceRoles";
 import { addMember, createWorkspace } from "./support/workspaces";
@@ -60,9 +61,6 @@ const LANGUAGES = [
     sortField: (position: number) => `Sort field ${position}`,
     direction: "Direction",
     descending: "Descending",
-    next: "Next",
-    previous: "Previous",
-    page: (page: number) => `Page ${page} of 3`,
     chooseItem: "Choose ATL-43",
     oneChosen: "1 work item chosen",
   },
@@ -112,9 +110,6 @@ const LANGUAGES = [
     sortField: (position: number) => `Bidang urutan ${position}`,
     direction: "Arah",
     descending: "Turun",
-    next: "Berikutnya",
-    previous: "Sebelumnya",
-    page: (page: number) => `Halaman ${page} dari 3`,
     chooseItem: "Pilih ATL-43",
     oneChosen: "1 item kerja dipilih",
   },
@@ -232,7 +227,7 @@ for (const text of LANGUAGES) {
       await expect(shownKeys(page)).toHaveCount(0);
     });
 
-    test("shows each of many work items with equal values once across the pages", async ({
+    test("shows each of many work items with equal values once while more of them load", async ({
       page,
       request,
     }) => {
@@ -240,7 +235,7 @@ for (const text of LANGUAGES) {
       const workspace = await createWorkspace(request, owner);
       const effort = { key: "effort", name: "Effort", type: "number" } as const;
       const { listId } = await createWorkplace(request, workspace, owner, [effort], () =>
-        Array.from({ length: 45 }, (_, index) => ({
+        Array.from({ length: 65 }, (_, index) => ({
           title: "Import the contacts",
           customFields: { effort: index % 2 === 0 ? "8" : "3" },
         })),
@@ -257,47 +252,34 @@ for (const text of LANGUAGES) {
       await second.getByLabel(text.direction).selectOption({ label: text.descending });
 
       // Those with 8 are the odd ones. Equal ones come the newest first.
-      await expect(shownKeys(page)).toHaveText(
-        "45 43 41 39 37 35 33 31 29 27 25 23 21 19 17 15 13 11 9 7"
-          .split(" ")
-          .map((n) => `ATL-${n}`),
-      );
+      const [odd = [], even = []] = [
+        "65 63 61 59 57 55 53 51 49 47 45 43 41 39 37 35 33 31 29 27 25 23 21 19 17 15 13 11 9 7 5 3 1",
+        "64 62 60 58 56 54 52 50 48 46 44 42 40 38 36 34 32 30 28 26 24 22 20 18 16 14 12 10 8 6 4 2",
+      ].map((numbers) => numbers.split(" ").map((n) => `ATL-${n}`));
+      await expect(shownKeys(page).first()).toHaveText("ATL-65");
+      const table = page.getByRole("table");
+      await expect(table).toHaveAttribute("aria-rowcount", "66");
       await page.getByLabel(text.chooseItem).check();
-      await page.getByRole("button", { name: text.next }).click();
-      const secondPage = "5 3 1 44 42 40 38 36 34 32 30 28 26 24 22 20 18 16 14 12"
-        .split(" ")
-        .map((n) => `ATL-${n}`);
-      await expect(shownKeys(page)).toHaveText(secondPage);
-      await expect(page.getByText(text.oneChosen)).toBeVisible();
 
-      const opened = page.locator("a[href*='item=ATL-42']");
-      await opened.click();
-      await expect(page).toHaveURL(/item=ATL-42/);
-      await page.goBack();
-      await expect(opened).toBeFocused();
-      await expect(shownKeys(page)).toHaveText(secondPage);
-
-      // Somebody adds one that belongs on the first page, which must not push another onto two pages.
+      // Somebody adds one that belongs at the start, which must not push another into what loads later.
       const added = { listId, title: "Export the contacts", customFields: { effort: "8" } };
       await createWorkItem(request, workspace, owner, added);
-      await page.getByRole("button", { name: text.next }).click();
-      await expect(shownKeys(page)).toHaveText(["ATL-10", "ATL-8", "ATL-6", "ATL-4", "ATL-2"]);
-      await expect(page.getByText(text.page(3))).toBeVisible();
-      await page.getByRole("button", { name: text.previous }).click();
-      await expect(shownKeys(page)).toHaveText(secondPage);
+      expect(await scrollThrough(page, shownKeys(page), "ATL-2")).toEqual([...odd, ...even]);
+      await expect(page.getByLabel(text.chooseItem)).toBeChecked();
+      await expect(page.getByText(text.oneChosen)).toBeVisible();
 
-      // A reload counts the pages from the start, so that the new one has its place.
-      await page.getByRole("button", { name: text.next }).click();
-      await expect(page).toHaveURL(/page=3/);
+      const opened = page.locator("a[href*='item=ATL-12']");
+      await opened.click();
+      await expect(page).toHaveURL(/item=ATL-12/);
+      await page.goBack();
+      await expect(opened).toBeFocused();
+      await expect(opened).toBeInViewport({ ratio: 1 });
+
+      // A reload starts again, so that the new one has its place.
       await page.reload();
-      await expect(shownKeys(page)).toHaveText([
-        "ATL-12",
-        "ATL-10",
-        "ATL-8",
-        "ATL-6",
-        "ATL-4",
-        "ATL-2",
-      ]);
+      await expect(table).toHaveAttribute("aria-rowcount", "67");
+      const all = await scrollThrough(page, shownKeys(page), "ATL-2");
+      expect(all).toEqual(["ATL-66", ...odd, ...even]);
     });
 
     test("finds with one link what is due today for each of two people in their own time zone", async ({

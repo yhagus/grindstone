@@ -1,101 +1,107 @@
 <script setup lang="ts">
 import { workItemViewMessages } from "~/messages/workItemViews";
-import type { WorkItemLayoutProps } from "~/utils/workItemLayouts";
+import type { WorkItemLayoutProps, WorkItemPlace } from "~/utils/workItemLayouts";
 
 /**
- * Loads which groups the work items have, for a layout that shows them in groups. The default slot draws them,
- * each with a `<WorkItemGroupItems>`, which loads its own work items. Key this by `groupBy`. `statuses` are
- * those that have a group even without work items.
+ * Loads the work items of a layout with `useWorkItemPages()` and names their groups. The default slot draws
+ * them. Without a field to group by, it gets one group without a name. Key this by `groupBy`. `statuses` are
+ * those that have a group even without work items. The keyboard skips what is in `closedGroups`.
  */
-const props = defineProps<WorkItemLayoutProps & { statuses?: readonly WorkflowStatus[] }>();
-const emit = defineEmits<{ shown: [items: readonly WorkItem[]]; failed: [error: unknown] }>();
+const props = defineProps<
+  WorkItemLayoutProps & {
+    statuses?: readonly WorkflowStatus[];
+    closedGroups?: ReadonlySet<string>;
+  }
+>();
+const emit = defineEmits<{
+  shown: [places: readonly WorkItemPlace[]];
+  failed: [error: unknown];
+  refused: [fields: readonly string[]];
+}>();
 defineSlots<{
-  default(props: { groups: readonly WorkItemGroup[] }): unknown;
+  default(props: {
+    groups: readonly WorkItemGroup[];
+    loadMore: (groupValue: string) => Promise<void>;
+  }): unknown;
   failure(): unknown;
   empty(): unknown;
 }>();
 
 const messages = useMessages(workItemViewMessages);
-const queryWorkItems = useWorkItemQuery(props.workspaceId);
 const { groupBy, workspaceId, place } = props;
-const name = `${props.name}:groups:${groupBy}`;
-
-const { data, error, refresh } = useAsyncData(
-  name,
-  // The groups come with any part of the work items.
-  () => queryWorkItems({ ...props.query, groupBy, limit: 1 }),
-  { deep: false, watch: [() => props.query] },
-);
-watch(error, (current) => emit("failed", current?.cause));
-
-/** The work items on the screen, by the value of their group. */
-const itemsOf = shallowReactive(new Map<string, readonly WorkItem[]>());
-const checks = ref(0);
-provideWorkItemGroups({
-  workspaceId,
-  name,
-  groupBy,
-  query: toRef(props, "query"),
-  checks,
-  report: (value, items) => itemsOf.set(value, items),
+const pages = useWorkItemPages(workspaceId, {
+  readQuery: () => props.query,
+  readGroupBy: () => groupBy,
+  readFields: () => props.properties?.filter((key) => !isListedProperty(key)) ?? [],
 });
+const { parts, total, failure, refusedFields } = pages;
+watch(failure, (current) => emit("failed", current));
+watch(refusedFields, (fields) => emit("refused", fields));
 
-const counted = computed(() => {
-  const found = data.value?.groups ?? [];
-  const values = new Set(props.statuses?.map(({ id }) => id));
-  const ordered = [...values].map((value) => ({
-    value,
-    count: found.find((group) => group.value === value)?.count ?? 0,
-  }));
-  return [...ordered, ...found.filter(({ value }) => !values.has(value))];
+const ordered = computed((): readonly WorkItemPart[] => {
+  const found = parts.value ?? [];
+  const statusIds = props.statuses?.map(({ id }) => id) ?? [];
+  const ofStatuses = statusIds.map(
+    (value): WorkItemPart =>
+      found.find((part) => part.value === value) ?? {
+        value,
+        count: 0,
+        items: [],
+        hasMore: false,
+        isLoading: false,
+        failure: undefined,
+      },
+  );
+  return [...ofStatuses, ...found.filter(({ value }) => !statusIds.includes(value))];
 });
-const describeGroup = useGroupNames(workspaceId, place, groupBy, () =>
-  counted.value.map(({ value }) => value),
-);
+const describeGroup = groupBy
+  ? useGroupNames(workspaceId, place, groupBy, () => ordered.value.map(({ value }) => value))
+  : () => ({ name: "" });
 const groups = computed(() =>
-  counted.value.map((group) => ({
-    ...group,
-    ...describeGroup(group.value, itemsOf.get(group.value) ?? []),
-  })),
+  ordered.value.map((part) => ({ ...part, ...describeGroup(part.value, part.items ?? []) })),
 );
 
-const shown = computed(() => {
-  // A work item with several values is in several groups.
-  const items = groups.value.flatMap(({ value }) => itemsOf.get(value) ?? []);
-  return [...new Map(items.map((item) => [item.id, item])).values()];
-});
-watch(shown, (items) => emit("shown", items), { immediate: true });
+const places = computed(() =>
+  ordered.value.flatMap(({ value, items = [] }) =>
+    props.closedGroups?.has(value)
+      ? []
+      : items.map((item): WorkItemPlace => ({ key: toPlaceKey(value, item.id), item })),
+  ),
+);
+watch(places, (current) => emit("shown", current), { immediate: true });
 
-let lastCheck = 0;
-
-/** What is there stays when the API cannot say what is there now. */
-async function checkAgain(): Promise<void> {
-  if (error.value) return refresh();
-  const check = ++lastCheck;
-  const asked = props.query;
-  checks.value += 1;
-  try {
-    const current = await queryWorkItems({ ...asked, groupBy, limit: 1 });
-    // Something else may have loaded newer groups.
-    if (check === lastCheck && props.query === asked) data.value = current;
-  } catch {
-    // The next check asks again.
-  }
+/** The group that goes on after the place, as long as that is its last one. */
+function findPartToExtend(placeKey: string): WorkItemPart | undefined {
+  return ordered.value.find(({ value, items, hasMore }) => {
+    const last = items?.at(-1);
+    return hasMore && last && toPlaceKey(value, last.id) === placeKey;
+  });
 }
-onScopeDispose(onTabReturn(() => void checkAgain()));
 
-defineExpose({ checkAgain, showFirstPage: checkAgain });
+const { checkAgain, replaceItem, forgetItem, holdPlace } = pages;
+defineExpose({
+  checkAgain,
+  showFirstPage: checkAgain,
+  replaceItem,
+  forgetItem,
+  holdPlace,
+  hasMoreAfter: (placeKey: string) => findPartToExtend(placeKey) !== undefined,
+  async loadMoreAfter(placeKey: string) {
+    const part = findPartToExtend(placeKey);
+    if (part) await pages.loadMore(part.value);
+  },
+});
 </script>
 
 <template>
-  <template v-if="error">
+  <template v-if="failure">
     <slot v-if="isRefused" name="failure" />
-    <LoadFailure v-else :error="error.cause" @retry="refresh" />
+    <LoadFailure v-else :error="failure" @retry="pages.retry" />
   </template>
-  <div v-else-if="data" class="space-y-4">
-    <WorkItemTotal :total="data.total" />
-    <slot v-if="data.total === 0" name="empty" />
-    <slot :groups="groups" />
+  <div v-else-if="parts" class="space-y-4">
+    <WorkItemTotal :total="total" />
+    <slot v-if="total === 0" name="empty" />
+    <slot :groups="groups" :load-more="pages.loadMore" />
   </div>
   <p v-else role="status" class="text-muted-foreground">{{ messages.groupBy.loading }}</p>
 </template>

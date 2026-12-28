@@ -3,43 +3,14 @@ import { workItemMessages } from "~/messages/workItems";
 import { workItemViewMessages } from "~/messages/workItemViews";
 
 /** The work items with one value of the field that groups them. */
-export interface WorkItemGroup {
-  /** What the API calls the group: an ID, a day or a word. Empty for the group without a value. */
-  value: string;
+export interface WorkItemGroup extends WorkItemPart {
   name: string;
-  /** Of all its work items, not only of those on the screen. */
-  count: number;
   color?: string;
   /** Only in groups by status. */
   status?: WorkItem["status"];
 }
 
-/** What a group shares with the others, for `<WorkItemGroupItems>`. */
-export interface WorkItemGroupLoader {
-  workspaceId: string;
-  /** Begins the keys of the loaded data. */
-  name: string;
-  groupBy: string;
-  query: Readonly<Ref<WorkItemQuery>>;
-  /** Counts how often the groups were asked to load again what they show. */
-  checks: Readonly<Ref<number>>;
-  /** Tells which work items of the group are on the screen. */
-  report(value: string, items: readonly WorkItem[]): void;
-}
-
-const GROUP_LOADER: InjectionKey<WorkItemGroupLoader> = Symbol("work item groups");
-
-export function provideWorkItemGroups(loader: WorkItemGroupLoader): void {
-  provide(GROUP_LOADER, loader);
-}
-
-export function useWorkItemGroupLoader(): WorkItemGroupLoader {
-  const loader = inject(GROUP_LOADER);
-  if (!loader) throw new Error("There are no groups of work items around this component.");
-  return loader;
-}
-
-type GroupLook = Omit<WorkItemGroup, "value" | "count">;
+type GroupLook = Omit<WorkItemGroup, keyof WorkItemPart>;
 
 /**
  * Names the groups by the field `key`, which stays the same. The API gives only values. Some of them can be

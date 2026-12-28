@@ -297,15 +297,15 @@ A list opens a work item over its own page, with `?item=ATL-142` in the address.
 
 - `useWorkItemDisplay()` has what the account remembers: the presentation (side panel, dialog or full page), the order of the properties and the folded sections. A narrow screen always shows the work item on the full screen.
 - `<WorkItemFrame>` shows it. The presentations differ only in their styles, so that switching keeps what the user typed. Do not give one of them elements of its own around `<WorkItemDetails>`.
-- `useWorkItemBrowsing()` selects, opens and closes the work items of a list and moves through them. It announces what is possible with `announceWorkItemNavigation()`, for the keys J, K, Enter and Escape in `useCommands()` and for `<DashboardFrame>`, which takes what is covered out of reach.
+- `useWorkItemBrowsing()` selects, opens and closes the work items of a list and moves through them, also into what is not loaded yet. It selects a place and not a work item, because one with several values is in several groups. It announces what is possible with `announceWorkItemNavigation()`, for the keys J, K, Enter and Escape in `useCommands()` and for `<DashboardFrame>`, which takes what is covered out of reach.
 - Each section of `<WorkItemDetails>` is a `<WorkItemSection>` with a name in `WorkItemSectionName`. Its content stays on the page while it is folded. `useSectionReveal()` opens it from inside, as `findControls(key)` and an edit that is not saved do.
 - A new property goes into `properties` of `<WorkItemProperties>`, under a key that the API knows, and into the template below. What the user can do with the whole work item goes into the header of `<WorkItemDetails>`.
-- `useWorkItemSelection()` holds up to 100 work items that the user chose in a list, also from other pages of it. `<WorkItemBulkActions>` has a button for each thing to do with them, and `<ChosenWorkItems>` names them in its dialogs.
+- `useWorkItemSelection()` holds up to 100 work items that the user chose in a list, also when they are no longer on the page. `<WorkItemBulkActions>` has a button for each thing to do with them, and `<ChosenWorkItems>` names them in its dialogs.
 - `<WorkItemTaskDialog>` archives work items, brings them back or moves them to the Trash, for the open one as for those chosen in a list. `useWorkItemTask()` sends one request for each, parents first, and keeps the reason of each that failed. Those stay chosen. An archived work item is read only: `isReadOnly` of the open work item says so, because `editableFields` and `transitions` ignore it.
 
 To edit and create them:
 
-- `useOpenWorkItem(workspaceId, readKey)` owns the open work item: it finds it, sends its changes one after the other and loads the current state after a refusal. `<WorkItemDetails>` shows it. Both know nothing about the page, so the frame over a list uses them too. Whoever holds them adds a `<LeaveConfirmation>` with `finishSaving`, which saves what the user was still typing and asks only about what cannot be saved.
+- `useOpenWorkItem(workspaceId, readKey)` owns the open work item: it finds it, sends its changes one after the other and loads the current state after a refusal. `<WorkItemDetails>` shows it. Both know nothing about the page, so the frame over a list uses them too. A cell of a list passes the work item that it has as `readKnown`, and nothing is loaded before a change needs it. Whoever holds them adds a `<LeaveConfirmation>` with `finishSaving`, which saves what the user was still typing and asks only about what cannot be saved.
 - `useWorkItemEdit(openItem, fields)` edits fields that belong together, and `<WorkItemProperty>` is the frame around their controls. It saves once the focus leaves, or at once with `commit()`. An edit that the API refused stays, with the reason and the choice to save or discard it. After somebody else changed the same field, nothing is saved before the user decides.
 - A field that is absent from the answer does not appear. One that is not in `editableFields` is text. A date is missing there while the user may not view the other date, and the primary assignee while they may not view the assignees.
 - The value of a custom field stands beside the standard ones, under a name such as `customFields.effort`, which `toCustomFieldPath()` makes. `toWorkItemChange()` turns the names back into the object that the API takes. `<WorkItemCustomFieldProperty>` edits one.
@@ -323,7 +323,7 @@ To edit and create them:
 
 ### Filters and queries
 
-Work items always come from `POST …/work-item-query`, through `useWorkItemQuery()`, with or without a filter. `createCursorPages()` makes numbered pages of its cursors: each page starts right after the last item of the one before, so that nothing is shown twice or left out while others add work items. A page that opens from its address is found from the start, with one request for every five pages on the way.
+Work items always come from `POST …/work-item-query`, through `useWorkItemQuery()`, with or without a filter. `useWorkItemPages()` loads them for every [layout](#saved-views).
 
 - `app/utils/workItemExpressions.ts` holds a filter without any interface: its type as the API takes and stores it, the tree that somebody edits, the address and the paths of a refusal. `app/utils/workItemQueryFields.ts` says which fields there are and how they compare. It repeats `internal/biz/work_item_query_field.go`, so change both.
 - `<WorkItemFilterBuilder>` edits an expression wherever one is needed. The model changes when the user applies the edit. Give it the paths that `readQueryProblems()` finds in a refusal, and it marks these conditions and moves the focus there. A condition about a field that is gone, or that the user may not view, stays with its key until the user repairs or removes it.
@@ -339,14 +339,24 @@ The first tab of a page of work items shows everything and is not saved. The oth
 - `app/utils/savedViews.ts` turns a view into the texts of the address and back. A new part of a definition needs a member of `ViewState` and `ViewTexts` there, and its place in `TEXT_OF` of `useOpenView()`. `toViewDefinition()` keeps what it does not know.
 - `<WorkItemViewTabs>` shows the tabs, `useViewActions()` holds what the menu of the open one offers, `<WorkItemViewDialog>` asks for names, confirmations and the order, and `<WorkItemViewNotice>` says what is unsaved, out of date, broken or gone.
 - The API lists the broken parts of a view in `problems` and refuses its query. `<WorkItemQueryControls>` marks each of them, for the filter, order and groups from the refusal and for the properties from `problems`.
-- `app/utils/workItemProperties.ts` says which properties a list can show and which ones a layout shows by itself. `<WorkItemRow>` writes their values.
+- `app/utils/workItemProperties.ts` says which properties a list can show and which ones a layout shows by itself. Custom fields can be shown too. `describeProperty()` of `useWorkItemContext()` writes their values.
 
 Each layout is a component in `WORK_ITEM_LAYOUTS` of `app/utils/workItemLayouts.ts`. To add one:
 
-1. Write a component that takes `WorkItemLayoutProps`, sends `shown` and `failed`, has the slots `failure` and `empty`, and exposes `WorkItemLayoutControl`. `<WorkItemBoardLayout>` is an example.
+1. Write a component that takes `WorkItemLayoutProps`, sends `shown`, `failed` and `refused`, has the slots `failure` and `empty`, and exposes `WorkItemLayoutControl`. The element around each work item has its place as `data-place`. `<WorkItemBoardLayout>` is an example.
 2. Register it in `WORK_ITEM_LAYOUTS`. Its name and icon are there already, and the switch above the work items offers it from then on. Until then, a view with this layout shows a List and says why.
 
-A layout loads its work items with `useWorkItemQuery()`. `<WorkItemGroups>` loads and names the groups for one that has them, each with the count of the API, and `<WorkItemGroupItems>` the work items of a group once it comes into sight. `useWorkItemContext()` has what the page knows of single work items: which one is selected or chosen, and the names behind their IDs. `<WorkItemEntry>` shows one as a row or a card with all of that.
+A layout loads its work items with `useWorkItemPages()`, usually through `<WorkItemGroups>`, which also names the groups. The module holds each work item once and every group as a list of IDs:
+
+- It starts with one request, also for all groups together, and goes on by cursor with `loadMore(group)`. The API allows 100 requests a minute, so call that only for what comes into sight.
+- `replaceItem()` shows a newer state of a work item everywhere, `forgetItem()` takes one out, and `checkAgain()` loads again as much as is loaded. What the user has loaded and chosen stays. Calls that come while a check runs lead to one more check together.
+- `holdPlace()` keeps a work item where it is while the user is at it, although it no longer matches the filter or belongs to another group since an edit. It moves once they leave. `useHeldPlace()` follows the focus for that.
+
+The List is `<WorkItemRows>`. Only the rows near the screen are on the page, with `useWindowVirtualizer()` of `@tanstack/vue-virtual`, which measures rows of different heights and adds nothing to look at. The row that the user is at stays on the page wherever they scroll, so that it keeps the focus. The rows keep their place on the screen when something above them loads or changes its height. Without room for a column for each property, the values wrap below the title, so nothing scrolls sideways.
+
+`<WorkItemCell>` shows one property of a work item, for a row as for a spreadsheet, and opens `<WorkItemCellEditor>` for whoever may change it. That holds the editor of the details in a popover, through `<WorkItemPropertyEditor>`. Closing it saves, and an edit that was refused keeps it open with the reason, the input and the present value.
+
+`useWorkItemContext()` has what the page knows of single work items: which one is selected or chosen, the names behind their IDs, and what the user may change. `<WorkItemEntry>` shows one as a card on the Board with all of that.
 
 ### Work item settings
 

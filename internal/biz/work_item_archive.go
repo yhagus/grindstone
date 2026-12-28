@@ -13,6 +13,17 @@ type branchReader interface {
 	hierarchyReader
 	// WorkItems is relationshipReader.WorkItems.
 	WorkItems(ctx context.Context, workspaceID string, ids []string) ([]WorkItem, error)
+	// BranchItems returns the work items with ids of the workspace, however many there are, in
+	// the order of their creation. One in the Trash is not among them.
+	BranchItems(ctx context.Context, workspaceID string, ids []string) ([]BranchItem, error)
+}
+
+// BranchItem is as much of a work item as decides whether a change of one above takes it
+// along.
+type BranchItem struct {
+	Resource
+	// ArchivedAt is nil unless the work item is set aside.
+	ArchivedAt *time.Time
 }
 
 // itemArchiver sets work items aside.
@@ -76,7 +87,7 @@ func (uc WorkItemUsecase) setArchived(ctx context.Context, actor Actor, workspac
 			saved = before
 			return nil
 		}
-		along, err := readAlong(ctx, w, actor, workspace.ID, id, ArchiveWorkItem, func(i WorkItem) bool {
+		along, err := readAlong(ctx, w, actor, workspace.ID, id, ArchiveWorkItem, func(i BranchItem) bool {
 			if archived {
 				return i.ArchivedAt == nil
 			}
@@ -124,12 +135,12 @@ func lockBranch(ctx context.Context, w branchLocker, actor Actor, workspaceID, i
 // readAlong returns the IDs of the work items below the one with id, at any depth, that
 // takes chooses. It returns HiddenSubItems unless the actor may view each of these and holds
 // permission there.
-func readAlong(ctx context.Context, r branchReader, actor Actor, workspaceID, id, permission string, takes func(WorkItem) bool) ([]string, error) {
+func readAlong(ctx context.Context, r branchReader, actor Actor, workspaceID, id, permission string, takes func(BranchItem) bool) ([]string, error) {
 	below, err := r.Descendants(ctx, workspaceID, []string{id})
 	if err != nil {
 		return nil, err
 	}
-	items, err := r.WorkItems(ctx, workspaceID, below)
+	items, err := r.BranchItems(ctx, workspaceID, below)
 	if err != nil {
 		return nil, err
 	}
@@ -137,13 +148,17 @@ func readAlong(ctx context.Context, r branchReader, actor Actor, workspaceID, id
 	if err != nil {
 		return nil, err
 	}
-	items = slices.DeleteFunc(items, func(i WorkItem) bool { return !takes(i) })
+	var along []string
 	for _, i := range items {
-		if rights := state.DecideOn(actor.UserID, i.resource()); !rights.Allows(ViewWorkItem) || !rights.Allows(permission) {
+		if !takes(i) {
+			continue
+		}
+		if rights := state.DecideOn(actor.UserID, i.Resource); !rights.Allows(ViewWorkItem) || !rights.Allows(permission) {
 			return nil, HiddenSubItems
 		}
+		along = append(along, i.ID)
 	}
-	return workItemIDs(items), nil
+	return along, nil
 }
 
 // requireUnarchived returns WorkItemArchived when one of items is set aside.

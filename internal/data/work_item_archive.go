@@ -10,6 +10,18 @@ import (
 	"grindstone/internal/biz"
 )
 
+func (w workspaceWriter) BranchItems(ctx context.Context, workspaceID string, ids []string) ([]biz.BranchItem, error) {
+	rows, err := findPlacedWorkItems(w.tx.WithContext(ctx), "work_items.workspace_id = ? AND work_items.id = ANY(?::uuid[]) AND work_items.deletion_id IS NULL", workspaceID, anyOf(ids))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]biz.BranchItem, len(rows))
+	for i, row := range rows {
+		items[i] = biz.BranchItem{Resource: row.resource(), ArchivedAt: row.ArchivedAt}
+	}
+	return items, nil
+}
+
 func (w workspaceWriter) SetArchived(ctx context.Context, workspaceID string, ids []string, archived bool, actorID string, at time.Time) ([]biz.RecordedActivity, error) {
 	kind, change := biz.ItemUnarchived, "archived_at = NULL"
 	if archived {

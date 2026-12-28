@@ -272,6 +272,9 @@ func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 	}
 	view := workItemView(i)
 	view.IsFollowing = new(i.Following())
+	if source := i.Source(); source != nil {
+		view.SourceComment = &v1.WorkItemView_SourceComment{Id: source.ID, ThreadId: source.ThreadID, ItemId: source.Item.ID, ItemKey: source.Item.Key, ItemTitle: source.Item.Title}
+	}
 	if view.CustomFields, err = customFieldViews(i); err != nil {
 		return nil, err
 	}

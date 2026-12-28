@@ -19,18 +19,23 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CommentService_ListCommentThreads_FullMethodName    = "/api.workspace.v1.CommentService/ListCommentThreads"
-	CommentService_GetCommentThread_FullMethodName      = "/api.workspace.v1.CommentService/GetCommentThread"
-	CommentService_ListCommentReplies_FullMethodName    = "/api.workspace.v1.CommentService/ListCommentReplies"
-	CommentService_CreateComment_FullMethodName         = "/api.workspace.v1.CommentService/CreateComment"
-	CommentService_UpdateComment_FullMethodName         = "/api.workspace.v1.CommentService/UpdateComment"
-	CommentService_DeleteComment_FullMethodName         = "/api.workspace.v1.CommentService/DeleteComment"
-	CommentService_AddCommentReaction_FullMethodName    = "/api.workspace.v1.CommentService/AddCommentReaction"
-	CommentService_RemoveCommentReaction_FullMethodName = "/api.workspace.v1.CommentService/RemoveCommentReaction"
-	CommentService_PinCommentThread_FullMethodName      = "/api.workspace.v1.CommentService/PinCommentThread"
-	CommentService_UnpinCommentThread_FullMethodName    = "/api.workspace.v1.CommentService/UnpinCommentThread"
-	CommentService_ResolveCommentThread_FullMethodName  = "/api.workspace.v1.CommentService/ResolveCommentThread"
-	CommentService_ReopenCommentThread_FullMethodName   = "/api.workspace.v1.CommentService/ReopenCommentThread"
+	CommentService_ListCommentThreads_FullMethodName        = "/api.workspace.v1.CommentService/ListCommentThreads"
+	CommentService_GetCommentThread_FullMethodName          = "/api.workspace.v1.CommentService/GetCommentThread"
+	CommentService_ListCommentReplies_FullMethodName        = "/api.workspace.v1.CommentService/ListCommentReplies"
+	CommentService_CreateComment_FullMethodName             = "/api.workspace.v1.CommentService/CreateComment"
+	CommentService_UpdateComment_FullMethodName             = "/api.workspace.v1.CommentService/UpdateComment"
+	CommentService_DeleteComment_FullMethodName             = "/api.workspace.v1.CommentService/DeleteComment"
+	CommentService_AddCommentReaction_FullMethodName        = "/api.workspace.v1.CommentService/AddCommentReaction"
+	CommentService_RemoveCommentReaction_FullMethodName     = "/api.workspace.v1.CommentService/RemoveCommentReaction"
+	CommentService_PinCommentThread_FullMethodName          = "/api.workspace.v1.CommentService/PinCommentThread"
+	CommentService_UnpinCommentThread_FullMethodName        = "/api.workspace.v1.CommentService/UnpinCommentThread"
+	CommentService_ResolveCommentThread_FullMethodName      = "/api.workspace.v1.CommentService/ResolveCommentThread"
+	CommentService_ReopenCommentThread_FullMethodName       = "/api.workspace.v1.CommentService/ReopenCommentThread"
+	CommentService_AssignComment_FullMethodName             = "/api.workspace.v1.CommentService/AssignComment"
+	CommentService_UnassignComment_FullMethodName           = "/api.workspace.v1.CommentService/UnassignComment"
+	CommentService_CompleteCommentAssignment_FullMethodName = "/api.workspace.v1.CommentService/CompleteCommentAssignment"
+	CommentService_ReopenCommentAssignment_FullMethodName   = "/api.workspace.v1.CommentService/ReopenCommentAssignment"
+	CommentService_ConvertComment_FullMethodName            = "/api.workspace.v1.CommentService/ConvertComment"
 )
 
 // CommentServiceClient is the client API for CommentService service.
@@ -54,6 +59,14 @@ type CommentServiceClient interface {
 	UnpinCommentThread(ctx context.Context, in *UnpinCommentThreadRequest, opts ...grpc.CallOption) (*CommentThread, error)
 	ResolveCommentThread(ctx context.Context, in *ResolveCommentThreadRequest, opts ...grpc.CallOption) (*CommentThread, error)
 	ReopenCommentThread(ctx context.Context, in *ReopenCommentThreadRequest, opts ...grpc.CallOption) (*CommentThread, error)
+	// AssignComment asks one person to follow a comment up, instead of whoever was asked before.
+	AssignComment(ctx context.Context, in *AssignCommentRequest, opts ...grpc.CallOption) (*CommentView, error)
+	UnassignComment(ctx context.Context, in *UnassignCommentRequest, opts ...grpc.CallOption) (*CommentView, error)
+	// CompleteCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+	CompleteCommentAssignment(ctx context.Context, in *CompleteCommentAssignmentRequest, opts ...grpc.CallOption) (*CommentView, error)
+	ReopenCommentAssignment(ctx context.Context, in *ReopenCommentAssignmentRequest, opts ...grpc.CallOption) (*CommentView, error)
+	// ConvertComment creates a work item from a comment, once for each conversion key.
+	ConvertComment(ctx context.Context, in *ConvertCommentRequest, opts ...grpc.CallOption) (*WorkItemView, error)
 }
 
 type commentServiceClient struct {
@@ -184,6 +197,56 @@ func (c *commentServiceClient) ReopenCommentThread(ctx context.Context, in *Reop
 	return out, nil
 }
 
+func (c *commentServiceClient) AssignComment(ctx context.Context, in *AssignCommentRequest, opts ...grpc.CallOption) (*CommentView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CommentView)
+	err := c.cc.Invoke(ctx, CommentService_AssignComment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *commentServiceClient) UnassignComment(ctx context.Context, in *UnassignCommentRequest, opts ...grpc.CallOption) (*CommentView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CommentView)
+	err := c.cc.Invoke(ctx, CommentService_UnassignComment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *commentServiceClient) CompleteCommentAssignment(ctx context.Context, in *CompleteCommentAssignmentRequest, opts ...grpc.CallOption) (*CommentView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CommentView)
+	err := c.cc.Invoke(ctx, CommentService_CompleteCommentAssignment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *commentServiceClient) ReopenCommentAssignment(ctx context.Context, in *ReopenCommentAssignmentRequest, opts ...grpc.CallOption) (*CommentView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CommentView)
+	err := c.cc.Invoke(ctx, CommentService_ReopenCommentAssignment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *commentServiceClient) ConvertComment(ctx context.Context, in *ConvertCommentRequest, opts ...grpc.CallOption) (*WorkItemView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkItemView)
+	err := c.cc.Invoke(ctx, CommentService_ConvertComment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CommentServiceServer is the server API for CommentService service.
 // All implementations must embed UnimplementedCommentServiceServer
 // for forward compatibility.
@@ -205,6 +268,14 @@ type CommentServiceServer interface {
 	UnpinCommentThread(context.Context, *UnpinCommentThreadRequest) (*CommentThread, error)
 	ResolveCommentThread(context.Context, *ResolveCommentThreadRequest) (*CommentThread, error)
 	ReopenCommentThread(context.Context, *ReopenCommentThreadRequest) (*CommentThread, error)
+	// AssignComment asks one person to follow a comment up, instead of whoever was asked before.
+	AssignComment(context.Context, *AssignCommentRequest) (*CommentView, error)
+	UnassignComment(context.Context, *UnassignCommentRequest) (*CommentView, error)
+	// CompleteCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+	CompleteCommentAssignment(context.Context, *CompleteCommentAssignmentRequest) (*CommentView, error)
+	ReopenCommentAssignment(context.Context, *ReopenCommentAssignmentRequest) (*CommentView, error)
+	// ConvertComment creates a work item from a comment, once for each conversion key.
+	ConvertComment(context.Context, *ConvertCommentRequest) (*WorkItemView, error)
 	mustEmbedUnimplementedCommentServiceServer()
 }
 
@@ -250,6 +321,21 @@ func (UnimplementedCommentServiceServer) ResolveCommentThread(context.Context, *
 }
 func (UnimplementedCommentServiceServer) ReopenCommentThread(context.Context, *ReopenCommentThreadRequest) (*CommentThread, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReopenCommentThread not implemented")
+}
+func (UnimplementedCommentServiceServer) AssignComment(context.Context, *AssignCommentRequest) (*CommentView, error) {
+	return nil, status.Error(codes.Unimplemented, "method AssignComment not implemented")
+}
+func (UnimplementedCommentServiceServer) UnassignComment(context.Context, *UnassignCommentRequest) (*CommentView, error) {
+	return nil, status.Error(codes.Unimplemented, "method UnassignComment not implemented")
+}
+func (UnimplementedCommentServiceServer) CompleteCommentAssignment(context.Context, *CompleteCommentAssignmentRequest) (*CommentView, error) {
+	return nil, status.Error(codes.Unimplemented, "method CompleteCommentAssignment not implemented")
+}
+func (UnimplementedCommentServiceServer) ReopenCommentAssignment(context.Context, *ReopenCommentAssignmentRequest) (*CommentView, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReopenCommentAssignment not implemented")
+}
+func (UnimplementedCommentServiceServer) ConvertComment(context.Context, *ConvertCommentRequest) (*WorkItemView, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConvertComment not implemented")
 }
 func (UnimplementedCommentServiceServer) mustEmbedUnimplementedCommentServiceServer() {}
 func (UnimplementedCommentServiceServer) testEmbeddedByValue()                        {}
@@ -488,6 +574,96 @@ func _CommentService_ReopenCommentThread_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CommentService_AssignComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AssignCommentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CommentServiceServer).AssignComment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CommentService_AssignComment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CommentServiceServer).AssignComment(ctx, req.(*AssignCommentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CommentService_UnassignComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UnassignCommentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CommentServiceServer).UnassignComment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CommentService_UnassignComment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CommentServiceServer).UnassignComment(ctx, req.(*UnassignCommentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CommentService_CompleteCommentAssignment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompleteCommentAssignmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CommentServiceServer).CompleteCommentAssignment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CommentService_CompleteCommentAssignment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CommentServiceServer).CompleteCommentAssignment(ctx, req.(*CompleteCommentAssignmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CommentService_ReopenCommentAssignment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReopenCommentAssignmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CommentServiceServer).ReopenCommentAssignment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CommentService_ReopenCommentAssignment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CommentServiceServer).ReopenCommentAssignment(ctx, req.(*ReopenCommentAssignmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CommentService_ConvertComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConvertCommentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CommentServiceServer).ConvertComment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CommentService_ConvertComment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CommentServiceServer).ConvertComment(ctx, req.(*ConvertCommentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CommentService_ServiceDesc is the grpc.ServiceDesc for CommentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -542,6 +718,26 @@ var CommentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReopenCommentThread",
 			Handler:    _CommentService_ReopenCommentThread_Handler,
+		},
+		{
+			MethodName: "AssignComment",
+			Handler:    _CommentService_AssignComment_Handler,
+		},
+		{
+			MethodName: "UnassignComment",
+			Handler:    _CommentService_UnassignComment_Handler,
+		},
+		{
+			MethodName: "CompleteCommentAssignment",
+			Handler:    _CommentService_CompleteCommentAssignment_Handler,
+		},
+		{
+			MethodName: "ReopenCommentAssignment",
+			Handler:    _CommentService_ReopenCommentAssignment_Handler,
+		},
+		{
+			MethodName: "ConvertComment",
+			Handler:    _CommentService_ConvertComment_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

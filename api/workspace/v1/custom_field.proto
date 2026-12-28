@@ -1,0 +1,194 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// CustomFieldService shows and changes the custom fields that a workspace defines.
+service CustomFieldService {
+  rpc ListCustomFields(ListCustomFieldsRequest) returns (CustomFields) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/custom-fields"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateCustomField(CreateCustomFieldRequest) returns (CustomFieldView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/custom-fields" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetCustomField(GetCustomFieldRequest) returns (CustomFieldView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/custom-fields/{field_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateCustomField(UpdateCustomFieldRequest) returns (CustomFieldView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/custom-fields/{field_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteCustomField(DeleteCustomFieldRequest) returns (DeleteCustomFieldResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/custom-fields/{field_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// FieldActivationService shows and changes which custom fields the work items of a
+// project or list have.
+service FieldActivationService {
+  rpc GetProjectFields(GetProjectFieldsRequest) returns (FieldConfiguration) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/fields"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ReplaceProjectFields(ReplaceProjectFieldsRequest) returns (FieldConfiguration) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/fields" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetListFields(GetListFieldsRequest) returns (FieldConfiguration) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/lists/{list_id}/fields"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ReplaceListFields(ReplaceListFieldsRequest) returns (FieldConfiguration) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/lists/{list_id}/fields" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message CustomFieldView {
+  message Option {
+    string id = 1;
+    string name = 2;
+    string color = 3;
+  }
+  // Config is what a type leaves open. A member that is not set is absent.
+  message Config {
+    // In their order. Empty unless the type is select or multi_select.
+    repeated Option options = 1;
+    // An ISO 4217 code, only for currency.
+    optional string currency = 2;
+    // How many decimals a value can have, for number, currency and percentage.
+    optional int32 decimals = 3;
+    // The smallest and the largest value of these types, as decimal strings.
+    optional string min = 4;
+    optional string max = 5;
+  }
+  string id = 1;
+  // Names the field in grants, requirements and values. It never changes.
+  string key = 2;
+  string name = 3;
+  string description = 4;
+  string type = 5;
+  Config config = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+message CustomFields { repeated CustomFieldView items = 1; }
+
+// CustomFieldConfig is a configuration to store. The server refuses a member that the
+// type does not have.
+message CustomFieldConfig {
+  message Option {
+    // That of an option to keep. A new one gets its ID from the server.
+    optional string id = 1 [(buf.validate.field).string.uuid = true];
+    string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+    string color = 3 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+  }
+  repeated Option options = 1 [(buf.validate.field).repeated.max_items = 100];
+  optional string currency = 2 [(buf.validate.field).string.pattern = "^[A-Z]{3}$"];
+  optional int32 decimals = 3 [(buf.validate.field).int32 = {gte: 0 lte: 6}];
+  optional string min = 4 [(buf.validate.field).string.max_len = 32];
+  optional string max = 5 [(buf.validate.field).string.max_len = 32];
+}
+
+message ListCustomFieldsRequest { string workspace_id = 1; }
+message GetCustomFieldRequest {
+  string workspace_id = 1;
+  string field_id = 2;
+}
+message CreateCustomFieldRequest {
+  string workspace_id = 1;
+  string key = 2 [(buf.validate.field).string.pattern = "^[a-z][a-z0-9_]{0,63}$"];
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 4 [(buf.validate.field).string.max_len = 2000];
+  string type = 5 [(buf.validate.field).string = {in: ["text", "long_text", "url", "email", "number", "currency", "percentage", "date", "date_time", "checkbox", "select", "multi_select", "user", "users", "work_items"]}];
+  // Needed for the options of a select and for a currency.
+  CustomFieldConfig config = 6;
+}
+message UpdateCustomFieldRequest {
+  string workspace_id = 1;
+  string field_id = 2;
+  // updated_at of the CustomFieldView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 5 [(buf.validate.field).string.max_len = 2000];
+  // Replaces the whole configuration.
+  CustomFieldConfig config = 6;
+}
+message DeleteCustomFieldRequest {
+  string workspace_id = 1;
+  string field_id = 2;
+}
+message DeleteCustomFieldResponse {}
+
+// FieldConfiguration tells which custom fields the work items of a project or list have,
+// as far as the caller may know.
+message FieldConfiguration {
+  message Field {
+    CustomFieldView field = 1;
+    // Whether the project or the list itself decides about the field.
+    string source = 2;
+    bool is_enabled = 3;
+    // Whether a work item needs a value.
+    bool is_required = 4;
+    // The value that a new work item starts with. Null for none, and for one that is no
+    // longer valid.
+    google.protobuf.Value default_value = 5;
+  }
+  // Differs after every change of the configuration, also of what the caller may not know.
+  string revision = 1;
+  // In their order. In a list those of the project come first.
+  repeated Field fields = 2;
+}
+
+message FieldActivation {
+  string field_id = 1 [(buf.validate.field).string.uuid = true];
+  optional bool is_enabled = 2 [(buf.validate.field).required = true];
+  optional bool is_required = 3 [(buf.validate.field).required = true];
+  // A value of the type of the field. Null or absent for none.
+  google.protobuf.Value default_value = 4;
+}
+message FieldActivations {
+  repeated FieldActivation values = 1 [
+    (buf.validate.field).repeated.max_items = 200,
+    (buf.validate.field).cel = {
+      id: "fields.unique"
+      message: "Name each field once"
+      expression: "this.map(f, f.field_id.lowerAscii()).unique()"
+    }
+  ];
+}
+message GetProjectFieldsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+}
+message ReplaceProjectFieldsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  // That of the FieldConfiguration that the change started from.
+  string revision = 3 [(buf.validate.field).string = {min_len: 1 max_len: 128}];
+  // All that the project decides, in their order.
+  FieldActivations fields = 4 [(buf.validate.field).required = true];
+}
+message GetListFieldsRequest {
+  string workspace_id = 1;
+  string list_id = 2;
+}
+message ReplaceListFieldsRequest {
+  string workspace_id = 1;
+  string list_id = 2;
+  // That of the FieldConfiguration that the change started from.
+  string revision = 3 [(buf.validate.field).string = {min_len: 1 max_len: 128}];
+  // All that the list decides itself, in their order. The project decides the others.
+  FieldActivations fields = 4 [(buf.validate.field).required = true];
+}

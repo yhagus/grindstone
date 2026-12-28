@@ -27,6 +27,20 @@ type detail struct {
 	Errors []string `json:"errors"`
 	// Requirement is only set for TRANSITION_REQUIREMENTS_UNMET.
 	Requirement *unmetRequirement `json:"requirement,omitempty"`
+	// UnfinishedSubItems are set when these need to be finished or accepted.
+	UnfinishedSubItems *unfinishedSubItems `json:"unfinishedSubItems,omitempty"`
+}
+
+type unfinishedSubItems struct {
+	Items       []unfinishedSubItem `json:"items"`
+	Total       int                 `json:"total"`
+	HiddenCount int                 `json:"hiddenCount"`
+}
+
+type unfinishedSubItem struct {
+	ID    string `json:"id"`
+	Key   string `json:"key"`
+	Title string `json:"title"`
 }
 
 type unmetRequirement struct {
@@ -150,7 +164,7 @@ func normalize(msg protoreflect.Message) {
 			switch fd.Name() {
 			case "email", "owner_email":
 				msg.Set(fd, protoreflect.ValueOfString(strings.ToLower(strings.TrimSpace(value.String()))))
-			case "name", "list_name", "description", "search":
+			case "name", "inverse_name", "list_name", "title", "description", "search", "query":
 				msg.Set(fd, protoreflect.ValueOfString(strings.TrimSpace(value.String())))
 			}
 		}

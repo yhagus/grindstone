@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	authv1 "grindstone/api/auth/v1"
 	healthv1 "grindstone/api/health/v1"
@@ -45,8 +47,20 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterTreeServiceHTTPServer(srv, services.Trees)
 	workspacev1.RegisterTrashServiceHTTPServer(srv, services.Trash)
 	workspacev1.RegisterStatusCategoryServiceHTTPServer(srv, services.StatusCategories)
+	workspacev1.RegisterWorkItemTypeServiceHTTPServer(srv, services.WorkItemTypes)
+	workspacev1.RegisterWorkItemPriorityServiceHTTPServer(srv, services.WorkItemPriorities)
+	workspacev1.RegisterRelationshipKindServiceHTTPServer(srv, services.RelationshipKinds)
+	workspacev1.RegisterProjectWorkItemServiceHTTPServer(srv, services.ProjectWorkItems)
+	workspacev1.RegisterCustomFieldServiceHTTPServer(srv, services.CustomFields)
+	workspacev1.RegisterFieldActivationServiceHTTPServer(srv, services.FieldActivations)
+	workspacev1.RegisterWorkItemServiceHTTPServer(srv, services.WorkItems)
+	workspacev1.RegisterRelationshipServiceHTTPServer(srv, services.Relationships)
+	workspacev1.RegisterWorkItemDraftServiceHTTPServer(srv, services.WorkItemDrafts)
+	workspacev1.RegisterWorkItemTemplateServiceHTTPServer(srv, services.WorkItemTemplates)
+	workspacev1.RegisterWorkItemMoveServiceHTTPServer(srv, services.WorkItemMoves)
 	workspacev1.RegisterWorkflowServiceHTTPServer(srv, services.Workflows)
 	workspacev1.RegisterNavigationServiceHTTPServer(srv, services.Navigations)
+	workspacev1.RegisterWorkItemDisplayServiceHTTPServer(srv, services.WorkItemDisplays)
 	workspacev1.RegisterWorkspaceRoleServiceHTTPServer(srv, services.WorkspaceRoles)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	if docsEnabled {
@@ -61,11 +75,12 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 // creations are the operations that answer 201 although others answer a POST
 // with the same view and 200.
 var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, workspacev1.OperationProjectServiceCreateProject,
-	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList, workspacev1.OperationWorkflowServiceCreateWorkflow}
+	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList, workspacev1.OperationWorkflowServiceCreateWorkflow,
+	workspacev1.OperationWorkItemServiceCreateWorkItem}
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
-	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
+	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.DeleteWorkItemResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkItemTypeResponse, *workspacev1.DeleteWorkItemPriorityResponse, *workspacev1.DeleteRelationshipKindResponse, *workspacev1.DeleteRelationshipResponse, *workspacev1.DeleteWorkItemDraftResponse, *workspacev1.DeleteWorkItemTemplateResponse, *workspacev1.DeleteLabelResponse, *workspacev1.DeleteCustomFieldResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
 		w.WriteHeader(http.StatusNoContent)
 		_, err := w.Write(nil)
 		return err
@@ -79,6 +94,9 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	if err != nil {
 		return err
 	}
+	if data, err = unwrapLists(msg.ProtoReflect().Descriptor(), data); err != nil {
+		return err
+	}
 	// Only non-paginated list responses use bare arrays.
 	fields := msg.ProtoReflect().Descriptor().Fields()
 	if fields.Len() == 1 && fields.Get(0).Name() == "items" && fields.Get(0).IsList() {
@@ -90,11 +108,11 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView:
+	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.WorkItemDraftView, *workspacev1.WorkItemTemplateView:
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
-	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.WorkflowView:
+	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.WorkflowView, *workspacev1.WorkItemView:
 		// Other operations answer a POST with something that exists already.
 		if tr, ok := transport.FromServerContext(r.Context()); ok && slices.Contains(creations, tr.Operation()) {
 			w.WriteHeader(http.StatusCreated)
@@ -102,4 +120,70 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	}
 	_, err = w.Write(data)
 	return err
+}
+
+// unwrapLists replaces each list wrapper in the JSON of a message with a bare array, as
+// requests write it. A wrapper lets a reply leave a list out instead of showing it empty.
+func unwrapLists(desc protoreflect.MessageDescriptor, data []byte) ([]byte, error) {
+	if !holdsListWrapper(desc, map[protoreflect.FullName]bool{}) {
+		return data, nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	return json.Marshal(unwrapped(desc, value))
+}
+
+// holdsListWrapper reports whether a message has a list wrapper at any depth. known are the
+// messages that were looked at already.
+func holdsListWrapper(desc protoreflect.MessageDescriptor, known map[protoreflect.FullName]bool) bool {
+	if known[desc.FullName()] {
+		return false
+	}
+	known[desc.FullName()] = true
+	for i := range desc.Fields().Len() {
+		if child := ownMessage(desc.Fields().Get(i)); child != nil && (listWrapper(child) || holdsListWrapper(child, known)) {
+			return true
+		}
+	}
+	return false
+}
+
+// ownMessage returns the message in a field, or nil for a scalar, a map and what Protobuf
+// itself defines.
+func ownMessage(fd protoreflect.FieldDescriptor) protoreflect.MessageDescriptor {
+	if fd.Message() == nil || fd.IsMap() || fd.Message().ParentFile().Package() == "google.protobuf" {
+		return nil
+	}
+	return fd.Message()
+}
+
+func unwrapped(desc protoreflect.MessageDescriptor, value any) any {
+	object, ok := value.(map[string]any)
+	if !ok {
+		return value
+	}
+	for key, member := range object {
+		child := ownMessage(desc.Fields().ByJSONName(key))
+		if child == nil {
+			continue
+		}
+		if listWrapper(child) {
+			wrapper, _ := member.(map[string]any)
+			member = wrapper["values"]
+			child = ownMessage(child.Fields().Get(0))
+		}
+		if items, isList := member.([]any); isList && child != nil {
+			for i, item := range items {
+				items[i] = unwrapped(child, item)
+			}
+		} else if child != nil {
+			member = unwrapped(child, member)
+		}
+		object[key] = member
+	}
+	return object
 }

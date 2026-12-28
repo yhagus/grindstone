@@ -88,6 +88,7 @@ type TreeSnapshot interface {
 	treeReader
 	impactReader
 	memberWorkspaceReader
+	relationshipKindReader
 	// AllProjects returns every project of the workspace by name.
 	AllProjects(ctx context.Context, workspaceID string) ([]Project, error)
 }

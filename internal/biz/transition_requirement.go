@@ -2,7 +2,6 @@ package biz
 
 import (
 	"errors"
-	"net/url"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -16,10 +15,10 @@ type RequirementKind string
 const (
 	// RequiredField is a value in a standard field, whose key is one of standardFields.
 	RequiredField RequirementKind = "field"
-	// RequiredCustomField is a value in a field that a team defined.
+	// RequiredCustomField is a value in the CustomField with the key.
 	RequiredCustomField RequirementKind = "custom_field"
-	// RequiredRelationship is a relationship of the kind in relationshipKinds that the
-	// key names.
+	// RequiredRelationship is a relationship that the work item reads as the key says, one of
+	// RelationshipKind.Keys.
 	RequiredRelationship RequirementKind = "relationship"
 	// RequiredReviewLink is a link that could lead to a review. Nobody opens it.
 	RequiredReviewLink RequirementKind = "review_link"
@@ -28,13 +27,7 @@ const (
 	ChildrenFinished RequirementKind = "children_finished"
 )
 
-var (
-	standardFields    = []string{"description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date"}
-	relationshipKinds = []string{"blocks", "blocked_by", "relates_to", "duplicates", "duplicated_by", "depends_on", "required_by"}
-)
-
-// reviewLinkField names the review link in a grant of ViewWorkItemField.
-const reviewLinkField = "review_link"
+var standardFields = []string{DescriptionField, TypeItemField, PriorityItemField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField}
 
 // maxRequirementName is how many characters the name of a required field can have.
 const maxRequirementName = 100
@@ -43,9 +36,10 @@ const maxRequirementName = 100
 type Requirement struct {
 	ID   string
 	Kind RequirementKind
-	// Key names the field or the kind of relationship. It is empty for other kinds.
+	// Key names the field or the reading of a kind of relationship. It is empty for other kinds.
 	Key string
-	// Name is what people call a custom field, and empty for other kinds.
+	// Name is what people called a custom field when the requirement was stored, and
+	// empty for other kinds.
 	Name string
 	// Hidden is set for a reader who may not view the field. Kind is RequiredField
 	// then, and Key and Name are empty.
@@ -53,25 +47,49 @@ type Requirement struct {
 }
 
 // validate returns InvalidRequirementKey and InvalidRequirementName, joined when both
-// hold, unless the key and the name fit the kind.
+// hold, unless the key and the name fit the kind. A custom field can lack a name, which
+// it gets from defined.
 func (r Requirement) validate() error {
 	fits := r.Key == ""
 	switch r.Kind {
 	case RequiredField:
 		fits = slices.Contains(standardFields, r.Key)
-	case RequiredCustomField:
+	case RequiredCustomField, RequiredRelationship:
 		fits = fieldTarget.MatchString(r.Key)
-	case RequiredRelationship:
-		fits = slices.Contains(relationshipKinds, r.Key)
 	}
 	var refused error
 	if !fits {
 		refused = InvalidRequirementKey
 	}
-	if named := r.Name != ""; named != (r.Kind == RequiredCustomField) || utf8.RuneCountInString(r.Name) > maxRequirementName {
+	if r.Name != "" && r.Kind != RequiredCustomField || utf8.RuneCountInString(r.Name) > maxRequirementName {
 		refused = errors.Join(refused, InvalidRequirementName)
 	}
 	return refused
+}
+
+// defined returns r with the name of the custom field that it requires, one of fields, and
+// InvalidRequirementKey when there is none, nor one of kinds for a relationship. before are
+// the requirements that r replaces: one that was stored before the workspace defined these
+// stays with its name. A requirement of another kind stays as it is.
+func (r Requirement) defined(fields []CustomField, kinds []RelationshipKind, before []Requirement) (Requirement, error) {
+	switch r.Kind {
+	case RequiredCustomField:
+		if i := slices.IndexFunc(fields, func(f CustomField) bool { return f.Key == r.Key }); i >= 0 {
+			r.Name = fields[i].Name
+			return r, nil
+		}
+	case RequiredRelationship:
+		if slices.Contains(relationshipKeys(kinds), r.Key) {
+			return r, nil
+		}
+	default:
+		return r, nil
+	}
+	if i := slices.IndexFunc(before, func(b Requirement) bool { return b.Kind == r.Kind && b.Key == r.Key }); i >= 0 {
+		r.Name = before[i].Name
+		return r, nil
+	}
+	return Requirement{}, InvalidRequirementKey
 }
 
 // newRequirement gives a requirement to store a new UUIDv7.
@@ -94,7 +112,7 @@ func (r Requirement) viewTarget() (field string, shown bool) {
 	case RequiredField, RequiredCustomField:
 		return r.Key, false
 	case RequiredReviewLink:
-		return reviewLinkField, false
+		return ReviewLinkItemField, false
 	default:
 		return "", true
 	}
@@ -104,17 +122,25 @@ func (r Requirement) viewTarget() (field string, shown bool) {
 // which is a scope when no work item is concerned. Those who manage workflows see
 // everything. s has to hold the scope of the whole workspace.
 func (s AccessState) readRequirements(userID string, on Resource, requirements []Requirement) []Requirement {
-	if s.Decide(userID, s.WorkspaceID).Allows(ManageWorkflows) {
-		return requirements
-	}
-	decision := s.DecideOn(userID, on)
+	views := s.fieldViewer(userID, on, ManageWorkflows)
 	read := slices.Clone(requirements)
 	for i, r := range read {
-		if field, shown := r.viewTarget(); !shown && !decision.Permits(Action{Permission: ViewWorkItemField, Target: field}) {
+		if field, shown := r.viewTarget(); !shown && !views(field) {
 			read[i] = Requirement{ID: r.ID, Kind: RequiredField, Hidden: true}
 		}
 	}
 	return read
+}
+
+// fieldViewer returns whether the user may know that the resource, which is a scope when
+// no work item is concerned, has the field with a key. Those who hold manager in the
+// whole workspace may know of every field. s has to hold its scope.
+func (s AccessState) fieldViewer(userID string, on Resource, manager string) func(key string) bool {
+	if s.Decide(userID, s.WorkspaceID).Allows(manager) {
+		return func(string) bool { return true }
+	}
+	decision := s.DecideOn(userID, on)
+	return func(key string) bool { return decision.Permits(Action{Permission: ViewWorkItemField, Target: key}) }
 }
 
 // readWorkflow returns wf with its requirements as readRequirements does for the scope.
@@ -147,29 +173,15 @@ type TransitionItem struct {
 	// Fields and CustomFields hold the values by the key of the field. A blank one
 	// counts as none.
 	Fields, CustomFields map[string]string
-	// Relationships are the kinds of those that the item has.
+	// Relationships are the keys of the kinds of those that the item has, as it reads them.
 	Relationships []string
 	ReviewLink    string
 	SubItems      []SubItem
 }
 
-// SubItem is a sub-item of a TransitionItem.
-type SubItem struct {
-	Title, StatusID string
-	// Effect is that of the category of its status, in whatever workflow that is.
-	Effect CategoryEffect
-}
-
-// unfinished returns the titles of the sub-items that are neither completed nor
-// cancelled.
-func (i TransitionItem) unfinished() []string {
-	var titles []string
-	for _, s := range i.SubItems {
-		if s.Effect != EffectCompleted && s.Effect != EffectCancelled {
-			titles = append(titles, s.Title)
-		}
-	}
-	return titles
+// unfinished returns the sub-items that are neither completed nor cancelled.
+func (i TransitionItem) unfinished() []SubItem {
+	return slices.DeleteFunc(slices.Clone(i.SubItems), SubItem.finished)
 }
 
 // meets reports whether the item has what r asks for. It cannot tell for a hidden r,
@@ -186,8 +198,7 @@ func (i TransitionItem) meets(r Requirement) bool {
 	case RequiredRelationship:
 		return slices.Contains(i.Relationships, r.Key)
 	case RequiredReviewLink:
-		link, err := url.Parse(i.ReviewLink)
-		return err == nil && (link.Scheme == "http" || link.Scheme == "https") && link.Hostname() != ""
+		return isWebLink(i.ReviewLink)
 	case ChildrenFinished:
 		return len(i.unfinished()) == 0
 	default:

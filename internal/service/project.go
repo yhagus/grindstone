@@ -44,7 +44,9 @@ func (s *ProjectService) GetProject(ctx context.Context, in *v1.GetProjectReques
 	if err != nil {
 		return nil, err
 	}
-	return projectView(p), nil
+	view := projectView(p)
+	view.WorkItemCount = new(int32(p.WorkItems))
+	return view, nil
 }
 
 func (s *ProjectService) FindProject(ctx context.Context, in *v1.FindProjectRequest) (*v1.ProjectView, error) {
@@ -52,7 +54,9 @@ func (s *ProjectService) FindProject(ctx context.Context, in *v1.FindProjectRequ
 	if err != nil {
 		return nil, err
 	}
-	return projectView(p), nil
+	view := projectView(p)
+	view.WorkItemCount = new(int32(p.WorkItems))
+	return view, nil
 }
 
 func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProjectRequest) (*v1.ProjectView, error) {

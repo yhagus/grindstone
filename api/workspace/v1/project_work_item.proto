@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item_catalog.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// ProjectWorkItemService shows and changes what the work items of a project can be.
+service ProjectWorkItemService {
+  rpc GetWorkItemSettings(GetWorkItemSettingsRequest) returns (WorkItemSettings) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/work-item-settings"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc SelectWorkItemTypes(SelectWorkItemTypesRequest) returns (WorkItemSettings) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/work-item-types" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateLabel(CreateLabelRequest) returns (LabelView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/labels" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateLabel(UpdateLabelRequest) returns (LabelView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/labels/{label_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteLabel(DeleteLabelRequest) returns (DeleteLabelResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/labels/{label_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message WorkItemSettings {
+  // Type is a type of the workspace, with whether the project offers it.
+  message Type {
+    string id = 1;
+    string name = 2;
+    // Empty for the default icon.
+    string icon = 3;
+    string color = 4;
+    string description = 5;
+    google.protobuf.Timestamp created_at = 6;
+    google.protobuf.Timestamp updated_at = 7;
+    bool is_available = 8;
+  }
+  // Without a restriction the project offers every type, also later ones.
+  bool restricted = 1;
+  // Every type of the workspace, in its order.
+  repeated Type types = 2;
+  // The most urgent first.
+  repeated WorkItemPriorityView priorities = 3;
+  // By name.
+  repeated LabelView labels = 4;
+  // That of the project.
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message LabelView {
+  string id = 1;
+  string name = 2;
+  string color = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message GetWorkItemSettingsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+}
+message SelectWorkItemTypesRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  // updated_at of the project that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional bool restricted = 4 [(buf.validate.field).required = true];
+  // The types to offer, at least one for a restriction and none without it.
+  WorkItemTypeIds type_ids = 5;
+}
+message CreateLabelRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  string color = 4 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+}
+message UpdateLabelRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string label_id = 3;
+  // updated_at of the LabelView that the edit started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  optional string name = 5 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string color = 6 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
+}
+message DeleteLabelRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string label_id = 3;
+}
+message DeleteLabelResponse {}

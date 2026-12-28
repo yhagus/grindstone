@@ -13,7 +13,7 @@ interface EffectiveWorkflow {
  */
 export function useListWorkflow(
   workspaceId: string,
-  readList: () => ReachedNode,
+  readList: () => Pick<ReachedNode, "id" | "updatedAt">,
 ): EffectiveWorkflow {
   const { loadListWorkflow } = useWorkflowRequests(workspaceId);
   const listId = readList().id;

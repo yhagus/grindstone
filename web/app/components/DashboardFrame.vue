@@ -31,22 +31,29 @@ loadSidebar(props.identity);
 const { breadcrumbs } = useNavigation(props.identity);
 const { sidebar, changeSidebar, toggleSidebar } = useSidebar(props.identity);
 const { showDialog } = useFrameDialogs();
+
+/** How the open work item covers the frame. The keyboard and screen readers skip what is behind it. */
+const workItems = useWorkItemNavigation();
+const presentation = computed(() => workItems.value?.presentation);
+const isCovered = computed(() => presentation.value === "modal" || presentation.value === "screen");
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col">
-    <SkipLink />
+  <div class="flex min-h-dvh flex-col" :inert="isCovered">
+    <!-- The full page of a work item covers the content of the page behind it. -->
+    <SkipLink :target="presentation === 'page' ? OPEN_WORK_ITEM_ID : undefined" />
 
     <header
       class="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background px-3 md:gap-3 md:px-4"
     >
       <template v-if="isOpen">
         <NavigationDrawer
+          v-slot="{ close }"
           :title="messages.sections[identity]"
           :home-path="HOME_PATHS[identity]"
           class="md:hidden"
         >
-          <CreateSection :identity="identity" />
+          <CreateSection :identity="identity" @leave="close" />
           <NavigationPanel :identity="identity" />
         </NavigationDrawer>
         <Button
@@ -108,7 +115,11 @@ const { showDialog } = useFrameDialogs();
         </nav>
       </DashboardSidebar>
 
-      <div class="flex min-w-0 flex-1 flex-col gap-6 px-5 pt-4 md:px-8">
+      <div
+        class="flex min-w-0 flex-1 flex-col gap-6 px-5 pt-4 md:px-8"
+        :class="{ 'lg:mr-(--work-item-panel-width)': presentation === 'panel' }"
+        :inert="presentation === 'page'"
+      >
         <PageBreadcrumbs v-if="isOpen" :breadcrumbs="breadcrumbs" />
         <main id="main-content" tabindex="-1" class="flex-1 space-y-6 pb-12 outline-none">
           <Alert v-if="identityProblem" variant="destructive">

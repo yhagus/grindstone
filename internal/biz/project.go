@@ -69,6 +69,9 @@ type ReachedProject struct {
 	// Permissions are the names of the permissions that the user holds in the
 	// project without a condition, in the order of the catalog.
 	Permissions []string
+	// WorkItems counts those in the project that the user may view and that are not
+	// archived. Only ProjectUsecase.Project and ProjectAt set it.
+	WorkItems int
 }
 
 // ProjectReader reads the projects of a workspace. One in the Trash does not exist
@@ -90,6 +93,9 @@ type ProjectSnapshot interface {
 	// Projects returns limit of the projects with ids after offset, by name, and
 	// how many there are. It leaves out the archived ones, or all others.
 	Projects(ctx context.Context, workspaceID string, ids []string, archived bool, offset, limit int) ([]Project, int64, error)
+	// CountVisibleWorkItems returns how many work items of the project the actor may view,
+	// without the archived ones.
+	CountVisibleWorkItems(ctx context.Context, actor Actor, workspaceID, projectID string) (int, error)
 }
 
 // ProjectRepo stores projects with their identifiers and trees.

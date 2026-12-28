@@ -5,6 +5,8 @@ import {
   Bug,
   Calendar,
   ChartColumn,
+  Circle,
+  CircleDot,
   Code,
   Database,
   FileText,
@@ -20,12 +22,18 @@ import {
   List,
   ListChecks,
   Megaphone,
+  Minus,
+  OctagonAlert,
   Package,
   Palette,
   Rocket,
   Server,
   Shield,
+  SignalHigh,
+  SignalLow,
+  SignalMedium,
   Smartphone,
+  SquareCheck,
   Star,
   Target,
   UsersRound,
@@ -42,15 +50,21 @@ interface TreeIconEntry {
   icon: Component;
 }
 
-const DEFAULT_ICONS: Record<TreeEntryKind, Component> = {
+/** What has an icon. Users choose it for all but a work item. */
+export type IconKind = TreeEntryKind | "work_item" | "work_item_type" | "work_item_priority";
+
+const DEFAULT_ICONS: Record<IconKind, Component> = {
   project: FolderKanban,
   folder: Folder,
   list: List,
+  work_item: SquareCheck,
+  work_item_type: CircleDot,
+  work_item_priority: Circle,
 };
 
 /**
- * The icons that users can give to a project, folder or list. The API stores the names, so keep each for
- * good. A name is made of small letters, digits and hyphens.
+ * The icons that users can give to a project, folder, list, work item type or priority. The API stores the
+ * names, so keep each for good. A name is made of small letters, digits and hyphens.
  */
 export const TREE_ICONS: Record<string, TreeIconEntry> = {
   rocket: { label: defineMessages({ en: "Rocket", id: "Roket" }), icon: Rocket },
@@ -89,6 +103,20 @@ export const TREE_ICONS: Record<string, TreeIconEntry> = {
   package: { label: defineMessages({ en: "Package", id: "Paket" }), icon: Package },
   layers: { label: defineMessages({ en: "Layers", id: "Lapisan" }), icon: Layers },
   archive: { label: defineMessages({ en: "Archive box", id: "Kotak arsip" }), icon: Archive },
+  "octagon-alert": {
+    label: defineMessages({ en: "Warning sign", id: "Tanda peringatan" }),
+    icon: OctagonAlert,
+  },
+  "signal-high": {
+    label: defineMessages({ en: "Three bars", id: "Tiga batang" }),
+    icon: SignalHigh,
+  },
+  "signal-medium": {
+    label: defineMessages({ en: "Two bars", id: "Dua batang" }),
+    icon: SignalMedium,
+  },
+  "signal-low": { label: defineMessages({ en: "One bar", id: "Satu batang" }), icon: SignalLow },
+  minus: { label: defineMessages({ en: "Dash", id: "Garis" }), icon: Minus },
 };
 
 export function isTreeIcon(name: string): boolean {
@@ -96,7 +124,7 @@ export function isTreeIcon(name: string): boolean {
 }
 
 /** The icon called `name`, or the default one of `kind` when the application knows no such name. */
-export function findTreeIcon(kind: TreeEntryKind, name = ""): Component {
+export function findTreeIcon(kind: IconKind, name = ""): Component {
   const chosen = isTreeIcon(name) ? TREE_ICONS[name] : undefined;
   return chosen?.icon ?? DEFAULT_ICONS[kind];
 }

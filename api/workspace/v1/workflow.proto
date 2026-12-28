@@ -215,6 +215,8 @@ message WorkflowImpact {
     string name = 2;
     // The work items in it, wherever they are.
     int32 items = 3;
+    // The statuses to which the caller may move them, in the order of the workflow.
+    repeated string replacement_ids = 4;
   }
   // Transition is one that the work in the lists loses.
   message Transition {
@@ -301,7 +303,7 @@ message DeleteWorkflowTransitionRequest {
 }
 message DeleteWorkflowTransitionResponse {}
 // TransitionRequirement is one requirement to store. The server checks key and name,
-// which depend on the kind.
+// which depend on the kind. The name of a custom field comes from the field.
 message TransitionRequirement {
   string kind = 1 [(buf.validate.field).string = {in: ["field", "custom_field", "relationship", "review_link", "children_finished"]}];
   optional string key = 2;
@@ -345,10 +347,11 @@ message CheckTransitionRequest {
       keys: {string: {pattern: "^[A-Za-z0-9_-]{1,64}$"}}
       values: {string: {max_len: 10000}}
     }];
-    // The kinds of relationships that the item has.
+    // The keys of the relationships that the item has, as RelationshipKindView names them.
     repeated string relationships = 3 [(buf.validate.field).repeated = {
       unique: true
-      items: {string: {in: ["blocks", "blocked_by", "relates_to", "duplicates", "duplicated_by", "depends_on", "required_by"]}}
+      max_items: 100
+      items: {string: {pattern: "^[a-z0-9_]{1,64}$"}}
     }];
     // Counts as an absolute http or https URL. The server does not open it.
     optional string review_link = 4 [(buf.validate.field).string.max_len = 2048];

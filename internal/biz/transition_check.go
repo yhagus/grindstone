@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -28,9 +29,8 @@ type TransitionCheck struct {
 	// Policy is empty unless it counts: when the item enters a completed status from
 	// another one.
 	Policy ChildrenPolicy
-	// Unfinished are the titles of the sub-items that the policy or a requirement asks
-	// to finish.
-	Unfinished []string
+	// Unfinished are the sub-items that the policy or a requirement asks to finish.
+	Unfinished []SubItem
 }
 
 // CheckedRequirement is a requirement with whether the work item meets it.
@@ -110,8 +110,8 @@ type ProposedTransition struct {
 // decided again, by RequireTransition. Without a list the actor needs to see the
 // workflows, as WorkflowUsecase describes, and otherwise only the list. CheckTransition
 // returns OtherWorkflow unless the list has the workflow, UnknownFromStatus,
-// UnknownToStatus, TransitionToItself, and a RefusedEntry for the first sub-item in a
-// status that the workflow does not have.
+// UnknownToStatus, TransitionToItself, UnknownRelationshipKey, and a RefusedEntry for the
+// first sub-item in a status that the workflow does not have.
 func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspaceID string, p ProposedTransition) (check TransitionCheck, err error) {
 	p.WorkflowID, p.ListID = strings.ToLower(p.WorkflowID), strings.ToLower(p.ListID)
 	p.FromStatusID, p.ToStatusID = strings.ToLower(p.FromStatusID), strings.ToLower(p.ToStatusID)
@@ -130,6 +130,14 @@ func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspac
 		}
 		if err := wf.requireEnds(p.FromStatusID, p.ToStatusID); err != nil {
 			return err
+		}
+		kinds, err := r.RelationshipKinds(ctx, workspace.ID)
+		if err != nil {
+			return err
+		}
+		known := relationshipKeys(kinds)
+		if slices.ContainsFunc(p.Item.Relationships, func(key string) bool { return !slices.Contains(known, key) }) {
+			return UnknownRelationshipKey
 		}
 		for i, child := range p.Item.SubItems {
 			status, found := wf.status(strings.ToLower(child.StatusID))
@@ -185,6 +193,7 @@ type transitionReader interface {
 	ProjectReader
 	workflowReader
 	nodeReader
+	itemReferenceReader
 }
 
 // SubmittedTransition is a change of the status of a stored work item. Everything but
@@ -201,60 +210,98 @@ type SubmittedTransition struct {
 	Confirmed                    bool
 }
 
-// RequireTransition returns nil when the actor may make the change now, whatever a
-// check said before. Call it after LockForChange and inside the transaction of the
+// RequireTransition returns the next status when the actor may make the change now, whatever
+// a check said before. Call it after LockForChange and inside the transaction of the
 // change, so that neither the workflow nor a right changes meanwhile. It returns
 //   - NotFound for a work item that the actor may neither view nor move,
 //   - StatusChanged when the item left ExpectedStatusID,
 //   - Forbidden without the edge in the effective workflow or without its grant,
 //   - ProjectArchived,
 //   - UnmetRequirements, and
-//   - ConfirmationRequired.
-func RequireTransition(ctx context.Context, r transitionReader, actor Actor, workspaceID string, t SubmittedTransition) error {
+//   - UnconfirmedSubItems.
+func RequireTransition(ctx context.Context, r transitionReader, actor Actor, workspaceID string, t SubmittedTransition) (WorkflowStatus, error) {
 	t.ExpectedStatusID, t.ToStatusID = strings.ToLower(t.ExpectedStatusID), strings.ToLower(t.ToStatusID)
 	state, err := r.ActorAccess(ctx, actor, workspaceID, t.Resource.ScopeID)
 	if err != nil {
-		return err
+		return WorkflowStatus{}, err
 	}
 	rights := state.DecideOn(actor.UserID, t.Resource)
 	move := Action{Permission: TransitionWorkItem, Target: transitionTarget(t.ExpectedStatusID, t.ToStatusID)}
 	if !rights.Allows(ViewWorkItem) && !rights.Permits(move) {
-		return NotFound
+		return WorkflowStatus{}, NotFound
 	}
 	if t.StatusID != t.ExpectedStatusID {
-		return StatusChanged
+		return WorkflowStatus{}, StatusChanged
 	}
 	list, err := r.Node(ctx, workspaceID, ListNode, t.ListID)
 	if err != nil {
-		return err
+		return WorkflowStatus{}, err
 	}
 	project, err := r.Project(ctx, workspaceID, list.ProjectID)
 	if err != nil {
-		return err
+		return WorkflowStatus{}, err
 	}
 	workflowID, source := project.effectiveWorkflowID(list)
 	if source == NoWorkflow {
-		return Forbidden
+		return WorkflowStatus{}, Forbidden
 	}
 	wf, err := r.Workflow(ctx, workspaceID, workflowID)
 	if err != nil {
-		return err
+		return WorkflowStatus{}, err
 	}
 	check := wf.decideTransition(rights, t.StatusID, t.ToStatusID, t.Item, t.Confirmed)
 	if !check.HasTransition || !check.Granted {
-		return Forbidden
+		return WorkflowStatus{}, Forbidden
 	}
 	if err := project.requireActive(); err != nil {
-		return err
+		return WorkflowStatus{}, err
 	}
 	switch check.Outcome {
 	case TransitionAllowed:
-		return nil
+		to, _ := wf.status(t.ToStatusID)
+		return to, nil
 	case NeedsConfirmation:
-		return ConfirmationRequired
+		unfinished, err := readUnfinished(ctx, r, actor, workspaceID, rights, check.Unfinished)
+		if err != nil {
+			return WorkflowStatus{}, err
+		}
+		return WorkflowStatus{}, UnconfirmedSubItems{unfinished}
 	case TransitionRefused:
-		return UnmetRequirements{Requirements: state.readRequirements(actor.UserID, t.Resource, check.unmet())}
+		unmet := check.unmet()
+		refusal := UnmetRequirements{Requirements: state.readRequirements(actor.UserID, t.Resource, unmet)}
+		if slices.ContainsFunc(unmet, func(r Requirement) bool { return r.Kind == ChildrenFinished }) {
+			if refusal.Unfinished, err = readUnfinished(ctx, r, actor, workspaceID, rights, check.Unfinished); err != nil {
+				return WorkflowStatus{}, err
+			}
+		}
+		return WorkflowStatus{}, refusal
 	default:
-		return errors.New("undecided transition")
+		return WorkflowStatus{}, errors.New("undecided transition")
 	}
+}
+
+// UnfinishedSubItems are those of a work item, as one user may know them.
+type UnfinishedSubItems struct {
+	// Visible are the first maxNamedSubItems that the user may view, in the order of their
+	// creation.
+	Visible []ItemReference
+	// Total is how many they may view, and Hidden how many more there are.
+	Total, Hidden int
+}
+
+// maxNamedSubItems is how many unfinished sub-items a refusal names.
+const maxNamedSubItems = 50
+
+// readUnfinished returns the sub-items as the actor, who has rights on their parent, may
+// know them. Without a view of the parent they learn only how many there are.
+func readUnfinished(ctx context.Context, r itemReferenceReader, actor Actor, workspaceID string, rights Decision, subItems []SubItem) (UnfinishedSubItems, error) {
+	if !rights.Allows(ViewWorkItem) {
+		return UnfinishedSubItems{Hidden: len(subItems)}, nil
+	}
+	ids := make([]string, len(subItems))
+	for i, s := range subItems {
+		ids[i] = s.ID
+	}
+	visible, err := r.ItemReferences(ctx, actor, workspaceID, ids)
+	return UnfinishedSubItems{Visible: visible[:min(len(visible), maxNamedSubItems)], Total: len(visible), Hidden: len(ids) - len(visible)}, err
 }

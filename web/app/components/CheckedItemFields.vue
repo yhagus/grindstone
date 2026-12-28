@@ -6,6 +6,7 @@ import { transitionCheckMessages } from "~/messages/transitionChecks";
  * fills in what makes no difference.
  */
 const props = defineProps<{
+  workspaceId: string;
   requirements: readonly DescribedRequirement[];
   statuses: readonly WorkflowStatus[];
   /** Whether unfinished sub-items make a difference. */
@@ -14,7 +15,7 @@ const props = defineProps<{
 const item = defineModel<ItemDraft>({ required: true });
 
 const messages = useMessages(transitionCheckMessages);
-const { nameField, nameRelationship } = useRequirementTexts();
+const { nameField, nameRelationship } = useRequirementTexts(props.workspaceId);
 const relationshipsTitleId = useId();
 const conditionsTitleId = useId();
 const conditionsHintId = useId();
@@ -48,9 +49,9 @@ function changeValue(subject: string, value: string): void {
   change({ values: { ...item.value.values, [subject]: value } });
 }
 
-function setRelationship(kind: RelationshipKind, isThere: boolean): void {
-  const others = item.value.relationships.filter((each) => each !== kind);
-  change({ relationships: isThere ? [...others, kind] : others });
+function setRelationship(key: string, isThere: boolean): void {
+  const others = item.value.relationships.filter((each) => each !== key);
+  change({ relationships: isThere ? [...others, key] : others });
 }
 </script>
 
@@ -81,14 +82,14 @@ function setRelationship(kind: RelationshipKind, isThere: boolean): void {
       class="space-y-1"
     >
       <p :id="relationshipsTitleId" class="text-sm font-medium">{{ messages.relationships }}</p>
-      <div v-for="kind in relationships" :key="kind" class="flex items-center gap-2">
+      <div v-for="key in relationships" :key="key" class="flex items-center gap-2">
         <Checkbox
-          :id="`${idPrefix}-${kind}`"
-          :model-value="item.relationships.includes(kind)"
-          @update:model-value="setRelationship(kind, $event)"
+          :id="`${idPrefix}-${key}`"
+          :model-value="item.relationships.includes(key)"
+          @update:model-value="setRelationship(key, $event)"
         />
-        <Label :for="`${idPrefix}-${kind}`" class="touch-target font-normal">
-          {{ nameRelationship(kind) }}
+        <Label :for="`${idPrefix}-${key}`" class="touch-target font-normal">
+          {{ nameRelationship(key) }}
         </Label>
       </div>
     </div>

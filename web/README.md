@@ -125,7 +125,7 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 | `STAFF_SECTIONS`          | `app/utils/staffPages.ts`          | The Staff dashboard outside any workspace. |
 | `WORKSPACE_SECTIONS`      | `app/utils/staffPages.ts`          | A workspace, below its address.            |
 
-`STAFF_CREATIONS`, in the same file as the last two, holds what the menu "Create" in the top bar of Staff offers, also inside a workspace. On a narrow screen the drawer has the same entries. The menu is absent when `visibleTo` leaves none. To let users create something else, add an entry there, with the whole path of its page. `WORKSPACE_CREATIONS` holds what the menu offers first while a workspace is open, such as a project. Its paths continue the address of the workspace, and its `visibleTo` lists permissions there.
+`STAFF_CREATIONS`, in the same file as the last two, holds what the menu "Create" in the top bar of Staff offers, also inside a workspace. On a narrow screen the drawer has the same entries. The menu is absent when `visibleTo` leaves none. To let users create something else, add an entry there, with the whole path of its page. `WORKSPACE_CREATIONS` holds what the menu offers first while a workspace is open, such as a project. Its paths continue the address of the workspace, and its `visibleTo` lists permissions there. `<CreateWorkItemButton>` stands before them, because it opens a dialog and no page.
 
 - To add a screen, add its destination there. A screen for one item of a list, such as a role, needs none: its address continues that of the list, which the breadcrumbs then link to. The page adds its own steps after that with `announceBreadcrumbs()`. The sidebar, the drawer, the bottom navigation and the breadcrumbs follow, all through `useNavigation()`. Give the page the label as its title.
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
@@ -170,7 +170,8 @@ Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both 
 
 - A group with `isSearchOnly` appears only once the user types, for a group that can be long.
 - The list, its search, the help and the keys follow. Bind a key only once its command exists.
-- `scope` says what the command is about: the `identity`, the open `workspace` or the `selection`. It is offered only while that is there. No screen has a selection yet. The first one reports it in `scopes`, in the same file.
+- `scope` says what the command is about: the `identity`, the open `workspace` or the `selection`. It is offered only while that is there. The selection is the work item that is selected in the list of the open page.
+- A key can also be `enter` or `escape`. Enter never runs a command while a link or button has the focus. `hasFixedKey` keeps the key for users who turned single keys off, as for Escape.
 - A command with a `scope` asks the API again before it runs, also for the permissions in the open workspace. When the user lost it since the list was shown, nothing opens and the list explains why. When they went elsewhere meanwhile, nothing happens. Leave `scope` out only for what changes the interface alone, such as the theme.
 - Set `isAvailable` from the permissions in the profile, or from `can()` of `useWorkspacePermissions()` for something in the workspace. This only keeps the list short. The screen and the API check the access themselves.
 - `singleKey` works with one press. It does nothing in a field or an editor, in an open dialog, with a modifier or while an input method composes a character. Users turn these keys off in the preferences.
@@ -264,7 +265,7 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - Transitions are grants for one target each, so "Select all" leaves them out. `<RoleTransitionOption>` adds one by its workflow and removes it, and `<TransitionGrantList>` shows them without controls. Both name them with `useTransitionNames()`, which asks for the workflows only when the user may read them. Everyone else, and everyone until the names are there, sees "A transition". Never show the IDs of a target.
 - Names of permissions, groups and conditions are in `app/messages/workspacePermissions.ts`. After the API adds a permission, `pnpm typecheck` fails until it has a text in every language.
 - The API answers `ROLE_CHANGED` when somebody changed the role since the edit started. `<WorkspaceRoleForm>` then loads the current role, puts the edit on top and leaves the decision to save to the user.
-- `<LeaveConfirmation>` asks before the user leaves a page with unsaved edits, such as a role, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended. A page with several forms holds one, with `collectUnsavedEdits()`, and each form calls `reportUnsavedEdits()`, also one that creates something. `<EditControls>` has the buttons that save and discard an edit.
+- `<LeaveConfirmation>` asks before the user leaves a page with unsaved edits, such as a role, also through a command, a favorite or the workspace switcher, or closes the tab. Opening the commands over the question means staying. It asks nobody who signed out, switched the dashboard or whose session ended. A page with several forms holds one, with `collectUnsavedEdits()`, and each form calls `reportUnsavedEdits()`, also one that creates something. Where the address of the open thing can change, or only the query names it, `is-still-shown` tells that from leaving. `save` adds an answer that keeps the input elsewhere, such as in a draft. `<EditControls>` has the buttons that save and discard an edit.
 - Those with `membership.assign_roles` see the roles of each member at `/atlas/members` and change them there. `<MemberRolesForm>` can show the effect first, which the API works out without storing anything. It sends the roles that the edit started from as `expectedRoleIds`. When the API answers `ASSIGNMENTS_CHANGED`, the form loads the current roles and puts the edit on top, like `<WorkspaceRoleForm>`.
 - The same people choose which roles an invitation confers. The preset Member is selected until they choose otherwise. The other inviters confer none. Projects and folders where the inviter assigns roles can be added, and `?scope=<id>` names one to start with. The preset Member is then no longer selected by default, because it would show the person more than that place.
 - `useAssignerList()` loads every page of a list for those who assign roles, and again with each answer about their own permissions. `useWorkspaceRoles()` and `useWorkspaceAssignments()` use it. For roles in a project or folder, pass an `AssignmentScope`, which names it and what the user may do there. `<MemberRolesEditor>` and `<MemberRolesForm>` take the same. `<ScopeMembers>` puts them together for a project or folder: who holds roles in it, changing and removing these, and a first role for somebody else.
@@ -275,9 +276,70 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 `/atlas/workflows/categories` shows the status categories of the workspace in their order to every member, each with its color, its flag and how reports count it. With `workflow.manage` they are also created, edited, deleted and arranged. `/atlas/workflows` links here.
 
-- `useStatusCategories(workspaceId)` holds the categories in one shared answer, and `useStatusCategoryRequests()` changes them. Pass the state after a change to `show()`, which also takes care of an older answer that is still on its way.
+- The page is a [catalog](#catalogs), `useStatusCategories(workspaceId)`, whose slots add the effect to the fields and the label.
 - The API has three flags, of which at most one is set. The forms offer the four effects instead, and `toCategoryFlags()` translates the choice. Say how a category counts from its `effect`, never from its name.
-- When the API answers `STATUS_CATEGORY_CHANGED`, `<StatusCategoryForm>` loads the current categories, and `useRebasedEdit()` puts the edit on top. `useStatusCategoryOrder()` does the same with an order that is not saved yet.
+
+### Catalogs
+
+A catalog is a short list that work items or workflows choose from: status categories, work item types, priorities, kinds of relationships, custom fields, templates and the labels of a project. They share their components, their texts and how they handle a conflict:
+
+- A composable such as `useWorkItemTypes()` returns a `Catalog`, described in `app/composables/useCatalog.ts`: the entries in one shared answer, the requests that change them, the limit and the codes of the API. Without `arrange`, users cannot order the entries. Pass the state after a change to `show()`, which also takes care of an older answer that is still on its way.
+- `<CatalogSection>` shows all of it, and without `can-manage` only the entries. `<CatalogList>` and `<CatalogCreation>` are its parts. The slots `label` and `fields` take what a catalog has beyond a name, a color, an icon and a description.
+- `describeCatalogInEnglish()` and `describeCatalogInIndonesian()` in `app/messages/catalogs.ts` write the texts from the name of an entry. Replace single ones where a catalog has more to say.
+- When the API answers that an entry or the order changed, the form or list loads the current state, and `useRebasedEdit()` or `useCatalogOrder()` puts the edit on top. A catalog whose entries hold a list, such as options, says with `rebase` how to do that part by part.
+- `<CatalogLabel>` shows an entry, wherever somebody chooses one.
+
+### Work items
+
+`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, and the page of a list its own. All three show `<WorkItemList>`, which keeps its search, its page and the choice between active and archived work items in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
+
+A list opens a work item over its own page, with `?item=ATL-142` in the address. Link to that with `toOpenWorkItem()`.
+
+- `useWorkItemDisplay()` has what the account remembers: the presentation (side panel, dialog or full page), the order of the properties and the folded sections. A narrow screen always shows the work item on the full screen.
+- `<WorkItemFrame>` shows it. The presentations differ only in their styles, so that switching keeps what the user typed. Do not give one of them elements of its own around `<WorkItemDetails>`.
+- `useWorkItemBrowsing()` selects, opens and closes the work items of a list and moves through them. It announces what is possible with `announceWorkItemNavigation()`, for the keys J, K, Enter and Escape in `useCommands()` and for `<DashboardFrame>`, which takes what is covered out of reach.
+- Each section of `<WorkItemDetails>` is a `<WorkItemSection>` with a name in `WorkItemSectionName`. Its content stays on the page while it is folded. `useSectionReveal()` opens it from inside, as `findControls(key)` and an edit that is not saved do.
+- A new property goes into `properties` of `<WorkItemProperties>`, under a key that the API knows, and into the template below. What the user can do with the whole work item goes into the header of `<WorkItemDetails>`.
+- `useWorkItemSelection()` holds up to 100 work items that the user chose in a list, also from other pages of it. `<WorkItemBulkActions>` has a button for each thing to do with them, and `<ChosenWorkItems>` names them in its dialogs.
+- `<WorkItemTaskDialog>` archives work items, brings them back or moves them to the Trash, for the open one as for those chosen in a list. `useWorkItemTask()` sends one request for each, parents first, and keeps the reason of each that failed. Those stay chosen. An archived work item is read only: `isReadOnly` of the open work item says so, because `editableFields` and `transitions` ignore it.
+
+To edit and create them:
+
+- `useOpenWorkItem(workspaceId, readKey)` owns the open work item: it finds it, sends its changes one after the other and loads the current state after a refusal. `<WorkItemDetails>` shows it. Both know nothing about the page, so the frame over a list uses them too. Whoever holds them adds a `<LeaveConfirmation>` with `finishSaving`, which saves what the user was still typing and asks only about what cannot be saved.
+- `useWorkItemEdit(openItem, fields)` edits fields that belong together, and `<WorkItemProperty>` is the frame around their controls. It saves once the focus leaves, or at once with `commit()`. An edit that the API refused stays, with the reason and the choice to save or discard it. After somebody else changed the same field, nothing is saved before the user decides.
+- A field that is absent from the answer does not appear. One that is not in `editableFields` is text. A date is missing there while the user may not view the other date, and the primary assignee while they may not view the assignees.
+- The value of a custom field stands beside the standard ones, under a name such as `customFields.effort`, which `toCustomFieldPath()` makes. `toWorkItemChange()` turns the names back into the object that the API takes. `<WorkItemCustomFieldProperty>` edits one.
+- `<WorkItemStatusProperty>` offers only the `transitions` of the user. `move()` of the open work item first saves what somebody is still editing, and never sends a status together with a field. After `TRANSITION_REQUIREMENTS_UNMET` it lists what is missing and leads there: each `<WorkItemProperty>` registers its controls, and `findControls(key)` finds them while they are on the page.
+- `<WorkItemRelationships>` shows and changes the links to other work items, with `useWorkItemRelationships()`. A link gives both work items another `updatedAt`. Send such a change with `changeBeside()` of the open work item, which waits for the changes before it and loads the current state, so that no field reports a conflict. `findSectionControls(name)` leads to a section that edits no field.
+- `<WorkItemParent>` and `<WorkItemSubItems>` show and change the hierarchy, with `useSubItems()` for the page of sub-items and how many of the visible ones are finished, which says nothing about the hidden ones, and `useParentChange()` for each change, sent with `changeBeside()`. `useWorkItemRights()` says what to offer there and for archiving and deleting, also to somebody whose roles count only for work items that they created or that are assigned to them. `usePlacePermissions()` asks for those roles, once for each project or folder. `useSectionOutcome()` says what came of a change in a section.
+- `<WorkItemMove>` moves the open work item, or those chosen in a list, to another list. `useWorkItemMove()` loads the preview, keeps the decisions of the user and sends both. After a refusal it loads the preview again and asks for a new confirmation. Like every task of `<WorkItemTaskDialog>`, it takes a `WorkItemSource`: it saves the edits of the open work item first, and does not start while any input there is left.
+- `<WorkItemPicker>` chooses other work items by title or key, all or those of one project, without those that `isOffered` refuses, and `useWorkItemReferences()` has the names for their IDs, which everyone on the page shares.
+- `<WorkItemForm>` creates a work item in a list, wherever it stands, with its custom fields and the default assignee of the project. Without a workflow it shows `<ListWithoutWorkflow>`. With `parent-id` it creates a sub-item. Bind `entered` to keep the input while the user chooses another list. `start` is the draft or template to begin with, and `finish` is called with the new work item.
+- `openCreation({ listId, values })` of `useWorkItemCreation()` opens `<WorkItemCreationDialog>` over any page of a workspace. Call it from every place where work comes up, such as a board, with the values that the place decides. Without a list, `findListToOffer()` takes the one that fits the open page. The key C, the menu "Create" and the commands call it too.
+- `useWorkItemCreationSession()` holds the input of that dialog, also while another dialog is open in its place, and decides what becomes of it: a work item, a draft or, after a question, nothing. When a draft or template is gone, its values become input of the user. A template fills in what the user did not enter, and a question decides about the rest.
+- `/atlas/work-items/drafts` lists the drafts of the user, with `useWorkItemDrafts()`.
+- `useAssignablePeople()` has the people who could be assigned in a list, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
+- `<WorkItemHistory>` shows the history, with the names of the time of each change.
+
+### Work item settings
+
+`/atlas/work-item-settings` holds the types, `/atlas/work-item-settings/priorities` the priorities and `/atlas/work-item-settings/templates` the templates of the workspace. Every member may read them, and those with `work_item.configure` change them and find the page in the navigation. The order of the priorities is their rank. `app/pages/[workspace]/work-item-settings.vue` is the frame: to add a page, put it into the directory beside it and give it a line in `screens`.
+
+The settings of a project choose which types it offers, hold its labels and preview the choices. `useProjectWorkItemSettings()` loads all of that in one answer, `useTypeSelection()` edits the selection and `useProjectLabels()` is the catalog of the labels. The selection shares the `updatedAt` of the project with the other settings, so `<ProjectWorkItemSettings>` loads the one again after a change of the other.
+
+The templates of a project are in its settings. `<WorkItemTemplateSettings>` shows either kind as a [catalog](#catalogs), `useWorkItemTemplates()`, to those who manage them. A value that is absent in a template leaves the form as it is, and an empty one empties the field.
+
+### Custom fields
+
+`/atlas/custom-fields` holds the fields that the workspace defines. Every member may read them, and those with `field.manage` change them and find the page in the navigation. It is a [catalog](#catalogs), `useCustomFields(workspaceId)`. The form suggests a free key from the name. `RESERVED_KEYS` in `app/utils/customFields.ts` repeats the keys that the API keeps for itself. The key and the type are fixed once the field exists.
+
+A project chooses its fields in its settings and a list at `/atlas/lists/<id>/fields`. Both show `<FieldSettings>`:
+
+- `useFieldConfiguration()` loads what counts in the place, and `useFieldActivations()` edits what the place itself decides. A list follows its project for every field that it does not decide about.
+- The configuration has a `revision` of its own, apart from the `updatedAt` of the project or list. When the API answers `FIELD_CONFIGURATION_CHANGED`, the edit moves on top of the current state, field by field.
+- `<FieldFormPreview>` shows the form for a new work item, with the edit that is not saved yet.
+
+Enter a value with `<CustomFieldInput>` wherever a work item has one. It takes the `field`, the value as the API writes it, with `null` for none, and an `error`. With `listId`, it offers the people who could be assigned in that list, otherwise every member. `describeInvalidValue()` of `useCustomFieldTexts()` has the text for a value that the API refused, and `useFieldValueTexts()` writes a value for reading. Read a value from the API with `readFieldValue()`. Write a day without a time with `formatCalendarDate()` of `useDates()`, because `formatDate()` can show the day before.
 
 ### Workflows
 
@@ -295,20 +357,21 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - `<WorkflowDiagram>` draws them. `layOutWorkflow()` in `app/utils/workflowDiagram.ts` places the statuses in their order, with transitions to a later status on the right and to an earlier one on the left. Nothing of the layout is stored. `useTransitionDrag()` draws a new one with a mouse, or with a finger from the handle of a status, because a finger scrolls elsewhere.
 - Readers of screens skip the drawing, so whatever it can do needs an equal beside it: `<WorkflowTransitionCreation>` adds a transition with two lists, and `<WorkflowTransitionList>` selects one.
 - `<WorkflowTransitionPanel>` shows the selected transition. More about a transition belongs in its slot, as a section of its own, like `<TransitionRequirements>`.
-- `useRequirementEdits()` holds the unsaved requirements of every transition, so that the user can select another one in between. The API replaces all requirements of a transition at once and gives them new IDs, so tell them apart with `toRequirementSubject()`.
+- `useRequirementEdits()` holds the unsaved requirements of every transition, so that the user can select another one in between. The API replaces all requirements of a transition at once and gives them new IDs, so tell them apart with `toRequirementSubject()`. A requirement for a custom field names one that the workspace defines.
 - A new transition belongs to no role, not even a preset. The panel says so and leads to the matrix.
 
 A change that takes statuses away from work items first shows its impact and asks for replacements. That is the removal of statuses in the designer, another default workflow in the settings of a project, and another workflow for a list:
 
 - `useImpactPreview()` loads the impact, always anew. `<WorkflowImpactSummary>` shows it, and `<StatusReplacementFields>` chooses a replacement for each status with work items, one by one or the same for all. What the user cannot open is only a number.
+- Each status has `replacementIds`, the statuses that the user may choose. Without `workflow.manage`, these are the ones that reports count in the same way. `<StatusReplacementFields>` names the others and says who may choose them.
 - The replacements are stored as the user chose them. Read them with `readReplacement()` and `listReplacements()` in `app/utils/workflowImpact.ts`, which leave out what is no longer possible. The choices therefore survive every reload of the impact.
-- Send the `impactRevision` of the impact that the user saw. When the API answers `IMPACT_CHANGED` or `STATUS_REPLACEMENT_REQUIRED`, load the impact again, explain it with `useImpactRefusals()` and wait for a new confirmation.
+- Send the `impactRevision` of the impact that the user saw. When the API answers `IMPACT_CHANGED`, `STATUS_REPLACEMENT_REQUIRED` or `STATUS_EFFECT_MISMATCH`, load the impact again, explain it with `useImpactRefusals()` and wait for a new confirmation.
 - `<WorkflowStatusRetirement>` removes statuses. When the workflow changes while it is open, it loads the impact again. Unsaved edits elsewhere in the designer stay, except those of what was removed.
 - `useWorkflowSwitch()` does all of this for the choice of a workflow, with `<WorkflowSwitchImpact>` below the `<WorkflowField>`. That shows nothing when no list gets other statuses. A list with work items cannot end without a workflow, so `canSave` is false then. When the chosen workflow turns out to be deleted, it loads the offered ones again.
 
 Requirements and decisions about a transition read the same for a temporary and a real work item:
 
-- `useRequirementTexts()` puts a requirement into words, and `<TransitionRequirementList>` shows several, with whether each is met. The texts are in `app/messages/transitionRequirements.ts`. Never show the `errors` of the API, which are in English only.
+- `useRequirementTexts(workspaceId)` puts a requirement into words, with the names that the workspace gave to its kinds of relationships, and `<TransitionRequirementList>` shows several, with whether each is met. The texts are in `app/messages/transitionRequirements.ts`. Never show the `errors` of the API, which are in English only.
 - When the API refuses a change of a status with `TRANSITION_REQUIREMENTS_UNMET`, `readUnmetRequirements()` reads what is missing for that list.
 - `<TransitionOutcome>` explains a whole decision. A hidden requirement is "a field you may not view", without its key.
 - The page `check` offers only what the chosen transition asks for, and marks its result as outdated once something is different. A confirmation is a check of its own with `confirmed`. With a list, `useCheckedWorkflow()` asks what counts there. Whoever may not read the workflows opens the page from a list, as `check?list=<id>`.
@@ -361,9 +424,9 @@ A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both add
 
 `/atlas/trash` lists what was deleted in the workspace, as far as the user may restore it or delete it for good. `useTrashRequests()` reads and changes it.
 
-- `<TrashItem>` first restores to the former place. When the API answers `RESTORE_PARENT_UNAVAILABLE`, refuses that place with `AUTH_FORBIDDEN` or rejects `parentId`, because the user no longer reaches it, `<TrashRestoreForm>` offers the other places in the project, from `listRestorePlaces()` in `app/utils/trash.ts`.
+- `<TrashItem>` first restores to the former place. When the API answers `RESTORE_PARENT_UNAVAILABLE`, refuses that place with `AUTH_FORBIDDEN` or rejects `parentId`, because the user no longer reaches it, `<TrashRestoreForm>` offers the other places in the project, from `listRestorePlaces()` in `app/utils/trash.ts`. A work item returns only to its own list, so `<TrashItem>` says what has to be restored first.
 - The page follows the tree, so it shows what is deleted from the sidebar meanwhile, and links to what was restored once the tree has it.
-- `useTrashSettings()` says how long the workspace keeps what was deleted. `<TreeTrashForm>` names the date before a deletion, and `<TrashRetention>` lets those with `trash.purge` in the whole workspace change the period.
+- `useTrashSettings()` says how long the workspace keeps what was deleted. `<TreeTrashForm>` and `<WorkItemTaskDialog>` name the date before a deletion, with `useTrashDeadline()`, and `<TrashRetention>` lets those with `trash.purge` in the whole workspace change the period.
 
 A new page directly in `app/pages` hides a workspace of the same name, so add its name to `reservedSlugs` in `../internal/biz/workspace.go`. A Go test fails otherwise.
 
@@ -411,7 +474,7 @@ setPreferences({ theme: "dark" });
 ```
 
 - Signed in, they follow the account. The choices of a visitor stay on the device, in local storage under `preferences`, and never move to an account.
-- `createAccountSettings()` in `app/utils/accountSettings.ts` keeps preferences and workspace sidebars in line with the account. A change applies at once and is saved after a moment, or when the user leaves the page. Only changed fields are sent. The settings load at sign-in and when the user comes back to the tab.
+- `createAccountSettings()` in `app/utils/accountSettings.ts` keeps preferences, workspace sidebars and the display of work items in line with the account. A change applies at once and is saved after a moment, or when the user leaves the page. Only changed fields are sent. The settings load at sign-in and when the user comes back to the tab.
 - The API takes changes to a workspace sidebar only while Staff is active. In the Administrator dashboard they wait on the device, without a notice, and are saved when the user is back in Staff.
 - Local storage has a copy below `account:`, for the first paint and the other tabs. It names its sign-in, counts for no other one and is removed when that ends. It also holds changes that are not saved yet.
 - When saving fails, the choice stays and `<UnsavedNotice>` offers to try again. It floats over the page, so a dialog that changes settings needs one of its own, with `is-inline`. The next change, a return to the tab and a reload try again too.
@@ -486,7 +549,7 @@ pnpm dlx shadcn-vue@2.9.0 add card
 
 This can add dependencies. Commit `package.json` and `pnpm-lock.yaml` with the new component. Then remove its own focus ring, such as `outline-none focus-visible:ring-3`, and move its text into `app/messages`.
 
-`<TextField>` is a labelled input with its hint and error, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. `<ColorField>` chooses a color with the picker of the browser or by its code, and `<ColorMark>` shows one beside the text that says the same. `<SectionNavigation>` links the pages of one thing, such as a project or a workflow. `<ArrangeableList>` puts items in order with buttons, and `<OrderControls>` below it saves or discards that order. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
+`<TextField>` is a labelled input with its hint and error, `<TextAreaField>` the same for several lines, `<ChoiceGroup>` a named group of radio buttons, `<Checkbox>` a checkbox without its label, `<NativeSelect>` a drop-down list and `<SelectField>` one with its label, hint and error. `<ColorField>` chooses a color with the picker of the browser or by its code, and `<ColorMark>` shows one beside the text that says the same. `<SectionNavigation>` links the pages of one thing, such as a project or a workflow. `<ArrangeableList>` puts items in order with buttons, unless it `is-fixed`, and `<OrderControls>` below it saves or discards that order. A `<DialogContent>` brings its own close button and needs a `<DialogTitle>`.
 
 ## Deployment
 

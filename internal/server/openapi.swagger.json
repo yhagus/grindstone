@@ -36,6 +36,14 @@
       "description": "SettingsService holds what Administrators decide for the installation."
     },
     {
+      "name": "CustomFieldService",
+      "description": "CustomFieldService shows and changes the custom fields that a workspace defines."
+    },
+    {
+      "name": "FieldActivationService",
+      "description": "FieldActivationService shows and changes which custom fields the work items of a\nproject or list have."
+    },
+    {
       "name": "WorkspaceService",
       "description": "WorkspaceService creates workspaces and shows them to their members."
     },
@@ -56,6 +64,30 @@
       "description": "ProjectService creates the projects of a workspace and shows each to those who\nmay see its content."
     },
     {
+      "name": "WorkItemTypeService",
+      "description": "WorkItemTypeService manages the kinds of work that the items of a workspace can be."
+    },
+    {
+      "name": "WorkItemPriorityService",
+      "description": "WorkItemPriorityService manages how urgent the items of a workspace can be."
+    },
+    {
+      "name": "ProjectWorkItemService",
+      "description": "ProjectWorkItemService shows and changes what the work items of a project can be."
+    },
+    {
+      "name": "WorkItemService",
+      "description": "WorkItemService creates, finds and changes the work items of a workspace."
+    },
+    {
+      "name": "RelationshipKindService",
+      "description": "RelationshipKindService manages what links between the work items of a workspace mean."
+    },
+    {
+      "name": "RelationshipService",
+      "description": "RelationshipService links the work items of a workspace."
+    },
+    {
       "name": "WorkspaceRoleService",
       "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     },
@@ -65,11 +97,27 @@
     },
     {
       "name": "TrashService",
-      "description": "TrashService deletes projects, folders and lists, brings them back and removes\nthem for good."
+      "description": "TrashService deletes projects, folders, lists and work items, brings them back and\nremoves them for good."
     },
     {
       "name": "TreeService",
       "description": "TreeService arranges the projects of a workspace into folders and lists, and\nshows each to those who may see its content."
+    },
+    {
+      "name": "WorkItemDisplayService",
+      "description": "WorkItemDisplayService keeps how each member likes to see the work items of a workspace."
+    },
+    {
+      "name": "WorkItemDraftService",
+      "description": "WorkItemDraftService keeps the work items that the caller has not created yet. Nobody\nelse can reach them."
+    },
+    {
+      "name": "WorkItemMoveService",
+      "description": "WorkItemMoveService moves work items to another list, of the same project or another one."
+    },
+    {
+      "name": "WorkItemTemplateService",
+      "description": "WorkItemTemplateService manages what new work items can start with."
     }
   ],
   "consumes": [
@@ -1579,6 +1627,194 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/custom-fields": {
+      "get": {
+        "description": "Lists all custom fields of a workspace by name, at most 200. A definition says nothing about values, so every member may read it. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "CustomFieldService_ListCustomFields",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CustomFields"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CustomFieldService"
+        ]
+      },
+      "post": {
+        "description": "Defines a custom field. Its key and type never change. Needs field.manage. Fails with 400 VALIDATION_FAILED on key for the key of a standard field, on a member of config that the type does not have or needs, and on name when the workspace has 200 fields, and with 409 CUSTOM_FIELD_KEY_TAKEN.",
+        "operationId": "CustomFieldService_CreateCustomField",
+        "responses": {
+          "201": {
+            "description": "The field was created.",
+            "schema": {
+              "$ref": "#/definitions/v1CustomFieldView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CustomFieldServiceCreateCustomFieldBody"
+            }
+          }
+        ],
+        "tags": [
+          "CustomFieldService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/custom-fields/{fieldId}": {
+      "get": {
+        "description": "Shows one custom field to the members of the workspace.",
+        "operationId": "CustomFieldService_GetCustomField",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CustomFieldView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CustomFieldService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes a custom field. Needs field.manage. Fails with 409 CUSTOM_FIELD_IN_USE while a project or list enables it, also one in the Trash, or a transition requires it.",
+        "operationId": "CustomFieldService_DeleteCustomField",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CustomFieldService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. A config replaces the whole configuration, in which an option with its id stays the same option. Needs field.manage. Fails with 409 CUSTOM_FIELD_CHANGED when the field changed after the edit started, and with 409 CUSTOM_FIELD_IN_USE when a value or default would no longer fit, also one in the Trash.",
+        "operationId": "CustomFieldService_UpdateCustomField",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CustomFieldView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CustomFieldServiceUpdateCustomFieldBody"
+            }
+          }
+        ],
+        "tags": [
+          "CustomFieldService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/folders/{folderId}": {
       "get": {
         "description": "Answers 404 NOT_FOUND for a folder that the caller may not see, like an unknown one, also when it is part of a path.",
@@ -2060,6 +2296,150 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/assignable-members": {
+      "get": {
+        "description": "Lists the members who could be assigned to a work item in the list, by name: those with an enabled Staff identity who could view it then. Answers 404 NOT_FOUND to anyone who does not reach the list.",
+        "operationId": "WorkItemService_ListAssignableMembers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAssignableMembersResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "query",
+            "description": "A part of the name or the email address, in any case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/fields": {
+      "get": {
+        "description": "Shows the custom fields that count in a list. What the list decides itself wins over its project for that field, also when it disables the field. Leaves out what the caller may not know, as for a project. Answers 404 NOT_FOUND to anyone who does not reach the list.",
+        "operationId": "FieldActivationService_GetListFields",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FieldConfiguration"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FieldActivationService"
+        ]
+      },
+      "put": {
+        "description": "Replaces what the project or list itself decides about custom fields. Needs project.update or list.update there. What the caller may not know stays. Fails with 409 PROJECT_ARCHIVED, with 409 FIELD_CONFIGURATION_CHANGED when revision is no longer that of the configuration, and with 400 VALIDATION_FAILED on fields.0.fieldId for a field that the workspace does not have or the caller may not view, and on fields.0.defaultValue for a value that does not fit the field.",
+        "operationId": "FieldActivationService_ReplaceListFields",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FieldConfiguration"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FieldActivationServiceReplaceListFieldsBody"
+            }
+          }
+        ],
+        "tags": [
+          "FieldActivationService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/lists/{listId}/move": {
       "post": {
         "description": "Moves a list to a place in the same project, as a folder is moved. Needs list.update at the parent it leaves, and list.create at another parent.",
@@ -2104,6 +2484,61 @@
         ],
         "tags": [
           "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/lists/{listId}/work-item-form": {
+      "get": {
+        "description": "Shows what the caller can choose for a new work item in a list, and what it gets without a choice. Statuses are those that count as not started, or the first of a workflow without one. Needs work_item.create at the list. Answers 404 NOT_FOUND to anyone who does not reach the list, and fails with 409 PROJECT_ARCHIVED and 409 LIST_WITHOUT_WORKFLOW. With a templateId or draftId, values holds what the caller may set here now, and dropped names the rest. Of what they may not know only hasHiddenDropped tells. Fails with 400 VALIDATION_FAILED on templateId for a template that the list does not offer, and on draftId for a draft that is not one of the caller.",
+        "operationId": "WorkItemService_GetWorkItemForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemForm"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "description": "A template that the list offers, to start with its values.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "draftId",
+            "description": "A draft of the caller, to start with its values. template_id counts for nothing then.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemService"
         ]
       }
     },
@@ -2685,7 +3120,7 @@
         ]
       },
       "patch": {
-        "description": "Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does. With another workflowId, work items in a status that the new workflow does not have move as statusReplacements says. Fails with 409 STATUS_REPLACEMENT_REQUIRED when one is missing, with 409 IMPACT_CHANGED when the impact is no longer the one of impactRevision, and with 400 VALIDATION_FAILED on statusReplacements unless each leads from a status of the former workflow to one of the next.",
+        "description": "Changes the given fields. Needs project.update in the project, and membership.assign_roles to change the visibility. A former identifier keeps leading to the project. Making the project private keeps the roles assigned in it and gives the caller, who may have none there, those that decided for them so far. Opening it fails with 403 DELEGATION_EXCEEDED when somebody would receive more than the caller holds there. Fails with 409 PROJECT_CHANGED when the project changed after the edit started, and otherwise as the creation does. The lead and the default assignee are checked when they change and when the visibility does. With another workflowId, work items in a status that the new workflow does not have move as statusReplacements says. Fails with 409 STATUS_REPLACEMENT_REQUIRED when one is missing, with 409 STATUS_EFFECT_MISMATCH for one that is not among the replacementIds of the impact, with 409 IMPACT_CHANGED when the impact is no longer the one of impactRevision, and with 400 VALIDATION_FAILED on statusReplacements unless each leads from a status of the former workflow to one of the next.",
         "operationId": "ProjectService_UpdateProject",
         "responses": {
           "200": {
@@ -2777,6 +3212,90 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/fields": {
+      "get": {
+        "description": "Shows the custom fields that a project decides about, in their order. Those that the caller may not view with work_item.view_field are left out, unless they hold field.manage. Answers 404 NOT_FOUND to anyone who does not reach the project.",
+        "operationId": "FieldActivationService_GetProjectFields",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FieldConfiguration"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FieldActivationService"
+        ]
+      },
+      "put": {
+        "description": "Replaces what the project or list itself decides about custom fields. Needs project.update or list.update there. What the caller may not know stays. Fails with 409 PROJECT_ARCHIVED, with 409 FIELD_CONFIGURATION_CHANGED when revision is no longer that of the configuration, and with 400 VALIDATION_FAILED on fields.0.fieldId for a field that the workspace does not have or the caller may not view, and on fields.0.defaultValue for a value that does not fit the field.",
+        "operationId": "FieldActivationService_ReplaceProjectFields",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FieldConfiguration"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FieldActivationServiceReplaceProjectFieldsBody"
+            }
+          }
+        ],
+        "tags": [
+          "FieldActivationService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/folders": {
       "post": {
         "description": "Creates a folder, last among those with the same parent. Needs folder.create at the parent, which is the project without parentId. Fails with 400 VALIDATION_FAILED on parentId unless it is a folder of the project that the caller may see.",
@@ -2821,6 +3340,148 @@
         ],
         "tags": [
           "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels": {
+      "post": {
+        "description": "Adds a label to the project, which other projects do not have. Needs project.update there. Fails with 409 PROJECT_ARCHIVED, with 400 VALIDATION_FAILED on name when the project has 500 labels, and with 409 LABEL_NAME_TAKEN.",
+        "operationId": "ProjectWorkItemService_CreateLabel",
+        "responses": {
+          "201": {
+            "description": "The label was created.",
+            "schema": {
+              "$ref": "#/definitions/v1LabelView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectWorkItemServiceCreateLabelBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels/{labelId}": {
+      "delete": {
+        "description": "Deletes a label. Needs project.update in the project. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "ProjectWorkItemService_DeleteLabel",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "labelId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ProjectWorkItemService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs project.update in the project. Fails with 409 PROJECT_ARCHIVED, with 409 LABEL_CHANGED when the label changed after the edit started and with 409 LABEL_NAME_TAKEN.",
+        "operationId": "ProjectWorkItemService_UpdateLabel",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1LabelView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "labelId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectWorkItemServiceUpdateLabelBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectWorkItemService"
         ]
       }
     },
@@ -2971,6 +3632,92 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/work-item-settings": {
+      "get": {
+        "description": "Shows what the work items of a project can be: every type of the workspace with whether the project offers it, the priorities and the labels of the project. Answers 404 NOT_FOUND to anyone who does not reach the project.",
+        "operationId": "ProjectWorkItemService_GetWorkItemSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ProjectWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/work-item-types": {
+      "put": {
+        "description": "Restricts the project to the types in typeIds, or lets it offer every type again. Needs project.update there. Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started, and with 400 VALIDATION_FAILED on typeIds for a restriction without a type of the workspace and for types without a restriction.",
+        "operationId": "ProjectWorkItemService_SelectWorkItemTypes",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectWorkItemServiceSelectWorkItemTypesBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectWorkItemService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/workflow-impact": {
       "get": {
         "summary": "GetProjectWorkflowImpact tells what another default workflow would touch, and changes\nnothing.",
@@ -3015,6 +3762,157 @@
         ],
         "tags": [
           "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/relationship-kinds": {
+      "get": {
+        "description": "Lists all kinds of relationships of a workspace, the oldest first, at most 50. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "RelationshipKindService_ListRelationshipKinds",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RelationshipKinds"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RelationshipKindService"
+        ]
+      },
+      "post": {
+        "description": "Adds a kind, whose keys the server chooses. A directional one needs an inverseName, and another kind has none, otherwise 400 VALIDATION_FAILED on inverseName. Needs work_item.configure. Fails with 400 VALIDATION_FAILED on name when the workspace has 50 kinds, and with 409 RELATIONSHIP_KIND_NAME_TAKEN when another kind has one of the names in either direction.",
+        "operationId": "RelationshipKindService_CreateRelationshipKind",
+        "responses": {
+          "201": {
+            "description": "The kind was created.",
+            "schema": {
+              "$ref": "#/definitions/v1RelationshipKindView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RelationshipKindServiceCreateRelationshipKindBody"
+            }
+          }
+        ],
+        "tags": [
+          "RelationshipKindService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/relationship-kinds/{kindId}": {
+      "delete": {
+        "description": "Deletes a kind. Needs work_item.configure. Fails with 409 RELATIONSHIP_KIND_IN_USE while a relationship has it, also of a work item in the Trash, or a transition requires it.",
+        "operationId": "RelationshipKindService_DeleteRelationshipKind",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "kindId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RelationshipKindService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given names. The keys and isDirectional stay. Needs work_item.configure. Fails with 409 RELATIONSHIP_KIND_CHANGED when the kind changed after the edit started, and on the names as the creation does.",
+        "operationId": "RelationshipKindService_UpdateRelationshipKind",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RelationshipKindView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "kindId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RelationshipKindServiceUpdateRelationshipKindBody"
+            }
+          }
+        ],
+        "tags": [
+          "RelationshipKindService"
         ]
       }
     },
@@ -3729,7 +4627,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/trash/{deletionId}": {
       "delete": {
-        "description": "Removes what was deleted for good, with everything that is still in it, also deletions of their own. Needs trash.purge there. Answers 404 NOT_FOUND for what the caller may not see.",
+        "description": "Removes what was deleted for good, with everything that is still in it, also deletions of their own. Needs trash.purge there. Answers 404 NOT_FOUND for what the caller may not see. With a work item go only the sub-items that were deleted with it, and it fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller may not view or not purge one of them. The others become top-level. Its keys are never given again.",
         "operationId": "TrashService_PurgeDeletion",
         "responses": {
           "204": {
@@ -3765,7 +4663,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/trash/{deletionId}/restore": {
       "post": {
-        "description": "Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see.",
+        "description": "Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. A work item returns to its list with the sub-items that went with it, and needs work_item.delete on each and work_item.create at their lists. It fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller lacks one of these, or the view, on a sub-item, and with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash.",
         "operationId": "TrashService_RestoreDeletion",
         "responses": {
           "204": {
@@ -3836,6 +4734,1531 @@
         ],
         "tags": [
           "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}": {
+      "get": {
+        "summary": "FindWorkItem finds a work item by a current or former key.",
+        "description": "Returns the work item with a key such as ATL-142, in any case. A former key, and one with a former identifier of the project, lead to it too. Compare its key to recognize them. Answers 404 NOT_FOUND as the work item itself does.",
+        "operationId": "WorkItemService_FindWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-display": {
+      "get": {
+        "description": "How the caller likes to see the work items of the workspace, with the defaults until they save something. Needs the Staff identity, and fails with 404 for anyone who is not a member.",
+        "operationId": "WorkItemDisplayService_GetWorkItemDisplay",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemDisplay"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemDisplayService"
+        ]
+      },
+      "put": {
+        "description": "Replaces how the caller likes to see the work items of the workspace. The last change counts. A key that names no property is accepted and left out of every answer.",
+        "operationId": "WorkItemDisplayService_ReplaceWorkItemDisplay",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemDisplay"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemDisplayServiceReplaceWorkItemDisplayBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemDisplayService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-drafts": {
+      "get": {
+        "description": "Lists the drafts of the caller in the workspace, the last changed first, without descriptions and custom fields.",
+        "operationId": "WorkItemDraftService_ListWorkItemDrafts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkItemDraftsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemDraftService"
+        ]
+      },
+      "post": {
+        "description": "Saves a work item that is not finished. It may hold what no work item could have now, and gives no access. Nobody else can reach it, and it ends with the membership. Fails with 400 VALIDATION_FAILED on values for more than 256 KiB of them and for the 101st draft.",
+        "operationId": "WorkItemDraftService_CreateWorkItemDraft",
+        "responses": {
+          "201": {
+            "description": "The draft was saved.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemDraftView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/WorkItemDraftServiceCreateWorkItemDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemDraftService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}": {
+      "get": {
+        "description": "Returns a draft as it was saved, also when its list is gone. Answers 404 NOT_FOUND for one of somebody else, like an unknown one.",
+        "operationId": "WorkItemDraftService_GetWorkItemDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemDraftView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemDraftService"
+        ]
+      },
+      "delete": {
+        "operationId": "WorkItemDraftService_DeleteWorkItemDraft",
+        "responses": {
+          "204": {
+            "description": "The draft was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemDraftService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Fails with 409 WORK_ITEM_DRAFT_CHANGED when the draft changed after the edit started, and otherwise as the creation of a draft does.",
+        "operationId": "WorkItemDraftService_UpdateWorkItemDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemDraftView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemDraftServiceUpdateWorkItemDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemDraftService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-moves": {
+      "post": {
+        "description": "Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 WORK_ITEM_ARCHIVED for a named one and for a parent that stays in another project, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds.",
+        "operationId": "WorkItemMoveService_MoveWorkItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1MoveWorkItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemMoveServiceMoveWorkItemsBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemMoveService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-moves/preview": {
+      "post": {
+        "description": "Shows what a move of the work items to another list asks for and what it takes away, and changes nothing. Needs what the move needs and fails like it. A field that the caller may not view is only counted in hiddenDiscarded.",
+        "operationId": "WorkItemMoveService_PreviewWorkItemMove",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemMoveImpact"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemMoveServicePreviewWorkItemMoveBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemMoveService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-priorities": {
+      "get": {
+        "description": "Lists all work item priorities of a workspace, the most urgent first, at most 50. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "WorkItemPriorityService_ListWorkItemPriorities",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemPriorities"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemPriorityService"
+        ]
+      },
+      "post": {
+        "description": "Adds a priority as the last one. Needs work_item.configure. Fails with 400 VALIDATION_FAILED on name when the workspace has 50 priorities, and with 409 WORK_ITEM_PRIORITY_NAME_TAKEN.",
+        "operationId": "WorkItemPriorityService_CreateWorkItemPriority",
+        "responses": {
+          "201": {
+            "description": "The priority was created.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemPriorityView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemPriorityServiceCreateWorkItemPriorityBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemPriorityService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-priorities/order": {
+      "put": {
+        "description": "Gives the priorities another rank, the most urgent first, which leaves their updatedAt as it is. Needs work_item.configure. Fails with 409 WORK_ITEM_PRIORITY_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless it names every priority once.",
+        "operationId": "WorkItemPriorityService_ArrangeWorkItemPriorities",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemPriorities"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemPriorityServiceArrangeWorkItemPrioritiesBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemPriorityService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-priorities/{priorityId}": {
+      "delete": {
+        "description": "Deletes a priority. Needs work_item.configure.",
+        "operationId": "WorkItemPriorityService_DeleteWorkItemPriority",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "priorityId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemPriorityService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs work_item.configure. Fails with 409 WORK_ITEM_PRIORITY_CHANGED when the priority changed after the edit started and with 409 WORK_ITEM_PRIORITY_NAME_TAKEN.",
+        "operationId": "WorkItemPriorityService_UpdateWorkItemPriority",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemPriorityView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "priorityId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemPriorityServiceUpdateWorkItemPriorityBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemPriorityService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-templates": {
+      "get": {
+        "description": "Lists templates by name. With a listId those of the workspace and of its project, for whoever may create work items there or manages the templates. Answers 403 AUTH_FORBIDDEN to anyone else who reaches the list, and 404 NOT_FOUND otherwise. Without a listId those that the caller manages, with work_item.configure in the workspace or project.update in a project.",
+        "operationId": "WorkItemTemplateService_ListWorkItemTemplates",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkItemTemplatesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "description": "The list in which a work item starts. Without it those that the caller manages.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemTemplateService"
+        ]
+      },
+      "post": {
+        "description": "Adds a template for every list of a project, which needs project.update there, or of the workspace, which needs work_item.configure. Its values have to be possible there now. Otherwise it fails with 400 VALIDATION_FAILED on the member of values, as the creation of a work item does. Labels need a project. A parent and the work items of a custom field are not possible. Fails with 409 PROJECT_ARCHIVED, and on name for the 101st template of the project or workspace.",
+        "operationId": "WorkItemTemplateService_CreateWorkItemTemplate",
+        "responses": {
+          "201": {
+            "description": "The template was created.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemTemplateView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemTemplateServiceCreateWorkItemTemplateBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemTemplateService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}": {
+      "delete": {
+        "operationId": "WorkItemTemplateService_DeleteWorkItemTemplate",
+        "responses": {
+          "204": {
+            "description": "The template was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemTemplateService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. A value that the template has already may stay when it is no longer possible. Those that the caller may not view stay too. Fails with 409 WORK_ITEM_TEMPLATE_CHANGED when the template changed after the edit started, and otherwise as the creation of a template does.",
+        "operationId": "WorkItemTemplateService_UpdateWorkItemTemplate",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemTemplateView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemTemplateServiceUpdateWorkItemTemplateBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemTemplateService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-types": {
+      "get": {
+        "description": "Lists all work item types of a workspace, in their order, at most 100. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "WorkItemTypeService_ListWorkItemTypes",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemTypes"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemTypeService"
+        ]
+      },
+      "post": {
+        "description": "Adds a type as the last one. Needs work_item.configure. Fails with 400 VALIDATION_FAILED on name when the workspace has 100 types, and with 409 WORK_ITEM_TYPE_NAME_TAKEN.",
+        "operationId": "WorkItemTypeService_CreateWorkItemType",
+        "responses": {
+          "201": {
+            "description": "The type was created.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemTypeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemTypeServiceCreateWorkItemTypeBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemTypeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-types/order": {
+      "put": {
+        "description": "Gives the types another order, which leaves their updatedAt as it is. Needs work_item.configure. Fails with 409 WORK_ITEM_TYPE_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless it names every type once.",
+        "operationId": "WorkItemTypeService_ArrangeWorkItemTypes",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemTypes"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemTypeServiceArrangeWorkItemTypesBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemTypeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-types/{typeId}": {
+      "delete": {
+        "description": "Deletes a type. A project that is restricted to several no longer offers it. Needs work_item.configure. Fails with 409 WORK_ITEM_TYPE_IN_USE when a restricted project offers no other type, also one in the Trash.",
+        "operationId": "WorkItemTypeService_DeleteWorkItemType",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "typeId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemTypeService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs work_item.configure. Fails with 409 WORK_ITEM_TYPE_CHANGED when the type changed after the edit started and with 409 WORK_ITEM_TYPE_NAME_TAKEN.",
+        "operationId": "WorkItemTypeService_UpdateWorkItemType",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemTypeView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "typeId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemTypeServiceUpdateWorkItemTypeBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemTypeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items": {
+      "get": {
+        "description": "Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones, unless archived asks for them alone. A project or list that the caller does not reach holds nothing for them.",
+        "operationId": "WorkItemService_ListWorkItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "query",
+            "description": "A part of the title, or a whole key, in any case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "archived",
+            "description": "Whether to list the archived work items instead of the others. Defaults to false.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      },
+      "post": {
+        "description": "Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, with 409 WORK_ITEM_ARCHIVED for the parent, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it. The draft with draftId ends together with the creation, and stays when that fails. Fails with 409 WORK_ITEM_DRAFT_USED unless the caller has that draft, so one draft becomes one work item.",
+        "operationId": "WorkItemService_CreateWorkItem",
+        "responses": {
+          "201": {
+            "description": "The work item was created.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemServiceCreateWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}": {
+      "get": {
+        "description": "Answers 404 NOT_FOUND for a work item that the caller may not view, like an unknown one.",
+        "operationId": "WorkItemService_GetWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteWorkItem takes the sub-items along that are not in the Trash yet.",
+        "description": "Moves the work item to the Trash with its sub-items at any depth. What was in the Trash before stays a deletion of its own. Needs work_item.delete on each of them. Answers 404 NOT_FOUND for a work item that the caller may neither view nor delete, and fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when they may not view or not delete one of the sub-items. An archived work item and an archived project permit it.",
+        "operationId": "TrashService_DeleteWorkItem",
+        "responses": {
+          "204": {
+            "description": "It is in the Trash."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item before the change, unless it has the value already. A start or due date also needs work_item.view_field for the other date, and the assignees and the primary assignee for each other, because they are judged together. Another status needs a transition of the workflow from expectedStatusId and work_item.transition for it, and counts with the values after the change. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right for a part of the change. With all rights they get only its id and updatedAt. Fails with 409 STATUS_CHANGED when the work item left expectedStatusId, with 409 WORK_ITEM_CHANGED when it changed after the edit started, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may stay without access, and so do work items in a custom field that the caller may not view.",
+        "operationId": "WorkItemService_UpdateWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemServiceUpdateWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/activities": {
+      "get": {
+        "description": "Shows the history of a work item, the newest entry first. Send nextCursor as cursor for the next page. A change of a field that the caller may not view now is left out, and so is an entry about nothing else. What a deleted custom field held is there only for a caller who may view every field. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history.",
+        "operationId": "WorkItemService_ListWorkItemActivities",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWorkItemActivitiesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/archive": {
+      "post": {
+        "summary": "ArchiveWorkItem sets a work item aside with every sub-item that is not archived yet.",
+        "description": "Sets the work item aside with its sub-items at any depth that are not archived yet. All get the same archivedAt and an entry in their history. An archived work item is in no list unless one asks for it, and stays readable. Every change of it fails with 409 WORK_ITEM_ARCHIVED until it is unarchived, except a deletion and another status that comes with a workflow. Needs work_item.archive on each of them. Answers 404 NOT_FOUND for a work item that the caller may neither view nor archive, and only its id and updatedAt when they may not view it. Fails with 409 WORK_ITEM_CHANGED when it changed after the edit started, with 409 PROJECT_ARCHIVED, and with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller may not view or not archive one of the sub-items.",
+        "operationId": "WorkItemService_ArchiveWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemServiceArchiveWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent": {
+      "put": {
+        "summary": "ChangeWorkItemParent nests a work item below another one of its project, or below none.",
+        "description": "Nests a work item below another one of its project, in any list, or below none. Its own sub-items come along. Needs work_item.edit_sub_items on the work item, its present parent and the next one. The history of all three gets an entry and all get a later updatedAt. The present parent again is no change and needs no right. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right there. They get only its id and updatedAt then. Fails with 409 WORK_ITEM_CHANGED when the work item changed after the edit started, with 409 PROJECT_ARCHIVED, with 409 WORK_ITEM_ARCHIVED for one of the three, with 400 VALIDATION_FAILED on parentId for a work item of another project or one that the caller may not view, like an unknown one, and with 409 WORK_ITEM_CYCLE for the work item itself and those below it.",
+        "operationId": "WorkItemService_ChangeWorkItemParent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemServiceChangeWorkItemParentBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/sub-items": {
+      "get": {
+        "description": "Lists the direct sub-items of a work item that the caller may view, the oldest first, without their descriptions. Archived ones are among them, and those in the Trash are not. The total counts no hidden ones, which hiddenCount does. finishedCount is how many of the total are completed or cancelled. Answers 404 NOT_FOUND for a work item that the caller may not view.",
+        "operationId": "WorkItemService_ListSubItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSubItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/unarchive": {
+      "post": {
+        "summary": "UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.",
+        "description": "Brings an archived work item back with the sub-items that were archived together with it. What was archived separately stays archived. For one that is not archived nothing changes. Needs work_item.archive on each of them, and fails as archiving does.",
+        "operationId": "WorkItemService_UnarchiveWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemServiceUnarchiveWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships": {
+      "get": {
+        "description": "Shows the relationships of a work item as it reads them, grouped by kind and direction. Of work items that the caller may not view there is only a number, and those in the Trash are left out. Answers 404 NOT_FOUND for a work item that the caller may not view.",
+        "operationId": "RelationshipService_ListRelationships",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Relationships"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RelationshipService"
+        ]
+      },
+      "post": {
+        "description": "Links two work items of the workspace, also of different projects. Needs work_item.edit_relationships on both, and work_item.view on the one in itemId. The history of both gets an entry and both get a later updatedAt. Answers 404 NOT_FOUND for a work item in the path that the caller may neither view nor link. Fails with 400 VALIDATION_FAILED on kindId for an unknown kind, and on itemId for a work item that the caller may not view, like an unknown one, for the work item itself and when one of the two has 200 relationships. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED for either, and with 409 RELATIONSHIP_EXISTS when they are linked like that already, for a kind that is not directional from either side.",
+        "operationId": "RelationshipService_CreateRelationship",
+        "responses": {
+          "201": {
+            "description": "The work items were linked.",
+            "schema": {
+              "$ref": "#/definitions/v1RelationshipView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RelationshipServiceCreateRelationshipBody"
+            }
+          }
+        ],
+        "tags": [
+          "RelationshipService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships/{relationshipId}": {
+      "delete": {
+        "description": "Ends a relationship of a work item. Needs what the creation needs, and tells the history of both. Answers 404 NOT_FOUND when the caller may neither view nor link the work item in the path or may not view the other one, like for an unknown relationship. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED for either.",
+        "operationId": "RelationshipService_DeleteRelationship",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "relationshipId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RelationshipService"
         ]
       }
     },
@@ -4633,60 +7056,6 @@
     }
   },
   "definitions": {
-    "CheckTransitionRequestItem": {
-      "type": "object",
-      "properties": {
-        "fields": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date."
-        },
-        "customFields": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
-        },
-        "relationships": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "blocks",
-              "blocked_by",
-              "relates_to",
-              "duplicates",
-              "duplicated_by",
-              "depends_on",
-              "required_by"
-            ]
-          },
-          "description": "The kinds of relationships that the item has."
-        },
-        "reviewLink": {
-          "type": "string",
-          "description": "Counts as an absolute http or https URL. The server does not open it."
-        },
-        "children": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/CheckTransitionRequestSubItem"
-          }
-        },
-        "isCreatedByMe": {
-          "type": "boolean",
-          "description": "Whether the caller created the item, for grants with CREATED_BY_ME."
-        },
-        "isAssignedToMe": {
-          "type": "boolean",
-          "description": "Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME."
-        }
-      },
-      "description": "Item describes a work item. A value that is absent or blank does not count."
-    },
     "CheckTransitionRequestSubItem": {
       "type": "object",
       "properties": {
@@ -4702,6 +7071,80 @@
       "required": [
         "title",
         "statusId"
+      ]
+    },
+    "CustomFieldServiceCreateCustomFieldBody": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Names the field in grants, requirements and values. No standard field has it.",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "url",
+            "email",
+            "number",
+            "currency",
+            "percentage",
+            "date",
+            "date_time",
+            "checkbox",
+            "select",
+            "multi_select",
+            "user",
+            "users",
+            "work_items"
+          ]
+        },
+        "config": {
+          "$ref": "#/definitions/v1CustomFieldConfig",
+          "description": "Needed for the options of a select and for a currency."
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "type"
+      ]
+    },
+    "CustomFieldServiceUpdateCustomFieldBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the field that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "config": {
+          "$ref": "#/definitions/v1CustomFieldConfig",
+          "description": "Replaces the whole configuration."
+        }
+      },
+      "required": [
+        "updatedAt"
       ]
     },
     "EffectivePermissionsViewPermission": {
@@ -4727,6 +7170,8 @@
             "list.delete",
             "trash.purge",
             "workflow.manage",
+            "work_item.configure",
+            "field.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -4736,6 +7181,8 @@
             "work_item.create",
             "work_item.edit_relationships",
             "work_item.edit_sub_items",
+            "work_item.archive",
+            "work_item.delete",
             "work_item.transition"
           ]
         },
@@ -4770,6 +7217,74 @@
         "state"
       ]
     },
+    "FieldActivationServiceReplaceListFieldsBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "That of the FieldConfiguration that the change started from."
+        },
+        "fields": {
+          "$ref": "#/definitions/v1FieldActivations",
+          "description": "All that the list decides itself, in their order. The project decides the others."
+        }
+      },
+      "required": [
+        "revision",
+        "fields"
+      ]
+    },
+    "FieldActivationServiceReplaceProjectFieldsBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "That of the FieldConfiguration that the change started from."
+        },
+        "fields": {
+          "$ref": "#/definitions/v1FieldActivations",
+          "description": "All that the project decides, in their order."
+        }
+      },
+      "required": [
+        "revision",
+        "fields"
+      ]
+    },
+    "FieldConfigurationField": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "$ref": "#/definitions/v1CustomFieldView"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "project",
+            "list"
+          ],
+          "description": "Whether the project or the list itself decides about the field."
+        },
+        "isEnabled": {
+          "type": "boolean"
+        },
+        "isRequired": {
+          "type": "boolean",
+          "description": "Whether a work item needs a value."
+        },
+        "defaultValue": {
+          "description": "null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items.",
+          "x-nullable": true
+        }
+      },
+      "required": [
+        "field",
+        "source",
+        "isEnabled",
+        "isRequired",
+        "defaultValue"
+      ]
+    },
     "InstallationWorkspaceViewOwner": {
       "type": "object",
       "properties": {
@@ -4783,6 +7298,26 @@
         "email": {
           "type": "string",
           "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
+    "ListAssignableMembersResponseMember": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
         }
       },
       "required": [
@@ -4911,6 +7446,24 @@
         "email"
       ]
     },
+    "MoveWorkItemsRequestTypeReplacement": {
+      "type": "object",
+      "properties": {
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "replacementId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "description": "TypeReplacement gives the work items of one type another one.",
+      "required": [
+        "typeId",
+        "replacementId"
+      ]
+    },
     "NavigationServiceUpdateNavigationBody": {
       "type": "object",
       "properties": {
@@ -4935,7 +7488,7 @@
         },
         "favorites": {
           "$ref": "#/definitions/v1Favorites",
-          "description": "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."
+          "description": "What the caller pinned, in their order. Destinations are home, work-items, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."
         },
         "expandedBranches": {
           "$ref": "#/definitions/v1BranchIds",
@@ -5183,6 +7736,70 @@
         "available"
       ]
     },
+    "ProjectWorkItemServiceCreateLabelBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        }
+      },
+      "required": [
+        "name",
+        "color"
+      ]
+    },
+    "ProjectWorkItemServiceSelectWorkItemTypesBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the project that the change started from. Send it exactly as received."
+        },
+        "restricted": {
+          "type": "boolean",
+          "description": "Whether the project offers only typeIds. Otherwise it offers every type, also later ones."
+        },
+        "typeIds": {
+          "$ref": "#/definitions/v1WorkItemTypeIds",
+          "description": "The types to offer, at least one for a restriction and none without it."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "restricted"
+      ]
+    },
+    "ProjectWorkItemServiceUpdateLabelBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the label that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
     "ReceivedInvitationViewWorkspace": {
       "type": "object",
       "properties": {
@@ -5197,6 +7814,118 @@
       "required": [
         "id",
         "name"
+      ]
+    },
+    "RelationshipKindServiceCreateRelationshipKindBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "inverseName": {
+          "type": "string",
+          "description": "Needed with is_directional, and only then."
+        },
+        "isDirectional": {
+          "type": "boolean",
+          "description": "For good."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "RelationshipKindServiceUpdateRelationshipKindBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the kind that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "inverseName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "RelationshipServiceCreateRelationshipBody": {
+      "type": "object",
+      "properties": {
+        "kindId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "outward",
+            "inward"
+          ],
+          "description": "outward when the work item in the path reads the name of the kind, and inward when it\nreads the inverse one. Both are the same for a kind that is not directional."
+        },
+        "itemId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The work item at the other end."
+        }
+      },
+      "required": [
+        "kindId",
+        "direction",
+        "itemId"
+      ]
+    },
+    "RelationshipsGroup": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The outward_key or inward_key of the kind."
+        },
+        "kindId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "outward",
+            "inward"
+          ],
+          "description": "Always outward for a kind that is not directional."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name or inverse_name of the kind."
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RelationshipView"
+          },
+          "description": "The oldest first."
+        },
+        "hiddenCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many more there are with work items that the caller may not view."
+        }
+      },
+      "description": "Group holds the links of one kind in one direction.",
+      "required": [
+        "key",
+        "kindId",
+        "direction",
+        "name",
+        "relationships",
+        "hiddenCount"
       ]
     },
     "RoleServiceUpdateRoleBody": {
@@ -5363,7 +8092,7 @@
       "properties": {
         "parentId": {
           "type": "string",
-          "description": "Another folder of the same project, or empty for its root. Without it a folder\nor list returns to where it was. A project has no parent."
+          "description": "Another folder of the same project, or empty for its root. Without it a folder\nor list returns to where it was. A project and a work item take none."
         }
       }
     },
@@ -5439,6 +8168,8 @@
               "list.delete",
               "trash.purge",
               "workflow.manage",
+              "work_item.configure",
+              "field.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -5448,6 +8179,8 @@
               "work_item.create",
               "work_item.edit_relationships",
               "work_item.edit_sub_items",
+              "work_item.archive",
+              "work_item.delete",
               "work_item.transition"
             ]
           }
@@ -5521,6 +8254,8 @@
               "list.delete",
               "trash.purge",
               "workflow.manage",
+              "work_item.configure",
+              "field.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -5530,6 +8265,8 @@
               "work_item.create",
               "work_item.edit_relationships",
               "work_item.edit_sub_items",
+              "work_item.archive",
+              "work_item.delete",
               "work_item.transition"
             ]
           }
@@ -5823,6 +8560,726 @@
         "roles"
       ]
     },
+    "WorkItemActivityActor": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "user"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent, like the name, once the account is deleted."
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Actor is who made a change.",
+      "required": [
+        "kind"
+      ]
+    },
+    "WorkItemActivityFieldChange": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved."
+        },
+        "before": {
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "x-nullable": true
+        },
+        "after": {
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "x-nullable": true
+        }
+      },
+      "description": "FieldChange is one field with its values as they were called then.",
+      "required": [
+        "field",
+        "before",
+        "after"
+      ]
+    },
+    "WorkItemDisplayServiceReplaceWorkItemDisplayBody": {
+      "type": "object",
+      "properties": {
+        "presentation": {
+          "type": "string",
+          "enum": [
+            "panel",
+            "modal",
+            "page"
+          ],
+          "description": "How a work item opens. A new member has panel."
+        },
+        "propertyOrder": {
+          "$ref": "#/definitions/v1PropertyKeys",
+          "description": "Up to 250 keys. A property is a custom field, a field as grants of work_item.view_field name it, or one of status, list, project, created_by, created_at and updated_at."
+        },
+        "collapsedSections": {
+          "$ref": "#/definitions/v1SectionNames",
+          "description": "Up to 50 names of the web application."
+        }
+      },
+      "description": "ReplaceWorkItemDisplayRequest replaces everything that the member saved.",
+      "required": [
+        "presentation",
+        "propertyOrder",
+        "collapsedSections"
+      ]
+    },
+    "WorkItemDraftServiceCreateWorkItemDraftBody": {
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "description": "Empty for none yet."
+        },
+        "templateId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues"
+        }
+      }
+    },
+    "WorkItemDraftServiceUpdateWorkItemDraftBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the draft that the edit started from. Send it exactly as received."
+        },
+        "listId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "templateId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "They replace all former ones."
+        }
+      },
+      "description": "UpdateWorkItemDraftRequest changes the fields that are present.",
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "WorkItemFormDropped": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The key of the field, as in editable_fields, or status or parent."
+        },
+        "name": {
+          "type": "string",
+          "description": "What it is called now: the type, status, person or parent, or the custom field. Empty\nwhen nothing is left that has a name."
+        }
+      },
+      "description": "Dropped is a value that the draft or template has and the caller cannot set here now.",
+      "required": [
+        "key",
+        "name"
+      ]
+    },
+    "WorkItemMoveImpactDiscarded": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "labels, assignees or the key of a custom field."
+        },
+        "name": {
+          "type": "string",
+          "description": "Of the label, the person or the custom field."
+        },
+        "items": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "Discarded is something that the work items lose.",
+      "required": [
+        "key",
+        "name",
+        "items"
+      ]
+    },
+    "WorkItemMoveImpactMissingField": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "MissingField is a custom field in which the destination requires a value that the work items\nlack and that has no default.",
+      "required": [
+        "key",
+        "name",
+        "isRequired",
+        "items"
+      ]
+    },
+    "WorkItemMoveServiceMoveWorkItemsBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "That of the WorkItemMoveImpact that the caller saw."
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The destination."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MoveWorkItemsRequestItem"
+          }
+        },
+        "statusReplacements": {
+          "$ref": "#/definitions/v1StatusReplacements",
+          "description": "One for each status in the preview."
+        },
+        "typeReplacements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/MoveWorkItemsRequestTypeReplacement"
+          },
+          "description": "One for each type in the preview."
+        },
+        "fieldValues": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "A value for the work items that lack one, by the key of each field in the impact."
+        },
+        "acceptDiscarded": {
+          "type": "boolean",
+          "description": "Whether the caller accepts what the work items lose."
+        }
+      },
+      "required": [
+        "revision",
+        "listId",
+        "items"
+      ]
+    },
+    "WorkItemMoveServicePreviewWorkItemMoveBody": {
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The destination."
+        },
+        "itemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "required": [
+        "listId",
+        "itemIds"
+      ]
+    },
+    "WorkItemPriorityServiceArrangeWorkItemPrioritiesBody": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "$ref": "#/definitions/v1WorkItemPriorityIds",
+          "description": "Every priority once, the most urgent first."
+        },
+        "expectedIds": {
+          "$ref": "#/definitions/v1WorkItemPriorityIds",
+          "description": "The order that the change started from."
+        }
+      },
+      "required": [
+        "ids",
+        "expectedIds"
+      ]
+    },
+    "WorkItemPriorityServiceCreateWorkItemPriorityBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        }
+      },
+      "required": [
+        "name",
+        "color"
+      ]
+    },
+    "WorkItemPriorityServiceUpdateWorkItemPriorityBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the priority that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "WorkItemServiceArchiveWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the WorkItemView that the change started from."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "WorkItemServiceChangeWorkItemParentBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the WorkItemView that the change started from."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "A work item of the same project, in any list. Empty for none."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "parentId"
+      ]
+    },
+    "WorkItemServiceCreateWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500,
+          "minLength": 1
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "Empty for none. Without it the least urgent one."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "labelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "assignees": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds",
+          "description": "User IDs, up to 50."
+        },
+        "primaryAssigneeId": {
+          "type": "string",
+          "description": "One of assignees. Empty for none."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, not before start_date. Empty for none."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "An http or https URL. Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "A work item of the same project, in any list. Empty for none."
+        },
+        "draftId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A draft of the caller that ends with the creation. The work item gets nothing from it."
+        }
+      },
+      "required": [
+        "listId",
+        "title"
+      ]
+    },
+    "WorkItemServiceUnarchiveWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the WorkItemView that the change started from."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "WorkItemServiceUpdateWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the work item that the edit started from. Send it exactly as received."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500,
+          "minLength": 1
+        },
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "labelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "assignees": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds",
+          "description": "User IDs, up to 50."
+        },
+        "primaryAssigneeId": {
+          "type": "string",
+          "description": "One of the assignees after the change. Empty for none."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, not before the start. Empty for none."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "An http or https URL. Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Another status, by a transition that the caller holds a grant for."
+        },
+        "expectedStatusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The status that the caller saw. Needed with status_id."
+        },
+        "confirmed": {
+          "type": "boolean",
+          "description": "Whether the caller accepts unfinished sub-items."
+        }
+      },
+      "description": "UpdateWorkItemRequest changes the fields that are present, all of them or none.",
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "WorkItemTemplateServiceCreateWorkItemTemplateBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "description": "The project whose lists offer it. Empty for every list of the workspace. It never changes."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "WorkItemTemplateServiceUpdateWorkItemTemplateBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the template that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "They replace all former ones, except those that the caller may not view."
+        }
+      },
+      "description": "UpdateWorkItemTemplateRequest changes the fields that are present.",
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "WorkItemTypeServiceArrangeWorkItemTypesBody": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "$ref": "#/definitions/v1WorkItemTypeIds",
+          "description": "Every type once, in the new order."
+        },
+        "expectedIds": {
+          "$ref": "#/definitions/v1WorkItemTypeIds",
+          "description": "The order that the change started from."
+        }
+      },
+      "required": [
+        "ids",
+        "expectedIds"
+      ]
+    },
+    "WorkItemTypeServiceCreateWorkItemTypeBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "name",
+        "color"
+      ]
+    },
+    "WorkItemTypeServiceUpdateWorkItemTypeBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the type that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "WorkItemViewAssignee": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "isPrimary": {
+          "type": "boolean",
+          "description": "Absent for a caller who may not view who the primary assignee is."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "WorkItemViewAssignees": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/WorkItemViewAssignee"
+      }
+    },
+    "WorkItemViewFieldKeys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "WorkItemViewLabelIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "WorkItemViewParent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "isHidden": {
+          "type": "boolean"
+        }
+      },
+      "description": "Parent says only that it is there when the caller may not view it.",
+      "required": [
+        "isHidden"
+      ]
+    },
+    "WorkItemViewPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "WorkItemViewTransitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemViewTransition"
+      }
+    },
     "WorkflowImpactPlace": {
       "type": "object",
       "properties": {
@@ -5932,7 +9389,7 @@
           "description": "Whether the caller accepts unfinished sub-items."
         },
         "item": {
-          "$ref": "#/definitions/CheckTransitionRequestItem"
+          "$ref": "#/definitions/v1CheckTransitionRequestItem"
         }
       },
       "required": [
@@ -6363,6 +9820,51 @@
         "status"
       ]
     },
+    "v1CheckTransitionRequestItem": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The outwardKey or inwardKey of kinds of the workspace."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "Counts as an absolute http or https URL. The server does not open it."
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/CheckTransitionRequestSubItem"
+          }
+        },
+        "isCreatedByMe": {
+          "type": "boolean",
+          "description": "Whether the caller created the item, for grants with CREATED_BY_ME."
+        },
+        "isAssignedToMe": {
+          "type": "boolean",
+          "description": "Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME."
+        }
+      },
+      "description": "Item describes a work item. A value that is absent or blank does not count."
+    },
     "v1CreateRoleRequest": {
       "type": "object",
       "properties": {
@@ -6460,6 +9962,181 @@
         "name",
         "slug"
       ]
+    },
+    "v1CustomFieldConfig": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CustomFieldConfigOption"
+          }
+        },
+        "currency": {
+          "type": "string"
+        },
+        "decimals": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many decimals a value can have, 0 to 6. Without it 6.",
+          "maximum": 6,
+          "minimum": 0
+        },
+        "min": {
+          "type": "string",
+          "description": "A decimal string with up to 15 digits before the point, such as -2.5."
+        },
+        "max": {
+          "type": "string",
+          "description": "A decimal string with up to 15 digits before the point, such as -2.5."
+        }
+      },
+      "description": "CustomFieldConfig is a configuration to store. The server refuses a member that the\ntype does not have."
+    },
+    "v1CustomFieldConfigOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "That of an option to keep. A new one gets its ID from the server."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
+        }
+      },
+      "required": [
+        "name",
+        "color"
+      ]
+    },
+    "v1CustomFieldView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string",
+          "description": "Names the field in grants, requirements and values. It never changes."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "url",
+            "email",
+            "number",
+            "currency",
+            "percentage",
+            "date",
+            "date_time",
+            "checkbox",
+            "select",
+            "multi_select",
+            "user",
+            "users",
+            "work_items"
+          ]
+        },
+        "config": {
+          "$ref": "#/definitions/v1CustomFieldViewConfig"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "name",
+        "description",
+        "type",
+        "config",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1CustomFieldViewConfig": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CustomFieldViewOption"
+          },
+          "description": "In their order. Empty unless the type is select or multi_select."
+        },
+        "currency": {
+          "type": "string",
+          "description": "An ISO 4217 code, only for currency."
+        },
+        "decimals": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many decimals a value can have, for number, currency and percentage."
+        },
+        "min": {
+          "type": "string",
+          "description": "The smallest and the largest value of these types, as decimal strings."
+        },
+        "max": {
+          "type": "string"
+        }
+      },
+      "description": "Config is what a type leaves open. A member that is not set is absent.",
+      "required": [
+        "options"
+      ]
+    },
+    "v1CustomFieldViewOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "color"
+      ]
+    },
+    "v1CustomFields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1CustomFieldView"
+      }
     },
     "v1EffectivePermissionsView": {
       "type": "object",
@@ -6623,6 +10300,59 @@
         "type": "object",
         "$ref": "#/definitions/v1FeatureSetting"
       }
+    },
+    "v1FieldActivation": {
+      "type": "object",
+      "properties": {
+        "fieldId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isEnabled": {
+          "type": "boolean"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "defaultValue": {
+          "description": "null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items.",
+          "x-nullable": true
+        }
+      },
+      "required": [
+        "fieldId",
+        "isEnabled",
+        "isRequired"
+      ]
+    },
+    "v1FieldActivations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1FieldActivation"
+      }
+    },
+    "v1FieldConfiguration": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "Differs after every change of the configuration, also of what the caller may not know."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/FieldConfigurationField"
+          },
+          "description": "In their order. In a list those of the project come first."
+        }
+      },
+      "description": "FieldConfiguration tells which custom fields the work items of a project or list have,\nas far as the caller may know.",
+      "required": [
+        "revision",
+        "fields"
+      ]
     },
     "v1ForgotPasswordRequest": {
       "type": "object",
@@ -6794,6 +10524,67 @@
       "required": [
         "scopeId",
         "roleIds"
+      ]
+    },
+    "v1LabelView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "color",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1ListAssignableMembersResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ListAssignableMembersResponseMember"
+          },
+          "description": "By name."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
       ]
     },
     "v1ListInstallationWorkspacesResponse": {
@@ -7075,6 +10866,51 @@
         "limit"
       ]
     },
+    "v1ListSubItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemView"
+          },
+          "description": "Those that the caller may view, as a list of work items shows them, the oldest first."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many the caller may view."
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "hiddenCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many more there are."
+        },
+        "finishedCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many of total are completed or cancelled."
+        }
+      },
+      "description": "ListSubItemsResponse holds the direct sub-items, the archived ones too.",
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit",
+        "hiddenCount",
+        "finishedCount"
+      ]
+    },
     "v1ListTrashResponse": {
       "type": "object",
       "properties": {
@@ -7121,6 +10957,74 @@
             "type": "object",
             "$ref": "#/definitions/v1UserView"
           }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListWorkItemActivitiesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemActivity"
+          },
+          "description": "The newest first. What the caller may not view now is left out."
+        },
+        "nextCursor": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent on the last page."
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "v1ListWorkItemDraftsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemDraftView"
+      },
+      "description": "The last changed first, without descriptions and custom fields."
+    },
+    "v1ListWorkItemTemplatesResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemTemplateView"
+      },
+      "description": "By name."
+    },
+    "v1ListWorkItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemView"
+          },
+          "description": "The newest first."
         },
         "total": {
           "type": "integer",
@@ -7399,6 +11303,46 @@
         "email"
       ]
     },
+    "v1MoveWorkItemsRequestItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "Item is a work item as the caller saw it.",
+      "required": [
+        "id",
+        "updatedAt"
+      ]
+    },
+    "v1MoveWorkItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemView"
+          },
+          "description": "The named work items as a list shows them, in the order of the request. One that the\ncaller may not view any more has only its id and updated_at."
+        },
+        "movedCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many work items moved, with the sub-items that came along."
+        }
+      },
+      "required": [
+        "items",
+        "movedCount"
+      ]
+    },
     "v1Navigation": {
       "type": "object",
       "properties": {
@@ -7436,7 +11380,7 @@
             "type": "object",
             "$ref": "#/definitions/v1Favorite"
           },
-          "description": "What the caller pinned, in their order. Destinations are home, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."
+          "description": "What the caller pinned, in their order. Destinations are home, work-items, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it."
         },
         "expandedBranches": {
           "type": "array",
@@ -7518,6 +11462,8 @@
               "list.delete",
               "trash.purge",
               "workflow.manage",
+              "work_item.configure",
+              "field.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -7527,6 +11473,8 @@
               "work_item.create",
               "work_item.edit_relationships",
               "work_item.edit_sub_items",
+              "work_item.archive",
+              "work_item.delete",
               "work_item.transition"
             ]
           },
@@ -7777,6 +11725,8 @@
               "list.delete",
               "trash.purge",
               "workflow.manage",
+              "work_item.configure",
+              "field.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -7786,6 +11736,8 @@
               "work_item.create",
               "work_item.edit_relationships",
               "work_item.edit_sub_items",
+              "work_item.archive",
+              "work_item.delete",
               "work_item.transition"
             ]
           },
@@ -7807,6 +11759,11 @@
         "workflowId": {
           "type": "string",
           "description": "The ID of a workflow of the workspace. Lists without their own use it. Empty for none."
+        },
+        "workItemCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The work items in the project that the caller may view, without the archived ones. Absent in lists of projects and after a change."
         }
       },
       "required": [
@@ -7825,6 +11782,12 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "v1PropertyKeys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "v1ReceivedInvitationView": {
       "type": "object",
@@ -7883,6 +11846,137 @@
         "email",
         "password",
         "name"
+      ]
+    },
+    "v1RelationshipKindView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "description": "What the work item where a link starts reads."
+        },
+        "inverseName": {
+          "type": "string",
+          "description": "What the one where it ends reads. Empty unless is_directional is set: both read the\nname then."
+        },
+        "isDirectional": {
+          "type": "boolean"
+        },
+        "outwardKey": {
+          "type": "string",
+          "description": "Name the two readings in requirements of transitions, and never change. inward_key is\nempty like inverse_name."
+        },
+        "inwardKey": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "inverseName",
+        "isDirectional",
+        "outwardKey",
+        "inwardKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1RelationshipKinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1RelationshipKindView"
+      }
+    },
+    "v1RelationshipView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string",
+          "description": "The outward_key or inward_key of its kind."
+        },
+        "item": {
+          "$ref": "#/definitions/v1RelationshipViewItem"
+        },
+        "canDelete": {
+          "type": "boolean",
+          "description": "Whether the caller may edit the relationships of both work items."
+        }
+      },
+      "description": "RelationshipView is a link as the work item that was asked for reads it.",
+      "required": [
+        "id",
+        "key",
+        "item",
+        "canDelete"
+      ]
+    },
+    "v1RelationshipViewItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "$ref": "#/definitions/v1WorkItemViewStatus"
+        }
+      },
+      "description": "Item is the work item at the other end.",
+      "required": [
+        "id",
+        "key",
+        "title",
+        "projectId",
+        "status"
+      ]
+    },
+    "v1Relationships": {
+      "type": "object",
+      "properties": {
+        "canEdit": {
+          "type": "boolean",
+          "description": "Whether the caller may edit the relationships of this work item. A link needs the right\nat its other end too."
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/RelationshipsGroup"
+          },
+          "description": "In the order of the kinds, outward before inward, without empty ones."
+        }
+      },
+      "description": "Relationships are the links of a work item. Those with one in the Trash are left out.",
+      "required": [
+        "canEdit",
+        "groups"
       ]
     },
     "v1ResendVerificationRequest": {
@@ -7998,6 +12092,66 @@
         "updatedAt"
       ]
     },
+    "v1SavedWorkItemValues": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "labelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "assignees": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds",
+          "description": "User IDs, up to 50."
+        },
+        "primaryAssigneeId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "Empty for none. A template has no parent."
+        }
+      },
+      "description": "SavedWorkItemValues are what a draft or a template holds for a new work item, as\nCreateWorkItemRequest takes it."
+    },
     "v1ScopeAssignmentView": {
       "type": "object",
       "properties": {
@@ -8054,6 +12208,12 @@
         "name",
         "email"
       ]
+    },
+    "v1SectionNames": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "v1SelectIdentityRequest": {
       "type": "object",
@@ -8419,14 +12579,14 @@
         },
         "key": {
           "type": "string",
-          "description": "For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field up to 64 letters, digits, underscores and hyphens. For relationship one of blocks, blocked_by, relates_to, duplicates, duplicated_by, depends_on and required_by. Absent for the other kinds."
+          "description": "For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds."
         },
         "name": {
           "type": "string",
-          "description": "What people call the custom field, 1 to 100 characters. Absent for the other kinds."
+          "description": "Ignored for a custom field, which has a name already. Absent for the other kinds."
         }
       },
-      "description": "TransitionRequirement is one requirement to store. The server checks key and name,\nwhich depend on the kind.",
+      "description": "TransitionRequirement is one requirement to store. The server checks key and name,\nwhich depend on the kind. The name of a custom field comes from the field.",
       "required": [
         "kind"
       ]
@@ -8489,7 +12649,8 @@
           "enum": [
             "project",
             "folder",
-            "list"
+            "list",
+            "work_item"
           ],
           "description": "What was deleted."
         },
@@ -8498,7 +12659,8 @@
           "format": "uuid"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The title of a work item."
         },
         "projectId": {
           "type": "string",
@@ -8527,6 +12689,10 @@
         },
         "canPurge": {
           "type": "boolean"
+        },
+        "key": {
+          "type": "string",
+          "description": "The current key of a work item. Absent for anything else."
         }
       },
       "description": "TrashItem is one deletion, with everything that went to the Trash in it.",
@@ -8945,6 +13111,798 @@
         "token"
       ]
     },
+    "v1WorkItemActivity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "created",
+            "updated",
+            "transitioned",
+            "status_replaced",
+            "linked",
+            "unlinked",
+            "parent_changed",
+            "moved",
+            "archived",
+            "unarchived",
+            "deleted",
+            "restored"
+          ],
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own."
+        },
+        "actor": {
+          "$ref": "#/definitions/WorkItemActivityActor"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkItemActivityFieldChange"
+          }
+        }
+      },
+      "description": "WorkItemActivity is an entry in the history of a work item.",
+      "required": [
+        "id",
+        "kind",
+        "actor",
+        "at",
+        "changes"
+      ]
+    },
+    "v1WorkItemAssigneeIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "v1WorkItemDisplay": {
+      "type": "object",
+      "properties": {
+        "presentation": {
+          "type": "string",
+          "enum": [
+            "panel",
+            "modal",
+            "page"
+          ],
+          "description": "How a work item opens. A new member has panel."
+        },
+        "propertyOrder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Up to 250 keys. A property is a custom field, a field as grants of work_item.view_field name it, or one of status, list, project, created_by, created_at and updated_at."
+        },
+        "collapsedSections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The sections that the member closed, by the names that the web application gives them."
+        }
+      },
+      "required": [
+        "presentation",
+        "propertyOrder",
+        "collapsedSections"
+      ]
+    },
+    "v1WorkItemDraftView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "description": "The list for which it is meant. Empty for none yet. It can be gone."
+        },
+        "templateId": {
+          "type": "string",
+          "description": "The template from which it came. Empty for none. It can be gone."
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "WorkItemDraftView shows a draft as its user saved it, whatever is valid now.",
+      "required": [
+        "id",
+        "listId",
+        "templateId",
+        "values",
+        "updatedAt"
+      ]
+    },
+    "v1WorkItemForm": {
+      "type": "object",
+      "properties": {
+        "statuses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemFormStatus"
+          },
+          "description": "Those in which work can start, in the order of the workflow."
+        },
+        "statusId": {
+          "type": "string",
+          "description": "The status without a choice. Empty when the workflow has none."
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemTypeView"
+          },
+          "description": "Those that the project offers, in the order of the workspace."
+        },
+        "typeId": {
+          "type": "string",
+          "description": "The type without a choice. Empty when the project offers none."
+        },
+        "priorities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemPriorityView"
+          },
+          "description": "The most urgent first."
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "The priority without a choice. Empty for none."
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1LabelView"
+          },
+          "description": "By name."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/FieldConfigurationField"
+          },
+          "description": "The enabled custom fields of the list, as far as the caller may know."
+        },
+        "editableFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields."
+        },
+        "defaultAssignee": {
+          "$ref": "#/definitions/WorkItemViewPerson",
+          "description": "Who is assigned without a choice: the default assignee of the project, if they could view\nthe work item. Absent for nobody, and for a caller who may not view the assignees."
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "What the draft or template holds and the caller may set here now. Absent without one."
+        },
+        "dropped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkItemFormDropped"
+          }
+        },
+        "hasHiddenDropped": {
+          "type": "boolean",
+          "description": "Whether something is missing that the caller may not know."
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkItemViewPerson"
+          },
+          "description": "Those whom values name, by name."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemFormItem"
+          },
+          "description": "The parent and those that custom fields name, by title."
+        }
+      },
+      "description": "WorkItemForm is what the caller can choose for a new work item in a list.",
+      "required": [
+        "statuses",
+        "statusId",
+        "types",
+        "typeId",
+        "priorities",
+        "priorityId",
+        "labels",
+        "fields",
+        "editableFields",
+        "dropped",
+        "hasHiddenDropped",
+        "people",
+        "items"
+      ]
+    },
+    "v1WorkItemFormItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "description": "Item is a work item that values name.",
+      "required": [
+        "id",
+        "key",
+        "title"
+      ]
+    },
+    "v1WorkItemFormStatus": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "not_started",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "color",
+        "effect"
+      ]
+    },
+    "v1WorkItemLabelIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "v1WorkItemMoveImpact": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "Another one as soon as anything that decides about the move changes."
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemMoveImpactStatus"
+          },
+          "description": "By name."
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemMoveImpactType"
+          },
+          "description": "By name."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkItemMoveImpactMissingField"
+          },
+          "description": "In the order of the destination."
+        },
+        "discarded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkItemMoveImpactDiscarded"
+          },
+          "description": "Labels, assignees and custom fields, each by name."
+        },
+        "hiddenDiscarded": {
+          "type": "integer",
+          "format": "int32",
+          "description": "In how many more fields, which the caller may not view, work items lose something."
+        }
+      },
+      "description": "WorkItemMoveImpact is what a move asks for and takes away. The sub-items that come along\ncount too.",
+      "required": [
+        "revision",
+        "statuses",
+        "types",
+        "fields",
+        "discarded",
+        "hiddenDiscarded"
+      ]
+    },
+    "v1WorkItemMoveImpactStatus": {
+      "type": "object",
+      "properties": {
+        "statusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "items": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "replacementIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The statuses that the caller may choose instead, in the order of the workflow."
+        }
+      },
+      "description": "Status is one that the destination does not have.",
+      "required": [
+        "statusId",
+        "name",
+        "items",
+        "replacementIds"
+      ]
+    },
+    "v1WorkItemMoveImpactType": {
+      "type": "object",
+      "properties": {
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "items": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "replacementIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The types that it offers, in the order of the workspace."
+        }
+      },
+      "description": "Type is one that the project of the destination does not offer.",
+      "required": [
+        "typeId",
+        "name",
+        "items",
+        "replacementIds"
+      ]
+    },
+    "v1WorkItemPriorities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemPriorityView"
+      }
+    },
+    "v1WorkItemPriorityIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "v1WorkItemPriorityView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Empty for the default icon."
+        },
+        "color": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "icon",
+        "color",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1WorkItemSettings": {
+      "type": "object",
+      "properties": {
+        "restricted": {
+          "type": "boolean",
+          "description": "Without a restriction the project offers every type, also later ones."
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemSettingsType"
+          },
+          "description": "Every type of the workspace, in its order."
+        },
+        "priorities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemPriorityView"
+          },
+          "description": "The most urgent first."
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1LabelView"
+          },
+          "description": "By name."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the project. Another selection of types starts from it."
+        }
+      },
+      "required": [
+        "restricted",
+        "types",
+        "priorities",
+        "labels",
+        "updatedAt"
+      ]
+    },
+    "v1WorkItemSettingsType": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Empty for the default icon."
+        },
+        "color": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "isAvailable": {
+          "type": "boolean"
+        }
+      },
+      "description": "Type is a type of the workspace, with whether the project offers it.",
+      "required": [
+        "id",
+        "name",
+        "icon",
+        "color",
+        "description",
+        "createdAt",
+        "updatedAt",
+        "isAvailable"
+      ]
+    },
+    "v1WorkItemTemplateView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Empty for a template of the whole workspace."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "Without those in fields that the caller may not view. What they name can be gone."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "name",
+        "description",
+        "values",
+        "updatedAt"
+      ]
+    },
+    "v1WorkItemTypeIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "v1WorkItemTypeView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Empty for the default icon."
+        },
+        "color": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "icon",
+        "color",
+        "description",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1WorkItemTypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemTypeView"
+      }
+    },
+    "v1WorkItemView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "$ref": "#/definitions/v1WorkItemViewStatus"
+        },
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "labelIds": {
+          "$ref": "#/definitions/WorkItemViewLabelIds",
+          "description": "By name."
+        },
+        "assignees": {
+          "$ref": "#/definitions/WorkItemViewAssignees",
+          "description": "By name."
+        },
+        "description": {
+          "type": "string",
+          "description": "Absent in a list of work items too."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "createdBy": {
+          "$ref": "#/definitions/WorkItemViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "archivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the work item is archived."
+        },
+        "editableFields": {
+          "$ref": "#/definitions/WorkItemViewFieldKeys",
+          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields, which a list of work items leaves out. With list the caller may move the work item to a list where they may create one."
+        },
+        "customFields": {
+          "type": "object",
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has each field that the list enables and each other one with a value, as far as the caller may view them. Work items that the caller may not view are left out of a value. Absent in a list of work items.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "transitions": {
+          "$ref": "#/definitions/WorkItemViewTransitions",
+          "description": "Those from the present status that the caller holds a grant for. The work item can still lack what one requires."
+        },
+        "parent": {
+          "$ref": "#/definitions/WorkItemViewParent",
+          "description": "Absent for none, and while the parent is in the Trash."
+        }
+      },
+      "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
+      "required": [
+        "id",
+        "key",
+        "title",
+        "listId",
+        "projectId",
+        "statusId",
+        "status",
+        "createdAt",
+        "updatedAt",
+        "editableFields",
+        "transitions"
+      ]
+    },
+    "v1WorkItemViewStatus": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "not_started",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "color",
+        "effect"
+      ]
+    },
+    "v1WorkItemViewTransition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "toStatusId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "description": "Transition is one that the caller holds a grant for from the present status. The work\nitem can still lack what it requires.",
+      "required": [
+        "id",
+        "toStatusId"
+      ]
+    },
     "v1WorkflowImpact": {
       "type": "object",
       "properties": {
@@ -9019,13 +13977,22 @@
           "type": "integer",
           "format": "int32",
           "description": "The work items in the status, wherever they are."
+        },
+        "replacementIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The statuses of the next workflow to which the caller may move these work items: those with the same effect, and every one with workflow.manage in the whole workspace."
         }
       },
       "description": "Status is one that the work in the lists loses.",
       "required": [
         "statusId",
         "name",
-        "items"
+        "items",
+        "replacementIds"
       ]
     },
     "v1WorkflowImpactTransition": {
@@ -9216,6 +14183,8 @@
             "list.delete",
             "trash.purge",
             "workflow.manage",
+            "work_item.configure",
+            "field.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -9225,6 +14194,8 @@
             "work_item.create",
             "work_item.edit_relationships",
             "work_item.edit_sub_items",
+            "work_item.archive",
+            "work_item.delete",
             "work_item.transition"
           ]
         },
@@ -9358,6 +14329,8 @@
             "list.delete",
             "trash.purge",
             "workflow.manage",
+            "work_item.configure",
+            "field.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -9367,6 +14340,8 @@
             "work_item.create",
             "work_item.edit_relationships",
             "work_item.edit_sub_items",
+            "work_item.archive",
+            "work_item.delete",
             "work_item.transition"
           ]
         },
@@ -9543,6 +14518,30 @@
             "STATUS_CATEGORY_CHANGED",
             "STATUS_CATEGORY_NAME_TAKEN",
             "STATUS_CATEGORY_IN_USE",
+            "WORK_ITEM_TYPE_CHANGED",
+            "WORK_ITEM_TYPE_NAME_TAKEN",
+            "WORK_ITEM_TYPE_IN_USE",
+            "WORK_ITEM_PRIORITY_CHANGED",
+            "WORK_ITEM_PRIORITY_NAME_TAKEN",
+            "WORK_ITEM_PRIORITY_IN_USE",
+            "LABEL_CHANGED",
+            "LABEL_NAME_TAKEN",
+            "WORK_ITEM_CHANGED",
+            "LIST_WITHOUT_WORKFLOW",
+            "WORK_ITEM_DRAFT_CHANGED",
+            "WORK_ITEM_DRAFT_USED",
+            "WORK_ITEM_TEMPLATE_CHANGED",
+            "RELATIONSHIP_KIND_CHANGED",
+            "RELATIONSHIP_KIND_NAME_TAKEN",
+            "RELATIONSHIP_KIND_IN_USE",
+            "RELATIONSHIP_EXISTS",
+            "WORK_ITEM_CYCLE",
+            "WORK_ITEM_ARCHIVED",
+            "WORK_ITEM_HIDDEN_SUB_ITEMS",
+            "CUSTOM_FIELD_CHANGED",
+            "CUSTOM_FIELD_KEY_TAKEN",
+            "CUSTOM_FIELD_IN_USE",
+            "FIELD_CONFIGURATION_CHANGED",
             "WORKFLOW_CHANGED",
             "WORKFLOW_NAME_TAKEN",
             "WORKFLOW_IN_USE",
@@ -9550,6 +14549,9 @@
             "TRANSITION_EXISTS",
             "IMPACT_CHANGED",
             "STATUS_REPLACEMENT_REQUIRED",
+            "STATUS_EFFECT_MISMATCH",
+            "MOVE_MAPPING_REQUIRED",
+            "MOVE_HIDDEN_SUB_ITEMS",
             "STATUS_CHANGED",
             "TRANSITION_REQUIREMENTS_UNMET",
             "TRANSITION_CONFIRMATION_REQUIRED",
@@ -9570,13 +14572,13 @@
         },
         "details": {
           "type": "array",
-          "description": "One entry per failing field for VALIDATION_FAILED, and one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET. Absent otherwise.",
+          "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise.",
           "items": {
             "type": "object",
             "properties": {
               "field": {
                 "type": "string",
-                "description": "Dotted path of the property. Always statusId for an unmet requirement."
+                "description": "Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept."
               },
               "errors": {
                 "type": "array",
@@ -9620,6 +14622,51 @@
                 "required": [
                   "kind",
                   "isHidden"
+                ]
+              },
+              "unfinishedSubItems": {
+                "type": "object",
+                "description": "The direct sub-items that are neither completed nor cancelled. Present for a requirement of the kind children_finished and for TRANSITION_CONFIRMATION_REQUIRED.",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "description": "The first 50 that the caller may view, the oldest first.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "key",
+                        "title"
+                      ]
+                    }
+                  },
+                  "total": {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "How many the caller may view."
+                  },
+                  "hiddenCount": {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "How many more there are."
+                  }
+                },
+                "required": [
+                  "items",
+                  "total",
+                  "hiddenCount"
                 ]
               }
             },

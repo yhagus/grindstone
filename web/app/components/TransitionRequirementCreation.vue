@@ -2,22 +2,35 @@
 import { transitionRequirementMessages } from "~/messages/transitionRequirements";
 
 /** Describes a requirement to add to a transition that has `existing` already. */
-const props = defineProps<{ existing: readonly RequirementContent[] }>();
+const props = defineProps<{
+  workspaceId: string;
+  existing: readonly RequirementContent[];
+}>();
 const emit = defineEmits<{ add: [requirement: RequirementContent] }>();
 
 const messages = useMessages(transitionRequirementMessages);
-const { nameField, nameRelationship } = useRequirementTexts();
+const { nameField } = useRequirementTexts(props.workspaceId);
 const form = useTemplateRef("form");
+const {
+  entries: customFields,
+  failure: customFieldsFailure,
+  reload: reloadCustomFields,
+} = useCustomFields(props.workspaceId);
+const {
+  entries: relationshipKinds,
+  failure: relationshipKindsFailure,
+  reload: reloadRelationshipKinds,
+} = useRelationshipKinds(props.workspaceId);
+onScopeDispose(
+  onTabReturn(() => void Promise.all([reloadCustomFields(), reloadRelationshipKinds()])),
+);
 
 const kind = ref<RequirementKind>("field");
 /** The kind that the form started with, which is that of the last requirement added. */
 const startKind = ref(kind.value);
 const key = ref("");
-const name = ref("");
 const wasTried = ref(false);
-reportUnsavedEdits(
-  computed(() => kind.value !== startKind.value || key.value !== "" || name.value !== ""),
-);
+reportUnsavedEdits(computed(() => kind.value !== startKind.value || key.value !== ""));
 
 const described = computed<RequirementContent>(() => {
   switch (kind.value) {
@@ -25,7 +38,11 @@ const described = computed<RequirementContent>(() => {
     case "relationship":
       return { kind: kind.value, key: key.value };
     case "custom_field":
-      return { kind: kind.value, key: key.value.trim(), name: name.value.trim() };
+      return {
+        kind: kind.value,
+        key: key.value,
+        name: customFields.value?.find((field) => field.key === key.value)?.name,
+      };
     default:
       return { kind: kind.value };
   }
@@ -33,42 +50,87 @@ const described = computed<RequirementContent>(() => {
 const usedSubjects = computed(() => new Set(props.existing.map(toRequirementSubject)));
 const isUsed = computed(() => usedSubjects.value.has(toRequirementSubject(described.value)));
 
+/** The keys that a requirement of the chosen kind can have, with their names. Empty when it has no key. */
+function listKeys(): [key: string, name: string][] {
+  switch (kind.value) {
+    case "field":
+      return STANDARD_FIELDS.map((each) => [each, nameField(each)]);
+    case "relationship":
+      return listReadings(relationshipKinds.value ?? []).map((reading) => [
+        reading.key,
+        reading.name,
+      ]);
+    case "custom_field":
+      return (customFields.value ?? []).map((field) => [field.key, `${field.name} (${field.key})`]);
+    default:
+      return [];
+  }
+}
+
 /** The fields or relationships that the transition does not require yet. */
 const choices = computed<Record<string, string>>(() => {
-  const isAboutField = kind.value === "field";
-  const keys = isAboutField ? STANDARD_FIELDS : RELATIONSHIP_KINDS;
-  const describeKey = isAboutField ? nameField : nameRelationship;
-  const unused = keys.filter(
-    (each) => !usedSubjects.value.has(toRequirementSubject({ kind: kind.value, key: each })),
+  const unused = listKeys().filter(
+    ([each]) => !usedSubjects.value.has(toRequirementSubject({ kind: kind.value, key: each })),
   );
-  return Object.fromEntries(unused.map((each) => [each, describeKey(each)]));
+  return Object.fromEntries(unused);
 });
 const hasChoices = computed(() => Object.keys(choices.value).length > 0);
 
-/** What is wrong with each field of the form. */
-const errors = computed<{ key?: string; name?: string }>(() => {
-  const { exists, keyInvalid, nameInvalid, incomplete } = messages.value.edit;
-  if (isUsed.value) return { key: exists };
-  if (kind.value === "custom_field") {
-    const { key: fieldKey = "", name: fieldName = "" } = described.value;
-    const invalid = findCustomFieldProblem(fieldKey, fieldName);
-    if (invalid === "key") return { key: keyInvalid };
-    return invalid === "name" ? { name: nameInvalid } : {};
-  }
-  return described.value.key === "" ? { key: incomplete } : {};
+const keyHint = computed(() => {
+  if (hasChoices.value) return undefined;
+  if (listKeys().length > 0) return messages.value.edit.allUsed;
+  const { noCustomFields, noRelationships } = messages.value.edit;
+  return kind.value === "custom_field" ? noCustomFields : noRelationships;
 });
-const shownErrors = computed(() => (wasTried.value ? errors.value : {}));
+
+/** How far the choices that the workspace defines are loaded. `undefined` for the kinds without any. */
+const loading = computed(() => {
+  const { loadingCustomFields, loadingRelationships } = messages.value.edit;
+  switch (kind.value) {
+    case "custom_field":
+      return {
+        isDone: customFields.value !== undefined,
+        text: loadingCustomFields,
+        failure: customFieldsFailure.value,
+        retry: reloadCustomFields,
+      };
+    case "relationship":
+      return {
+        isDone: relationshipKinds.value !== undefined,
+        text: loadingRelationships,
+        failure: relationshipKindsFailure.value,
+        retry: reloadRelationshipKinds,
+      };
+    default:
+      return undefined;
+  }
+});
+
+const keyName = computed(() => {
+  const { field, relationship, customField } = messages.value.edit;
+  if (kind.value === "custom_field") return customField;
+  return kind.value === "field" ? field : relationship;
+});
+
+/** What is wrong with the chosen key. */
+const problem = computed(() => {
+  const { exists, incomplete } = messages.value.edit;
+  if (isUsed.value) return exists;
+  // A chosen field or kind of relationship can be deleted before the user adds it.
+  const isMissing = described.value.key !== undefined && !(key.value in choices.value);
+  return isMissing ? incomplete : undefined;
+});
+const shownProblem = computed(() => (wasTried.value ? problem.value : undefined));
 
 function clear(): void {
   key.value = "";
-  name.value = "";
   wasTried.value = false;
 }
 
 watch(kind, clear);
 
 async function handleSubmit(): Promise<void> {
-  if (Object.keys(errors.value).length > 0) {
+  if (problem.value) {
     wasTried.value = true;
     await nextTick();
     form.value?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
@@ -88,33 +150,18 @@ async function handleSubmit(): Promise<void> {
     @submit.prevent="handleSubmit"
   >
     <SelectField v-model="kind" :name="messages.edit.kind" :options="messages.kinds" />
+    <LoadFailure v-if="loading?.failure" :error="loading.failure" @retry="loading.retry" />
+    <p v-else-if="loading && !loading.isDone" role="status" class="text-sm text-muted-foreground">
+      {{ loading.text }}
+    </p>
     <SelectField
-      v-if="kind === 'field' || kind === 'relationship'"
+      v-else-if="described.key !== undefined"
       v-model="key"
-      :name="kind === 'field' ? messages.edit.field : messages.edit.relationship"
+      :name="keyName"
       :options="{ '': messages.edit.choose, ...choices }"
-      :hint="hasChoices ? undefined : messages.edit.allUsed"
-      :error="hasChoices ? shownErrors.key : undefined"
+      :hint="keyHint"
+      :error="hasChoices ? shownProblem : undefined"
     />
-    <template v-else-if="kind === 'custom_field'">
-      <TextField
-        v-model="name"
-        :label="messages.edit.name"
-        name="requirement-field-name"
-        autocomplete="off"
-        :error="shownErrors.name"
-      />
-      <TextField
-        v-model="key"
-        :label="messages.edit.key"
-        name="requirement-field-key"
-        autocapitalize="none"
-        autocomplete="off"
-        spellcheck="false"
-        :hint="messages.edit.keyHint"
-        :error="shownErrors.key"
-      />
-    </template>
     <div v-else class="space-y-1 text-sm sm:self-center">
       <p class="text-muted-foreground">
         {{ kind === "review_link" ? messages.edit.reviewLinkHint : messages.edit.childrenHint }}

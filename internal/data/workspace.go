@@ -91,8 +91,8 @@ func (s *Store) WithWorkspaceTransaction(ctx context.Context, fn func(biz.Worksp
 
 type workspaceWriter struct{ tx *gorm.DB }
 
-func (w workspaceWriter) InsertOutboxEvent(ctx context.Context, r biz.OutboxRecord) error {
-	return outboxWriter(w).InsertOutboxEvent(ctx, r)
+func (w workspaceWriter) InsertOutboxEvents(ctx context.Context, records []biz.OutboxRecord) error {
+	return outboxWriter(w).InsertOutboxEvents(ctx, records)
 }
 
 func (w workspaceWriter) LockStaff(ctx context.Context, id string) (bool, error) {

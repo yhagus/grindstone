@@ -56,13 +56,15 @@ _Avoid_ Tenant
 
 _Avoid_ Issue, ticket, task
 
-**Work Item Key** — A project's identifier paired with a sequence number, such as `VLD-42`. An item keeps its key within the project. After a move to another project, the former key remains a permanent reference to the same item.
+**Work Item Key** — A project's identifier paired with a sequence number, such as `VLD-42`. An item keeps its key within the project. After a move to another project, the former key remains a permanent reference to the same item, which takes it again when it returns. No key is given twice.
 
-**Sub-item** — A work item with a parent work item. It has its own key, assignees, dates, priority and status.
+**Sub-item** — A work item with a parent work item of the same project. It has its own key, assignees, dates, priority and status.
 
-**Work Item Type** — A classification for the kind of work an item represents, such as a Bug or Feature.
+**Work Item Type** — A classification for the kind of work an item represents, such as a Bug or Feature. The workspace defines the types, and a project can restrict itself to some of them.
 
-**Priority** — A ranked indication of how urgently a team should address a work item.
+**Priority** — A ranked indication of how urgently a team should address a work item. The workspace ranks its priorities, the most urgent first. A name has no effect of its own.
+
+**Label** — A colored mark for the work items of one project. Other projects do not know it.
 
 **Custom Field** — A workspace-defined property that a project or list can use to capture information about a work item, such as its target environment.
 
@@ -81,6 +83,8 @@ _Avoid_ Issue, ticket, task
 **Status** — A configurable stage of a work item in its workflow, such as Pending or Ready to Test.
 
 **Retirement** — Removing a status from its workflow. Work items in it move to a replacement, while its transitions and their grants end.
+
+**Status Replacement** — The status that work items move to when their own is retired or missing from another workflow. It has the same effect as the former one, unless somebody who manages workflows decides otherwise.
 
 **Workflow Impact** — What retiring a status or choosing another workflow would touch: projects, lists, work items, transitions and the roles that grant them. A change based on an outdated impact is refused.
 
@@ -134,7 +138,9 @@ _Avoid_ Saved search
 
 **Work Item Draft** — An unfinished work item that a user can save during creation and return to later.
 
-**Archive** — A place for work the team has set aside while keeping it available for reference.
+**Work Item Template** — Values that new work items can start with, available in every list of a workspace or of one project.
+
+**Archive** — A place for work the team has set aside while keeping it available for reference. An archived work item is read only and takes its sub-items along.
 
 **Trash** — A holding area for deleted work that can be restored until its retention period expires or an authorized person permanently deletes it.
 

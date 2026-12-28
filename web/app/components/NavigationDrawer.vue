@@ -7,7 +7,7 @@ defineOptions({ inheritAttrs: false });
 
 /** The whole navigation on a narrow screen, behind the button "Menu". `title` names it. */
 defineProps<{ title: string; homePath: string }>();
-defineSlots<{ default(): unknown }>();
+defineSlots<{ default(props: { close: () => void }): unknown }>();
 
 const { appName } = useRuntimeConfig().public;
 const messages = useMessages(navigationMessages);
@@ -57,7 +57,7 @@ watch(hasSidebar, (isWide) => {
       <DialogTitle class="sr-only">{{ title }}</DialogTitle>
       <UnsavedNotice is-inline />
       <TreeNotice is-inline />
-      <nav :aria-label="title"><slot /></nav>
+      <nav :aria-label="title"><slot :close="close" /></nav>
     </DialogContent>
   </Dialog>
 </template>

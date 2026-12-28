@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -47,6 +48,49 @@ func (s *Store) Relationships(ctx context.Context, workspaceID, itemID string) (
 		relationships[i] = row.entity()
 	}
 	return relationships, nil
+}
+
+// VisibleLinks implements biz.WorkItemSnapshot.
+func (s *Store) VisibleLinks(ctx context.Context, actor biz.Actor, workspaceID string, ids []string) ([]biz.ItemLink, error) {
+	db := s.db.WithContext(ctx)
+	var links []workItemLink
+	err := db.Table("work_item_links AS link").Select("link.id, link.kind_id, link.from_item_id, link.to_item_id").
+		Joins("JOIN relationship_kinds AS kind ON kind.id = link.kind_id AND kind.is_directional").
+		Where("link.workspace_id = ? AND (link.from_item_id = ANY(?::uuid[]) OR link.to_item_id = ANY(?::uuid[]))", workspaceID, anyOf(ids), anyOf(ids)).
+		Order("link.id").Scan(&links).Error
+	if err != nil || len(links) == 0 {
+		return nil, err
+	}
+	ends := make([]string, 0, 2*len(links))
+	for _, l := range links {
+		ends = append(ends, l.FromItemID, l.ToItemID)
+	}
+	slices.Sort(ends)
+	access := workItemAccess
+	// The right to edit the relationships stands in for that to view a field: "editable" is
+	// NULL where the actor does not have it.
+	access.ViewField, access.Fields = biz.EditItemRelationships, map[string]string{"editable": "true"}
+	access.Where, access.Args = "record.id = ANY(@ends ::uuid[])", map[string]any{"ends": anyOf(slices.Compact(ends))}
+	var visible []struct {
+		ID       string
+		Editable *bool
+	}
+	if err := db.Table("(?) AS item", VisibleRecords(db, actor, workspaceID, access)).Select("item.id, item.editable").Scan(&visible).Error; err != nil {
+		return nil, err
+	}
+	editable := make(map[string]bool, len(visible))
+	for _, item := range visible {
+		editable[item.ID] = item.Editable != nil
+	}
+	var found []biz.ItemLink
+	for _, l := range links {
+		from, seesFrom := editable[l.FromItemID]
+		to, seesTo := editable[l.ToItemID]
+		if seesFrom && seesTo {
+			found = append(found, biz.ItemLink{ID: l.ID, KindID: l.KindID, FromID: l.FromItemID, ToID: l.ToItemID, Removable: from && to})
+		}
+	}
+	return found, nil
 }
 
 // WorkItems implements biz.WorkItemSnapshot.

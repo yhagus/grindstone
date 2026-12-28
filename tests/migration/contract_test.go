@@ -345,6 +345,13 @@ var (
 	savedViewDefinition = object(map[string]shape{
 		"query?": text, "archived?": boolean, "filter?": *workItemExpression, "groupBy?": text, "properties?": arrayOf(text),
 		"sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})),
+		"options?": *object(map[string]shape{
+			"spreadsheet?": *object(map[string]shape{"columnWidths?": mapOf(integer)}),
+			"calendar?":    *object(map[string]shape{"scale?": oneOf("month", "week")}),
+			"gantt?": *object(map[string]shape{"scale?": oneOf("day", "week", "month"),
+				"links?": arrayOf(*object(map[string]shape{"kindId": id, "first": relationshipDirection}))}),
+			"timeline?": *object(map[string]shape{"scale?": oneOf("week", "month", "quarter")}),
+		}),
 	})
 	replacedChoice = func(kind string) shape {
 		return arrayOf(*object(map[string]shape{kind: id, "name": text, "items": integer, "replacementIds": arrayOf(id)}))
@@ -606,6 +613,9 @@ var operations = map[string]operation{
 	"RelationshipKindService_DeleteRelationshipKind": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/relationship-kinds/{kindId}", status: 204},
 
 	"RelationshipService_ListRelationships": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 200, reply: relationshipsView},
+	"RelationshipService_QueryWorkItemLinks": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-link-query", status: 200,
+		reply:   new(arrayOf(*object(map[string]shape{"id": id, "kindId": id, "fromId": id, "toId": id, "canDelete": boolean}))),
+		request: object(map[string]shape{"itemIds": arrayOf(id)})},
 	"RelationshipService_CreateRelationship": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 201, reply: relationshipView,
 		request: object(map[string]shape{"kindId": id, "direction": relationshipDirection, "itemId": id})},
 	"RelationshipService_DeleteRelationship": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships/{relationshipId}", status: 204},
@@ -645,7 +655,7 @@ var operations = map[string]operation{
 			"references?": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text}))}),
 		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "query?": text, "archived?": boolean, "filter?": *workItemExpression,
 			"sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})), "groupBy?": text, "group?": text, "timeZone?": text, "cursor?": text, "limit?": integer,
-			"fields?": arrayOf(text), "groupLimit?": integer})},
+			"fields?": arrayOf(text), "groupLimit?": integer, "itemIds?": arrayOf(id), "schedule?": *object(map[string]shape{"from?": text, "to?": text, "undated?": boolean})})},
 	"WorkItemService_CreateWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 201, reply: workItemView,
 		request: object(map[string]shape{"listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id),
 			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text, "draftId?": id})},
@@ -1412,7 +1422,8 @@ func testResponses(t *testing.T, base, inbox string) {
 	querying := `{"projectId":"` + itemProjectID[1] + `","query":"ren","archived":false,"filter":{"any":[{"condition":{"field":"assignees","operator":"is_none_of","operands":[{"me":true}]}}]},"sorts":[{"field":"title","descending":true}],"groupBy":"status","group":"` +
 		field(t, item, "statusId") + `","timeZone":"Asia/Jakarta","limit":1}`
 	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: querying})
-	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"groupBy":"status","groupLimit":1,"fields":["stage"]}`})
+	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"groupBy":"status","groupLimit":1,"fields":["stage"],"itemIds":["` + itemID[1] + `"],"schedule":{"undated":true}}`})
+	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"schedule":{"from":"2026-01-01","to":"2026-01-31","undated":false}}`})
 	c.fail(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"filter":{"all":[{"condition":{"field":"nowhere","operator":"is_empty"}}]},"groupBy":"title"}`}, 400, "VALIDATION_FAILED",
 		"filter.all.0.condition.field", "groupBy")
 	entries, _ := c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
@@ -1448,11 +1459,23 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkItemTemplateService_DeleteWorkItemTemplate", request{token: owner, params: templateID})
 	c.fail(t, "WorkItemTemplateService_DeleteWorkItemTemplate", request{token: owner, params: templateID}, 404, "NOT_FOUND")
 
+	// What relationships can mean.
+	naming := request{token: owner, params: workspaceID, body: `{"name":"Tests","inverseName":"Tested by","isDirectional":true}`}
+	kind, _ := c.ok(t, "RelationshipKindService_CreateRelationshipKind", naming)
+	c.fail(t, "RelationshipKindService_CreateRelationshipKind", naming, 409, "RELATIONSHIP_KIND_NAME_TAKEN")
+	c.fail(t, "RelationshipKindService_CreateRelationshipKind", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "name")
+	kindID := []string{workspaceID[0], field(t, kind, "id")}
+	renamingKind := request{token: owner, params: kindID, body: changing(kind, `"name":"Checks","inverseName":"Checked by"`)}
+	c.ok(t, "RelationshipKindService_UpdateRelationshipKind", renamingKind)
+	c.fail(t, "RelationshipKindService_UpdateRelationshipKind", renamingKind, 409, "RELATIONSHIP_KIND_CHANGED")
+	c.ok(t, "RelationshipKindService_ListRelationshipKinds", request{token: owner, params: workspaceID})
+
 	// Saved views, with everything that they can hold.
 	viewing := func(place string) string {
 		return `{` + place + `"name":"Mine","visibility":"shared","layout":"board","definition":{"query":"s","archived":false,"filter":{"all":[{"condition":{"field":"assignees","operator":"is_any_of","operands":[{"me":true},{"text":"` + assigneeID + `"}]}},
 			{"any":[{"condition":{"field":"due_date","operator":"equals","operands":[{"relativeDate":{"unit":"week","offset":1}}]}},{"condition":{"field":"stage","operator":"equals","operands":[{"boolean":true}]}}]}]},
-			"sorts":[{"field":"priority","descending":true}],"groupBy":"status","properties":["title","stage"]}}`
+			"sorts":[{"field":"priority","descending":true}],"groupBy":"status","properties":["title","stage"],"options":{"spreadsheet":{"columnWidths":{"title":300}},"calendar":{"scale":"week"},
+			"gantt":{"scale":"day","links":[{"kindId":"` + kindID[1] + `","first":"outward"}]},"timeline":{"scale":"quarter"}}}}`
 	}
 	view, _ := c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `",`)})
 	c.fail(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `","projectId":"` + itemProjectID[1] + `",`)}, 400, "VALIDATION_FAILED", "folderId", "listId", "projectId")
@@ -1470,22 +1493,15 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "SavedViewService_DuplicateSavedView", request{token: owner, params: viewID}, 404, "NOT_FOUND")
 	c.fail(t, "SavedViewService_GetSavedView", request{token: owner, params: viewID}, 404, "NOT_FOUND")
 
-	// Relationships between them, and what these can mean.
-	naming := request{token: owner, params: workspaceID, body: `{"name":"Tests","inverseName":"Tested by","isDirectional":true}`}
-	kind, _ := c.ok(t, "RelationshipKindService_CreateRelationshipKind", naming)
-	c.fail(t, "RelationshipKindService_CreateRelationshipKind", naming, 409, "RELATIONSHIP_KIND_NAME_TAKEN")
-	c.fail(t, "RelationshipKindService_CreateRelationshipKind", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "name")
-	kindID := []string{workspaceID[0], field(t, kind, "id")}
-	renamingKind := request{token: owner, params: kindID, body: changing(kind, `"name":"Checks","inverseName":"Checked by"`)}
-	c.ok(t, "RelationshipKindService_UpdateRelationshipKind", renamingKind)
-	c.fail(t, "RelationshipKindService_UpdateRelationshipKind", renamingKind, 409, "RELATIONSHIP_KIND_CHANGED")
-	c.ok(t, "RelationshipKindService_ListRelationshipKinds", request{token: owner, params: workspaceID})
+	// Relationships between them.
 	linkable, _ := c.ok(t, "WorkItemService_CreateWorkItem", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","title":"Second"}`})
 	linkingItems := request{token: owner, params: itemID, body: linking(kindID[1], "inward", field(t, linkable, "id"))}
 	linked, _ := c.ok(t, "RelationshipService_CreateRelationship", linkingItems)
 	c.fail(t, "RelationshipService_CreateRelationship", linkingItems, 409, "RELATIONSHIP_EXISTS")
 	c.fail(t, "RelationshipService_CreateRelationship", request{token: owner, params: itemID}, 400, "VALIDATION_FAILED", "direction", "itemId", "kindId")
 	c.ok(t, "RelationshipService_ListRelationships", request{token: owner, params: itemID})
+	c.ok(t, "RelationshipService_QueryWorkItemLinks", request{token: owner, params: workspaceID, body: `{"itemIds":["` + itemID[1] + `"]}`})
+	c.fail(t, "RelationshipService_QueryWorkItemLinks", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "itemIds")
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
 	c.fail(t, "RelationshipKindService_DeleteRelationshipKind", request{token: owner, params: kindID}, 409, "RELATIONSHIP_KIND_IN_USE")
 	linkID := append(slices.Clone(itemID), field(t, linked, "id"))

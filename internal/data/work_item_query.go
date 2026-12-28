@@ -223,16 +223,51 @@ func (c queryColumn) entries(f biz.QueryField) string {
 	return "CROSS JOIN LATERAL (SELECT item." + c.name + ") AS entry(value)"
 }
 
-// wanted returns the condition that e puts on an item, or true for nil.
-func (q *itemQuery) wanted(e *biz.ResolvedExpression) (fragment, error) {
-	if e == nil {
-		return fragment{sql: "true"}, nil
+// wanted returns the condition that the expression and the schedule of asked put on an item.
+func (q *itemQuery) wanted(asked biz.ResolvedQuery) (fragment, error) {
+	var parts []fragment
+	if asked.Expression != nil {
+		matching, err := q.expression(*asked.Expression)
+		if err != nil {
+			return fragment{}, err
+		}
+		parts = append(parts, matching)
 	}
-	return q.expression(*e)
+	if asked.Schedule != nil {
+		scheduled, err := q.scheduled(*asked.Schedule)
+		if err != nil {
+			return fragment{}, err
+		}
+		parts = append(parts, scheduled)
+	}
+	return combined(parts, " AND ", "true"), nil
+}
+
+// scheduled returns whether an item has the place in the calendar that s describes. It reads
+// the dates as the viewer sees them, so a hidden one is missing, also for somebody who may
+// view it nowhere.
+func (q *itemQuery) scheduled(s biz.WorkItemSchedule) (fragment, error) {
+	start, err := q.column(biz.QueryField{Key: biz.StartDateField})
+	if err != nil {
+		return fragment{}, err
+	}
+	due, err := q.column(biz.QueryField{Key: biz.DueDateField})
+	if err != nil {
+		return fragment{}, err
+	}
+	first, last := "item."+start.name, "item."+due.name
+	if s.Undated {
+		return fragment{sql: first + " IS NULL AND " + last + " IS NULL"}, nil
+	}
+	return fragment{"(COALESCE(" + first + ", " + last + ") <= ?::date AND COALESCE(" + last + ", " + first + ") >= ?::date) IS TRUE", []any{s.To, s.From}}, nil
 }
 
 func newItemQuery(asked biz.ResolvedQuery) itemQuery {
 	access := accessTo(asked.WorkItemFilter)
+	if asked.ItemIDs != nil {
+		access.Where += " AND record.id = ANY(@items ::uuid[])"
+		access.Args["items"] = anyOf(asked.ItemIDs)
+	}
 	access.ViewField = biz.ViewWorkItemField
 	access.Fields, access.Targets, access.Open = map[string]string{}, map[string]string{}, map[string]string{}
 	return itemQuery{access: access, columns: map[string]queryColumn{}, reached: asked.ReachedScopes}
@@ -346,7 +381,7 @@ func (s *Store) MatchingWorkItems(ctx context.Context, actor biz.Actor, workspac
 	}
 	db := s.db.WithContext(ctx)
 	q := newItemQuery(asked)
-	where, err := q.wanted(asked.Expression)
+	where, err := q.wanted(asked)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -395,7 +430,7 @@ func (s *Store) GroupedWorkItems(ctx context.Context, actor biz.Actor, workspace
 	}
 	db := s.db.WithContext(ctx)
 	q := newItemQuery(asked)
-	where, err := q.wanted(asked.Expression)
+	where, err := q.wanted(asked)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -451,7 +486,7 @@ func (s *Store) GroupedWorkItems(ctx context.Context, actor biz.Actor, workspace
 func (s *Store) CountMatchingWorkItems(ctx context.Context, actor biz.Actor, workspaceID string, asked biz.ResolvedQuery) (int, []biz.ItemGroup, error) {
 	db := s.db.WithContext(ctx)
 	q := newItemQuery(asked)
-	where, err := q.wanted(asked.Expression)
+	where, err := q.wanted(asked)
 	if err != nil {
 		return 0, nil, err
 	}

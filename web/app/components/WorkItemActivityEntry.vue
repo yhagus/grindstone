@@ -8,6 +8,9 @@ const props = defineProps<{
   workspaceId: string;
   /** The definitions of the custom fields. One that is deleted since shows its key. */
   customFields: readonly CustomField[];
+  /** The names of the people and files that a former description can share with the current one. */
+  mentions: readonly RichTextName[];
+  attachments: readonly RichTextName[];
 }>();
 
 /** The key under which the history of a parent names a sub-item that it got or lost. */
@@ -115,10 +118,26 @@ function describeChange(field: string, before: string, after: string): string {
           <dl class="space-y-2 border-l pl-3">
             <template v-if="before">
               <dt class="text-muted-foreground">{{ messages.history.before }}</dt>
-              <dd class="whitespace-pre-line">{{ before }}</dd>
+              <dd v-if="field === 'description'">
+                <LazyRichText
+                  :text="before"
+                  surface="description"
+                  :mentions="mentions"
+                  :attachments="attachments"
+                />
+              </dd>
+              <dd v-else class="whitespace-pre-line">{{ before }}</dd>
             </template>
             <dt class="text-muted-foreground">{{ messages.history.after }}</dt>
-            <dd class="whitespace-pre-line">{{ after || messages.none }}</dd>
+            <dd v-if="field === 'description' && after">
+              <LazyRichText
+                :text="after"
+                surface="description"
+                :mentions="mentions"
+                :attachments="attachments"
+              />
+            </dd>
+            <dd v-else class="whitespace-pre-line">{{ after || messages.none }}</dd>
           </dl>
         </details>
         <template v-else> {{ describeChange(field, before, after) }}</template>

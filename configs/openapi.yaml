@@ -66,6 +66,12 @@ openapiOptions:
           Replaces all admission settings. Fails with 409 REGISTRATION_MODE_UNAVAILABLE when the
           mail configuration does not support the mode, and 409 SIGN_IN_PROVIDER_REQUIRED when no
           active Administrator could sign in without a password. Sessions stay when local sign-in ends.
+    - method: api.storage.v1.StorageService.GetDiagnostics
+      option:
+        description: >-
+          Whether the server can use the object storage, what the files of the installation take and which workspaces use
+          most. Names no file. A store that is not ready is a status in a 200 reply, and its cause is in the log. The
+          status is about the address of the server, not the one for browsers.
     - method: api.auth.v1.AuthService.Register
       option:
         security: *public
@@ -1073,6 +1079,16 @@ openapiOptions:
       option: {jsonSchema: {required: [type, id]}}
     - message: api.settings.v1.AdmissionSettings
       option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
+    - message: api.storage.v1.GetDiagnosticsResponse
+      option: {jsonSchema: {required: [status, checkedAt, usage, workspaces]}}
+    - message: api.storage.v1.GetDiagnosticsResponse.Files
+      option: {jsonSchema: {required: [files, bytes]}}
+    - message: api.storage.v1.GetDiagnosticsResponse.Usage
+      option: {jsonSchema: {required: [complete, pending, reclaimable]}}
+    - message: api.storage.v1.GetDiagnosticsResponse.StorageLimits
+      option: {jsonSchema: {required: [maxFileBytes, workspaceQuotaBytes]}}
+    - message: api.storage.v1.GetDiagnosticsResponse.WorkspaceUsage
+      option: {jsonSchema: {required: [id, name, usedBytes]}}
     - message: api.settings.v1.UpdateAdmissionSettingsRequest
       option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
 
@@ -1893,6 +1909,7 @@ openapiOptions:
           - invitations:revoke
           - workspaces:read
           - workspaces:create
+          - storage:read
     - field: api.role.v1.RoleView.permissions
       option: *permissions
     - field: api.role.v1.Permissions.values
@@ -2455,6 +2472,22 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.AttachmentView.size_bytes
       option: &bytes {type: [INTEGER], format: int64}
+    - field: api.storage.v1.GetDiagnosticsResponse.status
+      option:
+        enum: [ready, unreachable, misconfigured, not_configured]
+        description: misconfigured is a store that answers, but refuses the keys or has no such bucket.
+    - field: api.storage.v1.GetDiagnosticsResponse.Files.files
+      option: *bytes
+    - field: api.storage.v1.GetDiagnosticsResponse.Files.bytes
+      option: *bytes
+    - field: api.storage.v1.GetDiagnosticsResponse.StorageLimits.max_file_bytes
+      option: *bytes
+    - field: api.storage.v1.GetDiagnosticsResponse.StorageLimits.workspace_quota_bytes
+      option: *bytes
+    - field: api.storage.v1.GetDiagnosticsResponse.WorkspaceUsage.id
+      option: *uuid
+    - field: api.storage.v1.GetDiagnosticsResponse.WorkspaceUsage.used_bytes
+      option: *bytes
     - field: api.workspace.v1.Attachments.Limits.max_file_bytes
       option: *bytes
     - field: api.workspace.v1.Attachments.Limits.available_bytes

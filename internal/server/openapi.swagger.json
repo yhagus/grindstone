@@ -36,6 +36,10 @@
       "description": "SettingsService holds what Administrators decide for the installation."
     },
     {
+      "name": "StorageService",
+      "description": "StorageService tells Administrators how the object storage of the installation is doing."
+    },
+    {
       "name": "AttachmentService",
       "description": "AttachmentService attaches private files to the work items of a workspace. The browser\nsends the bytes to the object storage itself, through a link for one object."
     },
@@ -1084,6 +1088,29 @@
         ],
         "tags": [
           "SettingsService"
+        ]
+      }
+    },
+    "/api/v1/storage/diagnostics": {
+      "get": {
+        "description": "Whether the server can use the object storage, what the files of the installation take and which workspaces use most. Names no file. A store that is not ready is a status in a 200 reply, and its cause is in the log. The status is about the address of the server, not the one for browsers.",
+        "operationId": "StorageService_GetDiagnostics",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetDiagnosticsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "StorageService"
         ]
       }
     },
@@ -7471,6 +7498,85 @@
         "defaultValue"
       ]
     },
+    "GetDiagnosticsResponseFiles": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "bytes": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "files",
+        "bytes"
+      ]
+    },
+    "GetDiagnosticsResponseStorageLimits": {
+      "type": "object",
+      "properties": {
+        "maxFileBytes": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "workspaceQuotaBytes": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "maxFileBytes",
+        "workspaceQuotaBytes"
+      ]
+    },
+    "GetDiagnosticsResponseUsage": {
+      "type": "object",
+      "properties": {
+        "complete": {
+          "$ref": "#/definitions/GetDiagnosticsResponseFiles",
+          "description": "Confirmed files, whether or not a work item still has them."
+        },
+        "pending": {
+          "$ref": "#/definitions/GetDiagnosticsResponseFiles",
+          "description": "Uploads whose reservation still runs."
+        },
+        "reclaimable": {
+          "$ref": "#/definitions/GetDiagnosticsResponseFiles",
+          "description": "What the next cleanup removes: complete files without an owner, and expired uploads."
+        }
+      },
+      "description": "Usage follows from the records of the database.",
+      "required": [
+        "complete",
+        "pending",
+        "reclaimable"
+      ]
+    },
+    "GetDiagnosticsResponseWorkspaceUsage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "usedBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "What counts for the quota: complete files and pending uploads."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "usedBytes"
+      ]
+    },
     "InstallationWorkspaceViewOwner": {
       "type": "object",
       "properties": {
@@ -10678,6 +10784,48 @@
         "localSignInEnabled"
       ]
     },
+    "v1GetDiagnosticsResponse": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "unreachable",
+            "misconfigured",
+            "not_configured"
+          ],
+          "description": "misconfigured is a store that answers, but refuses the keys or has no such bucket."
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the server asked the store."
+        },
+        "usage": {
+          "$ref": "#/definitions/GetDiagnosticsResponseUsage"
+        },
+        "limits": {
+          "$ref": "#/definitions/GetDiagnosticsResponseStorageLimits",
+          "description": "Absent in an installation without object storage."
+        },
+        "workspaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/GetDiagnosticsResponseWorkspaceUsage"
+          },
+          "description": "The ten that use most, the largest first."
+        }
+      },
+      "description": "GetDiagnosticsResponse counts files and names nothing in a workspace. All numbers are whole:\nthe JSON of Protobuf writes an int64 as a string, but a double as a number.",
+      "required": [
+        "status",
+        "checkedAt",
+        "usage",
+        "workspaces"
+      ]
+    },
     "v1GrantConditions": {
       "type": "array",
       "items": {
@@ -10995,7 +11143,8 @@
           "invitations:create",
           "invitations:revoke",
           "workspaces:read",
-          "workspaces:create"
+          "workspaces:create",
+          "storage:read"
         ]
       }
     },
@@ -11827,7 +11976,8 @@
           "invitations:create",
           "invitations:revoke",
           "workspaces:read",
-          "workspaces:create"
+          "workspaces:create",
+          "storage:read"
         ]
       }
     },
@@ -12359,7 +12509,8 @@
               "invitations:create",
               "invitations:revoke",
               "workspaces:read",
-              "workspaces:create"
+              "workspaces:create",
+              "storage:read"
             ]
           }
         },
@@ -13324,7 +13475,8 @@
               "invitations:create",
               "invitations:revoke",
               "workspaces:read",
-              "workspaces:create"
+              "workspaces:create",
+              "storage:read"
             ]
           }
         },

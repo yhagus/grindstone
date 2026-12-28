@@ -30,7 +30,7 @@ func testUsers(t *testing.T, base string, conn *grpc.ClientConn, admin *v1.Login
 	body := `{"email":" Member@Example.Test ","name":" Demo Name ","password":"test-secret","emailVerified":true,"roleIds":["` + admin.User.Roles[0].Id + `"]}`
 	b, _ := apiHTTP(t, base, "POST", "users", body, token, 201, "")
 	var u v1.UserView
-	if protojson.Unmarshal(b, &u) != nil || u.Email != "member@example.test" || u.Name != "Demo Name" || !u.EmailVerified || len(u.Roles) != 1 || len(u.Permissions) != 17 {
+	if protojson.Unmarshal(b, &u) != nil || u.Email != "member@example.test" || u.Name != "Demo Name" || !u.EmailVerified || len(u.Roles) != 1 || len(u.Permissions) != 18 {
 		t.Fatalf("created user: %s", b)
 	}
 	path := "users/" + u.Id

@@ -179,8 +179,8 @@ func withoutReferences(markdown string, lost func(scheme, id string) bool) strin
 }
 
 // withoutLostReferences returns the description of i with the label in place of each reference that
-// does not lead anywhere from i. What is left of one can only be a reference in a text that
-// somebody made for that, so it stays after a few rounds.
+// does not lead anywhere from i. The label of one can become part of another reference, so it takes
+// several rounds. A text that is nested deeper on purpose keeps some, which require refuses.
 func withoutLostReferences(ctx context.Context, r textReferenceReader, i WorkItem) (string, error) {
 	description := i.Description
 	for range 5 {

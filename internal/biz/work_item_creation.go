@@ -366,9 +366,8 @@ func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor A
 	if n.ParentID != p.parent.ID {
 		refused = errors.Join(refused, UnavailableParent)
 	}
-	custom := itemFieldEditor{reader: w, actor: actor, fields: p.configured, views: p.rights(actor).viewsItemField, isNew: true,
-		// Nobody hid anything there yet.
-		hides: func(string) bool { return false }}
+	custom := newItemFieldEditor(w, actor, p.configured)
+	custom.views, custom.isNew = p.rights(actor).viewsItemField, true
 	for _, c := range p.configured {
 		if c.Enabled && c.Default != nil {
 			value, err := custom.valued(ctx, blank, c.Field, ItemFieldValue{}, c.Default)

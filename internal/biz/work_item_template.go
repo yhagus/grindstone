@@ -430,13 +430,15 @@ func (p templatePlace) requireValid(ctx context.Context, w WorkItemTemplateWrite
 			refused = errors.Join(refused, InvalidInitialStatus)
 		}
 	}
-	custom := itemFieldEditor{reader: w, actor: actor, views: views, hides: func(string) bool { return false }}
+	var fields []ConfiguredField
 	for _, f := range p.defined {
 		// Not everybody who uses the template could view the same work items.
 		if f.Type != WorkItemsField && views(f.Key) {
-			custom.fields = append(custom.fields, ConfiguredField{Field: f, Enabled: true})
+			fields = append(fields, ConfiguredField{Field: f, Enabled: true})
 		}
 	}
+	custom := newItemFieldEditor(w, actor, fields)
+	custom.views = views
 	blank := WorkItem{WorkspaceID: p.fields.WorkspaceID, ProjectID: p.fields.ProjectID, ScopeID: p.fields.ScopeID}
 	_, err = v.valued(ctx, custom, p.fields, settings, blank, slices.Sorted(maps.Keys(v.CustomFields)))
 	if err != nil && !refusesValues(err) {

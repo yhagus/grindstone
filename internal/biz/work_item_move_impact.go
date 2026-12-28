@@ -234,7 +234,7 @@ func choiceIDs(choices []WorkItemChoice) []string {
 
 // editor turns values into those of work items at the destination that have none yet.
 func (p movePlan) editor(r itemValuesReader) itemFieldEditor {
-	return itemFieldEditor{reader: r, actor: p.actor, fields: p.to.configured}
+	return newItemFieldEditor(r, p.actor, p.to.configured)
 }
 
 // sort puts the impact into the order in which people see it.

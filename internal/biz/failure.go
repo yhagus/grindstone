@@ -221,6 +221,22 @@ const (
 	RelationshipExists Failure = "RELATIONSHIP_EXISTS"
 	// RelationshipLimit rejects one more relationship of a work item that has as many as it can.
 	RelationshipLimit Failure = "RELATIONSHIP_LIMIT"
+	// AttachmentTypeNotAllowed rejects a file of a type that the installation does not take.
+	AttachmentTypeNotAllowed Failure = "ATTACHMENT_TYPE_NOT_ALLOWED"
+	// AttachmentTooLarge rejects a file above the limit of the installation.
+	AttachmentTooLarge Failure = "ATTACHMENT_TOO_LARGE"
+	// AttachmentQuotaExceeded rejects a file for which the workspace has no room.
+	AttachmentQuotaExceeded Failure = "ATTACHMENT_QUOTA_EXCEEDED"
+	// AttachmentLimit rejects one more file of a work item that has as many as it can.
+	AttachmentLimit Failure = "ATTACHMENT_LIMIT"
+	// AttachmentNotUploaded rejects the confirmation of a file that the storage does not have.
+	// The upload can still follow.
+	AttachmentNotUploaded Failure = "ATTACHMENT_NOT_UPLOADED"
+	// AttachmentMismatch rejects a file with another size or type than announced, and ends its
+	// reservation.
+	AttachmentMismatch Failure = "ATTACHMENT_MISMATCH"
+	// AttachmentExpired rejects the confirmation of an upload whose reservation ended.
+	AttachmentExpired Failure = "ATTACHMENT_EXPIRED"
 	// UnavailableParent rejects a parent that does not exist in the project of the work item or
 	// that the actor may not view. It does not say which.
 	UnavailableParent Failure = "UNAVAILABLE_PARENT"

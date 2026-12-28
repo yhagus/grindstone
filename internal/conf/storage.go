@@ -3,16 +3,29 @@ package conf
 import (
 	"errors"
 	"fmt"
+	"mime"
 	"net/url"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
+	"time"
+)
+
+const (
+	// megabyte is the unit of the limits.
+	megabyte = 1 << 20
+	// maxFileMegabytes is just below what S3 takes in one request.
+	maxFileMegabytes = 5000
+	// maxQuotaMegabytes keeps the bytes exact in the numbers of JavaScript.
+	maxQuotaMegabytes = 1_000_000_000
 )
 
 // bucketName is what every S3-compatible server accepts as a bucket name.
 var bucketName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$`)
 
 // loadStorage reads and checks the object storage settings into cfg. It leaves
-// them empty without the two keys, because no server role uses storage yet.
+// them empty without the two keys, because the server also runs without storage.
 func loadStorage(cfg *Config, lookup func(string) string) error {
 	if lookup("STORAGE_ACCESS_KEY") == "" && lookup("STORAGE_SECRET_KEY") == "" {
 		return nil
@@ -22,7 +35,58 @@ func loadStorage(cfg *Config, lookup func(string) string) error {
 	cfg.StorageRegion = strings.TrimSpace(lookup("STORAGE_REGION"))
 	cfg.StorageBucket = lookup("STORAGE_BUCKET")
 	cfg.StorageAccessKey, cfg.StorageSecretKey = lookup("STORAGE_ACCESS_KEY"), lookup("STORAGE_SECRET_KEY")
-	return checkStorage(cfg)
+	if err := checkStorage(cfg); err != nil {
+		return err
+	}
+	return loadStorageLimits(cfg, lookup)
+}
+
+// loadStorageLimits reads into cfg what members can attach and for how long an upload keeps
+// its room.
+func loadStorageLimits(cfg *Config, lookup func(string) string) error {
+	for _, setting := range []struct {
+		key     string
+		target  *int64
+		largest int64
+	}{
+		{"STORAGE_MAX_FILE_MB", &cfg.StorageMaxFileBytes, maxFileMegabytes},
+		{"STORAGE_WORKSPACE_QUOTA_MB", &cfg.StorageWorkspaceQuotaBytes, maxQuotaMegabytes},
+	} {
+		n, err := strconv.ParseInt(lookup(setting.key), 10, 64)
+		if err != nil || n < 1 || n > setting.largest {
+			return fmt.Errorf("%s must be a whole number from 1 to %d", setting.key, setting.largest)
+		}
+		*setting.target = n * megabyte
+	}
+	types, err := parseMediaTypes(lookup("STORAGE_ALLOWED_TYPES"))
+	if err != nil {
+		return err
+	}
+	cfg.StorageAllowedTypes = types
+	for key, target := range map[string]*int32{"STORAGE_UPLOAD_EXPIRY": &cfg.StorageUploadExpirySeconds, "STORAGE_CLEANUP_INTERVAL": &cfg.StorageCleanupIntervalSeconds} {
+		d, err := time.ParseDuration(lookup(key))
+		if err != nil || d < time.Second || d > 24*time.Hour || d%time.Second != 0 {
+			return fmt.Errorf("%s must be a whole-second duration from 1s to 24h", key)
+		}
+		*target = int32(d / time.Second)
+	}
+	return nil
+}
+
+// parseMediaTypes reads a comma-separated list of exact media types and returns each once
+// in lower case.
+func parseMediaTypes(list string) ([]string, error) {
+	var types []string
+	for entry := range strings.SplitSeq(list, ",") {
+		mediaType, parameters, err := mime.ParseMediaType(entry)
+		if err != nil || len(parameters) > 0 || !strings.Contains(mediaType, "/") || strings.Contains(mediaType, "*") {
+			return nil, errors.New("STORAGE_ALLOWED_TYPES must list exact media types separated by commas, such as image/png,application/pdf")
+		}
+		if !slices.Contains(types, mediaType) {
+			types = append(types, mediaType)
+		}
+	}
+	return types, nil
 }
 
 // ValidateStorage reports whether object storage is configured. Loading has

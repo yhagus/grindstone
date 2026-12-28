@@ -966,6 +966,31 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`.
 - While one of the two is in the [Trash](#trash), the relationship is not there and meets no requirement. It returns with the
   work item, and a purge ends it.
 
+#### Attachments
+
+A work item can have files, whose bytes are in the [object storage](#object-storage). The browser sends them there itself.
+The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/attachments` | `work_item.view` | Lists the completed files, the newest first, and the `limits` for the next one |
+| `POST …/attachments` with `{"name": "notes.txt", "contentType": "text/plain", "sizeBytes": 5}` | `work_item.view` and `attachment.create` | Reserves room for a file and answers with a link for it |
+| `POST …/attachments/{attachmentId}/confirmation` | The same, for one's own upload | Checks what arrived and shows the file to everybody |
+
+- Send the bytes to `url` with a PUT request and the given `headers` before `linkExpiresAt`, at most five minutes later. The
+  store refuses another type or size. Confirm before `expiresAt`, which `STORAGE_UPLOAD_EXPIRY` decides.
+- The confirmation keeps a copy that no link can change. A second one answers with the same file and changes nothing.
+- `limits` holds `maxFileBytes`, `allowedTypes` and the `availableBytes` of the workspace. It is absent when the caller cannot
+  add a file, which `canAdd` tells, and in an installation without object storage. Adding answers 503 `SERVICE_UNAVAILABLE` there.
+- A file counts for the quota of its workspace from the reservation on, and as long as its bytes are stored. A
+  reservation that expires or fails the check stops counting at once.
+- A reservation fails with 400 `ATTACHMENT_TYPE_NOT_ALLOWED` or `ATTACHMENT_TOO_LARGE`, and with 409 `ATTACHMENT_QUOTA_EXCEEDED` or, for
+  more than 200 files of a work item, `ATTACHMENT_LIMIT`. A confirmation fails with 409 `ATTACHMENT_NOT_UPLOADED` while the
+  file is not there, `ATTACHMENT_MISMATCH` for another size or type, which ends the reservation, and `ATTACHMENT_EXPIRED`.
+  Both fail with 409 `PROJECT_ARCHIVED` or `WORK_ITEM_ARCHIVED`.
+- A completed file adds one entry `attached` to the history. The work item keeps its `updatedAt`.
+- The copy happens within `REQUEST_TIMEOUT`. Raise that with `STORAGE_MAX_FILE_MB` when the store copies slowly.
+
 #### Sub-items
 
 A work item can be nested below another one of its project, in any list and at any depth. Each keeps its own key, list,
@@ -1337,6 +1362,11 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `STORAGE_PUBLIC_ENDPOINT` | `http://localhost:9000` | Object storage as browsers reach it, in signed links |
 | `STORAGE_REGION` | `us-east-1` | Region of the object storage |
 | `STORAGE_BUCKET` | `grindstone` | Bucket for private files |
+| `STORAGE_MAX_FILE_MB` | `100` | Largest attached file, 1–5000. 1 MB is 1048576 bytes |
+| `STORAGE_WORKSPACE_QUOTA_MB` | `10240` | Room for the files of each workspace, 1–1000000000 |
+| `STORAGE_ALLOWED_TYPES` | common images, PDF, text, CSV, Markdown, JSON, ZIP, office documents, MP4 and WebM | Comma-separated media types that members can attach, without wildcards. The type is what the browser says, not what the bytes hold |
+| `STORAGE_UPLOAD_EXPIRY` | `1h` | How long an upload keeps its room without a confirmation, 1s–24h |
+| `STORAGE_CLEANUP_INTERVAL` | `1h` | How often files without a use are looked for, 1s–24h. Nothing looks for them yet |
 | `STORAGE_ACCESS_KEY` | required secret for storage | Object storage access key |
 | `STORAGE_SECRET_KEY` | required secret for storage | Object storage secret key |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty (off) | OTLP/HTTP collector for traces |
@@ -1345,7 +1375,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `METRICS_ALLOWED_NETWORKS` | `127.0.0.0/8,::1/128` | CIDR prefixes that may scrape without the token |
 
 Every command checks the `STORAGE_*` settings once one of the two keys is set.
-Only `make storage-init` needs them so far. Production refuses a local
+Without the keys the server runs, but nobody can attach a file. Production refuses a local
 `STORAGE_PUBLIC_ENDPOINT`, except with `MAIL_MODE=local`.
 
 The generated `.env` enables metrics for the observability profile and
@@ -1373,7 +1403,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` for a confirmation, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup

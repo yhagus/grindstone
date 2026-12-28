@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// AttachmentService attaches private files to the work items of a workspace. The browser
+// sends the bytes to the object storage itself, through a link for one object.
+service AttachmentService {
+  rpc ListAttachments(ListAttachmentsRequest) returns (Attachments) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateAttachment(CreateAttachmentRequest) returns (AttachmentUpload) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ConfirmAttachment(ConfirmAttachmentRequest) returns (AttachmentView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/confirmation"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// AttachmentView is a completed file of a work item.
+message AttachmentView {
+  message Person {
+    string id = 1;
+    string name = 2;
+  }
+  string id = 1;
+  string name = 2;
+  string content_type = 3;
+  // A whole number. The JSON of Protobuf writes an int64 as a string, but a double as a number.
+  double size_bytes = 4;
+  // Absent once the account is deleted.
+  optional Person created_by = 5;
+  // When the upload was confirmed.
+  google.protobuf.Timestamp created_at = 6;
+}
+// Attachments are the completed files of a work item.
+message Attachments {
+  // Limits are what the next upload has to respect.
+  message Limits {
+    // Whole numbers, like AttachmentView.size_bytes.
+    double max_file_bytes = 1;
+    // Exact media types.
+    repeated string allowed_types = 2;
+    // What is left of the quota of the workspace.
+    double available_bytes = 3;
+  }
+  // The newest first.
+  repeated AttachmentView items = 1;
+  // Whether the caller may add a file now. Nobody can to an archived work item or project.
+  bool can_add = 2;
+  // Absent unless can_add is set and the installation has object storage.
+  optional Limits limits = 3;
+}
+// AttachmentUpload reserves room for one file and says where to send its bytes.
+message AttachmentUpload {
+  // The attachment to confirm.
+  string id = 1;
+  // Takes the bytes in one PUT request. Whoever has the link can use it.
+  string url = 2;
+  // What the request has to send besides its Content-Length.
+  map<string, string> headers = 3;
+  // When the transfer has to have started.
+  google.protobuf.Timestamp link_expires_at = 4;
+  // When the reservation ends.
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message ListAttachmentsRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+}
+message CreateAttachmentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // Without control characters.
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 255 pattern: "^\\P{Cc}*$"}];
+  string content_type = 4 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
+  int64 size_bytes = 5 [(buf.validate.field).int64.gte = 1];
+}
+message ConfirmAttachmentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string attachment_id = 3;
+}

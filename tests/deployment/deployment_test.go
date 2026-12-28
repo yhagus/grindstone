@@ -43,6 +43,9 @@ func testLocal(t *testing.T, i images) {
 	d.requirePost(t, "login", `{"email":"`+email+`","password":"`+password+`"}`, 401, "AUTH_INVALID_CREDENTIALS")
 	d.make(t, "deploy-db-seed")
 	d.make(t, "deploy-storage-init")
+	if out := d.make(t, "deploy-storage-status"); !strings.Contains(out, "Storage: ready\nComplete files: 0 (0 bytes)\n") {
+		t.Errorf("deploy-storage-status prints\n%s\nwant a ready storage without files", out)
+	}
 	d.requireContainers(t, six...) // None of the commands left one behind.
 
 	page := startBrowser(t)
@@ -153,6 +156,9 @@ SEED_ADMIN_PASSWORD=operator-admin-pw
 	d.requirePost(t, "register", registration, 403, "AUTH_REGISTRATION_CLOSED")
 	d.make(t, "deploy-db-seed")
 	d.make(t, "deploy-storage-init")
+	if out := d.make(t, "deploy-storage-status"); !strings.Contains(out, "Storage: ready\nComplete files: 0 (0 bytes)\n") {
+		t.Errorf("deploy-storage-status prints\n%s\nwant a ready storage without files", out)
+	}
 	d.requireContainers(t, three...)
 	page := startBrowser(t)
 	page.signIn(t, d, "ada@acme.internal", "operator-admin-pw")

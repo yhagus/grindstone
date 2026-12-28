@@ -72,7 +72,7 @@ type presetWriter interface {
 // assigns the one for owners to its owner.
 func seedPresets(ctx context.Context, w presetWriter, workspace Workspace, catalog WorkspaceCatalog) error {
 	member := []string{ViewFolder, CreateFolder, UpdateFolder, CreateList, UpdateList, ViewPage, CreatePage, CreateComment, ViewWorkItem, ViewWorkItemField,
-		CreateWorkItem, EditWorkItemField, EditItemRelationships, EditSubItems, ArchiveWorkItem}
+		CreateWorkItem, EditWorkItemField, EditItemRelationships, EditSubItems, ArchiveWorkItem, CreateAttachment}
 	guest := []string{ViewFolder, ViewPage, CreateComment, ViewWorkItem, ViewWorkItemField}
 	var owner, admin []string
 	for _, p := range catalog {

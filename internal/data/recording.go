@@ -144,6 +144,8 @@ var tableEffects = map[string]tableEffect{
 	"deletions": noEffect, "work_item_activities": noEffect,
 	// noteSharedView describes these.
 	"saved_views": noEffect, "saved_view_orders": noEffect,
+	// Nobody sees a file before its confirmation, and CompleteFile describes that.
+	"stored_files": noEffect, "work_item_attachments": noEffect,
 
 	"work_items": itemEffect, "work_item_assignees": itemEffect, "work_item_labels": itemEffect, "work_item_keys": itemEffect,
 	"work_item_field_values": itemEffect, "work_item_links": itemEffect, "work_item_estimates": itemEffect,

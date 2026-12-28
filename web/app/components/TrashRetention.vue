@@ -11,7 +11,7 @@ const messages = useMessages(trashMessages);
 const titleId = useId();
 const { can } = useWorkspacePermissions(() => props.workspace);
 const { data: settings, error, refresh } = useTrashSettings(props.workspace.id);
-onScopeDispose(onTabReturn(() => void refresh()));
+useReadOnReturn(() => refresh());
 
 function handleSaved(saved: components["schemas"]["v1TrashSettings"]): void {
   settings.value = saved;

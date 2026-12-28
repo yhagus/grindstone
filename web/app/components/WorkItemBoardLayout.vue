@@ -14,7 +14,7 @@ const emit = defineEmits<{
 }>();
 defineSlots<{ failure(): unknown; empty(): unknown }>();
 
-const groupKey = computed(() => props.groupBy || DEFAULT_BOARD_GROUP);
+const groupKey = computed(() => props.groupBy || DEFAULT_GROUPS.board);
 const control = useTemplateRef<WorkItemLayoutControl>("control");
 const columns = useTemplateRef("columns");
 
@@ -53,7 +53,7 @@ defineExpose({
       @failed="emit('failed', $event)"
       @refused="emit('refused', $event)"
     >
-      <template #default="{ groups, loadMore }">
+      <template #default="{ groups, loadMore, checkNow }">
         <WorkItemBoard
           v-if="groups.length > 0"
           ref="columns"
@@ -65,7 +65,7 @@ defineExpose({
           :sorts="query.sorts ?? []"
           :is-archive="query.archived ?? false"
           :load-more="loadMore"
-          @outdated="control?.checkAgain()"
+          @outdated="checkNow"
         />
       </template>
       <template #failure><slot name="failure" /></template>

@@ -14,7 +14,7 @@ useHead({ title: () => messages.value.relationships.title });
 const hasUnsavedEdits = collectUnsavedEdits();
 
 const catalog = useRelationshipKinds(props.workspace.id);
-onScopeDispose(onTabReturn(() => void catalog.reload()));
+useReadOnReturn(() => catalog.reload());
 
 function explainRefusal(error: unknown): string | undefined {
   return rejectedFields(error).includes("inverseName")

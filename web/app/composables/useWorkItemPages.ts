@@ -40,9 +40,12 @@ export interface WorkItemPages {
   forgetItem(itemId: string): void;
   /**
    * Loads again as much as is loaded, which can take several requests. What is there stays when the API cannot
-   * say what is there now. Calls while this runs lead to one more check together.
+   * say what is there now, and is asked again. When it refuses the query, `failure` takes the place of
+   * everything. Calls while this runs lead to one more check together. This is for a change of the user's own.
    */
   checkAgain(): Promise<void>;
+  /** The same after something that no message follows, such as a refused change. */
+  checkNow(): Promise<void>;
   /** Keeps the work item at this place while the user is at it, even if it belongs elsewhere now. */
   holdPlace(placeKey: string | undefined): void;
 }
@@ -56,7 +59,7 @@ const MOST_CHECKED_AT_ONCE = 1000;
 /** How many work items an answer about changed ones has. More changes at once lead to a full check. */
 const CHANGED_LIMIT = 100;
 /** The most custom fields that one request can name. */
-const MOST_FIELDS = 50;
+export const MOST_QUERIED_FIELDS = 50;
 
 interface StoredPart {
   value: string;
@@ -129,6 +132,8 @@ export function useWorkItemPages(
   let isAllChanged = false;
   /** The work items that got another state in a field that decides about their place, and are still at the former one. */
   const displacedIds = new Set<string>();
+  /** Hears of each request while a read that the user did not ask for runs. */
+  let noteRequests: NoteRequests | undefined;
   /** Counts the messages that took something away, and which of them named a work item last. */
   let removals = 0;
   const removedAt = new Map<string, number>();
@@ -138,7 +143,7 @@ export function useWorkItemPages(
     return source
       .readFields()
       .filter((key) => !refused.includes(key))
-      .slice(0, MOST_FIELDS);
+      .slice(0, MOST_QUERIED_FIELDS);
   }
 
   async function ask(
@@ -151,6 +156,7 @@ export function useWorkItemPages(
     const askedAt = removals;
     const fields = listFields();
     const groupBy = source.readGroupBy() || undefined;
+    noteRequests?.(1);
     try {
       const answer = await queryWorkItems({ ...source.readQuery(), groupBy, fields, ...part });
       return leaveOut(answer, (id) => (removedAt.get(id) ?? 0) > askedAt);
@@ -283,9 +289,7 @@ export function useWorkItemPages(
   /** Asks for the same parts again, each as far as it is loaded. */
   async function askAgain({ parts }: Stored): Promise<Stored> {
     const lengths = new Map(parts.map(({ value, itemIds = [] }) => [value, itemIds.length]));
-    const longest = Math.min(NEXT_LIMIT, Math.max(...lengths.values(), GROUP_LIMIT));
-    const isLittle = longest * parts.length <= MOST_CHECKED_AT_ONCE;
-    const current = await askForStart(isLittle ? longest : GROUP_LIMIT);
+    const current = await askForStart(chooseCheckLimit(parts));
 
     async function catchUp(part: StoredPart): Promise<StoredPart> {
       let reached = part;
@@ -310,6 +314,12 @@ export function useWorkItemPages(
     reading.requestOwn();
   }
 
+  async function checkNow(): Promise<void> {
+    if (failure.value) return checkAgain();
+    isAllChanged = true;
+    reading.requestNow();
+  }
+
   async function check(
     ownStart: number,
     read: (before: Stored) => Promise<Stored>,
@@ -332,12 +342,25 @@ export function useWorkItemPages(
       isOutdated ||= !isSame(listItemIds(parts), listItemIds(present));
       if (lost) source.onHeldGone(lost);
       return true;
-    } catch {
-      // The next check asks again, at the latest when the user goes on to another place.
-      isOutdated = true;
+    } catch (refusal) {
+      if (ownStart !== currentStart) return true;
+      if (isRefusedQuery(refusal)) {
+        showRefusal(refusal);
+        return true;
+      }
       isAllChanged = true;
       return false;
     }
+  }
+
+  /** Nothing of what was there may stay: it can be private now, and nobody would keep it up to date. */
+  function showRefusal(refusal: unknown): void {
+    settleReading();
+    stored.value = undefined;
+    itemsById.clear();
+    answeredRevisions.clear();
+    partFailures.clear();
+    failure.value = refusal;
   }
 
   function readHeldId(): string | undefined {
@@ -356,6 +379,7 @@ export function useWorkItemPages(
     try {
       const params = { path: { workspaceId, itemId: held.id } };
       const itemPath = "/api/v1/workspaces/{workspaceId}/work-items/{itemId}";
+      noteRequests?.(1);
       adopt(await unwrap($api.GET(itemPath, { params })));
     } catch (refusal) {
       if (isRefusal(refusal, "NOT_FOUND")) return held;
@@ -370,20 +394,34 @@ export function useWorkItemPages(
     waitingCheck ??= enqueue(async () => {
       waitingCheck = undefined;
       settleReading();
-      await check(ownStart, askAgain);
+      if (!(await check(ownStart, askAgain))) reading.retry();
     });
     return waitingCheck;
   }
 
-  /** How many requests `askAgain()` sends at most for what is loaded now. */
-  function countRequests(): number {
+  /** How many requests `askAgain()` sends for what is loaded now, if there is still as much of it. */
+  function countFullCheck(): number {
     if (!stored.value) return 1;
     const { parts } = stored.value;
-    const further = parts.map(({ itemIds = [] }) =>
-      Math.max(0, Math.ceil(itemIds.length / NEXT_LIMIT) - 1),
-    );
-    const isLittle = NEXT_LIMIT * parts.length <= MOST_CHECKED_AT_ONCE;
-    return 1 + (isLittle ? further.reduce((sum, count) => sum + count, 0) : parts.length);
+    const limit = chooseCheckLimit(parts);
+    return parts.reduce((sum, { itemIds = [] }) => {
+      const further = Math.max(0, itemIds.length - limit);
+      return sum + Math.ceil(further / NEXT_LIMIT);
+    }, 1);
+  }
+
+  /** The work items that messages and the user's own changes named, and of which the place is not known. */
+  function listUnansweredIds(): Set<string> {
+    return new Set([...changedIds, ...[...ownIds].filter((id) => !isAnswered(id))]);
+  }
+
+  function needsFullCheck(ids: ReadonlySet<string>): boolean {
+    return isAllChanged || ids.size > CHANGED_LIMIT || countFullCheck() === 1;
+  }
+
+  /** At least how many requests `readChanges()` sends. Only the answers tell whether it takes more. */
+  function countRequests(): number {
+    return needsFullCheck(listUnansweredIds()) ? countFullCheck() : 1;
   }
 
   const reading = createLiveReading(readChanges, countRequests);
@@ -404,8 +442,9 @@ export function useWorkItemPages(
     );
   }
 
-  async function readChanges(): Promise<boolean> {
+  async function readChanges(note: NoteRequests): Promise<boolean> {
     if (failure.value) {
+      note(1);
       await start();
       return true;
     }
@@ -413,13 +452,15 @@ export function useWorkItemPages(
     let hasSucceeded = true;
     await enqueue(async () => {
       if (ownStart !== currentStart) return;
-      const ids = new Set([...changedIds, ...[...ownIds].filter((id) => !isAnswered(id))]);
+      const ids = listUnansweredIds();
       if (!isAllChanged && ids.size === 0) return;
-      const isFull = isAllChanged || ids.size > CHANGED_LIMIT || countRequests() === 1;
+      const isFull = needsFullCheck(ids);
       settleReading();
+      noteRequests = note;
       hasSucceeded = await check(ownStart, (before) =>
         isFull ? askAgain(before) : askForChanged(before, ids),
       );
+      noteRequests = undefined;
     });
     return hasSucceeded;
   }
@@ -465,22 +506,23 @@ export function useWorkItemPages(
   ): Promise<{ moved: Set<string>; gone: Set<string> }> {
     const fields = listFieldsOfPlace(source.readQuery(), source.readGroupBy());
     const moved = new Set<string>();
-    const absent: WorkItem[] = [];
+    const absent = new Set<string>();
     for (const id of ids) {
       const known = itemsById.get(id);
       const now = latest.items.find((item) => item.id === id);
       const isKept = known && now && !displacedIds.has(id) && isPlaceKept(known, now, fields);
       if (now && !isKept) moved.add(id);
-      if (known && !now) absent.push(known);
+      if (!now) absent.add(id);
     }
-    const gone = new Set(absent.map(({ id }) => id));
-    if (absent.length === 0 || !latest.nextCursor) return { moved, gone };
+    const gone = new Set([...absent].filter((id) => itemsById.has(id)));
+    if (absent.size === 0 || !latest.nextCursor) return { moved, gone };
 
     // A few changes, such as that of a parent, give a work item no other revision, so it is not among the
-    // latest although it still matches. The counts of this answer are about these work items alone.
-    const answer = await ask({ itemIds: [...gone], limit: CHANGED_LIMIT });
+    // latest although it matches. The counts of this answer are about these work items alone.
+    const answer = await ask({ itemIds: [...absent], limit: CHANGED_LIMIT });
     for (const item of answer.items) {
-      if (!gone.delete(item.id)) continue;
+      if (!absent.has(item.id)) continue;
+      gone.delete(item.id);
       const known = itemsById.get(item.id);
       if (known && isPlaceKept(known, item, fields)) adopt(item);
       else moved.add(item.id);
@@ -560,7 +602,12 @@ export function useWorkItemPages(
   watch(source.readFields, (fields, before) => {
     if (fields.some((key) => !before.includes(key))) void checkAgain();
   });
-  onScopeDispose(onTabReturn(() => void checkAgain()));
+  onScopeDispose(
+    onTabReturn(() => {
+      isAllChanged = true;
+      reading.request();
+    }),
+  );
 
   return {
     parts: computed(() =>
@@ -589,16 +636,29 @@ export function useWorkItemPages(
     },
     forgetItem: (itemId) => takeOut([itemId]),
     checkAgain: checkOwnChange,
+    checkNow,
     holdPlace(placeKey) {
       if (placeKey === heldPlace) return;
       heldPlace = placeKey;
-      if (isOutdated) void checkAgain();
+      if (isOutdated) void checkNow();
     },
   };
 }
 
+/** An ended session says nothing about the query, and everything else waits for a better moment. */
+function isRefusedQuery(failure: unknown): boolean {
+  return isVerdict(failure) && failure.status !== 401;
+}
+
 function hasMore({ itemIds, nextCursor, count }: StoredPart): boolean {
   return itemIds ? nextCursor !== undefined : count > 0;
+}
+
+/** How many work items of each group one request can ask for, to load `parts` again with few requests. */
+function chooseCheckLimit(parts: readonly StoredPart[]): number {
+  const lengths = parts.map(({ itemIds = [] }) => itemIds.length);
+  const longest = Math.min(NEXT_LIMIT, Math.max(...lengths, GROUP_LIMIT));
+  return longest * parts.length <= MOST_CHECKED_AT_ONCE ? longest : GROUP_LIMIT;
 }
 
 function listItemIds(parts: readonly StoredPart[]): Record<string, readonly string[]> {
@@ -606,7 +666,7 @@ function listItemIds(parts: readonly StoredPart[]): Record<string, readonly stri
 }
 
 /** The API names a field that it refuses by its position among `fields`. */
-function listRefusedFields(refusal: unknown, fields: readonly string[]): string[] {
+export function listRefusedFields(refusal: unknown, fields: readonly string[]): string[] {
   return rejectedFields(refusal).flatMap((path) => {
     const [part, index] = path.split(".");
     return part === "fields" ? (fields[Number(index)] ?? []) : [];

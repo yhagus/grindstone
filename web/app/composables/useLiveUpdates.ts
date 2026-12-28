@@ -44,7 +44,8 @@ export function useLiveItems(
   reload: () => Promise<unknown>,
 ): void {
   const reading = createLiveReading(
-    async () => {
+    async (noteRequests) => {
+      noteRequests(1);
       await reload();
       return true;
     },
@@ -60,7 +61,8 @@ export function useLiveItems(
 /**
  * Calls `reload` after anything can have changed, and after the connection was interrupted. For answers that
  * no message names, such as catalogs. `isReadAtStart` says that it is read before the first connection is there,
- * and matters enough to read it once more then. `alsoAfter` names a message that is about it alone.
+ * and matters enough to read it once more then. `alsoAfter` names a message that is about it alone, and
+ * `isReadOnReturn` adds each return to the tab.
  */
 export function useLiveReload(
   workspaceId: MaybeRefOrGetter<string | undefined>,
@@ -68,16 +70,24 @@ export function useLiveReload(
   {
     requests = 1,
     isReadAtStart = false,
+    isReadOnReturn = false,
     alsoAfter,
-  }: { requests?: number; isReadAtStart?: boolean; alsoAfter?: LiveMessage["type"] } = {},
+  }: {
+    requests?: number;
+    isReadAtStart?: boolean;
+    isReadOnReturn?: boolean;
+    alsoAfter?: LiveMessage["type"];
+  } = {},
 ): void {
   const reading = createLiveReading(
-    async () => {
+    async (noteRequests) => {
+      noteRequests(requests);
       await reload();
       return true;
     },
     () => requests,
   );
+  if (isReadOnReturn) onScopeDispose(onTabReturn(reading.request));
   useLiveUpdates(workspaceId, (message) => {
     const isOutdated =
       message.type === "refresh" ||
@@ -85,4 +95,20 @@ export function useLiveReload(
       (message.type === "subscribed" && (isReadAtStart || !message.isFirst));
     if (isOutdated) reading.request();
   });
+}
+
+/**
+ * Calls `reload` each time the user comes back to the tab, for a page that does not listen to the live connection.
+ * It sends `requests` requests.
+ */
+export function useReadOnReturn(reload: () => Promise<unknown>, requests = 1): void {
+  const reading = createLiveReading(
+    async (noteRequests) => {
+      noteRequests(requests);
+      await reload();
+      return true;
+    },
+    () => requests,
+  );
+  onScopeDispose(onTabReturn(reading.request));
 }

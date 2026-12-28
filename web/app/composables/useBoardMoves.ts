@@ -40,7 +40,7 @@ export function useBoardMoves(
   const { $api } = useNuxtApp();
   const { canEditProperty, replaceItem, leaveOutItem, noticeGone } = useWorkItemContext();
 
-  const moves = shallowReactive(new Map<string, CardMove>());
+  const moves = shallowReactive(new Map<string, MovedCard>());
   const refusal = shallowRef<{ itemId: string; text: string }>();
   const heldMove = shallowRef<HeldMove>();
   const announcement = ref("");
@@ -51,8 +51,8 @@ export function useBoardMoves(
   }
 
   function isMoving(itemId: string): boolean {
-    const move = moves.get(itemId);
-    return move !== undefined && !move.saved;
+    const moved = moves.get(itemId);
+    return moved !== undefined && !moved.saved;
   }
 
   function canMove(item: WorkItem, from: string, to: string): boolean {
@@ -107,6 +107,14 @@ export function useBoardMoves(
     if (isVerdict(error)) source.reload();
   }
 
+  // The control that completes the move may stay open when the card goes, while another work item is open.
+  useItemAccess(workspaceId, {
+    readIds: () => (heldMove.value ? [heldMove.value.item.id] : []),
+    onLost() {
+      heldMove.value = undefined;
+    },
+  });
+
   return {
     columns,
     canMove,
@@ -125,7 +133,9 @@ export function useBoardMoves(
       const change = field && toCardChange(item, field, { from, to });
       if (!change) return refuse(item, from, messages.value.impossible);
 
-      moves.set(itemId, { from, to });
+      const before = moves.get(itemId);
+      const moved = addCardMove(before, item, { from, to });
+      moves.set(itemId, moved);
       try {
         const saved = await send(item, change);
         if (!("key" in saved)) {
@@ -134,11 +144,12 @@ export function useBoardMoves(
           await leaveOutItem(itemId);
           return noticeGone(item);
         }
-        moves.set(itemId, { from, to, saved });
+        moves.set(itemId, { ...moved, saved });
         replaceItem(saved);
         announcement.value = messages.value.moved(item.key, findColumn(to)?.name ?? "");
       } catch (error) {
-        moves.delete(itemId);
+        if (before) moves.set(itemId, before);
+        else moves.delete(itemId);
         await handleRefusal(item, { from, to }, error);
       }
     },

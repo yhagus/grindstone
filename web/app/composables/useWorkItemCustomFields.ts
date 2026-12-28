@@ -48,8 +48,7 @@ export function useWorkItemCustomFields(
     () => Object.keys(readItem().customFields ?? {}).join(),
     () => void reload(),
   );
-  onScopeDispose(onTabReturn(() => void reload()));
-  useLiveReload(workspaceId, reload, { requests: 2 });
+  useLiveReload(workspaceId, reload, { requests: 2, isReadOnReturn: true });
 
   return {
     fields,

@@ -25,12 +25,7 @@ const estimates = computed(() => {
     <dl class="grid grid-cols-2 gap-x-10 gap-y-3 sm:flex">
       <div v-for="{ effect, count, color } in counts" :key="effect" class="space-y-1">
         <dt class="flex items-center gap-1.5 text-muted-foreground">
-          <component
-            :is="EFFECT_ICONS[effect]"
-            aria-hidden="true"
-            class="size-4 shrink-0"
-            :class="color"
-          />
+          <StatusEffectIcon :effect="effect" class="size-4" :class="color" />
           {{ categoryTexts.effects[effect] }}
         </dt>
         <dd class="text-base font-semibold tabular-nums">{{ count }}</dd>

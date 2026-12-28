@@ -18,6 +18,10 @@ export function grantOf(permission: Permission): Grant {
   return { permission, condition: "ALL", target: "" };
 }
 
+function toGrant(granted: Permission | Grant): Grant {
+  return typeof granted === "string" ? grantOf(granted) : granted;
+}
+
 function rolesUrl(workspace: Workspace): string {
   return `${apiUrl}/api/v1/workspaces/${workspace.id}/roles`;
 }
@@ -31,7 +35,7 @@ export async function createRole(
   permissions: (Permission | Grant)[] = [],
 ): Promise<Role> {
   return asUser(request, actor, async (headers) => {
-    const grants = permissions.map((each) => (typeof each === "string" ? grantOf(each) : each));
+    const grants = permissions.map(toGrant);
     const data = { name, grants };
     const creation = await request.post(rolesUrl(workspace), { headers, data });
     expect(creation.status()).toBe(201);
@@ -71,12 +75,12 @@ export async function changeRole(
   workspace: Workspace,
   actor: Account,
   name: string,
-  changes: { name?: string; description?: string; permissions?: Permission[] },
+  changes: { name?: string; description?: string; permissions?: (Permission | Grant)[] },
 ): Promise<void> {
   const { id, updatedAt } = await readRole(request, workspace, actor, name);
   await asUser(request, actor, async (headers) => {
     const { permissions, ...fields } = changes;
-    const data = { ...fields, updatedAt, grants: permissions?.map(grantOf) };
+    const data = { ...fields, updatedAt, grants: permissions?.map(toGrant) };
     const change = await request.patch(`${rolesUrl(workspace)}/${id}`, { headers, data });
     expect(change.status()).toBe(200);
   });

@@ -79,7 +79,7 @@ async function retry(): Promise<void> {
   await Promise.all([reload(), reloadPermissions()]);
 }
 
-onScopeDispose(onTabReturn(() => void reload()));
+useReadOnReturn(() => reload());
 </script>
 
 <template>

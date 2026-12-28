@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { until, useEventListener } from "@vueuse/core";
+import { useEventListener } from "@vueuse/core";
 
-import type { RefusedReschedule } from "~/composables/useWorkItemReschedule";
 import { workItemCalendarMessages } from "~/messages/workItemCalendar";
 import { workItemScheduleMessages } from "~/messages/workItemSchedule";
 import type { WorkItemLayoutProps, WorkItemPlace } from "~/utils/workItemLayouts";
@@ -28,7 +27,7 @@ type DropTarget = { day: string } | { isUndated: true };
 const messages = useMessages(workItemCalendarMessages);
 const scheduleTexts = useMessages(workItemScheduleMessages);
 const route = useRoute();
-const { formatWeekdayDate } = useDates();
+const { formatWeekdayDate, formatMonth, formatCalendarDate } = useDates();
 const { view, noticeGone } = useWorkItemContext();
 const hasRoom = useHasSidebar();
 const frame = useTemplateRef("frame");
@@ -41,9 +40,14 @@ const schedule = useWorkItemSchedule(props.workspaceId, {
   readFields: () => props.properties?.filter((key) => !isListedProperty(key)) ?? [],
   onHeldGone: noticeGone,
 });
-const { failure, refusedFields, isLoading, hasMoreDated, datedCount, undatedCount } = schedule;
-const { reschedule, refusals, dismiss, saved, canEditDate, canReschedule, canMove } =
-  useWorkItemReschedule(props.workspaceId, schedule);
+const { failure, refusedFields, isLoading, datedCount } = schedule;
+const dates = useWorkItemReschedule(props.workspaceId, schedule);
+const { refusals, saved, canEditDate, canReschedule, canMove } = dates;
+const title = computed(() => {
+  const { first, last } = period.value;
+  if (view.calendarScale === "month") return formatMonth(first);
+  return `${formatCalendarDate(first)} – ${formatCalendarDate(last)}`;
+});
 watch(failure, (current) => emit("failed", current));
 watch(refusedFields, (fields) => emit("refused", fields));
 
@@ -70,8 +74,6 @@ function findItem(placeKey: string | undefined): WorkItem | undefined {
 
 /** Where the user was last, so that the focus returns there. */
 let lastRegion: Region = "grid";
-/** The work item that the calendar goes to once its new dates are saved. */
-let followedKey: string | undefined;
 
 interface FocusedPlace {
   key: string | undefined;
@@ -89,7 +91,7 @@ function followFocus({ target }: FocusEvent): void {
   const place = target instanceof Element ? readPlace(target) : undefined;
   if (!place) return;
   lastRegion = place.region;
-  if (place.key !== followedKey) followedKey = undefined;
+  if (!isFollowed(place.key)) stopFollowing();
 }
 
 function focusIn(region: Region, selector: string): boolean {
@@ -131,7 +133,7 @@ watch([scheduled, undated, weeks, activeDay], async () => {
   const place = readPlace(activeElement);
   if (!place) return;
   await nextTick();
-  if (document.activeElement !== document.body || !place.key || place.key === followedKey) return;
+  if (document.activeElement !== document.body || !place.key || isFollowed(place.key)) return;
   await focusPlace(place.key, place.region);
 });
 
@@ -150,7 +152,7 @@ function handleKey(event: KeyboardEvent): void {
   if (!place || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.key === "F2" && place.key && event.target instanceof HTMLElement) {
     event.preventDefault();
-    openEditor(findItem(place.key), event.target, place.region);
+    openEditor(findItem(place.key), place.key, event.target, place.region);
   }
   // While a work item is open, Escape closes that.
   if (event.key === "Escape" && !route.query.item && (place.key || place.region !== "grid")) {
@@ -161,63 +163,22 @@ function handleKey(event: KeyboardEvent): void {
 
 // The dates
 
-const editor = shallowRef<{
-  item: WorkItem;
-  anchor: HTMLElement;
-  region: Region;
-  start: ItemDates | undefined;
-}>();
-
-function openEditor(item: WorkItem | undefined, anchor: HTMLElement, region: Region): void {
-  if (!item || !canReschedule(item)) return;
-  editor.value = { item, anchor, region, start: refusals.get(item.id)?.dates };
-}
-
-async function saveEditor(changes: ItemDates): Promise<void> {
-  const { value: closed } = editor;
-  editor.value = undefined;
-  if (closed) await change(closed.item, changes, closed.region);
-}
-
-async function cancelEditor(isLeft: boolean): Promise<void> {
-  const { value: closed } = editor;
-  editor.value = undefined;
-  if (!closed || isLeft) return;
-  await nextTick();
-  await focusPlace(toScheduledPlaceKey(closed.item.id), closed.region);
-}
-
-/** Saves other dates, and goes along with the work item wherever that leads. */
-async function change(item: WorkItem, changes: ItemDates, region: Region): Promise<void> {
-  const placeKey = toScheduledPlaceKey(item.id);
-  const span = readDaySpan({ ...readDates(item), ...changes });
-  const isLeaving = span !== undefined && !hasCommonDay(span, range.value);
-  followedKey = isLeaving ? placeKey : undefined;
-  // It stays in sight until its new dates are saved.
-  const saving = reschedule(item, changes, !isLeaving);
-  await nextTick();
-  await focusPlace(placeKey, region);
-  await saving;
-  if (!span || followedKey !== placeKey || refusals.has(item.id)) return;
-
-  await calendar.goTo(span.first);
-  await nextTick();
-  await until(isLoading).toBe(false);
-  await nextTick();
-  if (followedKey === placeKey) await focusPlace(placeKey, region);
-  followedKey = undefined;
-}
-
-function retry({ item, dates }: RefusedReschedule): void {
-  // Its state can be a later one than after the refusal.
-  void change(schedule.findStored(item.id) ?? item, dates, lastRegion);
-}
-
-async function letBe({ item }: RefusedReschedule): Promise<void> {
-  dismiss(item.id);
-  await nextTick();
-  await focusPlace(toScheduledPlaceKey(item.id));
-}
+const {
+  editor,
+  openEditor,
+  saveEditor,
+  cancelEditor,
+  change,
+  retry,
+  letBe,
+  isFollowed,
+  stopFollowing,
+} = useScheduleChanges<Region>(schedule, dates, {
+  isInSight: (span) => hasCommonDay(span, range.value),
+  goTo: calendar.goTo,
+  focusPlace,
+  readRegion: () => lastRegion,
+});
 
 // Dragging
 
@@ -244,10 +205,10 @@ function planDrop(
   { item, grabbedDay }: { item: WorkItem; grabbedDay: string },
   target: DropTarget,
 ): ItemDates {
-  const dates = readDates(item);
-  if ("isUndated" in target) return clearDates(dates);
-  if (!readDaySpan(dates)) return scheduleOn(target.day, (field) => canEditDate(item, field));
-  return shiftDates(dates, countDays(grabbedDay, target.day));
+  const stored = readDates(item);
+  if ("isUndated" in target) return clearDates(stored);
+  if (!readDaySpan(stored)) return scheduleOn(target.day, (field) => canEditDate(item, field));
+  return shiftDates(stored, countDays(grabbedDay, target.day));
 }
 
 const drag = usePointerDrag<{ item: WorkItem; grabbedDay: string }, DropTarget>({
@@ -260,7 +221,7 @@ const drag = usePointerDrag<{ item: WorkItem; grabbedDay: string }, DropTarget>(
     });
     if (Object.keys(changes).length === 0) return;
     if ("day" in target) void calendar.goTo(target.day);
-    void change(item, changes, hasRoom.value ? "grid" : "day");
+    void change(item, toScheduledPlaceKey(item.id), changes, hasRoom.value ? "grid" : "day");
   },
 });
 const { dragged, pointer, target: dropTarget } = drag;
@@ -311,8 +272,9 @@ defineExpose({
     @keydown="handleKey"
     @contextmenu="drag.handleContextMenu"
   >
-    <WorkItemCalendarToolbar
-      :period="period"
+    <WorkItemPeriodToolbar
+      :title="title"
+      :texts="messages"
       :scale="view.calendarScale"
       @update:scale="calendar.changeScale"
       @step="calendar.step"
@@ -324,6 +286,7 @@ defineExpose({
     <div class="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_264px]">
       <WorkItemCalendarGrid
         data-region="grid"
+        :label="messages.grid(title)"
         :weeks="weeks"
         :period="period"
         :scale="view.calendarScale"
@@ -353,67 +316,33 @@ defineExpose({
           :is-refused="hasRefusal"
           :dragged-id="dragged?.item.id"
           @grab="grab"
-          @edit="(item, anchor) => openEditor(item, anchor, 'day')"
+          @edit="(item, anchor) => openEditor(item, toScheduledPlaceKey(item.id), anchor, 'day')"
         >
           <p v-if="itemsOfDay.length === 0 && !isLoading" class="p-1 text-sm text-muted-foreground">
             {{ messages.emptyDay }}
           </p>
         </WorkItemScheduleList>
-        <WorkItemScheduleList
+        <WorkItemUndatedList
           data-region="undated"
-          :title="scheduleTexts.undated.title"
-          :count="undatedCount"
-          :items="undated"
+          :schedule="schedule"
           :properties="shownProperties"
           :can-reschedule="canReschedule"
           :can-move="canMove"
           :is-refused="hasRefusal"
           :dragged-id="dragged?.item.id"
-          :class="{ 'ring-2 ring-theme': dropTarget && 'isUndated' in dropTarget }"
+          :is-drop-target="dropTarget !== undefined && 'isUndated' in dropTarget"
           @grab="grab"
-          @edit="(item, anchor) => openEditor(item, anchor, 'undated')"
-        >
-          <LoadFailure
-            v-if="schedule.undatedFailure.value"
-            :error="schedule.undatedFailure.value"
-            class="mt-2"
-            @retry="loadMoreUndated"
-          />
-          <Button
-            v-else-if="schedule.hasMoreUndated.value"
-            type="button"
-            variant="ghost"
-            size="sm"
-            class="mt-1 touch-target"
-            @click="loadMoreUndated"
-          >
-            {{ scheduleTexts.more }}
-          </Button>
-          <p
-            v-if="schedule.undated.value && undated.length === 0"
-            class="p-1 text-sm text-muted-foreground"
-          >
-            {{ scheduleTexts.undated.empty }}
-          </p>
-          <p v-else-if="undated.some(canMove)" class="p-1 text-xs text-muted-foreground">
-            {{ scheduleTexts.undated.hint }}
-          </p>
-        </WorkItemScheduleList>
+          @edit="
+            (item, anchor) => openEditor(item, toScheduledPlaceKey(item.id), anchor, 'undated')
+          "
+          @added="focusPlace(toScheduledPlaceKey($event.id), 'undated')"
+        />
       </div>
     </div>
-    <LoadFailure
-      v-if="schedule.datedFailure.value"
-      :error="schedule.datedFailure.value"
-      @retry="schedule.loadMoreDated"
+    <WorkItemScheduleRest
+      :schedule="schedule"
+      @added="focusPlace(toScheduledPlaceKey($event.id), 'grid')"
     />
-    <div v-else-if="hasMoreDated && !isLoading" class="flex flex-wrap items-center gap-2 text-sm">
-      <p role="status">
-        {{ scheduleTexts.incomplete(schedule.dated.value?.length ?? 0, datedCount) }}
-      </p>
-      <Button type="button" variant="outline" class="touch-target" @click="schedule.loadMoreDated">
-        {{ scheduleTexts.more }}
-      </Button>
-    </div>
     <WorkItemRescheduleNotices
       :refusals="refusals"
       :saved="saved"

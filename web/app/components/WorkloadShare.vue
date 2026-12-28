@@ -44,12 +44,7 @@ const estimates = computed(() => {
     <ItemProgressBar v-if="most > 0" :progress="progress" :style="{ width: barWidth }" />
     <ul class="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
       <li v-for="{ effect, count, color } in counts" :key="effect" class="flex items-center gap-1">
-        <component
-          :is="EFFECT_ICONS[effect]"
-          aria-hidden="true"
-          class="size-4 shrink-0"
-          :class="color"
-        />
+        <StatusEffectIcon :effect="effect" class="size-4" :class="color" />
         {{ messages.effectCount(categoryTexts.effects[effect], count) }}
       </li>
     </ul>

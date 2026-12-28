@@ -380,6 +380,10 @@ func (p templatePlace) reread(ctx context.Context, w WorkItemTemplateWriter, act
 func (p templatePlace) fill(ctx context.Context, w WorkItemTemplateWriter, actor Actor, t WorkItemTemplate, values SavedItemValues) (WorkItemTemplate, error) {
 	views := p.views(actor)
 	values = values.canonical()
+	// Without the hidden values, or the limit would tell how long those are.
+	if err := values.validate(); err != nil {
+		return WorkItemTemplate{}, err
+	}
 	// To name a hidden value again is a change, or its acceptance would tell what it is.
 	if err := p.requireValid(ctx, w, actor, values.changedFrom(t.Values.keeping(views)), views); err != nil {
 		return WorkItemTemplate{}, err
@@ -389,7 +393,7 @@ func (p templatePlace) fill(ctx context.Context, w WorkItemTemplateWriter, actor
 		return !views(key) && (defined || isStandardFieldKey(key))
 	})
 	t.Values = values.completed(hidden)
-	return t, t.Values.validate()
+	return t, nil
 }
 
 // changedFrom returns the fields of v that differ from those of former. Fields that are
@@ -410,9 +414,6 @@ func (v SavedItemValues) changedFrom(former SavedItemValues) SavedItemValues {
 
 // requireValid returns what templatePlace.fill does about v.
 func (p templatePlace) requireValid(ctx context.Context, w WorkItemTemplateWriter, actor Actor, v SavedItemValues, views func(key string) bool) error {
-	if err := v.validate(); err != nil {
-		return err
-	}
 	settings, err := p.settings(ctx, w)
 	if err != nil {
 		return err

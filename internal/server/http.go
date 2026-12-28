@@ -24,8 +24,9 @@ import (
 )
 
 // NewHTTPServer serves services at addr, giving each request timeout to
-// finish. observer runs outermost, then the guard's browser controls.
-func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEnabled bool, guard Guard, observer Observer) *khttp.Server {
+// finish. observer runs outermost, then the guard's browser controls. live takes
+// over the connections that ask for live updates.
+func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEnabled bool, guard Guard, observer Observer, live *Live) *khttp.Server {
 	health, auth, roles := services.Health, services.Auth, services.Roles
 	missing := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { encodeError(w, r, biz.NotFound) })
 	srv := khttp.NewServer(
@@ -64,6 +65,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterWorkItemDisplayServiceHTTPServer(srv, services.WorkItemDisplays)
 	workspacev1.RegisterWorkspaceRoleServiceHTTPServer(srv, services.WorkspaceRoles)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
+	srv.Handle(livePath, live.handler(guard, observer))
 	if docsEnabled {
 		registerDocs(srv)
 	}

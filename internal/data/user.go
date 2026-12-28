@@ -143,6 +143,12 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch, rule
 		if result.RowsAffected == 0 {
 			return biz.NotFound
 		}
+		if p.Name != nil {
+			// Lists show the names of assignees and creators.
+			if err := noteWorkspacesOf(tx, id); err != nil {
+				return err
+			}
+		}
 		var err error
 		if p.PasswordDigest != "" {
 			revoked, err = revokeAll(tx, id)
@@ -183,10 +189,22 @@ func (s *Store) DeleteUser(ctx context.Context, id string, rule biz.Verification
 			if err != nil {
 				return err
 			}
+			if err := noteWorkspacesOf(tx, id); err != nil {
+				return err
+			}
 			return tx.Where("id = ?", id).Delete(&user{}).Error
 		})
 	})
 	return ids, err
+}
+
+// noteWorkspacesOf says that the workspaces of the user change with them. The database takes a
+// deleted user out of work items and roles by itself, without a statement that tells so.
+func noteWorkspacesOf(tx *gorm.DB, userID string) error {
+	var ids []string
+	err := tx.Model(&workspaceMembership{}).Where("user_id = ?", userID).Pluck("workspace_id", &ids).Error
+	recordOf(tx).noteWide(ids...)
+	return err
 }
 
 // lockUser locks the user row until tx ends. It returns biz.NotFound when

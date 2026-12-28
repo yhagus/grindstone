@@ -79,7 +79,7 @@ func (patch WorkItemPatch) requireRights(i ReachedWorkItem, fields []string, mov
 // changes needs EditWorkItemField for its key, and another status its transition, judged on
 // the state before the change. Whoever holds the rights needs none to view the work item,
 // see ReachedWorkItem.Viewable. The history gets one entry, and an outbox event announces
-// it. Update returns, in this order, what requireRights does, WorkItemChanged when the work
+// it. Update returns, in this order, what requireBounded and requireRights do, WorkItemChanged when the work
 // item is no longer as the patch started from, ProjectArchived, WorkItemArchived, what
 // WorkItemValues.valued does, and what RequireTransition does about the values after the change.
 func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, id string, patch WorkItemPatch) (_ ReachedWorkItem, err error) {
@@ -87,6 +87,9 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 	patch.StatusID, patch.ExpectedStatusID = lowered(patch.StatusID), strings.ToLower(patch.ExpectedStatusID)
 	if patch.StatusID != nil && patch.ExpectedStatusID == "" {
 		return ReachedWorkItem{}, MissingExpectedStatus
+	}
+	if err := requireBounded(patch.CustomFields); err != nil {
+		return ReachedWorkItem{}, err
 	}
 	event := AuditEvent{Action: AuditWorkItemUpdate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"item_id": id}}
 	defer func() { uc.auditRefusal(ctx, event, err) }()

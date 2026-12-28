@@ -160,7 +160,7 @@ func (s *Store) WithMembershipTransaction(ctx context.Context, fn func(biz.Membe
 func (w workspaceWriter) LockUsers(ctx context.Context, ids ...string) error {
 	var rows []user
 	// In the order in which moveAssignments locks several users.
-	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id").Where("id IN ?", ids).Order("id").Find(&rows).Error
+	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id").Where("id = ANY(?::uuid[])", anyOf(ids)).Order("id").Find(&rows).Error
 }
 
 func (w workspaceWriter) LockInvitee(ctx context.Context, issuerID, email string) (string, error) {

@@ -171,11 +171,13 @@ func (v WorkItemValues) customNamed(ctx context.Context, fields []CustomField, i
 		at := slices.IndexFunc(fields, func(f CustomField) bool { return f.Key == key })
 		differs := true
 		if at >= 0 {
-			value, err := fields[at].itemValue(ctx, v.CustomFields[key], anything)
+			present, _ := i.customValue(key)
+			references := anything
+			references.kept = valueIDs(present.Value)
+			value, err := fields[at].itemValue(ctx, v.CustomFields[key], references)
 			if err != nil && !errors.Is(err, InvalidFieldValue) {
 				return nil, err
 			}
-			present, _ := i.customValue(key)
 			differs = err != nil || !reflect.DeepEqual(value, present.Value)
 		}
 		named = append(named, namedField{key, differs})
@@ -266,6 +268,7 @@ func (e itemFieldEditor) valued(ctx context.Context, i WorkItem, f CustomField, 
 			items, err = e.reader.ItemReferences(ctx, e.actor, i.WorkspaceID, ids)
 			return len(items) == len(ids), err
 		},
+		kept: had,
 	})
 	if err != nil {
 		return ItemFieldValue{}, err
@@ -386,7 +389,7 @@ func withoutItems(value any, hides func(id string) bool) any {
 	return shown
 }
 
-// namedIDs returns every UUID in the values, whatever it names.
+// namedIDs returns every UUID in the values, whatever it names. requireBounded limits them.
 func namedIDs(values map[string]FieldValue) []string {
 	var ids []string
 	add := func(entry any) {

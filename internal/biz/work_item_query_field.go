@@ -85,6 +85,11 @@ var standardQueryFields = []QueryField{
 	{Key: "updated_at", Kind: QueriedMoment, open: true, filled: true, sorts: true},
 }
 
+// standardQueryField returns the one of standardQueryFields with key.
+func standardQueryField(key string) QueryField {
+	return standardQueryFields[slices.IndexFunc(standardQueryFields, func(f QueryField) bool { return f.Key == key })]
+}
+
 // customQueryFields are the traits of custom fields by their type.
 var customQueryFields = map[FieldType]QueryField{
 	TextField:        {Kind: QueriedText, sorts: true},

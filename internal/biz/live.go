@@ -58,11 +58,33 @@ type WorkspaceChange struct {
 	Discussions []string `json:"discussions,omitempty"`
 	// Inboxes are the IDs of the users whose notifications changed. Only they learn of it.
 	Inboxes []string `json:"inboxes,omitempty"`
+	// Subscriptions are those that began or ended. Only the subscriber learns of it, as of a
+	// change of the work item.
+	Subscriptions []SubscriptionChange `json:"subscriptions,omitempty"`
 }
 
-// onlyInboxes reports whether c concerns nobody but the users in Inboxes.
-func (c WorkspaceChange) onlyInboxes() bool {
-	return !c.Wide && len(c.Items)+len(c.Views)+len(c.Discussions) == 0
+// SubscriptionChange says that a user began to follow a work item, or stopped.
+type SubscriptionChange struct {
+	ItemID string `json:"itemId"`
+	UserID string `json:"userId"`
+}
+
+// concerns reports whether c can mean something to the user. What is private to others does not.
+func (c WorkspaceChange) concerns(userID string) bool {
+	return c.Wide || len(c.Items)+len(c.Views)+len(c.Discussions) > 0 || slices.Contains(c.Inboxes, userID) ||
+		slices.ContainsFunc(c.Subscriptions, func(s SubscriptionChange) bool { return s.UserID == userID })
+}
+
+// itemsFor returns the changes of work items that concern the user, those of their own
+// subscriptions included.
+func (c WorkspaceChange) itemsFor(userID string) []ItemChange {
+	items := slices.Clone(c.Items)
+	for _, s := range c.Subscriptions {
+		if s.UserID == userID {
+			items = append(items, ItemChange{ID: s.ItemID})
+		}
+	}
+	return items
 }
 
 // ItemChange is a change of one work item. It does not say who may view the work item now:
@@ -104,11 +126,12 @@ func (c LiveChange) Merge(next LiveChange) LiveChange {
 }
 
 func (c WorkspaceChange) merge(next WorkspaceChange) WorkspaceChange {
-	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems {
+	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems ||
+		len(c.Subscriptions)+len(next.Subscriptions) > maxMergedItems {
 		return WorkspaceChange{Wide: true}
 	}
 	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions),
-		Inboxes: slices.Concat(c.Inboxes, next.Inboxes)}
+		Inboxes: slices.Concat(c.Inboxes, next.Inboxes), Subscriptions: slices.Concat(c.Subscriptions, next.Subscriptions)}
 }
 
 // LiveEventKind says what a LiveEvent is about.
@@ -149,7 +172,7 @@ func liveEvents(state AccessState, items map[string]PlacedItem, userID string, c
 		return []LiveEvent{{Kind: LiveRefresh}}
 	}
 	var events []LiveEvent
-	if e := itemEvent(state, items, userID, c.Items); len(e.Changed)+len(e.Removed) > 0 {
+	if e := itemEvent(state, items, userID, c.itemsFor(userID)); len(e.Changed)+len(e.Removed) > 0 {
 		events = append(events, e)
 	}
 	if e := commentEvent(state, items, userID, c.Discussions); len(e.Changed) > 0 {

@@ -1,5 +1,5 @@
 interface BulkEditSource extends Omit<WorkItemSource<EditOutcome>, "send" | "refresh"> {
-  /** Loads these work items again. */
+  /** Loads these work items again. Throws when that is not possible. */
   refresh(itemIds: readonly string[]): Promise<void>;
 }
 
@@ -14,7 +14,10 @@ interface WorkItemBulkEdit {
   forgetRefusals(): void;
   /** Returns whether the changes are made. Never throws. */
   run(changes: readonly BulkChange[], isConfirmed?: boolean): Promise<boolean>;
-  /** Loads the present state of the refused work items that somebody else changed. */
+  /**
+   * Loads the present state of the refused work items that somebody else changed. Without an answer, `error` says
+   * why and the refusals stay. Never throws.
+   */
   loadPresent(): Promise<void>;
 }
 
@@ -73,11 +76,14 @@ export function useWorkItemBulkEdit(workspaceId: string, source: BulkEditSource)
     async loadPresent() {
       if (isRunning.value) return;
       isRunning.value = true;
+      error.value = undefined;
       const staleIds = refusals.value.filter(isStaleRefusal).map(({ item }) => item.id);
       try {
         await source.refresh(staleIds);
         forgetRefusals();
         refreshedIds.value = staleIds;
+      } catch (failure) {
+        error.value = failure;
       } finally {
         isRunning.value = false;
       }

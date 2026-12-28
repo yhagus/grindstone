@@ -21,9 +21,7 @@ const {
   failure: relationshipKindsFailure,
   reload: reloadRelationshipKinds,
 } = useRelationshipKinds(props.workspaceId);
-onScopeDispose(
-  onTabReturn(() => void Promise.all([reloadCustomFields(), reloadRelationshipKinds()])),
-);
+useReadOnReturn(() => Promise.all([reloadCustomFields(), reloadRelationshipKinds()]), 2);
 
 const kind = ref<RequirementKind>("field");
 /** The kind that the form started with, which is that of the last requirement added. */

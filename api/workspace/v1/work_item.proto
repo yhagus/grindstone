@@ -137,6 +137,14 @@ message WorkItemView {
     optional string title = 3;
     bool is_hidden = 4;
   }
+  // SourceComment is a comment of another work item. It may be deleted while its thread is there.
+  message SourceComment {
+    string id = 1;
+    string thread_id = 2;
+    string item_id = 3;
+    string item_key = 4;
+    string item_title = 5;
+  }
 
   string id = 1;
   optional string key = 2;
@@ -193,6 +201,9 @@ message WorkItemView {
   optional TextAttachments description_attachments = 29;
   // Whether the caller follows the work item. Absent in a list of work items.
   optional bool is_following = 30;
+  // The comment from which the work item was created. Absent for any other one, when the caller may
+  // not view the work item with the comment, and in a list of work items.
+  optional SourceComment source_comment = 31;
 }
 // WorkItemSubscription is whether the caller follows a work item.
 message WorkItemSubscription { bool is_following = 1; }

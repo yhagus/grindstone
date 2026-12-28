@@ -111,6 +111,8 @@ const (
 	AuditCommentReact                AuditAction = "comment.react"
 	AuditCommentPin                  AuditAction = "comment.pin"
 	AuditCommentResolve              AuditAction = "comment.resolve"
+	AuditCommentAssign               AuditAction = "comment.assign"
+	AuditCommentConvert              AuditAction = "comment.convert"
 	AuditWorkItemChangeParent        AuditAction = "work_item.change_parent"
 	AuditWorkItemMove                AuditAction = "work_item.move"
 	AuditWorkItemArchive             AuditAction = "work_item.archive"

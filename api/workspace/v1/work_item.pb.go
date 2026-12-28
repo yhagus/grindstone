@@ -84,7 +84,10 @@ type WorkItemView struct {
 	// The files of the work item to which the description refers. Absent as the description is.
 	DescriptionAttachments *TextAttachments `protobuf:"bytes,29,opt,name=description_attachments,json=descriptionAttachments,proto3,oneof" json:"description_attachments,omitempty"`
 	// Whether the caller follows the work item. Absent in a list of work items.
-	IsFollowing   *bool `protobuf:"varint,30,opt,name=is_following,json=isFollowing,proto3,oneof" json:"is_following,omitempty"`
+	IsFollowing *bool `protobuf:"varint,30,opt,name=is_following,json=isFollowing,proto3,oneof" json:"is_following,omitempty"`
+	// The comment from which the work item was created. Absent for any other one, when the caller may
+	// not view the work item with the comment, and in a list of work items.
+	SourceComment *WorkItemView_SourceComment `protobuf:"bytes,31,opt,name=source_comment,json=sourceComment,proto3,oneof" json:"source_comment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -327,6 +330,13 @@ func (x *WorkItemView) GetIsFollowing() bool {
 		return *x.IsFollowing
 	}
 	return false
+}
+
+func (x *WorkItemView) GetSourceComment() *WorkItemView_SourceComment {
+	if x != nil {
+		return x.SourceComment
+	}
+	return nil
 }
 
 // WorkItemSubscription is whether the caller follows a work item.
@@ -3800,6 +3810,83 @@ func (x *WorkItemView_Parent) GetIsHidden() bool {
 	return false
 }
 
+// SourceComment is a comment of another work item. It may be deleted while its thread is there.
+type WorkItemView_SourceComment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ThreadId      string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	ItemId        string                 `protobuf:"bytes,3,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	ItemKey       string                 `protobuf:"bytes,4,opt,name=item_key,json=itemKey,proto3" json:"item_key,omitempty"`
+	ItemTitle     string                 `protobuf:"bytes,5,opt,name=item_title,json=itemTitle,proto3" json:"item_title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkItemView_SourceComment) Reset() {
+	*x = WorkItemView_SourceComment{}
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkItemView_SourceComment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkItemView_SourceComment) ProtoMessage() {}
+
+func (x *WorkItemView_SourceComment) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkItemView_SourceComment.ProtoReflect.Descriptor instead.
+func (*WorkItemView_SourceComment) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_work_item_proto_rawDescGZIP(), []int{0, 13}
+}
+
+func (x *WorkItemView_SourceComment) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkItemView_SourceComment) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *WorkItemView_SourceComment) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *WorkItemView_SourceComment) GetItemKey() string {
+	if x != nil {
+		return x.ItemKey
+	}
+	return ""
+}
+
+func (x *WorkItemView_SourceComment) GetItemTitle() string {
+	if x != nil {
+		return x.ItemTitle
+	}
+	return ""
+}
+
 type WorkItemForm_Status struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3812,7 +3899,7 @@ type WorkItemForm_Status struct {
 
 func (x *WorkItemForm_Status) Reset() {
 	*x = WorkItemForm_Status{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[49]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3824,7 +3911,7 @@ func (x *WorkItemForm_Status) String() string {
 func (*WorkItemForm_Status) ProtoMessage() {}
 
 func (x *WorkItemForm_Status) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[49]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3882,7 +3969,7 @@ type WorkItemForm_Dropped struct {
 
 func (x *WorkItemForm_Dropped) Reset() {
 	*x = WorkItemForm_Dropped{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[50]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3894,7 +3981,7 @@ func (x *WorkItemForm_Dropped) String() string {
 func (*WorkItemForm_Dropped) ProtoMessage() {}
 
 func (x *WorkItemForm_Dropped) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[50]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3936,7 +4023,7 @@ type WorkItemForm_Item struct {
 
 func (x *WorkItemForm_Item) Reset() {
 	*x = WorkItemForm_Item{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[51]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3948,7 +4035,7 @@ func (x *WorkItemForm_Item) String() string {
 func (*WorkItemForm_Item) ProtoMessage() {}
 
 func (x *WorkItemForm_Item) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[51]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3996,7 +4083,7 @@ type ListAssignableMembersResponse_Member struct {
 
 func (x *ListAssignableMembersResponse_Member) Reset() {
 	*x = ListAssignableMembersResponse_Member{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[52]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4008,7 +4095,7 @@ func (x *ListAssignableMembersResponse_Member) String() string {
 func (*ListAssignableMembersResponse_Member) ProtoMessage() {}
 
 func (x *ListAssignableMembersResponse_Member) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[52]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4057,7 +4144,7 @@ type QueryWorkItemsRequest_Sort struct {
 
 func (x *QueryWorkItemsRequest_Sort) Reset() {
 	*x = QueryWorkItemsRequest_Sort{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[53]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4069,7 +4156,7 @@ func (x *QueryWorkItemsRequest_Sort) String() string {
 func (*QueryWorkItemsRequest_Sort) ProtoMessage() {}
 
 func (x *QueryWorkItemsRequest_Sort) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[53]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4114,7 +4201,7 @@ type QueryWorkItemsRequest_Schedule struct {
 
 func (x *QueryWorkItemsRequest_Schedule) Reset() {
 	*x = QueryWorkItemsRequest_Schedule{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[54]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4126,7 +4213,7 @@ func (x *QueryWorkItemsRequest_Schedule) String() string {
 func (*QueryWorkItemsRequest_Schedule) ProtoMessage() {}
 
 func (x *QueryWorkItemsRequest_Schedule) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[54]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4173,7 +4260,7 @@ type QueryWorkItemsResponse_Items struct {
 
 func (x *QueryWorkItemsResponse_Items) Reset() {
 	*x = QueryWorkItemsResponse_Items{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[55]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4185,7 +4272,7 @@ func (x *QueryWorkItemsResponse_Items) String() string {
 func (*QueryWorkItemsResponse_Items) ProtoMessage() {}
 
 func (x *QueryWorkItemsResponse_Items) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[55]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4224,7 +4311,7 @@ type QueryWorkItemsResponse_Group struct {
 
 func (x *QueryWorkItemsResponse_Group) Reset() {
 	*x = QueryWorkItemsResponse_Group{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[56]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4236,7 +4323,7 @@ func (x *QueryWorkItemsResponse_Group) String() string {
 func (*QueryWorkItemsResponse_Group) ProtoMessage() {}
 
 func (x *QueryWorkItemsResponse_Group) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[56]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4291,7 +4378,7 @@ type QueryWorkItemsResponse_Reference struct {
 
 func (x *QueryWorkItemsResponse_Reference) Reset() {
 	*x = QueryWorkItemsResponse_Reference{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[57]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4303,7 +4390,7 @@ func (x *QueryWorkItemsResponse_Reference) String() string {
 func (*QueryWorkItemsResponse_Reference) ProtoMessage() {}
 
 func (x *QueryWorkItemsResponse_Reference) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[57]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4349,7 +4436,7 @@ type QueryWorkItemsResponse_References struct {
 
 func (x *QueryWorkItemsResponse_References) Reset() {
 	*x = QueryWorkItemsResponse_References{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[58]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4361,7 +4448,7 @@ func (x *QueryWorkItemsResponse_References) String() string {
 func (*QueryWorkItemsResponse_References) ProtoMessage() {}
 
 func (x *QueryWorkItemsResponse_References) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[58]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4397,7 +4484,7 @@ type UpdateWorkItemsRequest_Item struct {
 
 func (x *UpdateWorkItemsRequest_Item) Reset() {
 	*x = UpdateWorkItemsRequest_Item{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[62]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4409,7 +4496,7 @@ func (x *UpdateWorkItemsRequest_Item) String() string {
 func (*UpdateWorkItemsRequest_Item) ProtoMessage() {}
 
 func (x *UpdateWorkItemsRequest_Item) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[62]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4459,7 +4546,7 @@ type WorkItemActivity_Actor struct {
 
 func (x *WorkItemActivity_Actor) Reset() {
 	*x = WorkItemActivity_Actor{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[63]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4471,7 +4558,7 @@ func (x *WorkItemActivity_Actor) String() string {
 func (*WorkItemActivity_Actor) ProtoMessage() {}
 
 func (x *WorkItemActivity_Actor) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[63]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4520,7 +4607,7 @@ type WorkItemActivity_FieldChange struct {
 
 func (x *WorkItemActivity_FieldChange) Reset() {
 	*x = WorkItemActivity_FieldChange{}
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[64]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4532,7 +4619,7 @@ func (x *WorkItemActivity_FieldChange) String() string {
 func (*WorkItemActivity_FieldChange) ProtoMessage() {}
 
 func (x *WorkItemActivity_FieldChange) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_work_item_proto_msgTypes[64]
+	mi := &file_api_workspace_v1_work_item_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4573,7 +4660,7 @@ var File_api_workspace_v1_work_item_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_work_item_proto_rawDesc = "" +
 	"\n" +
-	" api/workspace/v1/work_item.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a#api/workspace/v1/custom_field.proto\x1a!api/workspace/v1/estimation.proto\x1a(api/workspace/v1/project_work_item.proto\x1a(api/workspace/v1/work_item_catalog.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\x17\n" +
+	" api/workspace/v1/work_item.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a#api/workspace/v1/custom_field.proto\x1a!api/workspace/v1/estimation.proto\x1a(api/workspace/v1/project_work_item.proto\x1a(api/workspace/v1/work_item_catalog.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x96\x19\n" +
 	"\fWorkItemView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x03key\x18\x02 \x01(\tH\x00R\x03key\x88\x01\x01\x12\x19\n" +
@@ -4615,7 +4702,8 @@ const file_api_workspace_v1_work_item_proto_rawDesc = "" +
 	"\amodules\x18\x1b \x01(\v2&.api.workspace.v1.WorkItemView.ModulesH\x18R\amodules\x88\x01\x01\x12V\n" +
 	"\x14description_mentions\x18\x1c \x01(\v2\x1e.api.workspace.v1.TextMentionsH\x19R\x13descriptionMentions\x88\x01\x01\x12_\n" +
 	"\x17description_attachments\x18\x1d \x01(\v2!.api.workspace.v1.TextAttachmentsH\x1aR\x16descriptionAttachments\x88\x01\x01\x12&\n" +
-	"\fis_following\x18\x1e \x01(\bH\x1bR\visFollowing\x88\x01\x01\x1aJ\n" +
+	"\fis_following\x18\x1e \x01(\bH\x1bR\visFollowing\x88\x01\x01\x12X\n" +
+	"\x0esource_comment\x18\x1f \x01(\v2,.api.workspace.v1.WorkItemView.SourceCommentH\x1cR\rsourceComment\x88\x01\x01\x1aJ\n" +
 	"\x06Status\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05color\x18\x02 \x01(\tR\x05color\x12\x16\n" +
@@ -4660,7 +4748,14 @@ const file_api_workspace_v1_work_item_proto_rawDesc = "" +
 	"\tis_hidden\x18\x04 \x01(\bR\bisHiddenB\x05\n" +
 	"\x03_idB\x06\n" +
 	"\x04_keyB\b\n" +
-	"\x06_titleB\x06\n" +
+	"\x06_title\x1a\x8f\x01\n" +
+	"\rSourceComment\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x17\n" +
+	"\aitem_id\x18\x03 \x01(\tR\x06itemId\x12\x19\n" +
+	"\bitem_key\x18\x04 \x01(\tR\aitemKey\x12\x1d\n" +
+	"\n" +
+	"item_title\x18\x05 \x01(\tR\titemTitleB\x06\n" +
 	"\x04_keyB\b\n" +
 	"\x06_titleB\n" +
 	"\n" +
@@ -4694,7 +4789,8 @@ const file_api_workspace_v1_work_item_proto_rawDesc = "" +
 	"\b_modulesB\x17\n" +
 	"\x15_description_mentionsB\x1a\n" +
 	"\x18_description_attachmentsB\x0f\n" +
-	"\r_is_following\"9\n" +
+	"\r_is_followingB\x11\n" +
+	"\x0f_source_comment\"9\n" +
 	"\x14WorkItemSubscription\x12!\n" +
 	"\fis_following\x18\x01 \x01(\bR\visFollowing\"S\n" +
 	"\x15FollowWorkItemRequest\x12!\n" +
@@ -5179,7 +5275,7 @@ func file_api_workspace_v1_work_item_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_work_item_proto_rawDescData
 }
 
-var file_api_workspace_v1_work_item_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
+var file_api_workspace_v1_work_item_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
 var file_api_workspace_v1_work_item_proto_goTypes = []any{
 	(*WorkItemView)(nil),                         // 0: api.workspace.v1.WorkItemView
 	(*WorkItemSubscription)(nil),                 // 1: api.workspace.v1.WorkItemSubscription
@@ -5229,150 +5325,152 @@ var file_api_workspace_v1_work_item_proto_goTypes = []any{
 	(*WorkItemView_Transition)(nil),              // 45: api.workspace.v1.WorkItemView.Transition
 	(*WorkItemView_Transitions)(nil),             // 46: api.workspace.v1.WorkItemView.Transitions
 	(*WorkItemView_Parent)(nil),                  // 47: api.workspace.v1.WorkItemView.Parent
-	nil,                                          // 48: api.workspace.v1.SavedWorkItemValues.CustomFieldsEntry
-	(*WorkItemForm_Status)(nil),                  // 49: api.workspace.v1.WorkItemForm.Status
-	(*WorkItemForm_Dropped)(nil),                 // 50: api.workspace.v1.WorkItemForm.Dropped
-	(*WorkItemForm_Item)(nil),                    // 51: api.workspace.v1.WorkItemForm.Item
-	(*ListAssignableMembersResponse_Member)(nil), // 52: api.workspace.v1.ListAssignableMembersResponse.Member
-	(*QueryWorkItemsRequest_Sort)(nil),           // 53: api.workspace.v1.QueryWorkItemsRequest.Sort
-	(*QueryWorkItemsRequest_Schedule)(nil),       // 54: api.workspace.v1.QueryWorkItemsRequest.Schedule
-	(*QueryWorkItemsResponse_Items)(nil),         // 55: api.workspace.v1.QueryWorkItemsResponse.Items
-	(*QueryWorkItemsResponse_Group)(nil),         // 56: api.workspace.v1.QueryWorkItemsResponse.Group
-	(*QueryWorkItemsResponse_Reference)(nil),     // 57: api.workspace.v1.QueryWorkItemsResponse.Reference
-	(*QueryWorkItemsResponse_References)(nil),    // 58: api.workspace.v1.QueryWorkItemsResponse.References
-	nil,                                  // 59: api.workspace.v1.CreateWorkItemRequest.CustomFieldsEntry
-	nil,                                  // 60: api.workspace.v1.UpdateWorkItemRequest.CustomFieldsEntry
-	nil,                                  // 61: api.workspace.v1.WorkItemChanges.CustomFieldsEntry
-	(*UpdateWorkItemsRequest_Item)(nil),  // 62: api.workspace.v1.UpdateWorkItemsRequest.Item
-	(*WorkItemActivity_Actor)(nil),       // 63: api.workspace.v1.WorkItemActivity.Actor
-	(*WorkItemActivity_FieldChange)(nil), // 64: api.workspace.v1.WorkItemActivity.FieldChange
-	(*timestamppb.Timestamp)(nil),        // 65: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),              // 66: google.protobuf.Struct
-	(*WorkItemTypeView)(nil),             // 67: api.workspace.v1.WorkItemTypeView
-	(*WorkItemPriorityView)(nil),         // 68: api.workspace.v1.WorkItemPriorityView
-	(*LabelView)(nil),                    // 69: api.workspace.v1.LabelView
-	(*FieldConfiguration_Field)(nil),     // 70: api.workspace.v1.FieldConfiguration.Field
-	(*EstimationScaleView)(nil),          // 71: api.workspace.v1.EstimationScaleView
-	(*WorkItemExpression)(nil),           // 72: api.workspace.v1.WorkItemExpression
-	(*structpb.Value)(nil),               // 73: google.protobuf.Value
+	(*WorkItemView_SourceComment)(nil),           // 48: api.workspace.v1.WorkItemView.SourceComment
+	nil,                                          // 49: api.workspace.v1.SavedWorkItemValues.CustomFieldsEntry
+	(*WorkItemForm_Status)(nil),                  // 50: api.workspace.v1.WorkItemForm.Status
+	(*WorkItemForm_Dropped)(nil),                 // 51: api.workspace.v1.WorkItemForm.Dropped
+	(*WorkItemForm_Item)(nil),                    // 52: api.workspace.v1.WorkItemForm.Item
+	(*ListAssignableMembersResponse_Member)(nil), // 53: api.workspace.v1.ListAssignableMembersResponse.Member
+	(*QueryWorkItemsRequest_Sort)(nil),           // 54: api.workspace.v1.QueryWorkItemsRequest.Sort
+	(*QueryWorkItemsRequest_Schedule)(nil),       // 55: api.workspace.v1.QueryWorkItemsRequest.Schedule
+	(*QueryWorkItemsResponse_Items)(nil),         // 56: api.workspace.v1.QueryWorkItemsResponse.Items
+	(*QueryWorkItemsResponse_Group)(nil),         // 57: api.workspace.v1.QueryWorkItemsResponse.Group
+	(*QueryWorkItemsResponse_Reference)(nil),     // 58: api.workspace.v1.QueryWorkItemsResponse.Reference
+	(*QueryWorkItemsResponse_References)(nil),    // 59: api.workspace.v1.QueryWorkItemsResponse.References
+	nil,                                  // 60: api.workspace.v1.CreateWorkItemRequest.CustomFieldsEntry
+	nil,                                  // 61: api.workspace.v1.UpdateWorkItemRequest.CustomFieldsEntry
+	nil,                                  // 62: api.workspace.v1.WorkItemChanges.CustomFieldsEntry
+	(*UpdateWorkItemsRequest_Item)(nil),  // 63: api.workspace.v1.UpdateWorkItemsRequest.Item
+	(*WorkItemActivity_Actor)(nil),       // 64: api.workspace.v1.WorkItemActivity.Actor
+	(*WorkItemActivity_FieldChange)(nil), // 65: api.workspace.v1.WorkItemActivity.FieldChange
+	(*timestamppb.Timestamp)(nil),        // 66: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),              // 67: google.protobuf.Struct
+	(*WorkItemTypeView)(nil),             // 68: api.workspace.v1.WorkItemTypeView
+	(*WorkItemPriorityView)(nil),         // 69: api.workspace.v1.WorkItemPriorityView
+	(*LabelView)(nil),                    // 70: api.workspace.v1.LabelView
+	(*FieldConfiguration_Field)(nil),     // 71: api.workspace.v1.FieldConfiguration.Field
+	(*EstimationScaleView)(nil),          // 72: api.workspace.v1.EstimationScaleView
+	(*WorkItemExpression)(nil),           // 73: api.workspace.v1.WorkItemExpression
+	(*structpb.Value)(nil),               // 74: google.protobuf.Value
 }
 var file_api_workspace_v1_work_item_proto_depIdxs = []int32{
 	35, // 0: api.workspace.v1.WorkItemView.status:type_name -> api.workspace.v1.WorkItemView.Status
 	38, // 1: api.workspace.v1.WorkItemView.label_ids:type_name -> api.workspace.v1.WorkItemView.LabelIds
 	39, // 2: api.workspace.v1.WorkItemView.assignees:type_name -> api.workspace.v1.WorkItemView.Assignees
 	36, // 3: api.workspace.v1.WorkItemView.created_by:type_name -> api.workspace.v1.WorkItemView.Person
-	65, // 4: api.workspace.v1.WorkItemView.created_at:type_name -> google.protobuf.Timestamp
-	65, // 5: api.workspace.v1.WorkItemView.updated_at:type_name -> google.protobuf.Timestamp
-	65, // 6: api.workspace.v1.WorkItemView.archived_at:type_name -> google.protobuf.Timestamp
+	66, // 4: api.workspace.v1.WorkItemView.created_at:type_name -> google.protobuf.Timestamp
+	66, // 5: api.workspace.v1.WorkItemView.updated_at:type_name -> google.protobuf.Timestamp
+	66, // 6: api.workspace.v1.WorkItemView.archived_at:type_name -> google.protobuf.Timestamp
 	44, // 7: api.workspace.v1.WorkItemView.editable_fields:type_name -> api.workspace.v1.WorkItemView.FieldKeys
-	66, // 8: api.workspace.v1.WorkItemView.custom_fields:type_name -> google.protobuf.Struct
+	67, // 8: api.workspace.v1.WorkItemView.custom_fields:type_name -> google.protobuf.Struct
 	46, // 9: api.workspace.v1.WorkItemView.transitions:type_name -> api.workspace.v1.WorkItemView.Transitions
 	47, // 10: api.workspace.v1.WorkItemView.parent:type_name -> api.workspace.v1.WorkItemView.Parent
 	41, // 11: api.workspace.v1.WorkItemView.cycles:type_name -> api.workspace.v1.WorkItemView.Cycles
 	43, // 12: api.workspace.v1.WorkItemView.modules:type_name -> api.workspace.v1.WorkItemView.Modules
 	6,  // 13: api.workspace.v1.WorkItemView.description_mentions:type_name -> api.workspace.v1.TextMentions
 	7,  // 14: api.workspace.v1.WorkItemView.description_attachments:type_name -> api.workspace.v1.TextAttachments
-	4,  // 15: api.workspace.v1.TextMentions.values:type_name -> api.workspace.v1.TextMention
-	5,  // 16: api.workspace.v1.TextAttachments.values:type_name -> api.workspace.v1.TextAttachment
-	18, // 17: api.workspace.v1.SavedWorkItemValues.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
-	19, // 18: api.workspace.v1.SavedWorkItemValues.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
-	48, // 19: api.workspace.v1.SavedWorkItemValues.custom_fields:type_name -> api.workspace.v1.SavedWorkItemValues.CustomFieldsEntry
-	49, // 20: api.workspace.v1.WorkItemForm.statuses:type_name -> api.workspace.v1.WorkItemForm.Status
-	67, // 21: api.workspace.v1.WorkItemForm.types:type_name -> api.workspace.v1.WorkItemTypeView
-	68, // 22: api.workspace.v1.WorkItemForm.priorities:type_name -> api.workspace.v1.WorkItemPriorityView
-	69, // 23: api.workspace.v1.WorkItemForm.labels:type_name -> api.workspace.v1.LabelView
-	70, // 24: api.workspace.v1.WorkItemForm.fields:type_name -> api.workspace.v1.FieldConfiguration.Field
-	36, // 25: api.workspace.v1.WorkItemForm.default_assignee:type_name -> api.workspace.v1.WorkItemView.Person
-	9,  // 26: api.workspace.v1.WorkItemForm.values:type_name -> api.workspace.v1.SavedWorkItemValues
-	50, // 27: api.workspace.v1.WorkItemForm.dropped:type_name -> api.workspace.v1.WorkItemForm.Dropped
-	36, // 28: api.workspace.v1.WorkItemForm.people:type_name -> api.workspace.v1.WorkItemView.Person
-	51, // 29: api.workspace.v1.WorkItemForm.items:type_name -> api.workspace.v1.WorkItemForm.Item
-	71, // 30: api.workspace.v1.WorkItemForm.estimation_scale:type_name -> api.workspace.v1.EstimationScaleView
-	52, // 31: api.workspace.v1.ListAssignableMembersResponse.items:type_name -> api.workspace.v1.ListAssignableMembersResponse.Member
-	0,  // 32: api.workspace.v1.ListWorkItemsResponse.items:type_name -> api.workspace.v1.WorkItemView
-	72, // 33: api.workspace.v1.QueryWorkItemsRequest.filter:type_name -> api.workspace.v1.WorkItemExpression
-	53, // 34: api.workspace.v1.QueryWorkItemsRequest.sorts:type_name -> api.workspace.v1.QueryWorkItemsRequest.Sort
-	16, // 35: api.workspace.v1.QueryWorkItemsRequest.item_ids:type_name -> api.workspace.v1.WorkItemIds
-	54, // 36: api.workspace.v1.QueryWorkItemsRequest.schedule:type_name -> api.workspace.v1.QueryWorkItemsRequest.Schedule
-	0,  // 37: api.workspace.v1.QueryWorkItemsResponse.items:type_name -> api.workspace.v1.WorkItemView
-	56, // 38: api.workspace.v1.QueryWorkItemsResponse.groups:type_name -> api.workspace.v1.QueryWorkItemsResponse.Group
-	58, // 39: api.workspace.v1.QueryWorkItemsResponse.references:type_name -> api.workspace.v1.QueryWorkItemsResponse.References
-	18, // 40: api.workspace.v1.CreateWorkItemRequest.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
-	19, // 41: api.workspace.v1.CreateWorkItemRequest.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
-	59, // 42: api.workspace.v1.CreateWorkItemRequest.custom_fields:type_name -> api.workspace.v1.CreateWorkItemRequest.CustomFieldsEntry
-	65, // 43: api.workspace.v1.UpdateWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
-	18, // 44: api.workspace.v1.UpdateWorkItemRequest.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
-	19, // 45: api.workspace.v1.UpdateWorkItemRequest.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
-	60, // 46: api.workspace.v1.UpdateWorkItemRequest.custom_fields:type_name -> api.workspace.v1.UpdateWorkItemRequest.CustomFieldsEntry
-	18, // 47: api.workspace.v1.WorkItemChanges.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
-	19, // 48: api.workspace.v1.WorkItemChanges.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
-	61, // 49: api.workspace.v1.WorkItemChanges.custom_fields:type_name -> api.workspace.v1.WorkItemChanges.CustomFieldsEntry
-	18, // 50: api.workspace.v1.WorkItemChanges.add_label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
-	18, // 51: api.workspace.v1.WorkItemChanges.remove_label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
-	19, // 52: api.workspace.v1.WorkItemChanges.add_assignee_ids:type_name -> api.workspace.v1.WorkItemAssigneeIds
-	19, // 53: api.workspace.v1.WorkItemChanges.remove_assignee_ids:type_name -> api.workspace.v1.WorkItemAssigneeIds
-	62, // 54: api.workspace.v1.UpdateWorkItemsRequest.items:type_name -> api.workspace.v1.UpdateWorkItemsRequest.Item
-	24, // 55: api.workspace.v1.UpdateWorkItemsRequest.changes:type_name -> api.workspace.v1.WorkItemChanges
-	0,  // 56: api.workspace.v1.UpdateWorkItemsResponse.items:type_name -> api.workspace.v1.WorkItemView
-	65, // 57: api.workspace.v1.ChangeWorkItemParentRequest.updated_at:type_name -> google.protobuf.Timestamp
-	65, // 58: api.workspace.v1.ArchiveWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
-	65, // 59: api.workspace.v1.UnarchiveWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 60: api.workspace.v1.ListSubItemsResponse.items:type_name -> api.workspace.v1.WorkItemView
-	63, // 61: api.workspace.v1.WorkItemActivity.actor:type_name -> api.workspace.v1.WorkItemActivity.Actor
-	65, // 62: api.workspace.v1.WorkItemActivity.at:type_name -> google.protobuf.Timestamp
-	64, // 63: api.workspace.v1.WorkItemActivity.changes:type_name -> api.workspace.v1.WorkItemActivity.FieldChange
-	33, // 64: api.workspace.v1.ListWorkItemActivitiesResponse.items:type_name -> api.workspace.v1.WorkItemActivity
-	37, // 65: api.workspace.v1.WorkItemView.Assignees.values:type_name -> api.workspace.v1.WorkItemView.Assignee
-	40, // 66: api.workspace.v1.WorkItemView.Cycles.values:type_name -> api.workspace.v1.WorkItemView.Cycle
-	42, // 67: api.workspace.v1.WorkItemView.Modules.values:type_name -> api.workspace.v1.WorkItemView.Module
-	45, // 68: api.workspace.v1.WorkItemView.Transitions.values:type_name -> api.workspace.v1.WorkItemView.Transition
-	73, // 69: api.workspace.v1.SavedWorkItemValues.CustomFieldsEntry.value:type_name -> google.protobuf.Value
-	0,  // 70: api.workspace.v1.QueryWorkItemsResponse.Items.values:type_name -> api.workspace.v1.WorkItemView
-	55, // 71: api.workspace.v1.QueryWorkItemsResponse.Group.items:type_name -> api.workspace.v1.QueryWorkItemsResponse.Items
-	57, // 72: api.workspace.v1.QueryWorkItemsResponse.References.values:type_name -> api.workspace.v1.QueryWorkItemsResponse.Reference
-	73, // 73: api.workspace.v1.CreateWorkItemRequest.CustomFieldsEntry.value:type_name -> google.protobuf.Value
-	73, // 74: api.workspace.v1.UpdateWorkItemRequest.CustomFieldsEntry.value:type_name -> google.protobuf.Value
-	73, // 75: api.workspace.v1.WorkItemChanges.CustomFieldsEntry.value:type_name -> google.protobuf.Value
-	65, // 76: api.workspace.v1.UpdateWorkItemsRequest.Item.updated_at:type_name -> google.protobuf.Timestamp
-	73, // 77: api.workspace.v1.WorkItemActivity.FieldChange.before:type_name -> google.protobuf.Value
-	73, // 78: api.workspace.v1.WorkItemActivity.FieldChange.after:type_name -> google.protobuf.Value
-	8,  // 79: api.workspace.v1.WorkItemService.GetWorkItemForm:input_type -> api.workspace.v1.GetWorkItemFormRequest
-	11, // 80: api.workspace.v1.WorkItemService.ListAssignableMembers:input_type -> api.workspace.v1.ListAssignableMembersRequest
-	13, // 81: api.workspace.v1.WorkItemService.ListWorkItems:input_type -> api.workspace.v1.ListWorkItemsRequest
-	15, // 82: api.workspace.v1.WorkItemService.QueryWorkItems:input_type -> api.workspace.v1.QueryWorkItemsRequest
-	20, // 83: api.workspace.v1.WorkItemService.CreateWorkItem:input_type -> api.workspace.v1.CreateWorkItemRequest
-	21, // 84: api.workspace.v1.WorkItemService.GetWorkItem:input_type -> api.workspace.v1.GetWorkItemRequest
-	22, // 85: api.workspace.v1.WorkItemService.FindWorkItem:input_type -> api.workspace.v1.FindWorkItemRequest
-	23, // 86: api.workspace.v1.WorkItemService.UpdateWorkItem:input_type -> api.workspace.v1.UpdateWorkItemRequest
-	25, // 87: api.workspace.v1.WorkItemService.UpdateWorkItems:input_type -> api.workspace.v1.UpdateWorkItemsRequest
-	27, // 88: api.workspace.v1.WorkItemService.ChangeWorkItemParent:input_type -> api.workspace.v1.ChangeWorkItemParentRequest
-	28, // 89: api.workspace.v1.WorkItemService.ArchiveWorkItem:input_type -> api.workspace.v1.ArchiveWorkItemRequest
-	29, // 90: api.workspace.v1.WorkItemService.UnarchiveWorkItem:input_type -> api.workspace.v1.UnarchiveWorkItemRequest
-	30, // 91: api.workspace.v1.WorkItemService.ListSubItems:input_type -> api.workspace.v1.ListSubItemsRequest
-	32, // 92: api.workspace.v1.WorkItemService.ListWorkItemActivities:input_type -> api.workspace.v1.ListWorkItemActivitiesRequest
-	2,  // 93: api.workspace.v1.WorkItemService.FollowWorkItem:input_type -> api.workspace.v1.FollowWorkItemRequest
-	3,  // 94: api.workspace.v1.WorkItemService.UnfollowWorkItem:input_type -> api.workspace.v1.UnfollowWorkItemRequest
-	10, // 95: api.workspace.v1.WorkItemService.GetWorkItemForm:output_type -> api.workspace.v1.WorkItemForm
-	12, // 96: api.workspace.v1.WorkItemService.ListAssignableMembers:output_type -> api.workspace.v1.ListAssignableMembersResponse
-	14, // 97: api.workspace.v1.WorkItemService.ListWorkItems:output_type -> api.workspace.v1.ListWorkItemsResponse
-	17, // 98: api.workspace.v1.WorkItemService.QueryWorkItems:output_type -> api.workspace.v1.QueryWorkItemsResponse
-	0,  // 99: api.workspace.v1.WorkItemService.CreateWorkItem:output_type -> api.workspace.v1.WorkItemView
-	0,  // 100: api.workspace.v1.WorkItemService.GetWorkItem:output_type -> api.workspace.v1.WorkItemView
-	0,  // 101: api.workspace.v1.WorkItemService.FindWorkItem:output_type -> api.workspace.v1.WorkItemView
-	0,  // 102: api.workspace.v1.WorkItemService.UpdateWorkItem:output_type -> api.workspace.v1.WorkItemView
-	26, // 103: api.workspace.v1.WorkItemService.UpdateWorkItems:output_type -> api.workspace.v1.UpdateWorkItemsResponse
-	0,  // 104: api.workspace.v1.WorkItemService.ChangeWorkItemParent:output_type -> api.workspace.v1.WorkItemView
-	0,  // 105: api.workspace.v1.WorkItemService.ArchiveWorkItem:output_type -> api.workspace.v1.WorkItemView
-	0,  // 106: api.workspace.v1.WorkItemService.UnarchiveWorkItem:output_type -> api.workspace.v1.WorkItemView
-	31, // 107: api.workspace.v1.WorkItemService.ListSubItems:output_type -> api.workspace.v1.ListSubItemsResponse
-	34, // 108: api.workspace.v1.WorkItemService.ListWorkItemActivities:output_type -> api.workspace.v1.ListWorkItemActivitiesResponse
-	1,  // 109: api.workspace.v1.WorkItemService.FollowWorkItem:output_type -> api.workspace.v1.WorkItemSubscription
-	1,  // 110: api.workspace.v1.WorkItemService.UnfollowWorkItem:output_type -> api.workspace.v1.WorkItemSubscription
-	95, // [95:111] is the sub-list for method output_type
-	79, // [79:95] is the sub-list for method input_type
-	79, // [79:79] is the sub-list for extension type_name
-	79, // [79:79] is the sub-list for extension extendee
-	0,  // [0:79] is the sub-list for field type_name
+	48, // 15: api.workspace.v1.WorkItemView.source_comment:type_name -> api.workspace.v1.WorkItemView.SourceComment
+	4,  // 16: api.workspace.v1.TextMentions.values:type_name -> api.workspace.v1.TextMention
+	5,  // 17: api.workspace.v1.TextAttachments.values:type_name -> api.workspace.v1.TextAttachment
+	18, // 18: api.workspace.v1.SavedWorkItemValues.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
+	19, // 19: api.workspace.v1.SavedWorkItemValues.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
+	49, // 20: api.workspace.v1.SavedWorkItemValues.custom_fields:type_name -> api.workspace.v1.SavedWorkItemValues.CustomFieldsEntry
+	50, // 21: api.workspace.v1.WorkItemForm.statuses:type_name -> api.workspace.v1.WorkItemForm.Status
+	68, // 22: api.workspace.v1.WorkItemForm.types:type_name -> api.workspace.v1.WorkItemTypeView
+	69, // 23: api.workspace.v1.WorkItemForm.priorities:type_name -> api.workspace.v1.WorkItemPriorityView
+	70, // 24: api.workspace.v1.WorkItemForm.labels:type_name -> api.workspace.v1.LabelView
+	71, // 25: api.workspace.v1.WorkItemForm.fields:type_name -> api.workspace.v1.FieldConfiguration.Field
+	36, // 26: api.workspace.v1.WorkItemForm.default_assignee:type_name -> api.workspace.v1.WorkItemView.Person
+	9,  // 27: api.workspace.v1.WorkItemForm.values:type_name -> api.workspace.v1.SavedWorkItemValues
+	51, // 28: api.workspace.v1.WorkItemForm.dropped:type_name -> api.workspace.v1.WorkItemForm.Dropped
+	36, // 29: api.workspace.v1.WorkItemForm.people:type_name -> api.workspace.v1.WorkItemView.Person
+	52, // 30: api.workspace.v1.WorkItemForm.items:type_name -> api.workspace.v1.WorkItemForm.Item
+	72, // 31: api.workspace.v1.WorkItemForm.estimation_scale:type_name -> api.workspace.v1.EstimationScaleView
+	53, // 32: api.workspace.v1.ListAssignableMembersResponse.items:type_name -> api.workspace.v1.ListAssignableMembersResponse.Member
+	0,  // 33: api.workspace.v1.ListWorkItemsResponse.items:type_name -> api.workspace.v1.WorkItemView
+	73, // 34: api.workspace.v1.QueryWorkItemsRequest.filter:type_name -> api.workspace.v1.WorkItemExpression
+	54, // 35: api.workspace.v1.QueryWorkItemsRequest.sorts:type_name -> api.workspace.v1.QueryWorkItemsRequest.Sort
+	16, // 36: api.workspace.v1.QueryWorkItemsRequest.item_ids:type_name -> api.workspace.v1.WorkItemIds
+	55, // 37: api.workspace.v1.QueryWorkItemsRequest.schedule:type_name -> api.workspace.v1.QueryWorkItemsRequest.Schedule
+	0,  // 38: api.workspace.v1.QueryWorkItemsResponse.items:type_name -> api.workspace.v1.WorkItemView
+	57, // 39: api.workspace.v1.QueryWorkItemsResponse.groups:type_name -> api.workspace.v1.QueryWorkItemsResponse.Group
+	59, // 40: api.workspace.v1.QueryWorkItemsResponse.references:type_name -> api.workspace.v1.QueryWorkItemsResponse.References
+	18, // 41: api.workspace.v1.CreateWorkItemRequest.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
+	19, // 42: api.workspace.v1.CreateWorkItemRequest.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
+	60, // 43: api.workspace.v1.CreateWorkItemRequest.custom_fields:type_name -> api.workspace.v1.CreateWorkItemRequest.CustomFieldsEntry
+	66, // 44: api.workspace.v1.UpdateWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
+	18, // 45: api.workspace.v1.UpdateWorkItemRequest.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
+	19, // 46: api.workspace.v1.UpdateWorkItemRequest.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
+	61, // 47: api.workspace.v1.UpdateWorkItemRequest.custom_fields:type_name -> api.workspace.v1.UpdateWorkItemRequest.CustomFieldsEntry
+	18, // 48: api.workspace.v1.WorkItemChanges.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
+	19, // 49: api.workspace.v1.WorkItemChanges.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
+	62, // 50: api.workspace.v1.WorkItemChanges.custom_fields:type_name -> api.workspace.v1.WorkItemChanges.CustomFieldsEntry
+	18, // 51: api.workspace.v1.WorkItemChanges.add_label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
+	18, // 52: api.workspace.v1.WorkItemChanges.remove_label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
+	19, // 53: api.workspace.v1.WorkItemChanges.add_assignee_ids:type_name -> api.workspace.v1.WorkItemAssigneeIds
+	19, // 54: api.workspace.v1.WorkItemChanges.remove_assignee_ids:type_name -> api.workspace.v1.WorkItemAssigneeIds
+	63, // 55: api.workspace.v1.UpdateWorkItemsRequest.items:type_name -> api.workspace.v1.UpdateWorkItemsRequest.Item
+	24, // 56: api.workspace.v1.UpdateWorkItemsRequest.changes:type_name -> api.workspace.v1.WorkItemChanges
+	0,  // 57: api.workspace.v1.UpdateWorkItemsResponse.items:type_name -> api.workspace.v1.WorkItemView
+	66, // 58: api.workspace.v1.ChangeWorkItemParentRequest.updated_at:type_name -> google.protobuf.Timestamp
+	66, // 59: api.workspace.v1.ArchiveWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
+	66, // 60: api.workspace.v1.UnarchiveWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 61: api.workspace.v1.ListSubItemsResponse.items:type_name -> api.workspace.v1.WorkItemView
+	64, // 62: api.workspace.v1.WorkItemActivity.actor:type_name -> api.workspace.v1.WorkItemActivity.Actor
+	66, // 63: api.workspace.v1.WorkItemActivity.at:type_name -> google.protobuf.Timestamp
+	65, // 64: api.workspace.v1.WorkItemActivity.changes:type_name -> api.workspace.v1.WorkItemActivity.FieldChange
+	33, // 65: api.workspace.v1.ListWorkItemActivitiesResponse.items:type_name -> api.workspace.v1.WorkItemActivity
+	37, // 66: api.workspace.v1.WorkItemView.Assignees.values:type_name -> api.workspace.v1.WorkItemView.Assignee
+	40, // 67: api.workspace.v1.WorkItemView.Cycles.values:type_name -> api.workspace.v1.WorkItemView.Cycle
+	42, // 68: api.workspace.v1.WorkItemView.Modules.values:type_name -> api.workspace.v1.WorkItemView.Module
+	45, // 69: api.workspace.v1.WorkItemView.Transitions.values:type_name -> api.workspace.v1.WorkItemView.Transition
+	74, // 70: api.workspace.v1.SavedWorkItemValues.CustomFieldsEntry.value:type_name -> google.protobuf.Value
+	0,  // 71: api.workspace.v1.QueryWorkItemsResponse.Items.values:type_name -> api.workspace.v1.WorkItemView
+	56, // 72: api.workspace.v1.QueryWorkItemsResponse.Group.items:type_name -> api.workspace.v1.QueryWorkItemsResponse.Items
+	58, // 73: api.workspace.v1.QueryWorkItemsResponse.References.values:type_name -> api.workspace.v1.QueryWorkItemsResponse.Reference
+	74, // 74: api.workspace.v1.CreateWorkItemRequest.CustomFieldsEntry.value:type_name -> google.protobuf.Value
+	74, // 75: api.workspace.v1.UpdateWorkItemRequest.CustomFieldsEntry.value:type_name -> google.protobuf.Value
+	74, // 76: api.workspace.v1.WorkItemChanges.CustomFieldsEntry.value:type_name -> google.protobuf.Value
+	66, // 77: api.workspace.v1.UpdateWorkItemsRequest.Item.updated_at:type_name -> google.protobuf.Timestamp
+	74, // 78: api.workspace.v1.WorkItemActivity.FieldChange.before:type_name -> google.protobuf.Value
+	74, // 79: api.workspace.v1.WorkItemActivity.FieldChange.after:type_name -> google.protobuf.Value
+	8,  // 80: api.workspace.v1.WorkItemService.GetWorkItemForm:input_type -> api.workspace.v1.GetWorkItemFormRequest
+	11, // 81: api.workspace.v1.WorkItemService.ListAssignableMembers:input_type -> api.workspace.v1.ListAssignableMembersRequest
+	13, // 82: api.workspace.v1.WorkItemService.ListWorkItems:input_type -> api.workspace.v1.ListWorkItemsRequest
+	15, // 83: api.workspace.v1.WorkItemService.QueryWorkItems:input_type -> api.workspace.v1.QueryWorkItemsRequest
+	20, // 84: api.workspace.v1.WorkItemService.CreateWorkItem:input_type -> api.workspace.v1.CreateWorkItemRequest
+	21, // 85: api.workspace.v1.WorkItemService.GetWorkItem:input_type -> api.workspace.v1.GetWorkItemRequest
+	22, // 86: api.workspace.v1.WorkItemService.FindWorkItem:input_type -> api.workspace.v1.FindWorkItemRequest
+	23, // 87: api.workspace.v1.WorkItemService.UpdateWorkItem:input_type -> api.workspace.v1.UpdateWorkItemRequest
+	25, // 88: api.workspace.v1.WorkItemService.UpdateWorkItems:input_type -> api.workspace.v1.UpdateWorkItemsRequest
+	27, // 89: api.workspace.v1.WorkItemService.ChangeWorkItemParent:input_type -> api.workspace.v1.ChangeWorkItemParentRequest
+	28, // 90: api.workspace.v1.WorkItemService.ArchiveWorkItem:input_type -> api.workspace.v1.ArchiveWorkItemRequest
+	29, // 91: api.workspace.v1.WorkItemService.UnarchiveWorkItem:input_type -> api.workspace.v1.UnarchiveWorkItemRequest
+	30, // 92: api.workspace.v1.WorkItemService.ListSubItems:input_type -> api.workspace.v1.ListSubItemsRequest
+	32, // 93: api.workspace.v1.WorkItemService.ListWorkItemActivities:input_type -> api.workspace.v1.ListWorkItemActivitiesRequest
+	2,  // 94: api.workspace.v1.WorkItemService.FollowWorkItem:input_type -> api.workspace.v1.FollowWorkItemRequest
+	3,  // 95: api.workspace.v1.WorkItemService.UnfollowWorkItem:input_type -> api.workspace.v1.UnfollowWorkItemRequest
+	10, // 96: api.workspace.v1.WorkItemService.GetWorkItemForm:output_type -> api.workspace.v1.WorkItemForm
+	12, // 97: api.workspace.v1.WorkItemService.ListAssignableMembers:output_type -> api.workspace.v1.ListAssignableMembersResponse
+	14, // 98: api.workspace.v1.WorkItemService.ListWorkItems:output_type -> api.workspace.v1.ListWorkItemsResponse
+	17, // 99: api.workspace.v1.WorkItemService.QueryWorkItems:output_type -> api.workspace.v1.QueryWorkItemsResponse
+	0,  // 100: api.workspace.v1.WorkItemService.CreateWorkItem:output_type -> api.workspace.v1.WorkItemView
+	0,  // 101: api.workspace.v1.WorkItemService.GetWorkItem:output_type -> api.workspace.v1.WorkItemView
+	0,  // 102: api.workspace.v1.WorkItemService.FindWorkItem:output_type -> api.workspace.v1.WorkItemView
+	0,  // 103: api.workspace.v1.WorkItemService.UpdateWorkItem:output_type -> api.workspace.v1.WorkItemView
+	26, // 104: api.workspace.v1.WorkItemService.UpdateWorkItems:output_type -> api.workspace.v1.UpdateWorkItemsResponse
+	0,  // 105: api.workspace.v1.WorkItemService.ChangeWorkItemParent:output_type -> api.workspace.v1.WorkItemView
+	0,  // 106: api.workspace.v1.WorkItemService.ArchiveWorkItem:output_type -> api.workspace.v1.WorkItemView
+	0,  // 107: api.workspace.v1.WorkItemService.UnarchiveWorkItem:output_type -> api.workspace.v1.WorkItemView
+	31, // 108: api.workspace.v1.WorkItemService.ListSubItems:output_type -> api.workspace.v1.ListSubItemsResponse
+	34, // 109: api.workspace.v1.WorkItemService.ListWorkItemActivities:output_type -> api.workspace.v1.ListWorkItemActivitiesResponse
+	1,  // 110: api.workspace.v1.WorkItemService.FollowWorkItem:output_type -> api.workspace.v1.WorkItemSubscription
+	1,  // 111: api.workspace.v1.WorkItemService.UnfollowWorkItem:output_type -> api.workspace.v1.WorkItemSubscription
+	96, // [96:112] is the sub-list for method output_type
+	80, // [80:96] is the sub-list for method input_type
+	80, // [80:80] is the sub-list for extension type_name
+	80, // [80:80] is the sub-list for extension extendee
+	0,  // [0:80] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_work_item_proto_init() }
@@ -5402,17 +5500,17 @@ func file_api_workspace_v1_work_item_proto_init() {
 	file_api_workspace_v1_work_item_proto_msgTypes[34].OneofWrappers = []any{}
 	file_api_workspace_v1_work_item_proto_msgTypes[37].OneofWrappers = []any{}
 	file_api_workspace_v1_work_item_proto_msgTypes[47].OneofWrappers = []any{}
-	file_api_workspace_v1_work_item_proto_msgTypes[54].OneofWrappers = []any{}
-	file_api_workspace_v1_work_item_proto_msgTypes[56].OneofWrappers = []any{}
-	file_api_workspace_v1_work_item_proto_msgTypes[62].OneofWrappers = []any{}
+	file_api_workspace_v1_work_item_proto_msgTypes[55].OneofWrappers = []any{}
+	file_api_workspace_v1_work_item_proto_msgTypes[57].OneofWrappers = []any{}
 	file_api_workspace_v1_work_item_proto_msgTypes[63].OneofWrappers = []any{}
+	file_api_workspace_v1_work_item_proto_msgTypes[64].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_work_item_proto_rawDesc), len(file_api_workspace_v1_work_item_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   65,
+			NumMessages:   66,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

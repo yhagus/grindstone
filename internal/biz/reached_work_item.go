@@ -29,6 +29,9 @@ type ReachedWorkItem struct {
 	described resolvedReferences
 	// isFollowing is missing in a list of work items too.
 	isFollowing bool
+	// source is the comment from which the work item was created, if there is one that the user
+	// may know. It is missing in a list of work items too.
+	source *SourceComment
 }
 
 // DescribedPeople returns those whom the description mentions and who may view the work item
@@ -41,6 +44,10 @@ func (i ReachedWorkItem) DescribedFiles() []NamedReference { return i.described.
 
 // Following reports whether the user follows the work item, except in a list of them.
 func (i ReachedWorkItem) Following() bool { return i.isFollowing }
+
+// Source returns the comment from which the work item was created, except in a list of work items.
+// It is nil without one, and while the user may not view the work item with the comment.
+func (i ReachedWorkItem) Source() *SourceComment { return i.source }
 
 // Viewable reports whether the user may view the work item at all. Otherwise tell them
 // nothing about it but its ID and UpdatedAt, after a change that they could make.
@@ -193,6 +200,9 @@ func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor
 		}
 	}
 	if i.isFollowing, err = r.IsFollowing(ctx, i.ID, actor.UserID); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	if i.source, err = i.sourceComment(ctx, r, actor); err != nil {
 		return ReachedWorkItem{}, err
 	}
 	i.transitions, err = r.TransitionsFrom(ctx, i.WorkspaceID, []string{i.Status.ID})

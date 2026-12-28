@@ -2472,6 +2472,48 @@ export interface paths {
         patch: operations["CommentService_UpdateComment"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * AssignComment asks one person to follow a comment up, instead of whoever was asked before.
+         * @description Asks one person to follow the comment up, instead of whoever was asked before, and tells them in their inbox and the history of the work item. They follow the work item then, unless they stopped. Repeating it changes nothing. Needs comment.create. Fails with 400 VALIDATION_FAILED on userId for anybody but a member with an enabled Staff identity who may view the work item, without telling why, and with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+         */
+        put: operations["CommentService_AssignComment"];
+        post?: never;
+        /** @description Ends the assignment of a comment and tells the history of the work item. Without one it changes nothing. Needs comment.create, and fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED. */
+        delete: operations["CommentService_UnassignComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * CompleteCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+         * @description Marks the assignment of a comment as done and tells the history of the work item. The thread, the notification and the work item stay as they are. Repeating it changes nothing. Needs comment.create or to be the assignee. Answers 404 NOT_FOUND for a comment without an assignment, and fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+         */
+        put: operations["CommentService_CompleteCommentAssignment"];
+        post?: never;
+        /** @description Opens a completed assignment again. Repeating it changes nothing. Needs what completing needs, and fails like that. */
+        delete: operations["CommentService_ReopenCommentAssignment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin": {
         parameters: {
             query?: never;
@@ -2563,6 +2605,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ConvertComment creates a work item from a comment, once for each conversion key.
+         * @description Creates a work item from a comment and links the two. Needs a view of the comment, comment.create there or to be the assignee, and everything that the creation of a work item needs in the list, whose checks and failures apply. Without a description the new work item gets the body of the comment, which needs work_item.edit_field for the description. A reference that leads nowhere at the new work item, such as one to a file, becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Another key creates another work item. The assignment, the thread and the notifications stay as they are, and a failure changes nothing. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED for the comment as well.
+         */
+        post: operations["CommentService_ConvertComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent": {
         parameters: {
             query?: never;
@@ -2610,7 +2672,7 @@ export interface paths {
         get?: never;
         /**
          * FollowWorkItem gives the caller the updates of a work item in their inbox.
-         * @description Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it, comments on it or is mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs work_item.view, also for an archived work item.
+         * @description Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it or to a comment, comments on it or is mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs work_item.view, also for an archived work item.
          */
         put: operations["WorkItemService_FollowWorkItem"];
         post?: never;
@@ -2983,6 +3045,50 @@ export interface components {
              */
             statusId: string;
         };
+        CommentServiceAssignCommentBody: {
+            /**
+             * Format: uuid
+             * @description Somebody who may view the work item.
+             */
+            userId: string;
+        };
+        /** @description ConvertCommentRequest describes the work item as CreateWorkItemRequest does. */
+        CommentServiceConvertCommentBody: {
+            /**
+             * Format: uuid
+             * @description Made by the client for one conversion. A repeated request with it answers the work item of the first one, whatever else it says.
+             */
+            conversionKey: string;
+            /** Format: uuid */
+            listId: string;
+            title: string;
+            /** Format: uuid */
+            statusId?: string;
+            /** Format: uuid */
+            typeId?: string;
+            /** @description Empty for none. Without it the least urgent one. */
+            priorityId?: string;
+            /** @description Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item becomes its label. */
+            description?: string;
+            labelIds?: components["schemas"]["v1WorkItemLabelIds"];
+            assignees?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description One of assignees. Empty for none. */
+            primaryAssigneeId?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD, not before start_date. Empty for none. */
+            dueDate?: string;
+            /** @description An http or https URL. Empty for none. */
+            reviewLink?: string;
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none. */
+            customFields?: {
+                [key: string]: unknown;
+            };
+            /** @description A work item of the same project, in any list. Empty for none. */
+            parentId?: string;
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
+        };
         CommentServiceCreateCommentBody: {
             /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
             body: string;
@@ -3000,6 +3106,12 @@ export interface components {
             updatedAt: string;
             /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
             body: string;
+        };
+        CommentViewConvertedItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
         };
         CommentViewReaction: {
             /** @enum {string} */
@@ -4284,6 +4396,17 @@ export interface components {
             title?: string;
             isHidden: boolean;
         };
+        /** @description SourceComment is a comment of another work item. It may be deleted while its thread is there. */
+        WorkItemViewSourceComment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            threadId: string;
+            /** Format: uuid */
+            itemId: string;
+            itemKey: string;
+            itemTitle: string;
+        };
         WorkItemViewTransitions: components["schemas"]["v1WorkItemViewTransition"][];
         /** @description Place is a project or list. */
         WorkflowImpactPlace: {
@@ -4621,6 +4744,27 @@ export interface components {
              * @description Changes with the body alone.
              */
             updatedAt: string;
+            assignment?: components["schemas"]["v1CommentViewAssignment"];
+            /** @description The work items that were created from the comment and that the caller may view, the oldest conversion first. */
+            convertedItems: components["schemas"]["CommentViewConvertedItem"][];
+            /** @description Whether the caller may assign the comment and end an assignment. */
+            canAssign: boolean;
+            /** @description Whether the caller may complete and reopen the assignment. */
+            canComplete: boolean;
+            /** @description Whether the caller may create a work item from the comment, in a list where they may create one. */
+            canConvert: boolean;
+        };
+        /** @description Assignment is who has to follow the comment up. */
+        v1CommentViewAssignment: {
+            assignee: components["schemas"]["v1WorkItemViewPerson"];
+            assignedBy?: components["schemas"]["v1WorkItemViewPerson"];
+            /** Format: date-time */
+            assignedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent while the follow-up is open.
+             */
+            completedAt?: string;
         };
         v1CreateRoleRequest: {
             name: string;
@@ -6210,10 +6354,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either.
+             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
              * @enum {string}
              */
-            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "attached" | "parent_changed" | "moved" | "archived" | "unarchived" | "deleted" | "restored" | "commented" | "comment_deleted" | "thread_resolved" | "thread_reopened";
+            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "attached" | "parent_changed" | "moved" | "archived" | "unarchived" | "deleted" | "restored" | "commented" | "comment_deleted" | "thread_resolved" | "thread_reopened" | "comment_assigned" | "comment_unassigned" | "comment_assignment_completed" | "comment_assignment_reopened" | "comment_converted";
             actor: components["schemas"]["WorkItemActivityActor"];
             /** Format: date-time */
             at: string;
@@ -6532,6 +6676,7 @@ export interface components {
             descriptionAttachments?: components["schemas"]["v1TextAttachments"];
             /** @description Whether the caller follows the work item. Absent in a list of work items. */
             isFollowing?: boolean;
+            sourceComment?: components["schemas"]["WorkItemViewSourceComment"];
         };
         v1WorkItemViewCycles: components["schemas"]["WorkItemViewCycle"][];
         v1WorkItemViewModules: components["schemas"]["WorkItemViewModule"][];
@@ -13808,6 +13953,142 @@ export interface operations {
             };
         };
     };
+    CommentService_AssignComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentServiceAssignCommentBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_UnassignComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_CompleteCommentAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_ReopenCommentAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     CommentService_PinCommentThread: {
         parameters: {
             query?: never;
@@ -14067,6 +14348,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_ConvertComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentServiceConvertCommentBody"];
+            };
+        };
+        responses: {
+            /** @description The work item was created, by this request or by an earlier one with the key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

@@ -338,6 +338,7 @@ var (
 		"modules?": arrayOf(*object(map[string]shape{"id": id, "name": text})),
 		"typeId?":  id, "priorityId?": text, "labelIds?": arrayOf(id), "description?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text,
 		"descriptionMentions?": textMentions, "descriptionAttachments?": textAttachments, "isFollowing?": boolean,
+		"sourceComment?": *object(map[string]shape{"id": id, "threadId": id, "itemId": id, "itemKey": text, "itemTitle": text}),
 		"assignees?":     arrayOf(*object(map[string]shape{"id": id, "name": text, "isPrimary?": boolean})),
 		"createdBy?":     *object(map[string]shape{"id": id, "name": text}),
 		"editableFields": arrayOf(text), "customFields?": mapOf(anyValue), "transitions": arrayOf(*object(map[string]shape{"id": id, "toStatusId": id})),
@@ -389,6 +390,8 @@ var (
 		"id": id, "threadId": id, "author?": *object(map[string]shape{"id": id, "name": text}), "body": text, "mentions": textMentions, "attachments": textAttachments,
 		"reactions": arrayOf(*object(map[string]shape{"reaction": reaction, "count": integer, "isMine": boolean})),
 		"isEdited":  boolean, "isDeleted": boolean, "canEdit": boolean, "canDelete": boolean, "canReact": boolean, "createdAt": instant, "updatedAt": instant,
+		"assignment?":    *object(map[string]shape{"assignee": *object(map[string]shape{"id": id, "name": text}), "assignedBy?": *object(map[string]shape{"id": id, "name": text}), "assignedAt": instant, "completedAt?": instant}),
+		"convertedItems": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "canAssign": boolean, "canComplete": boolean, "canConvert": boolean,
 	})
 	commentRepliesView = object(map[string]shape{"items": arrayOf(*commentView), "previousCursor?": text, "nextCursor?": text})
 	commentThreadView  = object(map[string]shape{
@@ -427,7 +430,8 @@ var (
 	workItemActivities = object(map[string]shape{
 		"nextCursor?": id,
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored", "commented", "comment_deleted", "thread_resolved", "thread_reopened"), "at": instant,
+			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored", "commented", "comment_deleted", "thread_resolved", "thread_reopened",
+				"comment_assigned", "comment_unassigned", "comment_assignment_completed", "comment_assignment_reopened", "comment_converted"), "at": instant,
 			"actor":   *object(map[string]shape{"kind": oneOf("user"), "id?": id, "name?": text}),
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
@@ -747,8 +751,16 @@ var operations = map[string]operation{
 	"CommentService_UnpinCommentThread":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
 	"CommentService_ResolveCommentThread":  {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
 	"CommentService_ReopenCommentThread":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
-	"WorkItemService_FollowWorkItem":       {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
-	"WorkItemService_UnfollowWorkItem":     {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"CommentService_AssignComment": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment", status: 200, reply: commentView,
+		request: object(map[string]shape{"userId": id})},
+	"CommentService_UnassignComment":           {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment", status: 200, reply: commentView},
+	"CommentService_CompleteCommentAssignment": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment/completion", status: 200, reply: commentView},
+	"CommentService_ReopenCommentAssignment":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment/completion", status: 200, reply: commentView},
+	"CommentService_ConvertComment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/work-items", status: 201, reply: workItemView,
+		request: object(map[string]shape{"conversionKey": id, "listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "estimateId?": text, "description?": text, "labelIds?": arrayOf(id),
+			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text})},
+	"WorkItemService_FollowWorkItem":   {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"WorkItemService_UnfollowWorkItem": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
 	"InboxService_ListInboxEntries": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/inbox", status: 200, reply: inboxEntriesView,
 		query: map[string]shape{"view": inboxView, "cursor": text, "limit": integer}},
 	"InboxService_GetInboxCounts": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/inbox/counts", status: 200, reply: inboxCounted},
@@ -1837,7 +1849,16 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "CommentService_CreateComment", commenting)
 	c.ok(t, "CommentService_ListCommentThreads", request{token: owner, params: itemID, query: "?limit=1"})
 	c.fail(t, "CommentService_ListCommentThreads", request{token: owner, params: itemID, query: "?cursor=other&limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "CommentService_AssignComment", request{token: owner, params: commentID, body: `{"userId":"` + assigneeID + `"}`})
+	c.fail(t, "CommentService_AssignComment", request{token: owner, params: commentID, body: `{"userId":"` + unknown + `"}`}, 400, "VALIDATION_FAILED", "userId")
+	c.fail(t, "CommentService_AssignComment", request{token: owner, params: commentID}, 400, "VALIDATION_FAILED", "userId")
+	c.ok(t, "CommentService_CompleteCommentAssignment", request{token: owner, params: commentID})
+	c.fail(t, "CommentService_ConvertComment", request{token: owner, params: commentID}, 400, "VALIDATION_FAILED", "conversionKey", "listId", "title")
+	c.ok(t, "CommentService_ConvertComment", request{token: owner, params: commentID, body: `{"conversionKey":"` + unknown + `","listId":"` + itemListID[1] + `","title":"Converted"}`})
 	c.ok(t, "CommentService_GetCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_ReopenCommentAssignment", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_UnassignComment", request{token: owner, params: commentID})
+	c.fail(t, "CommentService_CompleteCommentAssignment", request{token: owner, params: commentID}, 404, "NOT_FOUND")
 	c.ok(t, "CommentService_ListCommentReplies", request{token: owner, params: commentID, query: "?limit=1"})
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=4"})
 	c.ok(t, "CommentService_RemoveCommentReaction", request{token: owner, params: reactionPath})

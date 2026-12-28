@@ -208,6 +208,9 @@ const (
 	ParallelCyclesInUse Failure = "PARALLEL_CYCLES_IN_USE"
 	// CommentChanged rejects an edit that started from an earlier text of the comment.
 	CommentChanged Failure = "COMMENT_CHANGED"
+	// CommentAssigneeIneligible rejects the assignment of a comment to anybody but a member with an
+	// enabled Staff identity who may view the work item. It does not say why.
+	CommentAssigneeIneligible Failure = "COMMENT_ASSIGNEE_INELIGIBLE"
 	// UnknownThread rejects a reply to something that is not the start of a thread of the work
 	// item.
 	UnknownThread Failure = "UNKNOWN_THREAD"

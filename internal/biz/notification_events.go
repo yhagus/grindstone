@@ -16,6 +16,7 @@ func (n Notifier) Handlers() map[string]OutboxHandler {
 		CommentCreatedEvent:  handlerOf(n.commentCreated),
 		CommentEditedEvent:   handlerOf(n.commentEdited),
 		CommentResolvedEvent: handlerOf(n.commentResolved),
+		CommentAssignedEvent: handlerOf(n.commentAssigned),
 		// Its notifications went with the comment.
 		CommentDeletedEvent: func(context.Context, OutboxEvent) error { return nil },
 	}
@@ -87,6 +88,8 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 	switch entry.Kind {
 	case ItemCommented, CommentDeleted, ThreadResolved:
 		return nil // The event of the comment tells more.
+	case CommentAssigned, CommentUnassigned, CommentAssignmentCompleted, CommentAssignmentReopened, CommentConverted:
+		return nil // Only an assignee hears of a follow-up, by the event of the comment.
 	}
 	var claims []NotificationClaim
 	var changed, mentions []string

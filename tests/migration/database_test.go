@@ -89,6 +89,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("workflow impact", testWorkflowImpact)
 	t.Run("projects", testProjects)
 	t.Run("project work items", testProjectWorkItems)
+	t.Run("estimation", testEstimation)
 	t.Run("work items", testWorkItems)
 	t.Run("work item edits", testWorkItemEdits)
 	t.Run("work item fields", testWorkItemFields)

@@ -16,6 +16,7 @@ func testInbox(t *testing.T) {
 	t.Run("following", func(t *testing.T) { testFollowing(t, a) })
 	t.Run("who learns what", func(t *testing.T) { testNotifiedPeople(t, a) })
 	t.Run("excerpts", func(t *testing.T) { testInboxExcerpts(t, a) })
+	t.Run("files in excerpts", func(t *testing.T) { testFilesInExcerpts(t, a) })
 	t.Run("views", func(t *testing.T) { testInboxViews(t, a) })
 	t.Run("pages", func(t *testing.T) { testInboxPages(t, a) })
 	t.Run("access", func(t *testing.T) { testInboxAccess(t, a) })
@@ -222,6 +223,9 @@ func testNotifiedPeople(t *testing.T, a identityAdmin) {
 	done := s.said(t, adaToken, item.ID, "", "Done?")
 	s.settle(t)
 	s.mark(t, adaToken, "PUT", "resolution", item.ID, done.ID, 200, "")
+	s.settle(t)
+	// Reopening the thread is no news, neither of the thread nor of the work item.
+	s.mark(t, adaToken, "DELETE", "resolution", item.ID, done.ID, 200, "")
 	s.settle(t)
 	s.said(t, s.owner, item.ID, root.ID, "Wednesday")
 	s.settle(t)
@@ -458,15 +462,41 @@ func testInboxAccess(t *testing.T, a identityAdmin) {
 		}
 	})
 	t.Run("the end of a membership", func(t *testing.T) {
+		// One event waits for its delivery when the membership ends, and one comes afterwards.
+		a.state.DelayEvents(t, "comment.created")
+		s.said(t, s.owner, item.ID, c.ID, "queued [@Ada](mention:"+ada+")")
+		queued := a.state.LatestEventOf(t, "comment.created")
+		s.settle(t)
+		connected := watch(t, a.base, token, s.w.ID)
 		apiHTTP(t, a.base, "DELETE", s.path("members/"+ada), "", s.owner, 204, "")
+		if message := connected.read(t); message != `{"type":"refused","workspaceId":"`+s.w.ID+`"}` {
+			t.Errorf("the connection received %s, want the refusal", message)
+		}
+		a.state.MakeOutboxDue(t, queued)
+		s.settle(t)
 		apiHTTP(t, a.base, "GET", s.path("inbox"), "", token, 404, "NOT_FOUND")
 		apiHTTP(t, a.base, "GET", s.path("inbox/counts"), "", token, 404, "NOT_FOUND")
 		s.said(t, s.owner, item.ID, c.ID, "without her")
+		a.state.MakeOutboxDue(t, a.state.LatestEventOf(t, "comment.created"))
 		s.settle(t)
+		// The answer to another request is the next message, so nothing came in between.
+		connected.send(t, `{"type":"subscribe","workspaceId":"`+s.w.ID+`"}`)
+		if message := connected.read(t); message != `{"type":"refused","workspaceId":"`+s.w.ID+`"}` {
+			t.Errorf("the connection received %s, want nothing but the refusal", message)
+		}
 		a.state.AddMember(t, s.w.ID, ada)
 		s.assign(t, s.w.ID, ada, s.roles(t)["Member"])
 		requireNothing("after a new membership")
 		s.requireFollowing(t, token, item.ID, false)
+		again := watch(t, a.base, token, s.w.ID)
+		s.said(t, s.owner, item.ID, "", "[@Ada](mention:"+ada+")")
+		a.state.MakeOutboxDue(t, a.state.LatestEventOf(t, "comment.created"))
+		for message := again.read(t); !isInbox(message); message = again.read(t) {
+			if !strings.Contains(message, `"type":"comments"`) && !strings.Contains(message, `"type":"work_items"`) {
+				t.Fatalf("the new connection received %s, want the inbox", message)
+			}
+		}
+		s.requireInbox(t, token, "all", `mention by barred on BAR-1: commented "@barred-ada"`)
 	})
 }
 
@@ -489,6 +519,18 @@ func testHiddenInboxFields(t *testing.T, a identityAdmin) {
 	s.edit(t, s.owner, narrow, `"grants":`+jsonOf(all("folder.view", "work_item.view")), 200, "")
 	s.requireInbox(t, adaToken, "all")
 	s.requireCounts(t, adaToken, inboxCounts{})
+
+	// Whoever may not view the description learns nothing from a mention there, not even by following.
+	cleo, cleoToken := s.member(t, "blurred-cleo", s.role(t, "Titles", append(all("folder.view", "work_item.view"), grant("view_field", "ALL", "priority"))...))
+	connected := watch(t, a.base, cleoToken, s.w.ID)
+	item = s.readItem(t, s.owner, item.ID)
+	s.editItem(t, s.owner, item, `"description":"[@Cleo](mention:`+cleo+`)"`, 200, "")
+	s.settle(t)
+	s.requireInbox(t, cleoToken, "all")
+	s.requireFollowing(t, cleoToken, item.ID, false)
+	s.requireMatches(t, cleoToken, `"myWork":"subscribed"`)
+	connected.expectChanged(t, s.team, item)
+	connected.expectChanged(t, s.team, s.newItem(t, s.list.ID, "Marker", ""))
 }
 
 func testLiveInbox(t *testing.T, a identityAdmin) {
@@ -520,6 +562,29 @@ func testLiveInbox(t *testing.T, a identityAdmin) {
 		if strings.Contains(message, "inbox") {
 			t.Fatalf("somebody else received %s", message)
 		}
+	}
+}
+
+// testFilesInExcerpts reads the files of several work items for one page.
+func testFilesInExcerpts(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "filing", "FILE")
+	_, token := s.member(t, "filing-ada", s.roles(t)["Member"])
+	first, second := s.newItem(t, s.list.ID, "First", ""), s.newItem(t, s.list.ID, "Second", "")
+	for _, i := range []workItem{first, second} {
+		s.follow(t, token, "PUT", i.ID, 200, "")
+	}
+	one, two := s.attach(t, s.owner, first.ID, "one.txt", "1"), s.attach(t, s.owner, second.ID, "two.txt", "2")
+	s.settle(t)
+	s.said(t, s.owner, first.ID, "", "[x](attachment:"+one.ID+")")
+	s.settle(t)
+	s.said(t, s.owner, second.ID, "", "[x](attachment:"+two.ID+")")
+	s.settle(t)
+	var got []string
+	for _, e := range s.inbox(t, token, "?limit=2").Items {
+		got = append(got, e.Notifications[0].Excerpt)
+	}
+	if !slices.Equal(got, []string{"two.txt", "one.txt"}) {
+		t.Errorf("the excerpts are %q, want the file of each work item", got)
 	}
 }
 

@@ -3,6 +3,7 @@ package mail_test
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -14,7 +15,8 @@ import (
 type newsroom struct {
 	*suite
 	base, owner, id, slug, workflow string
-	member                          string
+	// lead and member are the roles of the owner and of everybody else.
+	lead, member string
 }
 
 // colleague is a member of a newsroom.
@@ -57,11 +59,32 @@ func (s *suite) newNewsroom(t *testing.T, base, name, slug string) newsroom {
 	n.id = created.ID
 	var categories []struct{ ID string }
 	n.ask(t, n.owner, "GET", "/status-categories", "", 200, &categories)
-	n.workflow = n.create(t, "/workflows", `{"name":"Delivery","statuses":[{"name":"Pending","color":"#8b8d98","categoryId":"`+categories[1].ID+`"}]}`)
+	n.workflow = n.create(t, "/workflows", `{"name":"Delivery","statuses":[{"name":"Pending","color":"#8b8d98","categoryId":"`+categories[1].ID+`"},{"name":"Done","color":"#30a46c","categoryId":"`+categories[3].ID+`"}]}`)
 	var roles struct{ Items []struct{ ID, Name string } }
 	n.ask(t, n.owner, "GET", "/roles", "", 200, &roles)
-	n.member = roles.Items[slices.IndexFunc(roles.Items, func(r struct{ ID, Name string }) bool { return r.Name == "Member" })].ID
+	for _, r := range roles.Items {
+		switch r.Name {
+		case "Owner":
+			n.lead = r.ID
+		case "Member":
+			n.member = r.ID
+		}
+	}
 	return n
+}
+
+// finishing lets the owner finish work items and returns that change as JSON members.
+func (n newsroom) finishing(t *testing.T) string {
+	t.Helper()
+	var flow struct {
+		UpdatedAt   string
+		Statuses    []struct{ ID string }
+		Transitions []struct{ ID string }
+	}
+	n.ask(t, n.owner, "GET", "/workflows/"+n.workflow, "", 200, &flow)
+	n.ask(t, n.owner, "POST", "/workflows/"+n.workflow+"/transitions", `{"updatedAt":"`+flow.UpdatedAt+`","fromStatusId":"`+flow.Statuses[0].ID+`","toStatusId":"`+flow.Statuses[1].ID+`"}`, 200, &flow)
+	n.ask(t, n.owner, "PUT", "/workflows/"+n.workflow+"/grants", `{"changes":[{"roleId":"`+n.lead+`","transitionId":"`+flow.Transitions[0].ID+`","conditions":["ALL"],"expectedConditions":[]}]}`, 200, nil)
+	return `"expectedStatusId":"` + flow.Statuses[0].ID + `","statusId":"` + flow.Statuses[1].ID + `"`
 }
 
 // project creates a project and returns its ID with that of a list in it.
@@ -165,7 +188,7 @@ func testNotificationMail(t *testing.T, s *suite) {
 		n.settle(t)
 
 		s.state.DelayEvents(t, "notification.digest")
-		s.state.AgeNotifications(t, grace.id)
+		s.state.AgeNotifications(t, grace.id, 24*time.Hour)
 		support.Poll(t, deliveryLimit, "the digest", func() bool { return s.state.CountEvents(t, "notification.digest") == 1 })
 		digest := s.state.LatestEventOf(t, "notification.digest")
 		// Between the digest and its mail Grace deals with two of the work items and loses one.
@@ -213,8 +236,8 @@ func testNotificationMail(t *testing.T, s *suite) {
 		n.ask(t, bob.token, "PATCH", "/notification-settings", daily, 200, nil)
 		n.comment(t, first, mention(grace)+" "+mention(bob))
 		n.settle(t)
-		s.state.AgeNotifications(t, grace.id)
-		s.state.AgeNotifications(t, bob.id)
+		s.state.AgeNotifications(t, grace.id, 24*time.Hour)
+		s.state.AgeNotifications(t, bob.id, 24*time.Hour)
 		support.Poll(t, deliveryLimit, "the digest of Bob", func() bool { return s.state.CountEvents(t, "notification.digest") == 2 })
 		empty := s.state.LatestEventOf(t, "notification.digest")
 		n.ask(t, bob.token, "POST", "/inbox/read-all", `{"until":"`+time.Now().Add(time.Hour).UTC().Format(time.RFC3339)+`"}`, 200, nil)
@@ -232,4 +255,126 @@ func testNotificationMail(t *testing.T, s *suite) {
 			"- Olive mentioned you\n\nOpen your inbox: "+webAppURL+"/acme/inbox\n\nYou chose this digest in the notification settings of Acme & Co.")
 		s.waitMailTo(t, grace.addr, 2)
 	})
+
+	t.Run("every event at once", func(t *testing.T) { testMailedEvents(t, s, n, atlas, atlasList) })
+	t.Run("a digest and quiet hours", func(t *testing.T) { testQuietDigest(t, s, n, atlas, atlasList) })
+}
+
+// testMailedEvents has a mail at once for each group of events but mentions, and holds one in the
+// quiet hours.
+func testMailedEvents(t *testing.T, s *suite, n newsroom, project, list string) {
+	start(t, s.binary, "worker", "NOTIFICATION_INTERVAL=1s")
+	eve := n.join(t, "Eve", project)
+	events := make([]string, 0, 5)
+	for _, event := range []string{"assignments", "replies", "status_changes", "due_dates", "followed_items"} {
+		events = append(events, `{"event":"`+event+`","inbox":true,"email":"immediate","push":"off"}`)
+	}
+	n.ask(t, eve.token, "PATCH", "/notification-settings", `{"events":[`+strings.Join(events, ",")+`]}`, 200, nil)
+	// revise changes the work item as the owner.
+	revise := func(item, changes string) {
+		t.Helper()
+		var current struct{ UpdatedAt string }
+		n.ask(t, n.owner, "GET", "/work-items/"+item, "", 200, &current)
+		n.ask(t, n.owner, "PATCH", "/work-items/"+item, `{"updatedAt":"`+current.UpdatedAt+`",`+changes+`}`, 200, nil)
+		n.settle(t)
+	}
+	var mails int
+	// requireMail requires one more mail, which says what happened.
+	requireMail := func(item, want string) {
+		t.Helper()
+		mails++
+		all := s.waitMailTo(t, eve.addr, mails)
+		if !slices.ContainsFunc(all, func(m message) bool {
+			return strings.HasPrefix(m.Subject, item) && strings.Contains(m.Text, want+": "+item)
+		}) {
+			t.Errorf("no mail about %s says %q", item, want)
+		}
+	}
+	item := n.create(t, "/work-items", `{"listId":"`+list+`","title":"Launch","assignees":["`+eve.id+`"],"primaryAssigneeId":"`+eve.id+`"}`)
+	var created struct{ Key string }
+	n.ask(t, n.owner, "GET", "/work-items/"+item, "", 200, &created)
+	n.settle(t)
+	requireMail(created.Key, "Olive assigned this work item to you")
+	var thread struct{ ID string }
+	n.ask(t, eve.token, "POST", "/work-items/"+item+"/comments", `{"body":"When?"}`, 201, &thread)
+	n.settle(t)
+	n.create(t, "/work-items/"+item+"/comments", `{"body":"Monday","threadId":"`+thread.ID+`"}`)
+	n.settle(t)
+	requireMail(created.Key, "Olive replied in a thread")
+	revise(item, `"title":"Launch it"`)
+	requireMail(created.Key, "Olive changed this work item")
+	tomorrow := time.Now().UTC().AddDate(0, 0, 1)
+	revise(item, `"dueDate":"`+tomorrow.Format(time.DateOnly)+`"`)
+	mails++ // The date itself is a change of the work item as well.
+	requireMail(created.Key, "Due on "+tomorrow.Format("2 January 2006"))
+	revise(item, `"dueDate":""`)
+	requireMail(created.Key, "Olive changed this work item")
+	revise(item, n.finishing(t))
+	requireMail(created.Key, "Olive changed the status from Pending to Done")
+
+	// In the quiet hours the mail waits until they are over.
+	now := time.Now().UTC()
+	until := now.Truncate(time.Minute).Add(3 * time.Hour)
+	n.ask(t, eve.token, "PATCH", "/notification-settings", `{"timeZone":"UTC","quietHours":{"hours":{"from":"`+now.Add(-time.Hour).Format("15:04")+`","until":"`+until.Format("15:04")+`"}}}`, 200, nil)
+	revise(item, `"title":"Launched"`)
+	event := s.state.LatestEventOf(t, "notification.mail")
+	if e, _ := s.state.OutboxEvent(t, event); e.State != "pending" || e.Attempts != 0 || !e.AvailableAt.Equal(until) {
+		t.Errorf("the mail is %s after %d attempts and leaves at %v, want it held until %v", e.State, e.Attempts, e.AvailableAt.UTC(), until)
+	}
+	s.waitMailTo(t, eve.addr, mails)
+	n.ask(t, eve.token, "PATCH", "/notification-settings", `{"quietHours":{}}`, 200, nil)
+	s.due(t, event)
+	s.waitDelivered(t, event)
+	requireMail(created.Key, "Olive changed this work item")
+}
+
+// testQuietDigest has a digest whose hour is in quiet hours that pass midnight.
+func testQuietDigest(t *testing.T, s *suite, n newsroom, project, list string) {
+	start(t, s.binary, "worker", "NOTIFICATION_INTERVAL=1s")
+	fay, marker := n.join(t, "Fay", project), n.join(t, "Gil", project)
+	// The time zone in which it is about midnight.
+	zone := "Etc/GMT"
+	if h := time.Now().UTC().Hour(); h >= 12 {
+		zone += "-" + strconv.Itoa(24-h) // It is ahead of UTC, whatever the sign suggests.
+	} else if h > 0 {
+		zone += "+" + strconv.Itoa(h)
+	}
+	const daily = `"events":[{"event":"mentions","inbox":true,"email":"daily","push":"off"}]`
+	n.ask(t, fay.token, "PATCH", "/notification-settings", `{`+daily+`,"digestHour":23,"timeZone":"`+zone+`","quietHours":{"hours":{"from":"22:00","until":"03:00"}}}`, 200, nil)
+	n.ask(t, marker.token, "PATCH", "/notification-settings", `{`+daily+`,"digestHour":0,"timeZone":"`+zone+`"}`, 200, nil)
+	item := n.create(t, "/work-items", `{"listId":"`+list+`","title":"Overnight"}`)
+	n.comment(t, item, mention(fay)+" "+mention(marker))
+	n.settle(t)
+	s.state.DelayEvents(t, "notification.digest")
+	digests := s.state.CountEvents(t, "notification.digest")
+	awaitDigest := func(what string) string {
+		t.Helper()
+		digests++
+		support.Poll(t, deliveryLimit, what, func() bool { return s.state.CountEvents(t, "notification.digest") == digests })
+		return s.state.LatestEventOf(t, "notification.digest")
+	}
+	// Both have news from between 22:00 and 23:00. That of Gil proves that a round passed.
+	s.state.AgeNotifications(t, fay.id, 2*time.Hour)
+	s.state.AgeNotifications(t, marker.id, 2*time.Hour)
+	other := awaitDigest("the digest outside the quiet hours")
+	s.due(t, other)
+	s.waitDelivered(t, other)
+	s.waitMailTo(t, marker.addr, 1)
+	s.waitMailTo(t, fay.addr, 0)
+
+	// Now they end at midnight, and with them the wait.
+	n.ask(t, fay.token, "PATCH", "/notification-settings", `{"quietHours":{"hours":{"from":"22:00","until":"00:00"}}}`, 200, nil)
+	digest := awaitDigest("the digest at the end of the quiet hours")
+	// Quiet hours that began before the mail leaves hold it as well.
+	n.ask(t, fay.token, "PATCH", "/notification-settings", `{"quietHours":{"hours":{"from":"22:00","until":"03:00"}}}`, 200, nil)
+	s.due(t, digest)
+	support.Poll(t, deliveryLimit, "the held digest", func() bool {
+		e, _ := s.state.OutboxEvent(t, digest)
+		return e.State == "pending" && e.AvailableAt.After(time.Now().Add(90*time.Minute))
+	})
+	s.waitMailTo(t, fay.addr, 0)
+	n.ask(t, fay.token, "PATCH", "/notification-settings", `{"quietHours":{}}`, 200, nil)
+	s.due(t, digest)
+	s.waitDelivered(t, digest)
+	s.waitMailTo(t, fay.addr, 1)
 }

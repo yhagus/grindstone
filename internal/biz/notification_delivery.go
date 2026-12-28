@@ -224,6 +224,10 @@ func (d NotificationDelivery) digest(ctx context.Context, e OutboxEvent) error {
 		if err != nil {
 			return NotificationMail{}, err
 		}
+		// Quiet hours can have begun since the digest was made, or be new.
+		if until, quiet := to.settings.quietUntil(time.Now()); quiet {
+			return NotificationMail{}, HeldUntil{until}
+		}
 		page := InboxPage{View: UnreadInbox, Limit: digestReach, Latest: digestReach, Digest: &DigestPeriod{about.Since, about.Until}}
 		entries, err := r.InboxEntries(ctx, Actor{UserID: about.UserID, Identity: StaffIdentity}, about.WorkspaceID, page)
 		if err != nil {

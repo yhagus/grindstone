@@ -1159,7 +1159,7 @@ every other member of the query works with it.
 | `myWork` | Finds |
 | --- | --- |
 | `today`, `overdue`, `upcoming`, `no_due_date` | Open work items that are assigned to the caller, by their due date |
-| `completed` | Completed and cancelled ones that are assigned to the caller |
+| `completed` | Completed ones that are assigned to the caller, without cancelled ones |
 | `created` | Open ones that the caller created |
 | `subscribed` | Open ones that the caller [follows](#following-a-work-item) |
 | `delegated` | Open ones to which the caller assigned somebody else who is still assigned |
@@ -1503,7 +1503,8 @@ A comment, also a reply, can ask one person to follow up. A comment can become w
 `PUT …/work-items/{workItemId}/subscription` makes the caller follow a work item and `DELETE` ends that. Both answer `{"isFollowing": …}`, repeat without
 effect and need `work_item.view`. A single work item tells `isFollowing`, and a list leaves it out.
 
-Whoever creates a work item, is assigned to it or to a comment, comments on it or is mentioned there follows it already. Whoever stopped stays out until they follow it
+Whoever creates a work item, is assigned to it or to a comment, comments on it or is mentioned there follows it already. A mention in a description that somebody may not view
+does not count. Whoever stopped stays out until they follow it
 again themselves. The subscription ends with the membership.
 
 #### Inbox
@@ -1521,7 +1522,8 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `reminder` | Whoever set a [reminder](#reminders) for themselves |
 | `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
 
-One event gives one person at most one notification, of the first kind in this table that concerns them. Nobody hears of what they did themselves.
+One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `assigned_item`, `assigned_comment`,
+`mention`, `reply`, `due`, `status`, then `subscribed`. Nobody hears of what they did themselves, and a reopened thread is no news.
 
 | Operation | Does |
 | --- | --- |
@@ -1594,12 +1596,15 @@ A choice is `{"event": "mentions", "inbox": true, "email": "daily", "push": "imm
 | `due_dates` | `due` |
 | `followed_items` | `subscribed` |
 
-- A choice for a project comes before the one for the workspace. The kind that an event has for somebody decides alone: whoever mutes `mentions` hears nothing of a mention, also on a work
-  item that they follow.
+- A choice for a project comes before the one for the workspace.
+- When an event concerns somebody for several reasons, the most specific one that is not muted counts. With `assignments` muted, a new assignee whom the same change mentions gets the `mention`. With
+  `status_changes` muted, a transition that also changes the title arrives as `subscribed` and names only the title.
+- What is muted never comes back under another name: whoever mutes `mentions` hears nothing of a comment that only mentions them, also on a work item that they follow.
 - `inbox: false` mutes the events: no notification is stored, so mail and push have nothing to carry, and nothing is made up for later.
 - `email` is `off`, `immediate` or `daily`, and `push` is `off` or `immediate`. `channels.email` is true with `MAIL_MODE=smtp` and `channels.push` with a
   [key for push](#browser-push). A choice for a channel that is not offered is kept without effect.
-- Quiet hours pass midnight when they end before they begin. Mail and push messages that would leave at once wait until the hours are over. The inbox fills as always, and the digest leaves at its hour.
+- Quiet hours pass midnight when they end before they begin. Mail and push messages wait until the hours are over, and a digest whose hour is in them leaves
+  when they end. The inbox fills as always. An end that a clock change repeats or skips is always a moment to come.
 - Hours and days are in the time zone of the [preferences](#preferences). While those leave it to the device, the last `timeZone` that a client sent here counts, and then UTC. Clients send that
   of the device with each change. The language of mail and push follows the same order, with the `Accept-Language` header of that change.
 - Reminders have no choice. They always arrive in the inbox, and only there. Approval requests become a group of their own with Spec 14: see `NotificationEvents` in
@@ -1609,14 +1614,14 @@ Mail and push messages are outbox events that name the notification and nothing 
 view the source, wants the channel and has the notification unread, neither archived nor snoozed. Otherwise the event ends as `expired`. They contain the key of the work item, who did what and a link, and
 mail also the title, but never text of a comment or description.
 
-The daily digest is one mail for each member, workspace and local day, made at `digestHour`. It has what arrived since the one before, by work item, as far as the same conditions hold when it is
+The daily digest is one mail for each member, workspace and local day, made at `digestHour`, or at the end of the quiet hours in which that is. It has what arrived since the one before, by work item, as far as the same conditions hold when it is
 sent, and it is not sent when nothing is left. Changing the hour brings no second one on the same day.
 
 ##### Approaching due dates
 
 Every `NOTIFICATION_INTERVAL` a worker looks for open work items that are due tomorrow or today in the time zone of an assignee, or in that of the project while nobody knows it. So the notification comes at
 the start of the day before the due date, or as soon as a nearer date or a new assignee appears. Each assignee gets one for each date. Another date starts anew, and the notification of the former date
-disappears. Archived projects are left out.
+disappears. Archived projects are left out. An assignee who may not view the due date gets nothing. A worker looks at them again every tenth round, in case they may by then.
 
 #### Sub-items
 

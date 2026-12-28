@@ -38,6 +38,7 @@ var fieldFailures = []struct {
 	{biz.AmbiguousPlace, "projectId", "Name at most one of a project, a folder and a list"},
 	{biz.AmbiguousPlace, "folderId", "Name at most one of a project, a folder and a list"},
 	{biz.AmbiguousPlace, "listId", "Name at most one of a project, a folder and a list"},
+	{biz.MisplacedGroupLimit, "groupLimit", "Name groupBy, and neither group nor cursor"},
 	{biz.UnknownParent, "parentId", "Name a folder of the project that you can open"},
 	{biz.AmbiguousCategory, "isStarted", "Set at most one of the flags"},
 	{biz.AmbiguousCategory, "isCompleted", "Set at most one of the flags"},

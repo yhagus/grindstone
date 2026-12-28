@@ -638,9 +638,12 @@ var operations = map[string]operation{
 	"WorkItemService_ListWorkItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 200, reply: workItemPage,
 		query: map[string]shape{"projectId": id, "listId": id, "query": text, "archived": boolean, "page": integer, "limit": integer}},
 	"WorkItemService_QueryWorkItems": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-query", status: 200,
-		reply: object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "groups": arrayOf(*object(map[string]shape{"value": text, "count": integer})), "nextCursor?": text}),
+		reply: object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "nextCursor?": text,
+			"groups":      arrayOf(*object(map[string]shape{"value": text, "count": integer, "items?": arrayOf(*workItemView), "nextCursor?": text})),
+			"references?": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text}))}),
 		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "query?": text, "archived?": boolean, "filter?": *workItemExpression,
-			"sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})), "groupBy?": text, "group?": text, "timeZone?": text, "cursor?": text, "limit?": integer})},
+			"sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})), "groupBy?": text, "group?": text, "timeZone?": text, "cursor?": text, "limit?": integer,
+			"fields?": arrayOf(text), "groupLimit?": integer})},
 	"WorkItemService_CreateWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 201, reply: workItemView,
 		request: object(map[string]shape{"listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id),
 			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text, "draftId?": id})},
@@ -1393,6 +1396,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	querying := `{"projectId":"` + itemProjectID[1] + `","query":"ren","archived":false,"filter":{"any":[{"condition":{"field":"assignees","operator":"is_none_of","operands":[{"me":true}]}}]},"sorts":[{"field":"title","descending":true}],"groupBy":"status","group":"` +
 		field(t, item, "statusId") + `","timeZone":"Asia/Jakarta","limit":1}`
 	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: querying})
+	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"groupBy":"status","groupLimit":1,"fields":["stage"]}`})
 	c.fail(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"filter":{"all":[{"condition":{"field":"nowhere","operator":"is_empty"}}]},"groupBy":"title"}`}, 400, "VALIDATION_FAILED",
 		"filter.all.0.condition.field", "groupBy")
 	entries, _ := c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})

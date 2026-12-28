@@ -83,8 +83,9 @@ func (row workItemFieldValue) scalar() biz.FieldValue {
 	return nil
 }
 
-// fillCustomFields gives items the values in their custom fields.
-func fillCustomFields(db *gorm.DB, items []biz.WorkItem) error {
+// fillCustomFields gives items the values in their custom fields, or in fields alone unless
+// that is nil.
+func fillCustomFields(db *gorm.DB, items []biz.WorkItem, fields []biz.CustomField) error {
 	ids, index := make([]string, len(items)), make(map[string]int, len(items))
 	for n, i := range items {
 		ids[n], index[i.ID] = i.ID, n
@@ -94,8 +95,7 @@ func fillCustomFields(db *gorm.DB, items []biz.WorkItem) error {
 		Field                          customField        `gorm:"embedded;embeddedPrefix:definition_"`
 		UserName, OtherKey, OtherTitle string
 	}
-	// The IDs are in order, as biz.ItemFieldValue has them.
-	err := db.Session(&gorm.Session{NewDB: true}).Table("work_item_field_values AS value").
+	query := db.Session(&gorm.Session{NewDB: true}).Table("work_item_field_values AS value").
 		Select(`value.item_id, value.text_value, value.number_value::text AS number_value, to_char(value.date_value, 'YYYY-MM-DD') AS date_value, value.time_value,
 			value.boolean_value, value.option_id, value.user_id, value.other_item_id,
 			custom_fields.id AS definition_id, custom_fields.workspace_id AS definition_workspace_id, custom_fields.key AS definition_key, custom_fields.name AS definition_name,
@@ -105,9 +105,12 @@ func fillCustomFields(db *gorm.DB, items []biz.WorkItem) error {
 		Joins("JOIN custom_fields ON custom_fields.id = value.field_id").
 		Joins("LEFT JOIN users ON users.id = value.user_id").
 		Joins("LEFT JOIN (?) AS other ON other.id = value.other_item_id", keyedWorkItems(db)).
-		Where("value.item_id = ANY(?::uuid[])", anyOf(ids)).
-		Order("value.item_id, custom_fields.key, value.option_id, value.user_id, value.other_item_id").Scan(&rows).Error
-	if err != nil {
+		Where("value.item_id = ANY(?::uuid[])", anyOf(ids))
+	if fields != nil {
+		query = query.Where("value.field_id = ANY(?::uuid[])", anyOf(fieldIDs(fields)))
+	}
+	// The IDs are in order, as biz.ItemFieldValue has them.
+	if err := query.Order("value.item_id, custom_fields.key, value.option_id, value.user_id, value.other_item_id").Scan(&rows).Error; err != nil {
 		return err
 	}
 	for _, row := range rows {
@@ -141,6 +144,14 @@ func fillCustomFields(db *gorm.DB, items []biz.WorkItem) error {
 	return nil
 }
 
+func fieldIDs(fields []biz.CustomField) []string {
+	ids := make([]string, len(fields))
+	for i, f := range fields {
+		ids[i] = f.ID
+	}
+	return ids
+}
+
 // keyedWorkItems selects the ID, title and current key of every work item, also in the
 // Trash.
 func keyedWorkItems(db *gorm.DB) *gorm.DB {
@@ -153,9 +164,12 @@ func keyedWorkItems(db *gorm.DB) *gorm.DB {
 // ItemReferences implements biz.WorkItemSnapshot.
 func (s *Store) ItemReferences(ctx context.Context, actor biz.Actor, workspaceID string, ids []string) ([]biz.ItemReference, error) {
 	db := s.db.WithContext(ctx)
+	// Only for these, or PostgreSQL decides about every work item of the workspace.
+	access := workItemAccess
+	access.Where, access.Args = "record.id = ANY(@ids ::uuid[])", map[string]any{"ids": anyOf(ids)}
 	var found []biz.ItemReference
 	err := db.Table("(?) AS other", keyedWorkItems(db)).Select("other.id, other.key, other.title").
-		Joins("JOIN (?) AS visible ON visible.id = other.id", VisibleRecords(db, actor, workspaceID, workItemAccess)).
+		Joins("JOIN (?) AS visible ON visible.id = other.id", VisibleRecords(db, actor, workspaceID, access)).
 		Where("other.id = ANY(?::uuid[])", anyOf(ids)).Order("other.id").Scan(&found).Error
 	return found, err
 }

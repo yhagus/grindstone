@@ -945,6 +945,28 @@ left out:
 The answer has `items` as the list of work items shows them, `total`, `groups` with a `value` and `count` each, and `nextCursor`
 unless it is the last page. The next page is the same request with that as `cursor`.
 
+To show custom fields too, and to fill groups without one request for each, add these members:
+
+```json
+{"groupBy": "status", "groupLimit": 20, "fields": ["environment", "related"]}
+```
+
+```json
+{
+  "items": [],
+  "total": 31,
+  "groups": [
+    {
+      "value": "<status ID>",
+      "count": 30,
+      "items": [{"id": "<work item ID>", "key": "ATL-142", "customFields": {"environment": null, "related": ["<work item ID>"]}}],
+      "nextCursor": "<cursor>"
+    }
+  ],
+  "references": [{"id": "<work item ID>", "key": "ATL-7", "title": "Sign in fails"}]
+}
+```
+
 - The place is at most one of `projectId`, `folderId`, which includes everything below the folder, and `listId`. `query` and
   `archived` are those of the list.
 - A node of `filter` is one of `all`, `any` and `condition`. A condition can be inside up to 5 groups, and there can be 100.
@@ -972,12 +994,19 @@ unless it is the last page. The next page is the same request with that as `curs
   tell it: such values come last either way like missing ones, and their groups follow the named ones by ID.
 - `groupBy` counts the work items by any field but texts, numbers and moments. One with several labels or people is in each of their
   groups, and `total` counts it once. `group` with the `value` of one shows only its items, and leaves `total` and `groups` as they are.
+- `groupLimit`, up to 100, gives each of the first 50 groups its first `items`, and a `nextCursor` when more follow, which continues the same query
+  with the `value` as `group`. The other groups have only their `count`. The `items` beside `groups` are empty then, and `limit`
+  counts for nothing. It needs `groupBy`, and neither `group` nor `cursor`.
+- `fields` are the keys of up to 50 custom fields. Each work item then has `customFields` with these as `GET …/work-items/{itemId}` shows
+  them: `null` for no value, and none that the caller may not view there or that the list does not enable, unless it has a value. `editableFields` includes
+  those of them that the caller may change. `references` names the work items in the values. The names of people are those of the members,
+  and the names of options are in the definition of the field.
 - A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and
   every count. So does a reference to a work item that they may not view.
-- 400 `VALIDATION_FAILED` names everything that is wrong at its position, such as `filter.all.1.any.0.condition.field`. A field that
+- 400 `VALIDATION_FAILED` names everything that is wrong at its position, such as `filter.all.1.any.0.condition.field` or `fields.0`. A field that
   does not exist, that was deleted and that the caller may view nowhere get the same answer there. `operator` and `operands.0` stand for an
   operator that the field does not have and a value that it cannot have.
-- `cursor` belongs to one caller and one query. Only `limit` may differ. Any other one fails on `cursor`.
+- `cursor` belongs to one caller and one query. Only `limit` and `fields` may differ. Any other one fails on `cursor`.
 
 #### Saved views
 

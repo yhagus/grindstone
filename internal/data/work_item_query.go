@@ -214,6 +214,23 @@ func (q *itemQuery) ofGroup(f biz.QueryField, value string) (fragment, error) {
 	}
 }
 
+// entries joins an item with each of its values in c, the column of f, as "entry.value". An
+// item without a value has one entry, which is NULL.
+func (c queryColumn) entries(f biz.QueryField) string {
+	if f.Several {
+		return "LEFT JOIN LATERAL unnest(item." + c.name + ") AS entry(value) ON true"
+	}
+	return "CROSS JOIN LATERAL (SELECT item." + c.name + ") AS entry(value)"
+}
+
+// wanted returns the condition that e puts on an item, or true for nil.
+func (q *itemQuery) wanted(e *biz.ResolvedExpression) (fragment, error) {
+	if e == nil {
+		return fragment{sql: "true"}, nil
+	}
+	return q.expression(*e)
+}
+
 func newItemQuery(asked biz.ResolvedQuery) itemQuery {
 	access := accessTo(asked.WorkItemFilter)
 	access.ViewField = biz.ViewWorkItemField
@@ -227,10 +244,61 @@ func (q *itemQuery) matches(db *gorm.DB, actor biz.Actor, workspaceID string, wh
 	return db.Table("(?) AS item", VisibleRecords(db, actor, workspaceID, q.access)).Where(where.expression()).Session(&gorm.Session{})
 }
 
-// itemOrder is the order of a query over rows with a column place_<n> for each sort.
+// itemOrder is the order of a query over rows, called "placed", with the ID of a work item
+// and a column place_<n> for each sort.
 type itemOrder struct {
 	sorts   []biz.ResolvedSort
 	columns []queryColumn
+	// places selects the columns of an item, each after a comma.
+	places fragment
+	// by is the order in SQL.
+	by string
+	// position is SQL for biz.ItemPosition.Values as a JSON text.
+	position string
+}
+
+func (q *itemQuery) order(sorts []biz.ResolvedSort) (itemOrder, error) {
+	o := itemOrder{sorts: sorts}
+	written := make([]string, len(sorts))
+	for i, sort := range sorts {
+		place, column, err := q.place(sort.Field)
+		if err != nil {
+			return itemOrder{}, err
+		}
+		o.columns = append(o.columns, column)
+		name := fmt.Sprintf("place_%d", i)
+		o.places.sql += ", " + place.sql + " AS " + name
+		o.places.args = append(o.places.args, place.args...)
+		written[i] = column.rankOf.written("placed." + name)
+		direction := "ASC"
+		if sort.Descending {
+			direction = "DESC"
+		}
+		o.by += "placed." + name + " " + direction + " NULLS LAST, "
+	}
+	// IDs are UUIDv7, so they sort in the order of creation.
+	o.by += "placed.id DESC"
+	o.position = "json_build_array(" + strings.Join(written, ", ") + ")::text"
+	return o, nil
+}
+
+// placedItem is a row of a query in an itemOrder.
+type placedItem struct {
+	ID string
+	// Place is a result of itemOrder.position.
+	Place string
+}
+
+// firstItems returns the first limit of rows, and the position of the last one unless none
+// follows.
+func firstItems(rows []placedItem, limit int) ([]placedItem, *biz.ItemPosition, error) {
+	if len(rows) <= limit {
+		return rows, nil, nil
+	}
+	rows = rows[:limit]
+	last := rows[limit-1]
+	next := &biz.ItemPosition{ID: last.ID}
+	return rows, next, json.Unmarshal([]byte(last.Place), &next.Values)
 }
 
 // after returns the condition for the rows that follow position, or biz.UnknownCursor when
@@ -262,6 +330,15 @@ func (o itemOrder) after(position biz.ItemPosition) (fragment, error) {
 	return following, nil
 }
 
+// findQueriedItems returns the work items with ids, with their values in the custom fields.
+func findQueriedItems(db *gorm.DB, ids []string, fields []biz.CustomField) ([]biz.WorkItem, error) {
+	items, err := findWorkItems(db, "record.id = ANY(?::uuid[])", anyOf(ids))
+	if err != nil || len(fields) == 0 {
+		return items, err
+	}
+	return items, fillCustomFields(db, items, fields)
+}
+
 // MatchingWorkItems implements biz.WorkItemSnapshot.
 func (s *Store) MatchingWorkItems(ctx context.Context, actor biz.Actor, workspaceID string, asked biz.ResolvedQuery) ([]biz.WorkItem, *biz.ItemPosition, error) {
 	if asked.Limit < 1 {
@@ -269,41 +346,24 @@ func (s *Store) MatchingWorkItems(ctx context.Context, actor biz.Actor, workspac
 	}
 	db := s.db.WithContext(ctx)
 	q := newItemQuery(asked)
-	var wanted []fragment
-	if asked.Expression != nil {
-		where, err := q.expression(*asked.Expression)
-		if err != nil {
-			return nil, nil, err
-		}
-		wanted = append(wanted, where)
+	where, err := q.wanted(asked.Expression)
+	if err != nil {
+		return nil, nil, err
 	}
 	if asked.GroupBy != nil && asked.Group != nil {
-		where, err := q.ofGroup(*asked.GroupBy, *asked.Group)
+		grouped, err := q.ofGroup(*asked.GroupBy, *asked.Group)
 		if err != nil {
 			return nil, nil, err
 		}
-		wanted = append(wanted, where)
+		where = combined([]fragment{where, grouped}, " AND ", "true")
 	}
-	order := itemOrder{sorts: asked.Sorts}
-	selected, written, by := fragment{sql: "item.id"}, make([]string, len(asked.Sorts)), ""
-	for i, sort := range asked.Sorts {
-		place, column, err := q.place(sort.Field)
-		if err != nil {
-			return nil, nil, err
-		}
-		order.columns = append(order.columns, column)
-		name := fmt.Sprintf("place_%d", i)
-		selected.sql += ", " + place.sql + " AS " + name
-		selected.args = append(selected.args, place.args...)
-		written[i] = column.rankOf.written("placed." + name)
-		direction := "ASC"
-		if sort.Descending {
-			direction = "DESC"
-		}
-		by += "placed." + name + " " + direction + " NULLS LAST, "
+	order, err := q.order(asked.Sorts)
+	if err != nil {
+		return nil, nil, err
 	}
-	placed := q.matches(db, actor, workspaceID, combined(wanted, " AND ", "true")).Clauses(clause.Select{Expression: selected.expression()})
-	page := db.Table("(?) AS placed", placed).Select("placed.id, json_build_array(" + strings.Join(written, ", ") + ")::text AS place")
+	selected := fragment{sql: "item.id" + order.places.sql, args: order.places.args}
+	placed := q.matches(db, actor, workspaceID, where).Clauses(clause.Select{Expression: selected.expression()})
+	page := db.Table("(?) AS placed", placed).Select("placed.id, " + order.position + " AS place")
 	if asked.After != nil {
 		where, err := order.after(*asked.After)
 		if err != nil {
@@ -311,39 +371,89 @@ func (s *Store) MatchingWorkItems(ctx context.Context, actor biz.Actor, workspac
 		}
 		page = page.Where(clause.Expr{SQL: "(" + where.sql + ")", Vars: where.args})
 	}
-	// IDs are UUIDv7, so they sort in the order of creation.
-	var rows []struct{ ID, Place string }
-	if err := page.Order(by + "placed.id DESC").Limit(asked.Limit + 1).Scan(&rows).Error; err != nil || len(rows) == 0 {
+	var rows []placedItem
+	if err := page.Order(order.by).Limit(asked.Limit + 1).Scan(&rows).Error; err != nil || len(rows) == 0 {
 		return nil, nil, err
 	}
-	var next *biz.ItemPosition
-	if len(rows) > asked.Limit {
-		rows = rows[:asked.Limit]
-		last := rows[len(rows)-1]
-		next = &biz.ItemPosition{ID: last.ID}
-		if err := json.Unmarshal([]byte(last.Place), &next.Values); err != nil {
-			return nil, nil, err
-		}
+	rows, next, err := firstItems(rows, asked.Limit)
+	if err != nil {
+		return nil, nil, err
 	}
 	places, ids := make(map[string]int, len(rows)), make([]string, len(rows))
 	for i, row := range rows {
 		places[row.ID], ids[i] = i, row.ID
 	}
-	items, err := findWorkItems(db, "record.id = ANY(?::uuid[])", anyOf(ids))
+	items, err := findQueriedItems(db, ids, asked.Fields)
 	slices.SortFunc(items, func(a, b biz.WorkItem) int { return places[a.ID] - places[b.ID] })
 	return items, next, err
+}
+
+// GroupedWorkItems implements biz.WorkItemSnapshot.
+func (s *Store) GroupedWorkItems(ctx context.Context, actor biz.Actor, workspaceID string, asked biz.ResolvedQuery, groups []string) ([]biz.WorkItem, map[string]biz.GroupedItems, error) {
+	if asked.Limit < 1 || len(groups) == 0 {
+		return nil, nil, nil
+	}
+	db := s.db.WithContext(ctx)
+	q := newItemQuery(asked)
+	where, err := q.wanted(asked.Expression)
+	if err != nil {
+		return nil, nil, err
+	}
+	column, err := q.column(*asked.GroupBy)
+	if err != nil {
+		return nil, nil, err
+	}
+	order, err := q.order(asked.Sorts)
+	if err != nil {
+		return nil, nil, err
+	}
+	values := slices.DeleteFunc(slices.Clone(groups), func(value string) bool { return value == "" })
+	among := fragment{"entry.value = ANY(?::" + string(column.of) + "[])", []any{anyOf(values)}}
+	if len(values) < len(groups) {
+		among.sql += " OR entry.value IS NULL"
+	}
+	selected := fragment{sql: "item.id, " + column.of.written("entry.value") + " AS value" + order.places.sql, args: order.places.args}
+	placed := q.matches(db, actor, workspaceID, combined([]fragment{where, among}, " AND ", "true")).
+		Joins(column.entries(*asked.GroupBy)).Clauses(clause.Select{Expression: selected.expression()})
+	numbered := db.Table("(?) AS placed", placed).
+		Select("placed.id, placed.value, " + order.position + " AS place, row_number() OVER (PARTITION BY placed.value ORDER BY " + order.by + ") AS number")
+	var rows []struct {
+		Item  placedItem `gorm:"embedded"`
+		Value *string
+	}
+	if err := db.Table("(?) AS numbered", numbered).Where("numbered.number <= ?", asked.Limit+1).Order("numbered.number").Scan(&rows).Error; err != nil {
+		return nil, nil, err
+	}
+	ofGroups := map[string][]placedItem{}
+	for _, row := range rows {
+		value := valueOf(row.Value)
+		ofGroups[value] = append(ofGroups[value], row.Item)
+	}
+	starts := make(map[string]biz.GroupedItems, len(ofGroups))
+	var ids []string
+	for value, rows := range ofGroups {
+		rows, next, err := firstItems(rows, asked.Limit)
+		if err != nil {
+			return nil, nil, err
+		}
+		start := biz.GroupedItems{Next: next}
+		for _, row := range rows {
+			start.IDs = append(start.IDs, row.ID)
+		}
+		starts[value], ids = start, append(ids, start.IDs...)
+	}
+	slices.Sort(ids)
+	items, err := findQueriedItems(db, slices.Compact(ids), asked.Fields)
+	return items, starts, err
 }
 
 // CountMatchingWorkItems implements biz.WorkItemSnapshot.
 func (s *Store) CountMatchingWorkItems(ctx context.Context, actor biz.Actor, workspaceID string, asked biz.ResolvedQuery) (int, []biz.ItemGroup, error) {
 	db := s.db.WithContext(ctx)
 	q := newItemQuery(asked)
-	where := fragment{sql: "true"}
-	if asked.Expression != nil {
-		var err error
-		if where, err = q.expression(*asked.Expression); err != nil {
-			return 0, nil, err
-		}
+	where, err := q.wanted(asked.Expression)
+	if err != nil {
+		return 0, nil, err
 	}
 	var total int64
 	if err := q.matches(db, actor, workspaceID, where).Count(&total).Error; err != nil || asked.GroupBy == nil {
@@ -353,12 +463,7 @@ func (s *Store) CountMatchingWorkItems(ctx context.Context, actor biz.Actor, wor
 	if err != nil {
 		return 0, nil, err
 	}
-	// A list that is empty has one entry, without a value.
-	entries := "CROSS JOIN LATERAL (SELECT item." + column.name + ") AS entry(value)"
-	if asked.GroupBy.Several {
-		entries = "LEFT JOIN LATERAL unnest(item." + column.name + ") AS entry(value) ON true"
-	}
-	grouped := q.matches(db, actor, workspaceID, where).Joins(entries).Select("entry.value, count(*) AS items").Group("entry.value")
+	grouped := q.matches(db, actor, workspaceID, where).Joins(column.entries(*asked.GroupBy)).Select("entry.value, count(*) AS items").Group("entry.value")
 	place := column.rankIn("counted.value")
 	place.sql = column.of.written("counted.value") + " AS value, counted.items AS count, " + place.sql + " AS place"
 	var rows []struct {

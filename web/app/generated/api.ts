@@ -1613,7 +1613,7 @@ export interface paths {
         put?: never;
         /**
          * QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
-         * @description Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy and group likewise, on projectId, folderId and listId for more than one place, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
+         * @description Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. With fields, the work items have the values of these custom fields. With groupLimit, every group comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one place, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
          */
         post: operations["WorkItemService_QueryWorkItems"];
         delete?: never;
@@ -2483,6 +2483,14 @@ export interface components {
             /** @description Work items without a value come last either way. */
             descending?: boolean;
         };
+        QueryWorkItemsResponseItems: components["schemas"]["v1WorkItemView"][];
+        QueryWorkItemsResponseReference: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+        };
+        QueryWorkItemsResponseReferences: components["schemas"]["QueryWorkItemsResponseReference"][];
         ReceivedInvitationViewWorkspace: {
             /** Format: uuid */
             id: string;
@@ -3031,6 +3039,13 @@ export interface components {
             cursor?: string;
             /** Format: int32 */
             limit?: number;
+            /** @description The keys of up to 50 custom fields whose values to show in the work items. They can differ from page to page. */
+            fields?: string[];
+            /**
+             * Format: int32
+             * @description How many work items to show at the start of each group, instead of items. Needs groupBy, and neither group nor cursor. limit counts for nothing then.
+             */
+            groupLimit?: number;
         };
         WorkItemServiceUnarchiveWorkItemBody: {
             /**
@@ -3968,7 +3983,7 @@ export interface components {
         };
         v1PropertyKeys: string[];
         v1QueryWorkItemsResponse: {
-            /** @description As a list of work items shows them. */
+            /** @description As a list of work items shows them. Empty with groupLimit. */
             items: components["schemas"]["v1WorkItemView"][];
             /**
              * Format: int32
@@ -3979,12 +3994,16 @@ export interface components {
             groups: components["schemas"]["v1QueryWorkItemsResponseGroup"][];
             /** @description Absent on the last page. */
             nextCursor?: string;
+            references?: components["schemas"]["QueryWorkItemsResponseReferences"];
         };
         v1QueryWorkItemsResponseGroup: {
             /** @description An ID, an option, an effect, a date, true or false. Empty for no value. */
             value: string;
             /** Format: int32 */
             count: number;
+            items?: components["schemas"]["QueryWorkItemsResponseItems"];
+            /** @description The cursor for the rest of the group, with the same query and the value as group. Absent when nothing follows. */
+            nextCursor?: string;
         };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
@@ -4771,7 +4790,7 @@ export interface components {
              */
             archivedAt?: string;
             editableFields: components["schemas"]["WorkItemViewFieldKeys"];
-            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has each field that the list enables and each other one with a value, as far as the caller may view them. Work items that the caller may not view are left out of a value. Absent in a list of work items. */
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has each field that the list enables and each other one with a value, as far as the caller may view them. Work items that the caller may not view are left out of a value. In a list of work items only a query has them, those among its fields. */
             customFields?: {
                 [key: string]: unknown;
             };

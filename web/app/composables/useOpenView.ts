@@ -200,8 +200,11 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
     if (wantedOrder !== ids) return;
     try {
       const saved = await api.arrange(ids);
-      if (wantedOrder === ids) await show(saved);
+      if (wantedOrder !== ids) return;
+      api.holdOrder(undefined);
+      await show(saved);
     } catch (refusal) {
+      if (wantedOrder === ids) api.holdOrder(undefined);
       await reload();
       throw refusal;
     }
@@ -262,8 +265,9 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
     },
     async arrange(ids) {
       const known = views.value ?? [];
-      await show(ids.flatMap((id) => known.find((view) => view.id === id) ?? []));
       wantedOrder = ids;
+      api.holdOrder(ids);
+      await show(ids.flatMap((id) => known.find((view) => view.id === id) ?? []));
       // One request after the other, so that the last order is the one that stays.
       const earlier = ordering;
       ordering = saveOrder(earlier, ids);

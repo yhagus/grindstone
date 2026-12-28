@@ -21,6 +21,11 @@ interface SavedViews {
   /** Adds a personal copy, also of a view that the user may not change. */
   duplicate(viewId: string, name: string): Promise<SavedView>;
   remove(viewId: string): Promise<void>;
+  /**
+   * Puts every answer into the order of `ids`, which is not saved yet. An answer from before that would undo
+   * what the user did. `undefined` ends this.
+   */
+  holdOrder(ids: readonly string[] | undefined): void;
   /** Puts the tabs into this order, for the user alone. */
   arrange(ids: string[]): Promise<SavedView[]>;
 }
@@ -34,11 +39,22 @@ export function useSavedViews(workspaceId: string, place: QueryPlace): SavedView
   const path = "/api/v1/workspaces/{workspaceId}/work-item-views";
   const params = { path: { workspaceId } };
 
+  let heldOrder: readonly string[] | undefined;
+
+  async function load(): Promise<SavedView[]> {
+    const found = await unwrap($api.GET(path, { params: { ...params, query: place } }));
+    const order = heldOrder;
+    if (!order) return found;
+    const held = order.flatMap((id) => found.find((view) => view.id === id) ?? []);
+    return [...held, ...found.filter(({ id }) => !order.includes(id))];
+  }
+
   const { answer, failure, reload, show } = useSharedAnswer(
     `workspace:${workspaceId}:views:${place.listId ?? place.folderId ?? place.projectId ?? ""}`,
-    (): Promise<SavedView[]> => unwrap($api.GET(path, { params: { ...params, query: place } })),
+    load,
   );
   onScopeDispose(onTabReturn(() => void reload()));
+  useLiveReload(workspaceId, reload, { isReadAtStart: true, alsoAfter: "views" });
 
   return {
     views: answer,
@@ -61,6 +77,9 @@ export function useSavedViews(workspaceId: string, place: QueryPlace): SavedView
     async remove(viewId) {
       const removed = { path: { workspaceId, viewId } };
       await unwrap($api.DELETE(`${path}/{viewId}`, { params: removed }));
+    },
+    holdOrder(ids) {
+      heldOrder = ids;
     },
     arrange: (ids) => unwrap($api.PUT(`${path}/order`, { params, body: { ...place, ids } })),
   };

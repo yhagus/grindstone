@@ -210,6 +210,14 @@ const (
 	ParallelCyclesInUse Failure = "PARALLEL_CYCLES_IN_USE"
 	// CommentChanged rejects an edit that started from an earlier text of the comment.
 	CommentChanged Failure = "COMMENT_CHANGED"
+	// InvalidReminderTime rejects a local time that does not exist in the calendar or whose
+	// moment is over.
+	InvalidReminderTime Failure = "INVALID_REMINDER_TIME"
+	// UnknownReminderSource rejects a reminder about something that the actor may not view. It
+	// does not tell whether it exists.
+	UnknownReminderSource Failure = "UNKNOWN_REMINDER_SOURCE"
+	// ReminderDelivered rejects a change of a reminder that arrived already.
+	ReminderDelivered Failure = "REMINDER_DELIVERED"
 	// UnknownThread rejects a reply to something that is not the start of a thread of the work
 	// item.
 	UnknownThread Failure = "UNKNOWN_THREAD"

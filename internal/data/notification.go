@@ -173,6 +173,7 @@ type inboxRow struct {
 	ActorID, ActorName    *string
 	ItemID, Key, Title    *string
 	CommentID, ThreadID   *string
+	ReminderID            *string
 	Change                *string
 	SeenFields            string
 	StatusBefore          *string
@@ -186,7 +187,8 @@ type inboxRow struct {
 
 func (row inboxRow) entity() biz.InboxNotification {
 	n := biz.InboxNotification{ID: row.ID, Kind: biz.NotificationKind(row.Kind), Actor: biz.NamedReference{ID: valueOf(row.ActorID), Name: valueOf(row.ActorName)},
-		Item: biz.ItemReference{ID: valueOf(row.ItemID), Key: valueOf(row.Key), Title: valueOf(row.Title)}, CommentID: valueOf(row.CommentID), ThreadID: valueOf(row.ThreadID),
+		ReminderID: valueOf(row.ReminderID),
+		Item:       biz.ItemReference{ID: valueOf(row.ItemID), Key: valueOf(row.Key), Title: valueOf(row.Title)}, CommentID: valueOf(row.CommentID), ThreadID: valueOf(row.ThreadID),
 		Change: biz.ActivityKind(valueOf(row.Change)), StatusBefore: valueOf(row.StatusBefore), StatusAfter: valueOf(row.StatusAfter), Text: valueOf(row.Text),
 		SnoozedUntil: row.AsleepUntil, IsRead: row.ReadAt != nil, IsArchived: row.ArchivedAt != nil, CreatedAt: row.CreatedAt}
 	if row.SeenFields != "" {

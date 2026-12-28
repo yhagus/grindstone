@@ -37,7 +37,6 @@ const itemTexts = useMessages(workItemMessages);
 const { tree } = useWorkspaceTree();
 const { entries: types, reload: reloadTypes } = useWorkItemTypes(props.workspace.id);
 const { entries: priorities, reload: reloadPriorities } = useWorkItemPriorities(props.workspace.id);
-useLiveWorkspace(props.workspace.id);
 useLiveReload(props.workspace.id, () => Promise.all([reloadTypes(), reloadPriorities()]), {
   requests: 2,
 });

@@ -27,6 +27,9 @@ const { module, isUnavailable, failure, reload, show, load, change, archive, una
   useModule(props.workspace.id, props.project.id, moduleId);
 const membership = useModuleMembership(props.workspace.id, props.project.id);
 onScopeDispose(onTabReturn(() => void reload()));
+useLiveWorkspace(props.workspace.id);
+// Its numbers change with every work item in it, also with one that somebody else adds.
+useLiveReload(props.workspace.id, reload, { alsoAfter: "work_items" });
 useHead({
   title: () => (isUnavailable.value ? messages.value.page.unavailable.title : module.value?.name),
 });

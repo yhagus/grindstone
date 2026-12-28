@@ -82,7 +82,8 @@ type NotificationSettings struct {
 	Projects map[string]EventChoices
 	// Quiet is nil without quiet hours.
 	Quiet *QuietHours
-	// DigestHour is the hour of the day at which the daily digest leaves.
+	// DigestHour is the hour of the day at which the daily digest leaves. In Quiet it leaves at
+	// their end instead.
 	DigestHour int
 	// Preferred is from the preferences of the user. While it is empty, Device counts, which
 	// is that of the latest change.
@@ -131,32 +132,60 @@ func (s NotificationSettings) delivery(kind NotificationKind, projectID string) 
 	return chosen
 }
 
-// quietUntil returns when the quiet hours end that are at now, and false outside them.
-func (s NotificationSettings) quietUntil(now time.Time) (time.Time, bool) {
-	if s.Quiet == nil {
-		return time.Time{}, false
+// covers reports whether the minute since midnight is in q.
+func (q QuietHours) covers(minute int) bool {
+	if q.From < q.Until {
+		return q.From <= minute && minute < q.Until
 	}
+	return q.From <= minute || minute < q.Until
+}
+
+// quietUntil returns when the quiet hours end that are at now, and false outside them. The end is
+// later than now.
+func (s NotificationSettings) quietUntil(now time.Time) (time.Time, bool) {
 	local := now.In(zoneOf(s.TimeZone("")))
 	minute := local.Hour()*60 + local.Minute()
-	day := local.Day()
-	switch q := *s.Quiet; {
-	case q.From < q.Until && (minute < q.From || minute >= q.Until), q.From > q.Until && minute < q.From && minute >= q.Until:
+	if s.Quiet == nil || !s.Quiet.covers(minute) {
 		return time.Time{}, false
-	case minute >= q.Until:
-		day++ // They began before midnight.
 	}
-	return time.Date(local.Year(), local.Month(), day, s.Quiet.Until/60, s.Quiet.Until%60, 0, 0, local.Location()), true
+	day := 0
+	if minute >= s.Quiet.Until {
+		day = 1 // They began before midnight.
+	}
+	first, last := momentsOf(clockOn(local, day, s.Quiet.Until), local.Location())
+	if first.After(now) {
+		return first, true
+	}
+	return last, true
+}
+
+// clockOn returns the minute since midnight on the day that is days after that of local, as a time in
+// UTC for momentsOf.
+func clockOn(local time.Time, days, minute int) time.Time {
+	return time.Date(local.Year(), local.Month(), local.Day()+days, 0, minute, 0, 0, time.UTC)
+}
+
+// digestMinute returns the minute since midnight at which the digest leaves: that of DigestHour, or
+// the end of the quiet hours in which this is. So every local day has at most one.
+func (s NotificationSettings) digestMinute() int {
+	minute := s.DigestHour * 60
+	if s.Quiet != nil && s.Quiet.covers(minute) {
+		return s.Quiet.Until
+	}
+	return minute
 }
 
 // latestDigest returns the latest moment until now at which a digest leaves, and its local day
 // as YYYY-MM-DD.
 func (s NotificationSettings) latestDigest(now time.Time) (day string, at time.Time) {
 	local := now.In(zoneOf(s.TimeZone("")))
-	at = time.Date(local.Year(), local.Month(), local.Day(), s.DigestHour, 0, 0, 0, local.Location())
+	clock := clockOn(local, 0, s.digestMinute())
+	at, _ = momentsOf(clock, local.Location())
 	if at.After(now) {
-		at = time.Date(local.Year(), local.Month(), local.Day()-1, s.DigestHour, 0, 0, 0, local.Location())
+		clock = clockOn(local, -1, s.digestMinute())
+		at, _ = momentsOf(clock, local.Location())
 	}
-	return at.Format(time.DateOnly), at
+	return clock.Format(time.DateOnly), at
 }
 
 // NotificationSettingsPatch holds the changes of settings. Nil leaves a part as it is.

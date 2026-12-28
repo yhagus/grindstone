@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/pem"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -192,6 +194,8 @@ func testBrowserPush(t *testing.T) {
 		}
 		s.requireArrived(t, token, "mention SEC-1")
 	})
+	// Before the next server starts, whose worker does not know the time zones of this one.
+	t.Run("quiet hours during a clock change", func(t *testing.T) { testQuietClockChange(t, service, settings) })
 	addr, _, _ := startServer(t, append(settings, "PUSH_ALLOWED_NETWORKS=127.0.0.0/8")...)
 	a := newRoleAdmin(t, addr)
 	t.Run("messages", func(t *testing.T) { testPushMessages(t, a, service) })
@@ -374,6 +378,58 @@ func testQuietHours(t *testing.T, a identityAdmin, service *pushService) {
 	support.Poll(t, 30*time.Second, "the held message", func() bool { e, _ := a.state.OutboxEvent(t, event); return e.State == "delivered" })
 	if came := service.take(); len(came) != 1 {
 		t.Errorf("the browser got %q, want the held message", came)
+	}
+}
+
+// clockChange writes a time zone whose clock goes from the offset before to the offset after at a
+// moment, in the format of RFC 8536. The offsets are seconds east of UTC.
+func clockChange(t *testing.T, dir, name string, at time.Time, before, after int32) {
+	t.Helper()
+	data := append([]byte("TZif"), make([]byte, 16)...)
+	// The counts of indicators for UT and standard time, leap seconds, transitions, types and
+	// characters.
+	for _, n := range []uint32{0, 0, 0, 1, 2, 8} {
+		data = binary.BigEndian.AppendUint32(data, n)
+	}
+	data = binary.BigEndian.AppendUint32(data, uint32(at.Unix()))
+	data = append(data, 1) // The type after the transition.
+	data = append(binary.BigEndian.AppendUint32(data, uint32(before)), 0, 0)
+	data = append(binary.BigEndian.AppendUint32(data, uint32(after)), 0, 4)
+	data = append(data, "BEF\x00AFT\x00"...)
+	if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// testQuietClockChange ends the quiet hours at a time that comes twice, and at one that the clock
+// skips. In both cases a held message waits for a moment that is still to come.
+func testQuietClockChange(t *testing.T, service *pushService, settings []string) {
+	const hour = 3600
+	zones := t.TempDir()
+	now := time.Now().UTC().Truncate(time.Minute)
+	repeated, skipped := now.Add(-10*time.Minute), now.Add(10*time.Minute)
+	clockChange(t, zones, "Repeated", repeated, -4*hour, -5*hour)
+	clockChange(t, zones, "Skipped", skipped, -5*hour, -4*hour)
+	addr, _, _ := startServer(t, append(slices.Clone(settings), "PUSH_ALLOWED_NETWORKS=127.0.0.0/8", "ZONEINFO="+zones)...)
+	a := newRoleAdmin(t, addr)
+	s, item, ada, token := pushTo(t, a, service, "changing", "CLOCK")
+	for _, tt := range []struct {
+		zone string
+		// until is half an hour after the change, in the second of the repeated hours or in the
+		// skipped one.
+		until time.Time
+	}{{"Repeated", repeated.Add(30 * time.Minute)}, {"Skipped", skipped.Add(30 * time.Minute)}} {
+		clock := func(at time.Time) string { return at.Add(-5 * time.Hour).Format("15:04") }
+		s.settings(t, token, `{"quietHours":{"hours":{"from":"`+clock(tt.until.Add(-2*time.Hour))+`","until":"`+clock(tt.until)+`"}},"timeZone":"`+tt.zone+`"}`)
+		s.said(t, s.owner, item.ID, "", "[@Ada](mention:"+ada+")")
+		s.settle(t)
+		e, _ := a.state.OutboxEvent(t, a.state.LatestEventOf(t, "notification.push"))
+		if e.State != "pending" || e.Attempts != 0 || !e.AvailableAt.Equal(tt.until) {
+			t.Errorf("%s: the message is %s after %d attempts and leaves at %v, want it held until %v", tt.zone, e.State, e.Attempts, e.AvailableAt.UTC(), tt.until)
+		}
+	}
+	if came := service.take(); len(came) > 0 {
+		t.Errorf("the browser got %q in the quiet hours", came)
 	}
 }
 

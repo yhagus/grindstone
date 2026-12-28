@@ -34,11 +34,13 @@ CREATE INDEX module_members_user_idx ON module_members (workspace_id, user_id);
 
 -- The links of a module in their order.
 CREATE TABLE module_links (
-    module_id uuid NOT NULL REFERENCES modules (id) ON DELETE CASCADE,
+    workspace_id uuid NOT NULL,
+    module_id uuid NOT NULL,
     position integer NOT NULL,
     title text NOT NULL,
     url text NOT NULL,
-    PRIMARY KEY (module_id, position)
+    PRIMARY KEY (module_id, position),
+    FOREIGN KEY (workspace_id, module_id) REFERENCES modules (workspace_id, id) ON DELETE CASCADE
 );
 
 -- Which work items a module has, also while it is archived. Both are of the same project.

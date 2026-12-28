@@ -208,7 +208,7 @@ func (w workspaceWriter) CloseCycle(ctx context.Context, c biz.Cycle, m *biz.Est
 	if m != nil {
 		scaleName, unit, hasAmounts = &m.ScaleName, nullable(string(m.Unit)), m.HasAmounts
 	}
-	err := tx.Exec("INSERT INTO cycle_snapshots (cycle_id, closed_at, scale_name, estimate_unit, has_amounts) VALUES (?, ?, ?, ?, ?)", c.ID, at, scaleName, unit, hasAmounts).Error
+	err := tx.Exec("INSERT INTO cycle_snapshots (workspace_id, cycle_id, closed_at, scale_name, estimate_unit, has_amounts) VALUES (?, ?, ?, ?, ?, ?)", c.WorkspaceID, c.ID, at, scaleName, unit, hasAmounts).Error
 	if err != nil {
 		return err
 	}
@@ -223,17 +223,17 @@ const unfinishedResults = "was_at_end AND effect IN ('not_started', 'in_progress
 
 func (w workspaceWriter) UnfinishedResults(ctx context.Context, c biz.Cycle) ([]string, error) {
 	var ids []string
-	err := w.tx.WithContext(ctx).Table("cycle_snapshot_items").Where("cycle_id = ? AND "+unfinishedResults, c.ID).Pluck("item_id", &ids).Error
+	err := w.tx.WithContext(ctx).Table("cycle_snapshot_items").Where("workspace_id = ? AND cycle_id = ? AND "+unfinishedResults, c.WorkspaceID, c.ID).Pluck("item_id", &ids).Error
 	return ids, err
 }
 
 func (w workspaceWriter) RecordTransfer(ctx context.Context, from, to biz.Cycle, ids []string) error {
 	tx := w.tx.WithContext(ctx)
-	if err := tx.Exec("UPDATE cycle_snapshots SET transferred_to_id = ? WHERE cycle_id = ?", to.ID, from.ID).Error; err != nil {
+	if err := tx.Exec("UPDATE cycle_snapshots SET transferred_to_id = ? WHERE workspace_id = ? AND cycle_id = ?", to.ID, from.WorkspaceID, from.ID).Error; err != nil {
 		return err
 	}
 	// The deletion of an earlier destination left the marks of that transfer.
-	if err := tx.Exec("UPDATE cycle_snapshot_items SET is_transferred = item_id = ANY(?::uuid[]) WHERE cycle_id = ?", anyOf(ids), from.ID).Error; err != nil {
+	if err := tx.Exec("UPDATE cycle_snapshot_items SET is_transferred = item_id = ANY(?::uuid[]) WHERE workspace_id = ? AND cycle_id = ?", anyOf(ids), from.WorkspaceID, from.ID).Error; err != nil {
 		return err
 	}
 	return w.changeCycle(ctx, from, map[string]any{})
@@ -246,6 +246,6 @@ func (w workspaceWriter) CountTransfer(ctx context.Context, actor biz.Actor, c b
 		Joins("LEFT JOIN (?) AS visible ON visible.id = fact.item_id AND visible.cycles", VisibleRecords(tx, actor, c.WorkspaceID, factAccess)).
 		Select(`count(*) FILTER (WHERE fact.is_transferred) AS transferred, count(*) FILTER (WHERE fact.is_transferred AND visible.id IS NULL) AS hidden,
 			count(*) FILTER (WHERE NOT fact.is_transferred) AS skipped`).
-		Where("fact.cycle_id = ? AND "+unfinishedResults, c.ID).Scan(&counts).Error
+		Where("fact.workspace_id = ? AND fact.cycle_id = ? AND "+unfinishedResults, c.WorkspaceID, c.ID).Scan(&counts).Error
 	return counts, err
 }

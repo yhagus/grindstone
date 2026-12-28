@@ -34,9 +34,6 @@ func (m WorkItemEdits) canonical() WorkItemEdits {
 	c := &m.Changes
 	c.WorkItemValues, c.StatusID = c.canonical(), lowered(c.StatusID)
 	c.Labels, c.Assignees = c.Labels.canonical(), c.Assignees.canonical()
-	if c.StatusID != nil {
-		c.along = m.itemIDs()
-	}
 	return m
 }
 
@@ -129,7 +126,8 @@ func refusesEdit(err error) bool {
 // UpdateSeveral makes the changes of m to each of its work items, or to none, and returns
 // them in their order with the number of those that are different now. Each is judged as
 // Update does, on the state before all of the changes, except that a sub-item counts with the
-// status that it gets here. The history of each gets its own entry. UpdateSeveral returns
+// status that it gets here once its own change is accepted and the actor may view it and its
+// parent. For any other one the answer would tell that it is a sub-item. The history of each gets its own entry. UpdateSeveral returns
 // what requireComplete does, and RefusedEdits when it cannot change one of them. A work item
 // that the actor may neither view nor change is NotFound in it, like one that does not exist.
 func (uc WorkItemUsecase) UpdateSeveral(ctx context.Context, actor Actor, workspaceID string, m WorkItemEdits) (saved []ReachedWorkItem, changed int, err error) {
@@ -154,18 +152,27 @@ func (uc WorkItemUsecase) UpdateSeveral(ctx context.Context, actor Actor, worksp
 		if err != nil {
 			return err
 		}
-		edits, err := uc.planEdits(ctx, w, actor, workspace.ID, m, event.Details)
+		before, err := newItemBatch(ctx, w, actor, workspace.ID, m.itemIDs())
+		if err != nil {
+			return err
+		}
+		edits, err := uc.planEdits(ctx, before, actor, workspace.ID, m, event.Details)
 		if err != nil {
 			return err
 		}
 		if err := uc.saveEdits(ctx, w, actor, workspace.ID, edits...); err != nil {
 			return err
 		}
+		// The changes can take away what allowed them, such as an assignment.
+		after, err := newItemBatch(ctx, w, actor, workspace.ID, m.itemIDs())
+		if err != nil {
+			return err
+		}
 		for _, e := range edits {
 			if len(e.changes) > 0 {
 				changed++
 			}
-			i, err := readForChange(ctx, w, actor, workspace.ID, e.after.ID)
+			i, err := readForChange(ctx, after, actor, workspace.ID, e.after.ID)
 			if err != nil {
 				return err
 			}
@@ -179,28 +186,63 @@ func (uc WorkItemUsecase) UpdateSeveral(ctx context.Context, actor Actor, worksp
 	return saved, changed, nil
 }
 
-// planEdits judges the changes of m for each of its work items and stores nothing. It returns
-// RefusedEdits with all that cannot change. attempt gets what the actor tried without a right,
-// for the audit trail.
-func (uc WorkItemUsecase) planEdits(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID string, m WorkItemEdits, attempt map[string]any) ([]itemEdit, error) {
+// bottomUp returns the positions of m.Items in an order in which each work item comes after
+// its sub-items among them.
+func (m WorkItemEdits) bottomUp(b *itemBatch) []int {
+	depths, positions := make([]int, len(m.Items)), make([]int, len(m.Items))
+	for n, i := range m.Items {
+		positions[n] = n
+		// What is between two of them and not among them does not matter: only direct sub-items
+		// count.
+		for above := b.items[i.ID].Parent.ID; depths[n] < len(m.Items); depths[n]++ {
+			parent, among := b.items[above]
+			if !among {
+				break
+			}
+			above = parent.Parent.ID
+		}
+	}
+	slices.SortStableFunc(positions, func(a, b int) int { return depths[b] - depths[a] })
+	return positions
+}
+
+// judgedEdit is what planEdit says about one of several work items, and what the actor tried.
+type judgedEdit struct {
+	itemEdit
+	err   error
+	tried map[string]any
+}
+
+// planEdits judges the changes of m for each of its work items, which b has, and stores
+// nothing. It returns RefusedEdits with all that cannot change. attempt gets what the actor
+// tried without a right, for the audit trail.
+func (uc WorkItemUsecase) planEdits(ctx context.Context, b *itemBatch, actor Actor, workspaceID string, m WorkItemEdits, attempt map[string]any) ([]itemEdit, error) {
+	judged := make([]judgedEdit, len(m.Items))
+	patch := m.Changes
+	for _, n := range m.bottomUp(b) {
+		i, tried := m.Items[n], map[string]any{}
+		patch.From, patch.ExpectedStatusID = i.From, i.ExpectedStatusID
+		e, err := uc.planEdit(ctx, b, actor, workspaceID, i.ID, patch, tried)
+		if err != nil && !refusesEdit(err) {
+			return nil, err
+		}
+		judged[n] = judgedEdit{e, err, tried}
+		if err == nil && e.viewable && patch.StatusID != nil {
+			patch.along = append(patch.along, i.ID)
+		}
+	}
 	var refused RefusedEdits
 	var edits []itemEdit
 	forbidden, fields := []string{}, []string{}
-	for n, i := range m.Items {
-		patch, tried := m.Changes, map[string]any{}
-		patch.From, patch.ExpectedStatusID = i.From, i.ExpectedStatusID
-		e, err := uc.planEdit(ctx, w, actor, workspaceID, i.ID, patch, tried)
-		switch {
-		case err == nil:
-			edits = append(edits, e)
-		case refusesEdit(err):
-			refused = append(refused, RefusedEntry{EditedItemEntry, n, err})
-		default:
-			return nil, err
+	for n, j := range judged {
+		if j.err == nil {
+			edits = append(edits, j.itemEdit)
+			continue
 		}
-		if errors.Is(err, Forbidden) {
-			named, _ := tried["fields"].([]string)
-			forbidden, fields = append(forbidden, i.ID), append(fields, named...)
+		refused = append(refused, RefusedEntry{EditedItemEntry, n, j.err})
+		if errors.Is(j.err, Forbidden) {
+			named, _ := j.tried["fields"].([]string)
+			forbidden, fields = append(forbidden, m.Items[n].ID), append(fields, named...)
 		}
 	}
 	if len(refused) == 0 {

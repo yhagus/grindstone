@@ -207,8 +207,8 @@ type SubmittedTransition struct {
 	// ExpectedStatusID is the status that the actor saw.
 	ExpectedStatusID, ToStatusID string
 	Item                         TransitionItem
-	// Along are the IDs of the work items that get ToStatusID in the same transaction. Those
-	// among the sub-items count as if they had it already.
+	// Along are the IDs of work items that get ToStatusID in the same transaction. Those among
+	// the sub-items count as if they had it already, which the answer can tell the actor.
 	Along     []string
 	Confirmed bool
 }

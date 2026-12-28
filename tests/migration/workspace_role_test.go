@@ -38,12 +38,12 @@ var (
 	guestGrants  = all("comment.create", "folder.view", "page.view", "work_item.view", "work_item.view_field")
 	memberGrants = all("attachment.create", "comment.create", "folder.create", "folder.update", "folder.view", "list.create", "list.update", "page.create", "page.view", "work_item.archive", "work_item.create",
 		"work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.view", "work_item.view_field")
-	adminPresetGrants = all("attachment.create", "comment.create", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
+	adminPresetGrants = all("attachment.create", "comment.create", "comment.moderate", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.create", "page.view",
 		"project.create", "project.delete", "project.update", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.update")
-	ownerGrants = all("attachment.create", "comment.create", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
+	ownerGrants = all("attachment.create", "comment.create", "comment.moderate", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.create", "page.view",
 		"project.create", "project.delete", "project.update", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
@@ -321,7 +321,8 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"module.manage", "module", always, "NONE", true},
 		{"page.view", "page", always, "NONE", false},
 		{"page.create", "page", always, "NONE", false},
-		{"comment.create", "comment", always, "NONE", false},
+		{"comment.create", "comment", always, "NONE", true},
+		{"comment.moderate", "comment", always, "NONE", true},
 		{"attachment.create", "attachment", conditional, "NONE", true},
 		{"work_item.view", "work_item", conditional, "NONE", true},
 		{"work_item.view_field", "work_item", conditional, "OPTIONAL", true},

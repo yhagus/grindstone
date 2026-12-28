@@ -174,7 +174,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "attachment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "comment.moderate", "attachment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -337,6 +337,7 @@ var (
 		"cycles?":  arrayOf(*object(map[string]shape{"id": id, "name": text, "state": oneOf("PLANNED", "ACTIVE")})),
 		"modules?": arrayOf(*object(map[string]shape{"id": id, "name": text})),
 		"typeId?":  id, "priorityId?": text, "labelIds?": arrayOf(id), "description?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text,
+		"descriptionMentions?": textMentions, "descriptionAttachments?": textAttachments,
 		"assignees?":     arrayOf(*object(map[string]shape{"id": id, "name": text, "isPrimary?": boolean})),
 		"createdBy?":     *object(map[string]shape{"id": id, "name": text}),
 		"editableFields": arrayOf(text), "customFields?": mapOf(anyValue), "transitions": arrayOf(*object(map[string]shape{"id": id, "toStatusId": id})),
@@ -381,7 +382,21 @@ var (
 	attachmentView = object(map[string]shape{
 		"id": id, "name": text, "contentType": text, "sizeBytes": integer, "createdBy?": *object(map[string]shape{"id": id, "name": text}), "createdAt": instant,
 	})
-	attachmentsView = object(map[string]shape{
+	textMentions    = arrayOf(*object(map[string]shape{"userId": id, "name": text}))
+	textAttachments = arrayOf(*object(map[string]shape{"attachmentId": id, "name": text}))
+	reaction        = oneOf("thumbs_up", "thumbs_down", "smile", "celebrate", "confused", "heart", "rocket", "eyes")
+	commentView     = object(map[string]shape{
+		"id": id, "threadId": id, "author?": *object(map[string]shape{"id": id, "name": text}), "body": text, "mentions": textMentions, "attachments": textAttachments,
+		"reactions": arrayOf(*object(map[string]shape{"reaction": reaction, "count": integer, "isMine": boolean})),
+		"isEdited":  boolean, "isDeleted": boolean, "canEdit": boolean, "canDelete": boolean, "canReact": boolean, "createdAt": instant, "updatedAt": instant,
+	})
+	commentRepliesView = object(map[string]shape{"items": arrayOf(*commentView), "previousCursor?": text, "nextCursor?": text})
+	commentThreadView  = object(map[string]shape{
+		"comment": *commentView, "replies": *commentRepliesView, "replyCount": integer, "isPinned": boolean, "resolvedAt?": instant,
+		"resolvedBy?": *object(map[string]shape{"id": id, "name": text}), "canPin": boolean, "canResolve": boolean,
+	})
+	commentThreadsView = object(map[string]shape{"items": arrayOf(*commentThreadView), "nextCursor?": text, "canComment": boolean})
+	attachmentsView    = object(map[string]shape{
 		"items": arrayOf(*attachmentView), "canAdd": boolean,
 		"limits?": *object(map[string]shape{"maxFileBytes": integer, "allowedTypes": arrayOf(text), "availableBytes": integer}),
 	})
@@ -399,7 +414,7 @@ var (
 	workItemActivities = object(map[string]shape{
 		"nextCursor?": id,
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored"), "at": instant,
+			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored", "commented", "comment_deleted", "thread_resolved", "thread_reopened"), "at": instant,
 			"actor":   *object(map[string]shape{"kind": oneOf("user"), "id?": id, "name?": text}),
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
@@ -501,7 +516,7 @@ var (
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
-			"MODULE_CHANGED", "MODULE_ARCHIVED",
+			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
@@ -699,10 +714,26 @@ var operations = map[string]operation{
 	"AttachmentService_ListAttachments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments", status: 200, reply: attachmentsView},
 	"AttachmentService_CreateAttachment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments", status: 201, reply: attachmentUpload,
 		request: object(map[string]shape{"name": text, "contentType": text, "sizeBytes": integer})},
-	"AttachmentService_ConfirmAttachment":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/confirmation", status: 200, reply: attachmentView},
-	"AttachmentService_RenewUploadLink":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/upload-link", status: 200, reply: attachmentUpload},
-	"AttachmentService_CancelUpload":        {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}", status: 204},
-	"AttachmentService_CreateDownloadLink":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload},
+	"AttachmentService_ConfirmAttachment":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/confirmation", status: 200, reply: attachmentView},
+	"AttachmentService_RenewUploadLink":    {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/upload-link", status: 200, reply: attachmentUpload},
+	"AttachmentService_CancelUpload":       {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}", status: 204},
+	"AttachmentService_CreateDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload},
+	"CommentService_ListCommentThreads": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comment-threads", status: 200, reply: commentThreadsView,
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"CommentService_GetCommentThread": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/thread", status: 200, reply: commentThreadView},
+	"CommentService_ListCommentReplies": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/replies", status: 200, reply: commentRepliesView,
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"CommentService_CreateComment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments", status: 201, reply: commentView,
+		request: object(map[string]shape{"body": text, "threadId?": id})},
+	"CommentService_UpdateComment": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", status: 200, reply: commentView,
+		request: object(map[string]shape{"updatedAt": instant, "body": text})},
+	"CommentService_DeleteComment":          {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", status: 204},
+	"CommentService_AddCommentReaction":     {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
+	"CommentService_RemoveCommentReaction":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
+	"CommentService_PinCommentThread":       {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
+	"CommentService_UnpinCommentThread":     {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
+	"CommentService_ResolveCommentThread":   {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
+	"CommentService_ReopenCommentThread":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
 	"RelationshipService_ListRelationships": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 200, reply: relationshipsView},
 	"RelationshipService_QueryWorkItemLinks": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-link-query", status: 200,
 		reply:   new(arrayOf(*object(map[string]shape{"id": id, "kindId": id, "fromId": id, "toId": id, "canDelete": boolean}))),
@@ -1763,6 +1794,34 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "AttachmentService_CreateDownloadLink", request{token: owner, params: fileID})
 	c.fail(t, "AttachmentService_RenewUploadLink", request{token: owner, params: fileID}, 409, "ATTACHMENT_COMPLETE")
 	c.fail(t, "AttachmentService_CancelUpload", request{token: owner, params: fileID}, 409, "ATTACHMENT_COMPLETE")
+	// A discussion, with a mention and a file.
+	commenting := request{token: owner, params: itemID, body: `{"body":"[@Me](mention:` + assigneeID + `) [notes](attachment:` + fileID[2] + `)"}`}
+	c.fail(t, "CommentService_CreateComment", request{token: owner, params: itemID}, 400, "VALIDATION_FAILED", "body")
+	commented, _ := c.ok(t, "CommentService_CreateComment", commenting)
+	commentID := append(slices.Clone(itemID), field(t, commented, "id"))
+	replying := request{token: owner, params: itemID, body: `{"body":"Yes","threadId":"` + commentID[2] + `"}`}
+	c.ok(t, "CommentService_CreateComment", replying)
+	c.ok(t, "CommentService_CreateComment", replying)
+	revisingComment := request{token: owner, params: commentID, body: `{"updatedAt":"` + field(t, commented, "updatedAt") + `","body":"Ready"}`}
+	c.ok(t, "CommentService_UpdateComment", revisingComment)
+	c.fail(t, "CommentService_UpdateComment", revisingComment, 409, "COMMENT_CHANGED")
+	c.fail(t, "CommentService_UpdateComment", request{token: owner, params: commentID}, 400, "VALIDATION_FAILED", "body", "updatedAt")
+	reactionPath := append(slices.Clone(commentID), "heart")
+	c.ok(t, "CommentService_AddCommentReaction", request{token: owner, params: reactionPath})
+	c.fail(t, "CommentService_AddCommentReaction", request{token: owner, params: append(slices.Clone(commentID), "poop")}, 400, "VALIDATION_FAILED", "reaction")
+	c.ok(t, "CommentService_PinCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_ResolveCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_CreateComment", commenting)
+	c.ok(t, "CommentService_ListCommentThreads", request{token: owner, params: itemID, query: "?limit=1"})
+	c.fail(t, "CommentService_ListCommentThreads", request{token: owner, params: itemID, query: "?cursor=other&limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "CommentService_GetCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_ListCommentReplies", request{token: owner, params: commentID, query: "?limit=1"})
+	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=4"})
+	c.ok(t, "CommentService_RemoveCommentReaction", request{token: owner, params: reactionPath})
+	c.ok(t, "CommentService_ReopenCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_UnpinCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_DeleteComment", request{token: owner, params: commentID})
+	c.fail(t, "CommentService_DeleteComment", request{token: owner, params: commentID}, 404, "NOT_FOUND")
 	abandoned, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
 	abandonedID := append(slices.Clone(itemID), field(t, abandoned, "id"))
 	c.ok(t, "AttachmentService_CancelUpload", request{token: owner, params: abandonedID})
@@ -2181,7 +2240,7 @@ func checkParameters(t *testing.T, doc description, got []parameter, want operat
 		switch param.In {
 		case "path":
 			format := "uuid"
-			if param.Name == "identityType" || param.Name == "slug" || param.Name == "identifier" || param.Name == "key" {
+			if param.Name == "identityType" || param.Name == "slug" || param.Name == "identifier" || param.Name == "key" || param.Name == "reaction" {
 				format = ""
 			}
 			if !param.Required || param.Type != "string" || param.Format != format {

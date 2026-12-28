@@ -177,7 +177,25 @@ message WorkItemView {
   optional Cycles cycles = 26;
   // Those that are not archived, by name.
   optional Modules modules = 27;
+  // The people whom the description mentions and who may view the work item now. Absent as the
+  // description is.
+  optional TextMentions description_mentions = 28;
+  // The files of the work item to which the description refers. Absent as the description is.
+  optional TextAttachments description_attachments = 29;
 }
+// TextMention is somebody whom a text mentions, as they are called now.
+message TextMention {
+  string user_id = 1;
+  string name = 2;
+}
+// TextAttachment is a file to which a text refers.
+message TextAttachment {
+  string attachment_id = 1;
+  string name = 2;
+}
+// Lists of their own, so that a field can be absent instead of empty.
+message TextMentions { repeated TextMention values = 1; }
+message TextAttachments { repeated TextAttachment values = 1; }
 
 message GetWorkItemFormRequest {
   string workspace_id = 1;

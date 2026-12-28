@@ -29,6 +29,8 @@ type itemBatch struct {
 	scales      map[string]EstimationScale
 	labels      map[string][]Label
 	memberNames map[string][]NamedReference
+	staffNames  map[string][]NamedReference
+	workspaces  map[string]AccessState
 }
 
 // actorScope is what ActorAccess is asked for.
@@ -47,7 +49,8 @@ func newItemBatch(ctx context.Context, w WorkItemWriter, actor Actor, workspaceI
 	b := &itemBatch{WorkItemWriter: w, items: map[string]WorkItem{}, isVisible: map[string]bool{}, visible: map[string]ItemReference{},
 		access: map[actorScope]AccessState{}, fields: map[string][]CustomField{}, activations: map[FieldPlace][]FieldActivation{},
 		nodes: map[string]Node{}, projects: map[string]Project{}, workflows: map[string]Workflow{}, transitions: map[string][]Transition{},
-		choices: map[ChoiceKind][]WorkItemChoice{}, selections: map[string]TypeSelection{}, scales: map[string]EstimationScale{}, labels: map[string][]Label{}, memberNames: map[string][]NamedReference{}}
+		choices: map[ChoiceKind][]WorkItemChoice{}, selections: map[string]TypeSelection{}, scales: map[string]EstimationScale{}, labels: map[string][]Label{}, memberNames: map[string][]NamedReference{},
+		staffNames: map[string][]NamedReference{}, workspaces: map[string]AccessState{}}
 	var referred []string
 	for _, i := range stored {
 		b.items[i.ID], referred = i, append(referred, i.referredItems()...)
@@ -159,4 +162,14 @@ func (b *itemBatch) Labels(ctx context.Context, workspaceID, projectID string) (
 func (b *itemBatch) MemberNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error) {
 	names, err := recalled(b.memberNames, strings.Join(ids, ","), func() ([]NamedReference, error) { return b.WorkItemWriter.MemberNames(ctx, workspaceID, ids) })
 	return slices.Clone(names), err
+}
+
+// StaffNames returns a copy, because mentionable shortens it.
+func (b *itemBatch) StaffNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error) {
+	names, err := recalled(b.staffNames, strings.Join(ids, ","), func() ([]NamedReference, error) { return b.WorkItemWriter.StaffNames(ctx, workspaceID, ids) })
+	return slices.Clone(names), err
+}
+
+func (b *itemBatch) WorkspaceAccess(ctx context.Context, workspaceID string) (AccessState, error) {
+	return recalled(b.workspaces, workspaceID, func() (AccessState, error) { return b.WorkItemWriter.WorkspaceAccess(ctx, workspaceID) })
 }

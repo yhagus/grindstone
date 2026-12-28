@@ -553,6 +553,70 @@ openapiOptions:
           and a transfer that started by then may finish. Needs work_item.view on the work item now, also for an archived one. Answers
           404 NOT_FOUND for a file that is not complete, and fails with 503 SERVICE_UNAVAILABLE without object storage, while
           that does not answer and when it lacks the bytes.
+    - method: api.workspace.v1.CommentService.ListCommentThreads
+      option:
+        description: >-
+          Lists the discussion of a work item: the pinned threads first, and otherwise the newest first, each with its 5 latest replies.
+          Needs work_item.view there. canComment and the other rights take into account that nothing changes while the work item or
+          its project is archived. Answers 404 NOT_FOUND for a work item that the caller may not view.
+    - method: api.workspace.v1.CommentService.GetCommentThread
+      option:
+        description: >-
+          Shows the thread of a comment: with up to 10 replies on each side of the comment when it is a reply, and with the latest
+          replies when it started the thread. Needs work_item.view.
+    - method: api.workspace.v1.CommentService.ListCommentReplies
+      option:
+        description: >-
+          Lists replies of a thread, the oldest first. previousCursor of a page leads to the ones before it, and nextCursor to the ones
+          after it. Needs work_item.view. Answers 404 NOT_FOUND for a comment that did not start a thread.
+    - method: api.workspace.v1.CommentService.CreateComment
+      option:
+        description: >-
+          Starts a thread, or replies in the one of threadId, and tells the history of the work item. Needs work_item.view and comment.create. Fails
+          with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the work item or refers to something else
+          than a completed file of it, on threadId for something else than the start of a thread there, and with 409 PROJECT_ARCHIVED or
+          WORK_ITEM_ARCHIVED.
+        responses:
+          "201": {description: The comment was written., schema: {jsonSchema: {ref: .api.workspace.v1.CommentView}}}
+    - method: api.workspace.v1.CommentService.UpdateComment
+      option:
+        description: >-
+          Gives a comment another body. Needs comment.create for one's own comment, and comment.moderate for any other. References that the body had already
+          may stay. Fails with 409 COMMENT_CHANGED when the body changed after the edit started, and otherwise as the
+          creation does.
+    - method: api.workspace.v1.CommentService.DeleteComment
+      option:
+        description: >-
+          Deletes a comment with its text and reactions, and tells the history of the work item. The replies in its thread stay below an
+          empty comment with isDeleted, which goes with the last of them. Needs what an edit needs. Fails with 409 PROJECT_ARCHIVED or
+          WORK_ITEM_ARCHIVED.
+        responses: *empty
+    - method: api.workspace.v1.CommentService.AddCommentReaction
+      option:
+        description: >-
+          Adds a reaction of the caller to a comment. Repeating it changes nothing. Needs work_item.view and comment.create. Fails
+          with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.RemoveCommentReaction
+      option:
+        description: >-
+          Takes a reaction of the caller away. Repeating it changes nothing. Needs what adding it needs, and fails like that.
+    - method: api.workspace.v1.CommentService.PinCommentThread
+      option:
+        description: >-
+          Puts a thread before those that are not pinned. Repeating it changes nothing. Needs comment.moderate. Answers 404 NOT_FOUND for a reply and a
+          deleted comment. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.UnpinCommentThread
+      option:
+        description: Puts a pinned thread back among the others. Repeating it changes nothing. Needs what pinning needs, and fails like that.
+    - method: api.workspace.v1.CommentService.ResolveCommentThread
+      option:
+        description: >-
+          Marks a thread as resolved and tells the history of the work item. Repeating it changes nothing. The thread still takes replies. Needs
+          comment.create for a thread that the caller started, and comment.moderate for any other. Fails with 409 PROJECT_ARCHIVED or
+          WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.ReopenCommentThread
+      option:
+        description: Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that.
     - method: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings
       option:
         description: >-
@@ -1560,6 +1624,24 @@ openapiOptions:
       option: {jsonSchema: {required: [canEdit, groups]}}
     - message: api.workspace.v1.Relationships.Group
       option: {jsonSchema: {required: [key, kindId, direction, name, relationships, hiddenCount]}}
+    - message: api.workspace.v1.TextMention
+      option: {jsonSchema: {required: [userId, name]}}
+    - message: api.workspace.v1.TextAttachment
+      option: {jsonSchema: {required: [attachmentId, name]}}
+    - message: api.workspace.v1.CommentView
+      option: {jsonSchema: {required: [id, threadId, body, mentions, attachments, reactions, isEdited, isDeleted, canEdit, canDelete, canReact, createdAt, updatedAt]}}
+    - message: api.workspace.v1.CommentView.Reaction
+      option: {jsonSchema: {required: [reaction, count, isMine]}}
+    - message: api.workspace.v1.CommentReplies
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.CommentThread
+      option: {jsonSchema: {required: [comment, replies, replyCount, isPinned, canPin, canResolve]}}
+    - message: api.workspace.v1.ListCommentThreadsResponse
+      option: {jsonSchema: {required: [items, canComment]}}
+    - message: api.workspace.v1.CreateCommentRequest
+      option: {jsonSchema: {required: [body]}}
+    - message: api.workspace.v1.UpdateCommentRequest
+      option: {jsonSchema: {required: [updatedAt, body]}}
     - message: api.workspace.v1.Attachments
       option: {jsonSchema: {required: [items, canAdd]}}
     - message: api.workspace.v1.Attachments.Limits
@@ -1898,7 +1980,7 @@ openapiOptions:
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, page.view, page.create,
-          comment.create, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          comment.create, comment.moderate, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -2099,7 +2181,8 @@ openapiOptions:
           transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow.
           linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way.
           archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored]
+          commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either.
+        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
@@ -3267,6 +3350,121 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteRelationshipKindRequest.kind_id
       option: *uuid
+    - field: api.workspace.v1.ListCommentThreadsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListCommentThreadsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetCommentThreadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ListCommentRepliesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListCommentRepliesRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListCommentRepliesRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.CreateCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AddCommentReactionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AddCommentReactionRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.AddCommentReactionRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveCommentReactionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveCommentReactionRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveCommentReactionRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.PinCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PinCommentThreadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.PinCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinCommentThreadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ResolveCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResolveCommentThreadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ResolveCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentThreadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.CommentView.id
+      option: *uuid
+    - field: api.workspace.v1.CommentView.thread_id
+      option: *uuid
+    - field: api.workspace.v1.CreateCommentRequest.thread_id
+      option: *uuid
+    - field: api.workspace.v1.TextMention.user_id
+      option: *uuid
+    - field: api.workspace.v1.TextAttachment.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CommentView.Reaction.reaction
+      option: &commentReaction {enum: [thumbs_up, thumbs_down, smile, celebrate, confused, heart, rocket, eyes]}
+    - field: api.workspace.v1.AddCommentReactionRequest.reaction
+      option: *commentReaction
+    - field: api.workspace.v1.RemoveCommentReactionRequest.reaction
+      option: *commentReaction
+    - field: api.workspace.v1.CommentView.body
+      option: &commentBody
+        description: >-
+          Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>)
+          refers to a completed file of the work item. HTML in it is text.
+    - field: api.workspace.v1.CreateCommentRequest.body
+      option: *commentBody
+    - field: api.workspace.v1.UpdateCommentRequest.body
+      option: *commentBody
+    - field: api.workspace.v1.CommentView.author
+      option: {description: Absent once the account or the comment is deleted.}
+    - field: api.workspace.v1.CommentView.mentions
+      option: {description: "Those whom the body mentions and who may view the work item now, by their present names. Show no name for any other mention in the body."}
+    - field: api.workspace.v1.CommentView.attachments
+      option: {description: "The files of the work item to which the body refers."}
+    - field: api.workspace.v1.CommentView.is_deleted
+      option: {description: Whether only the place of the comment is left for its replies.}
+    - field: api.workspace.v1.UpdateCommentRequest.updated_at
+      option: {description: The updatedAt of the comment that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.CommentThread.resolved_at
+      option: {description: Absent unless the thread is resolved.}
+    - field: api.workspace.v1.CommentThread.resolved_by
+      option: {description: "Absent unless the thread is resolved, and once the account is deleted."}
+    - field: api.workspace.v1.ListCommentThreadsRequest.limit
+      option: {description: Threads per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListCommentRepliesRequest.limit
+      option: {description: Replies per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.WorkItemView.description_mentions
+      option: {description: "Those whom the description mentions and who may view the work item now, by their present names. Absent as the description is."}
+    - field: api.workspace.v1.WorkItemView.description_attachments
+      option: {description: "The files of the work item to which the description refers. Absent as the description is."}
     - field: api.workspace.v1.AttachmentView.id
       option: *uuid
     - field: api.workspace.v1.AttachmentView.Person.id

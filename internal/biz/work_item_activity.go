@@ -39,6 +39,13 @@ const (
 	ItemUnarchived ActivityKind = "unarchived"
 	ItemDeleted    ActivityKind = "deleted"
 	ItemRestored   ActivityKind = "restored"
+	// ItemCommented is a new thread or reply, and CommentDeleted the end of one. ThreadResolved
+	// and ThreadReopened are about a whole thread. They have no changes: the text is only in the
+	// discussion.
+	ItemCommented  ActivityKind = "commented"
+	CommentDeleted ActivityKind = "comment_deleted"
+	ThreadResolved ActivityKind = "thread_resolved"
+	ThreadReopened ActivityKind = "thread_reopened"
 )
 
 // WorkItemActivity is an entry in the history of a work item. Nothing changes it later

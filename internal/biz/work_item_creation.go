@@ -323,7 +323,7 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 		if err != nil {
 			return err
 		}
-		created.ID, created.CreatedBy.ID = id.String(), actor.UserID
+		created.ID = id.String()
 		if err := w.InsertWorkItem(ctx, created); err != nil {
 			return err
 		}
@@ -362,6 +362,7 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 // compose returns the work item that n describes at p, or everything that is wrong with n.
 func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor Actor, p newItemPlace, n NewWorkItem) (WorkItem, error) {
 	blank := p.blank()
+	blank.CreatedBy.ID = actor.UserID
 	var refused error
 	if n.StatusID != nil {
 		blank.Status, _ = Workflow{Statuses: p.workflow.initialStatuses()}.status(*n.StatusID)
@@ -377,7 +378,7 @@ func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor A
 		refused = errors.Join(refused, UnavailableParent)
 	}
 	custom := newItemFieldEditor(w, actor, p.configured)
-	custom.views, custom.isNew = p.rights(actor).viewsItemField, true
+	custom.views, custom.isNew, custom.isWritten = p.rights(actor).viewsItemField, true, true
 	for _, c := range p.configured {
 		if c.Enabled && c.Default != nil {
 			value, err := custom.valued(ctx, blank, c.Field, ItemFieldValue{}, c.Default)

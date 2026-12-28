@@ -136,7 +136,7 @@ func listedWorkItems(items []biz.ReachedWorkItem) []*v1.WorkItemView {
 	views := make([]*v1.WorkItemView, len(items))
 	for n, i := range items {
 		views[n] = workItemView(i)
-		views[n].Description = nil
+		views[n].Description, views[n].DescriptionMentions, views[n].DescriptionAttachments = nil, nil, nil
 	}
 	return views
 }
@@ -298,6 +298,10 @@ func workItemView(i biz.ReachedWorkItem) *v1.WorkItemView {
 		if i.Views(key) {
 			*field.view = &field.value
 		}
+	}
+	if i.Views(biz.DescriptionField) {
+		out.DescriptionMentions = &v1.TextMentions{Values: textMentions(i.DescribedPeople())}
+		out.DescriptionAttachments = &v1.TextAttachments{Values: textAttachments(i.DescribedFiles())}
 	}
 	if i.Estimates() {
 		out.EstimateId, out.EstimateLabel = &i.Estimate.ID, &i.Estimate.Name

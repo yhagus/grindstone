@@ -281,12 +281,12 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 ### Catalogs
 
-A catalog is a short list that work items or workflows choose from: status categories, work item types, priorities, kinds of relationships, custom fields, templates and the labels of a project. They share their components, their texts and how they handle a conflict:
+A catalog is a short list that work items or workflows choose from: status categories, work item types, priorities, kinds of relationships, estimation scales, custom fields, templates and the labels of a project. They share their components, their texts and how they handle a conflict:
 
 - A composable such as `useWorkItemTypes()` returns a `Catalog`, described in `app/composables/useCatalog.ts`: the entries in one shared answer, the requests that change them, the limit and the codes of the API. Without `arrange`, users cannot order the entries. Pass the state after a change to `show()`, which also takes care of an older answer that is still on its way.
 - `<CatalogSection>` shows all of it, and without `can-manage` only the entries. `<CatalogList>` and `<CatalogCreation>` are its parts. The slots `label` and `fields` take what a catalog has beyond a name, a color, an icon and a description.
 - `describeCatalogInEnglish()` and `describeCatalogInIndonesian()` in `app/messages/catalogs.ts` write the texts from the name of an entry. Replace single ones where a catalog has more to say.
-- When the API answers that an entry or the order changed, the form or list loads the current state, and `useRebasedEdit()` or `useCatalogOrder()` puts the edit on top. A catalog whose entries hold a list, such as options, says with `rebase` how to do that part by part.
+- When the API answers that an entry or the order changed, the form or list loads the current state, and `useRebasedEdit()` or `useCatalogOrder()` puts the edit on top. A catalog whose entries hold a list, such as options or the values of a scale, says with `rebase` how to do that part by part. `rebaseEntries()` in `app/utils/draftEntries.ts` does it for such a list.
 - `<CatalogLabel>` shows an entry, wherever somebody chooses one.
 
 ### Work items
@@ -323,11 +323,18 @@ To edit and create them:
 
 ### Work item settings
 
-`/atlas/work-item-settings` holds the types, `/atlas/work-item-settings/priorities` the priorities and `/atlas/work-item-settings/templates` the templates of the workspace. Every member may read them, and those with `work_item.configure` change them and find the page in the navigation. The order of the priorities is their rank. `app/pages/[workspace]/work-item-settings.vue` is the frame: to add a page, put it into the directory beside it and give it a line in `screens`.
+`/atlas/work-item-settings` holds the types, `/atlas/work-item-settings/priorities` the priorities, `/atlas/work-item-settings/estimation` the [estimation scales](#estimation) and `/atlas/work-item-settings/templates` the templates of the workspace. Every member may read them, and those with `work_item.configure` change them and find the page in the navigation. The order of the priorities is their rank. `app/pages/[workspace]/work-item-settings.vue` is the frame: to add a page, put it into the directory beside it and give it a line in `screens`.
 
 The settings of a project choose which types it offers, hold its labels and preview the choices. `useProjectWorkItemSettings()` loads all of that in one answer, `useTypeSelection()` edits the selection and `useProjectLabels()` is the catalog of the labels. The selection shares the `updatedAt` of the project with the other settings, so `<ProjectWorkItemSettings>` loads the one again after a change of the other.
 
 The templates of a project are in its settings. `<WorkItemTemplateSettings>` shows either kind as a [catalog](#catalogs), `useWorkItemTemplates()`, to those who manage them. A value that is absent in a template leaves the form as it is, and an empty one empties the field.
+
+### Estimation
+
+- `useEstimationScales()` is the [catalog](#catalogs) of the scales of a workspace. A value keeps its ID when its label changes, so the work items keep their estimate. The API refuses to remove a value that work items have or to change its amount.
+- `<ProjectEstimation>` chooses the scale of a project, or none, in its settings. It shares the `updatedAt` of the project with the types and labels.
+- The estimate of a work item is the field `estimateId`, with the key `estimate`. The item has the label too, in `estimateLabel`, because somebody who reaches only a folder may not read the scale.
+- `<ItemProgressSummary>` shows an `ItemProgress` of the API, which can be about any set of work items. `<ProjectProgress>` loads that of a project for its overview.
 
 ### Custom fields
 

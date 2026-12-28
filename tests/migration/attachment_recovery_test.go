@@ -155,7 +155,7 @@ func testFilesInAnotherFolder(t *testing.T, a identityAdmin) {
 // testRecoveredUpload loses the connection of the transfer, the store at the first
 // confirmation and the answer of the second.
 func testRecoveredUpload(t *testing.T, a identityAdmin, store support.Storage, gate *storageGate) {
-	s := a.newWorkplace(t, "recovering", "HEAL")
+	s := a.newWorkplace(t, "reconnecting", "HEAL")
 	item := s.newItem(t, s.list.ID, "Ship", "")
 	events := a.state.CountEvents(t, "work_item.changed")
 	first := s.reserve(t, s.owner, item.ID, "bytes.txt", 100_000, 201, "")
@@ -209,7 +209,7 @@ func testRecoveredUpload(t *testing.T, a identityAdmin, store support.Storage, g
 	s.requireDownload(t, s.owner, item.ID, first.ID, everyByte())
 	s.requireAvailable(t, item.ID, 948576)
 	entries, _ := s.history(t, s.owner, item.ID, "limit=100")
-	if len(entries) != 2 || !strings.HasPrefix(entries[0].describe(), "attached by recovering: ") {
+	if len(entries) != 2 || !strings.HasPrefix(entries[0].describe(), "attached by reconnecting: ") {
 		t.Errorf("the history is %+v, want the creation and one file", entries)
 	}
 	if n := a.state.CountEvents(t, "work_item.changed"); n != events+1 {

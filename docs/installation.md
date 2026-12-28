@@ -222,7 +222,7 @@ is then tried again. Nothing needs to be repeated by hand. A mail can arrive twi
 
 The API stays ready while the storage is down: only transfers of files fail. `make deploy-storage-status` prints
 the status, and `Storage: ready` means that the API reaches the bucket. An Administrator can read the same at
-`GET /api/v1/storage/diagnostics`.
+`/admin/storage` in the web application.
 
 | Output | Do |
 | --- | --- |

@@ -415,7 +415,7 @@ message ListSubItemsResponse {
   int32 limit = 4;
   // How many more there are.
   int32 hidden_count = 5;
-  // How many of all, hidden ones included, are completed or cancelled.
+  // How many of total are completed or cancelled.
   int32 finished_count = 6;
 }
 

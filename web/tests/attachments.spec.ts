@@ -421,6 +421,45 @@ test("brings the file back with a work item from the Trash", async ({ page, requ
   expect(saved).toEqual({ name: "notes.txt", bytes: Buffer.from("Known bytes") });
 });
 
+test("archives a work item with an upload that failed", async ({ page, request }) => {
+  const { owner, place } = await createItem(request);
+  await openItem(page, owner, place.workspace.slug);
+  const { uploads, choose } = attachmentsOf(page);
+  await page.route(TRANSFERS, (route) => route.abort());
+  await chooseFiles(page, choose, [textFile("notes.txt")]);
+  await expect(uploads.getByRole("alert")).toHaveText(ENGLISH.interrupted);
+
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Archive ATL-1" })
+    .getByRole("button", { name: "Archive", exact: true })
+    .click();
+
+  await expect(page.getByText("This work item was archived on")).toBeVisible();
+});
+
+test("leaves an upload that failed without a question and gives its room back", async ({
+  page,
+  request,
+}) => {
+  const { owner, place, item } = await createItem(request);
+  await createItemIn(request, place, "Write it down");
+  await page.goto(`/${place.workspace.slug}/work-items?item=ATL-1`);
+  await submitSignInForm(page, owner);
+  const { uploads, choose } = attachmentsOf(page);
+  await page.route(TRANSFERS, (route) => route.abort());
+  await chooseFiles(page, choose, [textFile("notes.txt")]);
+  await expect(uploads.getByRole("alert")).toHaveText(ENGLISH.interrupted);
+  expect((await readAttachments(request, place, item)).limits?.availableBytes).toBe(10_737_418_229);
+
+  await page.getByRole("main").getByRole("link", { name: "Write it down" }).click();
+
+  await expect(page.getByRole("heading", { name: "Write it down" })).toBeVisible();
+  await expect
+    .poll(async () => (await readAttachments(request, place, item)).limits?.availableBytes)
+    .toBe(10_737_418_240);
+});
+
 test("says that an installation without object storage takes no files", async ({
   page,
   request,

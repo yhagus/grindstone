@@ -1445,7 +1445,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `STORAGE_MAX_FILE_MB` | `100` | Largest attached file, 1–5000. 1 MB is 1048576 bytes |
 | `STORAGE_WORKSPACE_QUOTA_MB` | `10240` | Room for the files of each workspace, 1–1000000000 |
 | `STORAGE_ALLOWED_TYPES` | common images, PDF, text, CSV, Markdown, JSON, ZIP, office documents, MP4 and WebM | Comma-separated media types that members can attach, without wildcards. The type is what the browser says, not what the bytes hold |
-| `STORAGE_UPLOAD_EXPIRY` | `1h` | How long an upload keeps its room without a confirmation, and how old an object without a record has to be before the [cleanup](#cleanup-of-the-object-storage) removes it, 1s–24h |
+| `STORAGE_UPLOAD_EXPIRY` | `1h` | How long an upload keeps its room without a confirmation, and how old an object without a record has to be at least before the [cleanup](#cleanup-of-the-object-storage) removes it, 1s–24h |
 | `STORAGE_CLEANUP_INTERVAL` | `1h` | How often files without a use are [looked for](#cleanup-of-the-object-storage), 1s–24h |
 | `STORAGE_ACCESS_KEY` | required secret for storage | Object storage access key |
 | `STORAGE_SECRET_KEY` | required secret for storage | Object storage secret key |
@@ -1938,15 +1938,14 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 | --- | --- | --- |
 | An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
 | A confirmed file that no work item has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
-| An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` | It took none |
+| An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
 
 Each file is a task in Redis that locks its record, looks again, removes the bytes and then the record. When the store
 does not answer, the record and its room stay as they are and the next round tries again. Repeated tasks do nothing.
 `jobs_total` counts the tasks as `file_reclaim` and the searches for objects without a record as `storage_sweep`.
 
-- Keep `STORAGE_UPLOAD_EXPIRY` well above `REQUEST_TIMEOUT`, and the clocks of the workers and the store in step. A
-  confirmation copies the bytes before it records them. With an expiry of a few seconds the cleanup could take a slow copy
-  for a lost one and remove the bytes of a file that is just being confirmed.
+- Keep the clocks of the workers and the store in step, and give the API and the workers the same `REQUEST_TIMEOUT`. A
+  confirmation copies the bytes before it records them, and only the age of a copy tells that it is lost.
 - Give each installation a bucket of its own. The cleanup removes the files of another one, because its own database
   does not name them. Objects outside `uploads/` and `files/` are left alone.
 - Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you

@@ -124,7 +124,7 @@ type FileCleanup struct {
 	Repo  FileCleanupRepo
 	Files ObjectCleaner
 	// OrphanAge is how old an object without a record has to be. A confirmation copies the
-	// bytes before it records them, so this must be longer than one takes.
+	// bytes before it records them, so this must be longer than the deadline of its request.
 	OrphanAge time.Duration
 	Logger    *slog.Logger
 	Jobs      JobRecorder // Optional.

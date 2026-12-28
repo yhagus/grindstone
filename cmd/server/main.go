@@ -217,13 +217,20 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge}, []server.Dispatcher{dispatcher, cleaner}
 	if cfg.ValidateStorage() == nil {
 		files := &biz.FileCleanup{Repo: store, Files: storage.New(cfg), Logger: logger, Jobs: jobs,
-			OrphanAge: time.Duration(cfg.StorageUploadExpirySeconds) * time.Second}
+			OrphanAge: orphanAge(cfg)}
 		tasks.Reclaim, tasks.Sweep = files.Reclaim, files.Sweep
 		dispatchers = append(dispatchers, &biz.FileCleaner{Repo: store, Queue: queue, Logger: logger,
 			Interval: time.Duration(cfg.StorageCleanupIntervalSeconds) * time.Second})
 	}
 	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger, tasks)
 	return server.NewWorker(processor, dispatchers...), func() { queue.Close() }
+}
+
+// orphanAge returns how old an object without a record has to be before the cleanup takes it
+// for lost. A confirmation copies the bytes before it commits their record, both within
+// REQUEST_TIMEOUT. Twice that leaves room for clocks that differ.
+func orphanAge(cfg *conf.Config) time.Duration {
+	return time.Duration(max(int64(cfg.StorageUploadExpirySeconds), 2*int64(cfg.RequestTimeoutSeconds))) * time.Second
 }
 
 func newLogger(mode string, level slog.Level) *slog.Logger {

@@ -17,10 +17,10 @@ export function useItemAccess(
 ): void {
   const findItems = useWorkItemLookup(workspaceId, source.readFields);
 
-  async function check(): Promise<boolean> {
+  async function check(noteRequests: NoteRequests): Promise<boolean> {
     const itemIds = source.readIds();
     try {
-      const found = await findItems(itemIds);
+      const found = await findItems(itemIds, noteRequests);
       const lost = itemIds.filter((id) => !found.has(id));
       if (lost.length > 0) source.onLost(lost);
       source.onFound?.([...found.values()]);
@@ -30,7 +30,9 @@ export function useItemAccess(
     }
   }
 
-  const reading = createLiveReading(check, () => 2);
+  const reading = createLiveReading(check, () =>
+    Math.max(1, Math.ceil(source.readIds().length / MOST_NAMED)),
+  );
   useLiveUpdates(workspaceId, (message) => {
     if (message.type === "work_items") {
       const lost = source.readIds().filter((id) => message.removed.includes(id));

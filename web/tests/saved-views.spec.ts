@@ -20,6 +20,7 @@ import {
   createWorkItem,
   createWorkplace,
   deleteCustomField,
+  scrollThrough,
 } from "./support/workItems";
 import { assignRoles, createRole } from "./support/workspaceRoles";
 import { addMember, createWorkspace } from "./support/workspaces";
@@ -79,7 +80,7 @@ const LANGUAGES = [
     priority: "Priority",
     assignees: "Assignees",
     dueDate: "Due date",
-    due: "Due 5 Jan 2026",
+    due: "Due date: 5 Jan 2026",
     urgent: "Priority: Urgent",
     sort: "Sort",
     addSort: "Add sort field",
@@ -146,7 +147,7 @@ const LANGUAGES = [
     priority: "Prioritas",
     assignees: "Penerima tugas",
     dueDate: "Tenggat",
-    due: "Tenggat 5 Jan 2026",
+    due: "Tenggat: 5 Jan 2026",
     urgent: "Prioritas: Urgent",
     sort: "Urutkan",
     addSort: "Tambah bidang urutan",
@@ -673,6 +674,16 @@ for (const text of LANGUAGES) {
       await signInAndOpen(page, owner, text, `${path}?group=assignees`);
       await expect(shownKeys(groupOf(page, owner.name))).toHaveText(["ATL-1"]);
       const nobody = groupOf(page, text.noValue);
+      await expect(nobody.getByRole("heading")).toContainText(text.items(21));
+      const seen = await scrollThrough(page, shownKeys(page.getByRole("main")), "ATL-2");
+      expect(seen).toEqual([
+        "ATL-1",
+        ..."22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2"
+          .split(" ")
+          .map((n) => `ATL-${n}`),
+      ]);
+
+      await page.goto(`${path}?group=assignees&view=board`);
       await expect(nobody.getByRole("heading")).toContainText(text.items(21));
       await expect(shownKeys(nobody)).toHaveCount(20);
       await nobody.getByRole("button", { name: text.more(text.noValue) }).click();

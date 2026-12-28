@@ -1,10 +1,12 @@
 import { DEFAULT_BOARD_GROUP } from "./savedViews";
 import type { ViewLayout } from "./savedViews";
 import type { StandardQueryFieldKey } from "./workItemQueryFields";
+import { readWorkItemValues, toWorkItemFieldKey } from "./workItems";
+import type { WorkItem } from "./workItems";
 
 /**
  * The properties that a list of work items can show beside the key and the title, in the order in which the
- * interface offers them. The API leaves the description and the custom fields out of a list.
+ * interface offers them. Custom fields follow them. The API leaves the description out of a list.
  */
 export const LISTED_PROPERTIES = [
   "status",
@@ -25,6 +27,18 @@ export const LISTED_PROPERTIES = [
   "updated_at",
 ] as const satisfies StandardQueryFieldKey[];
 export type ListedProperty = (typeof LISTED_PROPERTIES)[number];
+
+/** Those that people change by themselves. A move or a link changes the others, or nobody does. */
+const EDITED_PROPERTIES: readonly string[] = [
+  "type",
+  "priority",
+  "assignees",
+  "primary_assignee",
+  "labels",
+  "start_date",
+  "due_date",
+  "review_link",
+] satisfies ListedProperty[];
 
 /** What a row shows of a work item until somebody chooses. */
 const ROW_PROPERTIES = [
@@ -64,4 +78,17 @@ export function listStandardProperties(
 
 export function isListedProperty(key: string): key is ListedProperty {
   return LISTED_PROPERTIES.some((listed) => listed === key);
+}
+
+/**
+ * Whether the user may view and change the property, as far as the work item says so. It can still be archived.
+ */
+export function isEditableProperty(item: WorkItem, key: string): boolean {
+  if (key === "status") return item.transitions.length > 0;
+  if (isListedProperty(key) && !EDITED_PROPERTIES.includes(key)) return false;
+  const fields = listFields(readWorkItemValues(item));
+  if (!fields.some((field) => toWorkItemFieldKey(field) === key)) return false;
+  const editable: readonly string[] = item.editableFields;
+  // One editor changes both.
+  return editable.includes(key) || (key === "assignees" && editable.includes("primary_assignee"));
 }

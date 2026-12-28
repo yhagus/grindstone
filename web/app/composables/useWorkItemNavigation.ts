@@ -10,8 +10,8 @@ export interface WorkItemNavigation {
   /** Absent while no work item is open. */
   presentation?: ShownPresentation;
   /** These select the neighbour in the list, or open it in place of the open work item. */
-  next?: () => void;
-  previous?: () => void;
+  next?: () => void | Promise<void>;
+  previous?: () => void | Promise<void>;
   /** Opens the selected work item. */
   open?: () => void;
   close?: () => void;

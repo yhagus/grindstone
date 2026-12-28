@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { workItemMoveMessages } from "~/messages/workItemMoves";
 
-/** A work item in a layout of `<WorkItemList>`, with the box that chooses it. */
-defineProps<{ item: WorkItem; properties: readonly string[]; isCard?: boolean }>();
+/** A work item as a card in a layout of `<WorkItemList>`, with the box that chooses it. */
+defineProps<{
+  item: WorkItem;
+  placeKey: string;
+  properties: readonly string[];
+}>();
 
 const moveTexts = useMessages(workItemMoveMessages);
 const { isSelected, select, canChoose, isChosen, isFull, setChosen } = useWorkItemContext();
 </script>
 
 <template>
-  <div class="flex items-start gap-3" @focusin="select(item.id)">
+  <div class="flex items-start gap-3" :data-place="placeKey" @focusin="select(placeKey)">
     <Label v-if="canChoose(item)" class="touch-target justify-center pt-1">
       <Checkbox
         :model-value="isChosen(item.id)"
@@ -18,10 +22,9 @@ const { isSelected, select, canChoose, isChosen, isFull, setChosen } = useWorkIt
       />
       <span class="sr-only">{{ moveTexts.selection.choose(nameWorkItem(item)) }}</span>
     </Label>
-    <WorkItemRow
+    <WorkItemCard
       :item="item"
-      :is-card="isCard"
-      :is-selected="isSelected(item.id)"
+      :is-selected="isSelected(placeKey)"
       :properties="properties"
       class="min-w-0 flex-1"
     />

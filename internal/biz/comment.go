@@ -2,8 +2,6 @@ package biz
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"slices"
 	"time"
 )
@@ -151,9 +149,8 @@ type ReachedThread struct {
 	Pinnable, Resolvable bool
 }
 
-// commentCursor is what a cursor of threads or replies holds, which the client could read and
-// change. It gives no access: it is only a place to continue from. It names no comment that has
-// to be there still, so a deletion between two pages does not matter.
+// commentCursor is what a cursor of threads or replies holds. It names no comment that has to be
+// there still, so a deletion between two pages does not matter.
 type commentCursor struct {
 	// Of is the work item or the thread to which the cursor belongs.
 	Of string `json:"of"`
@@ -166,23 +163,15 @@ type commentCursor struct {
 
 func (c commentCursor) position() CommentPosition { return CommentPosition{c.At, c.ID} }
 
-func (c commentCursor) String() string {
-	// Nothing in it can fail to be JSON.
-	document, _ := json.Marshal(c)
-	return base64.RawURLEncoding.EncodeToString(document)
-}
+func (c commentCursor) place() (time.Time, string) { return c.At, c.ID }
 
-// readCommentCursor returns what String wrote for the work item or thread, or UnknownCursor.
+// readCommentCursor returns the cursor for the work item or thread, or UnknownCursor.
 func readCommentCursor(cursor, of string) (commentCursor, error) {
-	document, err := base64.RawURLEncoding.DecodeString(cursor)
+	c, err := readPlaceCursor[commentCursor](cursor)
 	if err != nil {
-		return commentCursor{}, UnknownCursor
+		return commentCursor{}, err
 	}
-	var c commentCursor
-	if json.Unmarshal(document, &c) != nil || c.Of != of || !datable(c.At) {
-		return commentCursor{}, UnknownCursor
-	}
-	if _, valid := canonicalID(c.ID); !valid {
+	if c.Of != of {
 		return commentCursor{}, UnknownCursor
 	}
 	return c, nil
@@ -192,12 +181,12 @@ func readCommentCursor(cursor, of string) (commentCursor, error) {
 // repliesAfter that for what comes after the last one.
 func repliesBefore(comments []Comment) string {
 	first := comments[0]
-	return commentCursor{Of: first.ThreadID, Backwards: true, At: first.CreatedAt, ID: first.ID}.String()
+	return writePlaceCursor(commentCursor{Of: first.ThreadID, Backwards: true, At: first.CreatedAt, ID: first.ID})
 }
 
 func repliesAfter(comments []Comment) string {
 	last := comments[len(comments)-1]
-	return commentCursor{Of: last.ThreadID, At: last.CreatedAt, ID: last.ID}.String()
+	return writePlaceCursor(commentCursor{Of: last.ThreadID, At: last.CreatedAt, ID: last.ID})
 }
 
 // discussion is a work item that the actor may view, for what they do with its comments.

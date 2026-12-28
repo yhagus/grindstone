@@ -178,7 +178,7 @@ _Avoid_ Saved search
 
 **Notification** — A message to one person about one event that concerns them. It has its own read, snoozed and archived state, apart from the work.
 
-**Digest** — One mail a day with the unread notifications of a person in a workspace, for the events they chose for it.
+**Digest** — One mail a day with the unread notifications of a person in a workspace, for the events they chose for it. When its hour is in their Quiet Hours, it leaves at the end of these.
 
 **Quiet Hours** — The part of each day in which nothing interrupts a person outside the application. What would leave then waits until they end, while the Inbox goes on.
 

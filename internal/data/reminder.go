@@ -9,9 +9,6 @@ import (
 	"grindstone/internal/biz"
 )
 
-// localTimeLayout is that of biz.Reminder.LocalTime.
-const localTimeLayout = "2006-01-02T15:04"
-
 type reminder struct {
 	ID, WorkspaceID, UserID string
 	Note                    string
@@ -25,13 +22,13 @@ type reminder struct {
 }
 
 func newReminder(r biz.Reminder) (reminder, error) {
-	local, err := time.Parse(localTimeLayout, r.LocalTime)
+	local, err := time.Parse(biz.LocalTimeLayout, r.LocalTime)
 	return reminder{ID: r.ID, WorkspaceID: r.WorkspaceID, UserID: r.UserID, Note: r.Note, LocalTime: local, TimeZone: r.TimeZone, DueAt: r.DueAt,
 		Source: nullable(string(r.SourceKind)), ItemID: nullable(r.ItemID), CommentID: nullable(r.CommentID), CreatedAt: r.CreatedAt}, err
 }
 
 func (row reminder) entity() biz.Reminder {
-	return biz.Reminder{ID: row.ID, WorkspaceID: row.WorkspaceID, UserID: row.UserID, Note: row.Note, LocalTime: row.LocalTime.Format(localTimeLayout), TimeZone: row.TimeZone,
+	return biz.Reminder{ID: row.ID, WorkspaceID: row.WorkspaceID, UserID: row.UserID, Note: row.Note, LocalTime: row.LocalTime.Format(biz.LocalTimeLayout), TimeZone: row.TimeZone,
 		DueAt: row.DueAt, SourceKind: biz.ReminderSourceKind(valueOf(row.Source)), ItemID: valueOf(row.ItemID), CommentID: valueOf(row.CommentID),
 		CreatedAt: row.CreatedAt, DeliveredAt: row.DeliveredAt}
 }

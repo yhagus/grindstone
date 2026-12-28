@@ -38,10 +38,7 @@ async function createDiscussion(request: APIRequestContext) {
 
 for (const text of COMMENT_LANGUAGES) {
   test.describe(`with a browser in ${text.locale}`, () => {
-    test("two people discuss, resolve and clean up a thread in two browsers", async ({
-      browser,
-      request,
-    }) => {
+    test("two people write, react and edit in two browsers", async ({ browser, request }) => {
       const { ada, ben, place, path } = await createDiscussion(request);
       const { page: adaPage } = await openLive(browser, ada, path, text);
       const { page: benPage } = await openLive(browser, ben, path, text);
@@ -91,6 +88,21 @@ for (const text of COMMENT_LANGUAGES) {
       await benView.edit.pressSequentially("Finished now");
       await benView.save.click();
       await expect(adaView.comment("Finished now")).toContainText(text.edited);
+    });
+
+    test("a resolved thread opens again, and replies outlive its first comment", async ({
+      browser,
+      request,
+    }) => {
+      const { ada, ben, place, path } = await createDiscussion(request);
+      const [first] = await createComments(request, place, ada, ["Is it ready"]);
+      await createComments(request, place, ben, ["Finished now"], first?.id);
+      await createComments(request, place, ada, ["Take your time"], first?.id);
+      const { page: adaPage } = await openLive(browser, ada, path, text);
+      const { page: benPage } = await openLive(browser, ben, path, text);
+      const adaView = discussionOf(adaPage, text);
+      const benView = discussionOf(benPage, text);
+      const question = benView.comment("ready");
 
       const thread = adaView.comment("ready");
       await thread.getByRole("button", { name: text.resolve }).click();
@@ -100,7 +112,6 @@ for (const text of COMMENT_LANGUAGES) {
       await expect(question).not.toContainText(text.resolvedBy(ada.name));
       await expect(benView.entries(text.entries.reopened)).toHaveCount(1);
 
-      // The replies outlive the comment that started the thread.
       await deleteComment(adaPage, thread, ada.name, text);
       await expect(benView.comments).toHaveText([
         new RegExp(text.deleted.replace(".", "\\.")),

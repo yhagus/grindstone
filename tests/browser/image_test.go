@@ -5,6 +5,7 @@ package browser_test
 import (
 	"io"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -92,16 +93,16 @@ func (a *app) startOneOrigin(t *testing.T, apiPort *port) (*packagedWeb, site) {
 	t.Helper()
 	web := a.startWebImage(t, apiPort, "")
 	origin := "http://localhost:" + web.port
-	return web, site{webURL: origin, apiURL: origin}
+	return web, site{webURL: origin, apiURL: origin, storageHost: "localhost"}
 }
 
-// startSplitHosts runs the web image with a host for the application and
-// another for the API on the same site. The API itself is not started.
+// startSplitHosts runs the web image with a host each for the application, the
+// API and the files on the same site. The API itself is not started.
 func (a *app) startSplitHosts(t *testing.T, apiPort *port) (*packagedWeb, site) {
 	t.Helper()
 	apiURL := "http://api.grindstone.localhost:" + apiPort.number
 	web := a.startWebImage(t, apiPort, apiURL)
-	return web, site{webURL: "http://app.grindstone.localhost:" + web.port, apiURL: apiURL}
+	return web, site{webURL: "http://app.grindstone.localhost:" + web.port, apiURL: apiURL, storageHost: "files.grindstone.localhost"}
 }
 
 // oneOriginSettings trusts no other origin, because the application needs none.
@@ -117,7 +118,7 @@ func (a *app) serveOneOrigin(t *testing.T, g group) site {
 	t.Helper()
 	apiPort := reservePort(t)
 	_, s := a.startOneOrigin(t, apiPort)
-	a.serveAPI(t, g.name, apiPort, append(oneOriginSettings(s), g.settings...)...)
+	a.serveAPI(t, g.name, apiPort, slices.Concat(oneOriginSettings(s), []string{a.prepareStorage(t, s)}, g.settings)...)
 	return s
 }
 
@@ -125,7 +126,7 @@ func (a *app) serveSplitHosts(t *testing.T, g group) site {
 	t.Helper()
 	apiPort := reservePort(t)
 	_, s := a.startSplitHosts(t, apiPort)
-	a.serveAPI(t, g.name, apiPort, append(splitHostSettings(s), g.settings...)...)
+	a.serveAPI(t, g.name, apiPort, slices.Concat(splitHostSettings(s), []string{a.prepareStorage(t, s)}, g.settings)...)
 	return s
 }
 

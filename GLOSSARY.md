@@ -74,6 +74,8 @@ _Avoid_ Issue, ticket, task
 
 **Relationship** — A named link between work items, such as Blocks or Relates to. A link can have a different meaning when read in the opposite direction.
 
+**Attachment** — A private file of a work item. Others see it once its upload is confirmed.
+
 **Activity History** — The chronological record of who or what changed a work item and when.
 
 **Workflow** — A reusable set of statuses and directed transitions that describes how work progresses in a workspace.

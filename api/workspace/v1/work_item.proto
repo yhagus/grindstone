@@ -49,6 +49,16 @@ service WorkItemService {
     option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/parent" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // ArchiveWorkItem sets a work item aside with every sub-item that is not archived yet.
+  rpc ArchiveWorkItem(ArchiveWorkItemRequest) returns (WorkItemView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/archive" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.
+  rpc UnarchiveWorkItem(UnarchiveWorkItemRequest) returns (WorkItemView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/unarchive" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc ListSubItems(ListSubItemsRequest) returns (ListSubItemsResponse) {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/sub-items"};
     option (api.policy.v1.access) = {staff: true};
@@ -257,6 +267,7 @@ message ListWorkItemsRequest {
   optional string query = 4 [(buf.validate.field).string.max_len = 200];
   optional int32 page = 5 [(buf.validate.field).int32.gte = 1];
   optional int32 limit = 6 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  optional bool archived = 7;
 }
 message ListWorkItemsResponse {
   // The newest first.
@@ -373,6 +384,19 @@ message ChangeWorkItemParentRequest {
     (buf.validate.field).required = true,
     (buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"
   ];
+}
+
+message ArchiveWorkItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // updated_at of the WorkItemView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+}
+message UnarchiveWorkItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // updated_at of the WorkItemView that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
 }
 
 message ListSubItemsRequest {

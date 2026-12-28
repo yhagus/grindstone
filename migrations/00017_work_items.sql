@@ -102,8 +102,12 @@ ALTER TABLE projects ADD COLUMN next_item_number integer NOT NULL DEFAULT 1;
 -- For the references of work items, which name no workflow.
 ALTER TABLE workflow_statuses ADD CONSTRAINT workflow_statuses_id_key UNIQUE (workspace_id, id);
 
+-- A deletion can take a work item with its sub-items.
+ALTER TABLE deletions DROP CONSTRAINT deletions_resource_kind_check;
+ALTER TABLE deletions ADD CONSTRAINT deletions_resource_kind_check CHECK (resource_kind IN ('project', 'folder', 'list', 'work_item'));
+
 -- The status is one of the effective workflow of the list. deletion_id marks what went to
--- the Trash with the list, as it does for the list itself. parent_id leads to a work item of
+-- the Trash, with its list or with a work item above it or itself. parent_id leads to a work item of
 -- any list of the project and never in a circle, which the application checks.
 CREATE TABLE work_items (
     id uuid PRIMARY KEY,
@@ -316,14 +320,21 @@ CREATE INDEX work_item_templates_project_idx ON work_item_templates (workspace_i
 INSERT INTO role_permissions (role_id, permission)
 SELECT roles.id, added.permission
 FROM roles
-CROSS JOIN (VALUES ('work_item.configure'), ('field.manage')) AS added (permission)
+CROSS JOIN (VALUES ('work_item.configure'), ('field.manage'), ('work_item.archive'), ('work_item.delete')) AS added (permission)
 JOIN role_permissions AS held ON held.role_id = roles.id AND held.permission = 'workspace.update'
 WHERE roles.workspace_id IS NOT NULL AND roles.preset IN ('owner', 'admin')
+ON CONFLICT DO NOTHING;
+-- Neither does one that lost the right to create work.
+INSERT INTO role_permissions (role_id, permission)
+SELECT roles.id, 'work_item.archive'
+FROM roles
+JOIN role_permissions AS held ON held.role_id = roles.id AND held.permission = 'work_item.create'
+WHERE roles.workspace_id IS NOT NULL AND roles.preset = 'member'
 ON CONFLICT DO NOTHING;
 
 -- +goose Down
 -- The former code does not know them, in whatever role they are.
-DELETE FROM role_permissions WHERE permission IN ('work_item.configure', 'field.manage');
+DELETE FROM role_permissions WHERE permission IN ('work_item.configure', 'field.manage', 'work_item.archive', 'work_item.delete');
 
 DROP TABLE work_item_templates;
 DROP TABLE work_item_drafts;
@@ -341,6 +352,10 @@ DROP TABLE work_item_keys;
 DROP TABLE work_item_labels;
 DROP TABLE work_item_assignees;
 DROP TABLE work_items;
+-- What they took is gone with the work items.
+DELETE FROM deletions WHERE resource_kind = 'work_item';
+ALTER TABLE deletions DROP CONSTRAINT deletions_resource_kind_check;
+ALTER TABLE deletions ADD CONSTRAINT deletions_resource_kind_check CHECK (resource_kind IN ('project', 'folder', 'list'));
 ALTER TABLE workflow_statuses DROP CONSTRAINT workflow_statuses_id_key;
 ALTER TABLE projects DROP COLUMN next_item_number;
 DROP TABLE field_activations;

@@ -128,7 +128,8 @@ type newItemReader interface {
 
 // findNewItemPlace returns the list with id. It returns NotFound unless the actor reaches
 // it, Forbidden without CreateWorkItem or, there, the right to edit one of the fields that n
-// needs or the sub-items of its parent, ProjectArchived, and ListWithoutWorkflow.
+// needs or the sub-items of its parent, ProjectArchived, WorkItemArchived for the parent, and
+// ListWithoutWorkflow.
 func findNewItemPlace(ctx context.Context, r newItemReader, actor Actor, workspaceID, id string, n NewWorkItem) (newItemPlace, error) {
 	place, err := findItemPlace(ctx, r, workspaceID, id)
 	if err != nil {
@@ -168,6 +169,9 @@ func findNewItemPlace(ctx context.Context, r newItemReader, actor Actor, workspa
 		}
 	}
 	if err := p.project.requireActive(); err != nil {
+		return newItemPlace{}, err
+	}
+	if err := requireUnarchived(p.parent); err != nil {
 		return newItemPlace{}, err
 	}
 	workflowID, source := p.project.effectiveWorkflowID(p.list)
@@ -278,7 +282,7 @@ func (n NewWorkItem) editedFields(ctx context.Context, p newItemPlace, rights De
 // key of the project. It needs CreateWorkItem at the list, which covers the title, the type
 // and the status, EditSubItems on the parent, which gets an entry in its history too, and
 // EditWorkItemField for any other value, with the actor as the creator.
-// It returns NotFound for a list that the actor does not reach, ProjectArchived,
+// It returns NotFound for a list that the actor does not reach, ProjectArchived, WorkItemArchived for the parent,
 // ListWithoutWorkflow, WorkItemDraftUsed and, joined, InvalidInitialStatus, UnavailableParent, what WorkItemValues.valued does,
 // and RefusedValues for the required custom fields that would stay without a value.
 func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID string, n NewWorkItem) (_ ReachedWorkItem, err error) {

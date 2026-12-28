@@ -96,6 +96,8 @@ func TestDatabase(t *testing.T) {
 	t.Run("relationships", testRelationships)
 	t.Run("sub-items", testSubItems)
 	t.Run("work item moves", testWorkItemMoves)
+	t.Run("archived work items", testArchivedWorkItems)
+	t.Run("deleted work items", testDeletedWorkItems)
 	t.Run("work item drafts", testWorkItemDrafts)
 	t.Run("work item templates", testWorkItemTemplates)
 	t.Run("found work items", testFoundWorkItems)

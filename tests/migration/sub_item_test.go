@@ -1,6 +1,7 @@
 package migration_test
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -38,6 +39,7 @@ func testSubItems(t *testing.T) {
 	t.Run("the policy of a parent", func(t *testing.T) { testParentPolicies(t, a) })
 	t.Run("required sub-items", func(t *testing.T) { testRequiredSubItems(t, a) })
 	t.Run("what counts as unfinished", func(t *testing.T) { testCountedSubItems(t, a) })
+	t.Run("many unfinished", func(t *testing.T) { testManyUnfinished(t, a) })
 	t.Run("a parent in the Trash", func(t *testing.T) { testTrashedParents(t, a) })
 	t.Run("another parent meanwhile", func(t *testing.T) { testParentsBesideTrash(t, a) })
 	t.Run("a purged parent", func(t *testing.T) { testPurgedParents(t, a) })
@@ -383,8 +385,8 @@ type unfinishedDetail struct {
 	Errors             []string
 	Requirement        *requirement
 	UnfinishedSubItems *struct {
-		Items       []struct{ ID, Key, Title string }
-		HiddenCount int
+		Items              []struct{ ID, Key, Title string }
+		Total, HiddenCount int
 	}
 }
 
@@ -397,9 +399,9 @@ func requireUnfinished(t *testing.T, body []byte, need *requirement, hidden int,
 		want = unfinishedDetail{Field: "statusId", Errors: []string{"Finish all sub-items"}, Requirement: need}
 	}
 	want.UnfinishedSubItems = &struct {
-		Items       []struct{ ID, Key, Title string }
-		HiddenCount int
-	}{Items: []struct{ ID, Key, Title string }{}, HiddenCount: hidden}
+		Items              []struct{ ID, Key, Title string }
+		Total, HiddenCount int
+	}{Items: []struct{ ID, Key, Title string }{}, Total: len(visible), HiddenCount: hidden}
 	for _, i := range visible {
 		want.UnfinishedSubItems.Items = append(want.UnfinishedSubItems.Items, struct{ ID, Key, Title string }{i.ID, i.Key, i.Title})
 	}
@@ -536,7 +538,7 @@ func testCountedSubItems(t *testing.T, a identityAdmin) {
 	h.accept(t, "")
 	h.state.PlaceWorkItem(t, foreign.ID, elsewhere.ID, other.status(t, "Done"))
 	// An archived one counts, and one in the Trash does not until it returns.
-	h.state.ArchiveWorkItem(t, foreign.ID)
+	h.shelve(t, h.owner, h.readItem(t, h.owner, foreign.ID), true, 200, "")
 	h.requireSubItems(t, h.owner, h.parent.ID, 0, 2, "Visible", "Hidden", "Foreign")
 	requireUnfinished(t, h.refuse(t, h.worker, "", "TRANSITION_CONFIRMATION_REQUIRED"), nil, 0, foreign)
 	deletion := h.discard(t, h.owner, "list", elsewhere.ID)
@@ -545,8 +547,23 @@ func testCountedSubItems(t *testing.T, a identityAdmin) {
 	h.restore(t, h.owner, deletion, "", 204, "")
 	h.refuse(t, h.worker, "", "TRANSITION_CONFIRMATION_REQUIRED")
 	// A sub-item that leaves counts no longer.
+	h.shelve(t, h.owner, h.readItem(t, h.owner, foreign.ID), false, 200, "")
 	h.nest(t, h.owner, h.readItem(t, h.owner, foreign.ID), below.ID, 200, "")
 	h.accept(t, "")
+}
+
+// testManyUnfinished requires that a refusal names the first fifty and counts the rest.
+func testManyUnfinished(t *testing.T, a identityAdmin) {
+	h := a.newHousehold(t, "nest-many", "MANY")
+	last := ""
+	for n := range 50 {
+		last = h.newItem(t, h.list.ID, fmt.Sprintf("Step %d", n+1), childOf(h.parent.ID)).Title
+	}
+	b := h.refuse(t, h.worker, "", "TRANSITION_CONFIRMATION_REQUIRED")
+	got := decoded[struct{ Details []unfinishedDetail }](t, b).Details[0].UnfinishedSubItems
+	if len(got.Items) != 50 || got.Items[0].Title != "Visible" || got.Items[49].Title != "Step 49" || got.Total != 51 || got.HiddenCount != 1 || last != "Step 50" {
+		t.Errorf("the question is %s, want Visible to Step 49 of 51 and a hidden one", b)
+	}
 }
 
 // lineage is a chain of work items with a parent and a sub-item around the one that goes to

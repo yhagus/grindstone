@@ -192,7 +192,7 @@ func describe(err error) problem {
 		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
 		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
-		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle,
+		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
 		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems,
@@ -259,7 +259,7 @@ func unmappedDetails(unmapped biz.UnmappedMove) []detail {
 }
 
 func describeUnfinished(s biz.UnfinishedSubItems) *unfinishedSubItems {
-	described := &unfinishedSubItems{Items: make([]unfinishedSubItem, len(s.Visible)), HiddenCount: s.Hidden}
+	described := &unfinishedSubItems{Items: make([]unfinishedSubItem, len(s.Visible)), Total: s.Total, HiddenCount: s.Hidden}
 	for i, item := range s.Visible {
 		described.Items[i] = unfinishedSubItem(item)
 	}

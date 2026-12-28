@@ -220,6 +220,8 @@ type WorkItemFilter struct {
 	ProjectID, ListID string
 	// Query is a part of the title or a whole key, in any case.
 	Query string
+	// Archived chooses the work items that are set aside instead of all others.
+	Archived bool
 }
 
 // workItemReader reads one work item. One in the Trash does not exist for it. It does not
@@ -267,8 +269,7 @@ type WorkItemSnapshot interface {
 	// written in capitals, or NotFound.
 	WorkItemAt(ctx context.Context, workspaceID, identifier string, number int) (WorkItem, error)
 	// VisibleWorkItems returns limit of the work items that match and that the actor may
-	// view after offset, the newest first, and how many there are. It leaves out the
-	// archived ones.
+	// view after offset, the newest first, and how many there are.
 	VisibleWorkItems(ctx context.Context, actor Actor, workspaceID string, matching WorkItemFilter, offset, limit int) ([]WorkItem, int, error)
 	// StaffMembers returns the members of the workspace with an enabled Staff identity
 	// whose name or address contains query in any case, by name.
@@ -292,6 +293,7 @@ type WorkItemWriter interface {
 	workItemReader
 	relationshipWriter
 	hierarchyWriter
+	itemArchiver
 	workItemMover
 	navigationReader
 	draftEnder

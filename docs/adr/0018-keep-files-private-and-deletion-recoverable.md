@@ -12,4 +12,8 @@ Check access on each request for a signed download URL. Revocation immediately p
 
 Archiving sets work aside for reference. Deleting a recoverable record moves it to [Trash](../../GLOSSARY.md#views-and-collaboration) for a configurable retention period, initially 30 days. Support restoration of an individual record or a deleted hierarchy.
 
+A work item takes its sub-items along to the archive and to Trash. What went there earlier keeps its own boundary, so restoring the parent never revives it. Whoever archives, deletes, restores or purges needs the right and a view of every work item that comes along. Otherwise the whole request is refused, without telling which one stands in the way. An archived work item is read only.
+
+Permanent deletion of a work item removes its values, links and history. Its keys stay reserved, and the histories of other work items keep their entries, which then show a hidden work item.
+
 Require explicit permission for manual permanent deletion. Schedule cleanup after retention expires. Preserve historical activity, unrelated records and the files needed to restore retained content. For example, deleting a project folder must leave attachments recoverable while its work items remain in Trash.

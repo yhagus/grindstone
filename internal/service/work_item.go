@@ -67,7 +67,7 @@ func (s *WorkItemService) ListAssignableMembers(ctx context.Context, in *v1.List
 
 func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItemsRequest) (*v1.ListWorkItemsResponse, error) {
 	page, limit := in.GetPage(), in.GetLimit()
-	matching := biz.WorkItemFilter{ProjectID: in.GetProjectId(), ListID: in.GetListId(), Query: in.GetQuery()}
+	matching := biz.WorkItemFilter{ProjectID: in.GetProjectId(), ListID: in.GetListId(), Query: in.GetQuery(), Archived: in.GetArchived()}
 	items, total, err := s.Items.WorkItems(ctx, CurrentActor(ctx), in.WorkspaceId, matching, int(page-1)*int(limit), int(limit))
 	if err != nil {
 		return nil, err
@@ -109,6 +109,14 @@ func (s *WorkItemService) UpdateWorkItem(ctx context.Context, in *v1.UpdateWorkI
 
 func (s *WorkItemService) ChangeWorkItemParent(ctx context.Context, in *v1.ChangeWorkItemParentRequest) (*v1.WorkItemView, error) {
 	return workItemReply(s.Items.ChangeParent(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.UpdatedAt.AsTime(), in.GetParentId()))
+}
+
+func (s *WorkItemService) ArchiveWorkItem(ctx context.Context, in *v1.ArchiveWorkItemRequest) (*v1.WorkItemView, error) {
+	return workItemReply(s.Items.Archive(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.UpdatedAt.AsTime()))
+}
+
+func (s *WorkItemService) UnarchiveWorkItem(ctx context.Context, in *v1.UnarchiveWorkItemRequest) (*v1.WorkItemView, error) {
+	return workItemReply(s.Items.Unarchive(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.UpdatedAt.AsTime()))
 }
 
 func (s *WorkItemService) ListSubItems(ctx context.Context, in *v1.ListSubItemsRequest) (*v1.ListSubItemsResponse, error) {

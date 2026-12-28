@@ -150,7 +150,8 @@ type parentReader interface {
 //
 // Whoever holds the rights needs none to view the work item, see ReachedWorkItem.Viewable.
 // ChangeParent returns, in this order, NotFound and Forbidden, WorkItemChanged,
-// ProjectArchived, UnavailableParent as findParent does, and ParentCycle.
+// ProjectArchived, WorkItemArchived for one of the three, UnavailableParent as findParent
+// does, and ParentCycle.
 func (uc WorkItemUsecase) ChangeParent(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, parentID string) (_ ReachedWorkItem, err error) {
 	id, parentID = strings.ToLower(id), strings.ToLower(parentID)
 	event := AuditEvent{Action: AuditWorkItemChangeParent, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"item_id": id, "parent_id": parentID}}
@@ -179,10 +180,10 @@ func (uc WorkItemUsecase) ChangeParent(ctx context.Context, actor Actor, workspa
 		former := before.Parent
 		// Of a hidden parent the actor may not learn that they named it.
 		unchanged := before.Viewable() && parentID == former.ID && (parentID == "" || !before.hides(parentID))
-		var next WorkItem
+		var leaving, next WorkItem
 		var unavailable error
 		if !unchanged {
-			if err := requireSubItemRights(ctx, w, actor, before); err != nil {
+			if leaving, err = requireSubItemRights(ctx, w, actor, before); err != nil {
 				return err
 			}
 			if parentID != "" {
@@ -198,6 +199,9 @@ func (uc WorkItemUsecase) ChangeParent(ctx context.Context, actor Actor, workspa
 			return WorkItemChanged
 		}
 		if err := requireActiveProjects(ctx, w, before.WorkItem); err != nil {
+			return err
+		}
+		if err := requireUnarchived(before.WorkItem, leaving, next); err != nil {
 			return err
 		}
 		if unavailable != nil {
@@ -225,25 +229,25 @@ func (uc WorkItemUsecase) ChangeParent(ctx context.Context, actor Actor, workspa
 	return saved, nil
 }
 
-// requireSubItemRights returns Forbidden unless the actor may edit the sub-items of i and of
-// its present parent.
-func requireSubItemRights(ctx context.Context, w WorkItemWriter, actor Actor, i ReachedWorkItem) error {
+// requireSubItemRights returns the present parent of i, empty for none and for one in the
+// Trash. It returns Forbidden unless the actor may edit the sub-items of i and of the parent.
+func requireSubItemRights(ctx context.Context, w WorkItemWriter, actor Actor, i ReachedWorkItem) (WorkItem, error) {
 	needed := WorkItemChange{SubItems: true}.Actions()
 	if err := i.rights.requireAll(needed); err != nil {
-		return err
+		return WorkItem{}, err
 	}
 	if i.Parent.ID == "" || i.Parent.Trashed {
-		return nil
+		return WorkItem{}, nil
 	}
 	parent, err := w.WorkItem(ctx, i.WorkspaceID, i.Parent.ID)
 	if err != nil {
-		return err
+		return WorkItem{}, err
 	}
 	state, err := w.ActorAccess(ctx, actor, i.WorkspaceID, parent.ScopeID)
 	if err != nil {
-		return err
+		return WorkItem{}, err
 	}
-	return state.DecideOn(actor.UserID, parent.resource()).requireAll(needed)
+	return parent, state.DecideOn(actor.UserID, parent.resource()).requireAll(needed)
 }
 
 // requireNoCycle returns ParentCycle when the work item with parentID, which can be empty, is

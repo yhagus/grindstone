@@ -2,6 +2,7 @@ package biz
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -12,24 +13,33 @@ const (
 	TrashedProject TrashKind = "project"
 	TrashedFolder            = TrashKind(FolderNode)
 	TrashedList              = TrashKind(ListNode)
+	// TrashedWorkItem is a work item with the sub-items that were not in the Trash yet.
+	TrashedWorkItem TrashKind = "work_item"
 )
 
 // operations returns those of a folder or list. A project has only the ones of a
-// deletion here, because it returns to no parent.
+// deletion here, because it returns to no parent, and a work item the permissions of a
+// deletion and of the return to its list.
 func (k TrashKind) operations() nodeOperations {
-	if k == TrashedProject {
+	switch k {
+	case TrashedProject:
 		return nodeOperations{delete: DeleteProject, auditDelete: AuditProjectDelete}
+	case TrashedWorkItem:
+		return nodeOperations{create: CreateWorkItem, delete: DeleteWorkItem, auditDelete: AuditWorkItemDelete}
+	default:
+		return NodeKind(k).operations()
 	}
-	return NodeKind(k).operations()
 }
 
-// Deletion is what went to the Trash together: a project, folder or list and
-// everything in it that was not there before. What was deleted earlier keeps a
+// Deletion is what went to the Trash together: a project, folder, list or work item and
+// everything in or below it that was not there before. What was deleted earlier keeps a
 // Deletion of its own.
 type Deletion struct {
 	ID, WorkspaceID, ProjectID string
 	Kind                       TrashKind
-	// ResourceID is what was deleted, the project itself for a TrashedProject.
+	// ResourceID is what was deleted, the project itself for a TrashedProject. A purge that
+	// removes a work item but not all that went with it leaves the rest with deletions of
+	// their own.
 	ResourceID string
 	// DeletedBy is empty once the user is deleted.
 	DeletedBy string
@@ -44,7 +54,11 @@ func (d Deletion) purgeAt(days int) time.Time {
 // details describes d for the audit trail.
 func (d Deletion) details() map[string]any {
 	details := map[string]any{"project_id": d.ProjectID, "deletion_id": d.ID}
-	if d.Kind != TrashedProject {
+	switch d.Kind {
+	case TrashedProject:
+	case TrashedWorkItem:
+		details["item_id"] = d.ResourceID
+	default:
 		details[string(d.Kind)+"_id"] = d.ResourceID
 	}
 	return details
@@ -57,6 +71,17 @@ type TrashedResource struct {
 	// ParentID is the folder that held a folder or list, empty at the root.
 	ParentID                   string
 	ProjectName, DeletedByName string
+	// Key is the current one of a work item, and Items are the work items that went with it,
+	// itself included. Both are empty for anything else.
+	Key   string
+	Items []TrashedItem
+}
+
+// TrashedItem is a work item in the Trash as it decides about access.
+type TrashedItem struct {
+	Resource
+	// ListTrashed reports whether its list is there too.
+	ListTrashed bool
 }
 
 // node returns the folder or list as it was.
@@ -70,6 +95,43 @@ func (r TrashedResource) scopeID() string {
 		return r.ResourceID
 	}
 	return r.node().ScopeID()
+}
+
+// reaches reports whether the user may know of r in the Trash.
+func (s AccessState) reaches(userID string, r TrashedResource) bool {
+	if r.Kind != TrashedWorkItem {
+		return s.Decide(userID, r.scopeID()).Reaches()
+	}
+	return s.decideOnTrashed(userID, r).Allows(ViewWorkItem)
+}
+
+// decideOnTrashed resolves the access of the user to what r deleted, without what went with
+// it.
+func (s AccessState) decideOnTrashed(userID string, r TrashedResource) Decision {
+	for _, i := range r.Items {
+		if i.ID == r.ResourceID {
+			return s.DecideOn(userID, i.Resource)
+		}
+	}
+	return s.Decide(userID, r.scopeID())
+}
+
+// requireTrashedItems returns Forbidden unless the user, who may view the work item that r
+// deleted, holds permissions there. It returns HiddenSubItems unless they may also view each
+// one that went with it and hold them there.
+func (s AccessState) requireTrashedItems(userID string, r TrashedResource, permissions ...string) error {
+	allowsAll := func(d Decision) bool {
+		return !slices.ContainsFunc(permissions, func(p string) bool { return !d.Allows(p) })
+	}
+	if !allowsAll(s.decideOnTrashed(userID, r)) {
+		return Forbidden
+	}
+	for _, i := range r.Items {
+		if d := s.DecideOn(userID, i.Resource); !d.Allows(ViewWorkItem) || !allowsAll(d) {
+			return HiddenSubItems
+		}
+	}
+	return nil
 }
 
 // TrashItem is a TrashedResource with what the user who asked may do with it.
@@ -116,6 +178,8 @@ type TrashWriter interface {
 	trashReader
 	treeReader
 	nodePlacer
+	workItemReader
+	branchReader
 	OutboxWriter
 	// DeletionWorkspace returns the ID of the workspace that has the deletion, or
 	// NotFound.
@@ -131,13 +195,20 @@ type TrashWriter interface {
 	Trash(ctx context.Context, d Deletion) error
 	// Untrash ends d. Everything it took is back at its former place.
 	Untrash(ctx context.Context, d Deletion) error
+	// TrashWorkItems is Trash for a TrashedWorkItem that takes the work items with ids. Each
+	// gets a later UpdatedAt and an entry in its history.
+	TrashWorkItems(ctx context.Context, d Deletion, ids []string) ([]RecordedActivity, error)
+	// UntrashWorkItems is Untrash for a TrashedWorkItem. Each work item gets a later UpdatedAt
+	// and an entry in its history.
+	UntrashWorkItems(ctx context.Context, d Deletion, actorID string, at time.Time) ([]RecordedActivity, error)
 	// EndParents makes each work item top-level that stays after the purge of d while its
 	// parent does not, also one that is in the Trash because of another deletion. Each gets a
 	// later UpdatedAt and an entry in its history. actorID is empty for nobody. Call it before
 	// Purge.
 	EndParents(ctx context.Context, d Deletion, actorID string, at time.Time) ([]RecordedActivity, error)
-	// Purge removes what d deleted and everything below for good, also what was
-	// deleted there earlier, with the scopes and all that refers to them.
+	// Purge removes what d deleted and everything in it for good, also what was
+	// deleted there earlier, with the scopes and all that refers to them. For a
+	// TrashedWorkItem these are the work items that it took and no others.
 	Purge(ctx context.Context, d Deletion) error
 	// SetTrashRetention stores how many days the workspace keeps what was deleted.
 	SetTrashRetention(ctx context.Context, workspaceID string, days int) error

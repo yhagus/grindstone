@@ -349,9 +349,9 @@ func (s *valueStarter) startParent(ctx context.Context) error {
 		s.started.HiddenDropped = true
 		return nil
 	}
-	_, err = findParent(ctx, s.reader, s.actor, workspaceID, s.place.project.ID, id)
+	parent, err := findParent(ctx, s.reader, s.actor, workspaceID, s.place.project.ID, id)
 	switch {
-	case errors.Is(err, UnavailableParent) || errors.Is(err, Forbidden):
+	case errors.Is(err, UnavailableParent) || errors.Is(err, Forbidden) || parent.ArchivedAt != nil:
 		s.drop(ParentField, visible[0].Title)
 	case err != nil:
 		return err

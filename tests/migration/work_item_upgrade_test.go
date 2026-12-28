@@ -38,16 +38,18 @@ func TestWorkItemUpgrade(t *testing.T) {
 	working := []string{"list.create", "project.create", "project.delete", "trash.purge", "work_item.create", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.view", "workflow.manage"}
 	roles := []upgraded{
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e1", Name: "Boss", Preset: "owner", Permissions: []string{"folder.view", "project.update", "workspace.update"}},
-			workspaceID, []string{"field.manage", "folder.view", "project.update", "work_item.configure", "workspace.update"}},
+			workspaceID, []string{"field.manage", "folder.view", "project.update", "work_item.archive", "work_item.configure", "work_item.delete", "workspace.update"}},
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e2", Name: "Admin", Preset: "admin", Permissions: []string{"workspace.update"}},
-			workspaceID, []string{"field.manage", "work_item.configure", "workspace.update"}},
+			workspaceID, []string{"field.manage", "work_item.archive", "work_item.configure", "work_item.delete", "workspace.update"}},
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e3", Name: "Member", Preset: "member", Permissions: []string{"work_item.create", "workspace.update"}},
-			workspaceID, []string{"work_item.create", "workspace.update"}},
+			workspaceID, []string{"work_item.archive", "work_item.create", "workspace.update"}},
 		// A custom role is no preset, whatever it grants.
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e4", Name: "Editor", Permissions: []string{"workspace.update"}},
 			workspaceID, []string{"workspace.update"}},
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e6", Name: "Worker", Permissions: working}, workspaceID, working},
-		// This preset lost workspace.update.
+		// These presets lost workspace.update or work_item.create.
+		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e7", Name: "Member", Preset: "member", Permissions: []string{"work_item.view"}},
+			customizedID, []string{"work_item.view"}},
 		{support.StoredRole{ID: "01930000-0000-7000-8000-0000000000e5", Name: "Admin", Preset: "admin", Permissions: []string{"membership.invite"}},
 			customizedID, []string{"membership.invite"}},
 	}
@@ -118,12 +120,15 @@ func TestWorkItemUpgrade(t *testing.T) {
 		s.newItem(t, listID, "Filled", "")
 		s.display(t, s.owner, workspaceID, defaultDisplay, defaultDisplay)
 		s.newDraft(t, s.owner, listID, `"title":"Used"`)
+		s.discard(t, s.owner, "work_item", s.newItem(t, listID, "Deleted", childOf(legacyItem.ID)).ID)
 		s.template(t, s.owner, "Used", `"projectId":"`+projectID+`"`, 201, "")
 	}()
 	rollBack()
 	// The former release would not know the permissions in a custom role either.
 	state.AddGrant(t, roles[3].ID, "work_item.configure", "ALL", "")
 	state.AddGrant(t, roles[3].ID, "field.manage", "ALL", "")
+	state.AddGrant(t, roles[3].ID, "work_item.archive", "ASSIGNED_TO_ME", "")
+	state.AddGrant(t, roles[3].ID, "work_item.delete", "CREATED_BY_ME", "")
 	migrate("down")
 	requireState("after the rollback", false)
 	migrate("up")

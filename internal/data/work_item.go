@@ -173,7 +173,7 @@ func likePattern(text string) string {
 // VisibleRecords does.
 func visibleWorkItems(db *gorm.DB, actor biz.Actor, workspaceID string, matching biz.WorkItemFilter) *gorm.DB {
 	query := db.Table("(?) AS visible", VisibleRecords(db, actor, workspaceID, workItemAccess)).
-		Joins("JOIN work_items ON work_items.id = visible.id").Where("work_items.archived_at IS NULL")
+		Joins("JOIN work_items ON work_items.id = visible.id").Where("(work_items.archived_at IS NOT NULL) = ?", matching.Archived)
 	if matching.ProjectID != "" {
 		query = query.Where("work_items.project_id = ?", matching.ProjectID)
 	}

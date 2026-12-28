@@ -208,10 +208,10 @@ type NewRelationship struct {
 }
 
 // Link connects the work item with id to another one of the workspace as n says. The history
-// of both gets an entry. The actor has to view both and to hold EditItemRelationships on
-// them. Link returns, in this order, NotFound and Forbidden about the work item with id,
+// of both gets an entry. The actor needs EditItemRelationships on both and has to view the
+// other one, but not the first, see ReachedWorkItem.Viewable. Link returns, in this order, NotFound and Forbidden about the work item with id,
 // UnavailableLinkedItem for another one that the actor may not view, Forbidden there,
-// ProjectArchived for either, UnknownRelationshipKind, RelationshipExists and
+// ProjectArchived and WorkItemArchived for either, UnknownRelationshipKind, RelationshipExists and
 // RelationshipLimit.
 func (uc WorkItemUsecase) Link(ctx context.Context, actor Actor, workspaceID, id string, n NewRelationship) (_ LinkedWorkItem, err error) {
 	id, n.KindID, n.ItemID = strings.ToLower(id), strings.ToLower(n.KindID), strings.ToLower(n.ItemID)
@@ -228,7 +228,7 @@ func (uc WorkItemUsecase) Link(ctx context.Context, actor Actor, workspaceID, id
 		if err != nil {
 			return err
 		}
-		item, err := requireLinkable(ctx, w, actor, workspace.ID, id)
+		item, err := findLinkStart(ctx, w, actor, workspace.ID, id)
 		if err != nil {
 			return err
 		}
@@ -251,7 +251,7 @@ func (uc WorkItemUsecase) Link(ctx context.Context, actor Actor, workspaceID, id
 		if err != nil {
 			return err
 		}
-		if err := requireActiveProjects(ctx, w, item, other); err != nil {
+		if err := requireChangeable(ctx, w, item, other); err != nil {
 			return err
 		}
 		if unknown != nil {
@@ -278,7 +278,7 @@ func (uc WorkItemUsecase) Link(ctx context.Context, actor Actor, workspaceID, id
 // Unlink ends the relationship with relationshipID of the work item with id, and tells the
 // history of both. It returns, in this order, NotFound and Forbidden about the work item
 // with id, NotFound unless it has the relationship and the actor may view the other one,
-// Forbidden there, and ProjectArchived for either.
+// Forbidden there, and ProjectArchived and WorkItemArchived for either.
 func (uc WorkItemUsecase) Unlink(ctx context.Context, actor Actor, workspaceID, id, relationshipID string) (err error) {
 	id, relationshipID = strings.ToLower(id), strings.ToLower(relationshipID)
 	event := AuditEvent{Action: AuditWorkItemUnlink, TargetType: TargetWorkspace, TargetID: workspaceID,
@@ -289,7 +289,7 @@ func (uc WorkItemUsecase) Unlink(ctx context.Context, actor Actor, workspaceID, 
 		if err != nil {
 			return err
 		}
-		item, err := requireLinkable(ctx, w, actor, workspace.ID, id)
+		item, err := findLinkStart(ctx, w, actor, workspace.ID, id)
 		if err != nil {
 			return err
 		}
@@ -305,7 +305,7 @@ func (uc WorkItemUsecase) Unlink(ctx context.Context, actor Actor, workspaceID, 
 		if err != nil {
 			return err
 		}
-		if err := requireActiveProjects(ctx, w, item, other); err != nil {
+		if err := requireChangeable(ctx, w, item, other); err != nil {
 			return err
 		}
 		if err := w.DeleteRelationship(ctx, workspace.ID, r.ID); err != nil {
@@ -315,7 +315,18 @@ func (uc WorkItemUsecase) Unlink(ctx context.Context, actor Actor, workspaceID, 
 	})
 }
 
-// requireLinkable returns the work item with id. It returns NotFound unless the actor may
+// findLinkStart returns the work item with id that a request names in its path. It returns
+// Forbidden unless the actor may edit its relationships, and NotFound when they may not even
+// view it.
+func findLinkStart(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID, id string) (WorkItem, error) {
+	i, err := w.WorkItem(ctx, workspaceID, id)
+	if err != nil {
+		return WorkItem{}, err
+	}
+	return i, RequireActions(ctx, w, actor, workspaceID, i.resource(), WorkItemChange{Relationships: true}.Actions()...)
+}
+
+// requireLinkable returns the work item with id at the other end. It returns NotFound unless the actor may
 // view it, and Forbidden unless they may edit its relationships.
 func requireLinkable(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID, id string) (WorkItem, error) {
 	i, err := w.WorkItem(ctx, workspaceID, id)

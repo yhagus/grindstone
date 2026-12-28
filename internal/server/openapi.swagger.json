@@ -97,7 +97,7 @@
     },
     {
       "name": "TrashService",
-      "description": "TrashService deletes projects, folders and lists, brings them back and removes\nthem for good."
+      "description": "TrashService deletes projects, folders, lists and work items, brings them back and\nremoves them for good."
     },
     {
       "name": "TreeService",
@@ -4627,7 +4627,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/trash/{deletionId}": {
       "delete": {
-        "description": "Removes what was deleted for good, with everything that is still in it, also deletions of their own. Needs trash.purge there. Answers 404 NOT_FOUND for what the caller may not see.",
+        "description": "Removes what was deleted for good, with everything that is still in it, also deletions of their own. Needs trash.purge there. Answers 404 NOT_FOUND for what the caller may not see. With a work item go only the sub-items that were deleted with it, and it fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller may not view or not purge one of them. The others become top-level. Its keys are never given again.",
         "operationId": "TrashService_PurgeDeletion",
         "responses": {
           "204": {
@@ -4663,7 +4663,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/trash/{deletionId}/restore": {
       "post": {
-        "description": "Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see.",
+        "description": "Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. A work item returns to its list with the sub-items that went with it, and needs work_item.delete on each and work_item.create at their lists. It fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller lacks one of these, or the view, on a sub-item, and with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash.",
         "operationId": "TrashService_RestoreDeletion",
         "responses": {
           "204": {
@@ -5035,7 +5035,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/work-item-moves": {
       "post": {
-        "description": "Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds.",
+        "description": "Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 WORK_ITEM_ARCHIVED for a named one, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds.",
         "operationId": "WorkItemMoveService_MoveWorkItems",
         "responses": {
           "200": {
@@ -5655,7 +5655,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/work-items": {
       "get": {
-        "description": "Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones. A project or list that the caller does not reach holds nothing for them.",
+        "description": "Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones, unless archived asks for them alone. A project or list that the caller does not reach holds nothing for them.",
         "operationId": "WorkItemService_ListWorkItems",
         "responses": {
           "200": {
@@ -5713,6 +5713,13 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "archived",
+            "description": "Whether to list the archived work items instead of the others. Defaults to false.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -5720,7 +5727,7 @@
         ]
       },
       "post": {
-        "description": "Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it. The draft with draftId ends together with the creation, and stays when that fails. Fails with 409 WORK_ITEM_DRAFT_USED unless the caller has that draft, so one draft becomes one work item.",
+        "description": "Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, with 409 WORK_ITEM_ARCHIVED for the parent, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it. The draft with draftId ends together with the creation, and stays when that fails. Fails with 409 WORK_ITEM_DRAFT_USED unless the caller has that draft, so one draft becomes one work item.",
         "operationId": "WorkItemService_CreateWorkItem",
         "responses": {
           "201": {
@@ -5796,8 +5803,43 @@
           "WorkItemService"
         ]
       },
+      "delete": {
+        "summary": "DeleteWorkItem takes the sub-items along that are not in the Trash yet.",
+        "description": "Moves the work item to the Trash with its sub-items at any depth. What was in the Trash before stays a deletion of its own. Needs work_item.delete on each of them. Answers 404 NOT_FOUND for a work item that the caller may neither view nor delete, and fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when they may not view or not delete one of the sub-items. An archived work item and an archived project permit it.",
+        "operationId": "TrashService_DeleteWorkItem",
+        "responses": {
+          "204": {
+            "description": "It is in the Trash."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      },
       "patch": {
-        "description": "Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item before the change, unless it has the value already. Another status needs a transition of the workflow from expectedStatusId and work_item.transition for it, and counts with the values after the change. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right for a part of the change. With all rights they get only its id and updatedAt. Fails with 409 STATUS_CHANGED when the work item left expectedStatusId, with 409 WORK_ITEM_CHANGED when it changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may stay without access, and so do work items in a custom field that the caller may not view.",
+        "description": "Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item before the change, unless it has the value already. Another status needs a transition of the workflow from expectedStatusId and work_item.transition for it, and counts with the values after the change. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right for a part of the change. With all rights they get only its id and updatedAt. Fails with 409 STATUS_CHANGED when the work item left expectedStatusId, with 409 WORK_ITEM_CHANGED when it changed after the edit started, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may stay without access, and so do work items in a custom field that the caller may not view.",
         "operationId": "WorkItemService_UpdateWorkItem",
         "responses": {
           "200": {
@@ -5896,10 +5938,58 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/archive": {
+      "post": {
+        "summary": "ArchiveWorkItem sets a work item aside with every sub-item that is not archived yet.",
+        "description": "Sets the work item aside with its sub-items at any depth that are not archived yet. All get the same archivedAt and an entry in their history. An archived work item is in no list unless one asks for it, and stays readable. Every change of it fails with 409 WORK_ITEM_ARCHIVED until it is unarchived, except a deletion and another status that comes with a workflow. Needs work_item.archive on each of them. Answers 404 NOT_FOUND for a work item that the caller may neither view nor archive, and only its id and updatedAt when they may not view it. Fails with 409 WORK_ITEM_CHANGED when it changed after the edit started, with 409 PROJECT_ARCHIVED, and with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller may not view or not archive one of the sub-items.",
+        "operationId": "WorkItemService_ArchiveWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemServiceArchiveWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent": {
       "put": {
         "summary": "ChangeWorkItemParent nests a work item below another one of its project, or below none.",
-        "description": "Nests a work item below another one of its project, in any list, or below none. Its own sub-items come along. Needs work_item.edit_sub_items on the work item, its present parent and the next one. The history of all three gets an entry and all get a later updatedAt. The present parent again is no change and needs no right. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right there. They get only its id and updatedAt then. Fails with 409 WORK_ITEM_CHANGED when the work item changed after the edit started, with 409 PROJECT_ARCHIVED, with 400 VALIDATION_FAILED on parentId for a work item of another project or one that the caller may not view, like an unknown one, and with 409 WORK_ITEM_CYCLE for the work item itself and those below it.",
+        "description": "Nests a work item below another one of its project, in any list, or below none. Its own sub-items come along. Needs work_item.edit_sub_items on the work item, its present parent and the next one. The history of all three gets an entry and all get a later updatedAt. The present parent again is no change and needs no right. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right there. They get only its id and updatedAt then. Fails with 409 WORK_ITEM_CHANGED when the work item changed after the edit started, with 409 PROJECT_ARCHIVED, with 409 WORK_ITEM_ARCHIVED for one of the three, with 400 VALIDATION_FAILED on parentId for a work item of another project or one that the caller may not view, like an unknown one, and with 409 WORK_ITEM_CYCLE for the work item itself and those below it.",
         "operationId": "WorkItemService_ChangeWorkItemParent",
         "responses": {
           "200": {
@@ -5997,6 +6087,54 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/unarchive": {
+      "post": {
+        "summary": "UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.",
+        "description": "Brings an archived work item back with the sub-items that were archived together with it. What was archived separately stays archived. For one that is not archived nothing changes. Needs work_item.archive on each of them, and fails as archiving does.",
+        "operationId": "WorkItemService_UnarchiveWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemServiceUnarchiveWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships": {
       "get": {
         "description": "Shows the relationships of a work item as it reads them, grouped by kind and direction. Of work items that the caller may not view there is only a number, and those in the Trash are left out. Answers 404 NOT_FOUND for a work item that the caller may not view.",
@@ -6036,7 +6174,7 @@
         ]
       },
       "post": {
-        "description": "Links two work items of the workspace, also of different projects. Needs work_item.view and work_item.edit_relationships on both. The history of both gets an entry and both get a later updatedAt. Answers 404 NOT_FOUND for a work item in the path that the caller may not view. Fails with 400 VALIDATION_FAILED on kindId for an unknown kind, and on itemId for a work item that the caller may not view, like an unknown one, for the work item itself and when one of the two has 200 relationships. Fails with 409 PROJECT_ARCHIVED, and with 409 RELATIONSHIP_EXISTS when they are linked like that already, for a kind that is not directional from either side.",
+        "description": "Links two work items of the workspace, also of different projects. Needs work_item.edit_relationships on both, and work_item.view on the one in itemId. The history of both gets an entry and both get a later updatedAt. Answers 404 NOT_FOUND for a work item in the path that the caller may neither view nor link. Fails with 400 VALIDATION_FAILED on kindId for an unknown kind, and on itemId for a work item that the caller may not view, like an unknown one, for the work item itself and when one of the two has 200 relationships. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED for either, and with 409 RELATIONSHIP_EXISTS when they are linked like that already, for a kind that is not directional from either side.",
         "operationId": "RelationshipService_CreateRelationship",
         "responses": {
           "201": {
@@ -6083,7 +6221,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships/{relationshipId}": {
       "delete": {
-        "description": "Ends a relationship of a work item. Needs what the creation needs, and tells the history of both. Answers 404 NOT_FOUND when the caller may not view one of the two, like for an unknown relationship. Fails with 409 PROJECT_ARCHIVED.",
+        "description": "Ends a relationship of a work item. Needs what the creation needs, and tells the history of both. Answers 404 NOT_FOUND when the caller may neither view nor link the work item in the path or may not view the other one, like for an unknown relationship. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED for either.",
         "operationId": "RelationshipService_DeleteRelationship",
         "responses": {
           "204": {
@@ -7043,6 +7181,8 @@
             "work_item.create",
             "work_item.edit_relationships",
             "work_item.edit_sub_items",
+            "work_item.archive",
+            "work_item.delete",
             "work_item.transition"
           ]
         },
@@ -7952,7 +8092,7 @@
       "properties": {
         "parentId": {
           "type": "string",
-          "description": "Another folder of the same project, or empty for its root. Without it a folder\nor list returns to where it was. A project has no parent."
+          "description": "Another folder of the same project, or empty for its root. Without it a folder\nor list returns to where it was. A project and a work item take none."
         }
       }
     },
@@ -8039,6 +8179,8 @@
               "work_item.create",
               "work_item.edit_relationships",
               "work_item.edit_sub_items",
+              "work_item.archive",
+              "work_item.delete",
               "work_item.transition"
             ]
           }
@@ -8123,6 +8265,8 @@
               "work_item.create",
               "work_item.edit_relationships",
               "work_item.edit_sub_items",
+              "work_item.archive",
+              "work_item.delete",
               "work_item.transition"
             ]
           }
@@ -8737,6 +8881,19 @@
         "updatedAt"
       ]
     },
+    "WorkItemServiceArchiveWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the WorkItemView that the change started from."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
     "WorkItemServiceChangeWorkItemParentBody": {
       "type": "object",
       "properties": {
@@ -8826,6 +8983,19 @@
       "required": [
         "listId",
         "title"
+      ]
+    },
+    "WorkItemServiceUnarchiveWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the WorkItemView that the change started from."
+        }
+      },
+      "required": [
+        "updatedAt"
       ]
     },
     "WorkItemServiceUpdateWorkItemBody": {
@@ -11303,6 +11473,8 @@
               "work_item.create",
               "work_item.edit_relationships",
               "work_item.edit_sub_items",
+              "work_item.archive",
+              "work_item.delete",
               "work_item.transition"
             ]
           },
@@ -11564,6 +11736,8 @@
               "work_item.create",
               "work_item.edit_relationships",
               "work_item.edit_sub_items",
+              "work_item.archive",
+              "work_item.delete",
               "work_item.transition"
             ]
           },
@@ -12475,7 +12649,8 @@
           "enum": [
             "project",
             "folder",
-            "list"
+            "list",
+            "work_item"
           ],
           "description": "What was deleted."
         },
@@ -12484,7 +12659,8 @@
           "format": "uuid"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The title of a work item."
         },
         "projectId": {
           "type": "string",
@@ -12513,6 +12689,10 @@
         },
         "canPurge": {
           "type": "boolean"
+        },
+        "key": {
+          "type": "string",
+          "description": "The current key of a work item. Absent for anything else."
         }
       },
       "description": "TrashItem is one deletion, with everything that went to the Trash in it.",
@@ -12948,9 +13128,13 @@
             "linked",
             "unlinked",
             "parent_changed",
-            "moved"
+            "moved",
+            "archived",
+            "unarchived",
+            "deleted",
+            "restored"
           ],
-          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship. moved is another list, with everything that changed on the way."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -14010,6 +14194,8 @@
             "work_item.create",
             "work_item.edit_relationships",
             "work_item.edit_sub_items",
+            "work_item.archive",
+            "work_item.delete",
             "work_item.transition"
           ]
         },
@@ -14154,6 +14340,8 @@
             "work_item.create",
             "work_item.edit_relationships",
             "work_item.edit_sub_items",
+            "work_item.archive",
+            "work_item.delete",
             "work_item.transition"
           ]
         },
@@ -14348,6 +14536,8 @@
             "RELATIONSHIP_KIND_IN_USE",
             "RELATIONSHIP_EXISTS",
             "WORK_ITEM_CYCLE",
+            "WORK_ITEM_ARCHIVED",
+            "WORK_ITEM_HIDDEN_SUB_ITEMS",
             "CUSTOM_FIELD_CHANGED",
             "CUSTOM_FIELD_KEY_TAKEN",
             "CUSTOM_FIELD_IN_USE",
@@ -14440,7 +14630,7 @@
                 "properties": {
                   "items": {
                     "type": "array",
-                    "description": "Those that the caller may view, the oldest first.",
+                    "description": "The first 50 that the caller may view, the oldest first.",
                     "items": {
                       "type": "object",
                       "properties": {
@@ -14462,6 +14652,11 @@
                       ]
                     }
                   },
+                  "total": {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "How many the caller may view."
+                  },
                   "hiddenCount": {
                     "type": "integer",
                     "format": "int32",
@@ -14470,6 +14665,7 @@
                 },
                 "required": [
                   "items",
+                  "total",
                   "hiddenCount"
                 ]
               }

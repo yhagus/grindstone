@@ -9,8 +9,8 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "api/workspace/v1;workspacev1";
 
-// TrashService deletes projects, folders and lists, brings them back and removes
-// them for good.
+// TrashService deletes projects, folders, lists and work items, brings them back and
+// removes them for good.
 service TrashService {
   rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse) {
     option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/projects/{project_id}"};
@@ -22,6 +22,11 @@ service TrashService {
   }
   rpc DeleteList(DeleteListRequest) returns (DeleteListResponse) {
     option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/lists/{list_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // DeleteWorkItem takes the sub-items along that are not in the Trash yet.
+  rpc DeleteWorkItem(DeleteWorkItemRequest) returns (DeleteWorkItemResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}"};
     option (api.policy.v1.access) = {staff: true};
   }
   rpc ListTrash(ListTrashRequest) returns (ListTrashResponse) {
@@ -69,6 +74,8 @@ message TrashItem {
   // Whether the caller has the rights to restore it, to some place at least.
   bool can_restore = 10;
   bool can_purge = 11;
+  // The current key of a work item. Absent for anything else.
+  optional string key = 12;
 }
 
 message TrashSettings { int32 retention_days = 1; }
@@ -88,6 +95,11 @@ message DeleteListRequest {
   string list_id = 2;
 }
 message DeleteListResponse {}
+message DeleteWorkItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+}
+message DeleteWorkItemResponse {}
 message ListTrashRequest {
   string workspace_id = 1;
   optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
@@ -103,7 +115,7 @@ message RestoreDeletionRequest {
   string workspace_id = 1;
   string deletion_id = 2;
   // Another folder of the same project, or empty for its root. Without it a folder
-  // or list returns to where it was. A project has no parent.
+  // or list returns to where it was. A project and a work item take none.
   optional string parent_id = 3 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }
 message RestoreDeletionResponse {}

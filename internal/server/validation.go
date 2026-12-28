@@ -33,6 +33,7 @@ type detail struct {
 
 type unfinishedSubItems struct {
 	Items       []unfinishedSubItem `json:"items"`
+	Total       int                 `json:"total"`
 	HiddenCount int                 `json:"hiddenCount"`
 }
 

@@ -17,6 +17,7 @@ var _ = new(context.Context)
 
 const _ = http.SupportPackageIsVersion3
 
+const OperationWorkItemServiceArchiveWorkItem = "/api.workspace.v1.WorkItemService/ArchiveWorkItem"
 const OperationWorkItemServiceChangeWorkItemParent = "/api.workspace.v1.WorkItemService/ChangeWorkItemParent"
 const OperationWorkItemServiceCreateWorkItem = "/api.workspace.v1.WorkItemService/CreateWorkItem"
 const OperationWorkItemServiceFindWorkItem = "/api.workspace.v1.WorkItemService/FindWorkItem"
@@ -26,9 +27,12 @@ const OperationWorkItemServiceListAssignableMembers = "/api.workspace.v1.WorkIte
 const OperationWorkItemServiceListSubItems = "/api.workspace.v1.WorkItemService/ListSubItems"
 const OperationWorkItemServiceListWorkItemActivities = "/api.workspace.v1.WorkItemService/ListWorkItemActivities"
 const OperationWorkItemServiceListWorkItems = "/api.workspace.v1.WorkItemService/ListWorkItems"
+const OperationWorkItemServiceUnarchiveWorkItem = "/api.workspace.v1.WorkItemService/UnarchiveWorkItem"
 const OperationWorkItemServiceUpdateWorkItem = "/api.workspace.v1.WorkItemService/UpdateWorkItem"
 
 type WorkItemServiceHTTPServer interface {
+	// ArchiveWorkItem ArchiveWorkItem sets a work item aside with every sub-item that is not archived yet.
+	ArchiveWorkItem(context.Context, *ArchiveWorkItemRequest) (*WorkItemView, error)
 	// ChangeWorkItemParent ChangeWorkItemParent nests a work item below another one of its project, or below none.
 	ChangeWorkItemParent(context.Context, *ChangeWorkItemParentRequest) (*WorkItemView, error)
 	CreateWorkItem(context.Context, *CreateWorkItemRequest) (*WorkItemView, error)
@@ -40,6 +44,8 @@ type WorkItemServiceHTTPServer interface {
 	ListSubItems(context.Context, *ListSubItemsRequest) (*ListSubItemsResponse, error)
 	ListWorkItemActivities(context.Context, *ListWorkItemActivitiesRequest) (*ListWorkItemActivitiesResponse, error)
 	ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error)
+	// UnarchiveWorkItem UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.
+	UnarchiveWorkItem(context.Context, *UnarchiveWorkItemRequest) (*WorkItemView, error)
 	UpdateWorkItem(context.Context, *UpdateWorkItemRequest) (*WorkItemView, error)
 }
 
@@ -53,6 +59,8 @@ func RegisterWorkItemServiceHTTPServer(s *http.Server, srv WorkItemServiceHTTPSe
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-item-addresses/{key}", _WorkItemService_FindWorkItem0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}", _WorkItemService_UpdateWorkItem0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/parent", _WorkItemService_ChangeWorkItemParent0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/archive", _WorkItemService_ArchiveWorkItem0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/unarchive", _WorkItemService_UnarchiveWorkItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/sub-items", _WorkItemService_ListSubItems0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/activities", _WorkItemService_ListWorkItemActivities0_HTTP_Handler(srv))
 }
@@ -233,6 +241,50 @@ func _WorkItemService_ChangeWorkItemParent0_HTTP_Handler(srv WorkItemServiceHTTP
 	}
 }
 
+func _WorkItemService_ArchiveWorkItem0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ArchiveWorkItemRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkItemServiceArchiveWorkItem)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ArchiveWorkItem(ctx, req.(*ArchiveWorkItemRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkItemView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _WorkItemService_UnarchiveWorkItem0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in UnarchiveWorkItemRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkItemServiceUnarchiveWorkItem)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.UnarchiveWorkItem(ctx, req.(*UnarchiveWorkItemRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkItemView)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _WorkItemService_ListSubItems0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ListSubItemsRequest
@@ -278,6 +330,8 @@ func _WorkItemService_ListWorkItemActivities0_HTTP_Handler(srv WorkItemServiceHT
 }
 
 type WorkItemServiceHTTPClient interface {
+	// ArchiveWorkItem ArchiveWorkItem sets a work item aside with every sub-item that is not archived yet.
+	ArchiveWorkItem(ctx context.Context, req *ArchiveWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	// ChangeWorkItemParent ChangeWorkItemParent nests a work item below another one of its project, or below none.
 	ChangeWorkItemParent(ctx context.Context, req *ChangeWorkItemParentRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	CreateWorkItem(ctx context.Context, req *CreateWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
@@ -289,6 +343,8 @@ type WorkItemServiceHTTPClient interface {
 	ListSubItems(ctx context.Context, req *ListSubItemsRequest, opts ...http.CallOption) (rsp *ListSubItemsResponse, err error)
 	ListWorkItemActivities(ctx context.Context, req *ListWorkItemActivitiesRequest, opts ...http.CallOption) (rsp *ListWorkItemActivitiesResponse, err error)
 	ListWorkItems(ctx context.Context, req *ListWorkItemsRequest, opts ...http.CallOption) (rsp *ListWorkItemsResponse, err error)
+	// UnarchiveWorkItem UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.
+	UnarchiveWorkItem(ctx context.Context, req *UnarchiveWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	UpdateWorkItem(ctx context.Context, req *UpdateWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 }
 
@@ -298,6 +354,24 @@ type WorkItemServiceHTTPClientImpl struct {
 
 func NewWorkItemServiceHTTPClient(client *http.Client) WorkItemServiceHTTPClient {
 	return &WorkItemServiceHTTPClientImpl{client}
+}
+
+// ArchiveWorkItem ArchiveWorkItem sets a work item aside with every sub-item that is not archived yet.
+func (c *WorkItemServiceHTTPClientImpl) ArchiveWorkItem(ctx context.Context, in *ArchiveWorkItemRequest, opts ...http.CallOption) (*WorkItemView, error) {
+	var out WorkItemView
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/archive"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkItemServiceArchiveWorkItem),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // ChangeWorkItemParent ChangeWorkItemParent nests a work item below another one of its project, or below none.
@@ -442,6 +516,24 @@ func (c *WorkItemServiceHTTPClientImpl) ListWorkItems(ctx context.Context, in *L
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UnarchiveWorkItem UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.
+func (c *WorkItemServiceHTTPClientImpl) UnarchiveWorkItem(ctx context.Context, in *UnarchiveWorkItemRequest, opts ...http.CallOption) (*WorkItemView, error) {
+	var out WorkItemView
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/unarchive"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkItemServiceUnarchiveWorkItem),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

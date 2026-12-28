@@ -107,7 +107,13 @@ export const workItemViewMessages = defineMessages({
         `Something that the view uses was removed, or you may not view it: ${parts}. Change or remove what is marked. Everything else stays as it is.`,
       reader: "You may not change this view, but you can repair a copy of your own.",
       copy: "Repair a copy",
-      parts: { filter: "filter", sorts: "order", groupBy: "groups", properties: "properties" },
+      parts: {
+        filter: "filter",
+        sorts: "order",
+        groupBy: "groups",
+        properties: "properties",
+        links: "dependencies",
+      },
     },
     refusals: {
       name: "Enter a name of up to 100 characters.",
@@ -256,7 +262,13 @@ export const workItemViewMessages = defineMessages({
       reader:
         "Anda tidak boleh mengubah tampilan ini, tetapi Anda dapat memperbaiki salinan milik Anda.",
       copy: "Perbaiki salinan",
-      parts: { filter: "filter", sorts: "urutan", groupBy: "grup", properties: "properti" },
+      parts: {
+        filter: "filter",
+        sorts: "urutan",
+        groupBy: "grup",
+        properties: "properti",
+        links: "ketergantungan",
+      },
     },
     refusals: {
       name: "Masukkan nama sepanjang paling banyak 100 karakter.",

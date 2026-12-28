@@ -72,8 +72,8 @@ export function listStandardProperties(
   const standard: readonly ListedProperty[] = isBoard ? CARD_PROPERTIES : ROW_PROPERTIES;
   return standard.filter((key) => {
     if (key === "list") return !isOneList;
-    // A Calendar says both dates by itself.
-    if (key === "due_date") return layout !== "calendar";
+    // A layout over time says both dates by itself.
+    if (key === "due_date") return layout !== "calendar" && layout !== "gantt";
     return key !== "status" || !isBoard || (groupBy !== "" && groupBy !== DEFAULT_BOARD_GROUP);
   });
 }

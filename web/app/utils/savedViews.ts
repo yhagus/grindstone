@@ -1,6 +1,7 @@
 import type { LocationQuery } from "vue-router";
 
 import type { components } from "../generated/api";
+import { isSame } from "./storedValue";
 import { readExpression, writeExpression, writeSorts } from "./workItemExpressions";
 import type { WorkItemExpression, WorkItemSort } from "./workItemExpressions";
 
@@ -10,6 +11,10 @@ export type ViewDefinition = components["schemas"]["v1SavedViewDefinition"];
 export type ViewLayout = SavedView["layout"];
 /** How much a Calendar shows at once. */
 export type CalendarScale = "month" | "week";
+/** What a column of a Gantt stands for. */
+export type GanttScale = "day" | "week" | "month";
+/** A kind of relationship that a Gantt draws, and which end of it comes first in time. */
+export type DrawnLink = components["schemas"]["SavedViewOptionsDrawnLink"];
 export type ViewVisibility = SavedView["visibility"];
 
 export const LONGEST_VIEW_NAME = 100;
@@ -29,6 +34,10 @@ export interface ViewState {
   properties: readonly string[] | undefined;
   /** Counts only on a Calendar, but stays while another layout is shown. */
   calendarScale: CalendarScale;
+  /** The same for a Gantt. */
+  ganttScale: GanttScale;
+  /** `undefined` for the kinds that a Gantt draws by itself, and empty for none. */
+  ganttLinks: readonly DrawnLink[] | undefined;
 }
 
 /** What the tab shows that is not saved: every work item that is not archived. */
@@ -41,6 +50,8 @@ export const DEFAULT_VIEW: ViewState = {
   groupBy: "",
   properties: undefined,
   calendarScale: "month",
+  ganttScale: "week",
+  ganttLinks: undefined,
 };
 
 /** How a Board groups the work items until somebody chooses a field. */
@@ -55,8 +66,8 @@ const LAYOUTS: Record<ViewLayout, true> = {
   timeline: true,
 };
 
-/** Stands in the address for the properties that the layout shows by itself. No field has such a key. */
-const STANDARD_PROPERTIES = "*";
+/** Stands in the address for what the layout chooses by itself. No field and no kind has such a key. */
+const STANDARD_CHOICE = "*";
 
 /** The parts of a view as the address holds them, by the names that they have there. */
 export interface ViewTexts {
@@ -68,6 +79,8 @@ export interface ViewTexts {
   group: string;
   properties: string;
   calendar: string;
+  gantt: string;
+  links: string;
 }
 
 export const VIEW_TEXT_NAMES = [
@@ -79,6 +92,8 @@ export const VIEW_TEXT_NAMES = [
   "group",
   "properties",
   "calendar",
+  "gantt",
+  "links",
 ] as const satisfies (keyof ViewTexts)[];
 
 export function writeView(state: ViewState): ViewTexts {
@@ -89,8 +104,10 @@ export function writeView(state: ViewState): ViewTexts {
     filter: writeExpression(state.filter) ?? "",
     sort: writeSorts(state.sorts) ?? "",
     group: state.groupBy,
-    properties: state.properties?.join(",") ?? STANDARD_PROPERTIES,
+    properties: state.properties?.join(",") ?? STANDARD_CHOICE,
     calendar: state.calendarScale,
+    gantt: state.ganttScale,
+    links: writeLinks(state.ganttLinks),
   };
 }
 
@@ -103,11 +120,27 @@ function isLayout(text: string): text is ViewLayout {
 }
 
 export function readProperties(text: string): string[] | undefined {
-  return text === STANDARD_PROPERTIES ? undefined : text.split(",").filter(Boolean);
+  return text === STANDARD_CHOICE ? undefined : text.split(",").filter(Boolean);
 }
 
 export function readCalendarScale(text: string): CalendarScale {
   return text === "week" ? "week" : DEFAULT_VIEW.calendarScale;
+}
+
+export function readGanttScale(text: string): GanttScale {
+  return text === "day" || text === "month" ? text : DEFAULT_VIEW.ganttScale;
+}
+
+function writeLinks(links: ViewState["ganttLinks"]): string {
+  return links?.map(({ kindId, first }) => `${kindId}:${first}`).join(",") ?? STANDARD_CHOICE;
+}
+
+export function readLinks(text: string): DrawnLink[] | undefined {
+  if (text === STANDARD_CHOICE) return undefined;
+  return text.split(",").flatMap((link): DrawnLink[] => {
+    const [kindId, first] = link.split(":");
+    return kindId && (first === "outward" || first === "inward") ? [{ kindId, first }] : [];
+  });
 }
 
 /** What the address shows: each part that it names, and the others as `saved` has them. */
@@ -135,6 +168,8 @@ export function findViewChanges(
     group: keep("group"),
     properties: keep("properties"),
     calendar: keep("calendar"),
+    gantt: keep("gantt"),
+    links: keep("links"),
   };
 }
 
@@ -150,6 +185,8 @@ export function toViewState({ layout, definition }: SavedView): ViewState {
     groupBy,
     properties,
     calendarScale: readCalendarScale(definition.options?.calendar?.scale ?? ""),
+    ganttScale: readGanttScale(definition.options?.gantt?.scale ?? ""),
+    ganttLinks: definition.options?.gantt?.links,
   };
 }
 
@@ -170,11 +207,29 @@ export function toViewDefinition(state: ViewState, former?: ViewDefinition): Vie
 
 /** Holds a setting of a layout only once somebody chose it. */
 function toViewOptions(
-  { calendarScale }: ViewState,
+  { calendarScale, ganttScale, ganttLinks }: ViewState,
   former: ViewDefinition["options"],
 ): ViewDefinition["options"] {
-  const isKept = readCalendarScale(former?.calendar?.scale ?? "") === calendarScale;
-  return isKept ? former : { ...former, calendar: { scale: calendarScale } };
+  const isCalendarKept = readCalendarScale(former?.calendar?.scale ?? "") === calendarScale;
+  const isGanttKept =
+    readGanttScale(former?.gantt?.scale ?? "") === ganttScale &&
+    isSame(former?.gantt?.links, ganttLinks);
+  if (isCalendarKept && isGanttKept) return former;
+  return {
+    ...former,
+    calendar: isCalendarKept ? former?.calendar : { scale: calendarScale },
+    gantt: isGanttKept
+      ? former?.gantt
+      : { scale: ganttScale, links: ganttLinks && [...ganttLinks] },
+  };
+}
+
+/** The IDs of the kinds that a Gantt of the view should draw and that are gone. */
+export function listBrokenLinks({ definition, problems }: SavedView): string[] {
+  return problems.flatMap((path) => {
+    const [, index] = /^definition\.options\.gantt\.links\.(\d+)\./.exec(path) ?? [];
+    return index ? (definition.options?.gantt?.links?.[Number(index)]?.kindId ?? []) : [];
+  });
 }
 
 /** The keys among the visible properties of a view that the user cannot use now. */

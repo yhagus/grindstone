@@ -1,5 +1,3 @@
-import { useIntervalFn, useNow } from "@vueuse/core";
-
 import type { DaySpan } from "~/utils/civilDays";
 
 interface CalendarPeriod {
@@ -22,30 +20,20 @@ interface CalendarPeriod {
   changeScale(scale: CalendarScale): Promise<void>;
 }
 
-const MINUTE_MS = 60_000;
-
 /**
  * What the calendar shows: the month or week around the day in `?date=`, or around today without one. Days are
  * those of the time zone of the user, and weeks begin as they like it.
  */
 export function useCalendarPeriod(): CalendarPeriod {
-  const route = useRoute();
-  const router = useRouter();
   const { view, editView } = useWorkItemContext();
   const { preferences } = usePreferences();
 
-  const now = useNow({ scheduler: (update) => useIntervalFn(update, MINUTE_MS) });
-  const today = computed(() => readToday(now.value, preferences.value.timeZone));
-  const namedDay = computed(() => {
-    const { date } = route.query;
-    return typeof date === "string" && isDay(date) ? date : today.value;
-  });
   const firstWeekday = computed(() => preferences.value.firstWeekday);
 
   function findPeriodOf(day: string): DaySpan {
     return findPeriod(view.calendarScale, day, firstWeekday.value);
   }
-  const period = computed(() => findPeriodOf(namedDay.value));
+  const { today, namedDay, period, show, nameDay } = useShownPeriod(findPeriodOf);
   const weeks = computed(() => listWeeks(period.value, firstWeekday.value));
   const range = computed(() => ({
     first: weeks.value[0]?.[0] ?? period.value.first,
@@ -57,11 +45,6 @@ export function useCalendarPeriod(): CalendarPeriod {
     if (isInSpan(chosenDay.value, range.value)) return chosenDay.value;
     return isInSpan(today.value, period.value) ? today.value : period.value.first;
   });
-
-  async function show(day: string): Promise<void> {
-    const isPresent = isInSpan(today.value, findPeriodOf(day));
-    await router.replace({ query: { ...route.query, date: isPresent ? undefined : day } });
-  }
 
   return {
     today,
@@ -86,7 +69,7 @@ export function useCalendarPeriod(): CalendarPeriod {
       const day = activeDay.value;
       chosenDay.value = day;
       // The present period of one scale can be another one of the other.
-      await router.replace({ query: { ...route.query, date: day } });
+      await nameDay(day);
       editView({ calendarScale: scale });
     },
   };

@@ -5,7 +5,8 @@ import { workItemScheduleMessages } from "~/messages/workItemSchedule";
 
 /**
  * Work items under a heading, in a layout that shows them over time: those of a day, or those without dates.
- * Each has a button for its dates, and can be dragged from here. The slot comes after them.
+ * Each has a button for its dates, and can be dragged from here. The slot comes after them,
+ * and `item` below what is known of each.
  */
 defineProps<{
   title: string;
@@ -24,7 +25,7 @@ const emit = defineEmits<{
   /** `anchor` is the button for the dates. */
   edit: [item: WorkItem, anchor: HTMLElement];
 }>();
-defineSlots<{ default?(): unknown }>();
+defineSlots<{ default?(): unknown; item?(props: { item: WorkItem }): unknown }>();
 
 const id = useId();
 const messages = useMessages(workItemScheduleMessages);
@@ -78,6 +79,7 @@ function handleEdit({ currentTarget }: MouseEvent, item: WorkItem): void {
         >
           {{ describeDates(item) }}
         </p>
+        <slot name="item" :item="item" />
         <CircleAlert
           v-if="isRefused(item.id)"
           class="absolute right-3 bottom-2 size-4 text-destructive"

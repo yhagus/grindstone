@@ -136,6 +136,8 @@ _Avoid_ Sprint
 
 _Avoid_ Saved search
 
+**Filter** — Conditions on the fields of work items, combined with AND and OR. Me and relative dates such as this week are those of whoever uses it, so one filter can select different work for different people.
+
 **View Layout** — The way a view presents its work items. The choices are List, Board, Calendar, Spreadsheet, Gantt and Timeline.
 
 **Work Item Draft** — An unfinished work item that a user can save during creation and return to later.

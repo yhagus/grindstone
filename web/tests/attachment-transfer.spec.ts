@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 import { createUser } from "./support/accounts";
 import { attachmentsOf, chooseFiles, saveFile } from "./support/attachments";
 import { storageUrl } from "./support/environment";
+import { createItemIn, createPlace } from "./support/itemLifecycle";
 import { submitSignInForm } from "./support/signIn";
-import { createWorkItem, createWorkPlace } from "./support/workItems";
 
 // Every arrangement of addresses runs these, because each has a storage host of its own.
 
@@ -21,8 +21,8 @@ test("sends a file from the browser to the storage and gets the same bytes back"
   browser,
 }) => {
   const owner = await createUser(request, ["user"]);
-  const place = await createWorkPlace(request, owner);
-  await createWorkItem(request, place, "Ship it");
+  const place = await createPlace(request, owner);
+  await createItemIn(request, place, "Ship it");
   await page.goto(`/${place.workspace.slug}/work-items/ATL-1`);
   await submitSignInForm(page, owner);
   const { files, choose, downloadOf } = attachmentsOf(page);

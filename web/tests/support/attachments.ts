@@ -6,7 +6,7 @@ import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import type { components } from "../../app/generated/api";
 import { asUser } from "./accounts";
 import { apiUrl, storageUrl } from "./environment";
-import type { WorkItem, WorkPlace } from "./workItems";
+import type { WorkItem, WorkPlace } from "./itemLifecycle";
 
 type Attachments = components["schemas"]["v1Attachments"];
 

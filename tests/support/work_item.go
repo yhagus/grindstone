@@ -5,6 +5,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"grindstone/internal/biz"
+	"grindstone/internal/data"
 )
 
 // PlaceWorkItem puts a work item into another list of its project, or into another status,
@@ -52,4 +55,15 @@ func (s *State) InsertSubItems(t *testing.T, parentID string, n int, archived bo
 		SELECT workspace_id, copies.id, field_id, text_value, number_value FROM work_item_field_values, copies WHERE item_id = $1`, parentID, n, archived, "{"+strings.Join(ids, ",")+"}")
 	// Autovacuum does so soon after a table grew.
 	s.exec(t, "ANALYZE work_items, work_item_keys, work_item_assignees, work_item_field_values")
+}
+
+// WorkItems returns the operations on work items as a worker calls them, without HTTP. They
+// can only read.
+func (s *State) WorkItems(t *testing.T) biz.WorkItemUsecase {
+	t.Helper()
+	store, err := data.NewStore(s.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return biz.WorkItemUsecase{Repo: store}
 }

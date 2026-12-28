@@ -1,5 +1,4 @@
 import type { components } from "../generated/api";
-import type { Locale } from "./locale";
 
 /** The complete files of a work item, and what the user may add to them. */
 export type Attachments = components["schemas"]["v1Attachments"];
@@ -80,24 +79,4 @@ export function nameFileTypes(types: readonly string[]): string {
 export function toAcceptedFiles(types: readonly string[]): string {
   const extensions = types.flatMap((type) => FILE_EXTENSIONS[type] ?? []);
   return [...types, ...extensions.map((extension) => `.${extension}`)].join(",");
-}
-
-const BYTES_PER_UNIT = 1024;
-const SIZE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"] as const;
-
-/** Writes a number of bytes, such as "1.5 MB". It rounds down, so that no limit looks larger than it is. */
-export function formatBytes(bytes: number, locale: Locale): string {
-  let size = bytes;
-  let unitIndex = 0;
-  while (size >= BYTES_PER_UNIT && unitIndex < SIZE_UNITS.length - 1) {
-    size /= BYTES_PER_UNIT;
-    unitIndex += 1;
-  }
-  return new Intl.NumberFormat(locale, {
-    style: "unit",
-    unit: SIZE_UNITS[unitIndex],
-    unitDisplay: unitIndex === 0 ? "long" : "short",
-    maximumFractionDigits: 1,
-    roundingMode: "floor",
-  }).format(size);
 }

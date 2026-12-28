@@ -319,6 +319,7 @@ func (w workspaceWriter) EndParents(ctx context.Context, d biz.Deletion, actorID
 func endParents(tx *gorm.DB, condition string, args map[string]any, workspaceID, actorID string, at time.Time) ([]biz.RecordedActivity, error) {
 	maps.Copy(args, map[string]any{"keyed": keyedWorkItems(tx), "workspace": workspaceID, "at": at,
 		"kind": biz.ItemParentChanged, "actor": nullable(actorID), "field": biz.ParentField})
+	fields, changes := changedField("jsonb_build_object('id', parent_id, 'key', key, 'title', title)", "NULL")
 	var recorded []biz.RecordedActivity
 	err := tx.Raw(`WITH freed AS (
 			SELECT child.id, gone.id AS parent_id, gone.key, gone.title FROM work_items AS child
@@ -326,15 +327,10 @@ func endParents(tx *gorm.DB, condition string, args map[string]any, workspaceID,
 			JOIN (@keyed) AS gone ON gone.id = parent.id
 			WHERE child.workspace_id = @workspace AND `+condition+`
 		), changed AS (
-			UPDATE work_items SET parent_id = NULL, updated_at = GREATEST(CAST(@at AS timestamptz), updated_at + interval '1 microsecond')
+			UPDATE work_items SET parent_id = NULL, `+laterUpdate+`
 			FROM freed WHERE work_items.id = freed.id
 			RETURNING freed.*
-		)
-		INSERT INTO work_item_activities(id, workspace_id, item_id, kind, actor_id, at, fields, changes)
-		SELECT gen_random_uuid(), CAST(@workspace AS uuid), id, @kind, CAST(@actor AS uuid), CAST(@at AS timestamptz), ARRAY[CAST(@field AS text)], jsonb_build_array(jsonb_build_object('field', CAST(@field AS text),
-			'before', jsonb_build_object('id', parent_id, 'key', key, 'title', title), 'after', NULL))
-		FROM changed
-		RETURNING id, item_id`, args).Scan(&recorded).Error
+		)`+insertActivities("changed", fields, changes), args).Scan(&recorded).Error
 	return recorded, err
 }
 

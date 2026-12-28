@@ -43,17 +43,29 @@ watch(problem, (reason) => {
       type="button"
       :aria-expanded="isExpanded"
       :aria-controls="contentId"
-      :class="buttonVariants({ variant: 'ghost', size: 'sm', class: 'touch-target' })"
+      :class="buttonVariants({ variant: 'ghost', size: 'icon', class: 'touch-target' })"
       @click="isExpanded = !isExpanded"
     >
-      <CircleUser aria-hidden="true" />
+      <span
+        v-if="profile?.name"
+        aria-hidden="true"
+        class="grid size-7 place-items-center rounded-full bg-foreground text-xs font-semibold text-background"
+        >{{
+          profile.name
+            .trim()
+            .split(/\s+/u)
+            .slice(0, 2)
+            .map((part) => part[0])
+            .join("")
+            .toUpperCase()
+        }}</span><CircleUser v-else aria-hidden="true" />
       <span class="sr-only">{{ messages.account }}</span>
-      <span class="max-w-40 truncate max-lg:sr-only">{{ profile?.name }}</span>
+      <span class="sr-only">{{ profile?.name }}</span>
     </button>
 
     <div
       :id="contentId"
-      class="absolute right-0 z-10 mt-2 w-64 space-y-1 rounded-md border bg-popover p-2 text-popover-foreground shadow-md"
+      class="menu-surface absolute right-0 z-10 mt-2 w-64 space-y-1 rounded-2xl bg-popover p-2 text-popover-foreground shadow-menu"
       :class="{ hidden: !isExpanded }"
     >
       <p class="px-3 py-1.5 text-sm font-medium wrap-anywhere">{{ profile?.name }}</p>

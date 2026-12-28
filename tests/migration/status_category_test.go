@@ -22,11 +22,11 @@ type statusCategory struct {
 
 // seededCategories are those of a new workspace, without their IDs and dates.
 var seededCategories = []statusCategory{
-	{Name: "Backlog", Color: "#8b8d98", Effect: "not_started"},
-	{Name: "Unstarted", Color: "#3e63dd", Effect: "not_started"},
-	{Name: "Started", Color: "#f5a524", IsStarted: true, Effect: "in_progress"},
-	{Name: "Completed", Color: "#30a46c", IsCompleted: true, Effect: "completed"},
-	{Name: "Cancelled", Color: "#e5484d", IsCancelled: true, Effect: "cancelled"},
+	{Name: "Backlog", Color: "#646464", Effect: "not_started"},
+	{Name: "Unstarted", Color: "#3451b2", Effect: "not_started"},
+	{Name: "Started", Color: "#ffc53d", IsStarted: true, Effect: "in_progress"},
+	{Name: "Completed", Color: "#299764", IsCompleted: true, Effect: "completed"},
+	{Name: "Cancelled", Color: "#c62a2f", IsCancelled: true, Effect: "cancelled"},
 }
 
 // testStatusCategories customizes the categories of workspaces on a server of its
@@ -310,9 +310,9 @@ func testCustomizedCategories(t *testing.T, a identityAdmin) {
 	s.requireCategories(t, customized...)
 	if got := withoutIdentity(customized); !reflect.DeepEqual(got, []statusCategory{
 		{Name: "Verification", Color: "#0091ff", IsStarted: true, Effect: "in_progress"},
-		{Name: "Completed", Color: "#30a46c", IsCompleted: true, Effect: "completed"},
-		{Name: "Started", Color: "#f5a524", Effect: "not_started"},
-		{Name: "Unstarted", Color: "#3e63dd", Effect: "not_started"},
+		{Name: "Completed", Color: "#299764", IsCompleted: true, Effect: "completed"},
+		{Name: "Started", Color: "#ffc53d", Effect: "not_started"},
+		{Name: "Unstarted", Color: "#3451b2", Effect: "not_started"},
 		{Name: "Ideas", Color: "#111111", Effect: "not_started"},
 	}) {
 		t.Errorf("customized to %+v, want the changes in reverse order", got)

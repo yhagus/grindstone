@@ -6,7 +6,7 @@ export type Preferences = components["schemas"]["v1Preferences"];
 /** The values of each preference with a fixed list, in the order shown. */
 export const PREFERENCE_CHOICES = {
   theme: ["light", "dark", "system"],
-  accent: ["indigo", "violet", "blue", "teal", "green", "orange", "rose"],
+  accent: ["black", "indigo", "violet", "blue", "teal", "green", "orange", "rose"],
   density: ["compact", "standard", "comfortable"],
   fontSize: ["small", "medium", "large"],
   motion: ["system", "reduced"],
@@ -19,8 +19,8 @@ export const PREFERENCE_CHOICES = {
 
 /** The same as in internal/biz/preferences.go. */
 export const DEFAULT_PREFERENCES: Preferences = {
-  theme: "system",
-  accent: "indigo",
+  theme: "light",
+  accent: "black",
   density: "standard",
   fontSize: "medium",
   motion: "system",

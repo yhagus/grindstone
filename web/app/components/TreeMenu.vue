@@ -66,15 +66,15 @@ async function handleCloseFocus(event: Event): Promise<void> {
         :side-offset="4"
         :collision-padding="8"
         loop
-        class="z-50 max-h-(--reka-dropdown-menu-content-available-height) max-w-[calc(100vw-1rem)] min-w-52 overflow-y-auto rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md outline-none"
+        class="menu-surface z-50 max-h-(--reka-dropdown-menu-content-available-height) w-[min(267px,100vw-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl bg-popover px-1 py-2 text-sm text-popover-foreground shadow-menu outline-none"
         @pointer-down-outside="handlePressOutside"
         @interact-outside="handleInteractOutside"
         @close-auto-focus="handleCloseFocus"
       >
         <template v-for="action in items" :key="action.id">
-          <DropdownMenuSeparator v-if="action.startsGroup" class="-mx-1 my-1 h-px bg-border" />
+          <DropdownMenuSeparator v-if="action.startsGroup" class="-mx-1 my-1 h-px bg-border-low" />
           <DropdownMenuItem
-            class="flex touch-target cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+            class="flex touch-target cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
             @select="chosenAction = action"
           >
             <component

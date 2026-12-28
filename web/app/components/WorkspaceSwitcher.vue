@@ -46,7 +46,7 @@ function load(page: number) {
     <!-- On a narrow screen the list is as wide as the page, wherever the button is. -->
     <div
       :id="listId"
-      class="absolute inset-x-5 z-10 mt-2 max-h-[70dvh] overflow-y-auto rounded-md border bg-popover p-4 text-popover-foreground shadow-md sm:inset-x-auto sm:left-0 sm:w-80"
+      class="menu-surface absolute inset-x-5 z-10 mt-2 max-h-[70dvh] overflow-y-auto rounded-2xl bg-popover p-2 text-popover-foreground shadow-menu sm:inset-x-auto sm:left-0 sm:w-[267px]"
       :class="{ hidden: !isExpanded }"
     >
       <!-- Loaded each time it opens, so that it follows every change of name and membership. -->

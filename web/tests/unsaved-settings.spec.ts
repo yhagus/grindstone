@@ -116,7 +116,7 @@ for (const text of LANGUAGES) {
       await expect(notice).toHaveCount(0);
       // With one identity left, the account needs no choice elsewhere.
       await replaceRoles(request, owner, ["user"]);
-      expect((await readNavigation(request, owner, workspace.id)).sidebarWidth).toBe(260);
+      expect((await readNavigation(request, owner, workspace.id)).sidebarWidth).toBe(336);
     });
 
     test("lets the user keep a preference that changed elsewhere", async ({ page, request }) => {
@@ -130,7 +130,7 @@ for (const text of LANGUAGES) {
       await page.getByRole("button", { name: /^(Preferences|Preferensi)$/ }).click();
       await page.getByRole("radio", { name: /^(Dark|Gelap)$/ }).click();
       await expect(page.getByRole("dialog").getByRole("alert")).toContainText(text.unsaved);
-      await savePreferences(request, account, { theme: "light" });
+      await savePreferences(request, account, { theme: "system" });
       await page.unroute(PREFERENCES_URL);
 
       // The second reload finds what the first one did, so nothing was settled in between.
@@ -141,7 +141,7 @@ for (const text of LANGUAGES) {
         await expect(notice).toContainText(text.changedElsewhere);
         await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       }
-      expect((await readPreferences(request, account)).theme).toBe("light");
+      expect((await readPreferences(request, account)).theme).toBe("system");
       await page.setViewportSize(PHONE);
       expect(await notice.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
 
@@ -159,7 +159,7 @@ for (const text of LANGUAGES) {
       await submitSignInForm(page, owner, text);
       await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
       const edge = page.getByRole("separator");
-      await expect(edge).toHaveAttribute("aria-valuenow", "240");
+      await expect(edge).toHaveAttribute("aria-valuenow", "316");
       await failSaves(page, navigationUrl(workspace.id));
       await edge.press("End");
       await page.getByRole("button", { name: text.addMembers }).click();

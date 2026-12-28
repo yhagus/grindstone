@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
 
 /*
  * The attributes of <html> hold the choices of the user, see app/utils/preferences.ts. A missing or
@@ -10,7 +9,7 @@
     @slot;
   }
   @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+    &:where([data-theme="system"], [data-theme="system"] *) {
       @slot;
     }
   }
@@ -27,71 +26,84 @@
 /* Large enough for a finger, in pixels because density and font size must not shrink it. */
 @utility touch-target {
   @media (width < 48rem), (pointer: coarse) {
-    min-width: 44px;
-    min-height: 44px;
+    /* Compact controls can also have their own min-height utility. */
+    min-width: 44px !important;
+    min-height: 44px !important;
   }
 }
 
-/* Color tokens used by the shadcn-vue components, each as light-dark(<light>, <dark>). */
+/* Light is also the first paint when the device has no saved preferences. */
 :root {
-  color-scheme: light dark;
-
-  /* --primary is the accent color, below. shadcn-vue's own "accent" is the hover surface. */
-  --primary-foreground: light-dark(oklch(1 0 0), oklch(0.145 0 0));
-  --ring: var(--primary);
-
-  --radius: 0.375rem;
-  /* The list beside the panel makes room for it. */
+  color-scheme: light;
   --work-item-panel-width: min(36rem, 45vw);
-  --background: light-dark(oklch(1 0 0), oklch(0.145 0 0));
-  --foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
-  --card: light-dark(oklch(1 0 0), oklch(0.205 0 0));
+  --bar-height: 40px;
+  --background: light-dark(#fff, #111);
+  --foreground: light-dark(#202020, #eee);
+  --primary: var(--foreground);
+  --primary-foreground: light-dark(#fff, rgb(0 0 0 / 90%));
+  --ring: var(--foreground);
+  --card: var(--background);
   --card-foreground: var(--foreground);
-  --popover: var(--card);
+  --popover: light-dark(#fff, #191919);
   --popover-foreground: var(--foreground);
-  --secondary: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --overlay: light-dark(0 0 0, 255 255 255);
+  --secondary: rgb(var(--overlay) / 6%);
   --secondary-foreground: var(--foreground);
-  --muted: var(--secondary);
-  --muted-foreground: light-dark(oklch(0.5 0 0), oklch(0.74 0 0));
-  --accent: var(--secondary);
+  --muted: light-dark(#fcfcfc, #191919);
+  --muted-foreground: light-dark(#646464, #b4b4b4);
+  --accent: rgb(var(--overlay) / 2.4%);
   --accent-foreground: var(--foreground);
-  --destructive: light-dark(oklch(0.53 0.22 27), oklch(0.71 0.17 22));
-  --destructive-foreground: light-dark(oklch(1 0 0), oklch(0.145 0 0));
-  /* Separates surfaces. The border of a control is --input, which has to stand out more. */
-  --border: light-dark(oklch(0.922 0 0), oklch(0.3 0 0));
-  --input: light-dark(oklch(0.6 0 0), oklch(0.58 0 0));
-  --sidebar: var(--background);
+  --destructive: light-dark(#c62a2f, #ff8589);
+  --destructive-foreground: var(--primary-foreground);
+  --border: light-dark(#e8e8e8, #2a2a2a);
+  --input: #8d8d8d;
+  --sidebar: light-dark(#f9f9f9, #090909);
+  --theme: light-dark(#6049e7, #6347ea);
+  --theme-hover: light-dark(#553ed0, #a89fff);
+  --theme-subtle-hover: light-dark(#e5e6ff, #2f2469);
+  --success-text: light-dark(#18794e, #3dd68c);
+  --warning-text: light-dark(#915930, #ffcc4d);
+  --theme-text: light-dark(#5a43d6, #a89fff);
+  --theme-subtle: light-dark(#f0f1ff, #221b53);
+  --theme-border: light-dark(#d9daff, #6347ea);
 }
 
-/*
- * The accent colors. Each needs 4.5:1 against --background and --primary-foreground in both themes.
- * They also apply to a part of a page, so that the preferences can show them side by side. The first is
- * the default.
- */
-:root,
+@media (width < 48rem), (pointer: coarse) {
+  :root {
+    --bar-height: 48px;
+  }
+}
+
+[data-theme="system"] {
+  color-scheme: light dark;
+}
+[data-accent="black"] {
+  --primary: var(--foreground);
+}
 [data-accent="indigo"] {
-  --primary: light-dark(oklch(0.511 0.262 276.966), oklch(0.673 0.182 276.935));
+  --primary: light-dark(#3451b2, #a89fff);
 }
 [data-accent="violet"] {
-  --primary: light-dark(oklch(0.541 0.281 293.009), oklch(0.702 0.183 293.541));
+  --primary: light-dark(#5a43d6, #a89fff);
 }
 [data-accent="blue"] {
-  --primary: light-dark(oklch(0.546 0.245 262.881), oklch(0.707 0.165 254.624));
+  --primary: light-dark(#0b68cb, #91caff);
 }
 [data-accent="teal"] {
-  --primary: light-dark(oklch(0.511 0.096 186.391), oklch(0.777 0.152 181.912));
+  --primary: light-dark(#067a6f, #00b499);
 }
 [data-accent="green"] {
-  --primary: light-dark(oklch(0.527 0.154 150.069), oklch(0.792 0.209 151.711));
+  --primary: light-dark(#18794e, #3dd68c);
 }
 [data-accent="orange"] {
-  --primary: light-dark(oklch(0.553 0.195 38.402), oklch(0.75 0.183 55.934));
+  --primary: light-dark(#915930, #ffcc4d);
 }
 [data-accent="rose"] {
-  --primary: light-dark(oklch(0.514 0.222 16.935), oklch(0.712 0.194 13.428));
+  --primary: light-dark(#cb1d63, #ff8589);
 }
 
 [data-sidebar-appearance="accent"] {
+  --sidebar-input: light-dark(#646464, #b4b4b4);
   --sidebar: color-mix(in oklab, var(--primary) 10%, var(--background));
 }
 
@@ -120,7 +132,9 @@
 
 /* Makes each token available as a Tailwind color, for example bg-primary. */
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    -apple-system, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue",
+    Helvetica, Arial, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -137,14 +151,55 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-border-low: light-dark(#f0f0f0, #2a2a2a);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-theme: var(--theme);
+  --color-theme-hover: var(--theme-hover);
+  --color-theme-subtle-hover: var(--theme-subtle-hover);
+  --color-danger-subtle: light-dark(#ffefef, #321b1c);
+  --color-success: var(--success-text);
+  --color-success-subtle: light-dark(#e9f9ee, #10291f);
+  --color-warning: var(--warning-text);
+  --color-warning-subtle: light-dark(#fff3d0, #322712);
+  --color-border-high: light-dark(#cecece, #646464);
+  --color-tertiary: light-dark(#838383, #b4b4b4);
+  --color-disabled: light-dark(#bbb, #646464);
+  --color-theme-text: var(--theme-text);
+  --color-theme-subtle: var(--theme-subtle);
+  --color-theme-border: var(--theme-border);
+  --color-placeholder: light-dark(#8d8d8d, #b4b4b4);
+  --color-link: light-dark(#0b68cb, #a89fff);
+  --color-rail: #000;
+  --color-pressed: rgb(var(--overlay) / 12%);
+  --color-rest-hover: rgb(var(--overlay) / 9%);
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+}
+
+@theme {
+  --breakpoint-sm: 34rem;
+  --breakpoint-lg: 62rem;
+  --breakpoint-xl: 75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1rem;
+  --text-base--line-height: 1.25rem;
+  --text-lg: 1.125rem;
+  --text-3xl--line-height: 1.25;
+  --text-3xl: 1.75rem;
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.42, 0, 0.58, 1);
+  --shadow-rest: 0 0 1px rgb(0 0 0 / 27%), 0 1px 2px rgb(0 0 0 / 5.5%);
+  --shadow-raised:
+    0 0 1px rgb(0 0 0 / 27%), 0 1px 3px rgb(0 0 0 / 10.6%), 0 1px 2px -1px rgb(0 0 0 / 10.6%);
+  --shadow-menu:
+    0 0 1px rgb(0 0 0 / 27%), 0 4px 6px -1px rgb(0 0 0 / 10.6%), 0 2px 4px -2px rgb(0 0 0 / 10.6%);
 }
 
 @layer base {
@@ -159,11 +214,39 @@
 
   /* The page reaches into the corners of the screen, see viewport-fit in nuxt.config.ts. */
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-sm text-foreground antialiased;
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
 
-  /* The one way in which the focus shows, for controls and links alike. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    line-height: 1.25;
+  }
+  a.underline {
+    @apply text-link;
+  }
+  a.underline:hover {
+    color: var(--theme-text);
+  }
+  ::selection {
+    background: var(--theme-subtle);
+    color: var(--theme-text);
+  }
+  :where(button, a):active {
+    background-color: rgb(var(--overlay) / 12%);
+  }
+  a:focus-visible,
+  [role="checkbox"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -1px;
+    box-shadow:
+      0 0 0 1px var(--ring),
+      0 0 0 3px light-dark(#e0e0e0, #646464);
+  }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
   }
@@ -176,5 +259,42 @@
       transition-duration: 0s !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+/* Dialogs are teleported outside the workspace. */
+:is(.workspace, [data-slot="dialog-content"], [role="dialog"])
+  :is(.text-lg, .text-xl, .text-2xl, .text-3xl) {
+  font-size: 1rem;
+  line-height: 1.25rem;
+  letter-spacing: normal;
+}
+
+.menu-surface {
+  transition:
+    opacity 150ms ease-in-out,
+    translate 150ms ease-in-out;
+  @starting-style {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+.menu-surface:is(.hidden, [data-state="closed"]) {
+  opacity: 0;
+  translate: 0 -8px;
+  transition-duration: 100ms;
+  transition-property: opacity, translate, display;
+  transition-behavior: allow-discrete;
+  pointer-events: none;
+}
+
+/* Follow the canvas edge as the sidebar is resized. */
+#main-content.workspace {
+  anchor-name: --canvas;
+}
+#notices {
+  width: min(384px, 100vw - 32px);
+  @media (width >= 48rem) {
+    left: min(anchor(--canvas left, 16px), 100vw - 400px);
   }
 }

@@ -3693,7 +3693,7 @@ export interface components {
              * @description The color of primary controls.
              * @enum {string}
              */
-            accent: "indigo" | "violet" | "blue" | "teal" | "green" | "orange" | "rose";
+            accent: "black" | "indigo" | "violet" | "blue" | "teal" | "green" | "orange" | "rose";
             /**
              * @description The space between and inside controls.
              * @enum {string}
@@ -4149,7 +4149,7 @@ export interface components {
              * @description The color of primary controls.
              * @enum {string}
              */
-            accent?: "indigo" | "violet" | "blue" | "teal" | "green" | "orange" | "rose";
+            accent?: "black" | "indigo" | "violet" | "blue" | "teal" | "green" | "orange" | "rose";
             /**
              * @description The space between and inside controls.
              * @enum {string}

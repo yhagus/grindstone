@@ -371,13 +371,13 @@ test("shows no workspaces that arrive after the switch to administration", async
 test("does not run what is in effect already", async ({ page }) => {
   await signIn(page, administrator);
   const commands = await openCommands(page);
-  const system = commands.getByRole("option", { name: "Theme: System" });
-  await expect(system).toHaveAttribute("aria-disabled", "true");
-  await expect(system).toContainText("Current");
+  const light = commands.getByRole("option", { name: "Theme: Light" });
+  await expect(light).toHaveAttribute("aria-disabled", "true");
+  await expect(light).toContainText("Current");
 
-  await system.click({ force: true });
+  await light.click({ force: true });
   await expect(commands).toBeVisible();
-  await chooseCommand(commands, "Theme: System");
+  await chooseCommand(commands, "Theme: Light");
   await expect(commands).toBeVisible();
 });
 

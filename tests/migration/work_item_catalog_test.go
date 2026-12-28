@@ -31,19 +31,19 @@ type choiceCatalog struct {
 
 var (
 	seededTypes = []workItemChoice{
-		{Name: "Task", Icon: "list-checks", Color: "#3e63dd"},
-		{Name: "Bug", Icon: "bug", Color: "#e5484d"},
-		{Name: "Feature", Icon: "star", Color: "#30a46c"},
-		{Name: "Epic", Icon: "layers", Color: "#8e4ec6"},
-		{Name: "Improvement", Icon: "wrench", Color: "#0091ff"},
-		{Name: "Research", Icon: "lightbulb", Color: "#f5a524"},
+		{Name: "Task", Icon: "list-checks", Color: "#3451b2"},
+		{Name: "Bug", Icon: "bug", Color: "#c62a2f"},
+		{Name: "Feature", Icon: "star", Color: "#299764"},
+		{Name: "Epic", Icon: "layers", Color: "#5a43d6"},
+		{Name: "Improvement", Icon: "wrench", Color: "#0880ea"},
+		{Name: "Research", Icon: "lightbulb", Color: "#ffc53d"},
 	}
 	seededPriorities = []workItemChoice{
-		{Name: "Urgent", Icon: "octagon-alert", Color: "#e5484d"},
-		{Name: "High", Icon: "signal-high", Color: "#f76b15"},
-		{Name: "Medium", Icon: "signal-medium", Color: "#f5a524"},
-		{Name: "Low", Icon: "signal-low", Color: "#3e63dd"},
-		{Name: "None", Icon: "minus", Color: "#8b8d98"},
+		{Name: "Urgent", Icon: "octagon-alert", Color: "#c62a2f"},
+		{Name: "High", Icon: "signal-high", Color: "#ed5f00"},
+		{Name: "Medium", Icon: "signal-medium", Color: "#ffc53d"},
+		{Name: "Low", Icon: "signal-low", Color: "#3451b2"},
+		{Name: "None", Icon: "minus", Color: "#646464"},
 	}
 	typeCatalog     = choiceCatalog{"work-item-types", "WORK_ITEM_TYPE", "work_item_type", "type_id", seededTypes, 100}
 	priorityCatalog = choiceCatalog{"work-item-priorities", "WORK_ITEM_PRIORITY", "work_item_priority", "priority_id", seededPriorities, 50}

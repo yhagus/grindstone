@@ -225,7 +225,7 @@ watch(rows, async () => {
       <div
         v-if="dragged"
         aria-hidden="true"
-        class="pointer-events-none fixed top-3 left-3 z-60 flex max-w-60 items-center gap-2 rounded-md border bg-popover px-2 py-1 text-sm font-medium text-popover-foreground shadow-md"
+        class="pointer-events-none fixed top-3 left-3 z-60 flex max-w-60 items-center gap-2 rounded-2xl bg-popover px-2 py-1 text-sm font-medium text-popover-foreground shadow-menu"
         :style="{ translate: `${pointer.x}px ${pointer.y}px` }"
       >
         <component :is="findEntryIcon(dragged)" class="size-4 shrink-0 text-muted-foreground" />

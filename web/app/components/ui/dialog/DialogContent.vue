@@ -17,13 +17,13 @@ const messages = useMessages(commonMessages);
 
 <template>
   <DialogPortal>
-    <DialogOverlay data-slot="dialog-overlay" class="fixed inset-0 z-50 bg-black/50" />
+    <DialogOverlay data-slot="dialog-overlay" class="fixed inset-0 z-50 bg-black/60" />
     <DialogContent
       v-bind="$attrs"
       data-slot="dialog-content"
       :class="
         cn(
-          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-1/2 flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md',
+          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-1/2 flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-menu',
           props.class,
         )
       "
@@ -42,7 +42,7 @@ const messages = useMessages(commonMessages);
         </Button>
       </DialogClose>
       <!-- Only this scrolls, so that the button above stays in sight. -->
-      <div data-slot="dialog-body" class="grid min-h-0 gap-6 overflow-y-auto p-6"><slot /></div>
+      <div data-slot="dialog-body" class="grid min-h-0 gap-4 overflow-y-auto p-5"><slot /></div>
     </DialogContent>
   </DialogPortal>
 </template>

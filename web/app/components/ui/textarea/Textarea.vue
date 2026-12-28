@@ -25,7 +25,7 @@ const modelValue = useVModel(props, "modelValue", emits, {
     data-slot="textarea"
     :class="
       cn(
-        'flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-base shadow-xs transition-[color,border-color] placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-sm',
+        'flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-background px-2 py-2 text-base transition-[color,border-color] placeholder:text-placeholder disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-sm',
         props.class,
       )
     "

@@ -35,9 +35,13 @@ function handleCode(code: string | number): void {
       <input
         v-model="picked"
         type="color"
+        :list="`${id}-palette`"
         :aria-label="messages.chooseColor"
-        class="h-9 touch-target w-12 shrink-0 cursor-pointer rounded-md border border-input bg-background p-1"
+        class="h-7 touch-target w-12 shrink-0 cursor-pointer rounded-md border border-input bg-background p-1"
       />
+      <datalist :id="`${id}-palette`">
+        <option v-for="value in STATUS_COLORS" :key="value" :value="value" />
+      </datalist>
       <Input
         :id="id"
         :model-value="color"

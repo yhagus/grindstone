@@ -155,7 +155,7 @@ function parseDomains(lines: string): string[] {
       <Button type="submit" class="aria-disabled:opacity-50" :aria-disabled="isSubmitting">
         {{ isSubmitting ? messages.saving : messages.save }}
       </Button>
-      <p v-if="isSaved" role="status" class="text-sm">{{ messages.saved }}</p>
+      <p v-if="isSaved" role="status" class="text-sm text-success">{{ messages.saved }}</p>
     </div>
   </form>
 </template>

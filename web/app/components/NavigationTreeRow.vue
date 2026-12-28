@@ -26,7 +26,7 @@ const DEEPEST_INDENT = 8;
 
 const messages = useMessages(treeMessages);
 
-const indent = computed(() => `${(Math.min(props.row.level, DEEPEST_INDENT) - 1) * 0.75}rem`);
+const indent = computed(() => `${(Math.min(props.row.level, DEEPEST_INDENT) - 1) * 18}px`);
 const itemAttributes = computed(() => {
   const { id, level, position, siblingCount, isExpanded, path } = props.row;
   return {
@@ -62,10 +62,16 @@ function handleMenuButton(kind: TreeMenuKind, { currentTarget }: MouseEvent): vo
     role="none"
     :data-tree-line="row.id"
     :data-drop="dropSide"
-    class="group/row relative flex items-center rounded-md select-none [-webkit-touch-callout:none] before:pointer-events-none before:absolute before:inset-x-0 before:z-10 before:hidden before:h-0.5 before:bg-primary hover:bg-accent has-aria-[current=page]:bg-accent data-[drop=after]:before:-bottom-0.5 data-[drop=after]:before:block data-[drop=before]:before:-top-0.5 data-[drop=before]:before:block data-[drop=into]:bg-accent data-[drop=into]:outline-2 data-[drop=into]:-outline-offset-2 data-[drop=into]:outline-primary"
+    class="group/row relative flex min-h-7 items-center rounded-md select-none [-webkit-touch-callout:none] before:pointer-events-none before:absolute before:inset-x-0 before:z-10 before:hidden before:h-0.5 before:bg-primary hover:bg-accent has-aria-[current=page]:bg-secondary data-[drop=after]:before:-bottom-0.5 data-[drop=after]:before:block data-[drop=before]:before:-top-0.5 data-[drop=before]:before:block data-[drop=into]:bg-accent data-[drop=into]:outline-2 data-[drop=into]:-outline-offset-2 data-[drop=into]:outline-primary"
     :class="{ 'opacity-50': isDragged }"
-    :style="{ paddingInlineStart: indent }"
+    :style="{ paddingInlineStart: `min(${indent}, 32%)` }"
   >
+    <span
+      v-if="row.level > 1"
+      aria-hidden="true"
+      class="absolute inset-y-0 border-l"
+      :style="{ insetInlineStart: `calc(min(${indent}, 32%) - 9px)` }"
+    />
     <button
       v-if="row.isExpanded !== undefined"
       type="button"
@@ -93,7 +99,7 @@ function handleMenuButton(kind: TreeMenuKind, { currentTarget }: MouseEvent): vo
         v-bind="itemAttributes"
         :to="row.path"
         draggable="false"
-        class="flex touch-target min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 font-medium aria-[current=page]:text-accent-foreground"
+        class="flex touch-target min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-muted-foreground aria-[current=page]:text-accent-foreground"
       >
         <component
           :is="row.icon"

@@ -72,6 +72,8 @@ The service `web` has them: put `docker compose exec web sh /app/scripts/web-con
 
 - Start: `make dev-web`, beside the running API.
   `API_UPSTREAM` points it at an API that is not on localhost:8001.
+- Design: read `web/DESIGN.md` before designing or changing any interface: a page, component, layout,
+  style or motion. It defines the colors, typography, spacing, component styles and accessibility rules.
 - API calls go through the shared client `$api`, inside `unwrap`, as in
   `web/app/composables/useProfile.ts`. Branch on the `errorCode` of an `ApiError`, not its message.
 - `web/app/generated` holds types written from the OpenAPI document. After the API changes, run

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { CircleAlert, PanelLeft, Search } from "@lucide/vue";
+import { CircleAlert, House, Keyboard, Layers, Palette, PanelLeft, Search } from "@lucide/vue";
 
 import { commandMessages } from "~/messages/commands";
+import { commonMessages } from "~/messages/common";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
+import { preferenceMessages } from "~/messages/preferences";
 
 /**
  * The frame of every page of the dashboard of `identity`: the top bar, the navigation and the work
@@ -15,6 +17,8 @@ defineSlots<{ default(): unknown; context?(): unknown }>();
 
 const { isSignedIn, activeIdentity } = useNuxtApp().$session;
 const { appName } = useRuntimeConfig().public;
+const common = useMessages(commonMessages);
+const preferences = useMessages(preferenceMessages);
 const dashboards = useMessages(dashboardMessages);
 const messages = useMessages(navigationMessages);
 const commands = useMessages(commandMessages);
@@ -44,7 +48,7 @@ const isCovered = computed(() => presentation.value === "modal" || presentation.
     <SkipLink :target="presentation === 'page' ? OPEN_WORK_ITEM_ID : undefined" />
 
     <header
-      class="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background px-3 md:gap-3 md:px-4"
+      class="sticky top-0 z-20 flex h-(--bar-height) items-center gap-2 bg-background px-3 md:gap-3 md:px-4"
     >
       <template v-if="isOpen">
         <NavigationDrawer
@@ -70,21 +74,26 @@ const isCovered = computed(() => presentation.value === "modal" || presentation.
       </template>
       <NuxtLink
         :to="HOME_PATHS[identity]"
-        class="hidden touch-target shrink-0 items-center rounded-sm font-semibold md:flex"
+        class="hidden touch-target shrink-0 items-center gap-2 rounded-sm text-sm font-semibold md:flex"
       >
-        {{ appName }}
+        <span class="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground"
+          ><Layers class="size-4" aria-hidden="true" /></span
+        >{{ appName }}
       </NuxtLink>
       <!-- A narrow bar has room for only one of them, and the context says more. -->
-      <span class="text-sm text-muted-foreground" :class="{ 'max-md:hidden': $slots.context }">
+      <span
+        class="text-sm text-muted-foreground md:sr-only"
+        :class="{ 'max-md:hidden': $slots.context }"
+      >
         {{ dashboards[identity].name }}
       </span>
       <slot v-if="isOpen" name="context" />
-      <div class="ml-auto flex shrink-0 items-center gap-3">
+      <div class="ml-auto flex shrink-0 items-center gap-2">
         <Button
           v-if="isOpen"
           variant="outline"
           size="sm"
-          class="touch-target"
+          class="touch-target rounded-full border-0 text-muted-foreground shadow-rest xl:absolute xl:left-1/2 xl:w-[24vw] xl:-translate-x-1/2 xl:justify-start"
           aria-haspopup="dialog"
           @click="showDialog('commands')"
         >
@@ -93,7 +102,7 @@ const isCovered = computed(() => presentation.value === "modal" || presentation.
           <KeyNames
             :keys="nameModifiedPress(COMMANDS_KEY)"
             aria-hidden="true"
-            class="max-lg:hidden"
+            class="ml-auto max-lg:hidden"
           />
         </Button>
         <CreateMenu v-if="isOpen" :identity="identity" class="max-md:hidden" />
@@ -102,32 +111,86 @@ const isCovered = computed(() => presentation.value === "modal" || presentation.
       </div>
     </header>
 
-    <div class="flex flex-1">
-      <DashboardSidebar
-        v-if="isOpen"
-        v-show="!sidebar.collapsed"
-        :id="sidebarId"
-        :width="sidebar.sidebarWidth"
-        @resize="changeSidebar({ sidebarWidth: $event })"
-      >
-        <nav :aria-label="messages.sections[identity]">
-          <NavigationPanel :identity="identity" />
-        </nav>
-      </DashboardSidebar>
-
+    <div class="flex flex-1 border-t md:mx-[6px] md:mb-[6px] md:gap-[8px] md:border-0">
       <div
-        class="flex min-w-0 flex-1 flex-col gap-6 px-5 pt-4 md:px-8"
-        :class="{ 'lg:mr-(--work-item-panel-width)': presentation === 'panel' }"
-        :inert="presentation === 'page'"
+        v-if="isOpen && !sidebar.collapsed"
+        class="sticky top-(--bar-height) hidden h-[calc(100dvh-var(--bar-height)-6px)] w-[52px] shrink-0 flex-col items-center gap-2 overflow-y-auto rounded-lg bg-rail py-2 text-white md:flex"
       >
-        <PageBreadcrumbs v-if="isOpen" :breadcrumbs="breadcrumbs" />
-        <main id="main-content" tabindex="-1" class="flex-1 space-y-6 pb-12 outline-none">
-          <Alert v-if="identityProblem" variant="destructive">
-            <CircleAlert aria-hidden="true" />
-            <AlertDescription>{{ identityProblem }}</AlertDescription>
-          </Alert>
-          <slot v-if="isOpen" />
-        </main>
+        <NuxtLink
+          :to="HOME_PATHS[identity]"
+          :aria-label="common.dashboard"
+          :title="common.dashboard"
+          class="grid size-8 touch-target shrink-0 place-items-center rounded-lg hover:bg-white/15 focus-visible:-outline-offset-2 focus-visible:outline-white aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+        >
+          <House class="size-5" aria-hidden="true" />
+        </NuxtLink>
+        <button
+          type="button"
+          class="grid size-8 touch-target shrink-0 place-items-center rounded-lg hover:bg-white/15 focus-visible:-outline-offset-2 focus-visible:outline-white"
+          :title="messages.quickActions"
+          :aria-label="messages.quickActions"
+          aria-haspopup="dialog"
+          @click="showDialog('commands')"
+        >
+          <Search class="size-5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="mt-auto grid size-8 touch-target shrink-0 place-items-center rounded-lg hover:bg-white/15 focus-visible:-outline-offset-2 focus-visible:outline-white"
+          :title="commands.shortcuts.title"
+          :aria-label="messages.keys"
+          aria-haspopup="dialog"
+          @click="showDialog('shortcuts')"
+        >
+          <Keyboard class="size-5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="grid size-8 touch-target shrink-0 place-items-center rounded-lg hover:bg-white/15 focus-visible:-outline-offset-2 focus-visible:outline-white"
+          :title="preferences.appearance"
+          :aria-label="preferences.appearance"
+          aria-haspopup="dialog"
+          @click="showDialog('preferences')"
+        >
+          <Palette class="size-5" aria-hidden="true" />
+        </button>
+      </div>
+      <div class="flex min-w-0 flex-1 md:rounded-xl md:ring-1 md:ring-border">
+        <DashboardSidebar
+          v-if="isOpen"
+          v-show="!sidebar.collapsed"
+          :id="sidebarId"
+          :width="sidebar.sidebarWidth"
+          @resize="changeSidebar({ sidebarWidth: $event })"
+        >
+          <nav :aria-label="messages.sections[identity]">
+            <p class="mb-2 px-2 pt-1 text-base font-semibold">{{ dashboards[identity].name }}</p>
+            <NavigationPanel :identity="identity" />
+          </nav>
+        </DashboardSidebar>
+
+        <div
+          class="flex min-w-0 flex-1 flex-col gap-3 px-4"
+          :class="{ 'lg:mr-(--work-item-panel-width)': presentation === 'panel' }"
+          :inert="presentation === 'page'"
+        >
+          <PageBreadcrumbs
+            v-if="isOpen"
+            :breadcrumbs="breadcrumbs"
+            class="-mx-4 flex min-h-[38px] items-center border-b px-4 py-1"
+          />
+          <main
+            id="main-content"
+            tabindex="-1"
+            class="workspace flex-1 space-y-4 pb-8 outline-none"
+          >
+            <Alert v-if="identityProblem" variant="destructive">
+              <CircleAlert aria-hidden="true" />
+              <AlertDescription>{{ identityProblem }}</AlertDescription>
+            </Alert>
+            <slot v-if="isOpen" />
+          </main>
+        </div>
       </div>
     </div>
 

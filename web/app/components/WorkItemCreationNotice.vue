@@ -31,11 +31,10 @@ const notice = computed(() => {
 
 <template>
   <!-- An open work item can cover the page. -->
-  <Teleport to="body">
+  <Teleport v-if="notice" to="#notices">
     <div role="status">
       <div
-        v-if="notice"
-        class="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md items-center gap-3 rounded-lg border bg-popover p-3 text-sm text-popover-foreground shadow-md md:bottom-4"
+        class="flex items-center gap-3 rounded-2xl bg-success-subtle p-3 text-sm text-success shadow-menu"
       >
         <p class="min-w-0 flex-1 wrap-anywhere">
           {{ notice.text }}

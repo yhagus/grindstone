@@ -52,7 +52,7 @@ const coversList = computed(() => ["page", "screen"].includes(props.presentation
 /** The full page leaves the sidebar in sight. */
 const position = computed(() =>
   props.presentation === "page"
-    ? { left: sidebar.value.collapsed ? "0" : `${sidebar.value.sidebarWidth}px` }
+    ? { left: sidebar.value.collapsed ? "0" : `${sidebar.value.sidebarWidth + 6}px` }
     : undefined,
 );
 
@@ -117,7 +117,7 @@ watch(
   <Teleport to="body">
     <div
       v-if="presentation === 'modal'"
-      class="fixed inset-0 z-50 bg-black/50"
+      class="fixed inset-0 z-50 bg-black/60"
       @click="navigation.close?.()"
     />
     <div
@@ -128,13 +128,13 @@ watch(
       :aria-label="name"
       data-keeps-shortcuts
       tabindex="-1"
-      class="fixed flex flex-col bg-background text-foreground outline-none"
+      class="workspace fixed flex flex-col bg-background text-foreground outline-none"
       :class="{
-        'top-14 right-0 bottom-0 z-10 w-(--work-item-panel-width) border-l':
+        'top-(--bar-height) right-0 bottom-0 z-10 w-(--work-item-panel-width) border-l':
           presentation === 'panel',
-        'inset-x-4 inset-y-[5dvh] z-50 mx-auto max-w-4xl overflow-hidden rounded-lg border shadow-md':
+        'inset-x-4 inset-y-[5dvh] z-50 mx-auto max-w-4xl overflow-hidden rounded-2xl shadow-menu':
           presentation === 'modal',
-        'top-14 right-0 bottom-0 z-10': presentation === 'page',
+        'top-(--bar-height) right-0 bottom-0 z-10': presentation === 'page',
         'inset-0 z-30 pb-[env(safe-area-inset-bottom)]': presentation === 'screen',
       }"
       :style="position"
@@ -188,7 +188,7 @@ watch(
             type="button"
             variant="ghost"
             size="icon-sm"
-            class="touch-target aria-pressed:bg-accent"
+            class="touch-target aria-pressed:bg-theme-subtle aria-pressed:text-theme-text"
             :aria-label="messages.presentations[choice]"
             :title="messages.presentations[choice]"
             :aria-pressed="presentation === choice"

@@ -4,6 +4,8 @@ export const navigationMessages = defineMessages({
     sections: { staff: "Staff navigation", administrator: "Administration" },
     frequent: "Frequent destinations",
     breadcrumbs: "Breadcrumbs",
+    quickActions: "Quick actions",
+    keys: "Shortcuts",
     menu: "Menu",
     create: "Create",
     /** Read out before the name of the user. */
@@ -14,6 +16,7 @@ export const navigationMessages = defineMessages({
     wider: "Wider sidebar",
     search: {
       label: "Search navigation",
+      placeholder: "Search",
       results: "Search results",
       found: (count: number) => (count === 1 ? "1 result" : `${count} results`),
       nothing: (query: string) => `Nothing matches “${query}”.`,
@@ -48,6 +51,8 @@ export const navigationMessages = defineMessages({
     frequent: "Tujuan yang sering dibuka",
     breadcrumbs: "Jejak halaman",
     menu: "Menu",
+    quickActions: "Tindakan cepat",
+    keys: "Pintasan",
     create: "Buat",
     account: "Akun:",
     sidebar: "Bilah sisi",
@@ -56,6 +61,7 @@ export const navigationMessages = defineMessages({
     wider: "Perlebar bilah sisi",
     search: {
       label: "Cari navigasi",
+      placeholder: "Cari",
       results: "Hasil pencarian",
       found: (count: number) => `${count} hasil`,
       nothing: (query: string) => `Tidak ada yang cocok dengan “${query}”.`,

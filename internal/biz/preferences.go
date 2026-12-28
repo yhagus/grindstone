@@ -21,7 +21,7 @@ type Preferences struct {
 // DefaultPreferences returns the preferences of a user who never saved any.
 func DefaultPreferences() Preferences {
 	return Preferences{
-		Theme: "system", Accent: "indigo", Density: "standard", FontSize: "medium", Motion: "system", SidebarAppearance: "neutral",
+		Theme: "light", Accent: "black", Density: "standard", FontSize: "medium", Motion: "system", SidebarAppearance: "neutral",
 		DateFormat: "medium", TimeFormat: "24h", FirstWeekday: "monday", SingleKeyShortcuts: true,
 	}
 }

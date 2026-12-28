@@ -22,7 +22,8 @@ const requestedPage = defineModel<number>("page", { default: 1 });
 const emit = defineEmits<{ shown: [items: Item[]] }>();
 /** Call `reload` after a change, so that the list shows what the API reports. */
 defineSlots<{
-  default(row: { item: Item; reload: () => Promise<void> }): unknown;
+  rows?(page: { items: Item[] }): unknown;
+  default?(row: { item: Item; reload: () => Promise<void> }): unknown;
   /** Stands above the rows. `total` counts those of every page. */
   summary?(list: { total: number }): unknown;
   empty?(): unknown;
@@ -104,11 +105,12 @@ defineExpose({ showFirstPage, checkAgain });
     <slot v-if="list.items.length === 0" name="empty">
       <p role="status" class="text-muted-foreground">{{ empty }}</p>
     </slot>
-    <ul v-else class="divide-y border-y">
-      <li v-for="item in list.items" :key="item.id" class="space-y-3 py-4">
-        <slot :item="item" :reload="reload" />
-      </li>
-    </ul>
+    <slot v-else name="rows" :items="list.items"
+      ><ul class="divide-y border-y">
+        <li v-for="item in list.items" :key="item.id" class="space-y-3 py-4">
+          <slot :item="item" :reload="reload" />
+        </li></ul
+    ></slot>
   </div>
 
   <p v-else role="status" class="text-muted-foreground">{{ messages.loading }}</p>

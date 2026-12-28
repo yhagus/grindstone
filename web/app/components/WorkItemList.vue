@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { List, Columns3 } from "@lucide/vue";
+
 import type { components } from "~/generated/api";
 import { workItemMoveMessages } from "~/messages/workItemMoves";
 import { workItemMessages } from "~/messages/workItems";
@@ -10,7 +12,7 @@ import { workItemMessages } from "~/messages/workItems";
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
-  place?: { projectId: string } | { listId: string };
+  place?: { projectId: string } | { list: ReachedNode };
 }>();
 
 type Filter = "active" | "archived";
@@ -25,10 +27,15 @@ const { tree } = useWorkspaceTree();
 const { entries: types } = useWorkItemTypes(props.workspace.id);
 const { entries: priorities } = useWorkItemPriorities(props.workspace.id);
 
-const names = computed(() => {
+const catalog = computed(() => {
   const choices = [...(types.value ?? []), ...(priorities.value ?? [])];
-  return new Map(choices.map(({ id, name }) => [id, name]));
+  return new Map(choices.map((entry) => [entry.id, entry]));
 });
+
+const board = computed(() => route.query.view === "board");
+function changeView(view: "list" | "board"): void {
+  void router.replace({ query: { ...route.query, view: view === "board" ? view : undefined } });
+}
 
 const search = computed<string>({
   get: () => (typeof route.query.search === "string" ? route.query.search : ""),
@@ -58,18 +65,24 @@ const emptyText = computed(() => {
   const { noMatch, empty } = messages.value.list;
   return (search.value ? noMatch : empty)[filter.value];
 });
-const listKey = `workspace:${props.workspace.id}:work-items:${Object.values(props.place ?? {}).join()}`;
+
 // Values, because another object with the same place must not load the list again.
 const projectId = computed(() =>
   props.place && "projectId" in props.place ? props.place.projectId : undefined,
 );
-const listId = computed(() =>
-  props.place && "listId" in props.place ? props.place.listId : undefined,
-);
+// The list page keys this component by list, so a different workflow starts a new instance.
+const currentList = props.place && "list" in props.place ? props.place.list : undefined;
+const listId = currentList?.id;
+const workflow = currentList
+  ? useListWorkflow(props.workspace.id, () => {
+      return props.place && "list" in props.place ? props.place.list : currentList;
+    }).effective
+  : undefined;
+const listKey = `workspace:${props.workspace.id}:work-items:${projectId.value ?? listId ?? ""}`;
 const load = computed(() => {
   const query = {
     projectId: projectId.value,
-    listId: listId.value,
+    listId,
     query: search.value || undefined,
     archived: filter.value === "archived",
   };
@@ -80,7 +93,7 @@ const load = computed(() => {
 });
 
 function findListName(item: WorkItem): string | undefined {
-  if (listId.value) return undefined;
+  if (listId) return undefined;
   const list = tree.value?.find(item.listId);
   return list?.isPathOnly === false ? list.name : undefined;
 }
@@ -114,9 +127,33 @@ function focusItem(itemId: string | undefined): void {
   else document.getElementById("main-content")?.focus({ preventScroll: true });
 }
 
+const columns = computed(() => {
+  const order = { not_started: 0, in_progress: 1, completed: 2, cancelled: 3 };
+  const groups = new Map<string, { id: string; status: WorkItem["status"]; items: WorkItem[] }>();
+  // A single list has a defined order, including statuses with no cards on this page.
+  const statuses = workflow?.value?.workflow?.statuses;
+  for (const status of statuses ?? []) groups.set(status.id, { id: status.id, status, items: [] });
+  for (const item of items.value) {
+    const group = groups.get(item.statusId) ?? {
+      id: item.statusId,
+      status: item.status,
+      items: [],
+    };
+    group.items.push(item);
+    groups.set(item.statusId, group);
+  }
+  if (statuses) return [...groups.values()];
+  return [...groups.values()].toSorted(
+    (a, b) =>
+      order[a.status.effect] - order[b.status.effect] || a.status.name.localeCompare(b.status.name),
+  );
+});
+const browsingOrder = computed(() =>
+  board.value ? columns.value.flatMap((column) => column.items) : items.value,
+);
 const { openKey, selectedId, select, navigation } = useWorkItemBrowsing(
   props.workspace.id,
-  items,
+  browsingOrder,
   focusItem,
 );
 
@@ -124,20 +161,44 @@ const created = useCreatedWorkItem();
 watch(created, (item) => {
   const isHere =
     (!projectId.value || item?.projectId === projectId.value) &&
-    (!listId.value || item?.listId === listId.value);
+    (!listId || item?.listId === listId);
   // A new work item appears at the start.
   if (item && isHere) void pages.value?.showFirstPage();
 });
 </script>
 
 <template>
-  <div ref="frame" class="space-y-5">
-    <SearchForm
-      v-model="search"
-      :label="messages.list.search.label"
-      :submit="messages.list.search.submit"
-    />
-    <ChoiceGroup v-model="filter" :name="messages.list.filter" :options="messages.list.filters" />
+  <div ref="frame" class="space-y-3">
+    <div class="flex min-h-9 gap-4 border-b">
+      <button
+        v-for="view in ['list', 'board'] as const"
+        :key="view"
+        type="button"
+        class="-mb-px flex touch-target items-center gap-1 border-b-2 border-transparent px-1 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
+        :aria-pressed="board === (view === 'board')"
+        @click="changeView(view)"
+      >
+        <component
+          :is="view === 'list' ? List : Columns3"
+          class="size-4 text-theme hover:text-theme-hover"
+          aria-hidden="true"
+        />{{ messages.list.views[view] }}
+      </button>
+    </div>
+    <div class="-mt-3 flex min-h-[41px] flex-wrap items-center justify-between gap-2 border-b py-1">
+      <SearchForm
+        compact
+        v-model="search"
+        :label="messages.list.search.label"
+        :submit="messages.list.search.submit"
+      />
+      <ChoiceGroup
+        compact
+        v-model="filter"
+        :name="messages.list.filter"
+        :options="messages.list.filters"
+      />
+    </div>
     <WorkItemBulkActions
       :workspace="workspace"
       :selection="selection"
@@ -159,10 +220,12 @@ watch(created, (item) => {
       <template #summary="{ total }">
         <p v-if="total > 0" role="status" class="text-sm text-muted-foreground">
           {{ messages.list.total(total) }}
+          <span v-if="board && total > items.length"> · {{ messages.list.views.page }}</span>
         </p>
       </template>
       <template #empty>
         <p role="status" class="text-muted-foreground">{{ emptyText }}</p>
+        <WorkItemCollection v-if="board && columns.length" :items="[]" :columns="columns" />
         <!-- Somebody who looks for a key may not know that it is archived. -->
         <Button
           v-if="search && filter === 'active'"
@@ -174,24 +237,27 @@ watch(created, (item) => {
           {{ messages.list.searchArchived }}
         </Button>
       </template>
-      <template #default="{ item }">
-        <div class="flex items-start gap-3" @focusin="select(item.id)">
-          <Label v-if="canChoose(item)" class="touch-target justify-center pt-1">
-            <Checkbox
-              :model-value="isChosen(item.id)"
-              :disabled="isFull && !isChosen(item.id)"
-              @update:model-value="setChosen([item], $event)"
+      <template #rows="{ items: rows }">
+        <WorkItemCollection v-slot="{ item }" :items="rows" :columns="board ? columns : undefined">
+          <div class="flex items-start gap-3" @focusin="select(item.id)">
+            <Label v-if="canChoose(item)" class="touch-target justify-center pt-1">
+              <Checkbox
+                :model-value="isChosen(item.id)"
+                :disabled="isFull && !isChosen(item.id)"
+                @update:model-value="setChosen([item], $event)"
+              />
+              <span class="sr-only">{{ moveTexts.selection.choose(nameWorkItem(item)) }}</span>
+            </Label>
+            <WorkItemRow
+              :board="board"
+              :item="item"
+              :is-selected="item.id === selectedId"
+              :catalog="catalog"
+              :list-name="findListName(item)"
+              class="min-w-0 flex-1"
             />
-            <span class="sr-only">{{ moveTexts.selection.choose(nameWorkItem(item)) }}</span>
-          </Label>
-          <WorkItemRow
-            :item="item"
-            :is-selected="item.id === selectedId"
-            :names="names"
-            :list-name="findListName(item)"
-            class="min-w-0 flex-1"
-          />
-        </div>
+          </div>
+        </WorkItemCollection>
       </template>
     </PagedList>
     <WorkItemFrame

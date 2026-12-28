@@ -4,8 +4,8 @@ import { ChevronsLeft, ChevronsRight } from "@lucide/vue";
 import { navigationMessages } from "~/messages/navigation";
 
 /**
- * The column beside the page on a wide screen. Its edge can be dragged with a mouse or a finger and
- * moved with the arrow keys. The buttons at the bottom do the same with single presses.
+ * The saved width includes the rail and gap. Drag the edge with a mouse or finger, or use the
+ * arrow keys. The buttons at the bottom do the same with single presses.
  */
 const props = defineProps<{ id: string; width: number }>();
 const emit = defineEmits<{ resize: [width: number] }>();
@@ -49,10 +49,10 @@ function handleKey(event: KeyboardEvent): void {
 <template>
   <div
     :id="id"
-    class="sticky top-14 hidden h-[calc(100dvh-var(--spacing)*14)] shrink-0 flex-col border-r bg-sidebar md:flex"
-    :style="{ width: `${width}px` }"
+    class="sticky top-(--bar-height) hidden h-[calc(100dvh-var(--bar-height)-6px)] shrink-0 flex-col rounded-l-xl border-r bg-sidebar md:flex"
+    :style="{ width: `calc(${width}px - 60px)` }"
   >
-    <div class="min-h-0 flex-1 overflow-y-auto p-3"><slot /></div>
+    <div class="min-h-0 flex-1 overflow-y-auto p-2"><slot /></div>
 
     <div class="flex gap-1 border-t p-2">
       <Button

@@ -90,7 +90,7 @@ watch(
         :key="arc.id"
         :data-transition="arc.id"
         class="cursor-pointer hover:text-foreground"
-        :class="arc.id === selectedId ? 'text-primary' : 'text-muted-foreground'"
+        :class="arc.id === selectedId ? 'text-theme-text' : 'text-muted-foreground'"
         @click="emit('select', arc.id)"
       >
         <title>{{ arc.name }}</title>

@@ -78,7 +78,9 @@ const problem = computed(() =>
       >
         {{ isSubmitting ? messages.retention.submitting : messages.retention.submit }}
       </Button>
-      <p v-if="isSaved" role="status" class="text-sm">{{ messages.retention.saved }}</p>
+      <p v-if="isSaved" role="status" class="text-sm text-success">
+        {{ messages.retention.saved }}
+      </p>
     </div>
   </form>
 </template>

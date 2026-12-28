@@ -152,10 +152,10 @@ func TestWorkflowUpgrade(t *testing.T) {
 	}
 	got := s.categories(t)
 	if len(got) != 5 || got[0] != early || !reflect.DeepEqual(withoutIdentity(got[1:]), []statusCategory{
-		{Name: "Backlog", Color: "#8b8d98", Effect: "not_started"},
-		{Name: "Unstarted", Color: "#3e63dd", Effect: "not_started"},
-		{Name: "Completed", Color: "#30a46c", IsCompleted: true, Effect: "completed"},
-		{Name: "Cancelled", Color: "#e5484d", IsCancelled: true, Effect: "cancelled"},
+		{Name: "Backlog", Color: "#646464", Effect: "not_started"},
+		{Name: "Unstarted", Color: "#3451b2", Effect: "not_started"},
+		{Name: "Completed", Color: "#299764", IsCompleted: true, Effect: "completed"},
+		{Name: "Cancelled", Color: "#c62a2f", IsCancelled: true, Effect: "cancelled"},
 	}) {
 		t.Errorf("categories = %+v, want the four others after %+v", got, early)
 	}

@@ -1,0 +1,3 @@
+{{define "body"}}<p>Hello {{.Name}},</p>
+{{with index .Items 0}}<p>{{(index .Lines 0).Text}}: <a href="{{(index .Lines 0).Link}}">{{.Key}} {{.Title}}</a></p>{{end}}{{end}}
+{{define "footer"}}You chose these emails in the notification settings of {{.Workspace}}.{{end}}

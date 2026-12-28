@@ -52,7 +52,7 @@ const problem = computed(() => {
       :error="nameError"
     />
     <ChoiceGroup
-      v-if="task === 'create'"
+      v-if="task === 'create' && view.canShare"
       v-model="visibility"
       :name="messages.visibility.label"
       :options="{

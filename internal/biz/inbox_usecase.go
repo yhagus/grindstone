@@ -22,7 +22,14 @@ type InboxPage struct {
 	Limit int
 	// Latest is how many notifications each entry has at most.
 	Latest int
+	// NotificationID leaves out all others, unless it is empty.
+	NotificationID string
+	// Digest leaves out what does not wait for it, unless it is nil.
+	Digest *DigestPeriod
 }
+
+// DigestPeriod is the time whose notifications a digest has: after Since, up to Until.
+type DigestPeriod struct{ Since, Until time.Time }
 
 // InboxSelection names notifications of one recipient.
 type InboxSelection struct {

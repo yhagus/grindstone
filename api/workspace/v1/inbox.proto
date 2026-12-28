@@ -77,6 +77,8 @@ message Notification {
   google.protobuf.Timestamp created_at = 11;
   // Absent unless the kind is reminder.
   optional Reminder reminder = 12;
+  // The date as YYYY-MM-DD that a notification of the kind due is about. Absent for others.
+  optional string due_date = 13;
 }
 
 // InboxEntry is the notifications of a view that belong together: those about one thread, or

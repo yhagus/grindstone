@@ -1,0 +1,7 @@
+{{define "body"}}<p>Hello {{.Name}},</p>
+<p>This is unread in your inbox of {{.Workspace}}:</p>
+{{range .Items}}<p style="margin-bottom: 0;"><a href="{{.Link}}">{{.Key}} {{.Title}}</a></p>
+<ul style="margin-top: 0;">{{range .Lines}}<li><a href="{{.Link}}">{{.Text}}</a></li>{{end}}{{if .More}}<li>and {{.More}} more</li>{{end}}</ul>
+{{end}}{{if .More}}<p>Further work items: {{.More}}</p>
+{{end}}<p><a href="{{.Inbox}}">Open your inbox</a></p>{{end}}
+{{define "footer"}}You chose this digest in the notification settings of {{.Workspace}}.{{end}}

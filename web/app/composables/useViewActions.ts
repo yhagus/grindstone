@@ -63,7 +63,7 @@ export function useViewActions(view: OpenView, ask: (task: ViewTask) => void): V
           label: actions.share,
           icon: UserPlus,
           group: "access",
-          isOffered: open.canEdit && !isShared,
+          isOffered: view.canShare && open.canEdit && !isShared,
           run: () => runAction(() => view.setVisibility("shared")),
         },
         {

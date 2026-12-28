@@ -97,6 +97,9 @@ export function toWorkItemFieldKey(field: keyof WorkItemValues): WorkItemFieldKe
     : WORK_ITEM_FIELD_KEYS[field];
 }
 
+/** The most characters that the API takes for a description. */
+export const MOST_DESCRIPTION_CHARACTERS = 50_000;
+
 /** The values of the fields that the user may view. IDs of labels and people are sorted, so that their order is no edit. */
 export function readWorkItemValues(item: WorkItem): WorkItemEdits {
   const { title, description, typeId, priorityId, estimateId } = item;

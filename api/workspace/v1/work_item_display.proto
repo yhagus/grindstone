@@ -30,12 +30,14 @@ message WorkItemDisplay {
   repeated string collapsed_sections = 3;
 }
 
+// PropertyKeys are keys that a query of work items can name. Some standard ones have a dot,
+// which no custom field has.
 message PropertyKeys {
   repeated string values = 1 [(buf.validate.field).repeated = {
     max_items: 250
     unique: true
     items: {
-      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}([.][a-z][a-z0-9_]{0,63})?$"}
     }
   }];
 }

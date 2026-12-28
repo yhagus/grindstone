@@ -17,6 +17,12 @@ export type WorkflowSettings = WorkflowDetails & Pick<Workflow, "childrenPolicy"
 /** What users edit of a status. */
 export type WorkflowStatusContent = Pick<WorkflowStatus, "name" | "color" | "categoryId">;
 
+/** The statuses in which work can start. Without one for that, it is the first one. */
+export function listInitialStatuses({ statuses }: Workflow): WorkflowStatus[] {
+  const initial = statuses.filter(({ effect }) => effect === "not_started");
+  return initial.length > 0 ? initial : statuses.slice(0, 1);
+}
+
 /** How many statuses a workflow can have. */
 export const MOST_WORKFLOW_STATUSES = 100;
 

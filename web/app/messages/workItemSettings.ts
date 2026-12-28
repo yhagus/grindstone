@@ -12,6 +12,14 @@ const relationshipKinds = {
   en: describeCatalogInEnglish("kind of relationship", "kinds of relationships", "workspace"),
   id: describeCatalogInIndonesian("jenis hubungan", "workspace"),
 };
+const workspaceTemplates = {
+  en: describeCatalogInEnglish("template", "templates", "workspace"),
+  id: describeCatalogInIndonesian("templat", "workspace"),
+};
+const projectTemplates = {
+  en: describeCatalogInEnglish("template", "templates", "project"),
+  id: describeCatalogInIndonesian("templat", "project"),
+};
 const labels = {
   en: describeCatalogInEnglish("label", "labels", "project"),
   id: describeCatalogInIndonesian("label", "project"),
@@ -90,6 +98,49 @@ export const workItemSettingsMessages = defineMessages({
       namesInvalid: "Nothing is saved yet. Check the names.",
       otherReads: (name: string) => `The other work item reads: ${name}`,
       bothRead: "Both work items read this name.",
+    },
+    templates: {
+      title: "Templates",
+      workspace: {
+        detail:
+          "A template fills in the form for a new work item. Every list of the workspace offers these.",
+        texts: {
+          ...workspaceTemplates.en,
+          list: { ...workspaceTemplates.en.list, order: "All templates" },
+          create: {
+            ...workspaceTemplates.en.create,
+            hint: "The list shows it in its place by name.",
+          },
+        },
+      },
+      project: {
+        detail:
+          "A template fills in the form for a new work item. Only the lists of this project offer these, besides those of the workspace.",
+        texts: {
+          ...projectTemplates.en,
+          list: { ...projectTemplates.en.list, order: "All templates" },
+          create: {
+            ...projectTemplates.en.create,
+            hint: "The list shows it in its place by name.",
+          },
+        },
+      },
+      notPermitted:
+        "You may not manage the templates of the workspace. The form for a new work item offers them where you can use them.",
+      values: "What it fills in",
+      valuesHint:
+        "What you leave empty is not part of the template, and the form starts as usual there.",
+      unset: "Not part of the template",
+      statusHint: "Work starts in one of these statuses. Only lists with that workflow use it.",
+      addField: "Add a custom field",
+      addFieldHint:
+        "Without a value, the template empties the field, even if the list has a default.",
+      chooseField: "Choose a field",
+      leaveOut: (field: string) => `Leave out ${field}`,
+      valuesRefused:
+        "Nothing is saved yet. Check the values that the template fills in. One of them is no longer possible here, or all of them together are too long.",
+      fillsIn: (fields: string) => `Fills in: ${fields}`,
+      fillsInNothing: "Fills in nothing yet.",
     },
     labels: {
       title: "Labels",
@@ -199,6 +250,50 @@ export const workItemSettingsMessages = defineMessages({
       namesInvalid: "Belum ada yang disimpan. Periksa namanya.",
       otherReads: (name: string) => `Item kerja lain membaca: ${name}`,
       bothRead: "Kedua item kerja membaca nama ini.",
+    },
+    templates: {
+      title: "Templat",
+      workspace: {
+        detail:
+          "Templat mengisi formulir untuk item kerja baru. Setiap daftar di ruang kerja menawarkan templat ini.",
+        texts: {
+          ...workspaceTemplates.id,
+          list: { ...workspaceTemplates.id.list, order: "Semua templat" },
+          create: {
+            ...workspaceTemplates.id.create,
+            hint: "Daftar menampilkannya di tempatnya menurut nama.",
+          },
+        },
+      },
+      project: {
+        detail:
+          "Templat mengisi formulir untuk item kerja baru. Hanya daftar di proyek ini yang menawarkannya, di samping templat ruang kerja.",
+        texts: {
+          ...projectTemplates.id,
+          list: { ...projectTemplates.id.list, order: "Semua templat" },
+          create: {
+            ...projectTemplates.id.create,
+            hint: "Daftar menampilkannya di tempatnya menurut nama.",
+          },
+        },
+      },
+      notPermitted:
+        "Anda tidak dapat mengelola templat ruang kerja. Formulir untuk item kerja baru menawarkannya di tempat Anda dapat memakainya.",
+      values: "Yang diisinya",
+      valuesHint:
+        "Yang Anda kosongkan bukan bagian dari templat, dan formulir dimulai seperti biasa di situ.",
+      unset: "Bukan bagian dari templat",
+      statusHint:
+        "Pekerjaan dimulai dalam salah satu status ini. Hanya daftar dengan alur kerja itu yang memakainya.",
+      addField: "Tambah bidang khusus",
+      addFieldHint:
+        "Tanpa nilai, templat mengosongkan bidang itu, walaupun daftar memiliki nilai bawaan.",
+      chooseField: "Pilih bidang",
+      leaveOut: (field: string) => `Keluarkan ${field}`,
+      valuesRefused:
+        "Belum ada yang disimpan. Periksa nilai yang diisi templat. Salah satunya tidak lagi dimungkinkan di sini, atau semuanya bersama-sama terlalu panjang.",
+      fillsIn: (fields: string) => `Mengisi: ${fields}`,
+      fillsInNothing: "Belum mengisi apa pun.",
     },
     labels: {
       title: "Label",

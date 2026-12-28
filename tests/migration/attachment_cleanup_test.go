@@ -32,9 +32,31 @@ func testAttachmentCleanup(t *testing.T) {
 	t.Run("what is left behind", func(t *testing.T) { testReclaimedFiles(t, store, gate) })
 	addr, _, _ := startServer(t, generousLimits...)
 	a := newRoleAdmin(t, addr)
+	t.Run("an upload after the cancellation", func(t *testing.T) { testUploadAfterCancellation(t, a, store) })
 	t.Run("a file that gets an owner in time", func(t *testing.T) { testReclaimLooksAgain(t, a, store, gate) })
 	t.Run("a confirmation during the cleanup", func(t *testing.T) { testConfirmationDuringCleanup(t, a, store, gate) })
 	t.Run("a purge during the cleanup", func(t *testing.T) { testPurgeDuringCleanup(t, a, store) })
+}
+
+// testUploadAfterCancellation writes with a link that outlives its upload.
+func testUploadAfterCancellation(t *testing.T, a identityAdmin, store support.Storage) {
+	s := a.newWorkplace(t, "reclaim-cancelled", "AFTER")
+	item := s.newItem(t, s.list.ID, "Ship", "")
+	u := s.reserve(t, s.owner, item.ID, "late.txt", 5, 201, "")
+	key := u.objectKey(t, store)
+	s.cancel(t, s.owner, item.ID, u.ID, 204, "")
+	u.send(t, "hello")
+
+	// A link lasts five minutes, so the record waits longer than that.
+	a.state.BackdateReservation(t, u.ID, 5*time.Minute+30*time.Second)
+	s.awaitCleanup(t, store)
+	requireBytes(t, store, key, "hello")
+	if got := a.state.StoredFiles(t, s.w.ID); !slices.Contains(got, "5 pending") {
+		t.Errorf("the files are %q, want the cancelled upload among them", got)
+	}
+	a.state.BackdateReservation(t, u.ID, 6*time.Minute+time.Second)
+	awaitGone(t, store, key)
+	support.Poll(t, reclaimLimit, "the removal of the record", func() bool { return len(a.state.StoredFiles(t, s.w.ID)) == 0 })
 }
 
 // storedObjects describes all objects of the store as the first part of the key and the bytes.

@@ -237,7 +237,11 @@ func testCancelledUpload(t *testing.T, a identityAdmin, store support.Storage) {
 	kept := s.attach(t, s.owner, item.ID, "kept.txt", "hello")
 	u := s.reserve(t, s.owner, item.ID, "big.txt", 2097147, 201, "")
 	s.requireAvailable(t, item.ID, 0)
+	u.send(t, strings.Repeat("x", 2097147))
 	s.cancel(t, s.owner, item.ID, strings.ToUpper(u.ID), 204, "")
+	if _, there := storedBytes(t, store, u.objectKey(t, store)); there {
+		t.Error("the bytes of the cancelled upload are still there")
+	}
 	s.requireAvailable(t, item.ID, 2097147)
 	s.cancel(t, s.owner, item.ID, u.ID, 204, "")
 	s.relink(t, s.owner, item.ID, u.ID, 409, "ATTACHMENT_EXPIRED")

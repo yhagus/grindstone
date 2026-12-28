@@ -288,8 +288,14 @@ func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem) err
 	if err := noteItemsBefore(ctx, tx, i.ID); err != nil {
 		return err
 	}
-	if err := noteRenamedParent(tx, i); err != nil {
+	var former string
+	if err := tx.Model(&workItem{}).Where("workspace_id = ? AND id = ?", i.WorkspaceID, i.ID).Pluck("title", &former).Error; err != nil {
 		return err
+	}
+	if former != i.Title {
+		if err := noteItemsShowing(tx, i.WorkspaceID, i.ID); err != nil {
+			return err
+		}
 	}
 	row := newWorkItemRow(i)
 	changes := map[string]any{"status_id": row.StatusID, "type_id": row.TypeID, "priority_id": row.PriorityID, "title": row.Title, "description": row.Description,
@@ -298,15 +304,6 @@ func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem) err
 		return err
 	}
 	return saveItemLists(tx, i)
-}
-
-// noteRenamedParent names the sub-items of i when i gets another title, which they show.
-func noteRenamedParent(tx *gorm.DB, i biz.WorkItem) error {
-	var ids []string
-	err := tx.Raw(`SELECT child.id FROM work_items AS child JOIN work_items AS parent ON parent.id = child.parent_id
-		WHERE child.workspace_id = ? AND child.parent_id = ? AND parent.title <> ? AND child.deletion_id IS NULL`, i.WorkspaceID, i.ID, i.Title).Scan(&ids).Error
-	recordOf(tx).noteItems(ids...)
-	return err
 }
 
 // saveItemLists makes the labels and assignees of i its only ones, and leaves alone those

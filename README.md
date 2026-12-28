@@ -1073,18 +1073,22 @@ reads those through the operations above, which apply its rights. Every message 
 | The client sends | The server answers |
 | --- | --- |
 | `{"type":"authenticate","accessToken":"<access token>"}`, within 5 seconds and before anything else | `{"type":"ready"}` |
-| `{"type":"subscribe","workspaceId":"<workspace ID>"}` | `{"type":"subscribed","workspaceId":"…"}`, or `{"type":"refused","workspaceId":"…"}` for a workspace where the caller is no member who acts as Staff, and for a sixth one |
+| `{"type":"subscribe","workspaceId":"<workspace ID>"}` | `{"type":"subscribed","workspaceId":"…"}`, or `{"type":"refused","workspaceId":"…"}` for a workspace where the caller is no member who acts as Staff, and for a sixth one. Both repeat the ID as the client wrote it, and so do later messages |
 | `{"type":"unsubscribe","workspaceId":"<workspace ID>"}` | Nothing |
 
 | The server sends | When |
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
-| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields or catalogs changed, more than 100 work items did at once, or messages were lost |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields or catalogs changed, more than 100 work items did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
   one, and one message can stand for several changes. After a reconnect, read everything again.
+- A work item is in `changed` as well when it shows another one that got a new title or key, went to the Trash or came back:
+  its parent, or one in a custom field.
+- A client may send 60 messages at once, and one more for each second that passes. One that sends more is closed with 4429.
+  Subscribing again to a workspace changes nothing and is answered with `subscribed`.
 - Send `authenticate` with a new access token before the former one expires. The answer is `ready` again and the subscriptions stay.
   The token has to belong to the same session and identity.
 - The access token belongs in that message only. The address, headers and logs never hold it. A browser page needs an origin that may
@@ -1098,14 +1102,16 @@ reads those through the operations above, which apply its rights. Every message 
 | 4400 | A message is no JSON or has an unknown type | Nothing: this is a mistake in the client |
 | 4401 | No valid access token in time, it expired, or it belongs to another session or identity | Refresh the token and connect again |
 | 4403 | The session ended, changed its identity, or lost the account | Connect again only with a token issued afterwards |
-| 4408 | The client reads too slowly | Connect again |
-| 4429 | The user has 20 connections to this replica | Close another one first |
+| 4408 | The client reads too slowly. One that reads nothing for 5 seconds loses the connection without a code | Connect again |
+| 4429 | The user has 20 connections to this replica, or this one sent too many messages | Close another connection or send less, and connect again after a minute |
 | 4503 | The server stops, or cannot reach Redis or the database | Connect again after a growing, random delay |
 | 1009 | A message is too long | Nothing, as for 4400 |
 
 Every API replica and worker announces its changes in the Redis channel `live:changes` once they are committed, and every API replica
-listens there. `recordingPool` in `internal/data/recording.go` sees each statement of the application. An operation that writes
-a table which `tableEffects` does not list there causes a `refresh`, so describe a change more precisely where that is too much. A
+listens there. Who may view a work item is read from the database when a replica delivers the change, not when it is announced.
+`recordingPool` in `internal/data/recording.go` sees each statement of the application. An operation that writes
+a table which `tableEffects` does not list there causes a `refresh`, so describe a change more precisely where that is too much. One that
+changes sessions names them with `noteSessions`, or else every replica checks all of its connections. A
 new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. Changes made with `psql` announce
 nothing.
 

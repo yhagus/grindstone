@@ -440,6 +440,29 @@ test("transfers later, once there is a cycle that can take the work", async ({ p
   await expect(page.getByRole("button", { name: "Transfer unfinished work" })).toHaveCount(0);
 });
 
+test("names a work item in the Trash among the scope changes without a link", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const { workspace, website, copy, photos, january, path } = await planJanuary(request, owner);
+  await planWork(request, workspace, owner, async (planner) => {
+    await planner.removeFromCycle(website, january, copy);
+    await planner.removeFromCycle(website, january, photos);
+    await planner.closeCycle(website, january);
+    await planner.trashItem(copy);
+  });
+  await page.goto(path);
+  await submitSignInForm(page, owner);
+
+  const removed = region(page, "Scope changes").getByRole("list", { name: "Removed since" });
+  await expect(removed.getByRole("listitem")).toHaveText([
+    /^WEB-1: Write the copy\s*· In the Trash now$/,
+    "WEB-2: Take the photos",
+  ]);
+  await expect(removed.getByRole("link")).toHaveText(["WEB-2: Take the photos"]);
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`fits the closure of a cycle on a phone in the ${theme} theme`, async ({
     page,

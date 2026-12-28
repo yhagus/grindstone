@@ -7,6 +7,8 @@ import { cycleMessages } from "~/messages/cycles";
 const props = defineProps<{
   workspaceId: string;
   project: Pick<PlanningProject, "id" | "updatedAt">;
+  /** As for `<EditControls>`. */
+  isSecondary?: boolean;
 }>();
 
 type Choice = "single" | "parallel";
@@ -108,6 +110,7 @@ function handleDiscard(): void {
         :is-edited="isEdited"
         :was-saved="wasSaved"
         :is-submitting="isSubmitting"
+        :is-secondary="isSecondary"
         @discard="handleDiscard"
       />
     </form>

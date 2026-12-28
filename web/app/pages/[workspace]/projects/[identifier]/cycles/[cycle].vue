@@ -5,6 +5,7 @@ import { commonMessages } from "~/messages/common";
 import { cycleClosureMessages } from "~/messages/cycleClosure";
 import { cycleReportMessages } from "~/messages/cycleReports";
 import { cycleMessages } from "~/messages/cycles";
+import { plannedItemMessages } from "~/messages/plannedItems";
 
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
@@ -15,6 +16,7 @@ definePageMeta({ isOpenToPart: true });
 const messages = useMessages(cycleMessages);
 const closureTexts = useMessages(cycleClosureMessages);
 const reportTexts = useMessages(cycleReportMessages);
+const itemTexts = useMessages(plannedItemMessages);
 const common = useMessages(commonMessages);
 const { formatCalendarDate, formatDateTime } = useDates();
 const { describeCycleRefusal } = useCycleRefusals();
@@ -103,7 +105,7 @@ async function handleStart(): Promise<void> {
     // Somebody was faster. The page then shows what the cycle is now.
     if (isRefusal(error, "CYCLE_NOT_PLANNED")) {
       notice.value = describeCycleRefusal(error);
-      await reload();
+      await reloadAll();
       return;
     }
     throw error;
@@ -159,10 +161,16 @@ async function handleOvertaken(refusal: unknown): Promise<void> {
   heading.value?.focus();
 }
 
+const plannedItems = useTemplateRef("plannedItems");
+/** The work items that the user had chosen to add when the cycle was closed, by name. */
+const lostChoice = ref("");
+
 watch(
   () => cycle.value?.state,
   (state, previous) => {
-    if (state !== "CLOSED" || previous === undefined || isClosingHere) return;
+    if (state !== "CLOSED" || previous === undefined) return;
+    lostChoice.value = plannedItems.value?.readChosenNames() ?? "";
+    if (isClosingHere) return;
     notice.value = messages.value.page.closedMeanwhile(cycle.value?.name ?? "");
   },
 );
@@ -178,24 +186,33 @@ async function handleRemoval(): Promise<void> {
   await navigateTo(listPath.value);
 }
 
+const {
+  data: members,
+  error: membersError,
+  refresh: refreshMembers,
+} = useWorkspaceMembers(props.workspace.id);
 const editTrigger = useTemplateRef("editTrigger");
 const editPanel = useTemplateRef("editPanel");
 const {
   isOpen: isEditing,
   open: openEdit,
   close: closeEdit,
-} = useInlinePanel(editPanel, editTrigger, (opened) => opened.querySelector("input")?.focus());
+} = useEditPanel(editPanel, editTrigger, () => Boolean(members.value));
+
+watch(
+  isEditing,
+  () => {
+    // Without the trigger of the form, nothing else takes the focus.
+    const isFocusLost = document.activeElement === document.body;
+    if (!isEditing.value && isClosed.value && isFocusLost) heading.value?.focus();
+  },
+  { flush: "post" },
+);
 
 async function handleEdit(): Promise<void> {
   notice.value = "";
   await openEdit();
 }
-
-const {
-  data: members,
-  error: membersError,
-  refresh: refreshMembers,
-} = useWorkspaceMembers(props.workspace.id);
 </script>
 
 <template>
@@ -222,10 +239,7 @@ const {
       </div>
       <ProjectAccessNotice :workspace-id="workspace.id" :project="project" />
       <p role="status" :class="notice ? 'text-sm wrap-anywhere' : 'sr-only'">{{ notice }}</p>
-      <div
-        v-if="mayManage && !(canManage && isEditing)"
-        class="flex flex-wrap items-start gap-2 empty:hidden"
-      >
+      <div v-if="mayManage && !isEditing" class="flex flex-wrap items-start gap-2 empty:hidden">
         <CycleStart v-if="cycle.state === 'PLANNED'" :name="cycle.name" :start="handleStart" />
         <CycleClosure
           v-if="closureTask"
@@ -257,18 +271,23 @@ const {
           :explain="describeCycleRefusal"
         />
       </div>
+      <!-- It stays when somebody else closes the cycle, so that nobody loses what they typed. -->
       <div
-        v-if="canManage && isEditing"
+        v-if="mayManage && isEditing"
         ref="editPanel"
         role="group"
+        tabindex="-1"
         :aria-label="messages.page.edit"
-        class="max-w-xl rounded-md border p-4"
+        class="max-w-xl rounded-md border p-4 outline-none"
       >
         <LoadFailure v-if="membersError" :error="membersError.cause" @retry="refreshMembers" />
+        <p v-else-if="!members" role="status" class="text-sm text-muted-foreground">
+          {{ messages.loadingPeople }}
+        </p>
         <CycleForm
           v-else
           :cycle="cycle"
-          :members="members ?? []"
+          :members="members"
           :change="change"
           :load="load"
           :show="show"
@@ -327,6 +346,13 @@ const {
       />
     </template>
 
+    <LostInput
+      v-if="lostChoice"
+      :detail="itemTexts.add.permissionLost"
+      :input="lostChoice"
+      :discard-label="itemTexts.add.discard"
+      @discard="lostChoice = ''"
+    />
     <CycleResults
       v-if="isClosed"
       ref="results"
@@ -336,6 +362,7 @@ const {
     />
     <PlannedItems
       v-else
+      ref="plannedItems"
       :workspace="workspace"
       :project-id="project.id"
       :plan-id="cycle.id"
@@ -344,6 +371,7 @@ const {
       :empty="messages.page.noItems"
       field-key="cycles"
       :is-open="isOpen"
+      :is-secondary="mayManage"
       :add="(itemIds) => membership.add(cycleId, itemIds)"
       :remove="(itemId) => membership.remove(cycleId, itemId)"
       :explain="describeCycleRefusal"
@@ -353,7 +381,10 @@ const {
         <ConflictingWorkItems :error="error" />
       </template>
     </PlannedItems>
-    <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="common.leave.unsaved" />
+    <LeaveConfirmation
+      :is-edited="hasUnsavedEdits || lostChoice !== ''"
+      :detail="common.leave.unsaved"
+    />
   </div>
 
   <div v-else-if="isUnavailable" class="space-y-4">

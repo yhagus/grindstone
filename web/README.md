@@ -356,7 +356,7 @@ The first tab of a page of work items shows everything and is not saved. The oth
 
 Each layout is a component in `WORK_ITEM_LAYOUTS` of `app/utils/workItemLayouts.ts`. To add one:
 
-1. Write a component that takes `WorkItemLayoutProps`, sends `shown`, `failed` and `refused`, has the slots `failure` and `empty`, and exposes `WorkItemLayoutControl`. The element around each work item has its place as `data-place`. `<WorkItemBoardLayout>` is an example.
+1. Write a component that takes `WorkItemLayoutProps`, sends `shown`, `failed` and `refused`, has the slots `failure` and `empty`, and exposes `WorkItemLayoutControl`. The element around each work item has its place as `data-place`. `<WorkItemListLayout>` is an example.
 2. Register it in `WORK_ITEM_LAYOUTS`. Its name and icon are there already, and the switch above the work items offers it from then on. Until then, a view with this layout shows a List and says why.
 
 A layout loads its work items with `useWorkItemPages()`, usually through `<WorkItemGroups>`, which also names the groups. The module holds each work item once and every group as a list of IDs:
@@ -374,6 +374,27 @@ The Spreadsheet is `<WorkItemGrid>`, one grid for all groups, which scrolls by i
 - `useWorkItemGridFocus()` follows the ARIA grid pattern: the arrow keys, Home, End, Page Up and Page Down. Ctrl with Home or End goes to the first or last cell. One cell is a stop for Tab. The focus goes to the control in a cell, or to the cell without one, so Enter does what the control does, and in a cell that nobody edits it opens the work item. F2 edits, also the title. The keys J and K move to the same column of another work item.
 - The columns are the `properties` of the view in their order. Dragging the name of a column moves it, and so do its menu and Shift with an arrow key. `arrangeProperties()` of `useWorkItemContext()` puts the order into the view. The widths come from `findColumnWidth()`, because a view cannot store them yet.
 - A layout with cells exposes `focusPlace()`, so that the focus returns to the same cell after the details close.
+
+The Board is `<WorkItemBoard>`, one column for each group, which scrolls by itself. The order of the cards is that of the view, because the API keeps no order that somebody sets by hand, and a line above the columns says so.
+
+- `useBoardField()` says which columns are there without cards: every status of the list, or of a place with only one workflow, every priority, type and option, and one for no value. People, labels and dates have a column only while they have work items.
+- `useBoardMoves()` gives a work item the value of another column. `toCardChange()` in `app/utils/workItemBoard.ts` says what that changes: of several assignees, labels or options, only the one of the column. The card is in its new column at once, on top of what `useWorkItemPages()` has. It goes back when the API refuses, with the reason on the card, and keeps the focus. What a transition still needs opens the editor of the status beside the card, with the move as its `attempt`.
+- The interface marks the columns that the card cannot go to, but a drop there and Shift with an arrow key still ask the API, which decides. The menu of a card offers only the others.
+- `useCardDrag()` drags with a mouse or a finger and scrolls the Board and the column at their edges.
+- `<WorkItemBoardCards>` has all cards of a column on the page up to 50, and of a longer one those near the part in sight. `<WorkItemBoard>` does the same for more than 20 columns. The card with the focus and the dragged one always stay.
+- `<WorkItemBoardCreation>` creates in a column by title alone, with the defaults of the list, on the page of a list and where a new work item can start in that column. On a page with several lists, the button opens the form instead.
+
+The Calendar is `<WorkItemCalendarLayout>`: the days of a month or week, a list for the chosen day and one for the work items without dates. The view keeps the scale in `definition.options.calendar`, and `?date=` names the period while that is not the present one, so a saved view opens at today. Weeks begin as the user likes it, and today is that of their time zone.
+
+- `useCalendarPeriod()` has the period and the day that the user is at. `<WorkItemCalendarGrid>` draws the days with one stop for Tab and the keys of the ARIA grid pattern, and `layOutWeek()` of `app/utils/workItemCalendar.ts` puts the bars into lanes. A narrow screen shows a number for each day in place of the bars.
+- `focusPlace()` of the layout finds a work item again wherever it is now: as a bar, in the list of its day or in that without dates. The focus follows a work item that gets other dates, also from somebody else.
+
+These parts are for every layout that shows work items over time:
+
+- `app/utils/civilDays.ts` counts with days, which are texts such as `2026-12-31` and never moments. Only `readToday()` in `app/utils/dates.ts` asks for a time zone. `app/utils/workItemSchedule.ts` says what happens to the dates of a work item: a shift moves every date that is set, so the length stays and one date stays one date.
+- `useWorkItemSchedule()` loads the work items in a range of days and those without dates, on top of `useWorkItemPages()` for each. It loads up to 500 of the range by itself. `hasMoreDated` says that there are more, and the layout has to say so. A work item has the same place key with and without dates.
+- `useWorkItemReschedule()` saves other dates. They show at once, and a refusal brings back the stored ones and puts the reason into `refusals`, for `<WorkItemRescheduleNotices>`, where the user tries again on the present state. A change of the dates that the user did not see is never replaced.
+- `<WorkItemScheduleEditor>` changes dates without dragging, `<WorkItemScheduleList>` shows work items with a button for it, and `usePointerDrag()` drags anything with a mouse or a finger. Both ways end in `reschedule()`.
 
 `<WorkItemCell>` shows one property of a work item, for a row as for a spreadsheet, and opens `<WorkItemCellEditor>` for whoever may change it. That holds the editor of the details in a popover, through `<WorkItemPropertyEditor>`. Closing it saves, and an edit that was refused keeps it open with the reason, the input and the present value.
 

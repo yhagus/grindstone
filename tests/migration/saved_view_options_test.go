@@ -23,7 +23,7 @@ func testViewOptions(t *testing.T, a identityAdmin) {
 	s := a.newWorkplace(t, "view-options", "SHAPE")
 	s.enable(t, "projects/"+s.project.ID, activation(s.field(t, "cost", "Cost", "number", ""), true, false, ""))
 	blocks, depends := s.kindNamed(t, "Blocks"), s.kindNamed(t, "Depends on")
-	whole := `{"spreadsheet":{"columnWidths":{"title":800,"cost":60}},"calendar":{"scale":"week"},"gantt":{"scale":"day","links":[` +
+	whole := `{"spreadsheet":{"columnWidths":{"title":800,"cost":60,"status.effect":120}},"calendar":{"scale":"week"},"gantt":{"scale":"day","links":[` +
 		drawing(depends.ID, "inward") + `,` + drawing(strings.ToUpper(blocks.ID), "outward") + `]},"timeline":{"scale":"quarter"}}`
 	for _, options := range []string{
 		whole,
@@ -58,6 +58,7 @@ func testViewOptions(t *testing.T, a identityAdmin) {
 		{"a narrow column", `{"spreadsheet":{"columnWidths":{"title":59}}}`, []string{at + "spreadsheet.columnWidths"}},
 		{"a wide column", `{"spreadsheet":{"columnWidths":{"title":801}}}`, []string{at + "spreadsheet.columnWidths"}},
 		{"a column of no key", `{"spreadsheet":{"columnWidths":{"Not a key":100}}}`, []string{at + "spreadsheet.columnWidths"}},
+		{"an unknown column with a dot", `{"spreadsheet":{"columnWidths":{"status.nowhere":100}}}`, []string{at + "spreadsheet.columnWidths.status.nowhere"}},
 		{"an unknown column", `{"spreadsheet":{"columnWidths":{"title":100,"nowhere":100}}}`, []string{at + "spreadsheet.columnWidths.nowhere"}},
 		{"unknown scales", `{"calendar":{"scale":"day"},"gantt":{"scale":"quarter"},"timeline":{"scale":"day"}}`, []string{at + "calendar.scale", at + "gantt.scale", at + "timeline.scale"}},
 		{"an empty scale", `{"calendar":{"scale":""}}`, []string{at + "calendar.scale"}},

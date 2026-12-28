@@ -14,14 +14,14 @@ import (
 
 // WorkItemQuery asks for some of the work items that a viewer may view, in an order and in
 // groups. It is for every reader of work items, such as a list, a saved view, a report or a
-// rule.
+// rule. A member that changes what is found belongs into queryIdentity too.
 type WorkItemQuery struct {
 	WorkItemFilter
 	// ItemIDs are the only work items to find, as far as they match everything else. Nil
 	// leaves the choice to that.
-	ItemIDs []string `json:"ItemIDs,omitempty"`
+	ItemIDs []string
 	// Schedule is nil to find work items whatever their dates are.
-	Schedule *WorkItemSchedule `json:"Schedule,omitempty"`
+	Schedule *WorkItemSchedule
 	// Expression is nil to find all.
 	Expression *WorkItemExpression
 	// Sorts order the work items. The newest come first where these make no difference.
@@ -36,10 +36,10 @@ type WorkItemQuery struct {
 	TimeZone string
 	// Fields are the keys of custom fields whose values come with the work items. Like
 	// GroupLimit it is no part of what a cursor belongs to.
-	Fields []string `json:"-"`
+	Fields []string
 	// GroupLimit is how many of the first work items to return in each group, instead of a
 	// page. It needs GroupBy without Group and without a cursor. 0 returns a page.
-	GroupLimit int `json:"-"`
+	GroupLimit int
 }
 
 // maxFilledGroups is how many groups a GroupLimit gives work items. The others only have
@@ -409,12 +409,36 @@ func (v queryViewer) resolveFields(q WorkItemQuery) (resolved ResolvedQuery, pro
 	return resolved, problems
 }
 
+// queryIdentity is what tells a WorkItemQuery apart from every other one. Clients hold cursors
+// with the hash of its JSON, so the present members keep their names and their order, and a new
+// one is left out while it is empty.
+type queryIdentity struct {
+	WorkItemFilter
+	ItemIDs    []string          `json:",omitempty"`
+	Schedule   *WorkItemSchedule `json:",omitempty"`
+	Expression *WorkItemExpression
+	Sorts      []sortIdentity
+	GroupBy    string
+	Group      *string
+	TimeZone   string
+}
+
+// sortIdentity is a WorkItemSort, which has other names in a saved view.
+type sortIdentity struct {
+	Field      string
+	Descending bool
+}
+
 // identity tells q for a user apart from every other query.
 func (q WorkItemQuery) identity(workspaceID, userID string) (string, error) {
+	identity := queryIdentity{WorkItemFilter: q.WorkItemFilter, ItemIDs: q.ItemIDs, Schedule: q.Schedule, Expression: q.Expression, GroupBy: q.GroupBy, Group: q.Group, TimeZone: q.TimeZone}
+	for _, s := range q.Sorts {
+		identity.Sorts = append(identity.Sorts, sortIdentity(s))
+	}
 	document, err := json.Marshal(struct {
 		WorkspaceID, UserID string
-		Query               WorkItemQuery
-	}{workspaceID, userID, q})
+		Query               queryIdentity
+	}{workspaceID, userID, identity})
 	if err != nil {
 		return "", err
 	}

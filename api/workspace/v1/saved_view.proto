@@ -94,7 +94,7 @@ message SavedViewOptions {
     map<string, int32> column_widths = 1 [(buf.validate.field).map = {
       max_pairs: 250
       keys: {
-        string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+        string: {pattern: "^[a-z][a-z0-9_]{0,63}([.][a-z][a-z0-9_]{0,63})?$"}
       }
       values: {
         int32: {gte: 60 lte: 800}

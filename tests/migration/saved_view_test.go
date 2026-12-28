@@ -220,7 +220,7 @@ func testViewPlaces(t *testing.T, a identityAdmin) {
 	}
 
 	definition := `{"query":"side","archived":true,"filter":` + allOf(condition("assignees", "is_any_of", me), anyOf(condition("due_date", "between", relative("week", -1), word("2026-03-04")), condition("priority", "is_empty"))) + `,
-		"sorts":[{"field":"priority","descending":true},{"field":"title","descending":false}],"groupBy":"status","properties":["due_date","status","title"]}`
+		"sorts":[{"field":"priority","descending":true},{"field":"title","descending":false}],"groupBy":"status","properties":["due_date","status.effect","status","title"]}`
 	full, _ := s.tab(t, member, "Full", `"listId":"`+s.list.ID+`","definition":`+definition, 201, "")
 	// An is_empty has no operands, and the answer says so.
 	stored := strings.ReplaceAll(definition, `"operator":"is_empty"`, `"operator":"is_empty","operands":[]`)

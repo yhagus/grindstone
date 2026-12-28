@@ -203,7 +203,7 @@ function findHeight(entry: GridEntry, rowHeight: number): number {
   }
 }
 
-interface ShownRange {
+export interface ShownRange {
   startIndex: number;
   endIndex: number;
   overscan: number;
@@ -211,7 +211,7 @@ interface ShownRange {
 }
 
 /** The range with what is near it, and those of `kept`, in their order. */
-function listShownIndexes(
+export function listShownIndexes(
   { startIndex, endIndex, overscan, count }: ShownRange,
   kept: readonly number[],
 ): number[] {

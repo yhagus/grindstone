@@ -218,6 +218,8 @@ provideWorkItemContext({
   nameProperty,
   describeProperty,
   canEditProperty,
+  view: shown,
+  editView: edit,
   arrangeProperties(keys) {
     properties.value = keys;
   },

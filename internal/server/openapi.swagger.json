@@ -5035,7 +5035,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/work-item-moves": {
       "post": {
-        "description": "Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 WORK_ITEM_ARCHIVED for a named one, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds.",
+        "description": "Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 WORK_ITEM_ARCHIVED for a named one and for a parent that stays in another project, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds.",
         "operationId": "WorkItemMoveService_MoveWorkItems",
         "responses": {
           "200": {
@@ -5839,7 +5839,7 @@
         ]
       },
       "patch": {
-        "description": "Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item before the change, unless it has the value already. Another status needs a transition of the workflow from expectedStatusId and work_item.transition for it, and counts with the values after the change. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right for a part of the change. With all rights they get only its id and updatedAt. Fails with 409 STATUS_CHANGED when the work item left expectedStatusId, with 409 WORK_ITEM_CHANGED when it changed after the edit started, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may stay without access, and so do work items in a custom field that the caller may not view.",
+        "description": "Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item before the change, unless it has the value already. A start or due date also needs work_item.view_field for the other date, and the assignees and the primary assignee for each other, because they are judged together. Another status needs a transition of the workflow from expectedStatusId and work_item.transition for it, and counts with the values after the change. Answers 404 NOT_FOUND for a work item that the caller may not view, unless they hold the right for a part of the change. With all rights they get only its id and updatedAt. Fails with 409 STATUS_CHANGED when the work item left expectedStatusId, with 409 WORK_ITEM_CHANGED when it changed after the edit started, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 400 VALIDATION_FAILED as the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may stay without access, and so do work items in a custom field that the caller may not view.",
         "operationId": "WorkItemService_UpdateWorkItem",
         "responses": {
           "200": {
@@ -5886,7 +5886,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/activities": {
       "get": {
-        "description": "Shows the history of a work item, the newest entry first. Send nextCursor as cursor for the next page. A change of a field that the caller may not view now is left out, and so is an entry about nothing else. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history.",
+        "description": "Shows the history of a work item, the newest entry first. Send nextCursor as cursor for the next page. A change of a field that the caller may not view now is left out, and so is an entry about nothing else. What a deleted custom field held is there only for a caller who may view every field. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history.",
         "operationId": "WorkItemService_ListWorkItemActivities",
         "responses": {
           "200": {
@@ -6036,7 +6036,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/sub-items": {
       "get": {
-        "description": "Lists the direct sub-items of a work item that the caller may view, the oldest first, without their descriptions. Archived ones are among them, and those in the Trash are not. The total counts no hidden ones, which hiddenCount does. finishedCount is about all of them. Answers 404 NOT_FOUND for a work item that the caller may not view.",
+        "description": "Lists the direct sub-items of a work item that the caller may view, the oldest first, without their descriptions. Archived ones are among them, and those in the Trash are not. The total counts no hidden ones, which hiddenCount does. finishedCount is how many of the total are completed or cancelled. Answers 404 NOT_FOUND for a work item that the caller may not view.",
         "operationId": "WorkItemService_ListSubItems",
         "responses": {
           "200": {
@@ -10898,7 +10898,7 @@
         "finishedCount": {
           "type": "integer",
           "format": "int32",
-          "description": "How many of all, hidden ones included, are completed or cancelled."
+          "description": "How many of total are completed or cancelled."
         }
       },
       "description": "ListSubItemsResponse holds the direct sub-items, the archived ones too.",

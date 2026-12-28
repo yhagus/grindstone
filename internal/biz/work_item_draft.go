@@ -43,7 +43,7 @@ type WorkItemDraftRepo interface {
 	memberWorkspaceReader
 	draftReader
 	// WorkItemDrafts returns the drafts that the user has in the workspace, the last changed
-	// first.
+	// first, without descriptions and custom fields, which can be long.
 	WorkItemDrafts(ctx context.Context, workspaceID, userID string) ([]WorkItemDraft, error)
 	WithWorkItemDraftTransaction(context.Context, func(WorkItemDraftWriter) error) error
 }
@@ -67,7 +67,8 @@ type WorkItemDraftUsecase struct {
 	Repo WorkItemDraftRepo
 }
 
-// Drafts returns the drafts of the actor in the workspace, the last changed first.
+// Drafts returns the drafts of the actor in the workspace, the last changed first, without
+// descriptions and custom fields.
 func (uc WorkItemDraftUsecase) Drafts(ctx context.Context, actor Actor, workspaceID string) ([]WorkItemDraft, error) {
 	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, actor.UserID)
 	if err != nil {

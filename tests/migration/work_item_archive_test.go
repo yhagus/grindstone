@@ -13,6 +13,7 @@ func testArchivedWorkItems(t *testing.T) {
 	addr, _, _ := startServer(t, generousLimits...)
 	a := newRoleAdmin(t, addr)
 	t.Run("a hierarchy", func(t *testing.T) { testArchivedHierarchy(t, a) })
+	t.Run("a very large hierarchy", func(t *testing.T) { testLargeArchive(t, a) })
 	t.Run("read only", func(t *testing.T) { testReadOnlyItems(t, a) })
 	t.Run("another workflow", func(t *testing.T) { testArchivedReplacement(t, a) })
 	t.Run("rights", func(t *testing.T) { testArchiveRights(t, a) })
@@ -268,4 +269,20 @@ func testFailedArchives(t *testing.T, a identityAdmin) {
 	if after := s.itemState(t, parent.ID) + s.itemState(t, child.ID); after != before {
 		t.Errorf("after the failures the work items are\n%s\nwant\n%s", after, before)
 	}
+}
+
+// testLargeArchive archives a work item above more sub-items than a statement can have
+// parameters, and looks at what a move of all of them would take. They are archived already, so that only the look at them is large.
+func testLargeArchive(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "shelf-large", "MANY")
+	parent := s.newItem(t, s.list.ID, "Parent", "")
+	a.state.InsertSubItems(t, parent.ID, 65536, true)
+	events := a.state.CountEvents(t, "work_item.changed")
+	archived, _ := s.shelve(t, s.owner, parent, true, 200, "")
+	s.shelve(t, s.owner, archived, false, 200, "")
+	if n := a.state.CountEvents(t, "work_item.changed"); n != events+2 {
+		t.Errorf("the two changes left %d events, want one of the parent for each", n-events)
+	}
+	lab, _ := s.team.project(t, s.owner, "LAB", selects(s.flow.ID), 201, "")
+	s.foreseeMove(t, s.owner, s.team.list(t, lab, "There", "").ID, 200, "", parent)
 }

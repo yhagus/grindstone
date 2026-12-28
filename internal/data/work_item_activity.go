@@ -14,9 +14,10 @@ import (
 
 // changeDocument is a biz.FieldChange as the database stores it.
 type changeDocument struct {
-	Field  string `json:"field"`
-	Before any    `json:"before"`
-	After  any    `json:"after"`
+	Field   string `json:"field"`
+	FieldID string `json:"fieldId,omitempty"`
+	Before  any    `json:"before"`
+	After   any    `json:"after"`
 }
 
 // referenceDocument is a biz.NamedReference within a changeDocument.
@@ -64,17 +65,50 @@ func changeValue(value any) any {
 	}
 }
 
-func (w workspaceWriter) InsertActivity(ctx context.Context, a biz.WorkItemActivity) error {
-	fields, documents := make([]string, len(a.Changes)), make([]changeDocument, len(a.Changes))
-	for i, c := range a.Changes {
-		fields[i], documents[i] = c.Field, changeDocument{Field: c.Field, Before: changeValue(c.Before), After: changeValue(c.After)}
+// laterUpdate gives a work item an updated_at that is later than the former one, at @at if
+// possible.
+const laterUpdate = "updated_at = GREATEST(CAST(@at AS timestamptz), updated_at + interval '1 microsecond')"
+
+// insertActivities ends a statement with an entry of @kind for each row of source, a part of
+// the same statement whose id is that of a work item. fields and changes are SQL. The
+// statement returns what a biz.RecordedActivity holds, and needs @workspace, @actor and @at.
+func insertActivities(source, fields, changes string) string {
+	return `
+		INSERT INTO work_item_activities(id, workspace_id, item_id, kind, actor_id, at, fields, changes)
+		SELECT gen_random_uuid(), CAST(@workspace AS uuid), id, @kind, CAST(@actor AS uuid), CAST(@at AS timestamptz), ` + fields + ", " + changes + `
+		FROM ` + source + `
+		RETURNING id, item_id`
+}
+
+// changedField are the fields and changes of insertActivities for one change of @field.
+// before and after are SQL.
+func changedField(before, after string) (fields, changes string) {
+	return "ARRAY[CAST(@field AS text)]", "jsonb_build_array(jsonb_build_object('field', CAST(@field AS text), 'before', " + before + ", 'after', " + after + "))"
+}
+
+type workItemActivity struct {
+	ID, WorkspaceID, ItemID string
+	Kind                    biz.ActivityKind
+	ActorID                 *string
+	At                      time.Time
+	// Fields is an array as anyOf writes it, and Changes a list of changeDocument as JSON.
+	Fields, Changes string
+}
+
+func (w workspaceWriter) InsertActivities(ctx context.Context, activities []biz.WorkItemActivity) error {
+	rows := make([]workItemActivity, len(activities))
+	for n, a := range activities {
+		fields, documents := make([]string, len(a.Changes)), make([]changeDocument, len(a.Changes))
+		for i, c := range a.Changes {
+			fields[i], documents[i] = c.Identity(), changeDocument{Field: c.Field, FieldID: c.FieldID, Before: changeValue(c.Before), After: changeValue(c.After)}
+		}
+		changes, err := json.Marshal(documents)
+		if err != nil {
+			return err
+		}
+		rows[n] = workItemActivity{ID: a.ID, WorkspaceID: a.WorkspaceID, ItemID: a.ItemID, Kind: a.Kind, ActorID: nullable(a.Actor.ID), At: a.At, Fields: anyOf(fields), Changes: string(changes)}
 	}
-	changes, err := json.Marshal(documents)
-	if err != nil {
-		return err
-	}
-	return w.tx.WithContext(ctx).Exec(`INSERT INTO work_item_activities(id, workspace_id, item_id, kind, actor_id, at, fields, changes)
-		VALUES (?, ?, ?, ?, ?, ?, ?::text[], ?::jsonb)`, a.ID, a.WorkspaceID, a.ItemID, a.Kind, nullable(a.Actor.ID), a.At, anyOf(fields), string(changes)).Error
+	return w.tx.WithContext(ctx).CreateInBatches(&rows, 1000).Error
 }
 
 // Activities implements biz.WorkItemSnapshot.
@@ -142,20 +176,16 @@ func (w workspaceWriter) ReplaceStatuses(ctx context.Context, m biz.StatusMappin
 	if err != nil {
 		return nil, err
 	}
+	fields, changes := changedField("jsonb_build_object('id', from_id, 'name', from_name)", "jsonb_build_object('id', to_id, 'name', to_name)")
 	var recorded []biz.RecordedActivity
 	err = w.tx.WithContext(ctx).Raw(`WITH mapped AS (
 			SELECT * FROM jsonb_to_recordset(CAST(@statuses AS jsonb)) AS status(from_id uuid, from_name text, to_id uuid, to_name text)
 		), moved AS (
-			UPDATE work_items SET status_id = mapped.to_id, updated_at = GREATEST(CAST(@at AS timestamptz), updated_at + interval '1 microsecond')
+			UPDATE work_items SET status_id = mapped.to_id, `+laterUpdate+`
 			FROM mapped
 			WHERE workspace_id = @workspace AND list_id = ANY(CAST(@lists AS uuid[])) AND status_id = mapped.from_id
 			RETURNING work_items.id, mapped.*
-		)
-		INSERT INTO work_item_activities(id, workspace_id, item_id, kind, actor_id, at, fields, changes)
-		SELECT gen_random_uuid(), CAST(@workspace AS uuid), id, @kind, CAST(@actor AS uuid), CAST(@at AS timestamptz), ARRAY[CAST(@field AS text)], jsonb_build_array(jsonb_build_object('field', CAST(@field AS text),
-			'before', jsonb_build_object('id', from_id, 'name', from_name), 'after', jsonb_build_object('id', to_id, 'name', to_name)))
-		FROM moved
-		RETURNING id, item_id`, map[string]any{"statuses": string(document), "at": m.At, "workspace": m.WorkspaceID, "lists": anyOf(m.ListIDs),
+		)`+insertActivities("moved", fields, changes), map[string]any{"statuses": string(document), "at": m.At, "workspace": m.WorkspaceID, "lists": anyOf(m.ListIDs),
 		"kind": biz.StatusReplaced, "actor": m.ActorID, "field": biz.StatusItemField}).Scan(&recorded).Error
 	return recorded, err
 }

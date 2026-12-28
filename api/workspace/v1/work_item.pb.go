@@ -1782,7 +1782,7 @@ type ListSubItemsResponse struct {
 	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
 	// How many more there are.
 	HiddenCount int32 `protobuf:"varint,5,opt,name=hidden_count,json=hiddenCount,proto3" json:"hidden_count,omitempty"`
-	// How many of all, hidden ones included, are completed or cancelled.
+	// How many of total are completed or cancelled.
 	FinishedCount int32 `protobuf:"varint,6,opt,name=finished_count,json=finishedCount,proto3" json:"finished_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

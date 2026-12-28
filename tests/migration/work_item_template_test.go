@@ -312,6 +312,19 @@ func testHiddenTemplateValues(t *testing.T, a identityAdmin) {
 		requireField(t, b, "values.customFields."+key)
 	}
 	requireTemplateValues(t, s.templates(t, s.owner, "")[0], `{"title":"Recruit","description":"Quiet","customFields":{"salary":"Lots"}}`)
+
+	// Nor does the limit for all values together tell how long the hidden ones are.
+	long, hidden := strings.Repeat("x", 50000), make([]string, 5)
+	for n := range hidden {
+		key := fmt.Sprintf("long_%d", n)
+		s.field(t, key, "Long", "long_text", "")
+		hidden[n] = `"` + key + `":"` + long + `"`
+	}
+	full, _ := s.template(t, s.owner, "Full", `"projectId":"`+s.project.ID+`","values":{"customFields":{`+strings.Join(hidden, ",")+`}}`, 201, "")
+	writerID, writer := s.member(t, "template-hidden-writer", s.roles(t)["Guest"])
+	s.assign(t, s.project.ID, writerID, s.role(t, "Writer", append(all("folder.view", "project.update"), grant("view_field", "ALL", "description"))...))
+	filled, _ := s.retemplate(t, writer, full, `"values":{"description":"`+long+`"}`, 200, "")
+	requireTemplateValues(t, filled, `{"description":"`+long+`","customFields":{}}`)
 }
 
 // testStartedTemplate creates work items from a template, as often as somebody likes.

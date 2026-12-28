@@ -17,6 +17,8 @@ func testWorkItemFields(t *testing.T) {
 	t.Run("defaults and required values", func(t *testing.T) { testItemFieldDefaults(t, a) })
 	t.Run("people", func(t *testing.T) { testPeopleInItems(t, a) })
 	t.Run("references to work items", func(t *testing.T) { testItemReferences(t, a) })
+	t.Run("how many references", func(t *testing.T) { testItemReferenceLimit(t, a) })
+	t.Run("too many entries", func(t *testing.T) { testOversizedValues(t, a) })
 	t.Run("who may see and set", func(t *testing.T) { testItemFieldRights(t, a) })
 	t.Run("a field that the list gives up", func(t *testing.T) { testDisabledItemFields(t, a) })
 	t.Run("values in use", func(t *testing.T) { testItemValuesInUse(t, a) })
@@ -405,4 +407,66 @@ func testItemValuesInUse(t *testing.T, a identityAdmin) {
 	for _, f := range fields {
 		s.undefine(t, s.owner, f.ID, 204, "")
 	}
+}
+
+// testItemReferenceLimit counts what somebody sends, and not what they cannot see.
+func testItemReferenceLimit(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "value-counting", "MANY")
+	related := s.field(t, "related", "Related", "work_items", "")
+	s.enable(t, "projects/"+s.project.ID, activation(related, true, false, ""))
+	secret := s.folder(t, s.project, "Secret", "")
+	inside := s.team.list(t, s.project, "Inside", secret.ID)
+	hidden := []string{s.newItem(t, inside.ID, "Hidden one", "").ID, s.newItem(t, inside.ID, "Hidden two", "").ID}
+	s.restrict(t, s.owner, secret, true, 200, "")
+	open := make([]string, 21)
+	for n := range open {
+		open[n] = s.newItem(t, s.list.ID, "Open", "").ID
+	}
+	_, token := s.member(t, "value-counting-member", s.roles(t)["Member"])
+	item := s.newItem(t, s.list.ID, "Referring", setting("related", jsonList(hidden)))
+	item, _ = s.editItem(t, token, item, setting("related", jsonList(open[:20])), 200, "")
+	all22 := slices.Concat(hidden, open[:20])
+	s.requireValues(t, s.owner, item.ID, map[string]string{"related": jsonList(all22)})
+
+	// Sent back as it is, it is no change, and it can shrink above the limit.
+	same, _ := s.editItem(t, s.owner, item, setting("related", jsonList(all22)), 200, "")
+	if !same.UpdatedAt.Equal(item.UpdatedAt) {
+		t.Error("the present references changed the work item")
+	}
+	// An addition counts with everything beside it, also instead of another one.
+	for _, ids := range [][]string{append(slices.Clone(all22), open[20]), append(slices.Clone(all22[:20]), open[20])} {
+		_, b := s.editItem(t, s.owner, item, setting("related", jsonList(ids)), 400, "VALIDATION_FAILED")
+		requireFields(t, b, "customFields.related")
+	}
+	item, _ = s.editItem(t, s.owner, item, setting("related", jsonList(all22[:21])), 200, "")
+	s.requireValues(t, s.owner, item.ID, map[string]string{"related": jsonList(all22[:21])})
+	item, _ = s.editItem(t, s.owner, item, setting("related", jsonList(append(slices.Clone(all22[:19]), open[20]))), 200, "")
+	s.requireValues(t, s.owner, item.ID, map[string]string{"related": jsonList(append(slices.Clone(all22[:19]), open[20]))})
+}
+
+// testOversizedValues refuses a list with more entries than any field holds before anything
+// is locked for it, so also to somebody without a right.
+func testOversizedValues(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "value-flooding", "HUGE")
+	other := s.team.list(t, s.project, "Other", "")
+	crew, note := s.field(t, "crew", "Crew", "users", ""), s.field(t, "note", "Note", "text", "")
+	s.enable(t, "projects/"+s.project.ID, activation(crew, true, false, ""), activation(note, true, false, ""))
+	item := s.newItem(t, s.list.ID, "Kept", "")
+	_, reader := s.member(t, "value-flooding-reader", s.role(t, "Reader", all("folder.view", "work_item.view", "work_item.create")...))
+	flood := func(n int) string { return jsonList(slices.Repeat([]string{unknownID}, n)) }
+	for _, key := range []string{"crew", "note", "unknown"} {
+		_, b := s.editItem(t, reader, item, setting(key, flood(51)), 400, "VALIDATION_FAILED")
+		requireFields(t, b, "customFields."+key)
+		_, b = s.addItem(t, reader, s.list.ID, "Refused", setting(key, flood(51)), 400, "VALIDATION_FAILED")
+		requireFields(t, b, "customFields."+key)
+		b, _ = apiHTTP(t, a.base, "POST", s.path("work-item-moves"), relocationBody(other.ID, "any", `"fieldValues":{"`+key+`":`+flood(51)+`}`, item), reader, 400, "VALIDATION_FAILED")
+		requireFields(t, b, "fieldValues."+key)
+	}
+	// Up to there the rights come first, as for every value.
+	s.editItem(t, reader, item, setting("crew", flood(50)), 403, "AUTH_FORBIDDEN")
+	_, b := s.template(t, s.owner, "Refused", `"values":{`+setting("crew", flood(51))+`}`, 400, "VALIDATION_FAILED")
+	requireFields(t, b, "values.customFields.crew")
+	// A draft can hold anything, and the form leaves it out.
+	d := s.newDraft(t, s.owner, s.list.ID, `"title":"Kept",`+setting("crew", flood(51)))
+	s.requireStart(t, s.owner, s.list.ID, "draftId="+d.ID, `{"title":"Kept","customFields":{}}`, "crew Crew")
 }

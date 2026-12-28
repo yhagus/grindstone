@@ -87,8 +87,8 @@ type valueStarter struct {
 // value is judged as WorkItemUsecase.Create would, on its own, so that one that is gone takes
 // nothing else with it.
 func startValues(ctx context.Context, r newItemReader, actor Actor, p newItemPlace, from SavedItemValues, shows func(key string) bool) (StartedValues, error) {
-	s := &valueStarter{reader: r, actor: actor, place: p, from: from, shows: shows,
-		custom: itemFieldEditor{reader: r, actor: actor, fields: p.configured, views: shows, hides: func(string) bool { return false }}}
+	s := &valueStarter{reader: r, actor: actor, place: p, from: from, shows: shows, custom: newItemFieldEditor(r, actor, p.configured)}
+	s.custom.views = shows
 	rights := p.rights(actor)
 	// What needs no right besides the creation is no change, except in the fields that these
 	// cover.

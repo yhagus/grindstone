@@ -92,7 +92,7 @@ func (uc TrashUsecase) DeleteWorkItem(ctx context.Context, actor Actor, workspac
 		if err := RequireActions(ctx, w, actor, workspace.ID, item.resource(), Action{Permission: DeleteWorkItem}); err != nil {
 			return err
 		}
-		along, err := readAlong(ctx, w, actor, workspace.ID, id, DeleteWorkItem, func(WorkItem) bool { return true })
+		along, err := readAlong(ctx, w, actor, workspace.ID, id, DeleteWorkItem, func(BranchItem) bool { return true })
 		if err != nil {
 			return err
 		}

@@ -49,3 +49,5 @@ The [queue/scheduler](0002-run-three-application-containers.md#deployment-bounda
 Keep a user-facing chronological history for each work item, separate from the security audit log. Record the actor, time and meaningful change, including creation, field and status changes, assignments, comments, relationships, attachments, moves and automated actions. Identify actions taken by automations.
 
 For example, if someone moves `VLD-42` from Development to Documentation and maps Testing to Review, the history should show both the list move and the status change. A later workflow edit must leave the earlier status information readable.
+
+An entry records a custom field by its ID and its key, because the key of a deleted field can go to a new one. A right to view one field opens only entries of the field that has the key now. What a deleted field held stays readable for those who may view every field, and for nobody else.

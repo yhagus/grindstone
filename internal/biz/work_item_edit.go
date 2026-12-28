@@ -46,8 +46,8 @@ func (patch WorkItemPatch) movesFrom(statusID string) bool {
 }
 
 // requireRights returns nil when the actor may make the whole change of i, which needs a
-// right to edit each of the fields and, when moves is set, the transition. Without the right
-// for every part it returns Forbidden, or NotFound when they may not even view i and hold
+// right to edit each of the fields, a view of their counterparts and, when moves is set, the
+// transition. Without the right for every part it returns Forbidden, or NotFound when they may not even view i and hold
 // none. It returns StatusChanged when i left the status that they saw.
 func (patch WorkItemPatch) requireRights(i ReachedWorkItem, fields []string, moves bool) error {
 	change := WorkItemChange{Fields: fields}
@@ -69,6 +69,9 @@ func (patch WorkItemPatch) requireRights(i ReachedWorkItem, fields []string, mov
 	if err := i.rights.requireAll(needed); err != nil {
 		return err
 	}
+	if slices.ContainsFunc(fields, func(key string) bool { return !i.viewsCounterpart(key) }) {
+		return Forbidden
+	}
 	if moves && patch.ExpectedStatusID != i.Status.ID {
 		return StatusChanged
 	}
@@ -76,10 +79,10 @@ func (patch WorkItemPatch) requireRights(i ReachedWorkItem, fields []string, mov
 }
 
 // Update applies patch to the work item with id, all of it or nothing. Every field that
-// changes needs EditWorkItemField for its key, and another status its transition, judged on
-// the state before the change. Whoever holds the rights needs none to view the work item,
+// changes needs EditWorkItemField for its key and a view of its counterpart, and another status
+// its transition, judged on the state before the change. Whoever holds the rights needs none to view the work item,
 // see ReachedWorkItem.Viewable. The history gets one entry, and an outbox event announces
-// it. Update returns, in this order, what requireRights does, WorkItemChanged when the work
+// it. Update returns, in this order, what requireBounded and requireRights do, WorkItemChanged when the work
 // item is no longer as the patch started from, ProjectArchived, WorkItemArchived, what
 // WorkItemValues.valued does, and what RequireTransition does about the values after the change.
 func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, id string, patch WorkItemPatch) (_ ReachedWorkItem, err error) {
@@ -87,6 +90,9 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 	patch.StatusID, patch.ExpectedStatusID = lowered(patch.StatusID), strings.ToLower(patch.ExpectedStatusID)
 	if patch.StatusID != nil && patch.ExpectedStatusID == "" {
 		return ReachedWorkItem{}, MissingExpectedStatus
+	}
+	if err := requireBounded(patch.CustomFields); err != nil {
+		return ReachedWorkItem{}, err
 	}
 	event := AuditEvent{Action: AuditWorkItemUpdate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"item_id": id}}
 	defer func() { uc.auditRefusal(ctx, event, err) }()
@@ -148,7 +154,7 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		if err := w.UpdateWorkItem(ctx, after); err != nil {
 			return err
 		}
-		if err := w.SaveFieldValues(ctx, after, custom); err != nil {
+		if err := w.SaveFieldValues(ctx, workspace.ID, ChangedValues{after, custom}); err != nil {
 			return err
 		}
 		if err := uc.recordItemActivity(ctx, w, kind, after, actor, changes); err != nil {
@@ -195,7 +201,8 @@ func (uc WorkItemUsecase) edited(ctx context.Context, w WorkItemWriter, actor Ac
 	if err != nil {
 		return WorkItem{}, err
 	}
-	custom := itemFieldEditor{reader: w, actor: actor, fields: before.fields, views: before.Views, hides: before.hides}
+	custom := newItemFieldEditor(w, actor, before.fields)
+	custom.views, custom.hides = before.Views, before.hides
 	return patch.valued(ctx, custom, place.fields(), settings, before.WorkItem, keys)
 }
 

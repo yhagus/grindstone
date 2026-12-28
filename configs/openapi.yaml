@@ -588,7 +588,8 @@ openapiOptions:
       option:
         description: >-
           Changes the given fields, all of them or none. Each needs work_item.edit_field for its key, judged on the work item
-          before the change, unless it has the value already. Another status needs a transition of the workflow from
+          before the change, unless it has the value already. A start or due date also needs work_item.view_field for the other
+          date, and the assignees and the primary assignee for each other, because they are judged together. Another status needs a transition of the workflow from
           expectedStatusId and work_item.transition for it, and counts with the values after the change. Answers 404 NOT_FOUND
           for a work item that the caller may not view, unless they hold the right for a part of the change. With all rights they
           get only its id and updatedAt. Fails with 409 STATUS_CHANGED when the work item left expectedStatusId, with 409
@@ -628,12 +629,13 @@ openapiOptions:
         description: >-
           Lists the direct sub-items of a work item that the caller may view, the oldest first, without their descriptions.
           Archived ones are among them, and those in the Trash are not. The total counts no hidden ones, which hiddenCount
-          does. finishedCount is about all of them. Answers 404 NOT_FOUND for a work item that the caller may not view.
+          does. finishedCount is how many of the total are completed or cancelled. Answers 404 NOT_FOUND for a work item that the caller may not view.
     - method: api.workspace.v1.WorkItemService.ListWorkItemActivities
       option:
         description: >-
           Shows the history of a work item, the newest entry first. Send nextCursor as cursor for the next page. A change of a
-          field that the caller may not view now is left out, and so is an entry about nothing else. Fails with 400
+          field that the caller may not view now is left out, and so is an entry about nothing else. What a deleted custom field
+          held is there only for a caller who may view every field. Fails with 400
           VALIDATION_FAILED on cursor unless it belongs to this history.
     - method: api.workspace.v1.WorkItemDraftService.ListWorkItemDrafts
       option: {description: "Lists the drafts of the caller in the workspace, the last changed first, without descriptions and custom fields."}
@@ -695,7 +697,7 @@ openapiOptions:
           its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list,
           and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409
           WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409
-          WORK_ITEM_ARCHIVED for a named one, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the
+          WORK_ITEM_ARCHIVED for a named one and for a parent that stays in another project, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the
           caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with
           409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH
           for a status that is none of replacementIds.

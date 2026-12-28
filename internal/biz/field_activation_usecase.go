@@ -138,21 +138,11 @@ func replacedActivations(ctx context.Context, w FieldActivationWriter, actor Act
 // find returns the project or list with id and its project. It does not ask whether
 // anybody may see them.
 func (of FieldSource) find(ctx context.Context, r fieldPlaceReader, workspaceID, id string) (FieldPlace, Project, error) {
-	place := FieldPlace{WorkspaceID: workspaceID, ProjectID: id, ScopeID: id}
 	if of == FieldOfList {
-		list, err := r.Node(ctx, workspaceID, ListNode, id)
-		if err != nil {
-			return FieldPlace{}, Project{}, err
-		}
-		place = FieldPlace{WorkspaceID: workspaceID, ProjectID: list.ProjectID, ListID: list.ID, ScopeID: list.ScopeID()}
+		place, err := findItemPlace(ctx, r, workspaceID, id)
+		return place.fields(), place.project, err
 	}
-	p, err := r.Project(ctx, workspaceID, place.ProjectID)
-	if err != nil {
-		return FieldPlace{}, Project{}, err
-	}
-	if of == FieldOfProject {
-		// As PostgreSQL writes it. The path can have it in capitals.
-		place.ProjectID, place.ScopeID = p.ID, p.ID
-	}
-	return place, p, nil
+	// The path can have the ID in capitals.
+	p, err := r.Project(ctx, workspaceID, id)
+	return FieldPlace{WorkspaceID: workspaceID, ProjectID: p.ID, ScopeID: p.ID}, p, err
 }

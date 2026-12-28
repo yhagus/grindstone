@@ -326,6 +326,11 @@ func (w workspaceWriter) InsertWorkItem(ctx context.Context, i biz.WorkItem) err
 	if err := tx.Create(&workItemKey{WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, Number: number, ItemID: &i.ID, IsCurrent: true}).Error; err != nil {
 		return err
 	}
+	if i.CreatedBy.ID != "" {
+		if err := follow(tx, i.WorkspaceID, i.ID, i.CreatedBy.ID); err != nil {
+			return err
+		}
+	}
 	return saveItemLists(tx, i)
 }
 
@@ -386,8 +391,12 @@ func saveItemLists(tx *gorm.DB, i biz.WorkItem) error {
 	if err != nil || len(assignees) == 0 {
 		return err
 	}
-	return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "item_id"}, {Name: "user_id"}}, DoUpdates: clause.AssignmentColumns([]string{"is_primary"})}).
+	err = tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "item_id"}, {Name: "user_id"}}, DoUpdates: clause.AssignmentColumns([]string{"is_primary"})}).
 		Create(&assignees).Error
+	if err != nil {
+		return err
+	}
+	return follow(tx, i.WorkspaceID, i.ID, userIDs...)
 }
 
 // IsWorkItemChoiceUsed reports whether a work item, also one in the Trash, has the type or

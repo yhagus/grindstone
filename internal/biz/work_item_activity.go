@@ -410,6 +410,13 @@ func storedReferenceIDs(value any) []string {
 // work item. Read the entry by its ID, under the rights of whoever is to see it.
 const WorkItemChangedEvent = "work_item.changed"
 
+// WorkItemEvent is what the consumers of the outbox learn about such an entry.
+type WorkItemEvent struct {
+	WorkspaceID string `json:"workspaceId"`
+	ItemID      string `json:"itemId"`
+	ActivityID  string `json:"activityId"`
+}
+
 // RecordedActivity names a stored entry in the history of a work item.
 type RecordedActivity struct{ ID, ItemID string }
 
@@ -418,7 +425,7 @@ type RecordedActivity struct{ ID, ItemID string }
 func announceActivities(ctx context.Context, w OutboxWriter, outbox *Outbox, workspaceID string, activities []RecordedActivity) error {
 	messages := make([]OutboxMessage, len(activities))
 	for i, a := range activities {
-		payload, err := json.Marshal(map[string]string{"workspaceId": workspaceID, "itemId": a.ItemID, "activityId": a.ID})
+		payload, err := json.Marshal(WorkItemEvent{WorkspaceID: workspaceID, ItemID: a.ItemID, ActivityID: a.ID})
 		if err != nil {
 			return err
 		}

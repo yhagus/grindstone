@@ -176,6 +176,10 @@ _Avoid_ Saved search
 
 **Inbox** — A person's collection of notifications, assigned comments and reminders.
 
+**Notification** — A message to one person about one event that concerns them. It has its own read, snoozed and archived state, apart from the work.
+
+**Subscription** — A person's choice to get the updates of a work item in their Inbox. Taking part in the work starts it, and unfollowing ends it.
+
 **My Work** — A personal view of work items across the projects a person can access in one workspace.
 
 **Personal Reminder** — A private prompt scheduled by a user for themselves, either on its own or linked to a work item, comment or page.

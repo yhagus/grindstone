@@ -56,6 +56,13 @@ type WorkspaceChange struct {
 	Views []string `json:"views,omitempty"`
 	// Discussions are the IDs of the work items whose comments changed, and nothing else.
 	Discussions []string `json:"discussions,omitempty"`
+	// Inboxes are the IDs of the users whose notifications changed. Only they learn of it.
+	Inboxes []string `json:"inboxes,omitempty"`
+}
+
+// onlyInboxes reports whether c concerns nobody but the users in Inboxes.
+func (c WorkspaceChange) onlyInboxes() bool {
+	return !c.Wide && len(c.Items)+len(c.Views)+len(c.Discussions) == 0
 }
 
 // ItemChange is a change of one work item. It does not say who may view the work item now:
@@ -97,10 +104,11 @@ func (c LiveChange) Merge(next LiveChange) LiveChange {
 }
 
 func (c WorkspaceChange) merge(next WorkspaceChange) WorkspaceChange {
-	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems {
+	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems {
 		return WorkspaceChange{Wide: true}
 	}
-	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions)}
+	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions),
+		Inboxes: slices.Concat(c.Inboxes, next.Inboxes)}
 }
 
 // LiveEventKind says what a LiveEvent is about.
@@ -117,6 +125,8 @@ const (
 	// LiveComments names work items whose discussion to read again. Nothing else about them
 	// changed.
 	LiveComments LiveEventKind = "comments"
+	// LiveInbox says that the notifications of the viewer changed. Nobody else gets it.
+	LiveInbox LiveEventKind = "inbox"
 	// LiveRefresh says that anything can have changed, the rights of the viewer included.
 	LiveRefresh LiveEventKind = "refresh"
 )
@@ -151,6 +161,9 @@ func liveEvents(state AccessState, items map[string]PlacedItem, userID string, c
 			events = append(events, LiveEvent{Kind: LiveViews})
 			break
 		}
+	}
+	if slices.Contains(c.Inboxes, userID) {
+		events = append(events, LiveEvent{Kind: LiveInbox})
 	}
 	return events
 }

@@ -85,6 +85,10 @@
       "description": "CycleService plans the work of a project in periods."
     },
     {
+      "name": "InboxService",
+      "description": "InboxService holds the notifications of the caller in one workspace. Nothing here changes\nwhat a notification is about."
+    },
+    {
       "name": "WorkspaceService",
       "description": "WorkspaceService creates workspaces and shows them to their members."
     },
@@ -2231,6 +2235,183 @@
         ],
         "tags": [
           "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/inbox": {
+      "get": {
+        "description": "Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count.",
+        "operationId": "InboxService_ListInboxEntries",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListInboxEntriesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "view",
+            "description": "all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that. snoozed holds what is set aside until later, and archived what is put away. Defaults to all.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "all",
+              "unread",
+              "mentions",
+              "replies",
+              "assigned_comments",
+              "assigned_work_items",
+              "reminders",
+              "snoozed",
+              "archived"
+            ]
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "Entries per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "InboxService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateInbox changes the state of chosen notifications and of whole entries.",
+        "description": "Marks notifications as read or unread, sets them aside until a moment, or archives them, and the opposite. Name single ones, or whole entries as far as they are in the view and arrived until the moment asOf of the list. Leaves out what the caller does not find. Changes neither work items nor discussions, and nobody else's inbox. Answers the new counts.",
+        "operationId": "InboxService_UpdateInbox",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1InboxCounts"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/InboxServiceUpdateInboxBody"
+            }
+          }
+        ],
+        "tags": [
+          "InboxService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/inbox/counts": {
+      "get": {
+        "description": "Counts the unread notifications of each view, without those whose source the caller may not view now.",
+        "operationId": "InboxService_GetInboxCounts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1InboxCounts"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "InboxService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/inbox/read-all": {
+      "post": {
+        "summary": "MarkInboxRead marks everything in a view as read, up to a moment.",
+        "description": "Marks everything in the view as read that arrived until the moment asOf of the list, and answers the new counts. What came later stays unread.",
+        "operationId": "InboxService_MarkInboxRead",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1InboxCounts"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/InboxServiceMarkInboxReadBody"
+            }
+          }
+        ],
+        "tags": [
+          "InboxService"
         ]
       }
     },
@@ -8890,6 +9071,83 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription": {
+      "delete": {
+        "description": "Ends the updates and replies of a work item for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it changes nothing. Needs work_item.view.",
+        "operationId": "WorkItemService_UnfollowWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemSubscription"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      },
+      "put": {
+        "summary": "FollowWorkItem gives the caller the updates of a work item in their inbox.",
+        "description": "Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it, comments on it or is mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs work_item.view, also for an archived work item.",
+        "operationId": "WorkItemService_FollowWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemSubscription"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/unarchive": {
       "post": {
         "summary": "UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.",
@@ -9910,6 +10168,21 @@
         "availableBytes"
       ]
     },
+    "ChangeChangedField": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent for a field that is no custom one."
+        }
+      },
+      "required": [
+        "key"
+      ]
+    },
     "CheckTransitionRequestSubItem": {
       "type": "object",
       "properties": {
@@ -10583,6 +10856,83 @@
         "usedBytes"
       ]
     },
+    "InboxServiceMarkInboxReadBody": {
+      "type": "object",
+      "properties": {
+        "view": {
+          "type": "string",
+          "enum": [
+            "all",
+            "unread",
+            "mentions",
+            "replies",
+            "assigned_comments",
+            "assigned_work_items",
+            "reminders",
+            "snoozed",
+            "archived"
+          ],
+          "description": "all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that. snoozed holds what is set aside until later, and archived what is put away. Defaults to all."
+        },
+        "until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The asOf of the list that the caller saw, exactly as received."
+        }
+      },
+      "required": [
+        "until"
+      ]
+    },
+    "InboxServiceUpdateInboxBody": {
+      "type": "object",
+      "properties": {
+        "notificationIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "groupKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Whole entries, as far as they are in the view."
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "all",
+            "unread",
+            "mentions",
+            "replies",
+            "assigned_comments",
+            "assigned_work_items",
+            "reminders",
+            "snoozed",
+            "archived"
+          ],
+          "description": "all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that. snoozed holds what is set aside until later, and archived what is put away. Defaults to all."
+        },
+        "until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The asOf of the list that showed the groups. Without it their later notifications change as well. It does not concern notificationIds."
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "isArchived": {
+          "type": "boolean"
+        },
+        "snooze": {
+          "$ref": "#/definitions/UpdateInboxRequestSnooze",
+          "description": "Sets aside until a later moment, or ends that without until."
+        }
+      }
+    },
     "InstallationWorkspaceViewOwner": {
       "type": "object",
       "properties": {
@@ -11015,6 +11365,24 @@
         "id",
         "kind",
         "pathOnly"
+      ]
+    },
+    "NotificationComment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The comment that started the thread, which is this one unless it is a reply."
+        }
+      },
+      "required": [
+        "id",
+        "threadId"
       ]
     },
     "PreviewAssignmentRequestProposed": {
@@ -12231,6 +12599,16 @@
       "required": [
         "updatedAt"
       ]
+    },
+    "UpdateInboxRequestSnooze": {
+      "type": "object",
+      "properties": {
+        "until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent to end it."
+        }
+      }
     },
     "UserServiceSetUserIdentityBody": {
       "type": "object",
@@ -15060,6 +15438,92 @@
         ]
       }
     },
+    "v1InboxCounts": {
+      "type": "object",
+      "properties": {
+        "all": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "unread": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "mentions": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "replies": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "assignedComments": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "assignedWorkItems": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "reminders": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "snoozed": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "archived": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "InboxCounts is how many unread notifications each view has.",
+      "required": [
+        "all",
+        "unread",
+        "mentions",
+        "replies",
+        "assignedComments",
+        "assignedWorkItems",
+        "reminders",
+        "snoozed",
+        "archived"
+      ]
+    },
+    "v1InboxEntry": {
+      "type": "object",
+      "properties": {
+        "groupKey": {
+          "type": "string",
+          "description": "Names the entry for a change of all of it. It stays the same."
+        },
+        "count": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many notifications of the view the entry holds."
+        },
+        "unreadCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "notifications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Notification"
+          },
+          "description": "The latest 5 of them, the newest first."
+        }
+      },
+      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item.",
+      "required": [
+        "groupKey",
+        "count",
+        "unreadCount",
+        "notifications"
+      ]
+    },
     "v1InstallationWorkspaceView": {
       "type": "object",
       "properties": {
@@ -15370,6 +15834,31 @@
         "total",
         "page",
         "limit"
+      ]
+    },
+    "v1ListInboxEntriesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InboxEntry"
+          },
+          "description": "By their latest notification, the newest first."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent on the last page."
+        },
+        "asOf": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The moment up to which the pages of this list reach. Send it as until, exactly as received. Absent in an empty view."
+        }
+      },
+      "required": [
+        "items"
       ]
     },
     "v1ListInstallationWorkspacesResponse": {
@@ -16456,6 +16945,122 @@
         "ancestors",
         "createdAt",
         "updatedAt"
+      ]
+    },
+    "v1Notification": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "assigned_item",
+            "mention",
+            "reply",
+            "assigned_comment",
+            "status",
+            "due",
+            "subscribed",
+            "reminder"
+          ],
+          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first."
+        },
+        "actor": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account is deleted, and for what nobody did."
+        },
+        "item": {
+          "$ref": "#/definitions/v1NotificationItem",
+          "description": "The work item with its present key and title. Absent for a reminder that stands alone."
+        },
+        "comment": {
+          "$ref": "#/definitions/NotificationComment",
+          "description": "The comment to open. Absent for what is about none."
+        },
+        "change": {
+          "$ref": "#/definitions/v1NotificationChange",
+          "description": "The entry in the history of the work item that it is about. Absent for a reminder."
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification."
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "isArchived": {
+          "type": "boolean"
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the notification is set aside until then."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "Notification tells one recipient about one event.",
+      "required": [
+        "id",
+        "kind",
+        "excerpt",
+        "isRead",
+        "isArchived",
+        "createdAt"
+      ]
+    },
+    "v1NotificationChange": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "The kind of an entry in the history of a work item."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ChangeChangedField"
+          },
+          "description": "The changed fields that the caller may view now. Empty for a kind that says enough by itself."
+        },
+        "statusBefore": {
+          "type": "string",
+          "description": "The names of the statuses at that time. Absent unless the notification is about them."
+        },
+        "statusAfter": {
+          "type": "string"
+        }
+      },
+      "description": "Change is an entry in the history of the work item.",
+      "required": [
+        "kind",
+        "fields"
+      ]
+    },
+    "v1NotificationItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
       ]
     },
     "v1Permissions": {
@@ -19137,6 +19742,18 @@
         "isAvailable"
       ]
     },
+    "v1WorkItemSubscription": {
+      "type": "object",
+      "properties": {
+        "isFollowing": {
+          "type": "boolean"
+        }
+      },
+      "description": "WorkItemSubscription is whether the caller follows a work item.",
+      "required": [
+        "isFollowing"
+      ]
+    },
     "v1WorkItemTemplateView": {
       "type": "object",
       "properties": {
@@ -19344,6 +19961,10 @@
         "descriptionAttachments": {
           "$ref": "#/definitions/v1TextAttachments",
           "description": "The files of the work item to which the description refers. Absent as the description is."
+        },
+        "isFollowing": {
+          "type": "boolean",
+          "description": "Whether the caller follows the work item. Absent in a list of work items."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",

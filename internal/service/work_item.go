@@ -214,6 +214,21 @@ func (s *WorkItemService) ListWorkItemActivities(ctx context.Context, in *v1.Lis
 	return out, nil
 }
 
+func (s *WorkItemService) FollowWorkItem(ctx context.Context, in *v1.FollowWorkItemRequest) (*v1.WorkItemSubscription, error) {
+	return subscriptionReply(s.Items.Follow(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, true))
+}
+
+func (s *WorkItemService) UnfollowWorkItem(ctx context.Context, in *v1.UnfollowWorkItemRequest) (*v1.WorkItemSubscription, error) {
+	return subscriptionReply(s.Items.Follow(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, false))
+}
+
+func subscriptionReply(following bool, err error) (*v1.WorkItemSubscription, error) {
+	if err != nil {
+		return nil, err
+	}
+	return &v1.WorkItemSubscription{IsFollowing: following}, nil
+}
+
 // idList is a message that holds a list, so that a request can leave the list out.
 type idList interface {
 	comparable
@@ -246,6 +261,7 @@ func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 		return blindWorkItemView(i), nil
 	}
 	view := workItemView(i)
+	view.IsFollowing = new(i.Following())
 	if view.CustomFields, err = customFieldViews(i); err != nil {
 		return nil, err
 	}

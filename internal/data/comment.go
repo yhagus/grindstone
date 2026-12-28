@@ -135,7 +135,9 @@ func (s *Store) PeopleAroundComment(ctx context.Context, workspaceID, id string)
 		)
 		SELECT author_id FROM around WHERE author_id IS NOT NULL
 		UNION SELECT resolved_by FROM around WHERE resolved_by IS NOT NULL
-		UNION SELECT user_id FROM comment_reactions WHERE comment_id IN (SELECT id FROM around)`, workspaceID, id).Scan(&ids).Error
+		UNION SELECT user_id FROM comment_reactions WHERE comment_id IN (SELECT id FROM around)
+		UNION SELECT user_id FROM notifications WHERE comment_id IN (SELECT id FROM around)
+		UNION SELECT actor_id FROM notifications WHERE comment_id IN (SELECT id FROM around) AND actor_id IS NOT NULL`, workspaceID, id).Scan(&ids).Error
 	return ids, err
 }
 
@@ -174,7 +176,10 @@ func (w workspaceWriter) InsertComment(ctx context.Context, c biz.Comment) error
 	if c.ThreadID != c.ID {
 		row.RootID = &c.ThreadID
 	}
-	return tx.Create(&row).Error
+	if err := tx.Create(&row).Error; err != nil {
+		return err
+	}
+	return follow(tx, c.WorkspaceID, c.ItemID, c.Author.ID)
 }
 
 // updateComment stores changes of the columns of c.
@@ -196,10 +201,27 @@ func (w workspaceWriter) EmptyComment(ctx context.Context, c biz.Comment) error 
 	if err := w.tx.WithContext(ctx).Where("comment_id = ?", c.ID).Delete(&commentReaction{}).Error; err != nil {
 		return err
 	}
+	if err := w.dropNotifications(ctx, c); err != nil {
+		return err
+	}
 	return w.updateComment(ctx, c, map[string]any{"body": "", "author_id": nil, "pinned_at": nil, "deleted_at": c.DeletedAt, "updated_at": nextUpdate()})
 }
 
+// dropNotifications deletes the notifications about c and tells their recipients.
+func (w workspaceWriter) dropNotifications(ctx context.Context, c biz.Comment) error {
+	tx := w.tx.WithContext(ctx)
+	var recipients []string
+	if err := tx.Raw("DELETE FROM notifications WHERE comment_id = ? RETURNING user_id", c.ID).Scan(&recipients).Error; err != nil {
+		return err
+	}
+	recordOf(tx).noteInboxes(recipients...)
+	return nil
+}
+
 func (w workspaceWriter) DeleteComment(ctx context.Context, c biz.Comment) error {
+	if err := w.dropNotifications(ctx, c); err != nil {
+		return err
+	}
 	tx := w.tx.WithContext(ctx)
 	recordOf(tx).noteDiscussion(c.ItemID)
 	return tx.Where("workspace_id = ? AND id = ?", c.WorkspaceID, c.ID).Delete(&workItemComment{}).Error

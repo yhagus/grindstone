@@ -111,6 +111,8 @@ type record struct {
 	views []string
 	// discussions are the IDs of the work items whose comments changed.
 	discussions []string
+	// inboxes are the IDs of the users whose notifications changed.
+	inboxes []string
 
 	// sessionIDs are the sessions that the transaction names, if it does.
 	sessionIDs []string
@@ -144,6 +146,8 @@ var tableEffects = map[string]tableEffect{
 	"audit_events": noEffect, "outbox_events": noEffect, "verification_tokens": noEffect, "spent_refresh_tokens": noEffect,
 	"installation_settings": noEffect, "invitations": noEffect, "workspace_invitations": noEffect, "workspace_invitation_roles": noEffect,
 	"user_preferences": noEffect, "workspace_navigations": noEffect, "work_item_displays": noEffect,
+	// Only the subscriber sees the one, and noteInboxes describes the other.
+	"work_item_subscriptions": noEffect, "notifications": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect,
 	// The work items and places in the Trash change as well.
 	"deletions": noEffect, "work_item_activities": noEffect,
@@ -212,7 +216,7 @@ func (r *record) change() biz.LiveChange {
 	}
 	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || r.wroteComments && len(r.discussions) == 0 || len(r.items) > biz.MaxLiveItems}
 	if !in.Wide {
-		in.Views, in.Discussions = r.views, r.discussions
+		in.Views, in.Discussions, in.Inboxes = r.views, r.discussions, r.inboxes
 		for _, id := range r.items {
 			i := biz.ItemChange{ID: id}
 			if before, differs := r.before[id]; differs {
@@ -221,7 +225,7 @@ func (r *record) change() biz.LiveChange {
 			in.Items = append(in.Items, i)
 		}
 	}
-	if !in.Wide && len(in.Items) == 0 && len(in.Views) == 0 && len(in.Discussions) == 0 {
+	if !in.Wide && len(in.Items) == 0 && len(in.Views) == 0 && len(in.Discussions) == 0 && len(in.Inboxes) == 0 {
 		return c
 	}
 	if len(r.workspaces) == 0 {
@@ -275,6 +279,15 @@ func (r *record) noteItems(ids ...string) {
 func (r *record) noteDiscussion(itemID string) {
 	if !slices.Contains(r.discussions, itemID) {
 		r.discussions = append(r.discussions, itemID)
+	}
+}
+
+// noteInboxes names the users whose notifications the transaction changes.
+func (r *record) noteInboxes(userIDs ...string) {
+	for _, id := range userIDs {
+		if !slices.Contains(r.inboxes, id) {
+			r.inboxes = append(r.inboxes, id)
+		}
 	}
 }
 

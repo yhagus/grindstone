@@ -92,6 +92,14 @@
       "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     },
     {
+      "name": "WorkItemDisplayService",
+      "description": "WorkItemDisplayService keeps how each member likes to see the work items of a workspace."
+    },
+    {
+      "name": "SavedViewService",
+      "description": "SavedViewService keeps the tabs over the work items of a workspace, a project, a folder or a\nlist. A tab holds how to find and show work items, and never the work items themselves."
+    },
+    {
       "name": "StatusCategoryService",
       "description": "StatusCategoryService manages the categories that group the statuses of a\nworkspace for its reports."
     },
@@ -102,10 +110,6 @@
     {
       "name": "TreeService",
       "description": "TreeService arranges the projects of a workspace into folders and lists, and\nshows each to those who may see its content."
-    },
-    {
-      "name": "WorkItemDisplayService",
-      "description": "WorkItemDisplayService keeps how each member likes to see the work items of a workspace."
     },
     {
       "name": "WorkItemDraftService",
@@ -5694,6 +5698,305 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-item-views": {
+      "get": {
+        "description": "Lists the saved views of a project, folder or list, or of the workspace without any of them: the shared ones and the personal ones of the caller. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers 404 NOT_FOUND for a place that the caller does not reach.",
+        "operationId": "SavedViewService_ListSavedViews",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSavedViewsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "description": "At most one of projectId, folderId and listId.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      },
+      "post": {
+        "description": "Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy and definition.properties.0. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "SavedViewService_CreateSavedView",
+        "responses": {
+          "201": {
+            "description": "The view was created.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SavedViewServiceCreateSavedViewBody"
+            }
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/order": {
+      "put": {
+        "summary": "ReplaceSavedViewOrder arranges the tabs of one place for the caller alone.",
+        "description": "Arranges the views of a place for the caller alone, and returns them as the list does. The last change counts. An ID that is no view that the caller finds there is left out, and a view that ids does not name comes last.",
+        "operationId": "SavedViewService_ReplaceSavedViewOrder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSavedViewsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SavedViewServiceReplaceSavedViewOrderBody"
+            }
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}": {
+      "get": {
+        "description": "Returns a view as it was saved. problems names the positions in it that the caller cannot use now, such as a field that was deleted or that they may view nowhere, which read the same. The query of the definition fails while there are any in its filter, sorts or groupBy. Answers 404 NOT_FOUND for a personal view of somebody else, like an unknown one.",
+        "operationId": "SavedViewService_GetSavedView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes a view for everybody. Needs what a change of the view does, and fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "SavedViewService_DeleteSavedView",
+        "responses": {
+          "204": {
+            "description": "The view was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace.",
+        "operationId": "SavedViewService_UpdateSavedView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SavedViewServiceUpdateSavedViewBody"
+            }
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/duplicate": {
+      "post": {
+        "summary": "DuplicateSavedView makes a personal view of the caller that is independent of the first.",
+        "description": "Adds a personal view of the caller to the same place, which is like the first one and independent of it. Whoever finds a view may duplicate it. Fails with 400 VALIDATION_FAILED on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "SavedViewService_DuplicateSavedView",
+        "responses": {
+          "201": {
+            "description": "The copy was created.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/SavedViewServiceDuplicateSavedViewBody"
+            }
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items": {
       "get": {
         "description": "Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones, unless archived asks for them alone. A project or list that the caller does not reach holds nothing for them.",
@@ -7951,6 +8254,129 @@
           "$ref": "#/definitions/v1Permissions"
         }
       }
+    },
+    "SavedViewServiceCreateSavedViewBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "shared"
+          ],
+          "description": "Defaults to personal."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "list",
+            "board",
+            "calendar",
+            "spreadsheet",
+            "gantt",
+            "timeline"
+          ]
+        },
+        "definition": {
+          "$ref": "#/definitions/v1SavedViewDefinition"
+        }
+      },
+      "required": [
+        "name",
+        "layout"
+      ]
+    },
+    "SavedViewServiceDuplicateSavedViewBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "That of the first view without one."
+        }
+      }
+    },
+    "SavedViewServiceReplaceSavedViewOrderBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "required": [
+        "ids"
+      ]
+    },
+    "SavedViewServiceUpdateSavedViewBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the view that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "shared"
+          ]
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "list",
+            "board",
+            "calendar",
+            "spreadsheet",
+            "gantt",
+            "timeline"
+          ]
+        },
+        "definition": {
+          "$ref": "#/definitions/v1SavedViewDefinition",
+          "description": "It replaces the whole former one. A part that is broken already may stay as it is."
+        }
+      },
+      "description": "UpdateSavedViewRequest changes the fields that are present.",
+      "required": [
+        "updatedAt"
+      ]
     },
     "StatusCategoryServiceArrangeStatusCategoriesBody": {
       "type": "object",
@@ -10968,6 +11394,14 @@
         "$ref": "#/definitions/v1RoleView"
       }
     },
+    "v1ListSavedViewsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1SavedView"
+      },
+      "description": "In the order of the caller. Those that they did not arrange come last, the oldest first."
+    },
     "v1ListScopeAssignmentsResponse": {
       "type": "object",
       "properties": {
@@ -12353,6 +12787,114 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "v1SavedView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "shared"
+          ],
+          "description": "personal or shared."
+        },
+        "owner": {
+          "$ref": "#/definitions/WorkItemViewPerson",
+          "description": "Whose view it is. They can have left the workspace. Absent once the account is deleted."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "The place is at most one of projectId, folderId and listId, and the workspace when all are empty."
+        },
+        "folderId": {
+          "type": "string"
+        },
+        "listId": {
+          "type": "string"
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "list",
+            "board",
+            "calendar",
+            "spreadsheet",
+            "gantt",
+            "timeline"
+          ]
+        },
+        "definition": {
+          "$ref": "#/definitions/v1SavedViewDefinition",
+          "description": "As it was saved, also where the caller cannot use it now."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The positions that the caller cannot use now, such as definition.filter.all.0.condition.field."
+        },
+        "canEdit": {
+          "type": "boolean",
+          "description": "Whether the caller may change and delete the view."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "visibility",
+        "projectId",
+        "folderId",
+        "listId",
+        "layout",
+        "definition",
+        "problems",
+        "canEdit",
+        "updatedAt"
+      ]
+    },
+    "v1SavedViewDefinition": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "A part of the title, or a whole key, in any case."
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression"
+        },
+        "sorts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/QueryWorkItemsRequestSort"
+          }
+        },
+        "groupBy": {
+          "type": "string",
+          "description": "The key of a field of choices, people, dates or a checkbox. Empty for no groups."
+        },
+        "properties": {
+          "$ref": "#/definitions/v1PropertyKeys",
+          "description": "The keys of the fields to show, in this order, up to 250. Absent for those that the layout shows without a choice."
+        }
+      },
+      "description": "SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show\nthe result. Settings that only one layout has go into an optional message of their own, which\nolder views lack."
     },
     "v1SavedWorkItemValues": {
       "type": "object",
@@ -14811,6 +15353,7 @@
             "WORK_ITEM_DRAFT_CHANGED",
             "WORK_ITEM_DRAFT_USED",
             "WORK_ITEM_TEMPLATE_CHANGED",
+            "SAVED_VIEW_CHANGED",
             "RELATIONSHIP_KIND_CHANGED",
             "RELATIONSHIP_KIND_NAME_TAKEN",
             "RELATIONSHIP_KIND_IN_USE",

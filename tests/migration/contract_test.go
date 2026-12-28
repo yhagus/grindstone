@@ -334,6 +334,18 @@ var (
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
 	})
+	savedViewLayout     = oneOf("list", "board", "calendar", "spreadsheet", "gantt", "timeline")
+	savedViewVisibility = oneOf("personal", "shared")
+	savedViewView       = object(map[string]shape{
+		"id": id, "name": text, "visibility": savedViewVisibility, "owner?": *object(map[string]shape{"id": id, "name": text}), "projectId": text, "folderId": text, "listId": text,
+		"layout": savedViewLayout, "problems": arrayOf(text), "canEdit": boolean, "updatedAt": instant,
+		"definition": *savedViewDefinition,
+	})
+	// Each member can be left out, in a request alone.
+	savedViewDefinition = object(map[string]shape{
+		"query?": text, "archived?": boolean, "filter?": *workItemExpression, "groupBy?": text, "properties?": arrayOf(text),
+		"sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})),
+	})
 	replacedChoice = func(kind string) shape {
 		return arrayOf(*object(map[string]shape{kind: id, "name": text, "items": integer, "replacementIds": arrayOf(id)}))
 	}
@@ -410,7 +422,7 @@ var (
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
 			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
-			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED",
+			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS",
@@ -654,6 +666,18 @@ var operations = map[string]operation{
 	"WorkItemDraftService_UpdateWorkItemDraft": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 200, reply: workItemDraftView,
 		request: object(map[string]shape{"updatedAt": instant, "listId?": text, "templateId?": text, "values?": *savedItemValues})},
 	"WorkItemDraftService_DeleteWorkItemDraft": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 204},
+	"SavedViewService_ListSavedViews": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-views", status: 200, reply: new(arrayOf(*savedViewView)),
+		query: map[string]shape{"projectId": id, "folderId": id, "listId": id}},
+	"SavedViewService_CreateSavedView": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-views", status: 201, reply: savedViewView,
+		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "name": text, "visibility?": savedViewVisibility, "layout": savedViewLayout, "definition?": *savedViewDefinition})},
+	"SavedViewService_ReplaceSavedViewOrder": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-item-views/order", status: 200, reply: new(arrayOf(*savedViewView)),
+		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "ids": arrayOf(id)})},
+	"SavedViewService_GetSavedView": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}", status: 200, reply: savedViewView},
+	"SavedViewService_UpdateSavedView": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}", status: 200, reply: savedViewView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "visibility?": savedViewVisibility, "layout?": savedViewLayout, "definition?": *savedViewDefinition})},
+	"SavedViewService_DuplicateSavedView": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/duplicate", status: 201, reply: savedViewView,
+		request: object(map[string]shape{"name?": text})},
+	"SavedViewService_DeleteSavedView": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}", status: 204},
 	"WorkItemTemplateService_ListWorkItemTemplates": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-templates", status: 200, reply: new(arrayOf(*workItemTemplateView)),
 		query: map[string]shape{"listId": id}},
 	"WorkItemTemplateService_CreateWorkItemTemplate": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-templates", status: 201, reply: workItemTemplateView,
@@ -1403,6 +1427,28 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkItemTemplateService_UpdateWorkItemTemplate", retemplating, 409, "WORK_ITEM_TEMPLATE_CHANGED")
 	c.ok(t, "WorkItemTemplateService_DeleteWorkItemTemplate", request{token: owner, params: templateID})
 	c.fail(t, "WorkItemTemplateService_DeleteWorkItemTemplate", request{token: owner, params: templateID}, 404, "NOT_FOUND")
+
+	// Saved views, with everything that they can hold.
+	viewing := func(place string) string {
+		return `{` + place + `"name":"Mine","visibility":"shared","layout":"board","definition":{"query":"s","archived":false,"filter":{"all":[{"condition":{"field":"assignees","operator":"is_any_of","operands":[{"me":true},{"text":"` + assigneeID + `"}]}},
+			{"any":[{"condition":{"field":"due_date","operator":"equals","operands":[{"relativeDate":{"unit":"week","offset":1}}]}},{"condition":{"field":"stage","operator":"equals","operands":[{"boolean":true}]}}]}]},
+			"sorts":[{"field":"priority","descending":true}],"groupBy":"status","properties":["title","stage"]}}`
+	}
+	view, _ := c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `",`)})
+	c.fail(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `","projectId":"` + itemProjectID[1] + `",`)}, 400, "VALIDATION_FAILED", "folderId", "listId", "projectId")
+	viewID := []string{workspaceID[0], field(t, view, "id")}
+	c.ok(t, "SavedViewService_ListSavedViews", request{token: owner, params: workspaceID, query: "?listId=" + itemListID[1]})
+	c.fail(t, "SavedViewService_ListSavedViews", request{token: owner, params: workspaceID, query: "?listId=" + unknown}, 404, "NOT_FOUND")
+	c.ok(t, "SavedViewService_GetSavedView", request{token: owner, params: viewID})
+	c.ok(t, "SavedViewService_DuplicateSavedView", request{token: owner, params: viewID, body: `{"name":"Copy"}`})
+	c.ok(t, "SavedViewService_ReplaceSavedViewOrder", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","ids":["` + viewID[1] + `"]}`})
+	reshaping := request{token: owner, params: viewID, body: changing(view, `"name":"Ours","visibility":"personal","layout":"list","definition":{}`)}
+	c.ok(t, "SavedViewService_UpdateSavedView", reshaping)
+	c.fail(t, "SavedViewService_UpdateSavedView", reshaping, 409, "SAVED_VIEW_CHANGED")
+	c.ok(t, "SavedViewService_DeleteSavedView", request{token: owner, params: viewID})
+	c.fail(t, "SavedViewService_DeleteSavedView", request{token: owner, params: viewID}, 404, "NOT_FOUND")
+	c.fail(t, "SavedViewService_DuplicateSavedView", request{token: owner, params: viewID}, 404, "NOT_FOUND")
+	c.fail(t, "SavedViewService_GetSavedView", request{token: owner, params: viewID}, 404, "NOT_FOUND")
 
 	// Relationships between them, and what these can mean.
 	naming := request{token: owner, params: workspaceID, body: `{"name":"Tests","inverseName":"Tested by","isDirectional":true}`}

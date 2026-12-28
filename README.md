@@ -979,6 +979,44 @@ unless it is the last page. The next page is the same request with that as `curs
   operator that the field does not have and a value that it cannot have.
 - `cursor` belongs to one caller and one query. Only `limit` may differ. Any other one fails on `cursor`.
 
+#### Saved views
+
+A saved view is a tab over the work items of the workspace, a project, a folder or a list. It holds a
+[query](#queries-of-work-items) and how to show the result, never work items, and gives access to none. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/work-item-views?listId=<list ID>` | Reaching the place | Lists the shared views there and those of the caller, in the order of the caller |
+| `POST …/work-item-views` with `{"listId": "<list ID>", "name": "Urgent", "visibility": "shared", "layout": "board", "definition": {"groupBy": "status"}}` | Reaching the place | Adds a view, a personal one without `visibility` |
+| `GET …/work-item-views/{viewId}` | Finding it | Shows a view |
+| `PATCH …/work-item-views/{viewId}` with `{"updatedAt": "<updatedAt>", "name": "Now"}` | Being the owner, or for a shared one `workspace.update`, `project.update`, `folder.update` or `list.update` at its place | Changes the given fields. `definition` replaces the whole former one |
+| `POST …/work-item-views/{viewId}/duplicate` with `{"name": "Mine"}` | Finding it | Adds an independent personal copy to the same place |
+| `DELETE …/work-item-views/{viewId}` | That of a change | Deletes the view for everybody |
+| `PUT …/work-item-views/order` with `{"listId": "<list ID>", "ids": ["<view ID>"]}` | Reaching the place | Arranges the tabs of the place for the caller alone |
+
+- The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder
+  or list that moves takes its views along, and the access to them follows. A place that the caller does not reach
+  answers 404, also when they can view a single work item there. Every member reaches the workspace.
+- `visibility` is `personal` or `shared`, and `layout` is `list`, `board`, `calendar`, `spreadsheet`, `gantt` or `timeline`. Nobody but
+  its owner can find a personal view, whatever they hold. `canEdit` says whether the caller may change the view.
+- `definition` has the members `query`, `archived`, `filter`, `sorts` and `groupBy` of a query, and `properties`, the keys of the fields to
+  show in their order. Without `properties` the layout decides. `me` and relative dates stay as they are, so a view means something
+  else for each viewer. Send these members with the place to `work-item-query` to get its work items.
+- A definition is validated when it is saved: 400 `VALIDATION_FAILED` on positions such as
+  `definition.filter.all.0.condition.field`, `definition.sorts.0.field`, `definition.groupBy` and `definition.properties.0`, and on `definition` for more than 64 KiB.
+- What a view names can be gone later, or hidden from another viewer. `problems` lists the positions that the caller cannot use now,
+  without telling these two apart. The definition stays whole, and its query fails while a problem is in `filter`, `sorts` or `groupBy`. An
+  edit may leave such a part as it is or take it away, so a view can be renamed and repaired one part at a time. Anything that is new or
+  different has to be possible.
+- Views that the caller did not arrange come last, the oldest first. An order ignores IDs of views that the caller does not find.
+- Somebody else who ends the sharing leaves the view to its owner. That answers 400 `VALIDATION_FAILED` on `visibility` when
+  the owner left the workspace. Personal views and orders end with the membership. Shared views stay, and have no `owner` once the account is deleted.
+- The Trash hides the views of a place and brings them back with it, and a purge deletes them. In an archived project every
+  change but an order answers 409 `PROJECT_ARCHIVED`.
+- A view can be added while the caller finds fewer than 100 in the place, and it has up to 100 shared ones. The conflict of an edit is 409
+  `SAVED_VIEW_CHANGED`. The [audit trail](#audit-records) records changes of shared views, but nothing about personal ones.
+
 #### Drafts and templates
 
 A draft keeps a work item that somebody has not created yet, and a template holds what new ones can start with. Neither
@@ -1428,7 +1466,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, work item template, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, work item template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -1439,7 +1477,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

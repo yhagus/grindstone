@@ -33,6 +33,8 @@ var fieldFailures = []struct {
 	{biz.ProjectLeadIneligible, "leadId", "Name a member who can see the project"},
 	{biz.ProjectAssigneeIneligible, "defaultAssigneeId", "Name a member who can see the project"},
 	{biz.UnknownFeatures, "features", "Name every feature once"},
+	{biz.UnstorableDefinition, "definition", "Save at most 64 KiB, and no NUL character"},
+	{biz.ViewWithoutOwner, "visibility", "Nobody is left to whom the view could belong alone"},
 	{biz.AmbiguousPlace, "projectId", "Name at most one of a project, a folder and a list"},
 	{biz.AmbiguousPlace, "folderId", "Name at most one of a project, a folder and a list"},
 	{biz.AmbiguousPlace, "listId", "Name at most one of a project, a folder and a list"},
@@ -122,6 +124,9 @@ func asViolations(err error) error {
 	if _, ok := errors.AsType[biz.RefusedTemplateValues](err); ok {
 		prefix = "values."
 	}
+	if _, ok := errors.AsType[biz.RefusedDefinition](err); ok {
+		prefix = "definition."
+	}
 	found := violations{}
 	if refused, ok := errors.AsType[biz.RefusedValues](err); ok {
 		addRefusedValues(found, prefix+"customFields", refused)
@@ -130,7 +135,9 @@ func asViolations(err error) error {
 		addRefusedValues(found, "fieldValues", biz.RefusedValues(refused))
 	}
 	if refused, ok := errors.AsType[biz.RefusedQuery](err); ok {
-		addQueryProblems(found, refused)
+		for _, p := range refused {
+			found.add(prefix+p.Position(), queryFailures[p.Failure])
+		}
 	}
 	for _, f := range fieldFailures {
 		if errors.Is(err, f.failure) {
@@ -161,9 +168,6 @@ func addRefusedValues(found violations, member string, refused biz.RefusedValues
 	}
 }
 
-// queryParts are the paths of what a biz.QueryProblem can be about.
-var queryParts = map[biz.QueryPart]string{biz.FilterPart: "filter", biz.SortsPart: "sorts", biz.GroupByPart: "groupBy", biz.GroupPart: "group"}
-
 // queryFailures are what the client is told about a part of a query.
 var queryFailures = map[biz.Failure]string{
 	biz.UnknownQueryField:   "Name a field that you may view",
@@ -176,17 +180,6 @@ var queryFailures = map[biz.Failure]string{
 	biz.UnsortableField:     "Name a field that has an order",
 	biz.UngroupableField:    "Name a field that has groups",
 	biz.UnknownGroup:        "Name the value of a group of the field in groupBy",
-}
-
-// addQueryProblems names the position of each problem in the request.
-func addQueryProblems(found violations, refused biz.RefusedQuery) {
-	for _, p := range refused {
-		path := queryParts[p.Part]
-		if p.Path != "" {
-			path += "." + p.Path
-		}
-		found.add(path, queryFailures[p.Failure])
-	}
 }
 
 func describe(err error) problem {
@@ -227,7 +220,7 @@ func describe(err error) problem {
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
 		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
-		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.StatusEffectMismatch,
+		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems,
 		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:

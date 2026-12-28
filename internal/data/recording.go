@@ -149,7 +149,7 @@ var tableEffects = map[string]tableEffect{
 	"installation_settings": noEffect, "invitations": noEffect, "workspace_invitations": noEffect, "workspace_invitation_roles": noEffect,
 	"user_preferences": noEffect, "workspace_navigations": noEffect, "work_item_displays": noEffect,
 	// noteSubscriptions and noteInboxes describe these.
-	"work_item_subscriptions": noEffect, "notifications": noEffect,
+	"work_item_subscriptions": noEffect, "notifications": noEffect, "reminders": noEffect,
 	"notification_settings": noEffect, "notification_choices": noEffect, "push_subscriptions": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect,
 	// The work items and places in the Trash change as well.

@@ -57,6 +57,8 @@ message Config {
   // Pause between two searches for deletions that expired in the Trash.
   int32 trash_cleanup_interval_seconds = 34;
 
+  // Pause between two searches for reminders that are due.
+  int32 reminder_dispatch_interval_seconds = 35;
   // Pause between two searches for approaching due dates and digests to send.
   int32 notification_interval_seconds = 36;
 

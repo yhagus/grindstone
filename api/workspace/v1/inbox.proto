@@ -3,6 +3,7 @@ syntax = "proto3";
 package api.workspace.v1;
 
 import "api/policy/v1/policy.proto";
+import "api/workspace/v1/reminder.proto";
 import "api/workspace/v1/work_item.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -63,7 +64,7 @@ message Notification {
   string kind = 2;
   // Absent once the account is deleted, and for what nobody did.
   optional WorkItemView.Person actor = 3;
-  // Absent for a reminder that stands alone.
+  // Absent for a reminder, which names its source itself.
   optional Item item = 4;
   optional Comment comment = 5;
   optional Change change = 6;
@@ -74,12 +75,14 @@ message Notification {
   // Absent unless it is set aside until then.
   optional google.protobuf.Timestamp snoozed_until = 10;
   google.protobuf.Timestamp created_at = 11;
+  // Absent unless the kind is reminder.
+  optional Reminder reminder = 12;
   // The date as YYYY-MM-DD that a notification of the kind due is about. Absent for others.
   optional string due_date = 13;
 }
 
 // InboxEntry is the notifications of a view that belong together: those about one thread, or
-// the others about one work item.
+// the others about one work item. A reminder has an entry of its own.
 message InboxEntry {
   string group_key = 1;
   int32 count = 2;

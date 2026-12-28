@@ -35,7 +35,7 @@ var specificKinds = []NotificationKind{ReminderNotification, AssignedItemNotific
 // they contain.
 type NotificationSource struct {
 	WorkspaceID string
-	// ItemID is empty only for a reminder that stands alone.
+	// ItemID is empty only for a reminder, which knows itself what it is about.
 	ItemID string
 	// CommentID is a comment of the work item in the thread with ThreadID. Both are empty for
 	// what is about none.
@@ -321,8 +321,11 @@ type InboxNotification struct {
 	Kind NotificationKind
 	// Actor is empty for what nobody did, and once the account is deleted.
 	Actor NamedReference
-	// Item is empty for a reminder that stands alone, and CommentID and ThreadID for what is
-	// about no comment.
+	// ReminderID and Reminder are for a ReminderNotification. The reminder has its source
+	// itself, so Item, CommentID and Text are empty then.
+	ReminderID string
+	Reminder   *ShownReminder
+	// CommentID and ThreadID are empty for what is about no comment.
 	Item ItemReference
 	// ProjectID is that of the work item.
 	ProjectID string

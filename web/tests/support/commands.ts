@@ -16,6 +16,7 @@ export const COMMAND_LANGUAGES = [
     groupsInWorkspace: {
       "Go to": [
         "Home",
+        "Inbox",
         "Work items",
         "Projects",
         "Members",
@@ -93,6 +94,7 @@ export const COMMAND_LANGUAGES = [
     groupsInWorkspace: {
       Buka: [
         "Beranda",
+        "Kotak masuk",
         "Item kerja",
         "Proyek",
         "Anggota",

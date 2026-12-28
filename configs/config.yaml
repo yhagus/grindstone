@@ -19,6 +19,7 @@ REQUEST_TIMEOUT: 10s
 WORKER_CONCURRENCY: 10
 OUTBOX_DISPATCH_INTERVAL: 1s
 TRASH_CLEANUP_INTERVAL: 1h
+REMINDER_DISPATCH_INTERVAL: 1s
 NOTIFICATION_INTERVAL: 1m
 # local runs without a mail server: no mail is sent, registration is
 # closed and administrators invite new users.

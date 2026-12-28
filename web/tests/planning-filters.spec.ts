@@ -26,7 +26,7 @@ const LANGUAGES = [
     missing: "Choose at least one work item.",
     twoChosen: "2 work items chosen",
     itemsAdded: "2 work items are added.",
-    choosePage: "Choose all on this page",
+    choosePage: "Choose all that are loaded",
     filter: "Filter",
     oneCondition: "Filter: 1 condition",
     addCondition: "Add condition",
@@ -51,7 +51,7 @@ const LANGUAGES = [
     missing: "Pilih paling sedikit satu item kerja.",
     twoChosen: "2 item kerja dipilih",
     itemsAdded: "2 item kerja sudah ditambahkan.",
-    choosePage: "Pilih semua di halaman ini",
+    choosePage: "Pilih semua yang sudah dimuat",
     filter: "Filter",
     oneCondition: "Filter: 1 syarat",
     addCondition: "Tambah syarat",
@@ -223,7 +223,7 @@ test("chooses work over several pages in the order of its estimate", async ({ pa
     const website = await planner.createProject("Website", "WEB", "T-shirt sizes");
     await planner.createItem(website, "Plan the launch", { estimate: "L" });
     await planner.createItem(website, "Order the cake", { estimate: "S" });
-    for (let number = 3; number <= 22; number += 1) {
+    for (let number = 3; number <= 52; number += 1) {
       await planner.createItem(website, "Write a page", { estimate: "M" });
     }
     return planner.createModule(website, { name: "Launch" });
@@ -238,15 +238,15 @@ test("chooses work over several pages in the order of its estimate", async ({ pa
   await candidates.getByLabel("Field", { exact: true }).selectOption({ label: "Estimate" });
   const first = candidates.getByRole("checkbox", { name: /^WEB-/ }).first();
   await expect(first).toHaveAccessibleName("WEB-2: Order the cake");
-  await candidates.getByRole("checkbox", { name: "Choose all on this page" }).check();
-  await expect(candidates.getByText("20 work items chosen")).toBeVisible();
-  await candidates.getByRole("button", { name: "Next" }).click();
-  await expect(candidates.getByRole("checkbox", { name: /^WEB-/ })).toHaveCount(2);
+  await candidates.getByRole("checkbox", { name: "Choose all that are loaded" }).check();
+  await expect(candidates.getByText("50 work items chosen")).toBeVisible();
+  await candidates.getByRole("button", { name: "Show more work items" }).click();
+  await expect(candidates.getByRole("checkbox", { name: /^WEB-/ })).toHaveCount(52);
   await candidates.getByRole("checkbox", { name: "WEB-1: Plan the launch" }).check();
   await candidates.getByText("Show the chosen ones").click();
   await candidates.getByRole("button", { name: "Do not add: WEB-2: Order the cake" }).click();
   await candidates.getByRole("button", { name: "Add chosen work items" }).click();
-  await expect(items.getByText("20 work items are added.")).toBeVisible();
+  await expect(items.getByText("50 work items are added.")).toBeVisible();
   await expect(candidates.getByRole("checkbox", { name: /^WEB-/ })).toHaveCount(2);
   await expect(candidates.getByRole("checkbox", { name: "WEB-2: Order the cake" })).toBeVisible();
 });

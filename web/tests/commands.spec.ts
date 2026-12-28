@@ -6,6 +6,7 @@ import {
   chooseCommand,
   COMMAND_LANGUAGES,
   commandDialog,
+  commandOption,
   ENGLISH,
   openCommands,
   runCommand,
@@ -69,7 +70,7 @@ for (const text of COMMAND_LANGUAGES) {
       await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
 
       const commands = await openCommands(page, text);
-      await expect(commands.getByRole("option")).toHaveCount(16);
+      await expect(commands.getByRole("option")).toHaveCount(23);
       expect(await readGroups(commands)).toEqual(text.groupsInWorkspace);
 
       const [first, second, third] = Object.values(text.groupsInWorkspace)[0] ?? [];
@@ -208,7 +209,7 @@ for (const text of COMMAND_LANGUAGES) {
       await page.goto(`/${atlas.slug}`);
       await submitSignInForm(page, owner, text);
       const commands = await openCommands(page, text);
-      await expect(commands.getByRole("option", { name: text.settings })).toBeVisible();
+      await expect(commandOption(commands, text.settings)).toBeVisible();
 
       await transferOwnership(request, atlas, owner, successor);
       await chooseCommand(commands, text.settings);
@@ -219,7 +220,7 @@ for (const text of COMMAND_LANGUAGES) {
       const again = await openCommands(page, text);
       await expect(again.getByRole("alert")).toHaveCount(0);
       await expect(again.getByRole("option", { name: text.members })).toBeVisible();
-      await expect(again.getByRole("option", { name: text.settings })).toHaveCount(0);
+      await expect(commandOption(again, text.settings)).toHaveCount(0);
     });
 
     test("opens nothing that a role edit has just taken from the member", async ({
@@ -236,14 +237,14 @@ for (const text of COMMAND_LANGUAGES) {
       await page.goto(`/${atlas.slug}`);
       await submitSignInForm(page, member, text);
       const commands = await openCommands(page, text);
-      await expect(commands.getByRole("option", { name: text.settings })).toBeVisible();
+      await expect(commandOption(commands, text.settings)).toBeVisible();
 
       await changeRole(request, atlas, owner, role.name, {
         permissions: ["workspace.manage_roles"],
       });
       await chooseCommand(commands, text.settings);
       await expect(commands.getByRole("alert")).toHaveText(text.settingsRefused);
-      await expect(commands.getByRole("option", { name: text.settings })).toHaveCount(0);
+      await expect(commandOption(commands, text.settings)).toHaveCount(0);
 
       await changeRole(request, atlas, owner, role.name, { permissions: [] });
       await chooseCommand(commands, text.roles);

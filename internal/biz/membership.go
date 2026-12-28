@@ -168,7 +168,7 @@ func (uc MembershipUsecase) Invite(ctx context.Context, actor Actor, workspaceID
 	if err != nil {
 		return WorkspaceInvitation{}, err
 	}
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond) // The answer has the times as they are stored.
 	invitation := WorkspaceInvitation{ID: id.String(), WorkspaceID: workspaceID, Email: NormalizeEmail(email), CreatedBy: actor.UserID, CreatedAt: now, ExpiresAt: now.Add(uc.TTL)}
 	var replaced int64
 	err = uc.Repo.WithMembershipTransaction(ctx, func(w MembershipWriter) error {

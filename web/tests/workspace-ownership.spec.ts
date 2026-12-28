@@ -10,6 +10,7 @@ import {
 import { asAdministrator, createUser, newAccount, setIdentity } from "./support/accounts";
 import type { Account } from "./support/accounts";
 import { apiUrl } from "./support/environment";
+import { holdAnswer } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
 import {
   inviteOnPage,
@@ -59,6 +60,10 @@ for (const text of MEMBER_LANGUAGES) {
       await expect(page.getByText(text.ownerCannotLeave)).toBeVisible();
       await expect(page.getByText(text.onlyMember)).toHaveCount(0);
 
+      const refused: string[] = [];
+      page.on("response", (answer) => {
+        if (answer.status() === 403) refused.push(answer.url());
+      });
       await transferOnPage(page, successor, text);
       await expect(page.getByText(text.transferred(successor.email))).toBeFocused();
       await expect(memberRow(page, successor.email, text)).toContainText(text.owner);
@@ -67,6 +72,8 @@ for (const text of MEMBER_LANGUAGES) {
       await expect(page.getByRole("button", { name: text.remove })).toHaveCount(0);
       await expect(page.getByRole("button", { name: text.invite, exact: true })).toHaveCount(0);
       await expect(page.getByRole("region", { name: text.invitations })).toHaveCount(0);
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      expect(refused).toEqual([]);
 
       const elsewhere = await (await browser.newContext({ locale: text.locale })).newPage();
       await elsewhere.goto(`/${workspace.slug}/members`);
@@ -233,6 +240,37 @@ test("takes the controls from a former owner who invites somebody", async ({ pag
   await expect(page.getByRole("button", { name: "Leave workspace" })).toBeVisible();
 });
 
+test("keeps telling a former owner of the ownership when a second refusal comes late", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const successor = await createUser(request, ["user"]);
+  const member = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  await addMember(request, workspace, owner, successor);
+  await addMember(request, workspace, owner, member);
+  await page.goto(`/${workspace.slug}/members`);
+  await submitSignInForm(page, owner);
+  await expect(memberRow(page, member.email, ENGLISH)).toBeVisible();
+  await page.getByLabel("Email").fill(newAccount().email);
+  await transferOwnership(request, workspace, owner, successor);
+  const invitation = await holdAnswer(page, `**/workspaces/${workspace.id}/invitations`);
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await invitation.answered;
+
+  await confirmAction(memberRow(page, member.email, ENGLISH), "Remove");
+  const refusal = page.getByRole("alert");
+  await expect(refusal).toHaveText("Nothing was changed. You no longer own this workspace.");
+  const checked = page.waitForResponse("**/effective-permissions?*");
+  invitation.release();
+  await (await checked).finished();
+
+  await expect(page.getByRole("button", { name: "Remove" })).toHaveCount(0);
+  await expect(refusal).toHaveText("Nothing was changed. You no longer own this workspace.");
+  await expect(refusal).toBeFocused();
+});
+
 test("takes the form from a former owner who renames the workspace", async ({ page, request }) => {
   const owner = await createUser(request, ["user"]);
   const successor = await createUser(request, ["user"]);
@@ -250,7 +288,7 @@ test("takes the form from a former owner who renames the workspace", async ({ pa
   await expect(refusal).toBeFocused();
   await expect(save).toHaveCount(0);
   await expect(breadcrumb(page, "Atlas")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
 });
 
 test("transfers to a member on the second page", async ({ page, request }) => {

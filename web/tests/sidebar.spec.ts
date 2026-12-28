@@ -378,7 +378,10 @@ test("keeps the sidebars of two workspaces apart on every device", async ({
   await page.goto(`/${atlas.slug}`);
   await submitSignInForm(page, owner);
   const navigation = page.getByRole("navigation", { name: "Staff navigation" });
+  // The sidebar takes no changes before the workspace is there.
+  await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
   await sidebarEdge(page).press("End");
+  await expectSidebarWidth(page, 480);
   await navigation.getByRole("button", { name: "Add Members to favorites" }).click();
   await switchTo(page, "Borealis");
   await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
@@ -541,7 +544,7 @@ test("loads the favorites again when the API refuses an outdated list", async ({
   await navigation.getByRole("button", { name: "Add Members to favorites" }).click();
 
   await expect(linksOf(navigation, "Favorites")).toHaveText(["Home", "Members"]);
-  await expect(navigation.getByRole("link", { name: "Settings" })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect
     .poll(async () => (await readNavigation(request, owner, workspace.id)).favorites)

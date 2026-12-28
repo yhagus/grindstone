@@ -772,7 +772,8 @@ test("keeps the numbers, an open list and the focus while more work items load",
   const row = rowOf(page, text, text.nobody);
   await row.getByRole("button", { name: `${text.nobody}: ${text.count(25)}` }).click();
   const list = page.getByRole("dialog");
-  const dates = list.getByRole("button", { name: text.change("ATL-3") });
+  // The oldest work item gives its place in the first part to the new one, and that has one of the first keys.
+  const dates = list.getByRole("button", { name: text.change("ATL-25") });
   await dates.focus();
 
   const release = await holdQueries(page, (body) => body.includes('"cursor"'));

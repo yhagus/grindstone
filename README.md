@@ -1602,7 +1602,7 @@ docker compose exec web sh /app/scripts/web-container.sh pnpm generate:api
 | `make generate-check` | Fail when committed generated files differ from their sources |
 | `make test`, `make test-race` | Run every Go test of the project, optionally with the race detector |
 | `make test-feature` | Run only the feature tests in `tests/`, which start their own containers |
-| `make cover` | Run every Go test with race detection and write `coverage.out` |
+| `make cover` | Run every Go test with race detection and write `coverage.out`. In these three, the browser tests run last and alone |
 | `make db-backup`, `make db-restore` | Move a PostgreSQL 16 database to the pinned version; see [the steps](docs/postgresql-upgrade.md) |
 | `make up`, `make down`, `make deploy-…` | Run a [deployment](docs/installation.md) |
 | `make queue-status` | Show whether a worker runs and what waits for it |

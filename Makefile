@@ -85,7 +85,7 @@ SUITES := feature
 # Start a suite in another language from a Go package in tests/, so that every
 # one of these commands runs it.
 test: suites-check
-	go test -count=1 ./...
+	@sh scripts/test-all.sh
 
 # Only the scenarios through public entry points, in tests/.
 test-feature:
@@ -95,11 +95,11 @@ suites-check:
 	@for suite in $(SUITES); do sh scripts/test-packages.sh $$suite >/dev/null || exit 1; done
 
 test-race: suites-check
-	go test -count=1 -race ./...
+	@sh scripts/test-all.sh -race
 
 # Runs the tests once with the race detector and writes coverage.out.
 cover: suites-check
-	go test -count=1 -race -covermode=atomic -coverpkg=./... -coverprofile=coverage.out ./...
+	@COVERAGE=coverage.out sh scripts/test-all.sh -race
 	go tool cover -func=coverage.out | tail -n 1
 
 build:

@@ -45,14 +45,17 @@ for (const text of MEMBER_LANGUAGES) {
         page.getByRole("navigation", { name: navigationText.staffNavigation }).getByRole("link"),
       ).toHaveText([
         navigationText.home,
+        navigationText.work,
+        navigationText.projects,
         navigationText.members,
         navigationText.access,
         navigationText.settings,
+        navigationText.trash,
       ]);
       await confirmAction(memberRow(page, member.email, text), text.remove);
       await expect(page.getByText(text.removed(member.email))).toBeVisible();
 
-      await page.getByRole("link", { name: navigationText.settings }).click();
+      await page.getByRole("link", { name: navigationText.settings, exact: true }).click();
       await page.getByLabel(text.name, { exact: true }).fill("Borealis");
       await page.getByRole("main").getByRole("button").click();
       await expect(page.getByRole("link", { name: "Borealis" })).toBeVisible();
@@ -81,9 +84,13 @@ for (const text of MEMBER_LANGUAGES) {
         page.getByRole("navigation", { name: navigationText.staffNavigation }).getByRole("link"),
       ).toHaveText([
         navigationText.home,
+        navigationText.work,
+        navigationText.projects,
         navigationText.members,
         navigationText.roles,
+        navigationText.workflows,
         navigationText.access,
+        navigationText.trash,
       ]);
 
       await page.goto(`/${workspace.slug}/settings`);
@@ -142,9 +149,13 @@ for (const text of MEMBER_LANGUAGES) {
         page.getByRole("navigation", { name: navigationText.staffNavigation }).getByRole("link"),
       ).toHaveText([
         navigationText.home,
+        navigationText.work,
+        navigationText.projects,
         navigationText.members,
         navigationText.roles,
+        navigationText.workflows,
         navigationText.access,
+        navigationText.trash,
       ]);
     });
   });
@@ -169,7 +180,7 @@ test("asks for the permissions once for each workspace and each return", async (
   });
   await page.goto(`/${atlas.slug}`);
   await submitSignInForm(page, manager);
-  const settings = page.getByRole("link", { name: "Settings" });
+  const settings = page.getByRole("link", { name: "Settings", exact: true });
   await settings.click();
   await expect(page.getByRole("textbox", { name: "Address" })).toBeVisible();
   await page.getByRole("link", { name: "Members" }).click();

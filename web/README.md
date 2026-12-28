@@ -311,6 +311,7 @@ To edit and create them:
 - The value of a custom field stands beside the standard ones, under a name such as `customFields.effort`, which `toCustomFieldPath()` makes. `toWorkItemChange()` turns the names back into the object that the API takes. `<WorkItemCustomFieldProperty>` edits one.
 - `<WorkItemStatusProperty>` offers only the `transitions` of the user. `move()` of the open work item first saves what somebody is still editing, and never sends a status together with a field. After `TRANSITION_REQUIREMENTS_UNMET` it lists what is missing and leads there: each `<WorkItemProperty>` registers its controls, and `findControls(key)` finds them while they are on the page.
 - `<WorkItemRelationships>` shows and changes the links to other work items, with `useWorkItemRelationships()`. A link gives both work items another `updatedAt`. Send such a change with `changeBeside()` of the open work item, which waits for the changes before it and loads the current state, so that no field reports a conflict. `findSectionControls(name)` leads to a section that edits no field.
+- `<WorkItemAttachments>` lists the complete files and sends new ones, with `useWorkItemAttachments()` for the requests and `useAttachmentUploads()` for what is on its way. The bytes go straight to the object storage with `sendFile()`, never through `$api`. A signed address stays in the function that uses it: keep it out of state, attributes, messages and the console. A failed upload keeps its reservation, so that another attempt never attaches the file twice. `startDownload()` lets the browser save a file without leaving the page.
 - `<WorkItemParent>` and `<WorkItemSubItems>` show and change the hierarchy, with `useSubItems()` for the page of sub-items and how many of the visible ones are finished, which says nothing about the hidden ones, and `useParentChange()` for each change, sent with `changeBeside()`. `useWorkItemRights()` says what to offer there and for archiving and deleting, also to somebody whose roles count only for work items that they created or that are assigned to them. `usePlacePermissions()` asks for those roles, once for each project or folder. `useSectionOutcome()` says what came of a change in a section.
 - `<WorkItemMove>` moves the open work item, or those chosen in a list, to another list. `useWorkItemMove()` loads the preview, keeps the decisions of the user and sends both. After a refusal it loads the preview again and asks for a new confirmation. Like every task of `<WorkItemTaskDialog>`, it takes a `WorkItemSource`: it saves the edits of the open work item first, and does not start while any input there is left.
 - `<WorkItemPicker>` chooses other work items by title or key, all or those of one project, without those that `isOffered` refuses, and `useWorkItemReferences()` has the names for their IDs, which everyone on the page shares.
@@ -498,12 +499,13 @@ To run them by hand instead:
 
 The Playwright tests in `tests/` run against the static build and a real, seeded API. They start neither. These variables say where everything is, and the run stops at once when one is missing:
 
-| Variable                                 | Value                                      |
-| ---------------------------------------- | ------------------------------------------ |
-| `E2E_WEB_URL`                            | Address of the static build.               |
-| `E2E_API_URL`                            | Address that the browser uses for the API. |
-| `E2E_MAILPIT_URL`                        | Address of Mailpit's web interface.        |
-| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | The seeded administrator, from `../.env`.  |
+| Variable                                 | Value                                             |
+| ---------------------------------------- | ------------------------------------------------- |
+| `E2E_WEB_URL`                            | Address of the static build.                      |
+| `E2E_API_URL`                            | Address that the browser uses for the API.        |
+| `E2E_MAILPIT_URL`                        | Address of Mailpit's web interface.               |
+| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | The seeded administrator, from `../.env`.         |
+| `E2E_STORAGE_URL`                        | Address that the browser uses for file transfers. |
 
 Use the same host name for both applications, such as `localhost`. The browser treats `localhost` and `127.0.0.1` as different sites and withholds the refresh cookie. The API needs the web address in `WEB_APP_URL` and `CORS_ORIGINS`, higher limits than usual, and its worker running, because the tests follow links from real emails. Set `AUTH_THROTTLE_LOGIN`, `AUTH_THROTTLE_REGISTER`, `AUTH_THROTTLE_MAIL` and `AUTH_THROTTLE_RESET` to, for example, `1000/1m`, and `THROTTLE_LIMIT` to `100000`.
 

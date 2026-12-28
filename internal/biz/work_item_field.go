@@ -227,6 +227,8 @@ type itemFieldEditor struct {
 	// isWritten is set when the work item gets the values now, so that everything to which the
 	// description refers has to be there. A draft, a form or a template only holds the text.
 	isWritten bool
+	// losesReferences is NewWorkItem.losesReferences.
+	losesReferences bool
 }
 
 // newItemFieldEditor returns the editor for a work item in which nothing is hidden from the

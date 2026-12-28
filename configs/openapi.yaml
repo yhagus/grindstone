@@ -617,10 +617,41 @@ openapiOptions:
     - method: api.workspace.v1.CommentService.ReopenCommentThread
       option:
         description: Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that.
+    - method: api.workspace.v1.CommentService.AssignComment
+      option:
+        description: >-
+          Asks one person to follow the comment up, instead of whoever was asked before, and tells them in their inbox and the history of the work
+          item. They follow the work item then, unless they stopped. Repeating it changes nothing. Needs comment.create. Fails with 400 VALIDATION_FAILED on userId for
+          anybody but a member with an enabled Staff identity who may view the work item, without telling why, and with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.UnassignComment
+      option:
+        description: >-
+          Ends the assignment of a comment and tells the history of the work item. Without one it changes nothing. Needs comment.create, and fails with
+          409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.CompleteCommentAssignment
+      option:
+        description: >-
+          Marks the assignment of a comment as done and tells the history of the work item. The thread, the notification and the work item stay as they are.
+          Repeating it changes nothing. Needs comment.create or to be the assignee. Answers 404 NOT_FOUND for a comment without an assignment,
+          and fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.ReopenCommentAssignment
+      option:
+        description: Opens a completed assignment again. Repeating it changes nothing. Needs what completing needs, and fails like that.
+    - method: api.workspace.v1.CommentService.ConvertComment
+      option:
+        description: >-
+          Creates a work item from a comment and links the two. Needs a view of the comment, comment.create there or to be the assignee, and everything that the
+          creation of a work item needs in the list, whose checks and failures apply. Without a description the new work item gets the body of the comment, which
+          needs work_item.edit_field for the description. A reference that leads nowhere at the new work item, such as one to a file, becomes its label. Repeating the request with its conversionKey, also at the same
+          time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Another key creates another work item. The
+          assignment, the thread and the notifications stay as they are, and a failure changes nothing. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED for
+          the comment as well.
+        responses:
+          "201": {description: "The work item was created, by this request or by an earlier one with the key.", schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
     - method: api.workspace.v1.WorkItemService.FollowWorkItem
       option:
         description: >-
-          Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it, comments on it or is mentioned
+          Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it or to a comment, comments on it or is mentioned
           there follows it already, unless they stopped. Repeating it changes nothing. Needs work_item.view, also for an archived work item.
     - method: api.workspace.v1.WorkItemService.UnfollowWorkItem
       option:
@@ -1657,7 +1688,17 @@ openapiOptions:
     - message: api.workspace.v1.TextAttachment
       option: {jsonSchema: {required: [attachmentId, name]}}
     - message: api.workspace.v1.CommentView
-      option: {jsonSchema: {required: [id, threadId, body, mentions, attachments, reactions, isEdited, isDeleted, canEdit, canDelete, canReact, createdAt, updatedAt]}}
+      option: {jsonSchema: {required: [id, threadId, body, mentions, attachments, reactions, isEdited, isDeleted, canEdit, canDelete, canReact, createdAt, updatedAt, convertedItems, canAssign, canComplete, canConvert]}}
+    - message: api.workspace.v1.CommentView.Assignment
+      option: {jsonSchema: {required: [assignee, assignedAt]}}
+    - message: api.workspace.v1.CommentView.ConvertedItem
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.WorkItemView.SourceComment
+      option: {jsonSchema: {required: [id, threadId, itemId, itemKey, itemTitle]}}
+    - message: api.workspace.v1.AssignCommentRequest
+      option: {jsonSchema: {required: [userId]}}
+    - message: api.workspace.v1.ConvertCommentRequest
+      option: {jsonSchema: {required: [conversionKey, listId, title]}}
     - message: api.workspace.v1.CommentView.Reaction
       option: {jsonSchema: {required: [reaction, count, isMine]}}
     - message: api.workspace.v1.CommentReplies
@@ -2229,8 +2270,9 @@ openapiOptions:
           transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow.
           linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way.
           archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own.
-          commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened]
+          commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned,
+          comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
+        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
@@ -3583,6 +3625,74 @@ openapiOptions:
       option: {description: Absent unless the thread is resolved.}
     - field: api.workspace.v1.CommentThread.resolved_by
       option: {description: "Absent unless the thread is resolved, and once the account is deleted."}
+    - field: api.workspace.v1.AssignCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AssignCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.AssignCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.CompleteCommentAssignmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CompleteCommentAssignmentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.CompleteCommentAssignmentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentAssignmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentAssignmentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentAssignmentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AssignCommentRequest.user_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.conversion_key
+      option: {format: uuid, description: "Made by the client for one conversion. A repeated request with it answers the work item of the first one, whatever else it says."}
+    - field: api.workspace.v1.ConvertCommentRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.CommentView.ConvertedItem.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceComment.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceComment.thread_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceComment.item_id
+      option: *uuid
+    - field: api.workspace.v1.CommentView.assignment
+      option: {description: "Who has to follow the comment up. Absent unless it is assigned."}
+    - field: api.workspace.v1.CommentView.Assignment.assigned_by
+      option: {description: Absent once the account is deleted.}
+    - field: api.workspace.v1.CommentView.Assignment.completed_at
+      option: {description: Absent while the follow-up is open.}
+    - field: api.workspace.v1.CommentView.converted_items
+      option: {description: "The work items that were created from the comment and that the caller may view, the oldest conversion first."}
+    - field: api.workspace.v1.CommentView.can_convert
+      option: {description: "Whether the caller may create a work item from the comment, in a list where they may create one."}
+    - field: api.workspace.v1.WorkItemView.source_comment
+      option: {description: "The comment from which the work item was created. Absent for any other one, when the caller may not view the work item with the comment, and in a list of work items. The comment may be deleted while its thread is there."}
+    - field: api.workspace.v1.ConvertCommentRequest.title
+      option: *itemTitle
+    - field: api.workspace.v1.ConvertCommentRequest.assignees
+      option: *itemAssignees
+    - field: api.workspace.v1.ConvertCommentRequest.custom_fields
+      option: *customValues
+    - field: api.workspace.v1.ConvertCommentRequest.description
+      option: {maxLength: 50000, description: "Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item becomes its label."}
     - field: api.workspace.v1.ListCommentThreadsRequest.limit
       option: {description: Threads per page from 1 to 100. Defaults to 20.}
     - field: api.workspace.v1.ListCommentRepliesRequest.limit

@@ -160,7 +160,7 @@ var tableEffects = map[string]tableEffect{
 	"work_item_field_values": itemEffect, "work_item_links": itemEffect, "work_item_estimates": itemEffect,
 	"cycle_memberships": itemEffect, "module_items": itemEffect,
 
-	"work_item_comments": commentEffect, "comment_reactions": commentEffect,
+	"work_item_comments": commentEffect, "comment_reactions": commentEffect, "comment_assignments": commentEffect, "comment_conversions": commentEffect,
 
 	"sessions": sessionEffect,
 	"users":    accountEffect, "user_identities": accountEffect, "user_provider_links": accountEffect,

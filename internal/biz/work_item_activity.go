@@ -46,6 +46,14 @@ const (
 	CommentDeleted ActivityKind = "comment_deleted"
 	ThreadResolved ActivityKind = "thread_resolved"
 	ThreadReopened ActivityKind = "thread_reopened"
+	// CommentAssigned and the next three are about the assignment of a comment, and
+	// CommentConverted about a work item created from one. They name neither the comment, the
+	// assignee nor the other work item.
+	CommentAssigned            ActivityKind = "comment_assigned"
+	CommentUnassigned          ActivityKind = "comment_unassigned"
+	CommentAssignmentCompleted ActivityKind = "comment_assignment_completed"
+	CommentAssignmentReopened  ActivityKind = "comment_assignment_reopened"
+	CommentConverted           ActivityKind = "comment_converted"
 )
 
 // WorkItemActivity is an entry in the history of a work item. Nothing changes it later

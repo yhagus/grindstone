@@ -8579,6 +8579,196 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment": {
+      "delete": {
+        "description": "Ends the assignment of a comment and tells the history of the work item. Without one it changes nothing. Needs comment.create, and fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "CommentService_UnassignComment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      },
+      "put": {
+        "summary": "AssignComment asks one person to follow a comment up, instead of whoever was asked before.",
+        "description": "Asks one person to follow the comment up, instead of whoever was asked before, and tells them in their inbox and the history of the work item. They follow the work item then, unless they stopped. Repeating it changes nothing. Needs comment.create. Fails with 400 VALIDATION_FAILED on userId for anybody but a member with an enabled Staff identity who may view the work item, without telling why, and with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "CommentService_AssignComment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CommentServiceAssignCommentBody"
+            }
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment/completion": {
+      "delete": {
+        "description": "Opens a completed assignment again. Repeating it changes nothing. Needs what completing needs, and fails like that.",
+        "operationId": "CommentService_ReopenCommentAssignment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      },
+      "put": {
+        "summary": "CompleteCommentAssignment says that the follow-up is done, whatever becomes of the thread.",
+        "description": "Marks the assignment of a comment as done and tells the history of the work item. The thread, the notification and the work item stay as they are. Repeating it changes nothing. Needs comment.create or to be the assignee. Answers 404 NOT_FOUND for a comment without an assignment, and fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "CommentService_CompleteCommentAssignment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin": {
       "delete": {
         "description": "Puts a pinned thread back among the others. Repeating it changes nothing. Needs what pinning needs, and fails like that.",
@@ -8970,6 +9160,61 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/work-items": {
+      "post": {
+        "summary": "ConvertComment creates a work item from a comment, once for each conversion key.",
+        "description": "Creates a work item from a comment and links the two. Needs a view of the comment, comment.create there or to be the assignee, and everything that the creation of a work item needs in the list, whose checks and failures apply. Without a description the new work item gets the body of the comment, which needs work_item.edit_field for the description. A reference that leads nowhere at the new work item, such as one to a file, becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Another key creates another work item. The assignment, the thread and the notifications stay as they are, and a failure changes nothing. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED for the comment as well.",
+        "operationId": "CommentService_ConvertComment",
+        "responses": {
+          "201": {
+            "description": "The work item was created, by this request or by an earlier one with the key.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CommentServiceConvertCommentBody"
+            }
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent": {
       "put": {
         "summary": "ChangeWorkItemParent nests a work item below another one of its project, or below none.",
@@ -9111,7 +9356,7 @@
       },
       "put": {
         "summary": "FollowWorkItem gives the caller the updates of a work item in their inbox.",
-        "description": "Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it, comments on it or is mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs work_item.view, also for an archived work item.",
+        "description": "Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it or to a comment, comments on it or is mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs work_item.view, also for an archived work item.",
         "operationId": "WorkItemService_FollowWorkItem",
         "responses": {
           "200": {
@@ -10200,6 +10445,99 @@
         "statusId"
       ]
     },
+    "CommentServiceAssignCommentBody": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Somebody who may view the work item."
+        }
+      },
+      "required": [
+        "userId"
+      ]
+    },
+    "CommentServiceConvertCommentBody": {
+      "type": "object",
+      "properties": {
+        "conversionKey": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Made by the client for one conversion. A repeated request with it answers the work item of the first one, whatever else it says."
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500,
+          "minLength": 1
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "Empty for none. Without it the least urgent one."
+        },
+        "description": {
+          "type": "string",
+          "description": "Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item becomes its label.",
+          "maxLength": 50000
+        },
+        "labelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "assignees": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds",
+          "description": "User IDs, up to 50."
+        },
+        "primaryAssigneeId": {
+          "type": "string",
+          "description": "One of assignees. Empty for none."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, not before start_date. Empty for none."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "An http or https URL. Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "A work item of the same project, in any list. Empty for none."
+        },
+        "estimateId": {
+          "type": "string",
+          "description": "A value of the scale of the project. Empty for none."
+        }
+      },
+      "description": "ConvertCommentRequest describes the work item as CreateWorkItemRequest does.",
+      "required": [
+        "conversionKey",
+        "listId",
+        "title"
+      ]
+    },
     "CommentServiceCreateCommentBody": {
       "type": "object",
       "properties": {
@@ -10233,6 +10571,26 @@
       "required": [
         "updatedAt",
         "body"
+      ]
+    },
+    "CommentViewConvertedItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
       ]
     },
     "CommentViewReaction": {
@@ -13612,6 +13970,37 @@
         "isHidden"
       ]
     },
+    "WorkItemViewSourceComment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "itemId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "itemKey": {
+          "type": "string"
+        },
+        "itemTitle": {
+          "type": "string"
+        }
+      },
+      "description": "SourceComment is a comment of another work item. It may be deleted while its thread is there.",
+      "required": [
+        "id",
+        "threadId",
+        "itemId",
+        "itemKey",
+        "itemTitle"
+      ]
+    },
     "WorkItemViewTransitions": {
       "type": "array",
       "items": {
@@ -14493,6 +14882,30 @@
           "type": "string",
           "format": "date-time",
           "description": "Changes with the body alone."
+        },
+        "assignment": {
+          "$ref": "#/definitions/v1CommentViewAssignment",
+          "description": "Who has to follow the comment up. Absent unless it is assigned."
+        },
+        "convertedItems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/CommentViewConvertedItem"
+          },
+          "description": "The work items that were created from the comment and that the caller may view, the oldest conversion first."
+        },
+        "canAssign": {
+          "type": "boolean",
+          "description": "Whether the caller may assign the comment and end an assignment."
+        },
+        "canComplete": {
+          "type": "boolean",
+          "description": "Whether the caller may complete and reopen the assignment."
+        },
+        "canConvert": {
+          "type": "boolean",
+          "description": "Whether the caller may create a work item from the comment, in a list where they may create one."
         }
       },
       "description": "CommentView is one comment. A deleted one, which only stays while it has replies, has an\nempty body and neither an author nor reactions.",
@@ -14509,7 +14922,37 @@
         "canDelete",
         "canReact",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "convertedItems",
+        "canAssign",
+        "canComplete",
+        "canConvert"
+      ]
+    },
+    "v1CommentViewAssignment": {
+      "type": "object",
+      "properties": {
+        "assignee": {
+          "$ref": "#/definitions/v1WorkItemViewPerson"
+        },
+        "assignedBy": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "assignedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while the follow-up is open."
+        }
+      },
+      "description": "Assignment is who has to follow the comment up.",
+      "required": [
+        "assignee",
+        "assignedAt"
       ]
     },
     "v1CreateRoleRequest": {
@@ -19068,9 +19511,14 @@
             "commented",
             "comment_deleted",
             "thread_resolved",
-            "thread_reopened"
+            "thread_reopened",
+            "comment_assigned",
+            "comment_unassigned",
+            "comment_assignment_completed",
+            "comment_assignment_reopened",
+            "comment_converted"
           ],
-          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -19965,6 +20413,10 @@
         "isFollowing": {
           "type": "boolean",
           "description": "Whether the caller follows the work item. Absent in a list of work items."
+        },
+        "sourceComment": {
+          "$ref": "#/definitions/WorkItemViewSourceComment",
+          "description": "The comment from which the work item was created. Absent for any other one, when the caller may not view the work item with the comment, and in a list of work items. The comment may be deleted while its thread is there."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",

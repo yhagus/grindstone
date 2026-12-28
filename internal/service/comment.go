@@ -78,6 +78,29 @@ func (s *CommentService) ReopenCommentThread(ctx context.Context, in *v1.ReopenC
 	return threadReply(s.Comments.Resolve(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, false))
 }
 
+func (s *CommentService) AssignComment(ctx context.Context, in *v1.AssignCommentRequest) (*v1.CommentView, error) {
+	return commentReply(s.Comments.Assign(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.UserId))
+}
+
+func (s *CommentService) UnassignComment(ctx context.Context, in *v1.UnassignCommentRequest) (*v1.CommentView, error) {
+	return commentReply(s.Comments.Unassign(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId))
+}
+
+func (s *CommentService) CompleteCommentAssignment(ctx context.Context, in *v1.CompleteCommentAssignmentRequest) (*v1.CommentView, error) {
+	return commentReply(s.Comments.CompleteAssignment(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, true))
+}
+
+func (s *CommentService) ReopenCommentAssignment(ctx context.Context, in *v1.ReopenCommentAssignmentRequest) (*v1.CommentView, error) {
+	return commentReply(s.Comments.CompleteAssignment(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, false))
+}
+
+func (s *CommentService) ConvertComment(ctx context.Context, in *v1.ConvertCommentRequest) (*v1.WorkItemView, error) {
+	created, err := s.Comments.Convert(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.ConversionKey, biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, ParentID: in.GetParentId(), WorkItemValues: biz.WorkItemValues{
+		Title: &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, EstimateID: in.EstimateId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
+		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}})
+	return workItemReply(created, err)
+}
+
 func commentReply(c biz.ReachedComment, err error) (*v1.CommentView, error) {
 	if err != nil {
 		return nil, err
@@ -95,9 +118,24 @@ func threadReply(t biz.ReachedThread, err error) (*v1.CommentThread, error) {
 func commentView(c biz.ReachedComment) *v1.CommentView {
 	view := &v1.CommentView{Id: c.ID, ThreadId: c.ThreadID, Author: knownPerson(c.Author), Body: c.Body, Mentions: textMentions(c.Mentions), Attachments: textAttachments(c.Attachments),
 		IsEdited: c.Edited(), IsDeleted: c.Deleted(), CanEdit: c.Editable, CanDelete: c.Deletable, CanReact: c.Reactable,
+		Assignment: assignmentView(c.Assignment), CanAssign: c.Assignable, CanComplete: c.Completable, CanConvert: c.Convertible,
 		CreatedAt: timestamppb.New(c.CreatedAt), UpdatedAt: timestamppb.New(c.UpdatedAt)}
 	for _, r := range c.Reactions {
 		view.Reactions = append(view.Reactions, &v1.CommentView_Reaction{Reaction: r.Reaction, Count: int32(r.Count), IsMine: r.Mine})
+	}
+	for _, i := range c.ConvertedItems {
+		view.ConvertedItems = append(view.ConvertedItems, &v1.CommentView_ConvertedItem{Id: i.ID, Key: i.Key, Title: i.Title})
+	}
+	return view
+}
+
+func assignmentView(a *biz.CommentAssignment) *v1.CommentView_Assignment {
+	if a == nil {
+		return nil
+	}
+	view := &v1.CommentView_Assignment{Assignee: personView(a.Assignee), AssignedBy: knownPerson(a.AssignedBy), AssignedAt: timestamppb.New(a.AssignedAt)}
+	if a.CompletedAt != nil {
+		view.CompletedAt = timestamppb.New(*a.CompletedAt)
 	}
 	return view
 }

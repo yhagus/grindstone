@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/vue-virtual";
-import { useElementSize, useMediaQuery } from "@vueuse/core";
+import { useElementSize } from "@vueuse/core";
 
 interface GridWindow {
   /** The lines near the screen, and those that stay on the page. */
@@ -57,7 +57,7 @@ export function useWorkItemGridWindow(
     readHeldRow: () => string | undefined;
   },
 ): GridWindow {
-  const hasLargeTargets = useMediaQuery("(width < 48rem), (pointer: coarse)");
+  const hasLargeTargets = useHasLargeTargets();
   const { width: visibleWidth, height: visibleHeight } = useElementSize(frame);
 
   const columns = computed(() => {

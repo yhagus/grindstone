@@ -34,7 +34,7 @@ export default defineNuxtPlugin({
       },
       { immediate: true },
     );
-    onTabReturn(() => void $settings.accountPreferences.refresh());
+    useReadOnReturn(() => $settings.accountPreferences.refresh());
 
     function saveOnLeave(): void {
       for (const settings of $settings.accountSettings.value) settings.saveOnLeave();

@@ -7,6 +7,8 @@ interface Dates {
   formatWeekday(day: string, style: "short" | "long"): string;
   /** The month of a day, such as "December 2026". */
   formatMonth(day: string): string;
+  /** The month without its year, such as "Dec". */
+  formatShortMonth(day: string): string;
   /** The day of a timestamp of the API, such as "31 Dec 2026". */
   formatDate(timestamp: string): string;
   /** The day and the time of a timestamp of the API, such as "31 Dec 2026, 18:05". */
@@ -33,6 +35,7 @@ export function useDates(): Dates {
     formatWeekdayDate: (day) => `${formatWeekday(day, "long")}, ${formatCalendarDate(day)}`,
     formatWeekday,
     formatMonth: (day) => formatCivilDay(day, locale.value, { month: "long", year: "numeric" }),
+    formatShortMonth: (day) => formatCivilDay(day, locale.value, { month: "short" }),
     formatDate,
     formatDateTime(timestamp) {
       const { timeFormat, timeZone } = preferences.value;

@@ -1,7 +1,7 @@
 /** The connection that brings the changes of others. */
 export const liveUpdateMessages = defineMessages({
   en: {
-    lost: "You may not see the latest changes by others. Reconnecting.",
+    lost: "You might not see the latest changes by others. Reconnecting.",
     /** The user was at a work item in a list. */
     gone: (key: string) => `${key} is no longer available to you.`,
   },

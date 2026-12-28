@@ -61,3 +61,9 @@ func (uc PushSubscriptionUsecase) Subscribe(ctx context.Context, sessionID strin
 	}
 	return uc.Repo.SavePushSubscription(ctx, sessionID, s)
 }
+
+// Unsubscribe ends the subscription of the session, if there is one. It works without push as
+// well, for a browser that subscribed while the installation offered it.
+func (uc PushSubscriptionUsecase) Unsubscribe(ctx context.Context, sessionID string) error {
+	return uc.Repo.DeletePushSubscription(ctx, sessionID)
+}

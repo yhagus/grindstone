@@ -27,7 +27,7 @@ const (
 )
 
 // specificKinds has every kind, the most specific one first. An event that concerns somebody
-// in several ways becomes the first of these.
+// in several ways becomes the first of these that they did not mute.
 var specificKinds = []NotificationKind{ReminderNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
 	DueNotification, StatusNotification, SubscribedNotification}
 
@@ -73,6 +73,9 @@ type NotificationClaim struct {
 	// FieldChange.Identity returns them. It concerns only who may view one of them. Without
 	// any, everybody who may view the work item may know it.
 	Fields []string
+	// Change is what the notification says instead of the Change of its source, unless it is
+	// empty.
+	Change ActivityKind
 }
 
 // Notification is what one recipient is told about one event. Source and Fields decide at each
@@ -131,7 +134,7 @@ type Notifier struct {
 }
 
 // Notify stores one notification about source for each user whom claims name, of the most
-// specific kind that they may see. eventKey tells the event from any other: a repeated
+// specific kind that they may see and did not mute. eventKey tells the event from any other: a repeated
 // call with it adds nothing. The actor of source, those who are no members with an enabled Staff
 // identity and those who may not view the source now get nothing. Neither does anybody once
 // the source is gone.
@@ -168,7 +171,9 @@ func (n Notifier) Notify(ctx context.Context, source NotificationSource, eventKe
 			}
 		}
 		for _, p := range people {
-			i := slices.IndexFunc(claims, func(c NotificationClaim) bool { return c.UserID == p.ID && permits(c) })
+			i := slices.IndexFunc(claims, func(c NotificationClaim) bool {
+				return c.UserID == p.ID && permits(c) && settings[p.ID].delivery(c.Kind, projectID).Inbox
+			})
 			if i < 0 {
 				continue
 			}
@@ -177,11 +182,8 @@ func (n Notifier) Notify(ctx context.Context, source NotificationSource, eventKe
 				return err
 			}
 			made := Notification{ID: id.String(), NotificationClaim: claims[i], Source: source, EventKey: eventKey, GroupKey: source.groupKey()}
-			to := settings[p.ID].delivery(made.Kind, projectID)
-			if !to.Inbox {
-				continue
-			}
-			if err := n.carry(&made, to, sessions[p.ID]); err != nil {
+			made.Source.Change = cmp.Or(made.Change, source.Change)
+			if err := n.carry(&made, settings[p.ID].delivery(made.Kind, projectID), sessions[p.ID]); err != nil {
 				return err
 			}
 			notifications = append(notifications, made)

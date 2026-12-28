@@ -108,7 +108,7 @@ func (uc CommentUsecase) Threads(ctx context.Context, actor Actor, workspaceID, 
 		if len(starts) > limit {
 			starts = starts[:limit]
 			last := starts[limit-1]
-			page.Next = commentCursor{Of: d.item.ID, Pinned: last.PinnedAt != nil, At: last.CreatedAt, ID: last.ID}.String()
+			page.Next = writePlaceCursor(commentCursor{Of: d.item.ID, Pinned: last.PinnedAt != nil, At: last.CreatedAt, ID: last.ID})
 		}
 		page.Items, err = d.threads(ctx, r, starts)
 		return err

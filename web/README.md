@@ -336,6 +336,13 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 - The estimate of a work item is the field `estimateId`, with the key `estimate`. The item has the label too, in `estimateLabel`, because somebody who reaches only a folder may not read the scale.
 - `<ItemProgressSummary>` shows an `ItemProgress` of the API, which can be about any set of work items. `<ProjectProgress>` loads that of a project for its overview.
 
+### Cycles
+
+- `/atlas/projects/WEB/cycles` lists the cycles of a project by state, plans new ones and holds the setting for parallel cycles. `/atlas/projects/WEB/cycles/<id>` is the page of one. `useCycles()`, `useCycle()`, `useCycleMembership()` and `useCycleSettings()` hold the requests, and `useCycleRefusals()` explains what the API refuses.
+- Somebody who reaches only a folder of a project knows neither its name nor its identifier. For them, the address has the ID of the project instead, and only the pages with `definePageMeta({ isOpenToPart: true })` open. These pages take a `PlanningProject`. For everybody else, such an address changes to the one with the identifier.
+- `<PlannedItems>` shows the work items of something with which a project plans, adds several from any list and takes them out. It knows nothing of cycles: the page gives it the requests, the key of the field that somebody has to be able to edit, and the texts of refusals.
+- `<WorkItemCyclesProperty>` shows the cycles in the editor of a work item. Its changes are requests of their own, through `changeBeside()`, and no edit of a field.
+
 ### Custom fields
 
 `/atlas/custom-fields` holds the fields that the workspace defines. Every member may read them, and those with `field.manage` change them and find the page in the navigation. It is a [catalog](#catalogs), `useCustomFields(workspaceId)`. The form suggests a free key from the name. `RESERVED_KEYS` in `app/utils/customFields.ts` repeats the keys that the API keeps for itself. The key and the type are fixed once the field exists.

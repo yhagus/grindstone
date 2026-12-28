@@ -106,6 +106,21 @@ BEGIN
             SELECT jsonb_agg(CASE WHEN entry = '"modules"' THEN to_jsonb(fresh) ELSE entry END ORDER BY place)
             FROM jsonb_array_elements(property_order) WITH ORDINALITY AS listed (entry, place))
         WHERE workspace_id = field.workspace_id AND property_order ? 'modules';
+        -- Only the field of a condition or of an order reads like this. In a text the quotes are
+        -- escaped. An edit that somebody has open would bring the former key back too.
+        UPDATE saved_views SET definition = replace(definition::text, '"field": "modules"', '"field": ' || to_jsonb(fresh)::text)::jsonb,
+            updated_at = GREATEST(now(), updated_at + interval '1 microsecond')
+        WHERE workspace_id = field.workspace_id AND (definition::text LIKE '%"field": "modules"%' OR definition ->> 'groupBy' = 'modules'
+            OR definition -> 'properties' ? 'modules' OR definition #> '{options,spreadsheet,columnWidths}' ? 'modules');
+        UPDATE saved_views SET definition = jsonb_set(definition, '{groupBy}', to_jsonb(fresh))
+        WHERE workspace_id = field.workspace_id AND definition ->> 'groupBy' = 'modules';
+        UPDATE saved_views SET definition = jsonb_set(definition, '{properties}', (
+            SELECT jsonb_agg(CASE WHEN entry = '"modules"' THEN to_jsonb(fresh) ELSE entry END ORDER BY place)
+            FROM jsonb_array_elements(definition -> 'properties') WITH ORDINALITY AS listed (entry, place)))
+        WHERE workspace_id = field.workspace_id AND definition -> 'properties' ? 'modules';
+        UPDATE saved_views SET definition = jsonb_set(definition #- '{options,spreadsheet,columnWidths,modules}',
+            ARRAY['options', 'spreadsheet', 'columnWidths', fresh], definition #> '{options,spreadsheet,columnWidths,modules}')
+        WHERE workspace_id = field.workspace_id AND definition #> '{options,spreadsheet,columnWidths}' ? 'modules';
         UPDATE work_item_activities SET changes = (
             SELECT jsonb_agg(CASE WHEN entry ->> 'fieldId' = field.id::text
                 THEN jsonb_set(entry, '{field}', to_jsonb(fresh)) ELSE entry END ORDER BY place)

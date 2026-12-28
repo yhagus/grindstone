@@ -38,6 +38,10 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.delegationExceeded;
         case "PROJECT_ARCHIVED":
           return messages.value.projectArchived;
+        case "WORK_ITEM_ARCHIVED":
+          return messages.value.workItemArchived;
+        case "WORK_ITEM_HIDDEN_SUB_ITEMS":
+          return messages.value.hiddenSubItems;
         case "NOT_FOUND":
           return messages.value.notFound;
         default:

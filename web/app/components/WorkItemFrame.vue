@@ -40,7 +40,7 @@ const hasUnsavedEdits = collectUnsavedEdits();
 const openItem = useOpenWorkItem(props.workspace.id, () => props.itemKey);
 const { item, isUnavailable, finishSaving } = openItem;
 /** For changes of several work items in the list, which can include this one. */
-defineExpose({ openItem });
+defineExpose({ openItem, hasUnsavedEdits });
 
 const name = computed(() => {
   if (item.value) return nameWorkItem(item.value);
@@ -83,7 +83,10 @@ watch(
 );
 
 watch(item, (current, before) => {
-  if (current?.id === before?.id && current?.updatedAt !== before?.updatedAt) emit("changed");
+  // It went to the Trash, or the user lost access to it.
+  const isGone = before !== undefined && isUnavailable.value;
+  const isChanged = current?.id === before?.id && current?.updatedAt !== before?.updatedAt;
+  if (isGone || isChanged) emit("changed");
 });
 
 onMounted(() => frame.value?.focus());

@@ -46,7 +46,7 @@ export function useWorkItemRelationships(
     relationships: answer,
     failure,
     reload,
-    canEdit: computed(() => Boolean(answer.value?.canEdit && !openItem.isInArchivedProject.value)),
+    canEdit: computed(() => Boolean(answer.value?.canEdit && !openItem.isReadOnly.value)),
     link: (relationship) =>
       change(() =>
         unwrap(

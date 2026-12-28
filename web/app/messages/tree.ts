@@ -2,7 +2,7 @@
 export const treeMessages = defineMessages({
   en: {
     /** Also stand in for the name of something that the user may not know. */
-    kinds: { project: "Project", folder: "Folder", list: "List" },
+    kinds: { project: "Project", folder: "Folder", list: "List", work_item: "Work item" },
     /** Stand in for the name of a place where roles count, within a sentence. */
     closed: { project: "a project you cannot open", folder: "a folder you cannot open" },
     /** The same while nobody knows yet whether the user can open it. */
@@ -243,7 +243,7 @@ export const treeMessages = defineMessages({
     },
   },
   id: {
-    kinds: { project: "Proyek", folder: "Folder", list: "Daftar" },
+    kinds: { project: "Proyek", folder: "Folder", list: "Daftar", work_item: "Item kerja" },
     closed: {
       project: "proyek yang tidak dapat Anda buka",
       folder: "folder yang tidak dapat Anda buka",

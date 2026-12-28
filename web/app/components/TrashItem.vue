@@ -17,6 +17,9 @@ const messages = useMessages(trashMessages);
 const treeTexts = useMessages(treeMessages);
 const { formatDateTime } = useDates();
 
+const name = computed(() => nameTrashedItem(props.item));
+const isWorkItem = computed(() => props.item.kind === "work_item");
+
 const summary = useTemplateRef("summary");
 const panel = useTemplateRef("panel");
 const { isOpen, open, close } = useInlinePanel(panel, summary, (opened) => opened.focus());
@@ -50,11 +53,18 @@ async function restoreToFormerPlace(): Promise<void> {
       isRefusal(failure, "AUTH_FORBIDDEN") ||
       // The user no longer reaches the former place.
       rejectedFields(failure).includes("parentId");
-    // A project has no other place.
-    if (props.item.kind === "project" || !isAboutPlace) throw failure;
+    // A project and a work item have no other place.
+    if (props.item.kind === "project" || isWorkItem.value || !isAboutPlace) throw failure;
     refusal.value = failure;
     await open();
   }
+}
+
+function explainRestoration(error: unknown): string | undefined {
+  if (!isWorkItem.value) return undefined;
+  const { listUnavailable, workItemForbidden } = messages.value.restore;
+  if (isRefusal(error, "RESTORE_PARENT_UNAVAILABLE")) return listUnavailable;
+  return isRefusal(error, "AUTH_FORBIDDEN") ? workItemForbidden : undefined;
 }
 </script>
 
@@ -66,14 +76,14 @@ async function restoreToFormerPlace(): Promise<void> {
       class="mt-0.5 size-5 shrink-0 text-muted-foreground"
     />
     <div class="min-w-0 space-y-1">
-      <p class="font-medium wrap-anywhere">{{ item.name }}</p>
+      <p class="font-medium wrap-anywhere">{{ name }}</p>
       <p class="text-sm wrap-anywhere text-muted-foreground">
         {{ treeTexts.kinds[item.kind] }}<template v-if="origin"> · {{ origin }}</template>
       </p>
       <p class="text-sm wrap-anywhere text-muted-foreground">{{ deletion }}</p>
       <p class="text-sm">{{ expiry }}</p>
       <p v-if="!item.canRestore" class="text-sm text-muted-foreground">
-        {{ messages.notRestorable }}
+        {{ isWorkItem ? messages.notRestorableWorkItem : messages.notRestorable }}
       </p>
     </div>
   </div>
@@ -83,7 +93,7 @@ async function restoreToFormerPlace(): Promise<void> {
     ref="panel"
     role="group"
     tabindex="-1"
-    :aria-label="messages.restore.title(item.name)"
+    :aria-label="messages.restore.title(name)"
     class="max-w-xl rounded-md border p-3 outline-none"
   >
     <TrashRestoreForm :item="item" :refusal="refusal" :restore="restore" @cancelled="close" />
@@ -92,14 +102,15 @@ async function restoreToFormerPlace(): Promise<void> {
     <RowAction
       v-if="item.canRestore"
       :label="messages.restore.submit"
-      :subject="item.name"
+      :subject="name"
       :run="restoreToFormerPlace"
+      :explain="explainRestoration"
     />
     <RowAction
       v-if="item.canPurge"
       :label="messages.purge.submit"
-      :subject="item.name"
-      :question="messages.purge.question[item.kind](item.name)"
+      :subject="name"
+      :question="messages.purge.question[item.kind](name)"
       :run="purge"
     />
   </div>

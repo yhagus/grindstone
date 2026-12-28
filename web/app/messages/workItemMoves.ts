@@ -73,7 +73,7 @@ export const workItemMoveMessages = defineMessages({
     unsavedOpen: (key: string) =>
       `${key}, which is open, has input that is not saved. Close this, then save or discard the input before you move the chosen work items.`,
     immovable: (keys: string) =>
-      `You may not move ${keys} out of the present list. Ask somebody who manages the project.`,
+      `You cannot move ${keys} now. Either it is archived, or you may not take it out of its list.`,
     leaveOut: "Leave these out",
     nothingChosen: "None of the chosen work items is available any more.",
     lostInput: "You may no longer move this work item, so what you entered for the move is lost.",
@@ -202,7 +202,7 @@ export const workItemMoveMessages = defineMessages({
     unsavedOpen: (key: string) =>
       `${key}, yang sedang terbuka, memiliki isian yang belum disimpan. Tutup dialog ini, lalu simpan atau buang isian itu sebelum memindahkan item kerja yang dipilih.`,
     immovable: (keys: string) =>
-      `Anda tidak dapat memindahkan ${keys} dari daftarnya sekarang. Minta bantuan orang yang mengelola proyeknya.`,
+      `Anda tidak dapat memindahkan ${keys} sekarang. Item itu diarsipkan, atau Anda tidak dapat mengeluarkannya dari daftarnya.`,
     leaveOut: "Keluarkan dari pilihan",
     nothingChosen: "Tidak ada lagi item kerja yang dipilih yang masih tersedia.",
     lostInput:

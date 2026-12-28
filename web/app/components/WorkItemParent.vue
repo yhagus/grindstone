@@ -14,10 +14,12 @@ const { describeApiError } = useApiErrorMessages();
 const toItemLink = useWorkItemLink(props.workspace.slug);
 const { changeParent, explainRefusal } = useParentChange(props.workspace.id);
 const { subItems } = useSubItems(props.workspace.id, props.item.id);
-const { canEditSubItems } = useSubItemRights(props.workspace.id, () => [props.item]);
+const { can } = useWorkItemRights(props.workspace.id, ["work_item.edit_sub_items"], () => [
+  props.item,
+]);
 const frame = useTemplateRef("frame");
 
-const canEdit = computed(() => canEditSubItems(props.item));
+const canEdit = computed(() => can("work_item.edit_sub_items", props.item));
 const parentName = computed(() => nameParent(props.item));
 const texts = computed(() => {
   const { parent } = messages.value;

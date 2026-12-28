@@ -73,11 +73,11 @@ export const NO_DECISIONS: MoveDecisions = { statuses: {}, types: {}, values: {}
 /** Whether to offer a move of the work item. The destination decides as well, and the API checks both. */
 export function canMoveItem(
   tree: WorkspaceTree | undefined,
-  { editableFields, projectId }: WorkItem,
+  { editableFields, projectId, archivedAt }: WorkItem,
 ): boolean {
   const project = tree?.find(projectId);
-  const isArchived = Boolean(tree && project && findArchivedProject(tree, project));
-  return !isArchived && editableFields.includes("list");
+  const isInArchivedProject = Boolean(tree && project && findArchivedProject(tree, project));
+  return !archivedAt && !isInArchivedProject && editableFields.includes("list");
 }
 
 /** The lists to which the user may move `items`, in the order of the tree. None of them holds one already. */

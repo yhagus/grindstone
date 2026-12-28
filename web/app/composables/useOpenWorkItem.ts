@@ -15,8 +15,8 @@ export interface OpenWorkItem {
   failure: ComputedRef<unknown>;
   /** Asks the API again. The work item stays while this runs, and when the API gives no verdict. */
   reload(): Promise<void>;
-  /** Whether nothing of it can change, because its project is archived. */
-  isInArchivedProject: ComputedRef<boolean>;
+  /** Whether nothing of it can change, because it or its project is archived. */
+  isReadOnly: ComputedRef<boolean>;
   /** Whether to offer a change of the field. The API checks every change itself. */
   canEdit(field: keyof WorkItemValues): boolean;
   /**
@@ -74,11 +74,17 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     return `workspace:${workspaceId}:work-item-address:${key}`;
   }
 
+  /** How many changes besides those of fields ended, and how many of them the last answer includes. */
+  let endedChanges = 0;
+  let shownChanges = 0;
+
   async function ask(key: string): Promise<AddressAnswer> {
     const params = { path: { workspaceId, key } };
+    const includedChanges = endedChanges;
     const found = await unwrap(
       $api.GET("/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}", { params }),
     );
+    shownChanges = Math.max(shownChanges, includedChanges);
     // A change can end while an older state is on its way.
     const shown = item.value;
     return { address: key, item: shown && isLaterState(shown, found) ? shown : found };
@@ -121,10 +127,24 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   }
   onScopeDispose(onTabReturn(() => void reload()));
 
-  const isInArchivedProject = computed(() => {
+  const isReadOnly = computed(() => {
+    if (item.value?.archivedAt) return true;
     const project = item.value && tree.value?.find(item.value.projectId);
     return Boolean(project && tree.value && findArchivedProject(tree.value, project));
   });
+
+  /**
+   * Loads the state after the last change, if that failed then. A change that starts from an older one would
+   * run into a conflict that is none.
+   */
+  async function catchUp(): Promise<void> {
+    if (shownChanges === endedChanges) return;
+    await reload();
+    // After a refusal there is no work item any more, which the change itself finds out.
+    if (item.value && shownChanges < endedChanges) {
+      throw new Error("The state after the last change could not be loaded");
+    }
+  }
 
   const pendingChanges = ref(0);
   const wasSaved = ref(false);
@@ -171,9 +191,12 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   function enqueue<Result>(sendChange: () => Promise<Result>): Promise<Result> {
     pendingChanges.value += 1;
     wasSaved.value = false;
-    const result = lastChange.then(sendChange).finally(() => {
-      pendingChanges.value -= 1;
-    });
+    const result = lastChange
+      .then(catchUp)
+      .then(sendChange)
+      .finally(() => {
+        pendingChanges.value -= 1;
+      });
     lastChange = result.catch(() => undefined);
     return result;
   }
@@ -183,7 +206,7 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   }
 
   function isEditable(key: WorkItemFieldKey): boolean {
-    return !isInArchivedProject.value && Boolean(item.value?.editableFields.includes(key));
+    return !isReadOnly.value && Boolean(item.value?.editableFields.includes(key));
   }
 
   return {
@@ -191,7 +214,7 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     isUnavailable,
     failure: computed(() => (isUnavailable.value ? undefined : error.value?.cause)),
     reload,
-    isInArchivedProject,
+    isReadOnly,
     canEdit: (field) => isEditable(toWorkItemFieldKey(field)),
     change(edits) {
       const before = item.value;
@@ -204,11 +227,12 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
           wasSaved.value = true;
           return result;
         } finally {
+          endedChanges += 1;
           await reload();
         }
       });
     },
-    transitions: computed(() => (isInArchivedProject.value ? [] : (item.value?.transitions ?? []))),
+    transitions: computed(() => (isReadOnly.value ? [] : (item.value?.transitions ?? []))),
     async move(toStatusId, isConfirmed) {
       const seen = item.value;
       if (!seen) throw new Error("There is no open work item to move");

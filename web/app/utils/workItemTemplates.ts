@@ -21,6 +21,19 @@ export function readTemplateContent(template: WorkItemTemplate): WorkItemTemplat
   return { name, description, values: readSavedValues(values) };
 }
 
+/**
+ * `entered` for a form that starts with `offered`. The primary assignee of the one can be missing among the
+ * assignees of the other, and the work item then starts without one.
+ */
+export function matchPrimaryAssignee(
+  offered: Partial<NewWorkItem>,
+  entered: Partial<NewWorkItem>,
+): Partial<NewWorkItem> {
+  const { assignees, primaryAssigneeId } = { ...offered, ...entered };
+  if (!assignees || !primaryAssigneeId || assignees.includes(primaryAssigneeId)) return entered;
+  return { ...entered, primaryAssigneeId: "" };
+}
+
 /** Like `rebaseContent()`, for each value of the template by itself. */
 export function rebaseTemplate(
   before: WorkItemTemplateContent,

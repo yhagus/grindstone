@@ -40,6 +40,15 @@ export function applyEdits<Content extends object>(
   return { ...content, ...edits };
 }
 
+/** The names of the fields that `content` has. */
+export function listFields<Content extends object>(
+  content: Content,
+): Extract<keyof Content, string>[] {
+  const fields: Extract<keyof Content, string>[] = [];
+  for (const field in content) fields.push(field);
+  return fields;
+}
+
 /** `content` with only the fields that `isKept` names. */
 export function keepFields<Content extends object>(
   content: Content,

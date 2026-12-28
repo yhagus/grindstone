@@ -170,12 +170,8 @@ function readCustomValue({ key }: CustomField): CustomFieldValue {
 }
 
 function chooseAssignees(assignees: readonly string[]): void {
-  const { primaryAssigneeId } = content.value;
-  const staysPrimary = assignees.includes(primaryAssigneeId);
-  change({
-    assignees: [...assignees],
-    primaryAssigneeId: staysPrimary ? primaryAssigneeId : "",
-  });
+  const primaryAssigneeId = keepPrimaryAssignee(assignees, content.value.primaryAssigneeId);
+  change({ assignees: [...assignees], primaryAssigneeId });
 }
 </script>
 

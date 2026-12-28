@@ -333,11 +333,18 @@ func testLockOrder(t *testing.T) {
 				}},
 				{"move", 200, func(l stockedList, w, _ workflow, _ workItem) (method, path, body string) {
 					there := s.itemsIn(t, "TO"+l.project.Identifier, w)
-					// Nothing gets lost, so the end of the account changes no decision.
+					// Only the cycle gets lost, so the end of the account changes no decision.
 					s.enableEvery(t, "lists/"+there.list.ID)
 					items := s.foundItems(t, s.owner, "listId="+l.list.ID)
 					impact, _ := s.foreseeMove(t, s.owner, there.list.ID, 200, "", items...)
-					return "POST", "work-item-moves", relocationBody(there.list.ID, impact.Revision, "", items...)
+					return "POST", "work-item-moves", relocationBody(there.list.ID, impact.Revision, acceptingLoss, items...)
+				}},
+				{"commit", 200, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					items := s.foundItems(t, s.owner, "listId="+l.list.ID)
+					return "POST", "projects/" + l.project.ID + "/cycles/" + s.newCycle(t, l.project.ID, "Next", "2027-02-01", "2027-02-28").ID + "/items", `{"itemIds":` + jsonList(itemIDs(items...)) + `}`
+				}},
+				{"withdraw", 204, func(l stockedList, _, _ workflow, last workItem) (method, path, body string) {
+					return "DELETE", "projects/" + l.project.ID + "/cycles/" + s.cycles(t, s.owner, l.project.ID)[0].ID + "/items/" + last.ID, ""
 				}},
 				{"shelve", 200, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
 					parent := above(l)
@@ -367,12 +374,43 @@ func testLockOrder(t *testing.T) {
 						for range 5 {
 							last, _ = s.addItem(t, author, l.list.ID, "Work", assignment(authorID, authorID), 201, "")
 						}
+						planned, _ := s.cycle(t, author, l.project.ID, "January", "2027-01-01", "2027-01-31", "", 201, "")
+						s.commit(t, author, l.project.ID, planned, itemIDs(s.foundItems(t, author, "listId="+l.list.ID)...), 200, "")
+						last = s.readItem(t, s.owner, last.ID)
 						method, path, body := c.change(l, w, next, last)
 						end, change := request("DELETE", "users/"+authorID, "", a.token, 204), request(method, s.path(path), body, s.owner, c.status)
 						if deletionFirst {
 							meet(t, "work_items", last.ID, end, change)
 						} else {
 							meet(t, "work_items", last.ID, change, end)
+						}
+					})
+				}
+			}
+		})
+		// The user owns the cycle and chose its work items.
+		t.Run("the end of an account and a change of its cycle", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("cycle-host-%d", round))
+			w := s.delivery(t, "Delivery")
+			for i, c := range []struct {
+				method, rest, body string
+				status             int
+			}{{"PATCH", "", `"name":"Renamed"`, 200}, {"POST", "/start", "", 200}, {"DELETE", "", "", 204}} {
+				for j, deletionFirst := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s%s, deletion first %t", c.method, c.rest, deletionFirst), func(t *testing.T) {
+						authorID, author := s.member(t, fmt.Sprintf("cycle-author-%d-%d-%d", i, j, round), s.roles(t)["Admin"])
+						l := s.itemsIn(t, fmt.Sprintf("CYC%d%d", i, j), w)
+						planned, _ := s.cycle(t, author, l.project.ID, "January", "2027-01-01", "2027-01-31", "", 201, "")
+						s.commit(t, author, l.project.ID, planned, itemIDs(s.newItem(t, l.list.ID, "One", ""), s.newItem(t, l.list.ID, "Two", "")), 200, "")
+						body := c.body
+						if body != "" {
+							body = `{"updatedAt":"` + written(planned.UpdatedAt) + `",` + body + `}`
+						}
+						end, change := request("DELETE", "users/"+authorID, "", a.token, 204), request(c.method, s.cyclePath(l.project.ID, "/"+planned.ID+c.rest), body, s.owner, c.status)
+						if deletionFirst {
+							meet(t, "cycles", planned.ID, end, change)
+						} else {
+							meet(t, "cycles", planned.ID, change, end)
 						}
 					})
 				}

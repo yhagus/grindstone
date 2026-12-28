@@ -91,6 +91,7 @@ var itemFieldValues = []struct {
 	{PriorityItemField, func(i WorkItem) any { return referenceValue(i.Priority) }},
 	{EstimateField, func(i WorkItem) any { return referenceValue(i.Estimate) }},
 	{LabelsField, func(i WorkItem) any { return referencesValue(i.Labels) }},
+	{CyclesField, func(i WorkItem) any { return referencesValue(i.cycleNames()) }},
 	{AssigneesField, func(i WorkItem) any { return referencesValue(i.assigned()) }},
 	{PrimaryField, func(i WorkItem) any { return referenceValue(i.primary()) }},
 	{StartDateField, func(i WorkItem) any { return textValue(i.StartDate) }},
@@ -338,6 +339,17 @@ func (uc WorkItemUsecase) recordItemActivity(ctx context.Context, w WorkItemWrit
 // recordActivities adds activities, all of one workspace, to the history of their work items
 // and announces them.
 func (uc WorkItemUsecase) recordActivities(ctx context.Context, w WorkItemWriter, workspaceID string, activities []WorkItemActivity) error {
+	return recordActivities(ctx, w, uc.Outbox, workspaceID, activities)
+}
+
+// activityRecorder adds to the history of work items and announces that.
+type activityRecorder interface {
+	activityWriter
+	OutboxWriter
+}
+
+// recordActivities is WorkItemUsecase.recordActivities for other changes of work items.
+func recordActivities(ctx context.Context, w activityRecorder, outbox *Outbox, workspaceID string, activities []WorkItemActivity) error {
 	if err := w.InsertActivities(ctx, activities); err != nil {
 		return err
 	}
@@ -345,5 +357,5 @@ func (uc WorkItemUsecase) recordActivities(ctx context.Context, w WorkItemWriter
 	for n, a := range activities {
 		recorded[n] = RecordedActivity{a.ID, a.ItemID}
 	}
-	return announceActivities(ctx, w, uc.Outbox, workspaceID, recorded)
+	return announceActivities(ctx, w, outbox, workspaceID, recorded)
 }

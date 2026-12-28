@@ -111,6 +111,7 @@ export function toFieldConfig(
 const RESERVED_KEYS: readonly string[] = [
   ...STANDARD_FIELDS,
   "title",
+  "cycles",
   "review_link",
   "status",
   "list",

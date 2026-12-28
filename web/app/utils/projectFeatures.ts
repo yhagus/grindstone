@@ -24,7 +24,11 @@ export const PROJECT_FEATURES: Record<ProjectFeatureKey, FeatureEntry> = {
     icon: LayoutList,
     path: "/work-items",
   },
-  cycles: { label: defineMessages({ en: "Cycles", id: "Siklus" }), icon: RefreshCw },
+  cycles: {
+    label: defineMessages({ en: "Cycles", id: "Siklus" }),
+    icon: RefreshCw,
+    path: "/cycles",
+  },
   modules: { label: defineMessages({ en: "Modules", id: "Modul" }), icon: Package },
   intake: { label: defineMessages({ en: "Intake", id: "Permintaan masuk" }), icon: Inbox },
   views: { label: defineMessages({ en: "Views", id: "Tampilan" }), icon: PanelsTopLeft },

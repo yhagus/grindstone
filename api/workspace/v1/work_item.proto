@@ -91,6 +91,12 @@ message WorkItemView {
   // Lists of their own, so that a field can be absent instead of empty.
   message LabelIds { repeated string values = 1; }
   message Assignees { repeated Assignee values = 1; }
+  message Cycle {
+    string id = 1;
+    string name = 2;
+    string state = 3;
+  }
+  message Cycles { repeated Cycle values = 1; }
   message FieldKeys { repeated string values = 1; }
   // Transition is one that the caller holds a grant for from the present status. The work
   // item can still lack what it requires.
@@ -150,6 +156,8 @@ message WorkItemView {
   optional string estimate_id = 24;
   // The label of the estimate. Empty and absent as estimate_id is.
   optional string estimate_label = 25;
+  // Those that are planned or active, by their dates.
+  optional Cycles cycles = 26;
 }
 
 message GetWorkItemFormRequest {

@@ -11,6 +11,7 @@ type Workspace = Schemas["v1WorkspaceView"];
 type Workflow = Schemas["v1WorkflowView"];
 type Effect = Schemas["v1StatusCategoryView"]["effect"];
 export type WorkItem = Schemas["v1WorkItemView"];
+export type Cycle = Schemas["v1CycleView"];
 export type EstimationScale = Schemas["v1EstimationScaleView"];
 
 /** Statuses of the workflow that `openPlanner()` makes, each with a category of the same effect. */
@@ -47,6 +48,16 @@ export interface Planner {
     options?: { estimate?: string; status?: StatusName },
   ): Promise<WorkItem>;
   readItem(key: string): Promise<WorkItem>;
+  /** Plans a cycle from the first to the last day, with these work items. */
+  createCycle(
+    project: PlannedProject,
+    name: string,
+    days: [first: string, last: string],
+    items?: WorkItem[],
+  ): Promise<Cycle>;
+  startCycle(project: PlannedProject, cycle: Cycle): Promise<Cycle>;
+  renameCycle(project: PlannedProject, cycle: Cycle, name: string): Promise<Cycle>;
+  allowParallelCycles(project: PlannedProject): Promise<void>;
   /** Asks the API to give the work item the estimate, and returns the status and what it refused. */
   tryEstimate(key: string, estimateId: string): Promise<{ status: number; fields: string[] }>;
 }
@@ -159,6 +170,21 @@ export async function planWork<Result>(
         return send("PATCH", `work-items/${item.id}`, data);
       },
       readItem: (key) => read(`work-item-addresses/${key}`),
+      async createCycle({ id }, name, [startDate, endDate], items = []) {
+        const path = `projects/${id}/cycles`;
+        const cycle = await send<Cycle>("POST", path, { name, startDate, endDate });
+        if (items.length === 0) return cycle;
+        const itemIds = items.map((item) => item.id);
+        return send("POST", `${path}/${cycle.id}/items`, { itemIds });
+      },
+      startCycle: ({ id }, cycle) => send("POST", `projects/${id}/cycles/${cycle.id}/start`, {}),
+      renameCycle: ({ id }, { id: cycleId, updatedAt }, name) =>
+        send("PATCH", `projects/${id}/cycles/${cycleId}`, { updatedAt, name }),
+      async allowParallelCycles({ id }) {
+        const path = `projects/${id}/cycle-settings`;
+        const { updatedAt } = await read<Schemas["v1CycleSettings"]>(path);
+        await send("PUT", path, { updatedAt, allowsParallelCycles: true });
+      },
       async tryEstimate(key, estimateId) {
         const { id, updatedAt } = await planner.readItem(key);
         const data = { updatedAt, estimateId };

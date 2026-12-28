@@ -248,6 +248,57 @@ for (const text of LANGUAGES) {
       expect(second.title).toBe("Import 052 again");
     });
 
+    test("goes through groups with the keyboard, closes one and keeps an edited row", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const { listId } = await createWorkplace(request, workspace, owner, [], ({ priorities }) => [
+        { title: "Pay by card", priorityId: priorities.Low },
+        { title: "Pay by bank", priorityId: priorities.Urgent },
+        { title: "Pay by phone", priorityId: priorities.Urgent },
+      ]);
+      const view = "view=spreadsheet&group=priority&sort=title&properties=priority";
+      await signInAndOpen(page, owner, text, `/${workspace.slug}/lists/${listId}?${view}`);
+      const { keyboard } = page;
+      const grid = page.getByRole("grid");
+      const urgent = grid.getByRole("rowgroup", { name: "Urgent" });
+      const low = grid.getByRole("rowgroup", { name: "Low", exact: true });
+      await expect(grid).toHaveAttribute("aria-rowcount", "6");
+      await expect(urgent.getByRole("link")).toHaveText(["Pay by bank", "Pay by phone"]);
+
+      await cellOf(page, "Pay by phone", text.priority).focus();
+      await keyboard.press("ArrowDown");
+      const heading = low.getByRole("button", { name: /^Low/ });
+      await expect(heading).toBeFocused();
+      await keyboard.press("ArrowDown");
+      await expect(cellOf(page, "Pay by card", text.priority)).toBeFocused();
+      await keyboard.press("ArrowUp");
+      await keyboard.press("Enter");
+      await expect(heading).toHaveAttribute("aria-expanded", "false");
+      await expect(low.getByRole("link")).toHaveCount(0);
+      await expect(heading).toBeFocused();
+      await expect(grid).toHaveAttribute("aria-rowcount", "5");
+      await keyboard.press("Enter");
+      await expect(low.getByRole("link")).toHaveText(["Pay by card"]);
+
+      // Another priority is another group. The row goes there once the user leaves it.
+      await keyboard.press("ArrowUp");
+      const priority = cellOf(page, "Pay by phone", text.priority);
+      await expect(priority).toBeFocused();
+      await keyboard.press("Enter");
+      const editor = page.getByRole("dialog");
+      await editor.getByRole("combobox", { name: text.priority }).selectOption({ label: "Low" });
+      await keyboard.press("Escape");
+      await expect(priority).toBeFocused();
+      await expect(urgent.getByRole("link")).toHaveText(["Pay by bank", "Pay by phone"]);
+      await keyboard.press("ArrowUp");
+      await expect(cellOf(page, "Pay by bank", text.priority)).toBeFocused();
+      await expect(urgent.getByRole("link")).toHaveText(["Pay by bank"]);
+      await expect(low.getByRole("link")).toHaveText(["Pay by card", "Pay by phone"]);
+    });
+
     test.describe("by touch on a phone", () => {
       test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 

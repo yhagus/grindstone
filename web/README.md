@@ -194,7 +194,7 @@ Some situations still cost a session or some time:
 - When the connection drops after the API replaced the cookie, the browser never receives the new one. The next refresh is refused and the user signs in again.
 - When a tab is closed or reloaded while it refreshes, its request goes on. The next refresh waits up to 2 seconds for that answer. An answer that takes longer ends the session as above.
 - A tab that cannot get its turn within 10 seconds reports that the server could not be reached. The user can try again.
-- While a tab stays open in front of the user and sends no request, it does not notice that its session was revoked or that its identities changed. It asks the API when the user comes back to it from another tab or window, once for each return, and a page can ask with `$session.check()`. The first tab that learns of the end of the session tells the others.
+- While a tab outside a workspace stays open in front of the user and sends no request, it does not notice that its session was revoked or that its identities changed. In a workspace, the [live connection](#live-updates) tells it. It also asks the API when the user comes back to it from another tab or window, once for each return, and a page can ask with `$session.check()`. The first tab that learns of the end of the session tells the others.
 - Browsers have Web Locks only on HTTPS and localhost. On any other address, the tabs claim a refresh through a note in local storage, which adds 100 milliseconds to each. Two tabs can still use the same cookie, and end the session, when a refresh takes longer than 2 seconds.
 
 ## Registration
@@ -256,6 +256,18 @@ Members see each other at `/atlas/members` and can leave there. `membership.invi
 The owner cannot leave. On the same page they transfer the ownership to another member, stay a member and can then leave. The ownership and the permissions can change in another tab while the page still offers the controls for them. A page with such controls holds a `<WorkspaceAccessNotice>`. When the API answers `AUTH_FORBIDDEN` to a request about the workspace, that loads the workspace and the permissions again, which removes the controls, and says why.
 
 A change of the name or address sends the `updatedAt` of the workspace that the edit started from, exactly as received. The API answers `WORKSPACE_CHANGED` when somebody changed the workspace since. `<WorkspaceSettingsForm>` then explains that and shows the current values. An edit in progress survives when the page loads the workspace again, and keeps its earlier `updatedAt`.
+
+### Live updates
+
+`$live`, in `app/utils/liveConnection.ts`, is the one connection of the tab to `GET /api/v1/live`. The [README of the API](../README.md#live-updates) lists the messages and close codes. It knows nothing about work items: whatever else follows changes in a workspace uses it too.
+
+- `useLiveUpdates(workspaceId, listener)` listens for as long as the component is open. The connection is open only while somebody listens. `[workspace].vue` always does, to take the workspace away when the membership ends.
+- A message has IDs and never values. Ask the API for those, through `createLiveReading()`: it merges messages that come together, waits when they would cost too many requests, and reads nothing in a tab that nobody sees, because the return to it does. `useLiveReload()` does that for one answer, `useLiveItems()` for a section that shows other work items, and `useLiveWorkspace()` for the workspace, its permissions and its tree.
+- Take away what `removed` names, and everything after `refused`, before you ask the API. Drop answers to requests from before that.
+- `subscribed` comes after each connection. What was read before can be out of date. `untilSubscribed()` lets a first read wait for that, one second at most.
+- Pages with settings follow nothing but the end of the membership, because their forms compare what the user saw with what is there.
+
+`authenticateSocket()` of the session writes the access token into the connection, so that no other code sees it, and renews it before it expires. The connection ends with the session and with the identity, and a new one begins for the next. After an interruption it tries again after 2 to 30 seconds, at random, and at once when the network or the user returns. Meanwhile `<LiveNotice>` says that changes of others may be missing. It checks every minute whether the API still answers, because the browser tells nobody about pings.
 
 ### Roles
 
@@ -350,6 +362,7 @@ A layout loads its work items with `useWorkItemPages()`, usually through `<WorkI
 
 - It starts with one request, also for all groups together, and goes on by cursor with `loadMore(group)`. The API allows 100 requests a minute, so call that only for what comes into sight.
 - `replaceItem()` shows a newer state of a work item everywhere, `forgetItem()` takes one out, and `checkAgain()` loads again as much as is loaded. What the user has loaded and chosen stays. Calls that come while a check runs lead to one more check together.
+- It follows the live connection by itself, so a layout has nothing to do for that. As long as one request can load everything again, a message costs that one. Otherwise, one asks for the work items that changed last, with the present counts. It is enough when none of them has another place. One that is new or has another value in a field of the order takes 1 further request for each 100 rows down to its place, and one that disappeared up to 1. After a `refresh`, everything loaded is read again, which takes 20 requests for 2,000 rows.
 - `holdPlace()` keeps a work item where it is while the user is at it, although it no longer matches the filter or belongs to another group since an edit. It moves once they leave. `useHeldPlace()` follows the focus for that.
 
 The List is `<WorkItemRows>`. Only the rows near the screen are on the page, with `useWindowVirtualizer()` of `@tanstack/vue-virtual`, which measures rows of different heights and adds nothing to look at. The row that the user is at stays on the page wherever they scroll, so that it keeps the focus. The rows keep their place on the screen when something above them loads or changes its height. Without room for a column for each property, the values wrap below the title, so nothing scrolls sideways.
@@ -558,6 +571,8 @@ pnpm test:e2e tests/proxy
 ```
 
 The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. Run those in `tests/last-administrator` alone too: they disable the Administrator identity of everyone but the seeded administrator. For those in `tests/local-mail`, which also cover invitations, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
+
+Those in `tests/replicas` need a second API process with the same database, Redis and settings, on a port of its own. `E2E_SECOND_API_URL` has its address.
 
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 

@@ -20,9 +20,9 @@ definePageMeta({
 const router = useRouter();
 const common = useMessages(commonMessages);
 const messages = useMessages(workspaceMessages);
-const { workspace, isUnavailable, failure, reload } = useWorkspaceAddress();
+const { workspace, isUnavailable, failure, reload, loseAccess } = useWorkspaceAddress();
 const { reload: reloadPermissions } = useWorkspacePermissions(workspace);
-useWorkspaceAccess(workspace, reload, reloadPermissions);
+useWorkspaceAccess(workspace, reload, reloadPermissions, loseAccess);
 useTreeUpdates();
 revealOpenEntry();
 announceOpenWorkspace(

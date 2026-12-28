@@ -49,6 +49,7 @@ export function useWorkItemCustomFields(
     () => void reload(),
   );
   onScopeDispose(onTabReturn(() => void reload()));
+  useLiveReload(workspaceId, reload, { requests: 2 });
 
   return {
     fields,

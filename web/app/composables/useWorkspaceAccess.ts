@@ -7,7 +7,8 @@ import type { components } from "~/generated/api";
  * outlive the membership: when the user goes to another page of the workspace or comes back to the
  * tab, and when the API answers NOT_FOUND to any request about the workspace. Such an answer means either
  * that something in it is gone or that the user is no longer a member, and only `reload` tells which.
- * The permissions of the user can also change meanwhile. `reloadPermissions` asks for them on each return to
+ * The live connection tells of a lost membership, and `loseAccess` then takes everything away before the API
+ * is asked. The permissions of the user can also change meanwhile. `reloadPermissions` asks for them on each return to
  * the tab, when somebody else becomes the owner, because roles change hands with that, and when the API
  * refuses a favorite, because the user may then no longer open a screen.
  * The page of the workspace calls this once, for every page below it.
@@ -16,6 +17,7 @@ export function useWorkspaceAccess(
   workspace: Ref<components["schemas"]["v1WorkspaceView"] | undefined>,
   reload: () => Promise<void>,
   reloadPermissions: () => Promise<void>,
+  loseAccess: () => Promise<void>,
 ): void {
   const { $api } = useNuxtApp();
   const route = useRoute();
@@ -35,6 +37,13 @@ export function useWorkspaceAccess(
   }
 
   onScopeDispose(onTabReturn(checkWithPermissions));
+
+  useLiveUpdates(
+    () => workspace.value?.id,
+    ({ type }) => {
+      if (type === "refused") void loseAccess();
+    },
+  );
 
   watch(workspace, (current, previous) => {
     if (current?.id === previous?.id && current?.ownerId !== previous?.ownerId) {

@@ -39,6 +39,7 @@ export function useSavedViews(workspaceId: string, place: QueryPlace): SavedView
     (): Promise<SavedView[]> => unwrap($api.GET(path, { params: { ...params, query: place } })),
   );
   onScopeDispose(onTabReturn(() => void reload()));
+  useLiveReload(workspaceId, reload, { isReadAtStart: true, alsoAfter: "views" });
 
   return {
     views: answer,

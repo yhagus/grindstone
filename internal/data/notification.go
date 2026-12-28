@@ -51,10 +51,18 @@ func lockInboxes(tx *gorm.DB, workspaceID string, userIDs ...string) ([]string, 
 // InsertNotifications implements biz.NotificationRepo.
 func (s *Store) InsertNotifications(ctx context.Context, workspaceID string, notifications []biz.Notification) error {
 	recipients := make([]string, len(notifications))
+	var actors []string
 	for i, n := range notifications {
 		recipients[i] = n.UserID
+		if n.Source.ActorID != "" {
+			actors = append(actors, n.Source.ActorID)
+		}
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Users come before memberships, as lockSettings says. An account that ended leaves no actor.
+		if err := (workspaceWriter{tx}).LockUsers(ctx, actors...); err != nil {
+			return err
+		}
 		members, err := lockInboxes(tx, workspaceID, recipients...)
 		if err != nil {
 			return err
@@ -67,7 +75,7 @@ func (s *Store) InsertNotifications(ctx context.Context, workspaceID string, not
 			about := n.Source
 			// The clock is read after the wait for the lock.
 			created := tx.Exec(`INSERT INTO notifications(id, workspace_id, user_id, kind, event_key, group_key, item_id, comment_id, activity_id, reminder_id, change, fields, due_date, email, actor_id, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::date, ?, (SELECT id FROM users WHERE id = ? FOR KEY SHARE), clock_timestamp())
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::date, ?, (SELECT id FROM users WHERE id = ?), clock_timestamp())
 				ON CONFLICT (user_id, event_key) DO NOTHING`, n.ID, workspaceID, n.UserID, n.Kind, n.EventKey, n.GroupKey, nullable(about.ItemID), nullable(about.CommentID),
 				nullable(about.ActivityID), nullable(about.ReminderID), nullable(string(about.Change)), anyOf(n.Fields), nullable(about.DueDate), n.Email, nullable(about.ActorID))
 			if created.Error != nil {

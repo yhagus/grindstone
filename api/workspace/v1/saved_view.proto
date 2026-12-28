@@ -70,8 +70,7 @@ message SavedView {
 }
 
 // SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
-// the result. Settings that only one layout has go into an optional message of their own, which
-// older views lack.
+// the result. Settings that only one layout has go into SavedViewOptions.
 message SavedViewDefinition {
   // A part of the title, or a whole key, in any case.
   string query = 1 [(buf.validate.field).string.max_len = 200];
@@ -83,6 +82,61 @@ message SavedViewDefinition {
   // The keys of the fields to show, in this order. Absent for those that the layout shows
   // without a choice.
   optional PropertyKeys properties = 6;
+  // Absent when no layout has a setting.
+  optional SavedViewOptions options = 7;
+}
+
+// SavedViewOptions has a message for each layout with settings of its own. They stay while
+// the view has another layout, and one that nobody chose is absent.
+message SavedViewOptions {
+  message Spreadsheet {
+    // The widths of columns in pixels, by the key of the field. The client chooses any other.
+    map<string, int32> column_widths = 1 [(buf.validate.field).map = {
+      max_pairs: 250
+      keys: {
+        string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+      }
+      values: {
+        int32: {gte: 60 lte: 800}
+      }
+    }];
+  }
+  message Calendar {
+    // What the calendar shows at once.
+    optional string scale = 1 [(buf.validate.field).string = {in: ["month", "week"]}];
+  }
+  message Gantt {
+    // What a column stands for.
+    optional string scale = 1 [(buf.validate.field).string = {in: ["day", "week", "month"]}];
+    // The kinds of relationships to draw. Absent for those that the client chooses, and empty
+    // for none.
+    optional DrawnLinks links = 2;
+  }
+  message Timeline {
+    // What a column stands for. The rows are the groups of group_by.
+    optional string scale = 1 [(buf.validate.field).string = {in: ["week", "month", "quarter"]}];
+  }
+  message DrawnLinks {
+    repeated DrawnLink values = 1 [
+      (buf.validate.field).repeated.max_items = 50,
+      (buf.validate.field).cel = {
+        id: "drawn_links.unique"
+        message: "Name each kind once"
+        expression: "this.map(link, link.kind_id.lowerAscii()).unique()"
+      }
+    ];
+  }
+  message DrawnLink {
+    // A directional kind of the workspace.
+    string kind_id = 1 [(buf.validate.field).string.uuid = true];
+    // The end whose work item comes first in time: outward for the one that reads the name of
+    // the kind, and inward for the one that reads its inverse_name.
+    string first = 2 [(buf.validate.field).string = {in: ["outward", "inward"]}];
+  }
+  optional Spreadsheet spreadsheet = 1;
+  optional Calendar calendar = 2;
+  optional Gantt gantt = 3;
+  optional Timeline timeline = 4;
 }
 
 message ListSavedViewsRequest {

@@ -158,13 +158,16 @@ type Period struct{ From, To string }
 type QueryPart string
 
 const (
-	FilterPart  QueryPart = "filter"
-	SortsPart   QueryPart = "sorts"
-	GroupByPart QueryPart = "groupBy"
-	GroupPart   QueryPart = "group"
-	FieldsPart  QueryPart = "fields"
-	// PropertiesPart is only in a SavedViewDefinition.
+	FilterPart QueryPart = "filter"
+	// SchedulePart has the paths from and to.
+	SchedulePart QueryPart = "schedule"
+	SortsPart    QueryPart = "sorts"
+	GroupByPart  QueryPart = "groupBy"
+	GroupPart    QueryPart = "group"
+	FieldsPart   QueryPart = "fields"
+	// PropertiesPart and OptionsPart are only in a SavedViewDefinition.
 	PropertiesPart QueryPart = "properties"
+	OptionsPart    QueryPart = "options"
 )
 
 // QueryProblem is one thing that is wrong with a query.

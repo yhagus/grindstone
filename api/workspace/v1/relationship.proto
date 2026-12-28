@@ -36,6 +36,12 @@ service RelationshipService {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // QueryWorkItemLinks reads the links of many work items at once, and changes nothing. It is a
+  // POST because the IDs are too long for an address.
+  rpc QueryWorkItemLinks(QueryWorkItemLinksRequest) returns (QueryWorkItemLinksResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-link-query" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc CreateRelationship(CreateRelationshipRequest) returns (RelationshipView) {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships" body: "*"};
     option (api.policy.v1.access) = {staff: true};
@@ -126,9 +132,36 @@ message Relationships {
   repeated Group groups = 2;
 }
 
+// WorkItemLinkView is a link of a directional kind, read from neither end.
+message WorkItemLinkView {
+  string id = 1;
+  string kind_id = 2;
+  // The work item that reads the name of the kind.
+  string from_id = 3;
+  // The one that reads its inverse_name.
+  string to_id = 4;
+  // Whether the caller may edit the relationships of both work items.
+  bool can_delete = 5;
+}
+
 message ListRelationshipsRequest {
   string workspace_id = 1;
   string work_item_id = 2;
+}
+message QueryWorkItemLinksRequest {
+  string workspace_id = 1;
+  repeated string item_ids = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 500
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+message QueryWorkItemLinksResponse {
+  // Those with at least one of the work items at an end, each once, the oldest first. A link
+  // with a work item that the caller may not view is left out without a trace.
+  repeated WorkItemLinkView items = 1;
 }
 message CreateRelationshipRequest {
   string workspace_id = 1;

@@ -17,6 +17,11 @@ import (
 // rule.
 type WorkItemQuery struct {
 	WorkItemFilter
+	// ItemIDs are the only work items to find, as far as they match everything else. Nil
+	// leaves the choice to that.
+	ItemIDs []string `json:"ItemIDs,omitempty"`
+	// Schedule is nil to find work items whatever their dates are.
+	Schedule *WorkItemSchedule `json:"Schedule,omitempty"`
 	// Expression is nil to find all.
 	Expression *WorkItemExpression
 	// Sorts order the work items. The newest come first where these make no difference.
@@ -82,6 +87,9 @@ type ItemGroup struct {
 // ResolvedQuery is a WorkItemQuery that was checked, as it is for one viewer at one moment.
 type ResolvedQuery struct {
 	WorkItemFilter
+	// ItemIDs and Schedule are those of the WorkItemQuery.
+	ItemIDs    []string
+	Schedule   *WorkItemSchedule
 	Expression *ResolvedExpression
 	Sorts      []ResolvedSort
 	GroupBy    *QueryField
@@ -347,14 +355,17 @@ func severalPlaces(ids ...string) bool {
 	return len(slices.DeleteFunc(ids, func(id string) bool { return id == "" })) > 1
 }
 
-// resolveFields is the part of resolveQuery that is about fields. problems are everything that
-// is wrong with them.
+// resolveFields is the part of resolveQuery that is about fields and their values. problems
+// are everything that is wrong with them.
 func (v queryViewer) resolveFields(q WorkItemQuery) (resolved ResolvedQuery, problems RefusedQuery) {
-	resolved.WorkItemFilter = q.WorkItemFilter
+	resolved.WorkItemFilter, resolved.ItemIDs, resolved.Schedule = q.WorkItemFilter, q.ItemIDs, q.Schedule
 	if q.Expression != nil {
 		var e ResolvedExpression
 		e, problems = v.resolve(*q.Expression)
 		resolved.Expression = &e
+	}
+	if q.Schedule != nil {
+		problems = append(problems, q.Schedule.problems()...)
 	}
 	for i, s := range q.Sorts {
 		path := strconv.Itoa(i) + ".field"

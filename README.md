@@ -997,15 +997,21 @@ To show custom fields too, and to fill groups without one request for each, add 
 - `groupLimit`, up to 100, gives each of the first 50 groups its first `items`, and a `nextCursor` when more follow, which continues the same query
   with the `value` as `group`. The other groups have only their `count`. The `items` beside `groups` are empty then, and `limit`
   counts for nothing. It needs `groupBy`, and neither `group` nor `cursor`.
+- `schedule` keeps the work items with a place in some days, and is either `{"from": "2026-03-01", "to": "2026-03-31"}`, both included and at
+  most 400 days, or `{"undated": true}`. A work item is on every day from its start to its due date, or on the day of the only date. One without
+  either is undated.
+- `itemIds` are 1 to 100 work items, and the query finds no others. One that does not match, that is gone or that the caller may not view is just
+  missing. After a [live update](#live-updates) this tells which of the changed ones are in a view now.
+- Both narrow the query like `filter`: for `total`, `groups` and every page, and together with all other members.
 - `fields` are the keys of up to 50 custom fields. Each work item then has `customFields` with these as `GET …/work-items/{itemId}` shows
   them: `null` for no value, and none that the caller may not view there or that the list does not enable, unless it has a value. `editableFields` includes
   those of them that the caller may change. `references` names the work items in the values. The names of people are those of the members,
   and the names of options are in the definition of the field.
-- A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and
-  every count. So does a reference to a work item that they may not view.
+- A field that the caller may not view on a work item counts as having no value there, in the filter, the schedule, the order, the groups and
+  every count. With a hidden start date a work item is only on the day when it is due, and with both dates hidden it is undated. So does a reference to a work item that they may not view.
 - 400 `VALIDATION_FAILED` names everything that is wrong at its position, such as `filter.all.1.any.0.condition.field` or `fields.0`. A field that
   does not exist, that was deleted and that the caller may view nowhere get the same answer there. `operator` and `operands.0` stand for an
-  operator that the field does not have and a value that it cannot have.
+  operator that the field does not have and a value that it cannot have. A wrong range fails on `schedule`, `schedule.from` or `schedule.to`.
 - `cursor` belongs to one caller and one query. Only `limit` and `fields` may differ. Any other one fails on `cursor`.
 
 #### Saved views
@@ -1032,8 +1038,21 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 - `definition` has the members `query`, `archived`, `filter`, `sorts` and `groupBy` of a query, and `properties`, the keys of the fields to
   show in their order. Without `properties` the layout decides. `me` and relative dates stay as they are, so a view means something
   else for each viewer. Send these members with the place to `work-item-query` to get its work items.
+- `options` in the definition has the settings of single layouts. Each member can be left out, and stays while the view has another layout:
+
+| Member | Holds |
+| --- | --- |
+| `"spreadsheet": {"columnWidths": {"title": 300}}` | Widths of 60 to 800 pixels by the key of a field, as in `properties` |
+| `"calendar": {"scale": "month"}` | `month` or `week` |
+| `"gantt": {"scale": "week", "links": [{"kindId": "<kind ID>", "first": "outward"}]}` | `day`, `week` or `month`, and the directional [kinds](#relationships) to draw, each once |
+| `"timeline": {"scale": "month"}` | `week`, `month` or `quarter`. The rows are the groups of `groupBy` |
+
+- `first` is the end that comes first in time: `outward` for the work item that reads the `name` of the kind. Without `links` the client chooses: of
+  the kinds of a new workspace it draws the one with the `outwardKey` `blocks`, `outward` first, and the one with `depends_on`, `inward` first. These keys stay
+  when somebody renames the kinds. An empty `links` draws none.
 - A definition is validated when it is saved: 400 `VALIDATION_FAILED` on positions such as
-  `definition.filter.all.0.condition.field`, `definition.sorts.0.field`, `definition.groupBy` and `definition.properties.0`, and on `definition` for more than 64 KiB.
+  `definition.filter.all.0.condition.field`, `definition.sorts.0.field`, `definition.groupBy`, `definition.properties.0`, `definition.options.spreadsheet.columnWidths.cost`
+  and `definition.options.gantt.links.0.kindId`, and on `definition` for more than 64 KiB.
 - What a view names can be gone later, or hidden from another viewer. `problems` lists the positions that the caller cannot use now,
   without telling these two apart. The definition stays whole, and its query fails while a problem is in `filter`, `sorts` or `groupBy`. An
   edit may leave such a part as it is or take it away, so a view can be renamed and repaired one part at a time. Anything that is new or
@@ -1173,6 +1192,18 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`.
   that each reads. Who may not view the other work item sees `{"isHidden": true}` in its place.
 - While one of the two is in the [Trash](#trash), the relationship is not there and meets no requirement. It returns with the
   work item, and a purge ends it.
+
+`POST /api/v1/workspaces/{workspaceId}/work-item-link-query` with `{"itemIds": ["<item ID>"]}` reads the links of up to 500 work items at once, for
+every member:
+
+```json
+[{"id": "<relationship ID>", "kindId": "<kind ID>", "fromId": "<item ID>", "toId": "<other item ID>", "canDelete": true}]
+```
+
+- The answer has the links of directional kinds with at least one of the work items at an end, each once and the oldest first. `fromId` reads the
+  `name` of the kind and `toId` the `inverseName`.
+- A link is there only when the caller may view both work items and neither is in the Trash. Nothing tells of the others, not even a number, and
+  an unknown ID is ignored. The other end can be in another project or archived. A [query](#queries-of-work-items) with `itemIds` shows it.
 
 #### Sub-items
 

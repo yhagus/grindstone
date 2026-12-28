@@ -55,6 +55,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterFieldActivationServiceHTTPServer(srv, services.FieldActivations)
 	workspacev1.RegisterWorkItemServiceHTTPServer(srv, services.WorkItems)
 	workspacev1.RegisterRelationshipServiceHTTPServer(srv, services.Relationships)
+	workspacev1.RegisterAttachmentServiceHTTPServer(srv, services.Attachments)
 	workspacev1.RegisterWorkItemDraftServiceHTTPServer(srv, services.WorkItemDrafts)
 	workspacev1.RegisterWorkItemTemplateServiceHTTPServer(srv, services.WorkItemTemplates)
 	workspacev1.RegisterWorkItemMoveServiceHTTPServer(srv, services.WorkItemMoves)
@@ -76,7 +77,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 // with the same view and 200.
 var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, workspacev1.OperationProjectServiceCreateProject,
 	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList, workspacev1.OperationWorkflowServiceCreateWorkflow,
-	workspacev1.OperationWorkItemServiceCreateWorkItem}
+	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationAttachmentServiceCreateAttachment}
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
@@ -112,7 +113,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
-	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.WorkflowView, *workspacev1.WorkItemView:
+	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.AttachmentUpload:
 		// Other operations answer a POST with something that exists already.
 		if tr, ok := transport.FromServerContext(r.Context()); ok && slices.Contains(creations, tr.Operation()) {
 			w.WriteHeader(http.StatusCreated)

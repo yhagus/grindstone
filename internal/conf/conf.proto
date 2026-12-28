@@ -76,6 +76,15 @@ message Config {
   string storage_bucket = 63;
   string storage_access_key = 64;
   string storage_secret_key = 65;
+  // What one attached file can hold.
+  int64 storage_max_file_bytes = 66;
+  // What the files of one workspace can hold together, with those that are on their way.
+  int64 storage_workspace_quota_bytes = 67;
+  repeated string storage_allowed_types = 68; // Exact media types in lower case.
+  // How long an upload keeps its room without a confirmation.
+  int32 storage_upload_expiry_seconds = 69;
+  // Pause between two searches for files that nobody needs.
+  int32 storage_cleanup_interval_seconds = 70;
 }
 
 // Throttle holds per-client-IP request limits. Endpoint limits replace the

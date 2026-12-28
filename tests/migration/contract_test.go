@@ -164,7 +164,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "page.view", "page.create", "comment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "page.view", "page.create", "comment.create", "attachment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -305,6 +305,16 @@ var (
 		"item": *object(map[string]shape{"id": id, "key": text, "title": text, "projectId": id,
 			"status": *object(map[string]shape{"name": text, "color": text, "effect": categoryEffect})}),
 	})
+	attachmentView = object(map[string]shape{
+		"id": id, "name": text, "contentType": text, "sizeBytes": integer, "createdBy?": *object(map[string]shape{"id": id, "name": text}), "createdAt": instant,
+	})
+	attachmentsView = object(map[string]shape{
+		"items": arrayOf(*attachmentView), "canAdd": boolean,
+		"limits?": *object(map[string]shape{"maxFileBytes": integer, "allowedTypes": arrayOf(text), "availableBytes": integer}),
+	})
+	attachmentUpload = object(map[string]shape{
+		"id": id, "url": text, "headers": mapOf(text), "linkExpiresAt": instant, "expiresAt": instant,
+	})
 	relationshipDirection = oneOf("outward", "inward")
 	relationshipsView     = object(map[string]shape{
 		"canEdit": boolean,
@@ -315,7 +325,7 @@ var (
 	workItemActivities = object(map[string]shape{
 		"nextCursor?": id,
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored"), "at": instant,
+			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored"), "at": instant,
 			"actor":   *object(map[string]shape{"kind": oneOf("user"), "id?": id, "name?": text}),
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
@@ -398,6 +408,7 @@ var (
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
+			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
@@ -577,6 +588,10 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "inverseName?": text})},
 	"RelationshipKindService_DeleteRelationshipKind": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/relationship-kinds/{kindId}", status: 204},
 
+	"AttachmentService_ListAttachments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments", status: 200, reply: attachmentsView},
+	"AttachmentService_CreateAttachment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments", status: 201, reply: attachmentUpload,
+		request: object(map[string]shape{"name": text, "contentType": text, "sizeBytes": integer})},
+	"AttachmentService_ConfirmAttachment":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/confirmation", status: 200, reply: attachmentView},
 	"RelationshipService_ListRelationships": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 200, reply: relationshipsView},
 	"RelationshipService_CreateRelationship": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 201, reply: relationshipView,
 		request: object(map[string]shape{"kindId": id, "direction": relationshipDirection, "itemId": id})},
@@ -764,6 +779,7 @@ func testContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Run("live invitations", testInvitationResponses)
+	startStorage(t)
 	addr, _, _ := startServer(t, "SMTP_ADDR="+smtp, "EMAIL_VERIFICATION_ENABLED=true", "THROTTLE_LIMIT=100000",
 		"AUTH_THROTTLE_LOGIN=1000/1m", "AUTH_THROTTLE_REGISTER=1000/1m", "AUTH_THROTTLE_MAIL=1000/1m", "AUTH_THROTTLE_RESET=1000/1m")
 	base := "http://" + addr
@@ -1400,6 +1416,19 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
 	c.fail(t, "RelationshipKindService_DeleteRelationshipKind", request{token: owner, params: kindID}, 409, "RELATIONSHIP_KIND_IN_USE")
 	linkID := append(slices.Clone(itemID), field(t, linked, "id"))
+
+	// A file in the object storage.
+	attaching := request{token: owner, params: itemID, body: attachmentBody("notes.txt", "text/plain", 5)}
+	c.fail(t, "AttachmentService_CreateAttachment", request{token: owner, params: itemID}, 400, "VALIDATION_FAILED", "contentType", "name", "sizeBytes")
+	c.fail(t, "AttachmentService_CreateAttachment", request{token: owner, params: itemID, body: attachmentBody("a.exe", "application/x-msdownload", 5)}, 400, "ATTACHMENT_TYPE_NOT_ALLOWED")
+	reserved, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
+	fileID := append(slices.Clone(itemID), field(t, reserved, "id"))
+	c.fail(t, "AttachmentService_ConfirmAttachment", request{token: owner, params: fileID}, 409, "ATTACHMENT_NOT_UPLOADED")
+	if status := (upload{URL: field(t, reserved, "url"), Headers: map[string]string{"Content-Type": "text/plain"}}).put(t, "hello"); status != 200 {
+		t.Fatalf("the upload = %d, want 200", status)
+	}
+	c.ok(t, "AttachmentService_ConfirmAttachment", request{token: owner, params: fileID})
+	c.ok(t, "AttachmentService_ListAttachments", request{token: owner, params: itemID})
 	c.ok(t, "RelationshipService_DeleteRelationship", request{token: owner, params: linkID})
 	c.fail(t, "RelationshipService_DeleteRelationship", request{token: owner, params: linkID}, 404, "NOT_FOUND")
 	c.ok(t, "RelationshipKindService_DeleteRelationshipKind", request{token: owner, params: kindID})

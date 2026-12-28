@@ -42,6 +42,12 @@ func (b browser) fetch(t *testing.T, method, url string, body []byte) answer {
 	return b.do(t, map[string]any{"command": "fetch", "method": method, "url": url, "body": body})
 }
 
+// upload sends body to link with a Content-Type, for which the browser asks the store first.
+func (b browser) upload(t *testing.T, link, contentType string, body []byte) answer {
+	t.Helper()
+	return b.do(t, map[string]any{"command": "fetch", "method": "PUT", "url": link, "contentType": contentType, "body": body})
+}
+
 // seen returns the page and everything the browser received since it started.
 func (b browser) seen(t *testing.T) string {
 	t.Helper()

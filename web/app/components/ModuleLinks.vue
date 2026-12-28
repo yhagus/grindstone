@@ -13,24 +13,27 @@ const links = defineModel<readonly ModuleLinkContent[]>({ required: true });
 
 const messages = useMessages(moduleMessages);
 const titleId = useId();
+const errorId = useId();
 const list = useTemplateRef("list");
 const addTrigger = useTemplateRef("addTrigger");
-const isFull = computed(() => links.value.length >= MOST_MODULE_LINKS);
+const {
+  isFull,
+  add,
+  change,
+  remove: removeEntry,
+  findRefusedPlace,
+} = useEditableList(links, {
+  most: MOST_MODULE_LINKS,
+  start: startModuleLink,
+  readRefusal: () => props.refusal,
+  frame: list,
+  firstField: "link-title",
+});
 
 const rejected = computed(() => rejectedFields(props.refusal));
-/** The IDs of the links in the order that the API refused, because the user can remove some since. */
-const refusedIds = shallowRef<string[]>([]);
-watch(
-  () => props.refusal,
-  () => {
-    refusedIds.value = links.value.map(({ id }) => id);
-  },
-  // Before the errors show, and with the links that were sent.
-  { immediate: true, flush: "sync" },
-);
 
 function explainUrl(linkId: string): string | undefined {
-  const isRejected = rejected.value.includes(`links.${refusedIds.value.indexOf(linkId)}.url`);
+  const isRejected = rejected.value.includes(`links.${findRefusedPlace(linkId)}.url`);
   return isRejected ? messages.value.links.urlInvalid : undefined;
 }
 
@@ -38,20 +41,8 @@ function nameLink({ title }: ModuleLinkContent, index: number): string {
   return title.trim() || messages.value.links.unnamed(index + 1);
 }
 
-function change(linkId: string, edits: Partial<ModuleLinkContent>): void {
-  links.value = links.value.map((link) => (link.id === linkId ? { ...link, ...edits } : link));
-}
-
-async function add(): Promise<void> {
-  if (isFull.value) return;
-  links.value = [...links.value, startModuleLink()];
-  await nextTick();
-  const titles = list.value?.querySelectorAll<HTMLInputElement>("input[name='link-title']");
-  titles?.item(titles.length - 1).focus();
-}
-
 async function remove(linkId: string): Promise<void> {
-  links.value = links.value.filter(({ id }) => id !== linkId);
+  removeEntry(linkId);
   await nextTick();
   addTrigger.value?.focus();
 }
@@ -98,7 +89,7 @@ async function remove(linkId: string): Promise<void> {
       </li>
     </ul>
     <p v-if="hint" class="wrap-anywhere text-muted-foreground">{{ hint }}</p>
-    <p v-if="error" class="text-destructive">{{ error }}</p>
+    <p v-if="error" :id="errorId" class="text-destructive">{{ error }}</p>
     <p v-if="isFull">{{ messages.links.full(MOST_MODULE_LINKS) }}</p>
     <button
       ref="addTrigger"
@@ -112,6 +103,7 @@ async function remove(linkId: string): Promise<void> {
       "
       :aria-disabled="isFull"
       :aria-invalid="error ? true : undefined"
+      :aria-describedby="error ? errorId : undefined"
       @click="add"
     >
       <Plus aria-hidden="true" />

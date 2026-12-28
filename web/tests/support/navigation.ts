@@ -177,7 +177,8 @@ export function smallTargets(page: Page, region: string): Promise<string[]> {
         const label = isChoice && target.id && `[for="${target.id}"]`;
         const area = (label && document.querySelector(label)) || target;
         const { width, height } = area.getBoundingClientRect();
-        return width < 44 || height < 44;
+        // The layout is in binary fractions, so 44 pixels can measure 43.99999.
+        return width < 43.99 || height < 43.99;
       })
       .map((target) => target.textContent.trim() || target.outerHTML.slice(0, 80));
   }, region);

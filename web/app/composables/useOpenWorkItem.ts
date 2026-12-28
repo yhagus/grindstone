@@ -243,8 +243,9 @@ export function useOpenWorkItem(
     /** Whether the rights of the user can be others, which gives the work item no other revision. */
     let isAnythingChanged = false;
     const reading = createLiveReading(
-      async () => {
+      async (noteRequests) => {
         await lastChange;
+        noteRequests(1);
         isOnlyNewsWanted = !isAnythingChanged;
         isAnythingChanged = false;
         try {

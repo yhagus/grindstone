@@ -44,7 +44,8 @@ export function useLiveItems(
   reload: () => Promise<unknown>,
 ): void {
   const reading = createLiveReading(
-    async () => {
+    async (noteRequests) => {
+      noteRequests(1);
       await reload();
       return true;
     },
@@ -79,7 +80,8 @@ export function useLiveReload(
   } = {},
 ): void {
   const reading = createLiveReading(
-    async () => {
+    async (noteRequests) => {
+      noteRequests(requests);
       await reload();
       return true;
     },
@@ -101,7 +103,8 @@ export function useLiveReload(
  */
 export function useReadOnReturn(reload: () => Promise<unknown>, requests = 1): void {
   const reading = createLiveReading(
-    async () => {
+    async (noteRequests) => {
+      noteRequests(requests);
       await reload();
       return true;
     },

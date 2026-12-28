@@ -98,8 +98,7 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 		Joins("JOIN work_item_types ON work_item_types.id = record.type_id").
 		Joins("LEFT JOIN work_item_priorities ON work_item_priorities.id = record.priority_id").
 		Joins("JOIN projects ON projects.id = record.project_id").
-		Joins("LEFT JOIN work_item_estimates ON work_item_estimates.item_id = record.id AND work_item_estimates.scale_id = projects.estimation_scale_id").
-		Joins("LEFT JOIN estimation_values ON estimation_values.id = work_item_estimates.value_id").
+		Joins(joinEstimate("record.id")).
 		Joins("LEFT JOIN users ON users.id = record.created_by").
 		Joins("LEFT JOIN (?) AS parent ON parent.id = record.parent_id", keyedWorkItems(db)).
 		Where(condition, args...).Order("record.id DESC").Scan(&rows).Error

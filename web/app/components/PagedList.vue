@@ -8,18 +8,24 @@ import { commonMessages } from "~/messages/common";
  * A list that the API hands out in pages. Another `load`, for example with another filter, starts at
  * the first page again. `name` is the key of the loaded data. `empty` is shown when nothing matches,
  * unless the slot of that name says more. With `refreshOnReturn`, the list is loaded again each time
- * the user comes back to the tab.
+ * the user comes back to the tab. `pages` of an answer says how many there are when `total` does not.
  */
 const props = defineProps<{
   name: string;
-  load: (page: number) => Promise<{ items: Item[]; total: number; page: number; limit: number }>;
+  load: (
+    page: number,
+  ) => Promise<{ items: Item[]; total: number; page: number; limit: number; pages?: number }>;
   empty: string;
   refreshOnReturn?: boolean;
 }>();
 /** The page to show. Bind it to keep it elsewhere, for example in the address. */
 const requestedPage = defineModel<number>("page", { default: 1 });
 /** Sent whenever the list shows other items. */
-const emit = defineEmits<{ shown: [items: Item[]] }>();
+const emit = defineEmits<{
+  shown: [items: Item[]];
+  /** Sent when a list could not be loaded, and with `undefined` once one is. */
+  failed: [error: unknown];
+}>();
 /** Call `reload` after a change, so that the list shows what the API reports. */
 defineSlots<{
   rows?(page: { items: Item[] }): unknown;
@@ -27,6 +33,8 @@ defineSlots<{
   /** Stands above the rows. `total` counts those of every page. */
   summary?(list: { total: number }): unknown;
   empty?(): unknown;
+  /** Stands in the place of a list that could not be loaded. */
+  failure?(): unknown;
 }>();
 
 const common = useMessages(commonMessages);
@@ -47,13 +55,14 @@ const {
 } = useAsyncData(props.name, loadRequestedPage, { watch: [requestedPage, () => props.load] });
 
 watch(list, (current) => emit("shown", current?.items ?? []), { immediate: true });
+watch(error, (current) => emit("failed", current?.cause));
 
-const pages = computed(() => (list.value ? countPages(list.value) : 1));
+const pages = computed(() => (list.value ? (list.value.pages ?? countPages(list.value)) : 1));
 
 async function loadRequestedPage() {
   const answer = await props.load(requestedPage.value);
   // The last page disappears with its last row.
-  const lastPage = countPages(answer);
+  const lastPage = answer.pages ?? countPages(answer);
   return answer.page > lastPage ? props.load(lastPage) : answer;
 }
 
@@ -90,13 +99,15 @@ defineExpose({ showFirstPage, checkAgain });
 </script>
 
 <template>
-  <div v-if="error" class="space-y-4">
-    <Alert variant="destructive">
-      <CircleAlert aria-hidden="true" />
-      <AlertDescription>{{ describeApiError(error.cause) }}</AlertDescription>
-    </Alert>
-    <Button @click="refresh()">{{ common.tryAgain }}</Button>
-  </div>
+  <slot v-if="error" name="failure">
+    <div class="space-y-4">
+      <Alert variant="destructive">
+        <CircleAlert aria-hidden="true" />
+        <AlertDescription>{{ describeApiError(error.cause) }}</AlertDescription>
+      </Alert>
+      <Button @click="refresh()">{{ common.tryAgain }}</Button>
+    </div>
+  </slot>
 
   <div v-else-if="list" class="space-y-4">
     <slot name="summary" :total="list.total" />

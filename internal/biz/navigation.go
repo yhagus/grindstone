@@ -43,6 +43,18 @@ func Navigation(ctx context.Context, r navigationReader, actor Actor, workspaceI
 	return state.navigation(actor.UserID, holding), nil
 }
 
+// reachedScopes returns the IDs of the scopes that the user reaches, as Decision.Reaches
+// describes. Only of these they may know the names.
+func (s AccessState) reachedScopes(userID string) []string {
+	reached := []string{}
+	for id := range s.Scopes {
+		if s.Decide(userID, id).Reaches() {
+			reached = append(reached, id)
+		}
+	}
+	return reached
+}
+
 // navigation holds the scopes that the user reaches, as Decision.Reaches
 // describes, and the path to them. Those in holding appear as part of the path to
 // their items.

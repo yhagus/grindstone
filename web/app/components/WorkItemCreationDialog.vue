@@ -71,8 +71,10 @@ async function openCreated(target: RouteLocationRaw): Promise<void> {
   if (await close()) await navigateTo(target);
 }
 
-function isLeftOn(to: RouteLocationNormalized): boolean {
-  return to.name !== router.currentRoute.value.name || to.params.workspace !== props.workspace.slug;
+/** The dialog stays over the same page. */
+function isStillShown(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
+  const isSamePage = to.name === from.name && to.params.workspace === props.workspace.slug;
+  return isSamePage && isSamePlace(to, from);
 }
 
 // It opened over a page that is gone now. With input, the user has decided about that already.
@@ -120,7 +122,7 @@ onBeforeUnmount(() => {
       :is-edited="hasInput"
       :detail="messages.unsaved"
       :submit="messages.discard"
-      :is-left-on="isLeftOn"
+      :is-still-shown="isStillShown"
       :save="savingDraft"
       @left="creation.end"
     />

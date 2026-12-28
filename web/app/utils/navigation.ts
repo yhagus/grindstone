@@ -1,6 +1,8 @@
 import type { Component } from "vue";
+import type { RouteLocationNormalized } from "vue-router";
 
 import type { components } from "../generated/api";
+import { isSame } from "./storedValue";
 import type { WorkspacePermission } from "./workspaceRoles";
 
 export type Permission = components["schemas"]["v1UserView"]["permissions"][number];
@@ -52,4 +54,16 @@ export interface Breadcrumb {
   label: string;
   path?: string;
   icon?: Component;
+}
+
+/**
+ * Whether two addresses of a page are about the same thing within the workspace, such as one role. The
+ * workspace itself can move to another address.
+ */
+export function isSamePlace(one: RouteLocationNormalized, other: RouteLocationNormalized): boolean {
+  return isSame(readPlace(one), readPlace(other));
+}
+
+function readPlace({ params }: RouteLocationNormalized): Record<string, unknown> {
+  return { ...params, workspace: undefined };
 }

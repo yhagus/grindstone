@@ -24,7 +24,7 @@ func (s *PushService) SavePushSubscription(ctx context.Context, in *v1.SavePushS
 }
 
 func (s *PushService) DeletePushSubscription(ctx context.Context, _ *v1.DeletePushSubscriptionRequest) (*v1.DeletePushSubscriptionResponse, error) {
-	if err := s.Subscriptions.Repo.DeletePushSubscription(ctx, Current(ctx).SessionID); err != nil {
+	if err := s.Subscriptions.Unsubscribe(ctx, Current(ctx).SessionID); err != nil {
 		return nil, err
 	}
 	return &v1.DeletePushSubscriptionResponse{}, nil

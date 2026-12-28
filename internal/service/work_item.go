@@ -77,12 +77,9 @@ func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItem
 
 func (s *WorkItemService) QueryWorkItems(ctx context.Context, in *v1.QueryWorkItemsRequest) (*v1.QueryWorkItemsResponse, error) {
 	q := biz.WorkItemQuery{WorkItemFilter: biz.WorkItemFilter{ProjectID: in.GetProjectId(), FolderID: in.GetFolderId(), ListID: in.GetListId(), Query: in.GetQuery(), Archived: in.GetArchived()},
-		GroupBy: in.GetGroupBy(), Group: in.Group, TimeZone: in.GetTimeZone()}
+		Sorts: workItemSorts(in.Sorts), GroupBy: in.GetGroupBy(), Group: in.Group, TimeZone: in.GetTimeZone()}
 	if in.Filter != nil {
 		q.Expression = new(workItemExpression(in.Filter))
-	}
-	for _, sort := range in.Sorts {
-		q.Sorts = append(q.Sorts, biz.WorkItemSort{Field: sort.Field, Descending: sort.Descending})
 	}
 	found, err := s.Items.Query(ctx, CurrentActor(ctx), in.WorkspaceId, q, in.GetCursor(), int(in.GetLimit()))
 	if err != nil {

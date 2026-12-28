@@ -25,6 +25,7 @@ test("keeps the same work and search when switching between list and status boar
     listId: "design",
     projectId: "website",
     editableFields: [],
+    transitions: [],
     assignees: [],
     labelIds: [],
   }));

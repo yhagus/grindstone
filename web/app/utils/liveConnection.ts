@@ -67,6 +67,8 @@ const SHORTEST_CHECK_MS = 500;
 const ANSWER_LIMIT_MS = 10_000;
 /** A short interruption is nothing to tell the user about. */
 const LOST_AFTER_MS = 3_000;
+/** The next page can listen again, so that nobody has to connect anew for it. */
+const LINGER_MS = 2_000;
 const SUBSCRIBE_PATIENCE_MS = 1_000;
 
 /** The address of the connection for an API at `apiBaseUrl`, which is empty for the address of the page. */
@@ -78,7 +80,7 @@ export function toLiveAddress(apiBaseUrl: string): string {
 
 /**
  * The live connection of this tab, which everybody shares who has to know about changes in a workspace. It is
- * open only while somebody listens, and connects again by itself. It belongs to one session and identity:
+ * open only while somebody listens, and a moment longer, and connects again by itself. It belongs to one session and identity:
  * when the tab gets another one, it ends at once, and a new one begins.
  */
 export function createLiveConnection({
@@ -305,9 +307,10 @@ export function createLiveConnection({
         stopWaiting(subscription);
         send("unsubscribe", workspaceId);
         if (subscriptions.size > 0) return;
-        close();
         noticeFound();
-        failedAttempts = 0;
+        window.setTimeout(() => {
+          if (subscriptions.size === 0) close();
+        }, LINGER_MS);
       };
     },
 

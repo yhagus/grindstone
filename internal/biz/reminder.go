@@ -2,14 +2,12 @@ package biz
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"slices"
 	"time"
 )
 
-// localTimeLayout writes a date and time without a time zone.
-const localTimeLayout = "2006-01-02T15:04"
+// LocalTimeLayout writes a date and time without a time zone.
+const LocalTimeLayout = "2006-01-02T15:04"
 
 // ReminderSourceKind says what a reminder is about.
 type ReminderSourceKind string
@@ -26,7 +24,7 @@ type Reminder struct {
 	ID, WorkspaceID, UserID string
 	// Note is plain text, and can be empty.
 	Note string
-	// LocalTime is what the user chose, in localTimeLayout, and TimeZone the IANA name of the
+	// LocalTime is what the user chose, in LocalTimeLayout, and TimeZone the IANA name of the
 	// time zone where it counts.
 	LocalTime, TimeZone string
 	// DueAt is the moment that the two meant when they were chosen. It stays whatever happens to
@@ -136,11 +134,9 @@ func showReminders(ctx context.Context, r InboxSnapshot, actor Actor, workspaceI
 	return shown, nil
 }
 
-// momentOf returns the moment of a local time in localTimeLayout in the time zone. It returns
+// momentOf returns the moment of a local time in LocalTimeLayout in the time zone. It returns
 // UnknownTimeZone, and InvalidReminderTime for a date that the calendar does not have.
-//
-// A time that a clock change skips counts as if the clock had not changed: when it goes from
-// 02:00 to 03:00, 02:30 becomes 03:30. Of a time that comes twice the first one counts.
+// Of a time that comes twice the first one counts.
 func momentOf(localTime, timeZone string) (time.Time, error) {
 	if err := requireTimeZone(timeZone); err != nil {
 		return time.Time{}, err
@@ -149,50 +145,46 @@ func momentOf(localTime, timeZone string) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	wall, err := time.Parse(localTimeLayout, localTime)
+	wall, err := time.Parse(LocalTimeLayout, localTime)
 	if err != nil {
 		return time.Time{}, InvalidReminderTime
 	}
-	// No two clock changes are within a day of the same time.
-	const day = 24 * time.Hour
-	_, before := wall.Add(-day).In(zone).Zone()
-	_, after := wall.Add(day).In(zone).Zone()
-	moment := wall.Add(-time.Duration(before) * time.Second)
-	later := wall.Add(-time.Duration(after) * time.Second)
-	if moment.In(zone).Format(localTimeLayout) != localTime && later.In(zone).Format(localTimeLayout) == localTime {
-		moment = later
-	}
+	moment, _ := momentsOf(wall, zone)
 	if !datable(moment) {
 		return time.Time{}, InvalidReminderTime
 	}
 	return moment, nil
 }
 
-// reminderCursor is what a cursor of reminders holds, which the client could read and change. It
-// gives no access: it is only a place to continue from.
+// momentsOf returns the first and the last moment at which the clock in zone shows the date and
+// time that wall has in UTC. They differ only when a clock change repeats it.
+//
+// A time that a clock change skips counts as if the clock had not changed: when it goes from
+// 02:00 to 03:00, 02:30 becomes 03:30.
+func momentsOf(wall time.Time, zone *time.Location) (first, last time.Time) {
+	// No two clock changes are within a day of the same time.
+	const day = 24 * time.Hour
+	_, before := wall.Add(-day).In(zone).Zone()
+	_, after := wall.Add(day).In(zone).Zone()
+	first = wall.Add(-time.Duration(before) * time.Second)
+	last = wall.Add(-time.Duration(after) * time.Second)
+	shows := func(moment time.Time) bool {
+		return moment.In(zone).Format(time.DateTime) == wall.Format(time.DateTime)
+	}
+	switch {
+	case !shows(last):
+		return first, first
+	case !shows(first):
+		return last, last
+	default:
+		return first, last
+	}
+}
+
+// reminderCursor is what a cursor of reminders holds.
 type reminderCursor struct {
 	At time.Time `json:"at"`
 	ID string    `json:"id"`
 }
 
-func (c reminderCursor) String() string {
-	// Nothing in it can fail to be JSON.
-	document, _ := json.Marshal(c)
-	return base64.RawURLEncoding.EncodeToString(document)
-}
-
-// readReminderCursor returns the position in what String wrote, or UnknownCursor.
-func readReminderCursor(cursor string) (*ReminderPosition, error) {
-	document, err := base64.RawURLEncoding.DecodeString(cursor)
-	if err != nil {
-		return nil, UnknownCursor
-	}
-	var c reminderCursor
-	if json.Unmarshal(document, &c) != nil || !datable(c.At) {
-		return nil, UnknownCursor
-	}
-	if _, valid := canonicalID(c.ID); !valid {
-		return nil, UnknownCursor
-	}
-	return &ReminderPosition{c.At, c.ID}, nil
-}
+func (c reminderCursor) place() (time.Time, string) { return c.At, c.ID }

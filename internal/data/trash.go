@@ -196,8 +196,14 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				JOIN custom_fields ON custom_fields.id = field_activations.field_id AND custom_fields.type IN ('user', 'users')
 				CROSS JOIN jsonb_array_elements_text(CASE jsonb_typeof(default_value) WHEN 'array' THEN default_value ELSE jsonb_build_array(default_value) END) AS entry(id)
 				WHERE field_activations.project_id IN (SELECT id FROM project) AND default_value IS NOT NULL
-			-- Only a purge touches the history that is there.
+			-- Only a purge touches the history and the views that are there.
 			UNION SELECT actor_id FROM work_item_activities WHERE item_id IN (SELECT id FROM items)
+				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT concerned.id FROM (
+					SELECT owner_id AS id, project_id, node_id FROM saved_views WHERE workspace_id = @workspace
+					UNION ALL SELECT user_id, project_id, node_id FROM saved_view_orders WHERE workspace_id = @workspace
+				) AS concerned
+				WHERE (concerned.project_id IN (SELECT id FROM project) OR concerned.node_id IN (SELECT id FROM project_nodes WHERE project_id IN (SELECT id FROM project)))
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 		)
 		SELECT id FROM people WHERE id IS NOT NULL`, map[string]any{"workspace": workspaceID, "id": id}).Scan(&ids).Error

@@ -149,8 +149,8 @@ const (
 	PriorityChanged Failure = "WORK_ITEM_PRIORITY_CHANGED"
 	// PriorityNameTaken rejects a name that another priority of the workspace has.
 	PriorityNameTaken Failure = "WORK_ITEM_PRIORITY_NAME_TAKEN"
-	// ChoiceLimit rejects one more type or priority than a workspace can have, and one
-	// more label than a project can.
+	// ChoiceLimit rejects one more type or priority than a workspace can have, one more label
+	// than a project can, and one more template or saved view than a place can.
 	ChoiceLimit Failure = "CHOICE_LIMIT"
 	// IncompleteChoiceOrder rejects an order that does not name every type or priority of
 	// the workspace once.
@@ -321,6 +321,14 @@ const (
 	// WorkItemTemplateChanged rejects an edit of a template that changed after the edit
 	// started.
 	WorkItemTemplateChanged Failure = "WORK_ITEM_TEMPLATE_CHANGED"
+	// SavedViewChanged rejects an edit of a saved view that changed after the edit started.
+	SavedViewChanged Failure = "SAVED_VIEW_CHANGED"
+	// ViewWithoutOwner rejects to end the sharing of a view whose owner left the workspace or
+	// is deleted, because nobody could find it then.
+	ViewWithoutOwner Failure = "VIEW_WITHOUT_OWNER"
+	// UnstorableDefinition rejects the definition of a saved view that is too long or that
+	// PostgreSQL cannot keep.
+	UnstorableDefinition Failure = "UNSTORABLE_DEFINITION"
 	// ParentInTemplate rejects a template with a parent.
 	ParentInTemplate Failure = "PARENT_IN_TEMPLATE"
 	// UnknownDraft rejects a form that starts from a draft that the actor does not have.

@@ -11,6 +11,7 @@ export type WorkItemSectionName =
   | "properties"
   | "sub_items"
   | "relationships"
+  | "attachments"
   | "history";
 
 /** The ID of the element that shows the open work item over a page. */

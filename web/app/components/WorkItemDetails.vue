@@ -156,6 +156,7 @@ watch(isUnavailable, (isStillUnavailable) => {
           <!-- Each further section goes here, as a `<WorkItemSection>` with a name of its own. -->
           <WorkItemSubItems :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemRelationships :workspace="workspace" :open-item="openItem" :item="item" />
+          <WorkItemAttachments :workspace-id="workspace.id" :open-item="openItem" :item="item" />
           <WorkItemHistory :workspace-id="workspace.id" :item="item" />
         </div>
       </div>

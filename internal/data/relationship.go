@@ -80,5 +80,6 @@ func (w workspaceWriter) DeleteRelationship(ctx context.Context, workspaceID, id
 }
 
 func (w workspaceWriter) TouchWorkItems(ctx context.Context, workspaceID string, ids ...string) error {
+	recordOf(w.tx).noteItems(ids...)
 	return w.tx.WithContext(ctx).Model(&workItem{}).Where("workspace_id = ? AND id = ANY(?::uuid[])", workspaceID, anyOf(ids)).UpdateColumn("updated_at", nextUpdate()).Error
 }

@@ -69,5 +69,6 @@ func (w workspaceWriter) Ancestors(ctx context.Context, workspaceID, itemID stri
 }
 
 func (w workspaceWriter) SetParent(ctx context.Context, workspaceID, itemID, parentID string) error {
+	recordOf(w.tx).noteItems(itemID)
 	return w.tx.WithContext(ctx).Model(&workItem{}).Where("workspace_id = ? AND id = ?", workspaceID, itemID).UpdateColumn("parent_id", nullable(parentID)).Error
 }

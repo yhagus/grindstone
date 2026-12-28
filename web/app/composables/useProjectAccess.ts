@@ -45,12 +45,10 @@ export function useProjectAccess(
     },
   );
 
-  onScopeDispose(
-    onTabReturn(() => {
-      // The tree does not know the former identifiers, so the page asks about those itself.
-      if (project.value || isUnavailable.value) void reload();
-    }),
-  );
+  useReadOnReturn(async () => {
+    // The tree does not know the former identifiers, so the page asks about those itself.
+    if (project.value || isUnavailable.value) await reload();
+  });
 
   const refusalCheck: Middleware = {
     async onResponse({ response, params }) {

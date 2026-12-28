@@ -18,6 +18,7 @@ import { createView, viewTabs } from "./support/savedViews";
 import {
   allowTransition,
   changeWorkItem,
+  createList,
   createManyWorkItems,
   createWorkplace,
   createWorkItem,
@@ -39,6 +40,11 @@ const LANGUAGES = [
     denied: "ATL-1 stays in Pending. You may not move it to Done.",
     deniedBeside: "ATL-1 stays in Pending. You may not move it to In Progress.",
     notAllowed: "Not allowed",
+    closeMessage: "Close this message",
+    priority: "Priority",
+    list: "List",
+    title: "Title",
+    create: "Create work item",
     changed:
       "Somebody changed this work item in the meantime, so your move did not happen. You see its present state.",
     newestFirst: "Each column shows the newest work items first.",
@@ -66,6 +72,11 @@ const LANGUAGES = [
     denied: "ATL-1 tetap di Pending. Anda tidak boleh memindahkannya ke Done.",
     deniedBeside: "ATL-1 tetap di Pending. Anda tidak boleh memindahkannya ke In Progress.",
     notAllowed: "Tidak diizinkan",
+    closeMessage: "Tutup pesan ini",
+    priority: "Prioritas",
+    list: "Daftar",
+    title: "Judul",
+    create: "Buat item kerja",
     changed:
       "Seseorang sudah mengubah item kerja ini sementara itu, jadi pemindahan Anda tidak terjadi. Anda melihat keadaan terbarunya.",
     newestFirst: "Setiap kolom menampilkan item kerja terbaru lebih dulu.",
@@ -92,6 +103,7 @@ interface Team {
   /** May move what is assigned to them from Pending to Ready to Test, and nothing else. */
   developer: Account;
   workspace: Workspace;
+  projectId: string;
   listId: string;
   statuses: Record<string, string>;
   path: string;
@@ -106,7 +118,7 @@ async function createTeam(request: APIRequestContext): Promise<Team> {
     "work_item.view",
     "work_item.view_field",
   ]);
-  const { listId, statuses } = await createWorkplace(
+  const { projectId, listId, statuses } = await createWorkplace(
     request,
     workspace,
     owner,
@@ -123,7 +135,7 @@ async function createTeam(request: APIRequestContext): Promise<Team> {
     { role: role.name, condition: "ASSIGNED_TO_ME" },
   );
   const path = `/${workspace.slug}/lists/${listId}?view=board`;
-  return { owner, developer, workspace, listId, statuses, path };
+  return { owner, developer, workspace, projectId, listId, statuses, path };
 }
 
 for (const text of LANGUAGES) {
@@ -202,6 +214,9 @@ for (const text of LANGUAGES) {
       await expect(cardOf(page, "Sign in fails").getByRole("alert")).toContainText(
         text.deniedBeside,
       );
+      await expect(cardsIn(page, "Pending")).toBeFocused();
+      await page.getByRole("button", { name: text.closeMessage }).press("Enter");
+      await expect(cardOf(page, "Sign in fails").getByRole("alert")).toHaveCount(0);
       await expect(cardsIn(page, "Pending")).toBeFocused();
 
       const item = await readWorkItem(request, workspace, developer, "ATL-1");
@@ -298,6 +313,34 @@ for (const text of LANGUAGES) {
       const { page: other } = await openLive(browser, developer, path, text);
       await expect(cardsIn(other, "Pending")).toHaveCount(2);
       await expect(other.getByRole("button", { name: text.createIn("Pending") })).toHaveCount(0);
+    });
+
+    test("creates in a column of another field, and asks for the list on a page with several", async ({
+      browser,
+      request,
+    }) => {
+      const { owner, workspace, projectId, listId, path } = await createTeam(request);
+      const otherList = await createList(request, workspace, owner, projectId, "Later");
+      const { page } = await openLive(browser, owner, `${path}&group=priority`, text);
+      const create = page.getByRole("button", { name: text.createIn("Urgent"), exact: true });
+      await create.click();
+      await page.getByRole("textbox", { name: text.createIn("Urgent") }).fill("Export is slow");
+      await page.keyboard.press("Enter");
+      await expect(cardsIn(page, "Urgent")).toHaveText(["Export is slow"]);
+
+      await page.goto(`/${workspace.slug}/projects/ATL/work-items?view=board&group=priority`);
+      await expect(cardsIn(page, "Urgent")).toHaveText(["Export is slow"]);
+      await create.click();
+      const form = page.getByRole("dialog");
+      await form.getByLabel(text.list, { exact: true }).selectOption(otherList);
+      await expect(form.getByLabel(text.priority).locator("option:checked")).toHaveText("Urgent");
+      await form.getByLabel(text.title, { exact: true }).fill("Print is slow");
+      await form.getByRole("button", { name: text.create, exact: true }).click();
+      await expect(cardsIn(page, "Urgent")).toHaveText(["Print is slow", "Export is slow"]);
+      const inColumn = await readWorkItem(request, workspace, owner, "ATL-2");
+      const inForm = await readWorkItem(request, workspace, owner, "ATL-3");
+      expect([inColumn.listId, inForm.listId]).toEqual([listId, otherList]);
+      expect(inForm.priorityId).toBe(inColumn.priorityId);
     });
 
     test("keeps two tabs over one list apart, with one work item in both", async ({

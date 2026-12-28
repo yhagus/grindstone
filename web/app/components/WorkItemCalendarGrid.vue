@@ -8,6 +8,8 @@ import type { DaySpan } from "~/utils/civilDays";
  * then says only how many work items it has.
  */
 const props = defineProps<{
+  /** Names the period. */
+  label: string;
   weeks: readonly (readonly string[])[];
   /** The days that the calendar is about. The others only complete a week. */
   period: DaySpan;
@@ -34,18 +36,24 @@ const emit = defineEmits<{
 
 /** The room for the number of the day, for one bar, and for how many more there are, in pixels. */
 const HEAD_HEIGHT = 28;
-const LANE_HEIGHT = 24;
-const REST_HEIGHT = 22;
-const LANE_COUNTS: Record<CalendarScale, number> = { month: 3, week: 12 };
+const MOUSE_SIZES = { lane: 24, rest: 22 };
+const TOUCH_SIZES = { lane: 48, rest: 46 };
+const MOUSE_LANE_COUNTS: Record<CalendarScale, number> = { month: 3, week: 12 };
+/** Fewer of the higher ones, so that a month does not get twice as long. */
+const TOUCH_LANE_COUNTS: Record<CalendarScale, number> = { month: 2, week: 8 };
 
 const id = useId();
 const messages = useMessages(workItemCalendarMessages);
 const { formatWeekday, formatWeekdayDate } = useDates();
 const { select } = useWorkItemContext();
 
-const laneCount = computed(() => LANE_COUNTS[props.scale]);
+const hasLargeTargets = useHasLargeTargets();
+const sizes = computed(() => (hasLargeTargets.value ? TOUCH_SIZES : MOUSE_SIZES));
+const laneCount = computed(
+  () => (hasLargeTargets.value ? TOUCH_LANE_COUNTS : MOUSE_LANE_COUNTS)[props.scale],
+);
 const rowHeight = computed(() =>
-  props.hasBars ? HEAD_HEIGHT + laneCount.value * LANE_HEIGHT + REST_HEIGHT : 48,
+  props.hasBars ? HEAD_HEIGHT + laneCount.value * sizes.value.lane + sizes.value.rest : 48,
 );
 
 const rows = computed(() =>
@@ -115,6 +123,7 @@ function handleFocus({ target, currentTarget }: FocusEvent, day: string): void {
     <p :id="`${id}-keys`" class="sr-only">{{ messages.keys }}</p>
     <div
       role="grid"
+      :aria-label="label"
       :aria-describedby="`${id}-keys`"
       :aria-busy="isLoading"
       class="isolate rounded-lg border bg-background text-xs"
@@ -175,7 +184,7 @@ function handleFocus({ target, currentTarget }: FocusEvent, day: string): void {
               class="absolute z-10"
               :class="{ 'opacity-50': draggedId === bar.item.id }"
               :style="{
-                top: `${HEAD_HEIGHT + bar.lane * LANE_HEIGHT}px`,
+                top: `${HEAD_HEIGHT + bar.lane * sizes.lane}px`,
                 left: bar.isContinued ? '0' : '3px',
                 width: `calc(${bar.length * 100}% - ${(bar.isContinued ? 0 : 3) + (bar.goesOn ? 0 : 4)}px)`,
               }"
@@ -187,7 +196,7 @@ function handleFocus({ target, currentTarget }: FocusEvent, day: string): void {
               type="button"
               tabindex="-1"
               :aria-label="messages.moreOn(hidden.length, formatWeekdayDate(day))"
-              class="absolute inset-x-1 bottom-0.5 h-5 truncate rounded-sm px-1 text-left font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+              class="absolute inset-x-1 bottom-0.5 h-5 truncate rounded-sm px-1 text-left font-medium text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:h-11"
               @click="emit('open', day, hidden[0])"
             >
               {{ messages.more(hidden.length) }}

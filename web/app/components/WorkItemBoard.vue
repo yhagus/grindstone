@@ -169,6 +169,11 @@ async function moveCard(itemId: string, from: string, to: string): Promise<void>
   await ending;
 }
 
+async function closeRefusal(itemId: string, column: string): Promise<void> {
+  dismissRefusal();
+  await focusCard(itemId, column);
+}
+
 function moveBeside(event: KeyboardEvent, item: WorkItem, from: string): void {
   if (event.ctrlKey || event.altKey || event.metaKey || !isMovable.value) return;
   event.preventDefault();
@@ -379,7 +384,7 @@ defineExpose({
                 size="icon-sm"
                 class="-m-1 touch-target shrink-0"
                 :aria-label="messages.dismiss"
-                @click="dismissRefusal"
+                @click="closeRefusal(item.id, column.value)"
               >
                 <X aria-hidden="true" />
               </Button>

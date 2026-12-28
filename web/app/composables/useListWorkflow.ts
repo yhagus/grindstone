@@ -23,8 +23,7 @@ export function useListWorkflow(
     (): Promise<ListWorkflow> => keepWithoutVerdict(loadListWorkflow(listId), () => data.value),
     { watch: [() => readList().updatedAt] },
   );
-  onScopeDispose(onTabReturn(() => void refresh()));
-  useLiveReload(workspaceId, refresh);
+  useLiveReload(workspaceId, refresh, { isReadOnReturn: true });
 
   return {
     effective: data,

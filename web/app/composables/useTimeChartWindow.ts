@@ -1,9 +1,9 @@
 import { useVirtualizer } from "@tanstack/vue-virtual";
-import { useElementSize, useEventListener, useMediaQuery } from "@vueuse/core";
+import { useElementSize, useEventListener } from "@vueuse/core";
 
 import type { ShownRange } from "~/composables/useWorkItemGridWindow";
 import type { DaySpan } from "~/utils/civilDays";
-import type { BarPlace, ChartRow, ChartScale, TimeChartControl } from "~/utils/timeChart";
+import type { BarPlace, ChartRow, ChartScale, Stretch, TimeChartControl } from "~/utils/timeChart";
 
 export interface ChartSizes {
   /** The names of the rows stand beside the days, or above the bars of each row on a narrow screen. */
@@ -39,7 +39,7 @@ export const AXIS_HEIGHT = 48;
 export const COLUMN_TEXTS_HEIGHT = 28;
 export const ROW_PADDING = 4;
 const MOUSE_SIZES = { lane: 28, heading: 32 };
-const TOUCH_SIZES = { lane: 40, heading: 44 };
+const TOUCH_SIZES = { lane: 48, heading: 44 };
 /** Room for the title and the dates above the bar, and for a button that a finger hits. */
 const STACKED_NAME_HEIGHT = 52;
 const NAME_WIDTH = 300;
@@ -65,7 +65,7 @@ export function useTimeChartWindow<Row extends ChartRow>(
   },
 ): TimeChartWindow<Row> {
   const hasRoom = useHasSidebar();
-  const hasLargeTargets = useMediaQuery("(width < 48rem), (pointer: coarse)");
+  const hasLargeTargets = useHasLargeTargets();
   const { width: visibleWidth } = useElementSize(frame);
   const heights = computed(() => (hasLargeTargets.value ? TOUCH_SIZES : MOUSE_SIZES));
 
@@ -107,9 +107,11 @@ export function useTimeChartWindow<Row extends ChartRow>(
     const { dayWidth, nameHeight } = sizes.value;
     const range = source.readRange();
     const { lane } = heights.value;
+    const leastWidth = findLeastBarWidth(hasLargeTargets.value);
     const places = new Map<string, BarPlace>();
     for (const { row, top } of lines.value) {
       const barsTop = top + nameHeight + (row.hasColumnTexts ? COLUMN_TEXTS_HEIGHT : 0);
+      const own: { bar: Row["bars"][number]; place: Omit<BarPlace, "room"> }[] = [];
       for (const bar of row.bars) {
         const span = source.readSpan(bar);
         if (!span || !hasCommonDay(span, range)) continue;
@@ -117,15 +119,26 @@ export function useTimeChartWindow<Row extends ChartRow>(
         const isMark = !(startDate && dueDate) && span.first === span.last;
         const { left, right } = placeDays(span, range, dayWidth);
         const middle = (left + right) / 2;
-        places.set(bar.placeKey, {
+        const reach = Math.max(leastWidth, right - left) / 2;
+        const place = {
           left: isMark ? middle - MARK_SIZE / 2 : left,
           right: isMark ? middle + MARK_SIZE / 2 : right,
+          target: isMark
+            ? { left: middle - leastWidth / 2, right: middle + leastWidth / 2 }
+            : { left: middle - reach, right: middle + reach },
           top: barsTop + ROW_PADDING + bar.lane * lane + 2,
           height: lane - 4,
           isMark,
           isContinued: span.first < range.first,
           goesOn: span.last > range.last,
-        });
+        };
+        own.push({ bar, place });
+      }
+      for (const { bar, place } of own) {
+        const beside = own.flatMap((other) =>
+          other.bar !== bar && other.bar.lane === bar.lane ? other.place.target : [],
+        );
+        places.set(bar.placeKey, { ...place, room: findRoom(place.target, beside) });
       }
     }
     return places;
@@ -219,6 +232,20 @@ export function useTimeChartWindow<Row extends ChartRow>(
       const offset = Math.min(visibleX - start + element.scrollLeft, daysWidth - 1);
       return addDays(source.readRange().first, Math.floor(offset / dayWidth));
     },
+  };
+}
+
+/** How much is free on each side of a bar, of which it shares what is before another one. */
+function findRoom(
+  { left, right }: Stretch,
+  beside: readonly Stretch[],
+): { before: number; after: number } {
+  const before = beside.filter((other) => other.left < left).map((other) => left - other.right);
+  const after = beside.filter((other) => other.left >= left).map((other) => other.left - right);
+  return {
+    // The names cover what is before the first day. After the last one, the chart scrolls further.
+    before: Math.min(left, ...before.map((gap) => gap / 2)),
+    after: Math.min(...after.map((gap) => gap / 2)),
   };
 }
 

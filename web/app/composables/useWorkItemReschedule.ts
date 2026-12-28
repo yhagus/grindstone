@@ -48,6 +48,17 @@ export function useWorkItemReschedule(
   const saved = shallowRef<WorkItem>();
   const lastChanges = new Map<string, Promise<void>>();
   const waitingCount = ref(0);
+  /** Those that the user lost access to while a change of them was on its way. */
+  const lostIds = new Set<string>();
+  useItemAccess(workspaceId, {
+    readIds: () => [...new Set([...refusals.keys(), ...lastChanges.keys()])],
+    onLost(itemIds) {
+      for (const id of itemIds) {
+        refusals.delete(id);
+        if (lastChanges.has(id)) lostIds.add(id);
+      }
+    },
+  });
 
   function leaveOut(item: WorkItem): void {
     schedule.forgetItem(item.id);
@@ -96,7 +107,7 @@ export function useWorkItemReschedule(
       await save(item, dates);
     } catch (error) {
       const present = await loadPresent(item);
-      if (present) refusals.set(item.id, { item: present, dates, error });
+      if (present && !lostIds.has(item.id)) refusals.set(item.id, { item: present, dates, error });
       else leaveOut(item);
     }
   }
@@ -119,6 +130,7 @@ export function useWorkItemReschedule(
       // The user can have gone on to other dates meanwhile.
       if (lastChanges.get(item.id) !== change) return;
       lastChanges.delete(item.id);
+      lostIds.delete(item.id);
       schedule.expectDates(item.id, undefined);
     },
     refusals,

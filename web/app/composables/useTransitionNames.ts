@@ -23,7 +23,7 @@ export function useTransitionNames(): TransitionNames {
   const { canRead } = useWorkflowReading(workspace);
   const { workflows, failure, reload } = useWorkflowList(workspace.value?.id ?? "none", canRead);
   // The user may have added a transition in another tab.
-  onScopeDispose(onTabReturn(() => void reload()));
+  useReadOnReturn(() => reload());
 
   const known = computed(
     () =>

@@ -142,7 +142,9 @@ function nameKeys(items: readonly WorkItem[]): string {
         :error="choiceFailure"
         @retry="(offered ?? people)?.reload()"
       />
-      <p v-else-if="!choices" role="status" class="text-sm text-muted-foreground">…</p>
+      <p v-else-if="!choices" role="status" class="text-sm text-muted-foreground">
+        {{ messages.loadingChoices }}
+      </p>
       <p v-else-if="Object.keys(choices).length === 0" class="text-sm">{{ messages.noChoices }}</p>
       <CheckboxGroup
         v-else-if="holdsMany"

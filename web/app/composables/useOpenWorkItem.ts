@@ -163,7 +163,6 @@ export function useOpenWorkItem(
     // An answer that is on its way may be from before the user lost access.
     await refresh({ dedupe: "cancel" });
   }
-  onScopeDispose(onTabReturn(() => void reload()));
 
   const isReadOnly = computed(() => {
     if (item.value?.archivedAt) return true;
@@ -237,7 +236,8 @@ export function useOpenWorkItem(
   const controls = shallowReactive(new Map<WorkItemFieldKey, () => void>());
   const sectionControls = shallowReactive(new Map<WorkItemSectionName, () => void>());
 
-  if (!readKnown) followLiveUpdates();
+  if (readKnown) useReadOnReturn(reload);
+  else followLiveUpdates();
 
   function followLiveUpdates(): void {
     /** Whether the rights of the user can be others, which gives the work item no other revision. */
@@ -255,6 +255,12 @@ export function useOpenWorkItem(
         return true;
       },
       () => 1,
+    );
+    onScopeDispose(
+      onTabReturn(() => {
+        isAnythingChanged = true;
+        reading.request();
+      }),
     );
     useLiveUpdates(workspaceId, (message) => {
       if (message.type === "refresh" || message.type === "subscribed") {

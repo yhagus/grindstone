@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CircleAlert } from "@lucide/vue";
+import type { CSSProperties } from "vue";
 
-import { timeChartMessages } from "~/messages/timeChart";
 import type { BarPlace } from "~/utils/timeChart";
 import type { CanEditDate, DateField } from "~/utils/workItemSchedule";
 
@@ -26,17 +26,24 @@ const emit = defineEmits<{
   grab: [event: PointerEvent, end?: DateField];
 }>();
 
-/** The least width at which the title can be read. */
-const TITLE_WIDTH = 72;
+/** The least width at which the sign for the status fits, and at which the title can be read too. */
+const ICON_WIDTH = 18;
+const TITLE_WIDTH = 90;
+/** How wide the handle of a date is, and how much of it lies over the bar. */
+const MOUSE_HANDLE = { size: 10, overlap: 4 };
+const TOUCH_HANDLE = { size: 44, overlap: 0 };
 
 const route = useRoute();
-const messages = useMessages(timeChartMessages);
-const describeDates = useItemDateTexts();
-const { isSelected, describeProperty } = useWorkItemContext();
+const nameBar = useItemBarName();
+const { isSelected } = useWorkItemContext();
+const hasLargeTargets = useHasLargeTargets();
 
 const width = computed(() => Math.max(props.place.right - props.place.left, 4));
+const targetWidth = computed(() => props.place.target.right - props.place.target.left);
+const hasTitle = computed(() => width.value >= TITLE_WIDTH);
+/** A tooltip stands on what is visible. On the link, it would describe that with the same words again. */
+const name = computed(() => nameBar(props.item));
 const isCurrent = computed(() => isSelected(props.placeKey));
-const datesText = computed(() => describeDates(props.item) ?? "");
 const borderColor = computed(() => {
   if (props.isRefused) return "var(--destructive)";
   if (isCurrent.value) return "var(--primary)";
@@ -48,6 +55,19 @@ const description = computed(
       .filter(Boolean)
       .join(" ") || undefined,
 );
+const handleSizes = computed(() => (hasLargeTargets.value ? TOUCH_HANDLE : MOUSE_HANDLE));
+
+/** Beside the bar, or over its end where another bar is near. A short bar there has none, only the other ways. */
+function placeHandle(field: DateField): { isOutside: boolean; style: CSSProperties } | undefined {
+  const { size, overlap } = handleSizes.value;
+  const isStart = field === "startDate";
+  const room = isStart ? props.place.room.before : props.place.room.after;
+  const isOutside = room >= size - overlap;
+  // The rest of the bar has to stay large enough to be taken as a whole.
+  if (!isOutside && targetWidth.value < 3 * size) return undefined;
+  const offset = `${isOutside ? overlap - size : 0}px`;
+  return { isOutside, style: { width: `${size}px`, [isStart ? "left" : "right"]: offset } };
+}
 /** Of a single date, only the handle that adds the other one. Moving the sign changes the date itself. */
 const handles = computed(() => {
   const { startDate, dueDate } = props.item;
@@ -56,8 +76,17 @@ const handles = computed(() => {
     { field: "startDate", isThere: isMark ? !startDate : !isContinued },
     { field: "dueDate", isThere: isMark ? !dueDate : !goesOn },
   ];
-  return ends.filter(({ field, isThere }) => isThere && props.canEdit(field));
+  return ends.flatMap(({ field, isThere }) => {
+    const handle = isThere && props.canEdit(field) ? placeHandle(field) : undefined;
+    return handle ? { field, ...handle } : [];
+  });
 });
+/** For a finger, the visible part stands at the end of the bar, and not in the middle of the handle. */
+function alignGrip(field: DateField, isOutside: boolean): string {
+  if (!hasLargeTargets.value) return "justify-center";
+  if (isOutside) return field === "startDate" ? "justify-end pr-1.5" : "justify-start pl-1.5";
+  return field === "startDate" ? "justify-start pl-px" : "justify-end pr-px";
+}
 </script>
 
 <template>
@@ -67,8 +96,8 @@ const handles = computed(() => {
     class="group absolute text-xs select-none [-webkit-touch-callout:none]"
     :class="{ 'cursor-grab': isMovable }"
     :style="{
-      left: `${place.left}px`,
-      width: `${width}px`,
+      left: `${place.target.left}px`,
+      width: `${targetWidth}px`,
       top: `${place.top - rowTop}px`,
       height: `${place.height}px`,
     }"
@@ -80,61 +109,66 @@ const handles = computed(() => {
       :to="toOpenWorkItem(route.query, item.key)"
       :replace="Boolean(route.query.item)"
       :aria-current="isCurrent || undefined"
-      :aria-label="messages.bar(item.title, datesText)"
+      :aria-label="name"
       :aria-describedby="description"
-      aria-keyshortcuts="F2 Shift+ArrowLeft Shift+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight Control+Shift+ArrowLeft Control+Shift+ArrowRight"
-      :title="
-        [nameWorkItem(item), datesText, describeProperty(item, 'status')]
-          .filter(Boolean)
-          .join(' · ')
-      "
-      class="flex size-full min-w-0 items-center text-foreground outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
-      :class="place.isMark ? 'justify-center' : 'gap-1 rounded-sm border px-1.5 font-medium'"
-      :style="
-        place.isMark
-          ? undefined
-          : {
-              backgroundColor: `color-mix(in srgb, ${item.status.color} 16%, var(--card))`,
-              borderColor,
-              borderLeftWidth: place.isContinued ? '0' : undefined,
-              borderRightWidth: place.goesOn ? '0' : undefined,
-            }
-      "
+      aria-keyshortcuts="F2 Shift+ArrowLeft Shift+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight Alt+Shift+ArrowUp Alt+Shift+ArrowDown"
+      class="flex size-full min-w-0 items-center justify-center text-foreground outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <span
-        v-if="place.isMark"
-        class="size-3 rotate-45 rounded-[2px] border-2"
-        :class="{ 'ring-2 ring-primary': isCurrent, 'border-destructive!': isRefused }"
-        :style="{
-          borderColor: item.status.color,
-          backgroundColor: item.dueDate ? item.status.color : 'var(--card)',
-        }"
-      />
-      <template v-else>
-        <CircleAlert
-          v-if="isRefused"
-          class="size-3.5 shrink-0 text-destructive"
-          aria-hidden="true"
+      <span v-if="place.isMark" :title="name" class="relative grid size-4 place-items-center">
+        <span
+          class="absolute inset-0 rotate-45 rounded-[2px] border-2"
+          :class="{ 'ring-2 ring-primary': isCurrent, 'border-destructive!': isRefused }"
+          :style="{
+            borderColor: item.status.color,
+            backgroundColor: item.dueDate ? item.status.color : 'var(--card)',
+          }"
         />
+        <StatusEffectIcon
+          :effect="item.status.effect"
+          class="relative size-3"
+          :style="item.dueDate ? { color: findInk(item.status.color) } : undefined"
+        />
+      </span>
+      <span
+        v-else
+        :title="name"
+        class="flex h-full min-w-0 shrink-0 items-center rounded-sm border font-medium"
+        :class="hasTitle ? 'px-1.5' : 'justify-center'"
+        :style="{
+          width: `${width}px`,
+          backgroundColor: `color-mix(in srgb, ${item.status.color} 16%, var(--card))`,
+          borderColor,
+          borderLeftWidth: place.isContinued ? '0' : undefined,
+          borderRightWidth: place.goesOn ? '0' : undefined,
+        }"
+      >
         <!-- It stays in sight while the start of the bar is behind the names of the rows. -->
         <span
-          v-if="width >= TITLE_WIDTH"
-          class="sticky left-[calc(var(--name-width)+0.375rem)] max-w-full truncate"
-          >{{ item.title }}</span
+          class="sticky left-[calc(var(--name-width)+0.375rem)] flex max-w-full min-w-0 items-center justify-center gap-1"
         >
-      </template>
+          <CircleAlert
+            v-if="isRefused"
+            class="size-3.5 shrink-0 text-destructive"
+            aria-hidden="true"
+          />
+          <StatusEffectIcon
+            v-if="hasTitle || !isRefused"
+            :effect="item.status.effect"
+            class="size-3.5"
+            :class="{ 'rounded-full bg-card': width < ICON_WIDTH }"
+          />
+          <span v-if="hasTitle" class="truncate">{{ item.title }}</span>
+        </span>
+      </span>
     </NuxtLink>
     <span
-      v-for="{ field } in handles"
+      v-for="{ field, isOutside, style } in handles"
       :key="field"
       :data-end="field"
       aria-hidden="true"
-      class="absolute inset-y-0 z-10 flex w-2.5 cursor-ew-resize items-center justify-center pointer-coarse:w-7"
-      :class="
-        field === 'startDate'
-          ? 'right-full -mr-1 pointer-coarse:-mr-1.5'
-          : 'left-full -ml-1 pointer-coarse:-ml-1.5'
-      "
+      class="absolute inset-y-0 z-10 flex cursor-ew-resize items-center"
+      :class="alignGrip(field, isOutside)"
+      :style="style"
       @pointerdown.stop="emit('grab', $event, field)"
     >
       <span

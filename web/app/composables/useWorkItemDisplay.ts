@@ -17,5 +17,5 @@ export function useWorkItemDisplay(workspaceId: string): WorkItemDisplayControl 
 export function loadWorkItemDisplay(workspaceId: string): void {
   const settings = useNuxtApp().$settings.openWorkItemDisplay(workspaceId);
   void settings.refresh();
-  onScopeDispose(onTabReturn(() => void settings.refresh()));
+  useReadOnReturn(() => settings.refresh());
 }

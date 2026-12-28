@@ -60,10 +60,18 @@ export interface TimeChartControl {
   readCoveredWidth(): number;
 }
 
-/** Where a bar is, in pixels from the first day and from the first row. */
-export interface BarPlace {
+/** From left to right, in pixels from the first day. */
+export interface Stretch {
   left: number;
   right: number;
+}
+
+/** Where a bar is, in pixels from the first day and from the first row. */
+export interface BarPlace extends Stretch {
+  /** What a pointer hits. It is wider than a short bar, which stands in the middle of it. */
+  target: Stretch;
+  /** What is free beside the target for the handles of the dates. */
+  room: { before: number; after: number };
   top: number;
   height: number;
   /** Whether it stands for a single date, and not for the days between two. */
@@ -87,10 +95,15 @@ export const TIMELINE_SCALES: Record<TimelineScale, ChartScale> = {
 };
 
 const MONTHS_OF_QUARTER = 3;
-/** The size of the sign for a single date. */
-export const MARK_SIZE = 16;
+/** The size of the sign for a single date, from corner to corner. */
+export const MARK_SIZE = 22;
 /** How far a line goes straight on before it turns. */
 const LINK_STUB = 8;
+
+/** How wide a bar is at least for a pointer, in pixels, however few days it has. */
+export function findLeastBarWidth(hasLargeTargets: boolean): number {
+  return hasLargeTargets ? 44 : 24;
+}
 
 /** The whole day, week, month, quarter or year that has the day in it. */
 export function findUnitSpan(

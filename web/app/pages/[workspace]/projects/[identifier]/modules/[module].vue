@@ -23,19 +23,8 @@ const linksId = useId();
 const progressId = useId();
 
 const moduleId = String(useRoute().params.module);
-const {
-  module,
-  isUnavailable,
-  failure,
-  reload,
-  show,
-  load,
-  change,
-  archive,
-  unarchive,
-  remove,
-  loadItems,
-} = useModule(props.workspace.id, props.project.id, moduleId);
+const { module, isUnavailable, failure, reload, show, load, change, archive, unarchive, remove } =
+  useModule(props.workspace.id, props.project.id, moduleId);
 const membership = useModuleMembership(props.workspace.id, props.project.id);
 onScopeDispose(onTabReturn(() => void reload()));
 useHead({
@@ -113,10 +102,6 @@ const {
   error: membersError,
   refresh: refreshMembers,
 } = useWorkspaceMembers(props.workspace.id);
-
-function isIncluded({ modules }: WorkItem): boolean {
-  return Boolean(modules?.some(({ id }) => id === moduleId));
-}
 </script>
 
 <template>
@@ -246,13 +231,12 @@ function isIncluded({ modules }: WorkItem): boolean {
     <PlannedItems
       :workspace="workspace"
       :project-id="project.id"
+      :plan-id="module.id"
       :plan-name="module.name"
       :name="`workspace:${workspace.id}:module:${module.id}:items`"
-      :load="loadItems"
       :empty="messages.page.noItems"
       field-key="modules"
       :is-open="isOpen"
-      :is-included="isIncluded"
       :add="(itemIds) => membership.add(moduleId, itemIds)"
       :remove="(itemId) => membership.remove(moduleId, itemId)"
       :explain="describeModuleRefusal"

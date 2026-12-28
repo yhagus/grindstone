@@ -1,5 +1,3 @@
-import type { components } from "~/generated/api";
-
 interface LoadedModule {
   /** `undefined` until it is loaded. */
   module: ComputedRef<Module | undefined>;
@@ -17,7 +15,6 @@ interface LoadedModule {
   archive(updatedAt: string): Promise<Module>;
   unarchive(updatedAt: string): Promise<Module>;
   remove(): Promise<void>;
-  loadItems(page: number): Promise<components["schemas"]["v1ListModuleItemsResponse"]>;
 }
 
 /** One module of a project. Everyone who calls this for the same one shares the answer. */
@@ -57,7 +54,5 @@ export function useModule(workspaceId: string, projectId: string, moduleId: stri
     async remove() {
       await unwrap($api.DELETE(path, { params }));
     },
-    loadItems: (page) =>
-      unwrap($api.GET(`${path}/items`, { params: { ...params, query: { page } } })),
   };
 }

@@ -43,7 +43,14 @@ type ScopeShare struct {
 	Estimate string
 	// Items are the first maxNamedItems, the oldest first. They are missing in what the cycle had
 	// at its start.
-	Items []ItemReference
+	Items []ScopeItem
+}
+
+// ScopeItem is a work item that came or went.
+type ScopeItem struct {
+	ItemReference
+	// Trashed is set when it is in the Trash now, which only one of a closed cycle can be.
+	Trashed bool
 }
 
 // WorkloadTally is a WorkloadShare whatever the scale is. Person is empty for the work items

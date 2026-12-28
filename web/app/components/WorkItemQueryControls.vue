@@ -12,6 +12,8 @@ const props = defineProps<{
   place: QueryPlace;
   /** What the API refused in the present filter and order. */
   problems?: QueryProblems;
+  /** Whether the page puts the filter beside a condition of its own, which takes a condition and a group. */
+  hasFixedCondition?: boolean;
 }>();
 const expression = defineModel<WorkItemExpression | undefined>("expression", { required: true });
 const sorts = defineModel<readonly WorkItemSort[]>("sorts", { required: true });
@@ -86,6 +88,7 @@ function toggle(panel: Panel): void {
         :workspace-id="workspaceId"
         :place="place"
         :problems="problems?.filter"
+        :has-fixed-condition="hasFixedCondition"
       />
     </div>
     <div v-show="openPanel === 'sort'" :id="`${id}-sort`" class="rounded-lg border p-3">

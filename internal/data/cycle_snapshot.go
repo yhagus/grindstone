@@ -144,9 +144,10 @@ func (s *Store) CycleScope(ctx context.Context, actor biz.Actor, c biz.Cycle, li
 	if row.Estimable > 0 {
 		scope.Initial.Estimate, scope.Added.Estimate, scope.Removed.Estimate = row.InitialEstimate, row.AddedEstimate, row.RemovedEstimate
 	}
-	for part, items := range map[string]*[]biz.ItemReference{added: &scope.Added.Items, removed: &scope.Removed.Items} {
+	for part, items := range map[string]*[]biz.ScopeItem{added: &scope.Added.Items, removed: &scope.Removed.Items} {
 		// IDs are UUIDv7, so they sort in the order of creation.
-		err := cycleFacts(db, actor, c).Where(part).Select("fact.item_id AS id, fact.item_key AS key, fact.title").Order("fact.item_id").Limit(limit).Scan(items).Error
+		err := cycleFacts(db, actor, c).Joins("JOIN work_items ON work_items.id = fact.item_id").Where(part).
+			Select("fact.item_id AS id, fact.item_key AS key, fact.title, work_items.deletion_id IS NOT NULL AS trashed").Order("fact.item_id").Limit(limit).Scan(items).Error
 		if err != nil {
 			return biz.CycleScope{}, err
 		}

@@ -2071,10 +2071,12 @@ func (x *CycleReport_Workload_Share) GetProgress() *ItemProgress {
 }
 
 type CycleReport_Scope_Item struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Key           string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
-	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Key   string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
+	Title string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// Whether it is in the Trash now.
+	IsTrashed     bool `protobuf:"varint,4,opt,name=is_trashed,json=isTrashed,proto3" json:"is_trashed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2128,6 +2130,13 @@ func (x *CycleReport_Scope_Item) GetTitle() string {
 		return x.Title
 	}
 	return ""
+}
+
+func (x *CycleReport_Scope_Item) GetIsTrashed() bool {
+	if x != nil {
+		return x.IsTrashed
+	}
+	return false
 }
 
 type CycleReport_Scope_Change struct {
@@ -2422,7 +2431,7 @@ const file_api_workspace_v1_cycle_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x19\n" +
-	"\bcycle_id\x18\x03 \x01(\tR\acycleId\"\xc3\a\n" +
+	"\bcycle_id\x18\x03 \x01(\tR\acycleId\"\xe2\a\n" +
 	"\vCycleReport\x12\"\n" +
 	"\n" +
 	"scale_name\x18\x01 \x01(\tH\x00R\tscaleName\x88\x01\x01\x12G\n" +
@@ -2435,16 +2444,18 @@ const file_api_workspace_v1_cycle_proto_rawDesc = "" +
 	"unassigned\x1a\x82\x01\n" +
 	"\x05Share\x12=\n" +
 	"\x06person\x18\x01 \x01(\v2%.api.workspace.v1.WorkItemView.PersonR\x06person\x12:\n" +
-	"\bprogress\x18\x02 \x01(\v2\x1e.api.workspace.v1.ItemProgressR\bprogress\x1a\xc8\x03\n" +
+	"\bprogress\x18\x02 \x01(\v2\x1e.api.workspace.v1.ItemProgressR\bprogress\x1a\xe7\x03\n" +
 	"\x05Scope\x12#\n" +
 	"\rinitial_count\x18\x01 \x01(\x05R\finitialCount\x12.\n" +
 	"\x10initial_estimate\x18\x02 \x01(\tH\x00R\x0finitialEstimate\x88\x01\x01\x12@\n" +
 	"\x05added\x18\x03 \x01(\v2*.api.workspace.v1.CycleReport.Scope.ChangeR\x05added\x12D\n" +
-	"\aremoved\x18\x04 \x01(\v2*.api.workspace.v1.CycleReport.Scope.ChangeR\aremoved\x1a>\n" +
+	"\aremoved\x18\x04 \x01(\v2*.api.workspace.v1.CycleReport.Scope.ChangeR\aremoved\x1a]\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x1a\x8c\x01\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1d\n" +
+	"\n" +
+	"is_trashed\x18\x04 \x01(\bR\tisTrashed\x1a\x8c\x01\n" +
 	"\x06Change\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x12\x1f\n" +
 	"\bestimate\x18\x02 \x01(\tH\x00R\bestimate\x88\x01\x01\x12>\n" +

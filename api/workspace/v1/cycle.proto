@@ -212,6 +212,8 @@ message CycleReport {
       string id = 1;
       string key = 2;
       string title = 3;
+      // Whether it is in the Trash now.
+      bool is_trashed = 4;
     }
     message Change {
       int32 count = 1;

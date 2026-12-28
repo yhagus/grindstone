@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { CircleAlert, List, Columns3 } from "@lucide/vue";
+import { List, Columns3 } from "@lucide/vue";
 
 import type { components } from "~/generated/api";
-import { workItemFilterMessages } from "~/messages/workItemFilters";
 import { workItemMoveMessages } from "~/messages/workItemMoves";
 import { workItemMessages } from "~/messages/workItems";
 
@@ -19,12 +18,10 @@ const props = defineProps<{
 
 type Filter = "active" | "archived";
 
-const { $api } = useNuxtApp();
 const route = useRoute();
 const router = useRouter();
 const messages = useMessages(workItemMessages);
 const moveTexts = useMessages(workItemMoveMessages);
-const filterTexts = useMessages(workItemFilterMessages);
 const hasUnsavedEdits = collectUnsavedEdits();
 const { tree } = useWorkspaceTree();
 const { entries: types } = useWorkItemTypes(props.workspace.id);
@@ -83,24 +80,13 @@ const workflow = currentList
     }).effective
   : undefined;
 const listKey = `workspace:${props.workspace.id}:work-items:${projectId.value ?? listId ?? ""}`;
-const load = computed(() => {
-  const query = {
-    projectId: projectId.value,
-    listId,
-    query: search.value || undefined,
-    archived: filter.value === "archived",
-    filter: expression.value,
-    sorts: [...sorts.value],
-    timeZone: readDeviceTimeZone(),
-  };
-  const params = { path: { workspaceId: props.workspace.id } };
-  return createCursorPages((part) => {
-    const body = { ...query, ...part };
-    return unwrap($api.POST("/api/v1/workspaces/{workspaceId}/work-item-query", { params, body }));
-  });
-});
-const failure = shallowRef<unknown>();
-const problems = computed(() => readQueryProblems(failure.value));
+const { load, failure, problems } = useWorkItemQuery(props.workspace.id, () => ({
+  place: { projectId: projectId.value, listId },
+  search: search.value,
+  isArchived: filter.value === "archived",
+  expression: expression.value,
+  sorts: sorts.value,
+}));
 
 function findListName(item: WorkItem): string | undefined {
   if (listId) return undefined;
@@ -216,20 +202,7 @@ watch(created, (item) => {
       :place="{ projectId, listId }"
       :problems="problems"
     />
-    <Alert v-if="isUnreadable">
-      <CircleAlert aria-hidden="true" />
-      <AlertDescription class="space-y-2">
-        <p>{{ filterTexts.unreadable }}</p>
-        <Button
-          type="button"
-          variant="outline"
-          class="touch-target"
-          @click="expression = undefined"
-        >
-          {{ filterTexts.dropUnreadable }}
-        </Button>
-      </AlertDescription>
-    </Alert>
+    <WorkItemFilterUnreadable v-if="isUnreadable" @drop="expression = undefined" />
     <WorkItemBulkActions
       :workspace="workspace"
       :selection="selection"
@@ -250,10 +223,7 @@ watch(created, (item) => {
       @failed="failure = $event"
     >
       <template v-if="problems" #failure>
-        <Alert variant="destructive">
-          <CircleAlert aria-hidden="true" />
-          <AlertDescription>{{ filterTexts.refused }}</AlertDescription>
-        </Alert>
+        <WorkItemQueryRefusal />
       </template>
       <template #summary="{ total }">
         <p v-if="total > 0" role="status" class="text-sm text-muted-foreground">

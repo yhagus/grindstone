@@ -1066,7 +1066,9 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
   Cancelling it again answers 204 too, until then. A completed file stays and answers 409 `ATTACHMENT_COMPLETE`.
 - A download link works for 60 seconds, and a transfer that started by then may finish. Every link needs a view of the work item at that moment, so
   whoever loses it gets no more of them. The browser saves the file under its name instead of showing it. A file that
-  is not complete answers 404 `NOT_FOUND`, and an archived work item keeps its files readable.
+  is not complete answers 404 `NOT_FOUND`, and an archived work item keeps its files readable. While the store does not
+  answer, or when it lacks the bytes, there is no link but 503 `SERVICE_UNAVAILABLE`. The log then names the file by its ID,
+  with `a complete file has no object` for lost bytes.
 - Whoever has a link can use it. The replies with one carry `Cache-Control: no-store`, and the log never shows it.
 - A completed file adds one entry `attached` to the history. The work item keeps its `updatedAt`.
 - The copy happens within `REQUEST_TIMEOUT`. Raise that with `STORAGE_MAX_FILE_MB` when the store copies slowly.

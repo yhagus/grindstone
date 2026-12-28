@@ -403,9 +403,9 @@ type AttachmentDownload struct {
 }
 
 // Download returns a link for the bytes of the attachment with id of the work item with
-// itemID, which can be archived. The actor needs a view of the work item. Download returns
-// Unavailable without object storage, and otherwise NotFound, also for a file that is not
-// complete.
+// itemID, which can be archived. The actor needs a view of the work item. Download returns, in
+// this order, Unavailable without object storage, NotFound, also for a file that is not
+// complete, and Unavailable when the storage does not answer or lacks the bytes.
 func (uc AttachmentUsecase) Download(ctx context.Context, actor Actor, workspaceID, itemID, id string) (AttachmentDownload, error) {
 	if uc.Files == nil {
 		return AttachmentDownload{}, Unavailable
@@ -434,13 +434,34 @@ func (uc AttachmentUsecase) Download(ctx context.Context, actor Actor, workspace
 	if err != nil {
 		return AttachmentDownload{}, err
 	}
-	// The storage counts from the start of the second in which the link is signed.
+	// The link is signed before the storage answers, so that the wait does not extend how long
+	// somebody who lost the view can use it. The storage counts from the start of the second in
+	// which the link is signed.
 	expiresAt := time.Now().UTC().Truncate(time.Second).Add(downloadLinkLifetime)
 	link, err := uc.Files.SignDownload(ctx, a.File.ObjectKey, a.Name, a.File.Content.Type, downloadLinkLifetime)
 	if err != nil {
 		return AttachmentDownload{}, err
 	}
+	if err := uc.requireStored(ctx, a.File); err != nil {
+		return AttachmentDownload{}, err
+	}
 	return AttachmentDownload{URL: link, ExpiresAt: expiresAt}, nil
+}
+
+// requireStored returns Unavailable unless the storage has the bytes of the complete file f.
+func (uc AttachmentUsecase) requireStored(ctx context.Context, f StoredFile) error {
+	statCtx, cancel := context.WithTimeout(ctx, storageAnswerTimeout)
+	defer cancel()
+	_, err := uc.Files.Stat(statCtx, f.ObjectKey)
+	if err == nil {
+		return nil
+	}
+	message := "object storage failed"
+	if errors.Is(err, NotFound) {
+		message = "a complete file has no object"
+	}
+	uc.Logger.ErrorContext(ctx, message, "file_id", f.ID, "error", err)
+	return Unavailable
 }
 
 // uploadEvent describes an attempt to do something with the upload with id.

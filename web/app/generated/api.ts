@@ -1832,7 +1832,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description Ends an upload of the caller that is not complete, and frees its room at once. A repeated call changes nothing. Needs work_item.view alone, also for an archived work item. Answers 404 NOT_FOUND for the upload of somebody else or for another work item, and for one that ended and was cleaned up. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503 SERVICE_UNAVAILABLE without object storage. */
+        /** @description Ends an upload of the caller that is not complete, frees its room at once and removes what was sent. A repeated call changes nothing. Needs work_item.view alone, also for an archived work item. Answers 404 NOT_FOUND for the upload of somebody else or for another work item, and for one that ended and was cleaned up. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503 SERVICE_UNAVAILABLE without object storage. */
         delete: operations["AttachmentService_CancelUpload"];
         options?: never;
         head?: never;
@@ -1865,7 +1865,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most, and a transfer that started by then may finish. Needs work_item.view on the work item now, also for an archived one. Answers 404 NOT_FOUND for a file that is not complete, and fails with 503 SERVICE_UNAVAILABLE without object storage. */
+        /** @description Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most, and a transfer that started by then may finish. Needs work_item.view on the work item now, also for an archived one. Answers 404 NOT_FOUND for a file that is not complete, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not answer and when it lacks the bytes. */
         post: operations["AttachmentService_CreateDownloadLink"];
         delete?: never;
         options?: never;

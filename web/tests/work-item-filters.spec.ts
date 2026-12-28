@@ -4,7 +4,12 @@ import type { Locator, Page } from "@playwright/test";
 import { createUser } from "./support/accounts";
 import type { Account } from "./support/accounts";
 import { submitSignInForm } from "./support/signIn";
-import { createWorkItem, createWorkplace, deleteCustomField } from "./support/workItems";
+import {
+  createList,
+  createWorkItem,
+  createWorkplace,
+  deleteCustomField,
+} from "./support/workItems";
 import { assignRoles, readRoles } from "./support/workspaceRoles";
 import { addMember, createWorkspace } from "./support/workspaces";
 
@@ -42,6 +47,12 @@ const LANGUAGES = [
       "The work items are not shown, because the filter or the order needs a change. What is marked above has to be fixed or removed.",
     gone: "This field is no longer available to you. Choose another one, or remove the condition.",
     missing: "Enter or choose a value that this field can have.",
+    tooLarge: "The filter is too large. Remove some conditions.",
+    noConditions: "The filter has no conditions. Add one, or clear the filter.",
+    clear: "Clear filter",
+    unsortable: "The work items cannot be sorted by this field. Choose another one.",
+    searchItems: "Search by title or key",
+    moment: "Date and time",
     unreadable:
       "The filter in this address cannot be read, so every work item is shown. The link may have been cut off.",
     sort: "Sort",
@@ -88,6 +99,12 @@ const LANGUAGES = [
       "Item kerja tidak ditampilkan, karena filter atau urutannya perlu diubah. Perbaiki atau hapus yang ditandai di atas.",
     gone: "Bidang ini tidak lagi tersedia untuk Anda. Pilih bidang lain, atau hapus syaratnya.",
     missing: "Masukkan atau pilih nilai yang dapat dimiliki bidang ini.",
+    tooLarge: "Filter ini terlalu besar. Hapus beberapa syarat.",
+    noConditions: "Filter ini tidak memiliki syarat. Tambahkan syarat, atau kosongkan filter.",
+    clear: "Kosongkan filter",
+    unsortable: "Item kerja tidak dapat diurutkan menurut bidang ini. Pilih bidang lain.",
+    searchItems: "Cari menurut judul atau kunci",
+    moment: "Tanggal dan waktu",
     unreadable:
       "Filter di alamat ini tidak dapat dibaca, jadi semua item kerja ditampilkan. Tautannya mungkin terpotong.",
     sort: "Urutkan",
@@ -381,6 +398,157 @@ for (const text of LANGUAGES) {
       await page.goto(`/${workspace.slug}/work-items?filter=%7B%22all%22`);
       await expect(page.getByText(text.unreadable)).toBeVisible();
       await expect(shownKeys(page)).toHaveText(["ATL-3", "ATL-2", "ATL-1"]);
+    });
+
+    test("marks and focuses a work item and a moment that are missing", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const kickoff = { key: "kickoff", name: "Kickoff", type: "date_time" } as const;
+      await createWorkplace(request, workspace, owner, [kickoff], () => [{ title: "Sign in" }]);
+      await openWorkItems(page, owner, text, workspace.slug);
+      await page.getByRole("button", { name: text.filter, exact: true }).click();
+      await page.getByRole("button", { name: text.addCondition }).click();
+      const condition = conditionAt(page, text, "1");
+      const field = condition.getByLabel(text.field, { exact: true });
+      const apply = page.getByRole("button", { name: text.apply });
+
+      await field.selectOption("parent");
+      await apply.click();
+      const search = condition.getByRole("searchbox", { name: text.searchItems });
+      await expect(search).toBeFocused();
+      await expect(search).toHaveAttribute("aria-invalid", "true");
+      await expect(search).toHaveAccessibleDescription(text.missing);
+      await expect(condition.getByText(text.missing)).toHaveCount(1);
+
+      await field.selectOption({ label: "Kickoff" });
+      await condition.getByRole("combobox", { name: text.value }).selectOption("moment");
+      await apply.click();
+      const moment = condition.getByLabel(text.moment, { exact: true });
+      await expect(moment).toBeFocused();
+      await expect(moment).toHaveAttribute("aria-invalid", "true");
+      await expect(moment).toHaveAccessibleDescription(new RegExp(text.missing));
+      await expect(condition.getByText(text.missing)).toHaveCount(1);
+      await moment.fill("2026-01-05T09:00");
+      await apply.click();
+      await expect(page.getByText(text.refused)).toHaveCount(0);
+      await expect(shownKeys(page)).toHaveCount(0);
+    });
+
+    test("offers an input for a value that a link leaves out", async ({ page, request }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      await createWorkplace(request, workspace, owner, [], () => [
+        { title: "Sign in" },
+        { title: "Search" },
+      ]);
+      await openWorkItems(page, owner, text, workspace.slug);
+      const condition = { field: "title", operator: "contains", operands: [] };
+      const filter = JSON.stringify({ all: [{ condition }] });
+      await page.goto(`/${workspace.slug}/work-items?${new URLSearchParams({ filter })}`);
+
+      const value = conditionAt(page, text, "1").getByLabel(text.value, { exact: true });
+      await expect(value).toHaveAttribute("aria-invalid", "true");
+      await expect(value).toHaveAccessibleDescription(text.missing);
+      await value.fill("Sign");
+      await page.getByRole("button", { name: text.apply }).click();
+      await expect(shownKeys(page)).toHaveText(["ATL-1"]);
+    });
+
+    test("says what is wrong with a whole filter, and marks no condition for it", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      await createWorkplace(request, workspace, owner, [], () => [{ title: "Sign in" }]);
+      await openWorkItems(page, owner, text, workspace.slug);
+      const condition = { field: "due_date", operator: "is_empty" };
+      const large = JSON.stringify({ all: Array.from({ length: 101 }, () => ({ condition })) });
+      await page.goto(`/${workspace.slug}/work-items?${new URLSearchParams({ filter: large })}`);
+
+      const panel = page.getByRole("group", { name: text.filter, exact: true });
+      const marked = panel.locator("[aria-invalid='true']");
+      await expect(marked).toHaveCount(1);
+      await expect(marked).toHaveAccessibleName(text.match);
+      await expect(marked).toHaveAccessibleDescription(text.tooLarge);
+      await expect(page.getByText(text.refused)).toBeVisible();
+      await page.getByRole("button", { name: text.remove("101") }).click();
+      await page.getByRole("button", { name: text.apply }).click();
+      await expect(shownKeys(page)).toHaveText(["ATL-1"]);
+
+      await page.goto(`/${workspace.slug}/work-items?filter=%7B%22all%22%3A%5B%5D%7D`);
+      await expect(marked).toHaveCount(1);
+      await expect(marked).toHaveAccessibleDescription(text.noConditions);
+      await expect(page.getByText(text.tooLarge)).toHaveCount(0);
+      await page.getByRole("button", { name: text.clear }).click();
+      await expect(shownKeys(page)).toHaveText(["ATL-1"]);
+      await expect(page).toHaveURL(/work-items$/);
+    });
+
+    test("marks a refused sort field in the address, and sorts by another one", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      await createWorkplace(request, workspace, owner, [], ({ priorities }) => [
+        { title: "Pay by card", priorityId: priorities.Low, dueDate: "2026-01-06" },
+        { title: "Sign in", priorityId: priorities.Low, dueDate: "2026-01-05" },
+        { title: "Search", priorityId: priorities.Urgent, dueDate: "2026-01-07" },
+      ]);
+      await openWorkItems(page, owner, text, workspace.slug);
+      await page.goto(`/${workspace.slug}/work-items?sort=priority,description`);
+
+      await expect(page.getByText(text.refused)).toBeVisible();
+      const first = page.getByRole("group", { name: text.sortField(1) });
+      const second = page.getByRole("group", { name: text.sortField(2) });
+      const refused = second.getByLabel(text.field, { exact: true });
+      await expect(refused).toHaveAttribute("aria-invalid", "true");
+      await expect(refused).toHaveAccessibleDescription(text.unsortable);
+      await expect(first.getByText(text.unsortable)).toHaveCount(0);
+
+      await refused.selectOption({ label: text.dueDate });
+      await expect(shownKeys(page)).toHaveText(["ATL-3", "ATL-2", "ATL-1"]);
+      await expect(page.getByText(text.unsortable)).toHaveCount(0);
+      await expect(page).toHaveURL(/sort=priority,due_date$/);
+    });
+
+    test("filters the work items of one project and of one list", async ({ page, request }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const { projectId, listId, priorities } = await createWorkplace(
+        request,
+        workspace,
+        owner,
+        [],
+        (choices) => [
+          { title: "Pay by card", priorityId: choices.priorities.Urgent },
+          { title: "Sign in", priorityId: choices.priorities.Low },
+        ],
+      );
+      const otherListId = await createList(request, workspace, owner, projectId, "Research");
+      const other = { listId: otherListId, title: "Search", priorityId: priorities.Urgent };
+      await createWorkItem(request, workspace, owner, other);
+      await openWorkItems(page, owner, text, workspace.slug);
+
+      await page.goto(`/${workspace.slug}/projects/ATL/work-items`);
+      await expect(shownKeys(page)).toHaveText(["ATL-3", "ATL-2", "ATL-1"]);
+      await page.getByRole("button", { name: text.filter, exact: true }).click();
+      await page.getByRole("button", { name: text.addCondition }).click();
+      await chooseValue(conditionAt(page, text, "1"), text, text.priority, "Urgent");
+      await page.getByRole("button", { name: text.apply }).click();
+      await expect(shownKeys(page)).toHaveText(["ATL-3", "ATL-1"]);
+
+      await page.goto(`/${workspace.slug}/lists/${listId}`);
+      await expect(shownKeys(page)).toHaveText(["ATL-2", "ATL-1"]);
+      await page.getByRole("button", { name: text.filter, exact: true }).click();
+      await page.getByRole("button", { name: text.addCondition }).click();
+      await chooseValue(conditionAt(page, text, "1"), text, text.priority, "Urgent");
+      await page.getByRole("button", { name: text.apply }).click();
+      await expect(shownKeys(page)).toHaveText(["ATL-1"]);
     });
 
     test("builds, changes and removes conditions with the keyboard alone", async ({

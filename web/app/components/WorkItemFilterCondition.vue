@@ -92,7 +92,7 @@ function chooseOperator(operator: ConditionOperator): void {
       <WorkItemFilterValue
         v-if="condition.operator !== 'is_empty' && condition.operator !== 'is_not_empty'"
         :key="field.key"
-        :model-value="condition.operands"
+        :model-value="listEditableOperands(condition)"
         :workspace-id="workspaceId"
         :place="place"
         :field="field"

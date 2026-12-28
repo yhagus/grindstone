@@ -6,7 +6,7 @@ import { asUser, createUser } from "./support/accounts";
 import type { Account } from "./support/accounts";
 import { cardsIn, dragCard, openLive } from "./support/boards";
 import { apiUrl } from "./support/environment";
-import { expectSubscribed } from "./support/liveUpdates";
+import { expectSubscribed, watchLiveLine } from "./support/liveUpdates";
 import { linkWorkItems } from "./support/relationships";
 import { createView } from "./support/savedViews";
 import { leaveTab, returnToTab } from "./support/session";
@@ -43,6 +43,11 @@ const THROTTLED = {
 
 function shownTitles(page: Page): Locator {
   return page.getByRole("main").locator("[data-item-id]");
+}
+
+/** The bar of a work item in a Gantt or Timeline. */
+function barOf(page: Page, title: string): Locator {
+  return page.getByRole("main").getByRole("link", { name: new RegExp(`^ATL-\\d+: ${title}, `) });
 }
 
 /** Counts the requests to the API from now on, those to `path` alone or all. */
@@ -289,6 +294,38 @@ test("checks again after the user's own check got no answer", async ({ browser, 
   await expect(shownTitles(page)).toHaveText(["Export works", "Secret plan"], { timeout: 20_000 });
 });
 
+test("loads the values of a property that the user adds once the API answers again", async ({
+  browser,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const field = {
+    key: "environment",
+    name: "Environment",
+    type: "select",
+    config: { options: [{ name: "Staging", color: "#0091ff" }] },
+  } as const;
+  const { listId } = await createWorkplace(request, workspace, owner, [field], ({ options }) => [
+    { title: "Sign in fails", customFields: { environment: options["Staging"] } },
+  ]);
+  const path = `/${workspace.slug}/lists/${listId}?properties=priority`;
+  const { page } = await openLive(browser, owner, path, ENGLISH);
+  const row = page.getByRole("main").getByRole("row").filter({ hasText: "Sign in fails" });
+  await expect(row).toBeVisible();
+  await page.waitForTimeout(1000);
+  const failed = countRequests(page, "/work-item-query");
+  await page.route(QUERY, (route) => route.abort());
+
+  await page.getByRole("button", { name: /^Properties: 1/ }).click();
+  await page.getByLabel("Add property").selectOption("Environment");
+  await expect.poll(failed).toBe(1);
+  await page.unroute(QUERY);
+  await expect(row).not.toContainText("Staging");
+
+  await expect(row).toContainText("Staging", { timeout: 20_000 });
+});
+
 test("says when the present state for the bulk edit cannot be loaded, and loads it with one request", async ({
   browser,
   request,
@@ -372,6 +409,86 @@ test("reads by itself only as often as the API allows, over all tabs", async ({
   // Each return also checks the session once, which nothing delays.
   expect(sent).toBeLessThanOrEqual(30 + 50);
 });
+
+test("still follows others in every tab right after several changes of the user's own", async ({
+  browser,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const teams = Array.from({ length: 40 }, (_, index) => `Team ${index + 1}`);
+  const field = {
+    key: "team",
+    name: "Team",
+    type: "select",
+    config: { options: teams.map((name) => ({ name, color: "#0091ff" })) },
+  } as const;
+  const { listId } = await createWorkplace(request, workspace, owner, [field], ({ options }) =>
+    teams.map((name) => ({
+      title: `Work of ${name}`,
+      startDate: "2026-03-10",
+      dueDate: "2026-03-12",
+      customFields: { team: options[name] },
+    })),
+  );
+  const path = `/${workspace.slug}/lists/${listId}?view=timeline&date=2026-03-10&group=team`;
+  const { page } = await openLive(browser, owner, path, ENGLISH);
+  const other = await page.context().newPage();
+  const otherLine = await watchLiveLine(other);
+  await other.goto(page.url());
+  await expectSubscribed(otherLine);
+  for (const tab of [page, other]) await expect(barOf(tab, "Work of Team 1")).toBeVisible();
+  // What the tabs read at the start comes to an end.
+  await page.waitForTimeout(1000);
+  const counts = [countRequests(page), countRequests(other)];
+
+  for (const team of ["Team 1", "Team 2", "Team 3", "Team 4"]) {
+    const bar = barOf(page, `Work of ${team}`);
+    await bar.press("Shift+ArrowRight");
+    await expect(bar).toHaveAccessibleName(/11 Mar 2026 to 13 Mar 2026$/);
+  }
+  await expect(barOf(other, "Work of Team 4")).toHaveAccessibleName(/11 Mar 2026 to 13 Mar 2026$/);
+  await changeWorkItem(request, workspace, owner, "ATL-5", { title: "Changed by others" });
+
+  for (const tab of [page, other]) {
+    await expect(barOf(tab, "Changed by others")).toBeVisible({ timeout: 5000 });
+  }
+  const sent = counts.reduce((sum, count) => sum + count(), 0);
+  // Of the 100 that the API allows in a minute, 4 save the changes.
+  expect(sent).toBeLessThanOrEqual(4 + 30);
+});
+
+for (const end of ["closed", "loaded again"] as const) {
+  test(`does not wait for what a tab was about to read before it was ${end}`, async ({
+    browser,
+    request,
+  }) => {
+    const team = await createTeam(request);
+    const { page, line } = await openTeam(browser, team);
+    await expect(shownTitles(page)).toHaveText(["Export is slow", "Secret plan"]);
+    const address = page.url();
+    const all = countRequests(page);
+    // Each of these asks for everything on the page again, until that has to wait.
+    for (let time = 0; time < 10; time++) {
+      line.deliver({ type: "refresh", workspaceId: team.workspace.id });
+      await page.waitForTimeout(400);
+    }
+    const before = all();
+    await page.waitForTimeout(500);
+    expect(all()).toBe(before);
+
+    const next = end === "closed" ? await page.context().newPage() : page;
+    const nextLine = end === "closed" ? await watchLiveLine(next) : line;
+    const connections = nextLine.addresses.length;
+    if (end === "closed") await page.close();
+    await next.goto(address);
+    await expectSubscribed(nextLine, connections + 1);
+    await expect(shownTitles(next)).toHaveText(["Export is slow", "Secret plan"]);
+    await changeWorkItem(request, team.workspace, team.owner, "ATL-2", { title: "Export works" });
+
+    await expect(shownTitles(next)).toHaveText(["Export works", "Secret plan"], { timeout: 8000 });
+  });
+}
 
 test("waits as long as the API says, while the user goes on", async ({ browser, request }) => {
   const team = await createTeam(request);

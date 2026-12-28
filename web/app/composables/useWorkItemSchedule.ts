@@ -20,6 +20,8 @@ export interface WorkItemSchedule {
   undatedCount: ComputedRef<number>;
   /** Whether work items of the range are on their way, so that others can be missing or stand for them. */
   isLoading: ComputedRef<boolean>;
+  /** Whether nothing is known of the present range and query yet. What is there comes from those before. */
+  isStarting: Readonly<Ref<boolean>>;
   /** Whether the range has more than this loads by itself. Say so, and offer `loadMoreDated()`. */
   hasMoreDated: ComputedRef<boolean>;
   loadMoreDated(): Promise<void>;
@@ -183,6 +185,7 @@ export function useWorkItemSchedule(
         datedPages.isStarting.value ||
         (datedParts.value?.some(({ isLoading }) => isLoading) ?? !datedPages.failure.value),
     ),
+    isStarting: datedPages.isStarting,
     hasMoreDated,
     async loadMoreDated() {
       const next = datedParts.value?.find(({ hasMore }) => hasMore);

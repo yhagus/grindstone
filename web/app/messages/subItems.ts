@@ -7,6 +7,8 @@ export const subItemMessages = defineMessages({
     progress: (finished: number, all: number) => `${finished} of ${all} finished`,
     hidden: (count: number) =>
       count === 1 ? "1 sub-item that you may not view" : `${count} sub-items that you may not view`,
+    /** Those that a list of names leaves out. */
+    more: (count: number) => (count === 1 ? "1 more sub-item" : `${count} more sub-items`),
     show: "Show the sub-items",
     create: {
       open: "Create sub-item",
@@ -18,7 +20,7 @@ export const subItemMessages = defineMessages({
       createdHidden: "The sub-item is created, but you may not view it.",
       discard: "Discard sub-item",
       discardQuestion: "Discard what you entered for the new sub-item?",
-      permissionLost: "You may no longer create sub-items here, so your input is not saved.",
+      permissionLost: "You can no longer create sub-items here, so your input is not saved.",
     },
     add: {
       open: "Add existing work item",
@@ -30,7 +32,7 @@ export const subItemMessages = defineMessages({
       moves: (parent: string) => `It leaves its present parent: ${parent}`,
       movesFromHidden: "It leaves its present parent, which you may not view.",
       added: (item: string) => `Added: ${item}`,
-      permissionLost: "You may no longer add sub-items here, so your choice is not saved.",
+      permissionLost: "You can no longer add sub-items here, so your choice is not saved.",
     },
     remove: {
       submit: "Take out",
@@ -54,7 +56,7 @@ export const subItemMessages = defineMessages({
       removeQuestion: "Take this work item out of its parent? It stays in its list.",
       removed: "The work item has no parent now.",
       permissionLost:
-        "You may no longer change the parent of this work item, so your choice is not saved.",
+        "You can no longer change the parent of this work item, so your choice is not saved.",
     },
     close: "Close form",
     discardInput: "Discard my input",
@@ -75,6 +77,7 @@ export const subItemMessages = defineMessages({
     none: "Tidak ada subitem.",
     progress: (finished: number, all: number) => `${finished} dari ${all} selesai`,
     hidden: (count: number) => `${count} subitem yang tidak dapat Anda lihat`,
+    more: (count: number) => `${count} subitem lainnya`,
     show: "Tampilkan subitem",
     create: {
       open: "Buat subitem",

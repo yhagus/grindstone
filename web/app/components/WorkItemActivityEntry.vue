@@ -20,7 +20,13 @@ const subItemTexts = useMessages(subItemMessages);
 const { formatCalendarDate, formatDateTime } = useDates();
 const describeFieldValue = useFieldValueTexts(props.workspaceId);
 
-const actor = computed(() => props.entry.actor.name ?? messages.value.details.deletedUser);
+const actor = computed(() => {
+  const { details, history } = messages.value;
+  // The cleanup of the Trash ends the parent of what stays, in nobody's name.
+  const unnamed =
+    props.entry.kind === "parent_changed" ? history.userOrCleanup : details.deletedUser;
+  return props.entry.actor.name ?? unnamed;
+});
 const action = computed(() => {
   const kinds: Partial<Record<string, string>> = messages.value.history.kinds;
   // The API can be newer than this build.

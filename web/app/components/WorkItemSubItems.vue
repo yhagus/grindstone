@@ -16,6 +16,7 @@ const props = defineProps<{
 const messages = useMessages(subItemMessages);
 const itemTexts = useMessages(workItemMessages);
 const { describeApiError } = useApiErrorMessages();
+const { formatDate } = useDates();
 const toItemLink = useWorkItemLink(props.workspace.slug);
 const section = useTemplateRef("section");
 const frame = useTemplateRef("frame");
@@ -27,11 +28,11 @@ watch(
   () => void reload(),
 );
 const { changeParent, explainRefusal } = useParentChange(props.workspace.id);
-const { canEditSubItems } = useSubItemRights(props.workspace.id, () => [
+const { can } = useWorkItemRights(props.workspace.id, ["work_item.edit_sub_items"], () => [
   props.item,
   ...(subItems.value?.items ?? []),
 ]);
-const canEdit = computed(() => canEditSubItems(props.item));
+const canEdit = computed(() => can("work_item.edit_sub_items", props.item));
 
 /** What the user did last, which is read out. The API does not name a sub-item that they may not view. */
 const outcome = shallowRef<{ kind: "created" | "added" | "removed" | "gone"; item?: string }>();
@@ -85,7 +86,7 @@ async function add(subItem: WorkItem): Promise<void> {
 }
 
 function canRemove(subItem: WorkItem): boolean {
-  return canEdit.value && canEditSubItems(subItem);
+  return canEdit.value && can("work_item.edit_sub_items", subItem);
 }
 
 async function remove(subItem: WorkItem): Promise<void> {
@@ -157,6 +158,9 @@ props.openItem.registerSectionControls("sub_items", async () => {
               </NuxtLink>
               <p class="flex flex-wrap gap-x-3 text-muted-foreground">
                 <WorkItemStatus :status="subItem.status" class="text-foreground" />
+                <span v-if="subItem.archivedAt">
+                  {{ itemTexts.list.archived(formatDate(subItem.archivedAt)) }}
+                </span>
                 <span v-if="subItem.assignees?.length" class="min-w-0 wrap-anywhere">
                   {{
                     itemTexts.list.assignees(subItem.assignees.map(({ name }) => name).join(", "))

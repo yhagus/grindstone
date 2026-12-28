@@ -57,6 +57,25 @@ const knownPeople = computed(() => {
   return defaultAssignee ? [...people, defaultAssignee] : people;
 });
 
+/** Whether the creation is on its way. Nobody types meanwhile, because the answer empties the form. */
+const isSending = ref(false);
+
+/** Sends the creation, and leads back to the field that had the focus when that fails. */
+async function sendCreation(send: () => Promise<WorkItem>): Promise<WorkItem> {
+  const { activeElement } = document;
+  isSending.value = true;
+  try {
+    return await (props.sendInTurn ? props.sendInTurn(send) : send());
+  } catch (refusal) {
+    isSending.value = false;
+    await nextTick();
+    if (activeElement instanceof HTMLElement) activeElement.focus();
+    throw refusal;
+  } finally {
+    isSending.value = false;
+  }
+}
+
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (props.isLocked) return;
   const params = { path: { workspaceId: props.workspaceId } };
@@ -68,7 +87,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   const send = () =>
     unwrap($api.POST("/api/v1/workspaces/{workspaceId}/work-items", { params, body }));
   try {
-    const item = await (props.sendInTurn ? props.sendInTurn(send) : send());
+    const item = await sendCreation(send);
     discard();
     props.finish(item);
   } catch (refusal) {
@@ -165,108 +184,110 @@ function chooseAssignees(assignees: readonly string[]): void {
       {{ messages.list.parent(nameWorkItem(draftParent)) }}
     </p>
 
-    <TextField
-      :model-value="content.title"
-      :label="messages.fields.title"
-      name="title"
-      autocomplete="off"
-      :error="errors.title"
-      @update:model-value="change({ title: $event })"
-    />
-    <SelectField
-      :model-value="content.statusId"
-      :name="messages.fields.status"
-      :options="statuses"
-      :hint="messages.create.statusHint"
-      :error="errors.statusId"
-      @update:model-value="change({ statusId: $event })"
-    />
-    <SelectField
-      v-if="form.types.length > 0"
-      :model-value="content.typeId"
-      :name="messages.fields.typeId"
-      :options="types"
-      :error="errors.typeId"
-      @update:model-value="change({ typeId: $event })"
-    />
-    <p v-else class="text-sm text-muted-foreground">{{ messages.create.noTypes }}</p>
-    <SelectField
-      v-if="canSet('priorityId')"
-      :model-value="content.priorityId"
-      :name="messages.fields.priorityId"
-      :options="priorities"
-      :error="errors.priorityId"
-      @update:model-value="change({ priorityId: $event })"
-    />
-    <TextAreaField
-      v-if="canSet('description')"
-      :model-value="content.description"
-      :label="messages.fields.description"
-      name="description"
-      :error="errors.description"
-      @update:model-value="change({ description: $event })"
-    />
-    <WorkItemPeopleInput
-      v-if="canSet('assignees')"
-      :assignees="content.assignees"
-      :primary-id="content.primaryAssigneeId"
-      :workspace-id="workspaceId"
-      :list-id="listId"
-      can-edit-assignees
-      :can-edit-primary="canSet('primaryAssigneeId')"
-      :known="knownPeople"
-      :errors="errors"
-      @update:assignees="chooseAssignees"
-      @update:primary-id="change({ primaryAssigneeId: $event })"
-    />
-    <div class="grid items-start gap-5 sm:grid-cols-2">
+    <fieldset :disabled="isSending" class="min-w-0 space-y-5">
       <TextField
-        v-if="canSet('startDate')"
-        :model-value="content.startDate"
-        :label="messages.fields.startDate"
-        name="startDate"
-        type="date"
-        :error="errors.startDate"
-        @update:model-value="change({ startDate: $event })"
+        :model-value="content.title"
+        :label="messages.fields.title"
+        name="title"
+        autocomplete="off"
+        :error="errors.title"
+        @update:model-value="change({ title: $event })"
+      />
+      <SelectField
+        :model-value="content.statusId"
+        :name="messages.fields.status"
+        :options="statuses"
+        :hint="messages.create.statusHint"
+        :error="errors.statusId"
+        @update:model-value="change({ statusId: $event })"
+      />
+      <SelectField
+        v-if="form.types.length > 0"
+        :model-value="content.typeId"
+        :name="messages.fields.typeId"
+        :options="types"
+        :error="errors.typeId"
+        @update:model-value="change({ typeId: $event })"
+      />
+      <p v-else class="text-sm text-muted-foreground">{{ messages.create.noTypes }}</p>
+      <SelectField
+        v-if="canSet('priorityId')"
+        :model-value="content.priorityId"
+        :name="messages.fields.priorityId"
+        :options="priorities"
+        :error="errors.priorityId"
+        @update:model-value="change({ priorityId: $event })"
+      />
+      <TextAreaField
+        v-if="canSet('description')"
+        :model-value="content.description"
+        :label="messages.fields.description"
+        name="description"
+        :error="errors.description"
+        @update:model-value="change({ description: $event })"
+      />
+      <WorkItemPeopleInput
+        v-if="canSet('assignees')"
+        :assignees="content.assignees"
+        :primary-id="content.primaryAssigneeId"
+        :workspace-id="workspaceId"
+        :list-id="listId"
+        can-edit-assignees
+        :can-edit-primary="canSet('primaryAssigneeId')"
+        :known="knownPeople"
+        :errors="errors"
+        @update:assignees="chooseAssignees"
+        @update:primary-id="change({ primaryAssigneeId: $event })"
+      />
+      <div class="grid items-start gap-5 sm:grid-cols-2">
+        <TextField
+          v-if="canSet('startDate')"
+          :model-value="content.startDate"
+          :label="messages.fields.startDate"
+          name="startDate"
+          type="date"
+          :error="errors.startDate"
+          @update:model-value="change({ startDate: $event })"
+        />
+        <TextField
+          v-if="canSet('dueDate')"
+          :model-value="content.dueDate"
+          :label="messages.fields.dueDate"
+          name="dueDate"
+          type="date"
+          :error="errors.dueDate"
+          @update:model-value="change({ dueDate: $event })"
+        />
+      </div>
+      <WorkItemLabelsInput
+        v-if="canSet('labelIds')"
+        :model-value="content.labelIds"
+        :labels="form.labels"
+        :error="errors.labelIds"
+        @update:model-value="change({ labelIds: [...$event] })"
       />
       <TextField
-        v-if="canSet('dueDate')"
-        :model-value="content.dueDate"
-        :label="messages.fields.dueDate"
-        name="dueDate"
-        type="date"
-        :error="errors.dueDate"
-        @update:model-value="change({ dueDate: $event })"
+        v-if="canSet('reviewLink')"
+        :model-value="content.reviewLink"
+        :label="messages.fields.reviewLink"
+        name="reviewLink"
+        type="url"
+        autocomplete="off"
+        :hint="messages.reviewLinkHint"
+        :error="errors.reviewLink"
+        @update:model-value="change({ reviewLink: $event })"
       />
-    </div>
-    <WorkItemLabelsInput
-      v-if="canSet('labelIds')"
-      :model-value="content.labelIds"
-      :labels="form.labels"
-      :error="errors.labelIds"
-      @update:model-value="change({ labelIds: [...$event] })"
-    />
-    <TextField
-      v-if="canSet('reviewLink')"
-      :model-value="content.reviewLink"
-      :label="messages.fields.reviewLink"
-      name="reviewLink"
-      type="url"
-      autocomplete="off"
-      :hint="messages.reviewLinkHint"
-      :error="errors.reviewLink"
-      @update:model-value="change({ reviewLink: $event })"
-    />
-    <DescribedFieldInput
-      v-for="{ field, isRequired } in customFields"
-      :key="field.id"
-      :model-value="readCustomValue(field)"
-      :field="field"
-      :is-required="isRequired"
-      :list-id="listId"
-      :error="explainCustomField(field)"
-      @update:model-value="changeCustomField(field, $event)"
-    />
+      <DescribedFieldInput
+        v-for="{ field, isRequired } in customFields"
+        :key="field.id"
+        :model-value="readCustomValue(field)"
+        :field="field"
+        :is-required="isRequired"
+        :list-id="listId"
+        :error="explainCustomField(field)"
+        @update:model-value="changeCustomField(field, $event)"
+      />
+    </fieldset>
 
     <slot />
     <Button

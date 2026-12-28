@@ -87,6 +87,9 @@ type WorkItemTemplateWriter interface {
 	// WorkflowWithStatus returns the workflow of the workspace that has the status with id,
 	// or NotFound.
 	WorkflowWithStatus(ctx context.Context, workspaceID, id string) (Workflow, error)
+	// CountWorkItemTemplates returns how many the project has, or the workspace for itself when
+	// projectID is empty.
+	CountWorkItemTemplates(ctx context.Context, workspaceID, projectID string) (int, error)
 	InsertWorkItemTemplate(ctx context.Context, t WorkItemTemplate) error
 	// UpdateWorkItemTemplate stores the name, the description and the values of t.
 	UpdateWorkItemTemplate(ctx context.Context, t WorkItemTemplate) error
@@ -236,11 +239,11 @@ func (uc WorkItemTemplateUsecase) Create(ctx context.Context, actor Actor, works
 		if err := p.project.requireActive(); err != nil {
 			return err
 		}
-		present, err := w.WorkItemTemplates(ctx, workspace.ID, named(t.ProjectID))
+		count, err := w.CountWorkItemTemplates(ctx, workspace.ID, t.ProjectID)
 		if err != nil {
 			return err
 		}
-		if len(slices.DeleteFunc(present, func(other WorkItemTemplate) bool { return other.ProjectID != t.ProjectID })) >= maxTemplates {
+		if count >= maxTemplates {
 			return ChoiceLimit
 		}
 		values := t.Values

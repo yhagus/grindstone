@@ -154,6 +154,8 @@ for (const text of COMMENT_LANGUAGES) {
       await expect(adaPage.getByRole("menuitem")).toHaveText([
         text.actions.edit,
         text.actions.pin,
+        text.assign,
+        text.convert,
         text.actions.remove,
       ]);
 

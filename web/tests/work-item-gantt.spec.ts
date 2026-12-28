@@ -7,6 +7,7 @@ import { apiUrl } from "./support/environment";
 import { createKind, deleteKind, linkWorkItems, readKind } from "./support/relationships";
 import { createView, readView } from "./support/savedViews";
 import { submitSignInForm } from "./support/signIn";
+import { expectTouchTargets } from "./support/targets";
 import {
   changeWorkItem,
   createManyWorkItems,
@@ -94,9 +95,9 @@ function chartOf(page: Page): Locator {
 }
 
 /** The bar of a work item, or the sign for its only date, with the dates that it says. */
-function barOf(page: Page, title: string, dates?: string): Locator {
-  const name = dates === undefined ? new RegExp(`^${title}, `) : `${title}, ${dates}`;
-  return chartOf(page).getByRole("link", { name, exact: true });
+function barOf(page: Page, title: string, dates = ".*"): Locator {
+  const name = new RegExp(`^ATL-\\d+: ${title}, \\w+, ${dates}$`);
+  return chartOf(page).getByRole("link", { name });
 }
 
 function undatedOf(page: Page, text: Text): Locator {
@@ -162,7 +163,7 @@ async function endOf(page: Page, title: string, end: "startDate" | "dueDate"): P
   await barOf(page, title).hover();
   return chartOf(page)
     .locator("[data-bar]")
-    .filter({ has: page.getByRole("link", { name: new RegExp(`^${title}, `) }) })
+    .filter({ has: page.getByRole("link", { name: new RegExp(`: ${title}, `) }) })
     .locator(`[data-end=${end}]`);
 }
 
@@ -204,6 +205,22 @@ async function readLinkId(
     const [link] = await answer.json();
     return link.id;
   });
+}
+
+/** Collects from now on what the live regions of the page say about days of March. */
+async function collectAnnouncements(page: Page): Promise<() => Promise<string[]>> {
+  const collected = await page.evaluateHandle(() => {
+    const texts: string[] = [];
+    new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        const element = target instanceof Element ? target : target.parentElement;
+        const said = element?.closest("[role=status]")?.textContent?.trim() ?? "";
+        if (said.includes(" Mar 2026") && said !== texts.at(-1)) texts.push(said);
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    return texts;
+  });
+  return () => collected.jsonValue();
 }
 
 for (const text of LANGUAGES) {
@@ -250,13 +267,13 @@ for (const text of LANGUAGES) {
       await page.reload();
       const flyers = barOf(page, "Print flyers");
       await expect(flyers).toHaveAccessibleName(
-        `Print flyers, ${text.span("9 Mar 2026", "13 Mar 2026")}`,
+        `ATL-1: Print flyers, Pending, ${text.span("9 Mar 2026", "13 Mar 2026")}`,
       );
 
       // It was taken at its middle, the 11th, so both dates move by five days.
       await dragToDay(page, flyers, "2026-03-16");
       await expect(flyers).toHaveAccessibleName(
-        `Print flyers, ${text.span("14 Mar 2026", "18 Mar 2026")}`,
+        `ATL-1: Print flyers, Pending, ${text.span("14 Mar 2026", "18 Mar 2026")}`,
       );
       await expect(flyers).toBeFocused();
       await expect(calendarDay("2026-03-14", "Print flyers")).toBeVisible();
@@ -265,7 +282,7 @@ for (const text of LANGUAGES) {
       await expect(calendarDay("2026-03-23", "Print flyers")).toBeVisible();
       await dragToDay(page, await endOf(page, "Pay the deposit", "startDate"), "2026-03-17");
       await expect(barOf(page, "Pay the deposit")).toHaveAccessibleName(
-        new RegExp(`${text.span("1[78] Mar 2026", "20 Mar 2026")}$`),
+        `ATL-3: Pay the deposit, Pending, ${text.span("17 Mar 2026", "20 Mar 2026")}`,
       );
 
       await dragToDay(
@@ -280,7 +297,7 @@ for (const text of LANGUAGES) {
       const { keyboard } = page;
       await keyboard.press("Shift+ArrowRight");
       await keyboard.press("Shift+ArrowRight");
-      await keyboard.press("Control+Shift+ArrowLeft");
+      await keyboard.press("Alt+Shift+ArrowUp");
       await expect(barOf(page, "Book a room", text.span("6 Mar 2026", "7 Mar 2026"))).toBeFocused();
       await keyboard.press("Alt+Shift+ArrowRight");
       await expect(calendarDay("2026-03-06", "Book a room")).toBeVisible();
@@ -333,8 +350,12 @@ for (const text of LANGUAGES) {
         `Blocked by ATL-2: Write texts (${text.span("2 Mar 2026", "10 Mar 2026")}). ${text.contradicted} ` +
           `Depends on ATL-3: Order paper (${text.due("2 Feb 2026")}).`,
       );
-      await expect(barOf(page, "Hand out")).toHaveAccessibleDescription(
-        `ATL-4: Hand out · ${text.due("16 Mar 2026")} · Pending`,
+      // The dependencies come in addition, and take no place of what the bar says itself.
+      await expect(barOf(page, "Print flyers")).toHaveAccessibleName(
+        `ATL-1: Print flyers, Pending, ${text.span("9 Mar 2026", "12 Mar 2026")}`,
+      );
+      await expect(barOf(page, "Hand out")).toHaveAccessibleName(
+        `ATL-4: Hand out, Pending, ${text.due("16 Mar 2026")}`,
       );
 
       // Somebody else makes room for it and adds another one, and nothing was reloaded.
@@ -462,7 +483,7 @@ for (const text of LANGUAGES) {
       const refusal = page.getByRole("alert").filter({ hasText: text.refused });
       await expect(refusal).toContainText(text.changed);
       await expect(flyers).toHaveAccessibleName(
-        `Print flyers, ${text.span("10 Mar 2026", "13 Mar 2026")}`,
+        `ATL-1: Print flyers, Pending, ${text.span("10 Mar 2026", "13 Mar 2026")}`,
       );
       await expect(flyers).toBeFocused();
       const kept = await readWorkItem(request, workspace, owner, "ATL-1");
@@ -607,10 +628,80 @@ for (const text of LANGUAGES) {
       ]);
       await expect(chartOf(page).locator("[data-link]")).toHaveCount(0);
       await expect(page.getByText(text.total(1), { exact: true })).toBeVisible();
-      await expect(barOf(page, "Print flyers")).toHaveAccessibleDescription(
-        `ATL-1: Print flyers · ${text.span("9 Mar 2026", "12 Mar 2026")} · Pending`,
-      );
+      await expect(barOf(page, "Print flyers")).toHaveAccessibleDescription("");
       await expect(page.getByRole("main")).not.toContainText("Book a room");
+    });
+
+    test("says where the keys lead before it is saved, once for a held key", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const { listId } = await createWorkplace(request, workspace, owner, [], () => [
+        { title: "Print flyers", startDate: "2026-03-10", dueDate: "2026-03-11" },
+      ]);
+      const path = `/${workspace.slug}/lists/${listId}?view=gantt&gantt=day&date=2026-03-14`;
+      await openGantt(page, owner, text, path);
+      const announced = await collectAnnouncements(page);
+      const { keyboard } = page;
+      await barOf(page, "Print flyers").focus();
+      await keyboard.press("Shift+ArrowRight");
+      await expect.poll(announced).toEqual([text.span("11 Mar 2026", "12 Mar 2026")]);
+      await keyboard.press("Escape");
+      await expect
+        .poll(announced)
+        .toEqual([
+          text.span("11 Mar 2026", "12 Mar 2026"),
+          text.span("10 Mar 2026", "11 Mar 2026"),
+        ]);
+
+      // The browser repeats a held key.
+      await keyboard.down("Shift");
+      for (let repeat = 0; repeat < 8; repeat++) await keyboard.down("ArrowRight");
+      await keyboard.up("ArrowRight");
+      await keyboard.up("Shift");
+      const end = text.span("18 Mar 2026", "19 Mar 2026");
+      await expect.poll(async () => (await announced()).slice(2)).toEqual([end, `ATL-1: ${end}`]);
+      const stored = await readWorkItem(request, workspace, owner, "ATL-1");
+      expect([stored.startDate, stored.dueDate]).toEqual(["2026-03-18", "2026-03-19"]);
+    });
+
+    test("shows the state of each bar with a sign, however short it is", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const { listId } = await createWorkplace(request, workspace, owner, [], () => [
+        { title: "Print flyers", startDate: "2026-03-10", dueDate: "2026-03-10" },
+        { title: "Write texts", dueDate: "2026-03-20" },
+      ]);
+      const path = `/${workspace.slug}/lists/${listId}?view=gantt&gantt=month&date=2026-03-14`;
+      await openGantt(page, owner, text, path);
+      for (const title of ["Print flyers", "Write texts"]) {
+        const sign = barOf(page, title).locator("[data-effect=not_started]");
+        await expect(sign).toBeVisible();
+        expect((await boxOf(sign)).width).toBeGreaterThanOrEqual(12);
+      }
+    });
+
+    test.describe("by touch on a tablet", () => {
+      test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } });
+
+      test("has targets for a finger that keep apart", async ({ page, request }) => {
+        const owner = await createUser(request, ["user"]);
+        const workspace = await createWorkspace(request, owner);
+        const { listId } = await createWorkplace(request, workspace, owner, [], () => [
+          { title: "Print flyers", startDate: "2026-03-10", dueDate: "2026-03-11" },
+          { title: "Write texts", startDate: "2026-03-10", dueDate: "2026-03-10" },
+          { title: "Pay the deposit", dueDate: "2026-03-20" },
+        ]);
+        const path = `/${workspace.slug}/lists/${listId}?view=gantt&gantt=month&date=2026-03-10`;
+        await openGantt(page, owner, text, path);
+        await expect(chartOf(page).locator("[data-bar]")).toHaveCount(3);
+        await expectTouchTargets(chartOf(page).locator("[data-bar] a, [data-bar] [data-end]"));
+      });
     });
 
     test.describe("by touch on a phone", () => {
@@ -654,7 +745,7 @@ for (const text of LANGUAGES) {
         const flyers = barOf(page, "Print flyers");
         await dragByTouch(client, page, flyers, 2);
         await expect(flyers).toHaveAccessibleName(
-          `Print flyers, ${text.span("13 Mar 2026", "15 Mar 2026")}`,
+          `ATL-1: Print flyers, Pending, ${text.span("13 Mar 2026", "15 Mar 2026")}`,
         );
         await dragByTouch(client, page, await endOf(page, "Print flyers", "dueDate"), 1);
         await expect
@@ -679,7 +770,7 @@ for (const text of LANGUAGES) {
         await expect(refusal).toContainText(text.forbidden);
         await expect(refusal).toBeInViewport();
         await expect(flyers).toHaveAccessibleName(
-          `Print flyers, ${text.span("13 Mar 2026", "16 Mar 2026")}`,
+          `ATL-1: Print flyers, Pending, ${text.span("13 Mar 2026", "16 Mar 2026")}`,
         );
         await expect(flyers).toBeFocused();
         const kept = await readWorkItem(request, workspace, owner, "ATL-1");

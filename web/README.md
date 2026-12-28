@@ -131,7 +131,7 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
 - `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. `visibleAnywhereTo` lists those that are enough in a single project, folder or list too. Both only leave the link out. The page still has to explain a refusal, because its address can be opened directly.
 - `isFrequent` puts it into the bottom navigation, which has room for four.
-- Give links and buttons of the frame and of the pages of a workspace the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger. Fields and drop-down lists have it already.
+- Give links and buttons of the frame and of the pages of a workspace the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger. Fields and drop-down lists have it already. What has its place from a script, such as a bar in a chart, asks `useHasLargeTargets()` for the same.
 
 The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay on the device, below `account:` like the copies in [Preferences](#preferences), so the next user of the device starts with the defaults.
 
@@ -267,7 +267,7 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 - `subscribed` comes after each connection. What was read before can be out of date. `untilSubscribed()` lets a first read wait for that, one second at most.
 - Pages with settings do not listen, because their forms compare what the user saw with what is there. They notice a lost membership with their next request.
 
-`authenticateSocket()` of the session writes the access token into the connection, so that no other code sees it, and renews it before it expires. The connection ends with the session and with the identity, and a new one begins for the next. After an interruption it tries again after 2 to 30 seconds, at random, and at once when the network or the user returns. Meanwhile `<LiveNotice>` says that changes of others may be missing. It checks every minute whether the API still answers, because the browser tells nobody about pings.
+`authenticateSocket()` of the session writes the access token into the connection, so that no other code sees it, and renews it before it expires. The connection ends with the session and with the identity, and a new one begins for the next. After an interruption it tries again after 2 to 30 seconds, at random, and at once when the network or the user returns. Meanwhile `<LiveNotice>` says that changes of others may be missing. Closing that returns the focus to where the user was. It checks every minute whether the API still answers, because the browser tells nobody about pings.
 
 ### Roles
 
@@ -371,7 +371,7 @@ The List is `<WorkItemRows>`. Only the rows near the screen are on the page, wit
 The Spreadsheet is `<WorkItemGrid>`, one grid for all groups, which scrolls by itself in both directions. The box, the key and the title stay in sight, and so do the names of the columns.
 
 - `useWorkItemGridWindow()` decides which rows and columns are on the page, and where. All rows have the same height, which depends only on the pointer and the width of the screen. What comes or goes above the part in sight leaves that where it is.
-- `useWorkItemGridFocus()` follows the ARIA grid pattern: the arrow keys, Home, End, Page Up and Page Down. Ctrl with Home or End goes to the first or last cell. One cell is a stop for Tab. The focus goes to the control in a cell, or to the cell without one, so Enter does what the control does, and in a cell that nobody edits it opens the work item. F2 edits, also the title. The keys J and K move to the same column of another work item.
+- `useWorkItemGridFocus()` follows the ARIA grid pattern: the arrow keys, Home, End, Page Up and Page Down. Ctrl with Home or End goes to the first or last cell. One cell is a stop for Tab. The focus goes to the control in a cell, or to the cell without one, so Enter does what the control does, and in a cell that nobody edits it opens the work item. F2 edits, also the title. For the mouse and for fingers, the title has a button that does the same. The keys J and K move to the same column of another work item.
 - The columns are the `properties` of the view in their order. Dragging the name of a column moves it, and so do its menu and Shift with an arrow key. `arrangeProperties()` of `useWorkItemContext()` puts the order into the view. The widths come from `findColumnWidth()`, because a view cannot store them yet.
 - A layout with cells exposes `focusPlace()`, so that the focus returns to the same cell after the details close.
 
@@ -386,18 +386,18 @@ The Board is `<WorkItemBoard>`, one column for each group, which scrolls by itse
 
 The Calendar is `<WorkItemCalendarLayout>`: the days of a month or week, a list for the chosen day and one for the work items without dates. The view keeps the scale in `definition.options.calendar`, and `?date=` names the period while that is not the present one, so a saved view opens at today. Weeks begin as the user likes it, and today is that of their time zone.
 
-- `useShownPeriod()` reads the period from the address, for every layout over time. `useCalendarPeriod()` has the period and the day that the user is at. `<WorkItemCalendarGrid>` draws the days with one stop for Tab and the keys of the ARIA grid pattern, and `layOutWeek()` of `app/utils/workItemCalendar.ts` puts the bars into lanes. A narrow screen shows a number for each day in place of the bars.
+- `useShownPeriod()` reads the period from the address, for every layout over time. `useCalendarPeriod()` has the period and the day that the user is at. `<WorkItemCalendarGrid>` draws the days with one stop for Tab and the keys of the ARIA grid pattern, and `layOutWeek()` of `app/utils/workItemCalendar.ts` puts the bars into lanes. A narrow screen shows a number for each day in place of the bars. For a finger, the bars are higher, and a day has fewer of them before "more".
 - `focusPlace()` of the layout finds a work item again wherever it is now: as a bar, in the list of its day or in that without dates. The focus follows a work item that gets other dates, also from somebody else.
 
 The Gantt is `<WorkItemGantt>`: a row for each work item, below its group if there are groups, and the relationships that say an order as lines between them. Without a chosen order, whatever starts first comes first. The view keeps the scale and the drawn kinds in `definition.options.gantt`. A month has a column for each day, a quarter for each week and a year for each month.
 
 - `useWorkItemDependencies()` asks for the links of the loaded work items and for the work items at the other ends that the view does not show. The API leaves out every link with a work item that the user may not view, and so does the page once it knows only one end. Nothing counts or hints at the others.
 - `listDependencies()` in `app/utils/workItemDependencies.ts` says which end comes first. Without a choice in the view, these are the kinds with the fixed keys `blocks` and `depends_on`. An order is contradicted when the second work item starts before the last day of the first one. That gets another line, a sign and a text, and nobody is kept from it.
-- `<WorkItemDependencies>` lists them for one work item, for fingers and screen readers too. The bar has the same as its description.
+- `<WorkItemDependencies>` lists them for one work item, for fingers and screen readers too. The bar has the same as its description, in addition to its name.
 
 The Timeline is `<WorkItemTimeline>`: a row for each value of the field that groups the work items, which are the assignees until somebody chooses another one, and a row for those without a value. The view keeps the scale in `definition.options.timeline`. A week has a column for each day, a month for each week and a quarter for each month.
 
-- `listTimelineRows()` in `app/utils/workItemTimeline.ts` puts bars on the same days into lanes and counts the work items of each row in each column. One with several assignees counts for each of them, and once in the first row, which is about all.
+- `listTimelineRows()` in `app/utils/workItemTimeline.ts` puts bars on the same days into lanes, and those that are too near each other to be told apart with the pointer. It counts the work items of each row in each column. One with several assignees counts for each of them, and once in the first row, which is about all.
 - The numbers come only from what the API shows to the user. There are none while something loads, and `≥` or `?` stands where more work items exist than are loaded. The number of the whole period is that of the API.
 - A work item whose assignees the user may not view is in the row without a value. Somebody who may view them nowhere gets that row alone, because the API refuses to group by them.
 - Moving a bar changes dates and never the row. `<WorkItemTimelineItems>` lists a row with a button for the dates of each work item, for whoever does not drag.
@@ -405,10 +405,11 @@ The Timeline is `<WorkItemTimeline>`: a row for each value of the field that gro
 A chart over time has three parts, of which another layout writes only the outer one:
 
 - `<TimeChart>` draws `ChartRow`s from `app/utils/timeChart.ts` with bars over days. A row can have several bars, each in a lane. `useTimeChartWindow()` decides which rows and days are on the page. The slot `name` names a row, beside the days or above its bars on a narrow screen.
+- `<TimeChartBar>` shows the status with `<StatusEffectIcon>` too, because color alone says nothing to many people. `useItemBarName()` has the name of a bar, also in the Calendar: key, title, status and dates. What a pointer hits is at least 24 pixels wide, and 44 for a finger, however short the bar is. The handles of the dates stand beside it, or over its ends where another bar is near. A short bar there has none.
 - `<WorkItemScheduleChart>` puts the list of work items without dates beside it and changes dates: by dragging a bar or one of its ends, with `useKeyboardDates()` and with the editor. It exposes the whole `WorkItemLayoutControl`, which the layout hands on with `passLayoutControl()`.
 - The layout calls `useWorkItemSchedule()`, with `readGroupBy` for groups, makes the rows and names them. `useChartPeriod()` has the shown period, its title and the way to the next one. The scales are in `GANTT_SCALES` and `TIMELINE_SCALES`. A row with `hasColumnTexts` has a line above its bars for the slot `column`.
 
-On a bar, Shift with the left or right arrow moves both dates by a day, Alt and Shift only the due date, and Ctrl and Shift only the start date. Presses in quick succession are saved together after a pause, or at once when the user leaves, and Escape takes them back until then. The browser asks before it closes a tab in which a change still waits for the answer to the one before. F2 opens the editor, and Enter the work item.
+On a bar, Shift with the left or right arrow moves both dates by a day, Alt and Shift with one of them only the due date, and Alt and Shift with the up or down arrow only the start date. Ctrl with an arrow is no choice, because macOS goes to another desktop with it, also with Shift. A live region says the dates once the presses pause, with `useSettledText()`, so a held key is announced once. Presses in quick succession are saved together after a pause, or at once when the user leaves, and Escape takes them back until then. The browser asks before it closes a tab in which a change still waits for the answer to the one before. F2 opens the editor, and Enter the work item.
 
 These parts are for every layout that shows work items over time:
 
@@ -417,6 +418,7 @@ These parts are for every layout that shows work items over time:
 - `useWorkItemReschedule()` saves other dates. They show at once, and a refusal brings back the stored ones and puts the reason into `refusals`, for `<WorkItemRescheduleNotices>`, where the user tries again on the present state. A change of the dates that the user did not see is never replaced.
 - `useScheduleChanges()` holds the open editor, goes along with a work item that leaves the shown days and says where the focus goes.
 - `<WorkItemScheduleEditor>` changes dates without dragging, `<WorkItemScheduleList>` shows work items with a button for it, `<WorkItemUndatedList>` those without dates, and `usePointerDrag()` drags anything with a mouse or a finger. Both ways end in `reschedule()`.
+- A button that shows more work items goes with the last ones. `useShowMore()` then moves the focus to the first one that came.
 
 `<WorkItemCell>` shows one property of a work item, for a row as for a spreadsheet, and opens `<WorkItemCellEditor>` for whoever may change it. That holds the editor of the details in a popover, through `<WorkItemPropertyEditor>`. Closing it saves, and an edit that was refused keeps it open with the reason, the input and the present value.
 

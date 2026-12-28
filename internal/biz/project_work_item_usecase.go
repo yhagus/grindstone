@@ -2,6 +2,7 @@ package biz
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -54,7 +55,8 @@ func readWorkItemSettings(ctx context.Context, r workItemSettingsReader, p Proje
 	if settings.Labels, err = r.Labels(ctx, p.WorkspaceID, p.ID); err != nil {
 		return WorkItemSettings{}, err
 	}
-	return settings, nil
+	settings.Scale, err = projectScale(ctx, r, p)
+	return settings, err
 }
 
 // SelectTypes stores which types the project offers, as the actor last saw the project at
@@ -81,6 +83,41 @@ func (uc WorkItemSettingsUsecase) SelectTypes(ctx context.Context, actor Actor, 
 			return err
 		}
 		if err := w.SelectTypes(ctx, p.WorkspaceID, p.ID, s); err != nil {
+			return err
+		}
+		if p, err = w.Project(ctx, p.WorkspaceID, p.ID); err != nil {
+			return err
+		}
+		saved, err = readWorkItemSettings(ctx, w, p)
+		return err
+	})
+	if err != nil {
+		return WorkItemSettings{}, err
+	}
+	return saved, nil
+}
+
+// SelectScale lets the project estimate with the scale with scaleID, or not at all when that
+// is empty, as the actor last saw the project at from. Work items keep their estimates in the
+// former scale, which count again once the project has it again. It returns ProjectChanged when
+// the project is no longer like that, and UnknownEstimationScale.
+func (uc WorkItemSettingsUsecase) SelectScale(ctx context.Context, actor Actor, workspaceID, projectID string, from time.Time, scaleID string) (_ WorkItemSettings, err error) {
+	projectID, scaleID = strings.ToLower(projectID), strings.ToLower(scaleID)
+	event := AuditEvent{Action: AuditProjectEstimationSelect, TargetType: TargetWorkspace, TargetID: workspaceID,
+		Details: map[string]any{"project_id": projectID, "scale_id": scaleID}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	var saved WorkItemSettings
+	err = uc.manage(ctx, actor, workspaceID, projectID, func(w WorkItemSettingsWriter, p Project) error {
+		if !sameRevision(from, p.UpdatedAt) {
+			return ProjectChanged
+		}
+		p.EstimationScaleID = scaleID
+		if _, err := projectScale(ctx, w, p); errors.Is(err, NotFound) {
+			return UnknownEstimationScale
+		} else if err != nil {
+			return err
+		}
+		if err := w.SelectEstimationScale(ctx, p.WorkspaceID, p.ID, scaleID); err != nil {
 			return err
 		}
 		if p, err = w.Project(ctx, p.WorkspaceID, p.ID); err != nil {

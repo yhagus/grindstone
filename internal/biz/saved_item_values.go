@@ -41,7 +41,7 @@ func (v SavedItemValues) validate() error {
 // texts returns where v holds its texts, by the key of the field.
 func (v *SavedItemValues) texts() map[string]**string {
 	return map[string]**string{StatusItemField: &v.StatusID, ParentField: &v.ParentID, titleField: &v.Title, DescriptionField: &v.Description, TypeItemField: &v.TypeID,
-		PriorityItemField: &v.PriorityID, PrimaryField: &v.PrimaryAssigneeID, StartDateField: &v.StartDate, DueDateField: &v.DueDate, ReviewLinkItemField: &v.ReviewLink}
+		PriorityItemField: &v.PriorityID, EstimateField: &v.EstimateID, PrimaryField: &v.PrimaryAssigneeID, StartDateField: &v.StartDate, DueDateField: &v.DueDate, ReviewLinkItemField: &v.ReviewLink}
 }
 
 // lists returns where v holds its lists, by the key of the field.

@@ -19,6 +19,8 @@ type WorkItemForm struct {
 	// Priorities are all of the workspace, the most urgent first.
 	Priorities []WorkItemChoice
 	Labels     []Label
+	// Scale is what the project estimates with, nil while it does not.
+	Scale *EstimationScale
 	// Fields are the enabled custom fields, as far as the user may know.
 	Fields []ConfiguredField
 	// EditableFields are the keys of the fields that the user may fill in.
@@ -84,7 +86,7 @@ func (p newItemPlace) rights(actor Actor) Decision {
 
 // blank returns what a new work item has without any choice.
 func (p newItemPlace) blank() WorkItem {
-	i := WorkItem{WorkspaceID: p.list.WorkspaceID, ProjectID: p.list.ProjectID, ListID: p.list.ID, ScopeID: p.list.ScopeID()}
+	i := WorkItem{WorkspaceID: p.list.WorkspaceID, ProjectID: p.list.ProjectID, ListID: p.list.ID, ScopeID: p.list.ScopeID(), EstimationScaleID: p.project.EstimationScaleID}
 	if statuses := p.workflow.initialStatuses(); len(statuses) > 0 {
 		i.Status = statuses[0]
 	}
@@ -200,13 +202,16 @@ func (uc WorkItemUsecase) Form(ctx context.Context, actor Actor, workspaceID, li
 		}
 		blank, rights := p.blank(), p.rights(actor)
 		views := p.access.fieldViewer(actor.UserID, p.resource(actor), ManageFields)
-		form = WorkItemForm{Statuses: p.workflow.initialStatuses(), Types: p.settings.offeredTypes(), Priorities: p.settings.Priorities, Labels: p.settings.Labels,
+		form = WorkItemForm{Statuses: p.workflow.initialStatuses(), Types: p.settings.offeredTypes(), Priorities: p.settings.Priorities, Labels: p.settings.Labels, Scale: p.settings.Scale,
 			Fields:   slices.DeleteFunc(slices.Clone(p.configured), func(f ConfiguredField) bool { return !f.Enabled || !views(f.Field.Key) }),
 			StatusID: blank.Status.ID, TypeID: blank.Type.ID, PriorityID: blank.Priority.ID}
 		if rights.viewsItemField(AssigneesField) {
 			form.Assignee = p.assignee
 		}
 		for _, key := range editableItemFields {
+			if key == EstimateField && form.Scale == nil {
+				continue
+			}
 			if createdFreely(key) || rights.Permits(Action{Permission: EditWorkItemField, Target: key}) {
 				form.EditableFields = append(form.EditableFields, key)
 			}

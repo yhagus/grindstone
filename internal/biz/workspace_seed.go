@@ -7,10 +7,12 @@ type workspaceSeeder interface {
 	presetWriter
 	categorySeeder
 	choiceSeeder
+	scaleSeeder
 }
 
-// seedWorkspace adds the presets, the status categories and the work item types,
-// priorities and kinds of relationships to the workspace, which is locked or new, unless it received them before.
+// seedWorkspace adds the presets, the status categories, the work item types, priorities and
+// kinds of relationships and the estimation scales to the workspace, which is locked or new,
+// unless it received them before.
 func seedWorkspace(ctx context.Context, w workspaceSeeder, workspace Workspace, catalog WorkspaceCatalog) error {
 	if workspace.PresetsSeededAt == nil {
 		if err := seedPresets(ctx, w, workspace, catalog); err != nil {
@@ -23,7 +25,12 @@ func seedWorkspace(ctx context.Context, w workspaceSeeder, workspace Workspace, 
 		}
 	}
 	if workspace.WorkItemCatalogsSeededAt == nil {
-		return seedWorkItemCatalogs(ctx, w, workspace.ID)
+		if err := seedWorkItemCatalogs(ctx, w, workspace.ID); err != nil {
+			return err
+		}
+	}
+	if workspace.EstimationScalesSeededAt == nil {
+		return seedEstimationScales(ctx, w, workspace.ID)
 	}
 	return nil
 }

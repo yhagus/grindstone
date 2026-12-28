@@ -68,6 +68,8 @@ type WorkItemSettings struct {
 	Priorities []WorkItemChoice
 	// Labels are those of the project by name.
 	Labels []Label
+	// Scale is what the project estimates with, nil while it does not.
+	Scale *EstimationScale
 	// ProjectUpdatedAt is the UpdatedAt of the project, from which another selection
 	// starts.
 	ProjectUpdatedAt time.Time
@@ -77,6 +79,7 @@ type WorkItemSettings struct {
 type workItemSettingsReader interface {
 	ProjectReader
 	workItemChoiceReader
+	estimationScaleReader
 	// TypeSelection returns which types the project offers.
 	TypeSelection(ctx context.Context, workspaceID, projectID string) (TypeSelection, error)
 	// Labels returns the labels of the project by name.
@@ -104,6 +107,9 @@ type WorkItemSettingsWriter interface {
 	// SelectTypes stores which types the project offers and gives the project a later
 	// UpdatedAt.
 	SelectTypes(ctx context.Context, workspaceID, projectID string, s TypeSelection) error
+	// SelectEstimationScale stores the scale of the project, empty for none, and gives the
+	// project a later UpdatedAt.
+	SelectEstimationScale(ctx context.Context, workspaceID, projectID, scaleID string) error
 	// Label returns the label with id of the project, or NotFound.
 	Label(ctx context.Context, workspaceID, projectID, id string) (Label, error)
 	// InsertLabel stores l. It returns LabelNameTaken when the project has a label of

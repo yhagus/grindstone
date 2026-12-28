@@ -23,7 +23,12 @@ type WorkItem struct {
 	Status WorkflowStatus
 	Type   NamedReference
 	// Priority is empty for none.
-	Priority    NamedReference
+	Priority NamedReference
+	// EstimationScaleID is the present scale of the project, empty while it does not estimate.
+	EstimationScaleID string
+	// Estimate is a value of that scale, named by its label and empty for none. An estimate in
+	// a former scale of the project is not here.
+	Estimate    NamedReference
 	Description string
 	// Labels and Assignees are ordered by name.
 	Labels    []NamedReference
@@ -118,7 +123,7 @@ const (
 // editableItemFields are the keys that EditWorkItemField can name for a change of the work
 // item itself, in the order in which people see them. Moving, which the key of the list
 // allows, is another operation.
-var editableItemFields = []string{titleField, DescriptionField, TypeItemField, PriorityItemField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField, ReviewLinkItemField}
+var editableItemFields = []string{titleField, DescriptionField, TypeItemField, PriorityItemField, EstimateField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField, ReviewLinkItemField}
 
 // WorkItemFilter chooses among the work items that somebody may view. Empty members
 // choose all.

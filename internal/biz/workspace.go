@@ -26,6 +26,8 @@ type Workspace struct {
 	// WorkItemCatalogsSeededAt is nil until the workspace received its work item types,
 	// priorities and kinds of relationships.
 	WorkItemCatalogsSeededAt *time.Time
+	// EstimationScalesSeededAt is nil until the workspace received its estimation scales.
+	EstimationScalesSeededAt *time.Time
 }
 
 // sameRevision reports whether a change that started from the state dated from meets

@@ -22,7 +22,7 @@ func (s *WorkItemService) GetWorkItemForm(ctx context.Context, in *v1.GetWorkIte
 		return nil, err
 	}
 	out := &v1.WorkItemForm{StatusId: form.StatusID, TypeId: form.TypeID, PriorityId: form.PriorityID, Types: workItemTypeViews(form.Types).Items,
-		Priorities: priorityViews(form.Priorities), EditableFields: form.EditableFields}
+		Priorities: priorityViews(form.Priorities), EditableFields: form.EditableFields, EstimationScale: estimationScaleView(form.Scale)}
 	for _, status := range form.Statuses {
 		out.Statuses = append(out.Statuses, &v1.WorkItemForm_Status{Id: status.ID, Name: status.Name, Color: status.Color, Effect: string(status.Effect)})
 	}
@@ -87,7 +87,7 @@ func listedWorkItems(items []biz.ReachedWorkItem) []*v1.WorkItemView {
 
 func (s *WorkItemService) CreateWorkItem(ctx context.Context, in *v1.CreateWorkItemRequest) (*v1.WorkItemView, error) {
 	created, err := s.Items.Create(ctx, CurrentActor(ctx), in.WorkspaceId, biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, ParentID: in.GetParentId(), DraftID: in.GetDraftId(), WorkItemValues: biz.WorkItemValues{
-		Title: &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
+		Title: &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, EstimateID: in.EstimateId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
 		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}})
 	return workItemReply(created, err)
 }
@@ -102,7 +102,7 @@ func (s *WorkItemService) FindWorkItem(ctx context.Context, in *v1.FindWorkItemR
 
 func (s *WorkItemService) UpdateWorkItem(ctx context.Context, in *v1.UpdateWorkItemRequest) (*v1.WorkItemView, error) {
 	patch := biz.WorkItemPatch{From: in.UpdatedAt.AsTime(), StatusID: in.StatusId, ExpectedStatusID: in.GetExpectedStatusId(), Confirmed: in.GetConfirmed(), WorkItemValues: biz.WorkItemValues{
-		Title: in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
+		Title: in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, EstimateID: in.EstimateId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
 		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}}
 	return workItemReply(s.Items.Update(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, patch))
 }
@@ -233,6 +233,9 @@ func workItemView(i biz.ReachedWorkItem) *v1.WorkItemView {
 		if i.Views(key) {
 			*field.view = &field.value
 		}
+	}
+	if i.Estimates() {
+		out.EstimateId, out.EstimateLabel = &i.Estimate.ID, &i.Estimate.Name
 	}
 	if i.Views(biz.LabelsField) {
 		out.LabelIds = &v1.WorkItemView_LabelIds{}

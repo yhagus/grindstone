@@ -89,6 +89,7 @@ var itemFieldValues = []struct {
 	{DescriptionField, func(i WorkItem) any { return textValue(i.Description) }},
 	{TypeItemField, func(i WorkItem) any { return referenceValue(i.Type) }},
 	{PriorityItemField, func(i WorkItem) any { return referenceValue(i.Priority) }},
+	{EstimateField, func(i WorkItem) any { return referenceValue(i.Estimate) }},
 	{LabelsField, func(i WorkItem) any { return referencesValue(i.Labels) }},
 	{AssigneesField, func(i WorkItem) any { return referencesValue(i.assigned()) }},
 	{PrimaryField, func(i WorkItem) any { return referenceValue(i.primary()) }},

@@ -19,6 +19,7 @@ const emit = defineEmits<{ added: [name: string] }>();
 
 const messages = useMessages(workItemPlanMessages);
 const chosenId = ref("");
+const form = useTemplateRef("form");
 /** Whether the user sent the form without a choice. */
 const isMissing = ref(false);
 reportUnsavedEdits(computed(() => chosenId.value !== ""));
@@ -28,6 +29,14 @@ const options = computed<Record<string, string>>(() => ({
   ...Object.fromEntries((props.offered ?? []).map(({ id, label }) => [id, label])),
 }));
 
+/** Loads what is on offer without the refused plan. The form stays, also when nothing else is left. */
+async function reloadOffer(): Promise<void> {
+  await props.reload();
+  if (!props.offered?.some(({ id }) => id === chosenId.value)) chosenId.value = "";
+  await nextTick();
+  if (props.offered?.length === 0) form.value?.focus();
+}
+
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   const plan = props.offered?.find(({ id }) => id === chosenId.value);
   isMissing.value = !plan;
@@ -35,7 +44,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   try {
     await props.openItem.changeBeside(() => props.add(plan.id));
   } catch (failed) {
-    if (props.isOutdated(failed)) await props.reload();
+    if (props.isOutdated(failed)) await reloadOffer();
     throw failed;
   }
   emit("added", plan.name);
@@ -51,10 +60,19 @@ watch(chosenId, () => {
 </script>
 
 <template>
-  <form class="space-y-3 rounded-md border p-3" novalidate @submit.prevent="submit">
+  <form
+    ref="form"
+    tabindex="-1"
+    class="space-y-3 rounded-md border p-3 outline-none"
+    novalidate
+    @submit.prevent="submit"
+  >
     <LoadFailure v-if="failure" :error="failure" @retry="reload" />
     <p v-else-if="!offered" role="status" class="text-muted-foreground">{{ texts.loading }}</p>
-    <p v-else-if="offered.length === 0">{{ texts.noOther }}</p>
+    <template v-else-if="offered.length === 0">
+      <p v-if="problem" role="alert" class="text-destructive">{{ problem }}</p>
+      <p>{{ texts.noOther }}</p>
+    </template>
     <template v-else>
       <SelectField v-model="chosenId" :name="texts.plan" :options="options" :error="problem" />
       <Button

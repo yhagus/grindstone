@@ -1,6 +1,7 @@
 package migration_test
 
 import (
+	"encoding/base64"
 	"fmt"
 	"slices"
 	"strconv"
@@ -254,6 +255,7 @@ func testCycleClosures(t *testing.T) {
 	t.Run("who may close a cycle", func(t *testing.T) { testClosureAuthority(t, a) })
 	t.Run("hidden fields", func(t *testing.T) { testHiddenResults(t, a) })
 	t.Run("a guest of one folder", func(t *testing.T) { testResultsOfAGuest(t, a) })
+	t.Run("work that left the project", func(t *testing.T) { testResultsOutOfReach(t, a) })
 	t.Run("sizes and no estimates", func(t *testing.T) { testUnmeasuredResults(t, a) })
 	t.Run("races", func(t *testing.T) { testClosureRaces(t, a) })
 }
@@ -803,6 +805,86 @@ func testResultsOfAGuest(t *testing.T, a identityAdmin) {
 	s.requireCycles(t, guest, p, "January 2027-01-01..2027-01-31 CLOSED limited")
 	for _, rest := range []string{"", "/report", "/results", "/items"} {
 		apiHTTP(t, a.base, "GET", s.cyclePath(p, "/"+february.ID+rest), "", guest, 404, "NOT_FOUND")
+	}
+}
+
+// testResultsOutOfReach moves work of a closed cycle to another project. Whoever finds it only
+// there learns nothing about the project that it left.
+func testResultsOutOfReach(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "closure-reach", "FROM")
+	p := s.project.ID
+	to := s.itemsIn(t, "INTO", s.flow)
+	open := s.folder(t, s.project, "Open", "")
+	moving, staying := s.newItem(t, s.list.ID, "Moving", ""), s.newItem(t, s.list.ID, "Staying", "")
+	next := s.newItem(t, to.list.ID, "Next", "")
+	january, february := s.active(t, p, moving, staying), s.newCycle(t, p, "February", "2027-02-01", "2027-02-28")
+	billing := s.newModule(t, p, "Billing")
+	s.group(t, s.owner, p, billing, itemIDs(moving), 200, "")
+	s.closeCycle(t, s.owner, p, january, into(february), 200, "")
+	s.relocate(t, s.owner, to.list.ID, acceptingLoss, 200, "", s.readItem(t, s.owner, moving.ID))
+	roles := s.roles(t)
+	outsiderID, outsider := s.member(t, "closure-outsider")
+	s.assign(t, to.project.ID, outsiderID, roles["Guest"])
+	partID, part := s.member(t, "closure-part")
+	s.assign(t, to.project.ID, partID, roles["Guest"])
+	s.assign(t, open.ID, partID, roles["Guest"])
+
+	for _, path := range []string{s.modulePath(p, ""), s.modulePath(p, "/"+billing.ID), s.cyclePath(p, ""), s.cyclePath(p, "/"+january.ID), s.cyclePath(p, "/"+january.ID+"/items"),
+		s.cyclePath(p, "/"+january.ID+"/report"), s.cyclePath(p, "/"+january.ID+"/results"), s.cyclePath(p, "/"+february.ID)} {
+		apiHTTP(t, a.base, "GET", path, "", outsider, 404, "NOT_FOUND")
+	}
+	// Reaching a part of the project is enough to count the work where it is now.
+	s.requireCycles(t, part, p, "January 2027-01-01..2027-01-31 CLOSED limited")
+	s.requireTally(t, part, p, january, "1 0 0 0")
+	s.requireResults(t, part, p, january, "Moving Pending/Unstarted/not_started [] transferred")
+	s.requireCommitted(t, part, p, january, "Moving")
+
+	// The shared query knows the cycles of the present project only, whoever asks.
+	names := map[string]string{january.ID: "January", february.ID: "February"}
+	for _, token := range []string{outsider, s.owner} {
+		s.requireMatches(t, token, `"filter":`+inAny("cycles", january.ID)+`,"projectId":"`+to.project.ID+`"`)
+	}
+	s.requireGroups(t, outsider, "cycles", names, 2, "- 2")
+	page := s.query(t, outsider, `"limit":1,"sorts":[`+sortBy("cycles", false)+`]`)
+	if got := titles(page.Items); page.NextCursor == nil || !slices.Equal(got, []string{next.Title}) {
+		t.Errorf("the first page is %q, want Next and another page", got)
+	} else if position, err := base64.RawURLEncoding.DecodeString(*page.NextCursor); err != nil || strings.Contains(string(position), "January") {
+		t.Errorf("the cursor holds %s (%v), want no name of a cycle", position, err)
+	}
+
+	// The history tells that something changed, and names nothing from the project it left.
+	named := func(token string) string {
+		t.Helper()
+		entries, _ := s.history(t, token, moving.ID, "limit=100")
+		var changes []string
+		for _, e := range entries {
+			for _, c := range e.Changes {
+				if c.Field == "cycles" || c.Field == "modules" {
+					changes = append(changes, fmt.Sprintf("%s %s to %s", c.Field, jsonOf(c.Before), jsonOf(c.After)))
+				}
+			}
+		}
+		return strings.Join(changes, "\n")
+	}
+	first, second, module := reference(january.ID, "January"), reference(february.ID, "February"), reference(billing.ID, "Billing")
+	shown := "cycles [" + second + "] to null\nmodules [" + module + "] to null\ncycles [" + first + "] to [" + second + "]\nmodules null to [" + module + "]\ncycles null to [" + first + "]"
+	hidden := `cycles [{"isHidden":true}] to null
+modules [{"isHidden":true}] to null
+cycles [{"isHidden":true}] to [{"isHidden":true}]
+modules null to [{"isHidden":true}]
+cycles null to [{"isHidden":true}]`
+	for token, want := range map[string]string{s.owner: shown, part: shown, outsider: hidden} {
+		if got := named(token); got != want {
+			t.Errorf("the history tells\n%s\nwant\n%s", got, want)
+		}
+	}
+	// Nobody can tell to which project a deleted one belonged.
+	s.dropCycle(t, s.owner, p, february.ID, 204, "")
+	s.dropModule(t, s.owner, p, billing.ID, 204, "")
+	for token, want := range map[string]string{s.owner: shown, outsider: hidden} {
+		if got := named(token); got != want {
+			t.Errorf("after the deletion the history tells\n%s\nwant\n%s", got, want)
+		}
 	}
 }
 

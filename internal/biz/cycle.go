@@ -195,16 +195,21 @@ func reachCycles(ctx context.Context, r cycleReader, actor Actor, workspaceID, p
 	return viewer, nil
 }
 
-// findCycle returns the cycle with id, or NotFound unless the user finds it.
-func findCycle(ctx context.Context, r cycleReader, viewer cycleViewer, id string) (Cycle, error) {
+// reachCycle returns the cycle with id and how the actor finds the cycles of the project. It
+// returns NotFound unless they find this one.
+func reachCycle(ctx context.Context, r cycleReader, actor Actor, workspaceID, projectID, id string) (cycleViewer, Cycle, error) {
+	viewer, err := reachCycles(ctx, r, actor, workspaceID, projectID)
+	if err != nil {
+		return cycleViewer{}, Cycle{}, err
+	}
 	c, err := r.Cycle(ctx, viewer.project.WorkspaceID, viewer.project.ID, id)
 	if err != nil {
-		return Cycle{}, err
+		return cycleViewer{}, Cycle{}, err
 	}
 	if !viewer.finds(c.ID) {
-		return Cycle{}, NotFound
+		return cycleViewer{}, Cycle{}, NotFound
 	}
-	return c, nil
+	return viewer, c, nil
 }
 
 // reachedCycles returns those of cycles that the user finds, with how far each is for them.
@@ -234,11 +239,7 @@ func reachedCycles(ctx context.Context, r cycleReader, viewer cycleViewer, cycle
 
 // readCycle returns the cycle with id as the actor finds it, or NotFound.
 func readCycle(ctx context.Context, r cycleReader, actor Actor, workspaceID, projectID, id string) (ReachedCycle, error) {
-	viewer, err := reachCycles(ctx, r, actor, workspaceID, projectID)
-	if err != nil {
-		return ReachedCycle{}, err
-	}
-	c, err := findCycle(ctx, r, viewer, id)
+	viewer, c, err := reachCycle(ctx, r, actor, workspaceID, projectID, id)
 	if err != nil {
 		return ReachedCycle{}, err
 	}

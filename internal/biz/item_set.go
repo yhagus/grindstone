@@ -16,15 +16,32 @@ type itemSetReader interface {
 	ProjectReader
 	navigationReader
 	estimationScaleReader
+	projectPartReader
 	// VisibleItemSets returns the IDs of the sets of the project that have a work item of
-	// which the actor may view the field, also an archived one.
+	// which the actor may view the field, also an archived one. A closed cycle has work items
+	// that moved to another project since then.
 	VisibleItemSets(ctx context.Context, actor Actor, workspaceID, projectID, field string) ([]string, error)
 	// TallyItemSets adds up, by the ID of the set, the work items of which the actor may view
 	// the field, without the archived ones.
 	TallyItemSets(ctx context.Context, actor Actor, workspaceID, projectID, field string) (map[string]ItemTally, error)
-	// CountVisibleWorkItems returns how many work items of the project the actor may view,
-	// without the archived ones.
-	CountVisibleWorkItems(ctx context.Context, actor Actor, workspaceID, projectID string) (int, error)
+}
+
+// projectPartReader reads what reachesPart asks for.
+type projectPartReader interface {
+	// ViewsWorkItemOf reports whether the actor may view a work item that the project has now,
+	// also an archived one.
+	ViewsWorkItemOf(ctx context.Context, actor Actor, workspaceID, projectID string) (bool, error)
+}
+
+// reachesPart reports whether the actor reaches the project or something in it: a folder, or a
+// work item that they may view. Only then they may learn about its item sets. A work item that
+// left the project does not lead there. state covers the workspace.
+func reachesPart(ctx context.Context, r projectPartReader, state AccessState, actor Actor, projectID string) (bool, error) {
+	isProject := func(s NavigationScope) bool { return s.ID == projectID }
+	if slices.ContainsFunc(state.navigation(actor.UserID, nil), isProject) {
+		return true, nil
+	}
+	return r.ViewsWorkItemOf(ctx, actor, state.WorkspaceID, projectID)
 }
 
 // itemSetPageReader reads the work items of an item set.
@@ -45,6 +62,18 @@ type itemSetWriter interface {
 	TouchWorkItems(ctx context.Context, workspaceID string, ids ...string) error
 }
 
+// readAsMember runs find on one snapshot, which read opens, with the ID of the workspace if the
+// actor is a member.
+func readAsMember[R memberWorkspaceReader](ctx context.Context, read func(context.Context, func(R) error) error, actor Actor, workspaceID string, find func(r R, workspaceID string) error) error {
+	return read(ctx, func(r R) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		return find(r, workspace.ID)
+	})
+}
+
 // itemSetViewer is what decides how one user finds the item sets of one kind in a project.
 type itemSetViewer struct {
 	actor   Actor
@@ -58,7 +87,7 @@ type itemSetViewer struct {
 
 // reachItemSets returns how the actor finds the item sets of the project: all of them when
 // they reach the project, and otherwise those with a work item that they may view. It returns
-// NotFound unless they reach something in the project.
+// NotFound unless they reach a part of the project, as reachesPart describes.
 func reachItemSets(ctx context.Context, r itemSetReader, actor Actor, workspaceID, projectID, field string) (itemSetViewer, error) {
 	p, err := r.Project(ctx, workspaceID, projectID)
 	if err != nil {
@@ -73,19 +102,15 @@ func reachItemSets(ctx context.Context, r itemSetReader, actor Actor, workspaceI
 		return viewer, nil
 	}
 	viewer.limited = true
-	if viewer.visible, err = r.VisibleItemSets(ctx, actor, workspaceID, p.ID, field); err != nil {
-		return itemSetViewer{}, err
-	}
-	leads := func(s NavigationScope) bool { return s.ID == p.ID }
-	if len(viewer.visible) > 0 || slices.ContainsFunc(state.navigation(actor.UserID, nil), leads) {
-		return viewer, nil
-	}
-	items, err := r.CountVisibleWorkItems(ctx, actor, workspaceID, p.ID)
+	reached, err := reachesPart(ctx, r, state, actor, p.ID)
 	if err != nil {
 		return itemSetViewer{}, err
 	}
-	if items == 0 {
+	if !reached {
 		return itemSetViewer{}, NotFound
+	}
+	if viewer.visible, err = r.VisibleItemSets(ctx, actor, workspaceID, p.ID, field); err != nil {
+		return itemSetViewer{}, err
 	}
 	return viewer, nil
 }
@@ -177,6 +202,31 @@ func readItems(ctx context.Context, w itemSetWriter, actor Actor, workspaceID st
 	return reached, nil
 }
 
+// addSetItems adds those of items to an item set that are not among members, which it has. add
+// stores them.
+func addSetItems(ctx context.Context, w itemSetWriter, outbox *Outbox, actor Actor, items []WorkItem, members []string, add func(ids []string) error) error {
+	added := slices.DeleteFunc(slices.Clone(items), func(i WorkItem) bool { return slices.Contains(members, i.ID) })
+	if len(added) == 0 {
+		return nil
+	}
+	if err := add(workItemIDs(added)); err != nil {
+		return err
+	}
+	return recordItemSets(ctx, w, outbox, actor, added)
+}
+
+// removeSetItem takes the work item out of an item set, which remove stores. It returns NotFound
+// unless i is among members, which the set has.
+func removeSetItem(ctx context.Context, w itemSetWriter, outbox *Outbox, actor Actor, i WorkItem, members []string, remove func() error) error {
+	if !slices.Contains(members, i.ID) {
+		return NotFound
+	}
+	if err := remove(); err != nil {
+		return err
+	}
+	return recordItemSets(ctx, w, outbox, actor, []WorkItem{i})
+}
+
 // recordItemSets makes UpdatedAt of the work items later, whose item sets are no longer as in
 // before, and tells their histories.
 func recordItemSets(ctx context.Context, w itemSetWriter, outbox *Outbox, actor Actor, before []WorkItem) error {
@@ -212,20 +262,25 @@ type projectLocker interface {
 	ProjectReader
 }
 
-// lockManaged locks the workspace, and the users whom the project mentions or people names, and
-// returns the project. It returns Forbidden unless the actor, who has to reach the project,
-// holds permission there, and ProjectArchived.
-func lockManaged(ctx context.Context, w projectLocker, actor Actor, workspaceID, projectID, permission string, people ...string) (Project, error) {
-	workspace, err := lockAround(ctx, w, actor, workspaceID, projectID, people...)
-	if err != nil {
-		return Project{}, err
-	}
-	p, err := w.Project(ctx, workspace.ID, projectID)
-	if err != nil {
-		return Project{}, err
-	}
-	if _, err := requireReached(ctx, w, actor, workspace.ID, p.ID, permission); err != nil {
-		return Project{}, err
-	}
-	return p, p.requireActive()
+// changeManaged runs change in a transaction, which write opens, with the project. The workspace
+// is locked, and so are the users whom the project mentions or people names. It returns Forbidden
+// unless the actor, who has to reach the project, holds permission there, and ProjectArchived.
+func changeManaged[W projectLocker](ctx context.Context, write func(context.Context, func(W) error) error, actor Actor, workspaceID, projectID, permission string, people []string, change func(w W, p Project) error) error {
+	return write(ctx, func(w W) error {
+		workspace, err := lockAround(ctx, w, actor, workspaceID, projectID, people...)
+		if err != nil {
+			return err
+		}
+		p, err := w.Project(ctx, workspace.ID, projectID)
+		if err != nil {
+			return err
+		}
+		if _, err := requireReached(ctx, w, actor, workspace.ID, p.ID, permission); err != nil {
+			return err
+		}
+		if err := p.requireActive(); err != nil {
+			return err
+		}
+		return change(w, p)
+	})
 }

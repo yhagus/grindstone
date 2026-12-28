@@ -2,6 +2,7 @@ package migration_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -40,6 +41,7 @@ func testCycles(t *testing.T) {
 	t.Run("refused cycles", func(t *testing.T) { testRefusedCycles(t, a) })
 	t.Run("owners", func(t *testing.T) { testCycleOwners(t, a) })
 	t.Run("overlaps", func(t *testing.T) { testCycleOverlaps(t, a) })
+	t.Run("the most", func(t *testing.T) { testCycleLimit(t, a) })
 	t.Run("who may manage cycles", func(t *testing.T) { testCycleAuthority(t, a) })
 	t.Run("work items", func(t *testing.T) { testCycleItems(t, a) })
 	t.Run("one active cycle", func(t *testing.T) { testOneActiveCycle(t, a) })
@@ -345,6 +347,26 @@ func testCycleOverlaps(t *testing.T, a identityAdmin) {
 	}
 	s.replan(t, s.owner, other.ID, closed, `"name":"Rewritten"`, 409, "CYCLE_CLOSED")
 	s.dropCycle(t, s.owner, other.ID, closed.ID, 409, "CYCLE_NOT_PLANNED")
+}
+
+func testCycleLimit(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "cycle-limit", "MANY")
+	p := s.project.ID
+	first := s.newCycle(t, p, "First", "2027-01-01", "2027-01-01")
+	s.startCycle(t, s.owner, p, first.ID, 200, "")
+	day := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+	for n := range 199 {
+		date := day.AddDate(0, 0, n).Format(time.DateOnly)
+		s.newCycle(t, p, fmt.Sprintf("Cycle %d", n), date, date)
+	}
+	_, b := s.cycle(t, s.owner, p, "One too many", "2028-01-01", "2028-01-31", "", 400, "VALIDATION_FAILED")
+	requireField(t, b, "name")
+	if got := len(s.cycles(t, s.owner, p)); got != 200 {
+		t.Errorf("the project has %d cycles, want 200", got)
+	}
+	// A closed cycle takes no room.
+	s.closeCycle(t, s.owner, p, first, "", 200, "")
+	s.newCycle(t, p, "Room", "2028-01-01", "2028-01-31")
 }
 
 func testCycleAuthority(t *testing.T, a identityAdmin) {

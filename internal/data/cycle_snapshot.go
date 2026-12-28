@@ -21,7 +21,7 @@ const factColumns = `cycle_id, item_id, item_key, title, status_name, status_col
 func presentFacts(db *gorm.DB, cycleID string) *gorm.DB {
 	return db.Raw(`SELECT member.cycle_id, work_items.id AS item_id, project_identifiers.identifier || '-' || work_item_keys.number AS item_key, work_items.title,
 			workflow_statuses.name AS status_name, workflow_statuses.color AS status_color, category.name AS category_name,
-			CASE WHEN category.is_started THEN 'in_progress' WHEN category.is_completed THEN 'completed' WHEN category.is_cancelled THEN 'cancelled' ELSE 'not_started' END AS effect,
+			`+categoryEffect+` AS effect,
 			estimation_values.label AS estimate_label, estimation_values.amount AS estimate_amount,
 			(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', users.id, 'name', users.name) ORDER BY users.name, users.id), '[]')
 				FROM work_item_assignees JOIN users ON users.id = work_item_assignees.user_id WHERE work_item_assignees.item_id = work_items.id) AS assignees,
@@ -39,8 +39,7 @@ func presentFacts(db *gorm.DB, cycleID string) *gorm.DB {
 		JOIN project_identifiers ON project_identifiers.project_id = work_items.project_id AND project_identifiers.is_current
 		JOIN workflow_statuses ON workflow_statuses.id = work_items.status_id
 		JOIN status_categories AS category ON category.id = workflow_statuses.category_id
-		LEFT JOIN work_item_estimates ON work_item_estimates.item_id = work_items.id AND work_item_estimates.scale_id = projects.estimation_scale_id
-		LEFT JOIN estimation_values ON estimation_values.id = work_item_estimates.value_id`, cycleID)
+		`+joinEstimate("work_items.id"), cycleID)
 }
 
 // recordedFacts selects factColumns with is_transferred from the snapshots of closed cycles.
@@ -72,33 +71,11 @@ func cycleFacts(db *gorm.DB, actor biz.Actor, c biz.Cycle) *gorm.DB {
 	return visibleFacts(db, actor, c.WorkspaceID, presentFacts(db, c.ID)).Where("fact.archived_at IS NULL")
 }
 
-// tallyFacts are the columns of a biz.ItemTally about visibleFacts. They count as tallyItems
-// does.
-const tallyFacts = `count(*) FILTER (WHERE fact.effect = 'not_started') AS not_started,
-	count(*) FILTER (WHERE fact.effect = 'in_progress') AS in_progress,
-	count(*) FILTER (WHERE fact.effect = 'completed') AS completed,
-	count(*) FILTER (WHERE fact.effect = 'cancelled') AS cancelled,
-	count(visible.estimate) AS estimable,
-	count(*) FILTER (WHERE visible.estimate AND fact.estimate_label IS NULL AND fact.effect <> 'cancelled') AS unestimated,
-	trim_scale(COALESCE(sum(fact.estimate_amount) FILTER (WHERE visible.estimate AND fact.effect <> 'cancelled'), 0))::text AS estimate_total,
-	trim_scale(COALESCE(sum(fact.estimate_amount) FILTER (WHERE visible.estimate AND fact.effect = 'completed'), 0))::text AS estimate_completed`
-
 // TallySnapshots implements biz.CycleReader.
 func (s *Store) TallySnapshots(ctx context.Context, actor biz.Actor, workspaceID, projectID string) (map[string]biz.ItemTally, error) {
 	db := s.db.WithContext(ctx)
-	var rows []struct {
-		CycleID string
-		Tally   biz.ItemTally `gorm:"embedded"`
-	}
 	facts := recordedFacts(db).Where("was_at_end AND cycle_id IN (SELECT id FROM cycles WHERE workspace_id = ? AND project_id = ?)", workspaceID, projectID)
-	if err := visibleFacts(db, actor, workspaceID, facts).Select("fact.cycle_id, " + tallyFacts).Group("fact.cycle_id").Scan(&rows).Error; err != nil {
-		return nil, err
-	}
-	tallies := make(map[string]biz.ItemTally, len(rows))
-	for _, row := range rows {
-		tallies[row.CycleID] = row.Tally
-	}
-	return tallies, nil
+	return scanTallies(visibleFacts(db, actor, workspaceID, facts).Select("fact.cycle_id AS set_id, " + tallyColumns).Group("fact.cycle_id"))
 }
 
 func (w workspaceWriter) TallySnapshots(ctx context.Context, actor biz.Actor, workspaceID, projectID string) (map[string]biz.ItemTally, error) {
@@ -113,7 +90,7 @@ func (s *Store) CycleWorkload(ctx context.Context, actor biz.Actor, c biz.Cycle)
 	}
 	err := cycleFacts(s.db.WithContext(ctx), actor, c).
 		Joins("LEFT JOIN LATERAL jsonb_to_recordset(fact.assignees) AS person (id text, name text) ON true").
-		Where("fact.was_at_end AND visible.assignees").Select("person.id AS person_id, person.name AS person_name, " + tallyFacts).
+		Where("fact.was_at_end AND visible.assignees").Select("person.id AS person_id, person.name AS person_name, " + tallyColumns).
 		Group("person.id, person.name").Order("person.name, person.id").Scan(&rows).Error
 	tallies := make([]biz.WorkloadTally, len(rows))
 	for n, row := range rows {
@@ -127,16 +104,13 @@ func (s *Store) CycleScope(ctx context.Context, actor biz.Actor, c biz.Cycle, li
 	const initial, added, removed = "fact.was_at_start", "NOT fact.was_at_start", "NOT fact.was_at_end"
 	db := s.db.WithContext(ctx)
 	count := func(part string) string { return "count(*) FILTER (WHERE " + part + ")" }
-	sum := func(part string) string {
-		return "trim_scale(COALESCE(sum(fact.estimate_amount) FILTER (WHERE visible.estimate AND " + part + "), 0))::text"
-	}
 	var row struct {
 		Initial, Added, Removed, Estimable              int
 		InitialEstimate, AddedEstimate, RemovedEstimate string
 	}
 	err := cycleFacts(db, actor, c).Select("count(visible.estimate) AS estimable, " +
 		count(initial) + " AS initial, " + count(added) + " AS added, " + count(removed) + " AS removed, " +
-		sum(initial) + " AS initial_estimate, " + sum(added) + " AS added_estimate, " + sum(removed) + " AS removed_estimate").Scan(&row).Error
+		sumEstimates(initial) + " AS initial_estimate, " + sumEstimates(added) + " AS added_estimate, " + sumEstimates(removed) + " AS removed_estimate").Scan(&row).Error
 	if err != nil {
 		return biz.CycleScope{}, err
 	}
@@ -208,7 +182,7 @@ func (w workspaceWriter) CloseCycle(ctx context.Context, c biz.Cycle, m *biz.Est
 	if m != nil {
 		scaleName, unit, hasAmounts = &m.ScaleName, nullable(string(m.Unit)), m.HasAmounts
 	}
-	err := tx.Exec("INSERT INTO cycle_snapshots (cycle_id, closed_at, scale_name, estimate_unit, has_amounts) VALUES (?, ?, ?, ?, ?)", c.ID, at, scaleName, unit, hasAmounts).Error
+	err := tx.Exec("INSERT INTO cycle_snapshots (workspace_id, cycle_id, closed_at, scale_name, estimate_unit, has_amounts) VALUES (?, ?, ?, ?, ?, ?)", c.WorkspaceID, c.ID, at, scaleName, unit, hasAmounts).Error
 	if err != nil {
 		return err
 	}
@@ -223,17 +197,17 @@ const unfinishedResults = "was_at_end AND effect IN ('not_started', 'in_progress
 
 func (w workspaceWriter) UnfinishedResults(ctx context.Context, c biz.Cycle) ([]string, error) {
 	var ids []string
-	err := w.tx.WithContext(ctx).Table("cycle_snapshot_items").Where("cycle_id = ? AND "+unfinishedResults, c.ID).Pluck("item_id", &ids).Error
+	err := w.tx.WithContext(ctx).Table("cycle_snapshot_items").Where("workspace_id = ? AND cycle_id = ? AND "+unfinishedResults, c.WorkspaceID, c.ID).Pluck("item_id", &ids).Error
 	return ids, err
 }
 
 func (w workspaceWriter) RecordTransfer(ctx context.Context, from, to biz.Cycle, ids []string) error {
 	tx := w.tx.WithContext(ctx)
-	if err := tx.Exec("UPDATE cycle_snapshots SET transferred_to_id = ? WHERE cycle_id = ?", to.ID, from.ID).Error; err != nil {
+	if err := tx.Exec("UPDATE cycle_snapshots SET transferred_to_id = ? WHERE workspace_id = ? AND cycle_id = ?", to.ID, from.WorkspaceID, from.ID).Error; err != nil {
 		return err
 	}
 	// The deletion of an earlier destination left the marks of that transfer.
-	if err := tx.Exec("UPDATE cycle_snapshot_items SET is_transferred = item_id = ANY(?::uuid[]) WHERE cycle_id = ?", anyOf(ids), from.ID).Error; err != nil {
+	if err := tx.Exec("UPDATE cycle_snapshot_items SET is_transferred = item_id = ANY(?::uuid[]) WHERE workspace_id = ? AND cycle_id = ?", anyOf(ids), from.WorkspaceID, from.ID).Error; err != nil {
 		return err
 	}
 	return w.changeCycle(ctx, from, map[string]any{})
@@ -246,6 +220,6 @@ func (w workspaceWriter) CountTransfer(ctx context.Context, actor biz.Actor, c b
 		Joins("LEFT JOIN (?) AS visible ON visible.id = fact.item_id AND visible.cycles", VisibleRecords(tx, actor, c.WorkspaceID, factAccess)).
 		Select(`count(*) FILTER (WHERE fact.is_transferred) AS transferred, count(*) FILTER (WHERE fact.is_transferred AND visible.id IS NULL) AS hidden,
 			count(*) FILTER (WHERE NOT fact.is_transferred) AS skipped`).
-		Where("fact.cycle_id = ? AND "+unfinishedResults, c.ID).Scan(&counts).Error
+		Where("fact.workspace_id = ? AND fact.cycle_id = ? AND "+unfinishedResults, c.WorkspaceID, c.ID).Scan(&counts).Error
 	return counts, err
 }

@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 )
 
@@ -41,11 +40,7 @@ type moduleItemWriter interface {
 // may not view the modules.
 func (uc ModuleUsecase) Items(ctx context.Context, actor Actor, workspaceID, projectID, id string, offset, limit int) (page []ReachedWorkItem, total int, err error) {
 	err = uc.read(ctx, actor, workspaceID, func(r ModuleReader, workspaceID string) error {
-		viewer, err := reachModules(ctx, r, actor, workspaceID, projectID)
-		if err != nil {
-			return err
-		}
-		m, err := findModule(ctx, r, viewer, id)
+		viewer, m, err := reachModule(ctx, r, actor, workspaceID, projectID, id)
 		if err != nil {
 			return err
 		}
@@ -71,14 +66,9 @@ func (uc ModuleUsecase) AddItems(ctx context.Context, actor Actor, workspaceID, 
 		if err != nil {
 			return err
 		}
-		added := slices.DeleteFunc(items, func(i WorkItem) bool { return slices.Contains(present, i.ID) })
-		if len(added) > 0 {
-			if err := w.AddModuleItems(ctx, m, workItemIDs(added)); err != nil {
-				return err
-			}
-			if err := recordItemSets(ctx, w, uc.Outbox, actor, added); err != nil {
-				return err
-			}
+		err = addSetItems(ctx, w, uc.Outbox, actor, items, present, func(added []string) error { return w.AddModuleItems(ctx, m, added) })
+		if err != nil {
+			return err
 		}
 		saved, err = readModule(ctx, w, actor, m.WorkspaceID, m.ProjectID, m.ID)
 		return err
@@ -102,13 +92,7 @@ func (uc ModuleUsecase) RemoveItem(ctx context.Context, actor Actor, workspaceID
 		if err != nil {
 			return err
 		}
-		if !slices.Contains(present, itemID) {
-			return NotFound
-		}
-		if err := w.RemoveModuleItem(ctx, m, itemID); err != nil {
-			return err
-		}
-		return recordItemSets(ctx, w, uc.Outbox, actor, items)
+		return removeSetItem(ctx, w, uc.Outbox, actor, items[0], present, func() error { return w.RemoveModuleItem(ctx, m, itemID) })
 	})
 	if errors.Is(err, UnknownSetItem) {
 		return NotFound
@@ -125,11 +109,7 @@ func (uc ModuleUsecase) changeItems(ctx context.Context, actor Actor, workspaceI
 		if err != nil {
 			return err
 		}
-		viewer, err := reachModules(ctx, w, actor, workspace.ID, projectID)
-		if err != nil {
-			return err
-		}
-		m, err := findModule(ctx, w, viewer, id)
+		viewer, m, err := reachModule(ctx, w, actor, workspace.ID, projectID, id)
 		if err != nil {
 			return err
 		}

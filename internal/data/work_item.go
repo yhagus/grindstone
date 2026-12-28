@@ -78,7 +78,7 @@ var workItemAccess = RecordAccess{
 }
 
 // findWorkItems returns the work items for which the condition on "record" holds, the
-// newest first.
+// newest first. They have to be of one workspace.
 func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, error) {
 	var rows []currentWorkItem
 	err := db.Table(storedWorkItems+" AS record").
@@ -98,8 +98,7 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 		Joins("JOIN work_item_types ON work_item_types.id = record.type_id").
 		Joins("LEFT JOIN work_item_priorities ON work_item_priorities.id = record.priority_id").
 		Joins("JOIN projects ON projects.id = record.project_id").
-		Joins("LEFT JOIN work_item_estimates ON work_item_estimates.item_id = record.id AND work_item_estimates.scale_id = projects.estimation_scale_id").
-		Joins("LEFT JOIN estimation_values ON estimation_values.id = work_item_estimates.value_id").
+		Joins(joinEstimate("record.id")).
 		Joins("LEFT JOIN users ON users.id = record.created_by").
 		Joins("LEFT JOIN (?) AS parent ON parent.id = record.parent_id", keyedWorkItems(db)).
 		Where(condition, args...).Order("record.id DESC").Scan(&rows).Error
@@ -134,7 +133,7 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 		item := &items[index[l.ItemID]]
 		item.Labels = append(item.Labels, biz.NamedReference{ID: l.LabelID, Name: l.Name})
 	}
-	cycles, err := findItemCycles(fresh, ids)
+	cycles, err := findItemCycles(fresh, items[0].WorkspaceID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -258,6 +257,10 @@ func (s *Store) CountVisibleWorkItems(ctx context.Context, actor biz.Actor, work
 	var count int64
 	err := visibleWorkItems(s.db.WithContext(ctx), actor, workspaceID, biz.WorkItemFilter{ProjectID: projectID}).Count(&count).Error
 	return int(count), err
+}
+
+func (w workspaceWriter) StaffMembers(ctx context.Context, workspaceID, query string) ([]biz.Member, error) {
+	return (&Store{db: w.tx}).StaffMembers(ctx, workspaceID, query)
 }
 
 // StaffMembers implements biz.WorkItemSnapshot.

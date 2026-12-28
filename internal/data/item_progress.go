@@ -8,42 +8,43 @@ import (
 	"grindstone/internal/biz"
 )
 
-// estimatedItemAccess is workItemAccess with the estimate in the present scale of the
-// project: the ID of a value, empty for none, and NULL for an actor who may not view it.
-var estimatedItemAccess = RecordAccess{
-	Table: workItemAccess.Table, View: workItemAccess.View, Creator: workItemAccess.Creator, Assignees: workItemAccess.Assignees,
-	ViewField: biz.ViewWorkItemField,
-	Fields: map[string]string{biz.EstimateField: `COALESCE((SELECT work_item_estimates.value_id::text FROM work_item_estimates
-		JOIN projects ON projects.id = record.project_id AND projects.estimation_scale_id = work_item_estimates.scale_id
-		WHERE work_item_estimates.item_id = record.id), '')`},
+// categoryEffect is SQL for the biz.CategoryEffect of "category", a row of status_categories.
+const categoryEffect = `CASE WHEN category.is_started THEN 'in_progress' WHEN category.is_completed THEN 'completed'
+	WHEN category.is_cancelled THEN 'cancelled' ELSE 'not_started' END`
+
+// joinEstimate joins the estimate of the work item with itemID, which is SQL, in the present
+// scale of "projects": a row of work_item_estimates and its one of estimation_values. Both are
+// NULL without an estimate and while the project does not estimate.
+func joinEstimate(itemID string) string {
+	return `LEFT JOIN work_item_estimates ON work_item_estimates.item_id = ` + itemID + ` AND work_item_estimates.scale_id = projects.estimation_scale_id
+		LEFT JOIN estimation_values ON estimation_values.id = work_item_estimates.value_id`
 }
 
-// tallyItems adds up sets of work items for the actor, who counts only what they may view,
-// without the archived ones. sets selects set_id and item_id, one row for each work item of a
-// set. A set of which the actor views nothing is missing in the result. Read the answer in the
-// same Store.WithAccessSnapshot as the rest.
-func tallyItems(db *gorm.DB, actor biz.Actor, workspaceID string, sets *gorm.DB) (map[string]biz.ItemTally, error) {
+// tallyColumns are the columns of a biz.ItemTally, for live and for closed figures alike. They
+// need "fact" with the effect, estimate_label and estimate_amount of a work item, and "visible",
+// whose estimate is true, and NULL when the actor may not view it.
+var tallyColumns = `count(*) FILTER (WHERE fact.effect = 'not_started') AS not_started,
+	count(*) FILTER (WHERE fact.effect = 'in_progress') AS in_progress,
+	count(*) FILTER (WHERE fact.effect = 'completed') AS completed,
+	count(*) FILTER (WHERE fact.effect = 'cancelled') AS cancelled,
+	count(visible.estimate) AS estimable,
+	count(*) FILTER (WHERE visible.estimate AND fact.estimate_label IS NULL AND fact.effect <> 'cancelled') AS unestimated,
+	` + sumEstimates("fact.effect <> 'cancelled'") + ` AS estimate_total,
+	` + sumEstimates("fact.effect = 'completed'") + ` AS estimate_completed`
+
+// sumEstimates returns SQL for the sum of the estimates that the actor may view, over the rows
+// that tallyColumns describes and for which the condition holds.
+func sumEstimates(condition string) string {
+	return "trim_scale(COALESCE(sum(fact.estimate_amount) FILTER (WHERE visible.estimate AND " + condition + "), 0))::text"
+}
+
+// scanTallies returns the tallies by set_id. query groups by it and selects tallyColumns too.
+func scanTallies(query *gorm.DB) (map[string]biz.ItemTally, error) {
 	var rows []struct {
 		SetID string
 		Tally biz.ItemTally `gorm:"embedded"`
 	}
-	err := db.Table("(?) AS listed", sets).
-		Joins("JOIN (?) AS visible ON visible.id = listed.item_id", VisibleRecords(db, actor, workspaceID, estimatedItemAccess)).
-		Joins("JOIN work_items ON work_items.id = visible.id AND work_items.archived_at IS NULL").
-		Joins("JOIN workflow_statuses ON workflow_statuses.id = work_items.status_id").
-		Joins("JOIN status_categories AS category ON category.id = workflow_statuses.category_id").
-		Joins("LEFT JOIN estimation_values AS estimated ON estimated.id = NULLIF(visible.estimate, '')::uuid AND NOT category.is_cancelled").
-		Select(`listed.set_id,
-			count(*) FILTER (WHERE NOT (category.is_started OR category.is_completed OR category.is_cancelled)) AS not_started,
-			count(*) FILTER (WHERE category.is_started) AS in_progress,
-			count(*) FILTER (WHERE category.is_completed) AS completed,
-			count(*) FILTER (WHERE category.is_cancelled) AS cancelled,
-			count(visible.estimate) AS estimable,
-			count(*) FILTER (WHERE visible.estimate = '' AND NOT category.is_cancelled) AS unestimated,
-			trim_scale(COALESCE(sum(estimated.amount), 0))::text AS estimate_total,
-			trim_scale(COALESCE(sum(estimated.amount) FILTER (WHERE category.is_completed), 0))::text AS estimate_completed`).
-		Group("listed.set_id").Scan(&rows).Error
-	if err != nil {
+	if err := query.Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 	tallies := make(map[string]biz.ItemTally, len(rows))
@@ -51,6 +52,29 @@ func tallyItems(db *gorm.DB, actor biz.Actor, workspaceID string, sets *gorm.DB)
 		tallies[row.SetID] = row.Tally
 	}
 	return tallies, nil
+}
+
+// estimatedItemAccess is workItemAccess with whether the actor may view the estimate: true, and
+// NULL when they may not.
+var estimatedItemAccess = RecordAccess{
+	Table: workItemAccess.Table, View: workItemAccess.View, Creator: workItemAccess.Creator, Assignees: workItemAccess.Assignees,
+	ViewField: biz.ViewWorkItemField, Fields: map[string]string{biz.EstimateField: "true"},
+}
+
+// tallyItems adds up sets of work items for the actor, who counts only what they may view,
+// without the archived ones. sets selects set_id and item_id, one row for each work item of a
+// set. A set of which the actor views nothing is missing in the result. Read the answer in the
+// same Store.WithAccessSnapshot as the rest.
+func tallyItems(db *gorm.DB, actor biz.Actor, workspaceID string, sets *gorm.DB) (map[string]biz.ItemTally, error) {
+	return scanTallies(db.Table("(?) AS listed", sets).
+		Joins("JOIN (?) AS visible ON visible.id = listed.item_id", VisibleRecords(db, actor, workspaceID, estimatedItemAccess)).
+		Joins("JOIN work_items ON work_items.id = visible.id AND work_items.archived_at IS NULL").
+		Joins("JOIN workflow_statuses ON workflow_statuses.id = work_items.status_id").
+		Joins("JOIN status_categories AS category ON category.id = workflow_statuses.category_id").
+		Joins("JOIN projects ON projects.id = work_items.project_id").
+		Joins(joinEstimate("work_items.id")).
+		Joins("CROSS JOIN LATERAL (SELECT " + categoryEffect + " AS effect, estimation_values.label AS estimate_label, estimation_values.amount AS estimate_amount) AS fact").
+		Select("listed.set_id, " + tallyColumns).Group("listed.set_id"))
 }
 
 // WithProgressSnapshot implements biz.ProgressRepo.

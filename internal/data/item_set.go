@@ -59,6 +59,38 @@ func (w workspaceWriter) TallyItemSets(ctx context.Context, actor biz.Actor, wor
 	return (&Store{db: w.tx}).TallyItemSets(ctx, actor, workspaceID, projectID, field)
 }
 
-func (w workspaceWriter) CountVisibleWorkItems(ctx context.Context, actor biz.Actor, workspaceID, projectID string) (int, error) {
-	return (&Store{db: w.tx}).CountVisibleWorkItems(ctx, actor, workspaceID, projectID)
+// ViewsWorkItemOf implements biz.CycleReader, biz.ModuleReader and biz.WorkItemSnapshot.
+func (s *Store) ViewsWorkItemOf(ctx context.Context, actor biz.Actor, workspaceID, projectID string) (bool, error) {
+	db := s.db.WithContext(ctx)
+	access := workItemAccess
+	access.Where, access.Args = "record.project_id = @project", map[string]any{"project": projectID}
+	var views bool
+	err := db.Raw("SELECT EXISTS (?)", VisibleRecords(db, actor, workspaceID, access)).Scan(&views).Error
+	return views, err
+}
+
+func (w workspaceWriter) ViewsWorkItemOf(ctx context.Context, actor biz.Actor, workspaceID, projectID string) (bool, error) {
+	return (&Store{db: w.tx}).ViewsWorkItemOf(ctx, actor, workspaceID, projectID)
+}
+
+// ItemSetProjects implements biz.WorkItemSnapshot.
+func (s *Store) ItemSetProjects(ctx context.Context, workspaceID string, ids []string) (map[string]string, error) {
+	var rows []struct{ ID, ProjectID string }
+	err := s.db.WithContext(ctx).Raw(`SELECT id, project_id FROM cycles WHERE workspace_id = @workspace AND id = ANY(CAST(@ids AS uuid[]))
+		UNION ALL SELECT id, project_id FROM modules WHERE workspace_id = @workspace AND id = ANY(CAST(@ids AS uuid[]))`,
+		map[string]any{"workspace": workspaceID, "ids": anyOf(ids)}).Scan(&rows).Error
+	projects := make(map[string]string, len(rows))
+	for _, row := range rows {
+		projects[row.ID] = row.ProjectID
+	}
+	return projects, err
+}
+
+// FormerProjects implements biz.WorkItemSnapshot.
+func (s *Store) FormerProjects(ctx context.Context, workspaceID, itemID string) ([]string, error) {
+	var ids []string
+	// Each project that had the work item gave it a key.
+	err := s.db.WithContext(ctx).Table("work_item_keys").Where("workspace_id = ? AND item_id = ? AND NOT is_current", workspaceID, itemID).
+		Distinct().Pluck("project_id", &ids).Error
+	return ids, err
 }

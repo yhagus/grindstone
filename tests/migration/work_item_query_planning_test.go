@@ -128,15 +128,17 @@ func testQueriedCycles(t *testing.T, a identityAdmin) {
 	s.closeCycle(t, s.owner, p, march, "", 200, "")
 	s.requireMatches(t, s.owner, in(march), "Button", "Screen")
 
-	// A closed cycle keeps what moved away, until nobody finds the cycle.
+	// A closed cycle keeps what moved away, but there it is a cycle of another project.
 	away := s.itemsIn(t, "AWAY", s.flow)
 	s.relocate(t, s.owner, away.list.ID, acceptingLoss, 200, "", s.readItem(t, s.owner, button.ID))
-	s.requireMatches(t, s.owner, `"projectId":"`+away.project.ID+`",`+in(march), "Button")
+	s.requireMatches(t, s.owner, `"projectId":"`+away.project.ID+`",`+in(march))
+	s.requireMatches(t, s.owner, in(march), "Screen")
+	s.requireCommitted(t, s.owner, p, march, "Button", "Screen")
 	deletion := s.discard(t, s.owner, "project", p)
 	s.requireMatches(t, s.owner, in(march))
 	s.requireGroups(t, s.owner, "cycles", names, 1, "- 1")
 	s.restore(t, s.owner, deletion, "{}", 204, "")
-	s.requireMatches(t, s.owner, in(march), "Button", "Screen")
+	s.requireMatches(t, s.owner, in(march), "Screen")
 }
 
 // testQueriedModules chooses work by its modules, also by an archived one.

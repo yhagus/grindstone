@@ -33,6 +33,10 @@ func testQueriedWorkItems(t *testing.T) {
 	t.Run("groups", func(t *testing.T) { testQueryGroups(t, a) })
 	t.Run("places", func(t *testing.T) { testQueryPlaces(t, a) })
 	t.Run("refusals", func(t *testing.T) { testRefusedQueries(t, a) })
+	t.Run("estimates", func(t *testing.T) { testQueriedEstimates(t, a) })
+	t.Run("cycles", func(t *testing.T) { testQueriedCycles(t, a) })
+	t.Run("modules", func(t *testing.T) { testQueriedModules(t, a) })
+	t.Run("hidden planning", func(t *testing.T) { testHiddenPlanning(t, a) })
 }
 
 // itemMatches is a page of a query. Groups cover all pages.

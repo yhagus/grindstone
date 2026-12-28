@@ -53,7 +53,8 @@ type QueryField struct {
 
 // StatusEffectField is the CategoryEffect of the status of a work item. Workspaces can have a
 // custom field with any key that was free before this one came, so it has a dot, which no
-// custom key can have. Do the same for other standard fields to come.
+// custom key can have. Do the same for other standard fields to come, unless a migration gives
+// such custom fields another key, as it did for EstimateField, CyclesField and ModulesField.
 const StatusEffectField = "status.effect"
 
 // standardQueryFields are the standard fields that a query can name. For another one add an
@@ -67,7 +68,10 @@ var standardQueryFields = []QueryField{
 		words: []string{string(EffectNotStarted), string(EffectInProgress), string(EffectCompleted), string(EffectCancelled)}},
 	{Key: TypeItemField, Kind: QueriedChoice, sorts: true, groupable: true},
 	{Key: PriorityItemField, Kind: QueriedChoice, sorts: true, groupable: true},
+	{Key: EstimateField, Kind: QueriedChoice, sorts: true, groupable: true},
 	{Key: LabelsField, Kind: QueriedChoice, Several: true, sorts: true, groupable: true},
+	{Key: CyclesField, Kind: QueriedChoice, Several: true, sorts: true, groupable: true},
+	{Key: ModulesField, Kind: QueriedChoice, Several: true, sorts: true, groupable: true},
 	{Key: AssigneesField, Kind: QueriedPerson, Several: true, sorts: true, groupable: true},
 	{Key: PrimaryField, Kind: QueriedPerson, sorts: true, groupable: true},
 	{Key: StartDateField, Kind: QueriedDate, sorts: true, groupable: true},

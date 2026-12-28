@@ -1,0 +1,112 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// NotificationSettingsService keeps how the caller wants to hear in one workspace.
+service NotificationSettingsService {
+  rpc GetNotificationSettings(GetNotificationSettingsRequest) returns (NotificationSettings) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/notification-settings"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateNotificationSettings(UpdateNotificationSettingsRequest) returns (NotificationSettings) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/notification-settings" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ReplaceProjectNotificationSettings replaces every choice for one project.
+  rpc ReplaceProjectNotificationSettings(ReplaceProjectNotificationSettingsRequest) returns (NotificationSettings) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/notification-settings/projects/{project_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// EventDelivery is how the caller hears of one group of events.
+message EventDelivery {
+  string event = 1 [(buf.validate.field).string = {
+    in: ["assignments", "mentions", "replies", "status_changes", "due_dates", "followed_items"]
+  }];
+  // False mutes the events. Then nothing arrives by mail or push either.
+  optional bool inbox = 2 [(buf.validate.field).required = true];
+  string email = 3 [(buf.validate.field).string = {
+    in: ["off", "immediate", "daily"]
+  }];
+  string push = 4 [(buf.validate.field).string = {
+    in: ["off", "immediate"]
+  }];
+}
+
+// QuietHours is the part of each day in which no mail and no push message leaves at once.
+message QuietHours {
+  option (buf.validate.message).cel = {
+    id: "quiet_hours.length"
+    message: "begin and end at different times"
+    expression: "this.from != this.until"
+  };
+  // HH:MM in the time zone of the caller.
+  string from = 1 [(buf.validate.field).string.pattern = "^([01][0-9]|2[0-3]):[0-5][0-9]$"];
+  // Before from for hours that pass midnight.
+  string until = 2 [(buf.validate.field).string.pattern = "^([01][0-9]|2[0-3]):[0-5][0-9]$"];
+}
+
+message NotificationSettings {
+  // Channels are those that the installation offers besides the inbox.
+  message Channels {
+    bool email = 1;
+    bool push = 2;
+    // The key for which a browser subscribes, in URL-safe Base64. Absent without push.
+    optional string push_public_key = 3;
+  }
+  message Project {
+    string project_id = 1;
+    string name = 2;
+    // Only the groups with a choice for this project.
+    repeated EventDelivery events = 3;
+  }
+  Channels channels = 1;
+  // Every group, with its default where the caller chose nothing.
+  repeated EventDelivery events = 2;
+  // Those projects with a choice that the caller reaches now, by name.
+  repeated Project projects = 3;
+  // Absent without quiet hours.
+  optional QuietHours quiet_hours = 4;
+  // From 0 to 23 in the time zone of the caller.
+  int32 digest_hour = 5;
+  // The IANA name of the time zone in which the hours are.
+  string time_zone = 6;
+}
+
+message GetNotificationSettingsRequest { string workspace_id = 1; }
+message UpdateNotificationSettingsRequest {
+  message QuietHoursChange {
+    // Absent to end the quiet hours.
+    optional QuietHours hours = 1;
+  }
+  string workspace_id = 1;
+  // The groups to change. The others stay as they are.
+  repeated EventDelivery events = 2 [(buf.validate.field).cel = {
+    id: "events.unique"
+    message: "name each group of events once"
+    expression: "this.map(e, e.event).unique()"
+  }];
+  optional QuietHoursChange quiet_hours = 3;
+  optional int32 digest_hour = 4 [(buf.validate.field).int32 = {gte: 0 lte: 23}];
+  // The IANA name of that of the device. It counts while the preferences leave the time zone
+  // to the device.
+  optional string time_zone = 5 [(buf.validate.field).string.max_len = 100];
+}
+message ReplaceProjectNotificationSettingsRequest {
+  string workspace_id = 1;
+  string project_id = 2 [(buf.validate.field).string.uuid = true];
+  // What is not among them follows the choice for the whole workspace. An empty list ends every
+  // choice for the project.
+  repeated EventDelivery events = 3 [(buf.validate.field).cel = {
+    id: "events.unique"
+    message: "name each group of events once"
+    expression: "this.map(e, e.event).unique()"
+  }];
+}

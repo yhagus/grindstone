@@ -1,0 +1,7 @@
+Hello {{.Name}},
+
+{{with index .Items 0}}{{(index .Lines 0).Text}}: {{.Key}} {{.Title}}
+
+{{(index .Lines 0).Link}}{{end}}
+
+You chose these emails in the notification settings of {{.Workspace}}.

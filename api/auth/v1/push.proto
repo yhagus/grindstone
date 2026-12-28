@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package api.auth.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/auth/v1;authv1";
+
+// PushService lets the browser of the session receive notifications while it is closed.
+service PushService {
+  // SavePushSubscription replaces the subscription of the session. It ends with the session.
+  rpc SavePushSubscription(SavePushSubscriptionRequest) returns (SavePushSubscriptionResponse) {
+    option (google.api.http) = {put: "/api/v1/auth/push-subscription" body: "*"};
+    option (api.policy.v1.access) = {authenticated: true};
+  }
+  rpc DeletePushSubscription(DeletePushSubscriptionRequest) returns (DeletePushSubscriptionResponse) {
+    option (google.api.http) = {delete: "/api/v1/auth/push-subscription"};
+    option (api.policy.v1.access) = {authenticated: true};
+  }
+}
+
+// SavePushSubscriptionRequest has the endpoint and the keys of PushSubscription.toJSON() in a
+// browser, and no other member of it.
+message SavePushSubscriptionRequest {
+  // Keys are in URL-safe Base64 without padding, as the browser writes them.
+  message Keys {
+    string p256dh = 1 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+    string auth = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  }
+  string endpoint = 1 [(buf.validate.field).string = {pattern: "^https://[!-~]+$" max_len: 2000}];
+  Keys keys = 2 [(buf.validate.field).required = true];
+}
+message SavePushSubscriptionResponse {}
+message DeletePushSubscriptionRequest {}
+message DeletePushSubscriptionResponse {}

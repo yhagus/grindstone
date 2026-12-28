@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
 import type { Browser, Locator, Page } from "@playwright/test";
 
+import type { components } from "../app/generated/api";
 import { createUser } from "./support/accounts";
 import type { Account } from "./support/accounts";
+import { openLive } from "./support/boards";
 import { apiUrl } from "./support/environment";
+import { expectSubscribed, watchLiveLine } from "./support/liveUpdates";
 import { createView, readView } from "./support/savedViews";
 import { submitSignInForm } from "./support/signIn";
 import { expectTouchTargets } from "./support/targets";
@@ -17,6 +20,8 @@ import {
 } from "./support/workItems";
 import { assignRoles, createRole } from "./support/workspaceRoles";
 import { addMember, createWorkspace } from "./support/workspaces";
+
+type WorkItem = components["schemas"]["v1WorkItemView"];
 
 const LANGUAGES = [
   {
@@ -426,8 +431,27 @@ for (const text of LANGUAGES) {
       const texts = barIn(rowsOf(page, text), "Write texts");
       await expect(texts).toHaveCount(1);
       await expect(barIn(rowOf(page, text, text.nobody), "Write texts")).toBeVisible();
-      await expect(texts).not.toHaveAccessibleDescription(/Ada/);
+      // Neither the list of a row nor the open work item says whose it is.
+      for (const [name, count, keys] of [
+        [text.nobody, 2, ["ATL-2", "ATL-3"]],
+        ["Ada Lovelace", 1, ["ATL-1"]],
+      ] as const) {
+        const opener = { name: `${name}: ${text.count(count)}` };
+        await rowOf(page, text, name).getByRole("button", opener).click();
+        const listed = page.getByRole("dialog").getByRole("listitem");
+        await expect(listed).toHaveText(keys.map((key) => new RegExp(`^${key}: `)));
+        await page.keyboard.press("Escape");
+      }
+      const openedAnswer = page.waitForResponse(/\/work-item-addresses\/ATL-2$/);
+      await texts.click();
+      const panel = page.getByRole("region", { name: /ATL-2/ });
+      await expect(panel).toContainText("Write texts");
+      await expect(panel).toContainText("10 Mar 2026");
+      await expect(panel).not.toContainText("Ada Lovelace");
       const received = (await Promise.all(answers)).join("\n");
+      const opened: WorkItem = await (await openedAnswer).json();
+      expect(opened.title).toBe("Write texts");
+      expect(opened.assignees).toBeUndefined();
       expect(received).toContain("Write texts");
       expect(received).not.toContain("Secret merger");
       expect(received).not.toContain("Boreal");
@@ -437,6 +461,8 @@ for (const text of LANGUAGES) {
       await expectMarch(full, text, "Ada Lovelace", 3, [0, 0, 3, 1, 0, 0]);
       await expectMarch(full, text, "Vera Viewer", 1, [0, 0, 1, 0, 0, 0]);
       await expectMarch(full, text, text.nobody, 1, [0, 0, 0, 1, 0, 0]);
+      await barIn(rowOf(full, text, "Ada Lovelace"), "Write texts").click();
+      await expect(full.getByRole("region", { name: /ATL-2/ })).toContainText("Ada Lovelace");
     });
 
     test("does not replace present dates with a stale edit", async ({ page, request }) => {
@@ -612,6 +638,7 @@ for (const text of LANGUAGES) {
 
       test("reads whose work it is, moves a bar and schedules undated work", async ({
         page,
+        browser,
         context,
         request,
       }) => {
@@ -628,6 +655,9 @@ for (const text of LANGUAGES) {
         ]);
         const path = `/${workspace.slug}/lists/${listId}?view=timeline&timeline=week&date=2026-03-10`;
         await openTimeline(page, owner, text, path);
+        const { page: viewer } = await openLive(browser, owner, path, text);
+        const followed = barIn(rowOf(viewer, text, "Olivia Owner"), "Print flyers");
+        await expect(followed).toHaveAccessibleName(/10 Mar 2026.*12 Mar 2026$/);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
         const row = rowOf(page, text, "Olivia Owner");
         await expect(row.getByText(text.count(1), { exact: true })).toBeVisible();
@@ -652,6 +682,7 @@ for (const text of LANGUAGES) {
         await touch("touchEnd", []);
         const moved = text.span("12 Mar 2026", "14 Mar 2026");
         await expect(barIn(row, "Print flyers", moved)).toBeFocused();
+        await expect(followed).toHaveAccessibleName(/12 Mar 2026.*14 Mar 2026$/);
         await expect
           .poll(async () => (await readWorkItem(request, workspace, owner, "ATL-1")).dueDate)
           .toBe("2026-03-14");
@@ -707,4 +738,86 @@ test("shows all work in one row to somebody who may never view the assignees", a
   await expectMarch(page, text, text.nobody, 2, [0, 0, 1, 1, 0, 0]);
   await expect(rowsOf(page, text)).toHaveCount(2);
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+/** Keeps the answers to queries that `isHeld` picks from the page until the returned function is called. */
+async function holdQueries(page: Page, isHeld: (body: string) => boolean): Promise<() => void> {
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  await page.route("**/work-item-query", async (route) => {
+    if (isHeld(route.request().postData() ?? "")) await released;
+    await route.fallback();
+  });
+  return release;
+}
+
+test("keeps the numbers, an open list and the focus while more work items load", async ({
+  page,
+  request,
+}) => {
+  const [text] = LANGUAGES;
+  const owner = await createUser(request, ["user"], "Olivia Owner");
+  const workspace = await createWorkspace(request, owner);
+  const { listId } = await createWorkplace(request, workspace, owner, [], () => []);
+  const tasks = Array.from({ length: 25 }, (_, index) => ({
+    listId,
+    title: `Task ${index + 1}`,
+    dueDate: "2026-03-10",
+  }));
+  await createManyWorkItems(request, workspace, owner, tasks);
+  const line = await watchLiveLine(page);
+  const path = `/${workspace.slug}/lists/${listId}?view=timeline&date=2026-03-10`;
+  await openTimeline(page, owner, text, path);
+  await expectSubscribed(line);
+  await expectMarch(page, text, text.nobody, 25, [0, 0, 25, 0, 0, 0]);
+  const row = rowOf(page, text, text.nobody);
+  await row.getByRole("button", { name: `${text.nobody}: ${text.count(25)}` }).click();
+  const list = page.getByRole("dialog");
+  const dates = list.getByRole("button", { name: text.change("ATL-3") });
+  await dates.focus();
+
+  const release = await holdQueries(page, (body) => body.includes('"cursor"'));
+  await createWorkItem(request, workspace, owner, {
+    listId,
+    title: "Task 26",
+    dueDate: "2026-03-10",
+  });
+  await expect(chartOf(page, text)).toHaveAttribute("aria-busy", "true");
+  const week = row.getByRole("list").getByRole("listitem").nth(2);
+  const days = text.span("9 Mar 2026", "15 Mar 2026");
+  await expect(week).toHaveText(`≥ 25${days}: ${text.atLeast(25)}`);
+  await expect(row.getByText(text.count(26), { exact: true })).toBeVisible();
+  await expect(dates).toBeFocused();
+
+  release();
+  await expectMarch(page, text, text.nobody, 26, [0, 0, 26, 0, 0, 0]);
+  await expect(dates).toBeFocused();
+});
+
+test("keeps the button of a row and says no number while another period loads", async ({
+  page,
+  request,
+}) => {
+  const [text] = LANGUAGES;
+  const owner = await createUser(request, ["user"], "Olivia Owner");
+  const workspace = await createWorkspace(request, owner);
+  const { listId } = await createWorkplace(request, workspace, owner, [], () => [
+    { title: "Print flyers", startDate: "2026-03-30", dueDate: "2026-04-02" },
+    { title: "Book a room", dueDate: "2026-04-10" },
+  ]);
+  const path = `/${workspace.slug}/lists/${listId}?view=timeline&date=2026-03-10`;
+  await openTimeline(page, owner, text, path);
+  const row = rowOf(page, text, text.nobody);
+  await expect(row.getByRole("button", { name: `${text.nobody}: ${text.count(1)}` })).toBeVisible();
+
+  const release = await holdQueries(page, (body) => body.includes("2026-04-30"));
+  await page.getByRole("button", { name: text.nextMonth }).click();
+  await expect(periodOf(page)).toHaveText(text.april);
+  const button = row.getByRole("button", { name: `${text.nobody}: ${text.unknown}` });
+  await button.focus();
+  const week = row.getByRole("list").getByRole("listitem").first();
+  await expect(week).toHaveText(`?${text.span("1 Apr 2026", "5 Apr 2026")}: ${text.unknown}`);
+
+  release();
+  const known = row.getByRole("button", { name: `${text.nobody}: ${text.count(2)}` });
+  await expect(known).toBeFocused();
 });

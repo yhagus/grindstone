@@ -13,7 +13,8 @@ import type { ChartBar } from "~/utils/timeChart";
 const props = defineProps<{
   /** Whose work it is. */
   name: string;
-  total: number;
+  /** `undefined` while it is not known. */
+  total: number | undefined;
   /** Only the loaded ones have a bar. */
   bars: readonly ChartBar[];
   canReschedule: (item: WorkItem) => boolean;
@@ -26,7 +27,10 @@ const scheduleTexts = useMessages(workItemScheduleMessages);
 const describeDates = useItemDateTexts();
 const isOpen = ref(false);
 const opener = useTemplateRef("opener");
-const countText = computed(() => messages.value.count(props.total));
+const countText = computed(() => {
+  const { count, unknown } = messages.value;
+  return props.total === undefined ? unknown : count(props.total);
+});
 
 /** The editor stands where the list was, so the list goes first. */
 async function edit(bar: ChartBar): Promise<void> {
@@ -89,7 +93,10 @@ async function edit(bar: ChartBar): Promise<void> {
             </Button>
           </li>
         </ul>
-        <p v-if="bars.length < total" class="mt-2 text-xs text-muted-foreground">
+        <p
+          v-if="total !== undefined && bars.length < total"
+          class="mt-2 text-xs text-muted-foreground"
+        >
           {{ scheduleTexts.incomplete(bars.length, total) }}
         </p>
       </PopoverContent>

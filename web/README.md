@@ -340,6 +340,18 @@ To edit and create them:
 - `useAssignablePeople()` has the people who could be assigned in a list, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
 - `<WorkItemHistory>` shows the history, with the names of the time of each change.
 
+### Formatted text
+
+A description is restricted Markdown in a string: three levels of headings, bold, italic, strikethrough, code, lists, tasks, quotes, links and rules. Anything else, such as HTML, is text.
+
+- `<RichTextField>` edits such a text and `<LazyRichText>` shows it. Both take a `surface`, which decides what formatting there is: a `comment` has no headings or rules. `mostCharacters` is the limit of the API, which counts the characters of the Markdown.
+- `parseRichText()` in `app/utils/richText.ts` reads the Markdown for both, with markdown-it. The editor is Tiptap, and `app/utils/richTextSource.ts` writes its document with prosemirror-markdown. The Markdown support of Tiptap itself is not used, because it drops tables and images from the text and does not escape what somebody typed, such as `# 1`.
+- The model changes only when the user edits something. Each block that they leave alone keeps its Markdown to the letter, so an older plain text stays as it is.
+- The text names a person as `[@Name](mention:<user ID>)` and a file of the work item as `[name](attachment:<attachment ID>)`. Pass the names that the API gives for them as `mentions` and `attachments`. A reference without a name shows "someone" or "file", and never the name in the Markdown, which can be of somebody whom the user may not see. Never show the Markdown itself for the same reason.
+- `mentionPlace` lets the user mention the people who could be assigned there, and `files` refer to those files. `openAttachment` gets the ID of a file that the user wants to have.
+- Tiptap is loaded with the first editor on the page. Import it only from the components of the editor, so that lists stay light.
+- In a browser test, `descriptionOf()` and `fillDescription()` in `tests/support/richText.ts` find and fill in the editor.
+
 ### Filters and queries
 
 Work items always come from `POST …/work-item-query`, through `useWorkItemQuery()`, with or without a filter. `useWorkItemPages()` loads them for every [layout](#saved-views).

@@ -234,12 +234,13 @@ function chooseAssignees(assignees: readonly string[]): void {
         :error="errors.estimateId"
         @update:model-value="change({ estimateId: $event })"
       />
-      <TextAreaField
+      <NewWorkItemDescription
         v-if="canSet('description')"
         :model-value="content.description"
-        :label="messages.fields.description"
-        name="description"
+        :workspace-id="workspaceId"
+        :list-id="listId"
         :error="errors.description"
+        :is-disabled="isSending"
         @update:model-value="change({ description: $event })"
       />
       <WorkItemPeopleInput

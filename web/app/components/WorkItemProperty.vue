@@ -21,6 +21,8 @@ defineSlots<{
   default(): unknown;
   /** Replaces the name and the saved value for whoever may not edit. */
   reading?(): unknown;
+  /** Shows values that `describe` cannot write as text. */
+  value?(values: { values: WorkItemEdits }): unknown;
 }>();
 
 const messages = useMessages(workItemMessages);
@@ -98,12 +100,20 @@ async function decide(run: () => unknown): Promise<void> {
       <AlertDescription>
         <p>{{ problem }}</p>
         <p v-if="refusal">{{ refusal }}</p>
-        <p v-if="isContested && canEdit" class="wrap-anywhere whitespace-pre-line">
-          {{ messages.details.edit.storedNow(describe(contested)) }}
-        </p>
+        <template v-if="isContested && canEdit">
+          <template v-if="$slots.value">
+            <p>{{ messages.details.edit.storedNow("") }}</p>
+            <slot name="value" :values="contested" />
+          </template>
+          <p v-else class="wrap-anywhere whitespace-pre-line">
+            {{ messages.details.edit.storedNow(describe(contested)) }}
+          </p>
+        </template>
         <template v-if="!canEdit">
           <p>{{ messages.details.edit.yourInput }}</p>
-          <p class="wrap-anywhere whitespace-pre-line text-foreground">{{ describe(content) }}</p>
+          <slot name="value" :values="content">
+            <p class="wrap-anywhere whitespace-pre-line text-foreground">{{ describe(content) }}</p>
+          </slot>
         </template>
         <div class="mt-2 flex flex-wrap gap-2">
           <Button

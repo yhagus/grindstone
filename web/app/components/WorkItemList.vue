@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { List, Columns3 } from "@lucide/vue";
+import { CircleAlert, List, Columns3 } from "@lucide/vue";
 
 import type { components } from "~/generated/api";
+import { workItemFilterMessages } from "~/messages/workItemFilters";
 import { workItemMoveMessages } from "~/messages/workItemMoves";
 import { workItemMessages } from "~/messages/workItems";
 
 /**
  * The work items that the user may view, the newest first: those of a list, of a project or of the whole
- * workspace, without the archived ones or those alone. The address keeps this choice, the search, the page and the open work item, which `<WorkItemFrame>` shows.
+ * workspace, without the archived ones or those alone. The address keeps this choice, the search, the filter,
+ * the order, the page and the open work item, which `<WorkItemFrame>` shows.
  * The user can choose several, also from different pages, for `<WorkItemBulkActions>`.
  */
 const props = defineProps<{
@@ -22,6 +24,7 @@ const route = useRoute();
 const router = useRouter();
 const messages = useMessages(workItemMessages);
 const moveTexts = useMessages(workItemMoveMessages);
+const filterTexts = useMessages(workItemFilterMessages);
 const hasUnsavedEdits = collectUnsavedEdits();
 const { tree } = useWorkspaceTree();
 const { entries: types } = useWorkItemTypes(props.workspace.id);
@@ -61,9 +64,10 @@ const shownPage = computed<number>({
     });
   },
 });
+const { expression, isUnreadable, sorts } = useWorkItemQueryAddress();
 const emptyText = computed(() => {
   const { noMatch, empty } = messages.value.list;
-  return (search.value ? noMatch : empty)[filter.value];
+  return (search.value || expression.value ? noMatch : empty)[filter.value];
 });
 
 // Values, because another object with the same place must not load the list again.
@@ -85,12 +89,18 @@ const load = computed(() => {
     listId,
     query: search.value || undefined,
     archived: filter.value === "archived",
+    filter: expression.value,
+    sorts: [...sorts.value],
+    timeZone: readDeviceTimeZone(),
   };
-  return (page: number) => {
-    const params = { path: { workspaceId: props.workspace.id }, query: { ...query, page } };
-    return unwrap($api.GET("/api/v1/workspaces/{workspaceId}/work-items", { params }));
-  };
+  const params = { path: { workspaceId: props.workspace.id } };
+  return createCursorPages((part) => {
+    const body = { ...query, ...part };
+    return unwrap($api.POST("/api/v1/workspaces/{workspaceId}/work-item-query", { params, body }));
+  });
 });
+const failure = shallowRef<unknown>();
+const problems = computed(() => readQueryProblems(failure.value));
 
 function findListName(item: WorkItem): string | undefined {
   if (listId) return undefined;
@@ -199,6 +209,27 @@ watch(created, (item) => {
         :options="messages.list.filters"
       />
     </div>
+    <WorkItemQueryControls
+      v-model:expression="expression"
+      v-model:sorts="sorts"
+      :workspace-id="workspace.id"
+      :place="{ projectId, listId }"
+      :problems="problems"
+    />
+    <Alert v-if="isUnreadable">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription class="space-y-2">
+        <p>{{ filterTexts.unreadable }}</p>
+        <Button
+          type="button"
+          variant="outline"
+          class="touch-target"
+          @click="expression = undefined"
+        >
+          {{ filterTexts.dropUnreadable }}
+        </Button>
+      </AlertDescription>
+    </Alert>
     <WorkItemBulkActions
       :workspace="workspace"
       :selection="selection"
@@ -216,7 +247,14 @@ watch(created, (item) => {
       :empty="emptyText"
       refresh-on-return
       @shown="items = $event"
+      @failed="failure = $event"
     >
+      <template v-if="problems" #failure>
+        <Alert variant="destructive">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription>{{ filterTexts.refused }}</AlertDescription>
+        </Alert>
+      </template>
       <template #summary="{ total }">
         <p v-if="total > 0" role="status" class="text-sm text-muted-foreground">
           {{ messages.list.total(total) }}

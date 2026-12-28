@@ -75,6 +75,29 @@ func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItem
 	return &v1.ListWorkItemsResponse{Items: listedWorkItems(items), Page: page, Limit: limit, Total: int32(total)}, nil
 }
 
+func (s *WorkItemService) QueryWorkItems(ctx context.Context, in *v1.QueryWorkItemsRequest) (*v1.QueryWorkItemsResponse, error) {
+	q := biz.WorkItemQuery{WorkItemFilter: biz.WorkItemFilter{ProjectID: in.GetProjectId(), FolderID: in.GetFolderId(), ListID: in.GetListId(), Query: in.GetQuery(), Archived: in.GetArchived()},
+		GroupBy: in.GetGroupBy(), Group: in.Group, TimeZone: in.GetTimeZone()}
+	if in.Filter != nil {
+		q.Expression = new(workItemExpression(in.Filter))
+	}
+	for _, sort := range in.Sorts {
+		q.Sorts = append(q.Sorts, biz.WorkItemSort{Field: sort.Field, Descending: sort.Descending})
+	}
+	found, err := s.Items.Query(ctx, CurrentActor(ctx), in.WorkspaceId, q, in.GetCursor(), int(in.GetLimit()))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.QueryWorkItemsResponse{Items: listedWorkItems(found.Items), Total: int32(found.Total)}
+	for _, g := range found.Groups {
+		out.Groups = append(out.Groups, &v1.QueryWorkItemsResponse_Group{Value: g.Value, Count: int32(g.Count)})
+	}
+	if found.Cursor != "" {
+		out.NextCursor = &found.Cursor
+	}
+	return out, nil
+}
+
 // listedWorkItems returns the replies for work items in a list.
 func listedWorkItems(items []biz.ReachedWorkItem) []*v1.WorkItemView {
 	views := make([]*v1.WorkItemView, len(items))

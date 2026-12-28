@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
+import { attachFile, readAttachments, textFile } from "./support/attachments";
 import { openLive } from "./support/boards";
 import {
   changeComment,
@@ -32,7 +33,6 @@ const LANGUAGES = [
     ...ENGLISH_COMMENTS,
     inboxText: ENGLISH_INBOX,
     editorText: ENGLISH_EDITOR,
-    assign: "Assign",
     reassign: "Assign to somebody else",
     unassign: "End assignment",
     person: "Who follows this up",
@@ -65,7 +65,6 @@ const LANGUAGES = [
     ...INDONESIAN_COMMENTS,
     inboxText: INDONESIAN_INBOX,
     editorText: INDONESIAN_EDITOR,
-    assign: "Tugaskan",
     reassign: "Tugaskan kepada orang lain",
     unassign: "Akhiri penugasan",
     person: "Yang menindaklanjuti",
@@ -380,6 +379,33 @@ for (const text of LANGUAGES) {
     });
   });
 }
+
+test("the text of the comment names its files, which the new work item does not have", async ({
+  browser,
+  request,
+}) => {
+  const [text] = LANGUAGES;
+  const { ada, workspace, place, listId, itemPath } = await createFollowUp(request, "Another one");
+  const [first] = await createComments(request, place, ada, ["Nothing"]);
+  const authorId = first?.author?.id ?? "no author";
+  const file = textFile("site *plan*.txt");
+  const files = { owner: ada, workspace, listId };
+  await attachFile(request, files, place.item, file);
+  const [attachment] = (await readAttachments(request, files, place.item)).items;
+  await createComments(request, place, ada, [
+    `[@Old name](mention:${authorId}) has [old](attachment:${attachment?.id})`,
+  ]);
+  const { page } = await openLive(browser, ada, itemPath, text);
+  const asked = discussionOf(page, text).comment("has");
+  await chooseAction(page, asked, "Ada Lovelace", text.convert, text);
+  const form = conversionOf(page, text);
+  await form.list.selectOption(listId);
+  await expect(form.title).toHaveValue("Ada Lovelace has site *plan*.txt");
+  await expect(form.description).toHaveText("@Ada Lovelace has site *plan*.txt");
+  await form.reason.fill("It is needed");
+  await form.submit.click();
+  await expect(asked.getByRole("link")).toHaveText(["ATL-1: Ada Lovelace has site *plan*.txt"]);
+});
 
 for (const theme of ["light", "dark"] as const) {
   test(`a follow-up fits a phone and is readable in the ${theme} theme`, async ({

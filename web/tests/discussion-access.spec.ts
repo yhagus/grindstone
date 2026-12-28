@@ -131,13 +131,16 @@ for (const text of COMMENT_LANGUAGES) {
       const benView = discussionOf(benPage, text);
       const ofAda = benView.comment("Words of Ada");
       await expect(ofAda.getByRole("button", { name: text.reply, exact: true })).toBeVisible();
-      await expect(ofAda.getByRole("button", { name: text.more(ada.name) })).toHaveCount(0);
+      await ofAda.getByRole("button", { name: text.more(ada.name) }).click();
+      await expect(benPage.getByRole("menuitem")).toHaveText([text.assign]);
+      await benPage.keyboard.press("Escape");
       await expect(ofAda.getByRole("button", { name: text.resolve })).toHaveCount(0);
       const ofBen = benView.comment("Words of Ben");
       await expect(ofBen.getByRole("button", { name: text.resolve })).toBeVisible();
       await ofBen.getByRole("button", { name: text.more(ben.name) }).click();
       await expect(benPage.getByRole("menuitem")).toHaveText([
         text.actions.edit,
+        text.assign,
         text.actions.remove,
       ]);
       await benPage.keyboard.press("Escape");

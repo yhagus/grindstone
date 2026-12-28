@@ -25,6 +25,8 @@ func (v violations) add(path, message string) { v[path] = append(v[path], messag
 type detail struct {
 	Field  string   `json:"field"`
 	Errors []string `json:"errors"`
+	// Code is only set for WORK_ITEM_EDITS_REFUSED, where it is the failure of one work item.
+	Code string `json:"errorCode,omitempty"`
 	// Requirement is only set for TRANSITION_REQUIREMENTS_UNMET.
 	Requirement *unmetRequirement `json:"requirement,omitempty"`
 	// UnfinishedSubItems are set when these need to be finished or accepted.

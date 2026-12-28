@@ -10,6 +10,8 @@ interface WorkItemReferences {
   nameReference(id: string): string;
   /** Adds a work item that is known already, so that nobody asks the API for it. */
   remember(item: ReferredWorkItem): void;
+  /** Drops the name of a work item that the user may no longer view. */
+  forget(id: string): void;
 }
 
 /**
@@ -70,5 +72,9 @@ export function useWorkItemReferences(
       return failedIds.has(id) ? messages.value.unnamed : messages.value.loading;
     },
     remember,
+    forget(id) {
+      // A value that still names it says that it cannot be shown.
+      if (items.delete(id)) failedIds.add(id);
+    },
   };
 }

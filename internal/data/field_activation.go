@@ -1,6 +1,7 @@
 package data
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 
@@ -64,11 +65,35 @@ func (s *Store) FieldActivations(ctx context.Context, workspaceID, projectID, li
 	}
 	entries := make([]biz.FieldActivation, len(rows))
 	for i, row := range rows {
-		value, err := decodeValue(row.DefaultValue)
+		var err error
+		if entries[i], err = row.entity(); err != nil {
+			return nil, err
+		}
+	}
+	return entries, nil
+}
+
+func (row fieldActivation) entity() (biz.FieldActivation, error) {
+	value, err := decodeValue(row.DefaultValue)
+	return biz.FieldActivation{ID: row.ID, FieldID: row.FieldID, Enabled: row.IsEnabled, Required: row.IsRequired, Default: value}, err
+}
+
+// FieldActivationsAt implements biz.WorkItemSnapshot.
+func (s *Store) FieldActivationsAt(ctx context.Context, workspaceID string, placeIDs, fieldIDs []string) (map[string][]biz.FieldActivation, error) {
+	var rows []fieldActivation
+	err := s.db.WithContext(ctx).Where("workspace_id = ? AND field_id = ANY(?::uuid[]) AND COALESCE(list_id, project_id) = ANY(?::uuid[])", workspaceID, anyOf(fieldIDs), anyOf(placeIDs)).
+		Order("position").Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	entries := map[string][]biz.FieldActivation{}
+	for _, row := range rows {
+		entry, err := row.entity()
 		if err != nil {
 			return nil, err
 		}
-		entries[i] = biz.FieldActivation{ID: row.ID, FieldID: row.FieldID, Enabled: row.IsEnabled, Required: row.IsRequired, Default: value}
+		place := cmp.Or(valueOf(row.ListID), row.ProjectID)
+		entries[place] = append(entries[place], entry)
 	}
 	return entries, nil
 }

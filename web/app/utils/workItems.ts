@@ -52,6 +52,12 @@ export interface NewWorkItem extends WorkItemValues {
   statusId: string;
 }
 
+/** A move to another status that the API refused, and why. */
+export interface StatusAttempt {
+  statusId: string;
+  error: unknown;
+}
+
 /** How many milliseconds without another change pass before a choice of several things is saved. */
 export const SAVING_PAUSE = 1000;
 

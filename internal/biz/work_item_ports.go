@@ -40,6 +40,7 @@ type WorkItemSnapshot interface {
 	itemDetailReader
 	workItemReader
 	relationshipReader
+	itemLinkReader
 	hierarchyReader
 	movedItemReader
 	startReader

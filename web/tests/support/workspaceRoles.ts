@@ -96,13 +96,14 @@ export async function deleteRole(
   });
 }
 
-/** Makes these the only roles of `member` in the whole workspace, as its owner. */
+/** Makes these the only roles of `member` in the whole workspace, or in one project or folder, as its owner. */
 export async function assignRoles(
   request: APIRequestContext,
   workspace: Workspace,
   owner: Account,
   member: Account,
   roles: Role[],
+  scopeId = workspace.id,
 ): Promise<void> {
   await asUser(request, owner, async (headers) => {
     const membersUrl = `${apiUrl}/api/v1/workspaces/${workspace.id}/members`;
@@ -110,7 +111,7 @@ export async function assignRoles(
       await request.get(membersUrl, { headers })
     ).json();
     const userId = members.items.find(({ user }) => user.email === member.email)?.user.id;
-    const url = `${apiUrl}/api/v1/workspaces/${workspace.id}/scopes/${workspace.id}/assignments`;
+    const url = `${apiUrl}/api/v1/workspaces/${workspace.id}/scopes/${scopeId}/assignments`;
     const list: Assignments = await (await request.get(url, { headers })).json();
     const held = list.items.find(({ user }) => user.id === userId)?.roles ?? [];
     const data = { roleIds: roles.map(({ id }) => id), expectedRoleIds: held.map(({ id }) => id) };

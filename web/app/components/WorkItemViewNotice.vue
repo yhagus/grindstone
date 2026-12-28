@@ -1,0 +1,145 @@
+<script setup lang="ts">
+import { CircleAlert, Info, TriangleAlert } from "@lucide/vue";
+
+import { workItemViewMessages } from "~/messages/workItemViews";
+
+/** A part of a view that the user cannot use now. */
+type BrokenPart = "filter" | "sorts" | "groupBy" | "properties";
+
+/**
+ * Says what is special about the view on the page: that it is gone, that parts of it no longer work, that its
+ * layout is not there yet, or that the user changed it without saving. `brokenParts` are those that are still
+ * broken in what is shown.
+ */
+const props = defineProps<{ view: OpenView; brokenParts: readonly BrokenPart[] }>();
+const emit = defineEmits<{ ask: [task: ViewTask]; focusTab: [] }>();
+
+const messages = useMessages(workItemViewMessages);
+const { describeViewError } = useViewErrors();
+const { open, shown, isMissing, goneName, isChanged, isOutdated, linkTo } = props.view;
+
+const isLayoutMissing = computed(() => !WORK_ITEM_LAYOUTS[shown.layout]);
+const canEdit = computed(() => open.value?.canEdit ?? false);
+const brokenNames = computed(() =>
+  props.brokenParts.map((part) => messages.value.broken.parts[part]).join(", "),
+);
+const notice = computed(() => {
+  const { notice: forOthers, noticePersonal, noticeReader } = messages.value.unsaved;
+  if (!canEdit.value) return noticeReader;
+  return open.value?.visibility === "shared" ? forOthers : noticePersonal;
+});
+
+const wasSaved = ref(false);
+const {
+  isSubmitting: isSaving,
+  error,
+  submit: save,
+} = useFormSubmission(async () => {
+  await props.view.save();
+  wasSaved.value = true;
+  emit("focusTab");
+});
+/** The notice about the other change says it better. */
+const problem = computed(() =>
+  error.value && !isOutdated.value ? describeViewError(error.value) : undefined,
+);
+watch([() => open.value?.id, isChanged], ([viewId, isEdited], [previousId]) => {
+  if (viewId !== previousId || isEdited) wasSaved.value = false;
+  error.value = undefined;
+});
+
+function discard(): void {
+  props.view.discard();
+  emit("focusTab");
+}
+</script>
+
+<template>
+  <div class="space-y-2 empty:hidden">
+    <Alert v-if="isMissing">
+      <CircleAlert aria-hidden="true" />
+      <AlertTitle class="line-clamp-none">{{ messages.missing.title }}</AlertTitle>
+      <AlertDescription class="space-y-2">
+        <p>{{ messages.missing.detail }}</p>
+        <NuxtLink
+          :to="linkTo()"
+          class="inline-flex touch-target items-center rounded-sm text-link underline underline-offset-4"
+        >
+          {{ messages.missing.showAll }}
+        </NuxtLink>
+      </AlertDescription>
+    </Alert>
+    <Alert v-if="goneName" role="alert">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription class="space-y-2">
+        <p class="wrap-anywhere">{{ messages.gone(goneName) }}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          class="touch-target"
+          @click="emit('ask', 'create')"
+        >
+          {{ messages.unsaved.saveAs }}
+        </Button>
+      </AlertDescription>
+    </Alert>
+    <Alert v-if="isLayoutMissing">
+      <Info aria-hidden="true" />
+      <AlertDescription>
+        {{ messages.unavailableLayout(messages.layouts[shown.layout]) }}
+      </AlertDescription>
+    </Alert>
+    <Alert v-if="open && brokenParts.length > 0" variant="warning">
+      <TriangleAlert aria-hidden="true" />
+      <AlertTitle class="line-clamp-none">{{ messages.broken.title }}</AlertTitle>
+      <AlertDescription class="space-y-2">
+        <p>{{ messages.broken.detail(brokenNames) }}</p>
+        <template v-if="!canEdit">
+          <p>{{ messages.broken.reader }}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            class="touch-target"
+            @click="emit('ask', 'duplicate')"
+          >
+            {{ messages.broken.copy }}
+          </Button>
+        </template>
+      </AlertDescription>
+    </Alert>
+    <form
+      v-if="open && isChanged"
+      class="flex flex-wrap items-center gap-2 rounded-lg border border-theme-border bg-theme-subtle px-3 py-2 text-sm"
+      @submit.prevent="save"
+    >
+      <p class="mr-auto min-w-0 grow basis-64" :role="isOutdated ? 'alert' : 'status'">
+        {{ isOutdated ? messages.unsaved.outdated : notice }}
+      </p>
+      <Button
+        v-if="canEdit"
+        type="submit"
+        size="sm"
+        class="touch-target aria-disabled:opacity-50"
+        :aria-disabled="isSaving"
+      >
+        {{ isSaving ? messages.unsaved.saving : messages.unsaved.save }}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        class="touch-target"
+        @click="emit('ask', 'create')"
+      >
+        {{ messages.unsaved.saveAs }}
+      </Button>
+      <Button type="button" variant="outline" size="sm" class="touch-target" @click="discard">
+        {{ messages.unsaved.discard }}
+      </Button>
+      <p v-if="problem" role="alert" class="basis-full text-destructive">{{ problem }}</p>
+    </form>
+    <p role="status" class="sr-only">{{ wasSaved ? messages.unsaved.saved : "" }}</p>
+  </div>
+</template>

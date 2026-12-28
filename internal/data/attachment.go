@@ -122,12 +122,22 @@ func (w workspaceWriter) InsertAttachment(ctx context.Context, a biz.Attachment)
 }
 
 func (w workspaceWriter) CompleteFile(ctx context.Context, f biz.StoredFile) error {
-	stored := w.tx.WithContext(ctx).Model(&storedFile{}).Where("workspace_id = ? AND id = ? AND completed_at IS NULL", f.WorkspaceID, f.ID).
+	tx := w.tx.WithContext(ctx)
+	stored := tx.Model(&storedFile{}).Where("workspace_id = ? AND id = ? AND completed_at IS NULL", f.WorkspaceID, f.ID).
 		Updates(map[string]any{"completed_at": f.CompletedAt, "object_key": f.ObjectKey})
-	if stored.Error == nil && stored.RowsAffected == 0 {
+	if stored.Error != nil {
+		return stored.Error
+	}
+	if stored.RowsAffected == 0 {
 		return biz.NotFound
 	}
-	return stored.Error
+	// The file appears in the work items that have it.
+	var items []string
+	if err := tx.Model(&workItemAttachment{}).Where("workspace_id = ? AND file_id = ?", f.WorkspaceID, f.ID).Pluck("item_id", &items).Error; err != nil {
+		return err
+	}
+	recordOf(tx).noteItems(items...)
+	return nil
 }
 
 func (w workspaceWriter) ExpireFile(ctx context.Context, workspaceID, id string, at time.Time) error {

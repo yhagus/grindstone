@@ -36,6 +36,7 @@ func testAttachmentCleanup(t *testing.T) {
 	t.Run("an upload after the cancellation", func(t *testing.T) { testUploadAfterCancellation(t, a, store) })
 	t.Run("a file that gets an owner in time", func(t *testing.T) { testReclaimLooksAgain(t, a, store, gate) })
 	t.Run("a confirmation during the cleanup", func(t *testing.T) { testConfirmationDuringCleanup(t, a, store, gate) })
+	t.Run("open views", func(t *testing.T) { testAttachmentsInOpenViews(t, a, store) })
 	t.Run("a purge during the cleanup", func(t *testing.T) { testPurgeDuringCleanup(t, a, store) })
 }
 
@@ -76,6 +77,25 @@ func testSweepDuringConfirmation(t *testing.T, store support.Storage, gate *stor
 	}
 	requireBytes(t, store, copies[0], "hello")
 	s.requireDownload(t, s.owner, item.ID, id, "hello")
+}
+
+// testAttachmentsInOpenViews follows a workspace while somebody attaches files. Only a file that
+// people can see is news to them.
+func testAttachmentsInOpenViews(t *testing.T, a identityAdmin, store support.Storage) {
+	s := a.newWorkplace(t, "attach-watching", "WATCH")
+	item := s.newItem(t, s.list.ID, "Ship", "")
+	w := watch(t, a.base, s.owner, s.w.ID)
+
+	cancelled := s.reserve(t, s.owner, item.ID, "cancelled.txt", 5, 201, "")
+	s.cancel(t, s.owner, item.ID, cancelled.ID, 204, "")
+	kept := s.reserve(t, s.owner, item.ID, "kept.txt", 5, 201, "")
+	kept.send(t, "hello")
+	s.confirm(t, s.owner, item.ID, kept.ID, 200, "")
+	w.expectChanged(t, s.team, item)
+
+	a.state.BackdateReservation(t, cancelled.ID, 7*time.Minute)
+	support.Poll(t, reclaimLimit, "the removal of the cancelled upload", func() bool { return len(a.state.StoredFiles(t, s.w.ID)) == 1 })
+	w.expectChanged(t, s.team, s.newItem(t, s.list.ID, "Next", ""))
 }
 
 // testUploadAfterCancellation writes with a link that outlives its upload.

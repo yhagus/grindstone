@@ -9,7 +9,6 @@ export const workItemMessages = defineMessages({
       detail: (project: string) => `The work items in every list of ${project} that you can open.`,
     },
     list: {
-      views: { list: "List", board: "Board", page: "Columns count only this page" },
       title: "Work items",
       search: { label: "Title or key", submit: "Search" },
       total: (count: number) => (count === 1 ? "1 work item" : `${count} work items`),
@@ -175,7 +174,6 @@ export const workItemMessages = defineMessages({
         `Item kerja di setiap daftar dalam ${project} yang dapat Anda buka.`,
     },
     list: {
-      views: { list: "Daftar", board: "Papan", page: "Jumlah per kolom hanya untuk halaman ini" },
       title: "Item kerja",
       search: { label: "Judul atau kunci", submit: "Cari" },
       total: (count: number) => `${count} item kerja`,

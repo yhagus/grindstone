@@ -62,9 +62,19 @@ export type FocusField = (field: keyof WorkItemValues) => void;
  * The open work item, found by its current or a former key. This is the only place that holds it, for a
  * page as for a panel: `<WorkItemDetails>` shows it. One `updatedAt` covers all fields. When the API
  * answers `WORK_ITEM_CHANGED`, the current state is loaded, and each field puts its own unsaved edit on top.
+ *
+ * It follows the live connection. A message about the work item loads it again once the changes of the user are
+ * through, and one that takes it away leaves nothing of it here.
+ *
+ * A cell of a list knows its work item already and gives it with `readKnown`. Nothing is loaded then before a
+ * change needs it, and a newer state in the list counts here too, so the list alone follows the connection.
  */
-export function useOpenWorkItem(workspaceId: string, readKey: () => string): OpenWorkItem {
-  const { $api, payload } = useNuxtApp();
+export function useOpenWorkItem(
+  workspaceId: string,
+  readKey: () => string,
+  readKnown?: () => WorkItem,
+): OpenWorkItem {
+  const { $api, $live, payload } = useNuxtApp();
   const { tree } = useWorkspaceTree();
   const address = computed(() => readKey().toUpperCase());
 
@@ -76,16 +86,33 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   let endedChanges = 0;
   let shownChanges = 0;
 
+  /** The address of a work item that a message took away. */
+  const lostAddress = ref<string>();
+  let lostId: string | undefined;
+  /** Counts what messages took away, so that no answer from before that shows it again. */
+  let losses = 0;
+  /** Whether an answer that says nothing new leaves everything as it is. */
+  let isOnlyNewsWanted = false;
+  let hasAsked = false;
+
   async function ask(key: string): Promise<AddressAnswer> {
     const params = { path: { workspaceId, key } };
+    // Otherwise, nobody would learn of a change between the first answer and the first message.
+    if (!hasAsked) await $live.untilSubscribed(workspaceId);
+    hasAsked = true;
     const includedChanges = endedChanges;
+    const lossesBefore = losses;
     const found = await unwrap(
       $api.GET("/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}", { params }),
     );
+    if (losses !== lossesBefore) return ask(key);
     shownChanges = Math.max(shownChanges, includedChanges);
+    if (lostAddress.value === key) lostAddress.value = undefined;
     // A change can end while an older state is on its way.
     const shown = item.value;
-    return { address: key, item: shown && isLaterState(shown, found) ? shown : found };
+    const isKept =
+      shown && (isLaterState(shown, found) || (isOnlyNewsWanted && isSame(shown, found)));
+    return { address: key, item: isKept ? shown : found };
   }
 
   const { data, error, refresh } = useAsyncData(
@@ -102,6 +129,7 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
         throw failure;
       }
     },
+    { immediate: !readKnown },
   );
 
   // Nuxt keeps the answer for the previous address until the next one arrives. It still counts when only
@@ -111,9 +139,21 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     return isAnswerFor(address.value, found) ? found.item : undefined;
   });
 
+  if (readKnown) {
+    watch(
+      readKnown,
+      (known) => {
+        if (item.value && !isLaterState(known, item.value)) return;
+        data.value = { address: address.value, item: known };
+      },
+      { immediate: true },
+    );
+  }
+
   // The API refuses a key that no work item can have as invalid.
   const isUnavailable = computed(
     () =>
+      lostAddress.value === address.value ||
       isRefusal(error.value?.cause, "NOT_FOUND") ||
       isRefusal(error.value?.cause, "VALIDATION_FAILED") ||
       isRefusal(error.value?.cause, "BAD_REQUEST"),
@@ -196,6 +236,52 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   );
   const controls = shallowReactive(new Map<WorkItemFieldKey, () => void>());
   const sectionControls = shallowReactive(new Map<WorkItemSectionName, () => void>());
+
+  if (!readKnown) followLiveUpdates();
+
+  function followLiveUpdates(): void {
+    /** Whether the rights of the user can be others, which gives the work item no other revision. */
+    let isAnythingChanged = false;
+    const reading = createLiveReading(
+      async () => {
+        await lastChange;
+        isOnlyNewsWanted = !isAnythingChanged;
+        isAnythingChanged = false;
+        try {
+          await reload();
+        } finally {
+          isOnlyNewsWanted = false;
+        }
+        return true;
+      },
+      () => 1,
+    );
+    useLiveUpdates(workspaceId, (message) => {
+      if (message.type === "refresh" || message.type === "subscribed") {
+        if (!hasAsked) return;
+        isAnythingChanged ||= message.type === "refresh" || !message.isFirst;
+        reading.request();
+      } else if (message.type === "work_items") {
+        const { id, parent } = item.value ?? { id: lostId, parent: undefined };
+        if (id !== undefined && message.removed.includes(id)) void lose(id);
+        const isNamed = [id, parent?.id].some(
+          (known) => known && [...message.changed, ...message.removed].includes(known),
+        );
+        if (isNamed) reading.request();
+      }
+    });
+  }
+
+  /** Takes the work item away. A change of the user's own may explain it, so that has its say first. */
+  async function lose(id: string): Promise<void> {
+    await lastChange;
+    if (item.value?.id !== id) return;
+    lostId = id;
+    losses += 1;
+    lostAddress.value = address.value;
+    delete payload.data[toDataKey(address.value)];
+    data.value = undefined;
+  }
 
   function enqueue<Result>(sendChange: () => Promise<Result>): Promise<Result> {
     pendingChanges.value += 1;

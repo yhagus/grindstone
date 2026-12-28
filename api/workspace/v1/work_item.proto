@@ -50,6 +50,11 @@ service WorkItemService {
     option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // UpdateWorkItems makes the same changes to several work items, all or none.
+  rpc UpdateWorkItems(UpdateWorkItemsRequest) returns (UpdateWorkItemsResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-edits" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   // ChangeWorkItemParent nests a work item below another one of its project, or below none.
   rpc ChangeWorkItemParent(ChangeWorkItemParentRequest) returns (WorkItemView) {
     option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/parent" body: "*"};
@@ -140,11 +145,12 @@ message WorkItemView {
   google.protobuf.Timestamp updated_at = 18;
   // Absent unless the work item is archived.
   optional google.protobuf.Timestamp archived_at = 19;
-  // The keys of the fields that the caller may edit. In a list of work items without the
-  // custom ones.
+  // The keys of the fields that the caller may edit. In a list of work items only a query
+  // names custom ones, those among its fields.
   optional FieldKeys editable_fields = 20;
   // The values of the custom fields by key, null for none. It has every field that the list
-  // enables and every other one with a value. Absent in a list of work items.
+  // enables and every other one with a value. In a list of work items only a query has them,
+  // those among its fields.
   optional google.protobuf.Struct custom_fields = 21;
   // In the order of the statuses that they lead to.
   optional Transitions transitions = 22;
@@ -290,6 +296,15 @@ message QueryWorkItemsRequest {
     // Work items without a value come last either way.
     bool descending = 2;
   }
+  // Schedule is either from with to, or undated.
+  message Schedule {
+    // The first and the last day of up to 400, as YYYY-MM-DD. Finds the work items on any of
+    // these: from the start to the due date, or on the day of the only date.
+    optional string from = 1;
+    optional string to = 2;
+    // True for the work items without a start and a due date.
+    optional bool undated = 3;
+  }
   string workspace_id = 1;
   // At most one of project_id, folder_id and list_id.
   optional string project_id = 2 [(buf.validate.field).string.uuid = true];
@@ -316,14 +331,47 @@ message QueryWorkItemsRequest {
   // next_cursor of the page before, with the same query.
   optional string cursor = 12 [(buf.validate.field).string.max_len = 40000];
   optional int32 limit = 13 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // The keys of the custom fields to show in the work items. They do not matter to a cursor.
+  repeated string fields = 14 [(buf.validate.field).repeated.max_items = 50];
+  // How many of the first work items to show in each group, instead of items. It needs
+  // group_by, and neither group nor cursor.
+  optional int32 group_limit = 15 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // The only work items to find, as far as they match the rest of the query and the caller
+  // may view them.
+  optional WorkItemIds item_ids = 16;
+  // A date that the caller may not view on a work item counts as none there.
+  optional Schedule schedule = 17;
+}
+// A list of its own, so that an empty one is refused and does not mean all work items.
+message WorkItemIds {
+  repeated string values = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 100
+    items: {
+      string: {uuid: true}
+    }
+  }];
 }
 message QueryWorkItemsResponse {
+  // A list of its own, so that a group without it differs from an empty one.
+  message Items { repeated WorkItemView values = 1; }
   message Group {
     // An ID, an option, an effect, a date, true or false. Empty for no value.
     string value = 1;
     int32 count = 2;
+    // The first ones with group_limit, in the first 50 groups. Absent in any other.
+    optional Items items = 3;
+    // The cursor for the rest of the group, with the same query and value as group. Absent
+    // without a rest and without items.
+    optional string next_cursor = 4;
   }
-  // As a list of work items shows them.
+  message Reference {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+  }
+  message References { repeated Reference values = 1; }
+  // As a list of work items shows them. Empty with group_limit.
   repeated WorkItemView items = 1;
   // How many match on all pages, whatever group limits the items to.
   int32 total = 2;
@@ -331,6 +379,9 @@ message QueryWorkItemsResponse {
   repeated Group groups = 3;
   // Absent on the last page.
   optional string next_cursor = 4;
+  // The work items that the shown values of custom fields refer to, each once. Absent
+  // without fields.
+  optional References references = 5;
 }
 
 message WorkItemLabelIds {
@@ -428,6 +479,85 @@ message UpdateWorkItemRequest {
   optional string expected_status_id = 16 [(buf.validate.field).string.uuid = true];
   // Whether the caller accepts unfinished sub-items.
   optional bool confirmed = 17;
+}
+
+// WorkItemChanges are what several work items get. Only the fields that are present change.
+message WorkItemChanges {
+  option (buf.validate.message).cel = {
+    id: "changes.labels"
+    message: "Name either labelIds, or addLabelIds and removeLabelIds"
+    expression: "!has(this.label_ids) || !has(this.add_label_ids) && !has(this.remove_label_ids)"
+  };
+  option (buf.validate.message).cel = {
+    id: "changes.assignees"
+    message: "Name either assignees, or addAssigneeIds and removeAssigneeIds"
+    expression: "!has(this.assignees) || !has(this.add_assignee_ids) && !has(this.remove_assignee_ids)"
+  };
+  option (buf.validate.message).cel = {
+    id: "changes.contradiction"
+    message: "Do not add and remove the same label or person"
+    expression:
+      "!this.add_label_ids.values.exists(a, this.remove_label_ids.values.exists(r, r.lowerAscii() == a.lowerAscii()))"
+      " && !this.add_assignee_ids.values.exists(a, this.remove_assignee_ids.values.exists(r, r.lowerAscii() == a.lowerAscii()))"
+  };
+  optional string title = 1 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  optional string type_id = 2 [(buf.validate.field).string.uuid = true];
+  // Empty for none.
+  optional string priority_id = 3 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  optional string description = 4 [(buf.validate.field).string.max_len = 50000];
+  // The only labels afterwards. add_label_ids and remove_label_ids leave the others alone instead.
+  WorkItemLabelIds label_ids = 5;
+  // The only assignees afterwards. add_assignee_ids and remove_assignee_ids leave the others
+  // alone instead.
+  WorkItemAssigneeIds assignees = 6;
+  // One of the assignees after the change. Empty for none.
+  optional string primary_assignee_id = 7 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 8 [(buf.validate.field).string.max_len = 10];
+  // YYYY-MM-DD, not before the start. Empty for none.
+  optional string due_date = 9 [(buf.validate.field).string.max_len = 10];
+  // An http or https URL. Empty for none.
+  optional string review_link = 10 [(buf.validate.field).string.max_len = 2048];
+  // Values by the key of a custom field. Null and an empty list are none.
+  map<string, google.protobuf.Value> custom_fields = 11 [(buf.validate.field).map = {
+    max_pairs: 200
+    keys: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
+  // Another status, by a transition that the caller holds a grant for.
+  optional string status_id = 12 [(buf.validate.field).string.uuid = true];
+  // Whether the caller accepts unfinished sub-items.
+  optional bool confirmed = 13;
+  WorkItemLabelIds add_label_ids = 14;
+  WorkItemLabelIds remove_label_ids = 15;
+  WorkItemAssigneeIds add_assignee_ids = 16;
+  WorkItemAssigneeIds remove_assignee_ids = 17;
+}
+message UpdateWorkItemsRequest {
+  // Item is a work item as the caller saw it.
+  message Item {
+    string id = 1 [(buf.validate.field).string.uuid = true];
+    google.protobuf.Timestamp updated_at = 2 [(buf.validate.field).required = true];
+    // The status that the caller saw. Needed with status_id.
+    optional string expected_status_id = 3 [(buf.validate.field).string.uuid = true];
+  }
+  string workspace_id = 1;
+  repeated Item items = 2 [
+    (buf.validate.field).repeated = {min_items: 1 max_items: 100},
+    (buf.validate.field).cel = {
+      id: "items.unique"
+      message: "Name each work item once"
+      expression: "this.map(i, i.id.lowerAscii()).unique()"
+    }
+  ];
+  WorkItemChanges changes = 3 [(buf.validate.field).required = true];
+}
+message UpdateWorkItemsResponse {
+  // As UpdateWorkItem returns each of them, in the order of the request.
+  repeated WorkItemView items = 1;
+  // How many work items are different now.
+  int32 changed_count = 2;
 }
 
 message ChangeWorkItemParentRequest {

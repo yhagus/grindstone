@@ -13,6 +13,7 @@ export function useInboxTexts(): InboxTexts {
   const messages = useMessages(inboxMessages);
   const itemTexts = useMessages(workItemMessages);
   const { nameField } = useWorkItemFieldNames();
+  const { formatCalendarDate } = useDates();
 
   /** Any change of a work item that the user follows, as its history says it. */
   function describeChange(actor: string, change: InboxNotification["change"]): string {
@@ -31,7 +32,7 @@ export function useInboxTexts(): InboxTexts {
       if (item) return nameWorkItem(item);
       return excerpt || messages.value.notifications.reminder;
     },
-    describe({ kind, actor: person, comment, change }) {
+    describe({ kind, actor: person, comment, change, dueDate }) {
       const { notifications } = messages.value;
       const actor = person?.name ?? itemTexts.value.details.deletedUser;
       switch (kind) {
@@ -50,7 +51,7 @@ export function useInboxTexts(): InboxTexts {
             ? notifications.status(actor, change.statusBefore, change.statusAfter)
             : describeChange(actor, change);
         case "due":
-          return notifications.due;
+          return dueDate ? notifications.dueOn(formatCalendarDate(dueDate)) : notifications.due;
         case "reminder":
           return notifications.reminder;
         default:

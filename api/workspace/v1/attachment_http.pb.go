@@ -17,14 +17,20 @@ var _ = new(context.Context)
 
 const _ = http.SupportPackageIsVersion3
 
+const OperationAttachmentServiceCancelUpload = "/api.workspace.v1.AttachmentService/CancelUpload"
 const OperationAttachmentServiceConfirmAttachment = "/api.workspace.v1.AttachmentService/ConfirmAttachment"
 const OperationAttachmentServiceCreateAttachment = "/api.workspace.v1.AttachmentService/CreateAttachment"
+const OperationAttachmentServiceCreateDownloadLink = "/api.workspace.v1.AttachmentService/CreateDownloadLink"
 const OperationAttachmentServiceListAttachments = "/api.workspace.v1.AttachmentService/ListAttachments"
+const OperationAttachmentServiceRenewUploadLink = "/api.workspace.v1.AttachmentService/RenewUploadLink"
 
 type AttachmentServiceHTTPServer interface {
+	CancelUpload(context.Context, *CancelUploadRequest) (*CancelUploadResponse, error)
 	ConfirmAttachment(context.Context, *ConfirmAttachmentRequest) (*AttachmentView, error)
 	CreateAttachment(context.Context, *CreateAttachmentRequest) (*AttachmentUpload, error)
+	CreateDownloadLink(context.Context, *CreateDownloadLinkRequest) (*AttachmentDownload, error)
 	ListAttachments(context.Context, *ListAttachmentsRequest) (*Attachments, error)
+	RenewUploadLink(context.Context, *RenewUploadLinkRequest) (*AttachmentUpload, error)
 }
 
 func RegisterAttachmentServiceHTTPServer(s *http.Server, srv AttachmentServiceHTTPServer) {
@@ -32,6 +38,9 @@ func RegisterAttachmentServiceHTTPServer(s *http.Server, srv AttachmentServiceHT
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments", _AttachmentService_ListAttachments0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments", _AttachmentService_CreateAttachment0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/confirmation", _AttachmentService_ConfirmAttachment0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/upload-link", _AttachmentService_RenewUploadLink0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}", _AttachmentService_CancelUpload0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/download-link", _AttachmentService_CreateDownloadLink0_HTTP_Handler(srv))
 }
 
 func _AttachmentService_ListAttachments0_HTTP_Handler(srv AttachmentServiceHTTPServer) func(ctx http.Context) error {
@@ -100,10 +109,79 @@ func _AttachmentService_ConfirmAttachment0_HTTP_Handler(srv AttachmentServiceHTT
 	}
 }
 
+func _AttachmentService_RenewUploadLink0_HTTP_Handler(srv AttachmentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RenewUploadLinkRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAttachmentServiceRenewUploadLink)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RenewUploadLink(ctx, req.(*RenewUploadLinkRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*AttachmentUpload)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AttachmentService_CancelUpload0_HTTP_Handler(srv AttachmentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CancelUploadRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAttachmentServiceCancelUpload)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CancelUpload(ctx, req.(*CancelUploadRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CancelUploadResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AttachmentService_CreateDownloadLink0_HTTP_Handler(srv AttachmentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CreateDownloadLinkRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAttachmentServiceCreateDownloadLink)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CreateDownloadLink(ctx, req.(*CreateDownloadLinkRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*AttachmentDownload)
+		return ctx.Result(200, reply)
+	}
+}
+
 type AttachmentServiceHTTPClient interface {
+	CancelUpload(ctx context.Context, req *CancelUploadRequest, opts ...http.CallOption) (rsp *CancelUploadResponse, err error)
 	ConfirmAttachment(ctx context.Context, req *ConfirmAttachmentRequest, opts ...http.CallOption) (rsp *AttachmentView, err error)
 	CreateAttachment(ctx context.Context, req *CreateAttachmentRequest, opts ...http.CallOption) (rsp *AttachmentUpload, err error)
+	CreateDownloadLink(ctx context.Context, req *CreateDownloadLinkRequest, opts ...http.CallOption) (rsp *AttachmentDownload, err error)
 	ListAttachments(ctx context.Context, req *ListAttachmentsRequest, opts ...http.CallOption) (rsp *Attachments, err error)
+	RenewUploadLink(ctx context.Context, req *RenewUploadLinkRequest, opts ...http.CallOption) (rsp *AttachmentUpload, err error)
 }
 
 type AttachmentServiceHTTPClientImpl struct {
@@ -112,6 +190,22 @@ type AttachmentServiceHTTPClientImpl struct {
 
 func NewAttachmentServiceHTTPClient(client *http.Client) AttachmentServiceHTTPClient {
 	return &AttachmentServiceHTTPClientImpl{client}
+}
+
+func (c *AttachmentServiceHTTPClientImpl) CancelUpload(ctx context.Context, in *CancelUploadRequest, opts ...http.CallOption) (*CancelUploadResponse, error) {
+	var out CancelUploadResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAttachmentServiceCancelUpload),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 func (c *AttachmentServiceHTTPClientImpl) ConfirmAttachment(ctx context.Context, in *ConfirmAttachmentRequest, opts ...http.CallOption) (*AttachmentView, error) {
@@ -147,6 +241,22 @@ func (c *AttachmentServiceHTTPClientImpl) CreateAttachment(ctx context.Context, 
 	return &out, nil
 }
 
+func (c *AttachmentServiceHTTPClientImpl) CreateDownloadLink(ctx context.Context, in *CreateDownloadLinkRequest, opts ...http.CallOption) (*AttachmentDownload, error) {
+	var out AttachmentDownload
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/download-link"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAttachmentServiceCreateDownloadLink),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *AttachmentServiceHTTPClientImpl) ListAttachments(ctx context.Context, in *ListAttachmentsRequest, opts ...http.CallOption) (*Attachments, error) {
 	var out Attachments
 	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments"
@@ -157,6 +267,22 @@ func (c *AttachmentServiceHTTPClientImpl) ListAttachments(ctx context.Context, i
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *AttachmentServiceHTTPClientImpl) RenewUploadLink(ctx context.Context, in *RenewUploadLinkRequest, opts ...http.CallOption) (*AttachmentUpload, error) {
+	var out AttachmentUpload
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/upload-link"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAttachmentServiceRenewUploadLink),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

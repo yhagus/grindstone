@@ -74,6 +74,13 @@ const maxAttachments = 200
 // request starts, so the transfer itself may take longer.
 const uploadLinkLifetime = 5 * time.Minute
 
+// downloadLinkLifetime bounds how long somebody who lost the view of a work item can still
+// start to read its files.
+const downloadLinkLifetime = 60 * time.Second
+
+// minLinkLifetime is the shortest that a link can last, because it counts whole seconds.
+const minLinkLifetime = time.Second
+
 // attachmentReader reads the files of work items.
 type attachmentReader interface {
 	// Attachments returns the complete files of the work item, the newest first.
@@ -107,11 +114,14 @@ type StoredObject struct {
 }
 
 // FileStore keeps the bytes of files. Do not call it while a transaction holds locks, except
-// for SignUpload, which sends nothing.
+// for signing, which sends nothing.
 type FileStore interface {
 	// SignUpload returns a link that takes exactly this content as key with one PUT request
 	// that starts within lifetime, in whole seconds.
 	SignUpload(ctx context.Context, key string, content FileContent, lifetime time.Duration) (string, error)
+	// SignDownload returns a link that reads key with a GET request that starts within
+	// lifetime, in whole seconds. The browser saves the bytes under name, as contentType.
+	SignDownload(ctx context.Context, key, name, contentType string, lifetime time.Duration) (string, error)
 	// Stat describes the object under key, or returns NotFound.
 	Stat(ctx context.Context, key string) (StoredObject, error)
 	// Copy stores the bytes under from as to as well. It returns NotFound when from no longer
@@ -306,6 +316,129 @@ func (uc AttachmentUsecase) signUpload(ctx context.Context, a Attachment, now ti
 	return AttachmentUpload{Attachment: a, URL: link, LinkExpiresAt: now.Add(lifetime)}, nil
 }
 
+// Relink returns another link for the upload that the actor reserved with id for the work
+// item with itemID. The reservation ends when it would have. The actor needs the rights that
+// Reserve asks for once more. Relink fails as Confirm does before it asks the storage, but with
+// AttachmentComplete for a complete file.
+func (uc AttachmentUsecase) Relink(ctx context.Context, actor Actor, workspaceID, itemID, id string) (_ AttachmentUpload, err error) {
+	itemID, id = strings.ToLower(itemID), strings.ToLower(id)
+	event := uploadEvent(workspaceID, itemID, id)
+	defer func() { uc.Items.auditRefusal(ctx, event, err) }()
+	if uc.Files == nil {
+		return AttachmentUpload{}, Unavailable
+	}
+	var a Attachment
+	err = uc.Items.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		_, a, err = findUpload(ctx, r, actor, workspace.ID, itemID, id)
+		return err
+	})
+	if err != nil {
+		return AttachmentUpload{}, err
+	}
+	if a.File.complete() {
+		return AttachmentUpload{}, AttachmentComplete
+	}
+	now := time.Now().UTC()
+	if !a.File.pendingAt(now.Add(minLinkLifetime)) {
+		return AttachmentUpload{}, AttachmentExpired
+	}
+	return uc.signUpload(ctx, a, now)
+}
+
+// Cancel ends the upload that the actor reserved with id for the work item with itemID, so its
+// room is free at once. Cancelling it again changes nothing. The actor needs no more than a
+// view of the work item, which can be archived, because this gives something back. What they
+// sent stays in the storage until the cleanup. Cancel returns, in this order, Unavailable
+// without object storage, NotFound, also for the upload of anybody else, and
+// AttachmentComplete.
+func (uc AttachmentUsecase) Cancel(ctx context.Context, actor Actor, workspaceID, itemID, id string) (err error) {
+	itemID, id = strings.ToLower(itemID), strings.ToLower(id)
+	event := uploadEvent(workspaceID, itemID, id)
+	defer func() { uc.Items.auditRefusal(ctx, event, err) }()
+	if uc.Files == nil {
+		return Unavailable
+	}
+	return uc.Items.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
+		workspace, err := LockForChange(ctx, w, actor, workspaceID)
+		if err != nil {
+			return err
+		}
+		item, err := w.WorkItem(ctx, workspace.ID, itemID)
+		if err != nil {
+			return err
+		}
+		if _, err := reachWorkItem(ctx, w, actor, item); err != nil {
+			return err
+		}
+		a, err := ownUpload(ctx, w, actor, item, id)
+		if err != nil {
+			return err
+		}
+		if a.File.complete() {
+			return AttachmentComplete
+		}
+		return w.ExpireFile(ctx, workspace.ID, a.File.ID, time.Now().UTC().Truncate(time.Microsecond))
+	})
+}
+
+// AttachmentDownload tells where to get the bytes of a file.
+type AttachmentDownload struct {
+	// URL answers a GET request that starts before ExpiresAt with the bytes. Whoever has it
+	// can use it, so keep it out of the log.
+	URL       string
+	ExpiresAt time.Time
+}
+
+// Download returns a link for the bytes of the attachment with id of the work item with
+// itemID, which can be archived. The actor needs a view of the work item. Download returns
+// Unavailable without object storage, and otherwise NotFound, also for a file that is not
+// complete.
+func (uc AttachmentUsecase) Download(ctx context.Context, actor Actor, workspaceID, itemID, id string) (AttachmentDownload, error) {
+	if uc.Files == nil {
+		return AttachmentDownload{}, Unavailable
+	}
+	var a Attachment
+	err := uc.Items.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		item, err := r.WorkItem(ctx, workspace.ID, strings.ToLower(itemID))
+		if err != nil {
+			return err
+		}
+		if _, err := reachWorkItem(ctx, r, actor, item); err != nil {
+			return err
+		}
+		if a, err = r.Attachment(ctx, workspace.ID, item.ID, strings.ToLower(id)); err != nil {
+			return err
+		}
+		if !a.File.complete() {
+			return NotFound
+		}
+		return nil
+	})
+	if err != nil {
+		return AttachmentDownload{}, err
+	}
+	// The storage counts from the start of the second in which the link is signed.
+	expiresAt := time.Now().UTC().Truncate(time.Second).Add(downloadLinkLifetime)
+	link, err := uc.Files.SignDownload(ctx, a.File.ObjectKey, a.Name, a.File.Content.Type, downloadLinkLifetime)
+	if err != nil {
+		return AttachmentDownload{}, err
+	}
+	return AttachmentDownload{URL: link, ExpiresAt: expiresAt}, nil
+}
+
+// uploadEvent describes an attempt to do something with the upload with id.
+func uploadEvent(workspaceID, itemID, id string) AuditEvent {
+	return AuditEvent{Action: AuditWorkItemAttach, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"item_id": itemID, "attachment_id": id}}
+}
+
 // Confirm completes the upload that the actor reserved with id for the work item with
 // itemID, and tells the history of the work item. Confirming a complete file again changes
 // nothing and returns it. The actor needs the rights that Reserve asks for once more. Confirm
@@ -314,7 +447,7 @@ func (uc AttachmentUsecase) signUpload(ctx context.Context, a Attachment, now ti
 // AttachmentNotUploaded and AttachmentMismatch, and Unavailable when the storage fails.
 func (uc AttachmentUsecase) Confirm(ctx context.Context, actor Actor, workspaceID, itemID, id string) (_ Attachment, err error) {
 	itemID, id = strings.ToLower(itemID), strings.ToLower(id)
-	event := AuditEvent{Action: AuditWorkItemAttach, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"item_id": itemID, "attachment_id": id}}
+	event := uploadEvent(workspaceID, itemID, id)
 	defer func() { uc.Items.auditRefusal(ctx, event, err) }()
 	if uc.Files == nil {
 		return Attachment{}, Unavailable
@@ -467,12 +600,19 @@ func findUpload(ctx context.Context, r uploadChecker, actor Actor, workspaceID, 
 	if err != nil {
 		return WorkItem{}, Attachment{}, err
 	}
-	a, err := r.Attachment(ctx, workspaceID, item.ID, id)
+	a, err := ownUpload(ctx, r, actor, item, id)
+	return item, a, err
+}
+
+// ownUpload returns the attachment with id that the actor reserved for the item, complete or
+// not, or NotFound.
+func ownUpload(ctx context.Context, r attachmentReader, actor Actor, item WorkItem, id string) (Attachment, error) {
+	a, err := r.Attachment(ctx, item.WorkspaceID, item.ID, id)
 	if err != nil {
-		return WorkItem{}, Attachment{}, err
+		return Attachment{}, err
 	}
 	if a.CreatedBy.ID != actor.UserID {
-		return WorkItem{}, Attachment{}, NotFound
+		return Attachment{}, NotFound
 	}
-	return item, a, nil
+	return a, nil
 }

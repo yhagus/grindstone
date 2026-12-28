@@ -16,12 +16,49 @@ import (
 func testAttachmentRecovery(t *testing.T) {
 	store := startStorage(t)
 	gate := newStorageGate(t, store)
-	addr, _, _ := startServer(t, append([]string{"STORAGE_WORKSPACE_QUOTA_MB=1"}, generousLimits...)...)
+	addr, _, stop := startServer(t, append([]string{"STORAGE_WORKSPACE_QUOTA_MB=1"}, generousLimits...)...)
 	a := newRoleAdmin(t, addr)
 	t.Run("a folder", func(t *testing.T) { testFilesOfFolder(t, a) })
 	t.Run("a project", func(t *testing.T) { testFilesOfProject(t, a) })
 	t.Run("another folder", func(t *testing.T) { testFilesInAnotherFolder(t, a) })
 	t.Run("an interrupted upload", func(t *testing.T) { testRecoveredUpload(t, a, store, gate) })
+	t.Run("a cancellation without the store", func(t *testing.T) { testCancelWithoutStore(t, a, store, gate) })
+	logs := stop()
+	if want := "an object without a use stays in the storage"; !strings.Contains(logs, want) {
+		t.Errorf("the log lacks %q", want)
+	}
+}
+
+// answerLimit is how long a request may take while the store does not answer, well below
+// REQUEST_TIMEOUT.
+const answerLimit = 6 * time.Second
+
+// testCancelWithoutStore cancels uploads whose bytes the server cannot remove.
+func testCancelWithoutStore(t *testing.T, a identityAdmin, store support.Storage, gate *storageGate) {
+	s := a.newWorkplace(t, "cancel-outage", "QUIT")
+	item := s.newItem(t, s.list.ID, "Ship", "")
+	refused, silent := s.reserve(t, s.owner, item.ID, "refused.txt", 5, 201, ""), s.reserve(t, s.owner, item.ID, "silent.txt", 5, 201, "")
+	refused.send(t, "hello")
+	silent.send(t, "hello")
+
+	gate.shut()
+	s.cancel(t, s.owner, item.ID, refused.ID, 204, "")
+	gate.open()
+	s.requireAvailable(t, item.ID, 1048571)
+
+	_, resume := gate.hold(t, func(r *http.Request) bool { return r.Method == "DELETE" })
+	started := time.Now()
+	s.cancel(t, s.owner, item.ID, silent.ID, 204, "")
+	if took := time.Since(started); took > answerLimit {
+		t.Errorf("the cancellation took %s, want a few seconds", took)
+	}
+	resume()
+	s.requireAvailable(t, item.ID, 1048576)
+	// Another attempt removes what the first one left.
+	s.cancel(t, s.owner, item.ID, refused.ID, 204, "")
+	if _, there := storedBytes(t, store, refused.objectKey(t, store)); there {
+		t.Error("the bytes are still there after another cancellation")
+	}
 }
 
 // requireNoDownload requires that the owner of token finds neither the file nor its work item.

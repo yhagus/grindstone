@@ -81,6 +81,10 @@ const downloadLinkLifetime = 60 * time.Second
 // minLinkLifetime is the shortest that a link can last, because it counts whole seconds.
 const minLinkLifetime = time.Second
 
+// storageAnswerTimeout bounds a request to the storage that takes no time when the store
+// works. A person waits for it.
+const storageAnswerTimeout = 3 * time.Second
+
 // attachmentReader reads the files of work items.
 type attachmentReader interface {
 	// Attachments returns the complete files of the work item, the newest first.
@@ -351,10 +355,10 @@ func (uc AttachmentUsecase) Relink(ctx context.Context, actor Actor, workspaceID
 
 // Cancel ends the upload that the actor reserved with id for the work item with itemID, so its
 // room is free at once. Cancelling it again changes nothing. The actor needs no more than a
-// view of the work item, which can be archived, because this gives something back. What they
-// sent stays in the storage until the cleanup. Cancel returns, in this order, Unavailable
-// without object storage, NotFound, also for the upload of anybody else, and
-// AttachmentComplete.
+// view of the work item, which can be archived, because this gives something back. The bytes
+// that they sent go too. What the storage does not remove now, and what the link still
+// writes, stays there until the cleanup. Cancel returns, in this order, Unavailable without
+// object storage, NotFound, also for the upload of anybody else, and AttachmentComplete.
 func (uc AttachmentUsecase) Cancel(ctx context.Context, actor Actor, workspaceID, itemID, id string) (err error) {
 	itemID, id = strings.ToLower(itemID), strings.ToLower(id)
 	event := uploadEvent(workspaceID, itemID, id)
@@ -362,7 +366,8 @@ func (uc AttachmentUsecase) Cancel(ctx context.Context, actor Actor, workspaceID
 	if uc.Files == nil {
 		return Unavailable
 	}
-	return uc.Items.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
+	var a Attachment
+	err = uc.Items.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
 		workspace, err := LockForChange(ctx, w, actor, workspaceID)
 		if err != nil {
 			return err
@@ -374,8 +379,7 @@ func (uc AttachmentUsecase) Cancel(ctx context.Context, actor Actor, workspaceID
 		if _, err := reachWorkItem(ctx, w, actor, item); err != nil {
 			return err
 		}
-		a, err := ownUpload(ctx, w, actor, item, id)
-		if err != nil {
+		if a, err = ownUpload(ctx, w, actor, item, id); err != nil {
 			return err
 		}
 		if a.File.complete() {
@@ -383,6 +387,11 @@ func (uc AttachmentUsecase) Cancel(ctx context.Context, actor Actor, workspaceID
 		}
 		return w.ExpireFile(ctx, workspace.ID, a.File.ID, time.Now().UTC().Truncate(time.Microsecond))
 	})
+	if err != nil {
+		return err
+	}
+	uc.removeUnused(ctx, a.File.ID, a.File.uploadKey())
+	return nil
 }
 
 // AttachmentDownload tells where to get the bytes of a file.
@@ -476,7 +485,7 @@ func (uc AttachmentUsecase) Confirm(ctx context.Context, actor Actor, workspaceI
 		return Attachment{}, refusal
 	}
 	settled, err := uc.settle(ctx, actor, workspaceID, a, key, refusal)
-	uc.discardLosers(ctx, a.File, key, settled, err)
+	uc.removeLeftovers(ctx, a.File, key, settled, err)
 	return settled, err
 }
 
@@ -546,24 +555,32 @@ func (uc AttachmentUsecase) settle(ctx context.Context, actor Actor, workspaceID
 	return a, nil
 }
 
-// discardLosers removes the objects that settle left without a use: the upload of a
+// removeLeftovers removes the objects that settle left without a use: the upload of a
 // complete or refused file, and a copy that did not become the file. When err leaves open
 // whether the copy did, it stays.
-func (uc AttachmentUsecase) discardLosers(ctx context.Context, f StoredFile, copied string, settled Attachment, err error) {
+func (uc AttachmentUsecase) removeLeftovers(ctx context.Context, f StoredFile, copied string, settled Attachment, err error) {
 	var failure Failure
 	if err != nil && !errors.As(err, &failure) {
 		return
 	}
-	var losers []string
+	var unused []string
 	if err == nil || errors.Is(err, AttachmentMismatch) {
-		losers = append(losers, f.uploadKey())
+		unused = append(unused, f.uploadKey())
 	}
 	if copied != "" && copied != settled.File.ObjectKey {
-		losers = append(losers, copied)
+		unused = append(unused, copied)
 	}
-	for _, key := range losers {
+	uc.removeUnused(ctx, f.ID, unused...)
+}
+
+// removeUnused removes objects of the file with fileID that nobody needs. A failure only
+// reaches the log, because the cleanup removes what stays.
+func (uc AttachmentUsecase) removeUnused(ctx context.Context, fileID string, keys ...string) {
+	ctx, cancel := context.WithTimeout(ctx, storageAnswerTimeout)
+	defer cancel()
+	for _, key := range keys {
 		if err := uc.Files.Delete(ctx, key); err != nil {
-			uc.Logger.WarnContext(ctx, "an object without a use stays in the storage", "file_id", f.ID, "error", err)
+			uc.Logger.WarnContext(ctx, "an object without a use stays in the storage", "file_id", fileID, "error", err)
 		}
 	}
 }

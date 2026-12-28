@@ -1061,7 +1061,9 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
   The reservation still ends at `expiresAt`. A link fails with 409 `ATTACHMENT_EXPIRED` after that, and with
   `ATTACHMENT_COMPLETE` once the file is confirmed.
 - A cancelled upload frees its room at once, also in an archived work item or after the caller lost `attachment.create`.
-  Cancelling it again answers 204 too, until the [cleanup](#cleanup-of-the-object-storage) removes it. A completed file stays and answers 409 `ATTACHMENT_COMPLETE`.
+  The bytes that were sent go with it. What the store
+  does not remove at that moment, or gets through a link that still works, goes with the [cleanup](#cleanup-of-the-object-storage).
+  Cancelling it again answers 204 too, until then. A completed file stays and answers 409 `ATTACHMENT_COMPLETE`.
 - A download link works for 60 seconds, and a transfer that started by then may finish. Every link needs a view of the work item at that moment, so
   whoever loses it gets no more of them. The browser saves the file under its name instead of showing it. A file that
   is not complete answers 404 `NOT_FOUND`, and an archived work item keeps its files readable.
@@ -1685,7 +1687,7 @@ ends with an error unless the storage is ready. Both name workspaces, but no fil
 | `status`, `checkedAt` | What the store answered just now. A store that is not ready is no failed request |
 | `usage.complete` | Confirmed files and their bytes |
 | `usage.pending` | Uploads on their way and the bytes reserved for them |
-| `usage.reclaimable` | What the next [cleanup](#cleanup-of-the-object-storage) removes. Confirmed files without a work item are in `complete` too |
+| `usage.reclaimable` | What the next [cleanup](#cleanup-of-the-object-storage) removes. An upload counts here six minutes after its reservation ended. Confirmed files without a work item are in `complete` too |
 | `limits` | The largest file and the quota of each workspace. Absent without the storage keys |
 | `workspaces` | The ten that use most of their quota in bytes, with `id`, `name` and `usedBytes` |
 
@@ -1932,7 +1934,7 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 
 | What | Goes when | Its room in the quota |
 | --- | --- | --- |
-| An upload that nobody confirmed, with its reservation | A minute after the reservation ended | Free since the reservation ended |
+| An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
 | A confirmed file that no work item has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
 | An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` | It took none |
 

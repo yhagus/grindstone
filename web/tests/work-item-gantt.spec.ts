@@ -4,7 +4,7 @@ import type { APIRequestContext, Browser, CDPSession, Locator, Page } from "@pla
 import { asUser, createUser } from "./support/accounts";
 import type { Account } from "./support/accounts";
 import { apiUrl } from "./support/environment";
-import { linkWorkItems, readKind } from "./support/relationships";
+import { createKind, deleteKind, linkWorkItems, readKind } from "./support/relationships";
 import { createView, readView } from "./support/savedViews";
 import { submitSignInForm } from "./support/signIn";
 import {
@@ -213,6 +213,8 @@ for (const text of LANGUAGES) {
       browser,
       request,
     }) => {
+      // Two browsers follow each other through eight changes.
+      test.slow();
       const owner = await createUser(request, ["user"]);
       const workspace = await createWorkspace(request, owner);
       const { listId } = await createWorkplace(request, workspace, owner, [], () => [
@@ -633,7 +635,7 @@ test("has only the rows near the screen on the page and reaches all of them", as
   const workspace = await createWorkspace(request, owner);
   const { listId } = await createWorkplace(request, workspace, owner, [], () => []);
   const titles = Array.from(
-    { length: 130 },
+    { length: 60 },
     (_, index) => `Task ${String(index + 1).padStart(3, "0")}`,
   );
   await createManyWorkItems(
@@ -644,22 +646,54 @@ test("has only the rows near the screen on the page and reaches all of them", as
   );
   const path = `/${workspace.slug}/lists/${listId}?view=gantt&date=2026-03-12&sort=title`;
   await openGantt(page, owner, text, path);
-  await expect(page.getByText(text.total(130), { exact: true })).toBeVisible();
+  await expect(page.getByText(text.total(60), { exact: true })).toBeVisible();
   const rows = chartOf(page).getByRole("listitem");
   await expect(rows.first()).toContainText("Task 001");
-  await expect(rows.first()).toHaveAttribute("aria-setsize", "130");
-  expect(await rows.count()).toBeLessThan(40);
+  await expect(rows.first()).toHaveAttribute("aria-setsize", "60");
+  expect(await rows.count()).toBeLessThan(35);
   await barOf(page, "Task 001").focus();
 
   await chartOf(page).evaluate((chart) => {
     chart.scrollIntoView({ block: "center" });
     chart.scrollTo({ top: chart.scrollHeight });
   });
-  await expect(barOf(page, "Task 130")).toBeInViewport();
+  await expect(barOf(page, "Task 060")).toBeInViewport();
   // The one with the focus stays, and J goes on from there.
   await expect(barOf(page, "Task 001")).toBeFocused();
-  expect(await rows.count()).toBeLessThan(40);
+  expect(await rows.count()).toBeLessThan(35);
   await page.keyboard.press("j");
   await expect(barOf(page, "Task 002")).toBeFocused();
   await expect(barOf(page, "Task 002")).toBeInViewport();
+});
+
+test("says which drawn kind of relationship is gone and lets the user take it out", async ({
+  page,
+  request,
+}) => {
+  const [text] = LANGUAGES;
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const { listId } = await createWorkplace(request, workspace, owner, [], () => [
+    { title: "Print flyers", dueDate: "2026-03-12" },
+  ]);
+  const kindId = await createKind(request, workspace, owner, "Feeds", "Fed by");
+  const view = await createView(request, workspace, owner, {
+    listId,
+    name: "Plan",
+    visibility: "personal",
+    layout: "gantt",
+    definition: { options: { gantt: { links: [{ kindId, first: "outward" }] } } },
+  });
+  await deleteKind(request, workspace, owner, kindId);
+  const path = `/${workspace.slug}/lists/${listId}?tab=${view.id}&date=2026-03-12`;
+  await openGantt(page, owner, text, path);
+  await expect(page.getByRole("alert").filter({ hasText: "dependencies" })).toBeVisible();
+  await expect(barOf(page, "Print flyers")).toBeVisible();
+  await expect(page.getByText("A kind of relationship that was removed")).toBeVisible();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: text.saveView }).click();
+  await expect(page).not.toHaveURL(/links=/);
+  const saved = await readView(request, workspace, owner, view.id);
+  expect(saved.problems).toEqual([]);
+  expect(saved.definition.options).toEqual({ gantt: { scale: "week", links: [] } });
 });

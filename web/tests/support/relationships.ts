@@ -43,3 +43,34 @@ export async function linkWorkItems(
     expect((await request.post(url, { headers, data })).status()).toBe(201);
   });
 }
+
+/** Creates a kind of relationship with a direction, and returns its ID. */
+export async function createKind(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  actor: Account,
+  name: string,
+  inverseName: string,
+): Promise<string> {
+  return asUser(request, actor, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${id}/relationship-kinds`;
+    const data = { name, inverseName, isDirectional: true };
+    const creation = await request.post(url, { headers, data });
+    expect(creation.status()).toBe(201);
+    const kind: { id: string } = await creation.json();
+    return kind.id;
+  });
+}
+
+/** Deletes a kind that no link has, as somebody else would while a view still names it. */
+export async function deleteKind(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  actor: Account,
+  kindId: string,
+): Promise<void> {
+  await asUser(request, actor, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${id}/relationship-kinds/${kindId}`;
+    expect((await request.delete(url, { headers })).status()).toBe(204);
+  });
+}

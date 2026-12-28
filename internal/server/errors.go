@@ -66,7 +66,7 @@ var fieldFailures = []struct {
 	{biz.UnassignedPrimary, "assignees", "The primary assignee has to be one of them"},
 	{biz.InvalidStartDate, "startDate", "Write a date as YYYY-MM-DD"},
 	{biz.InvalidEndDate, "endDate", "Write a date as YYYY-MM-DD, not before the start"},
-	{biz.UnknownCycleItem, "itemIds", "Name work items of the project that you may view"},
+	{biz.UnknownSetItem, "itemIds", "Name work items of the project that you may view"},
 	{biz.CycleOwnerIneligible, "ownerId", "Name a member who can see the project"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},

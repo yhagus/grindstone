@@ -32,22 +32,6 @@ func (row ownedCycle) entity() biz.Cycle {
 		State: c.State, StartedAt: c.StartedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
 }
 
-// cycledItemAccess is workItemAccess with a column that is true for a work item of which the
-// actor may view the cycles, and NULL otherwise.
-var cycledItemAccess = RecordAccess{
-	Table: workItemAccess.Table, View: workItemAccess.View, Creator: workItemAccess.Creator, Assignees: workItemAccess.Assignees,
-	ViewField: biz.ViewWorkItemField, Fields: map[string]string{biz.CyclesField: "true"},
-}
-
-// visibleCycleItems selects cycle_id and item_id of the work items that cycles have now and of
-// which the actor may view the cycles. Narrow it down by "cycles" and "membership".
-func visibleCycleItems(db *gorm.DB, actor biz.Actor, workspaceID string) *gorm.DB {
-	return db.Table("cycle_memberships AS membership").Select("membership.cycle_id, membership.item_id").
-		Joins("JOIN cycles ON cycles.id = membership.cycle_id").
-		Joins("JOIN (?) AS visible ON visible.id = membership.item_id AND visible.cycles", VisibleRecords(db, actor, workspaceID, cycledItemAccess)).
-		Where("membership.workspace_id = ? AND membership.removed_at IS NULL", workspaceID)
-}
-
 // WithCycleReader implements biz.CycleRepo.
 func (s *Store) WithCycleReader(ctx context.Context, fn func(biz.CycleReader) error) error {
 	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
@@ -90,39 +74,12 @@ func findCycles(db *gorm.DB, condition string, args ...any) ([]biz.Cycle, error)
 	return cycles, err
 }
 
-// VisibleCycles implements biz.CycleReader.
-func (s *Store) VisibleCycles(ctx context.Context, actor biz.Actor, workspaceID, projectID string) ([]string, error) {
-	db := s.db.WithContext(ctx)
-	var ids []string
-	err := db.Table("(?) AS listed", visibleCycleItems(db, actor, workspaceID).Where("cycles.project_id = ?", projectID)).Distinct().Pluck("cycle_id", &ids).Error
-	return ids, err
-}
-
-// TallyCycles implements biz.CycleReader.
-func (s *Store) TallyCycles(ctx context.Context, actor biz.Actor, workspaceID, projectID string) (map[string]biz.ItemTally, error) {
-	db := s.db.WithContext(ctx)
-	sets := db.Table("(?) AS listed", visibleCycleItems(db, actor, workspaceID).Where("cycles.project_id = ?", projectID)).Select("cycle_id AS set_id, item_id")
-	return tallyItems(db, actor, workspaceID, sets)
-}
-
 func (w workspaceWriter) Cycles(ctx context.Context, workspaceID, projectID string) ([]biz.Cycle, error) {
 	return (&Store{db: w.tx}).Cycles(ctx, workspaceID, projectID)
 }
 
 func (w workspaceWriter) Cycle(ctx context.Context, workspaceID, projectID, id string) (biz.Cycle, error) {
 	return (&Store{db: w.tx}).Cycle(ctx, workspaceID, projectID, id)
-}
-
-func (w workspaceWriter) VisibleCycles(ctx context.Context, actor biz.Actor, workspaceID, projectID string) ([]string, error) {
-	return (&Store{db: w.tx}).VisibleCycles(ctx, actor, workspaceID, projectID)
-}
-
-func (w workspaceWriter) TallyCycles(ctx context.Context, actor biz.Actor, workspaceID, projectID string) (map[string]biz.ItemTally, error) {
-	return (&Store{db: w.tx}).TallyCycles(ctx, actor, workspaceID, projectID)
-}
-
-func (w workspaceWriter) CountVisibleWorkItems(ctx context.Context, actor biz.Actor, workspaceID, projectID string) (int, error) {
-	return (&Store{db: w.tx}).CountVisibleWorkItems(ctx, actor, workspaceID, projectID)
 }
 
 func (w workspaceWriter) InsertCycle(ctx context.Context, c biz.Cycle) error {

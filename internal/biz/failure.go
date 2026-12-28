@@ -177,9 +177,9 @@ const (
 	// CycleAlreadyActive stops the start of a cycle while another one of the project is
 	// active, unless the project allows parallel cycles.
 	CycleAlreadyActive Failure = "CYCLE_ALREADY_ACTIVE"
-	// UnknownCycleItem rejects a work item for a cycle that its project does not have or that
-	// the actor may not view.
-	UnknownCycleItem Failure = "UNKNOWN_CYCLE_ITEM"
+	// UnknownSetItem rejects a work item for a cycle or module that its project does not have
+	// or that the actor may not view.
+	UnknownSetItem Failure = "UNKNOWN_SET_ITEM"
 	// WorkItemInActiveCycle rejects a second active cycle for a work item. ActiveElsewhere
 	// says which work items have one.
 	WorkItemInActiveCycle Failure = "WORK_ITEM_IN_ACTIVE_CYCLE"

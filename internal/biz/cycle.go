@@ -106,33 +106,18 @@ type CycleSettings struct {
 
 // cycleReader reads the cycles of a project and decides who finds them.
 type cycleReader interface {
-	ProjectReader
-	navigationReader
-	estimationScaleReader
+	itemSetReader
 	// Cycles returns all cycles of the project by their dates.
 	Cycles(ctx context.Context, workspaceID, projectID string) ([]Cycle, error)
 	// Cycle returns the cycle with id of the project, or NotFound.
 	Cycle(ctx context.Context, workspaceID, projectID, id string) (Cycle, error)
-	// VisibleCycles returns the IDs of the cycles of the project that have a work item of
-	// which the actor may view the cycles, also an archived one.
-	VisibleCycles(ctx context.Context, actor Actor, workspaceID, projectID string) ([]string, error)
-	// TallyCycles adds up, by the ID of the cycle, the work items of which the actor may view
-	// the cycles, without the archived ones.
-	TallyCycles(ctx context.Context, actor Actor, workspaceID, projectID string) (map[string]ItemTally, error)
-	// CountVisibleWorkItems returns how many work items of the project the actor may view,
-	// without the archived ones.
-	CountVisibleWorkItems(ctx context.Context, actor Actor, workspaceID, projectID string) (int, error)
 }
 
 // CycleReader reads the cycles of a project with their work items at one moment.
 type CycleReader interface {
 	memberWorkspaceReader
 	cycleReader
-	itemListReader
-	// VisibleCycleItems returns limit of the work items that the cycle has and of which the
-	// actor may view the cycles, without the archived ones, after offset, the newest first,
-	// and how many there are.
-	VisibleCycleItems(ctx context.Context, actor Actor, c Cycle, offset, limit int) ([]WorkItem, int, error)
+	itemSetPageReader
 }
 
 // CycleRepo stores the cycles of projects.
@@ -173,78 +158,33 @@ func newCycle(c Cycle) (Cycle, error) {
 	return c, nil
 }
 
-// cycleViewer is what decides how one user finds the cycles of a project.
-type cycleViewer struct {
-	actor   Actor
-	project Project
-	// limited is set when the user reaches only a part of the project. visible has then the
-	// IDs of the cycles that they find, and is nil otherwise.
-	limited bool
-	visible []string
+// reachCycles returns how the actor finds the cycles of the project, as reachItemSets does.
+func reachCycles(ctx context.Context, r cycleReader, actor Actor, workspaceID, projectID string) (itemSetViewer, error) {
+	return reachItemSets(ctx, r, actor, workspaceID, projectID, CyclesField)
 }
 
-// reachCycles returns how the actor finds the cycles of the project: all of them when they
-// reach the project, and otherwise those with a work item that they may view. It returns
-// NotFound unless they reach something in the project.
-func reachCycles(ctx context.Context, r cycleReader, actor Actor, workspaceID, projectID string) (cycleViewer, error) {
-	p, err := r.Project(ctx, workspaceID, projectID)
-	if err != nil {
-		return cycleViewer{}, err
-	}
-	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
-	if err != nil {
-		return cycleViewer{}, err
-	}
-	viewer := cycleViewer{actor: actor, project: p}
-	if state.Decide(actor.UserID, p.ID).Reaches() {
-		return viewer, nil
-	}
-	viewer.limited = true
-	if viewer.visible, err = r.VisibleCycles(ctx, actor, workspaceID, p.ID); err != nil {
-		return cycleViewer{}, err
-	}
-	leads := func(s NavigationScope) bool { return s.ID == p.ID }
-	if len(viewer.visible) > 0 || slices.ContainsFunc(state.navigation(actor.UserID, nil), leads) {
-		return viewer, nil
-	}
-	items, err := r.CountVisibleWorkItems(ctx, actor, workspaceID, p.ID)
-	if err != nil {
-		return cycleViewer{}, err
-	}
-	if items == 0 {
-		return cycleViewer{}, NotFound
-	}
-	return viewer, nil
-}
-
-func (v cycleViewer) finds(c Cycle) bool { return !v.limited || slices.Contains(v.visible, c.ID) }
-
-// cycle returns the cycle with id, or NotFound unless the user finds it.
-func (v cycleViewer) cycle(ctx context.Context, r cycleReader, id string) (Cycle, error) {
-	c, err := r.Cycle(ctx, v.project.WorkspaceID, v.project.ID, id)
+// findCycle returns the cycle with id, or NotFound unless the user finds it.
+func findCycle(ctx context.Context, r cycleReader, viewer itemSetViewer, id string) (Cycle, error) {
+	c, err := r.Cycle(ctx, viewer.project.WorkspaceID, viewer.project.ID, id)
 	if err != nil {
 		return Cycle{}, err
 	}
-	if !v.finds(c) {
+	if !viewer.finds(c.ID) {
 		return Cycle{}, NotFound
 	}
 	return c, nil
 }
 
-// reached returns those of cycles that the user finds, with how far each is for them.
-func (v cycleViewer) reached(ctx context.Context, r cycleReader, cycles ...Cycle) ([]ReachedCycle, error) {
-	scale, err := projectScale(ctx, r, v.project)
-	if err != nil {
-		return nil, err
-	}
-	tallies, err := r.TallyCycles(ctx, v.actor, v.project.WorkspaceID, v.project.ID)
+// reachedCycles returns those of cycles that the user finds, with how far each is for them.
+func reachedCycles(ctx context.Context, r cycleReader, viewer itemSetViewer, cycles ...Cycle) ([]ReachedCycle, error) {
+	progress, err := viewer.progress(ctx, r)
 	if err != nil {
 		return nil, err
 	}
 	var found []ReachedCycle
 	for _, c := range cycles {
-		if v.finds(c) {
-			found = append(found, ReachedCycle{Cycle: c, Limited: v.limited, Progress: tallies[c.ID].Progress(scale)})
+		if viewer.finds(c.ID) {
+			found = append(found, ReachedCycle{Cycle: c, Limited: viewer.limited, Progress: progress(c.ID)})
 		}
 	}
 	return found, nil
@@ -256,11 +196,11 @@ func readCycle(ctx context.Context, r cycleReader, actor Actor, workspaceID, pro
 	if err != nil {
 		return ReachedCycle{}, err
 	}
-	c, err := viewer.cycle(ctx, r, id)
+	c, err := findCycle(ctx, r, viewer, id)
 	if err != nil {
 		return ReachedCycle{}, err
 	}
-	reached, err := viewer.reached(ctx, r, c)
+	reached, err := reachedCycles(ctx, r, viewer, c)
 	if err != nil {
 		return ReachedCycle{}, err
 	}

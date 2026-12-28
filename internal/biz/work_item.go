@@ -305,6 +305,7 @@ type WorkItemWriter interface {
 	workItemReader
 	relationshipWriter
 	hierarchyWriter
+	branchReader
 	itemArchiver
 	workItemMover
 	navigationReader

@@ -238,6 +238,7 @@ func testRefusedFields(t *testing.T, a identityAdmin) {
 		{"the key of the title", define("title", "Team", "text", "{}"), []string{"key"}},
 		{"the key of the review link", define("review_link", "Team", "url", "{}"), []string{"key"}},
 		{"the key of the list", define("list", "Team", "text", "{}"), []string{"key"}},
+		{"the key of the cycles", define("cycles", "Team", "text", "{}"), []string{"key"}},
 		{"the key of the estimate", define("estimate", "Team", "number", "{}"), []string{"key"}},
 		{"the key of the due date", define("due_date", "Team", "date", "{}"), []string{"key"}},
 		// An item shows something under each of these already.

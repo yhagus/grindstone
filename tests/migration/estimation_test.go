@@ -377,7 +377,7 @@ func testChosenScales(t *testing.T, a identityAdmin) {
 		if got := item.estimated(); got != place.reads {
 			t.Errorf("%s holds the estimate %s, want %s", place.project.Identifier, got, place.reads)
 		}
-		if got := append(slices.Clone(place.offered), "list"); !slices.Equal(item.EditableFields, got) {
+		if got := append(slices.Insert(slices.Clone(place.offered), slices.Index(place.offered, "labels")+1, "cycles"), "list"); !slices.Equal(item.EditableFields, got) {
 			t.Errorf("in %s somebody can edit %q, want %q", place.project.Identifier, item.EditableFields, got)
 		}
 		for _, id := range place.refused {

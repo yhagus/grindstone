@@ -27,6 +27,8 @@ type ReachedWorkItem struct {
 	// described are the references of the description that lead somewhere. In a list of work
 	// items they are missing, like the description.
 	described resolvedReferences
+	// isFollowing is missing in a list of work items too.
+	isFollowing bool
 }
 
 // DescribedPeople returns those whom the description mentions and who may view the work item
@@ -36,6 +38,9 @@ func (i ReachedWorkItem) DescribedPeople() []NamedReference { return i.described
 // DescribedFiles returns the files of the work item to which the description refers, as
 // DescribedPeople does the people.
 func (i ReachedWorkItem) DescribedFiles() []NamedReference { return i.described.attachments }
+
+// Following reports whether the user follows the work item, except in a list of them.
+func (i ReachedWorkItem) Following() bool { return i.isFollowing }
 
 // Viewable reports whether the user may view the work item at all. Otherwise tell them
 // nothing about it but its ID and UpdatedAt, after a change that they could make.
@@ -146,9 +151,13 @@ func (i ReachedWorkItem) EditableFields() []string {
 // shownItemFields are the keys in a history that need no grant of ViewWorkItemField.
 var shownItemFields = []string{titleField, StatusItemField, ParentField, SubItemsField, ListField, ProjectField, KeyField}
 
+// ShownItemField reports whether whoever may view a work item may view the field in its history
+// without a grant of ViewWorkItemField.
+func ShownItemField(key string) bool { return slices.Contains(shownItemFields, key) }
+
 // viewsItemField is ReachedWorkItem.Views for the decision on a work item.
 func (d Decision) viewsItemField(key string) bool {
-	return slices.Contains(shownItemFields, key) || d.Permits(Action{Permission: ViewWorkItemField, Target: key})
+	return ShownItemField(key) || d.Permits(Action{Permission: ViewWorkItemField, Target: key})
 }
 
 // reachWorkItem returns i with the rights of the actor, or NotFound unless they may view
@@ -182,6 +191,9 @@ func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor
 		if i.described, err = referencesIn(i.Description).resolve(ctx, r, i.WorkItem); err != nil {
 			return ReachedWorkItem{}, err
 		}
+	}
+	if i.isFollowing, err = r.IsFollowing(ctx, i.ID, actor.UserID); err != nil {
+		return ReachedWorkItem{}, err
 	}
 	i.transitions, err = r.TransitionsFrom(ctx, i.WorkspaceID, []string{i.Status.ID})
 	return i, err

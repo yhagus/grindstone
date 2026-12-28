@@ -148,6 +148,16 @@ func (s *State) LatestOutboxEvent(t *testing.T) string {
 	return id
 }
 
+// LatestEventOf is LatestOutboxEvent among those of one kind.
+func (s *State) LatestEventOf(t *testing.T, kind string) string {
+	t.Helper()
+	var id string
+	if err := s.db.QueryRowContext(t.Context(), "SELECT id FROM outbox_events WHERE kind = $1 ORDER BY id DESC LIMIT 1", kind).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
 func split(list sql.NullString) []string {
 	if !list.Valid || list.String == "" {
 		return nil

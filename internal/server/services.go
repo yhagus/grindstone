@@ -24,6 +24,7 @@ type Services struct {
 	Relationships      *service.RelationshipService
 	Attachments        *service.AttachmentService
 	Comments           *service.CommentService
+	Inbox              *service.InboxService
 	Storage            *service.StorageService
 	WorkItemMoves      *service.WorkItemMoveService
 	WorkItemDrafts     *service.WorkItemDraftService

@@ -32,6 +32,7 @@ export function useFormSubmission(send: () => Promise<void>): FormSubmission {
   return { isSubmitting, error, submit };
 }
 
-function focusFirstInvalidField(form: HTMLFormElement): void {
+/** Leads to the first field of the form that is marked as invalid. */
+export function focusFirstInvalidField(form: HTMLFormElement): void {
   form.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
 }

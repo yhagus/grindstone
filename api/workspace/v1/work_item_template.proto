@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// WorkItemTemplateService manages what new work items can start with.
+service WorkItemTemplateService {
+  rpc ListWorkItemTemplates(ListWorkItemTemplatesRequest) returns (ListWorkItemTemplatesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-templates"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateWorkItemTemplate(CreateWorkItemTemplateRequest) returns (WorkItemTemplateView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-templates" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateWorkItemTemplate(UpdateWorkItemTemplateRequest) returns (WorkItemTemplateView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-item-templates/{template_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteWorkItemTemplate(DeleteWorkItemTemplateRequest) returns (DeleteWorkItemTemplateResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-item-templates/{template_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message WorkItemTemplateView {
+  string id = 1;
+  // Empty for a template of the whole workspace.
+  string project_id = 2;
+  string name = 3;
+  string description = 4;
+  // Without those in fields that the caller may not view. What they name can be gone.
+  SavedWorkItemValues values = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ListWorkItemTemplatesRequest {
+  string workspace_id = 1;
+  // The list in which a work item starts. Without it those that the caller manages.
+  optional string list_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message ListWorkItemTemplatesResponse {
+  // By name.
+  repeated WorkItemTemplateView items = 1;
+}
+
+message CreateWorkItemTemplateRequest {
+  string workspace_id = 1;
+  // The project whose lists offer it. Empty for every list of the workspace. It never changes.
+  optional string project_id = 2 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 4 [(buf.validate.field).string.max_len = 2000];
+  SavedWorkItemValues values = 5;
+}
+// UpdateWorkItemTemplateRequest changes the fields that are present.
+message UpdateWorkItemTemplateRequest {
+  string workspace_id = 1;
+  string template_id = 2;
+  // updated_at of the WorkItemTemplateView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 5 [(buf.validate.field).string.max_len = 2000];
+  // They replace all former ones, except those that the caller may not view.
+  SavedWorkItemValues values = 6;
+}
+message DeleteWorkItemTemplateRequest {
+  string workspace_id = 1;
+  string template_id = 2;
+}
+message DeleteWorkItemTemplateResponse {}

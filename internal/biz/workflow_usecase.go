@@ -15,8 +15,10 @@ import (
 // change them. To anyone who is not a member, its operations return NotFound, and
 // to a member without the permission Forbidden.
 type WorkflowUsecase struct {
-	Repo  WorkflowRepo
-	Audit *Auditor
+	Repo WorkflowRepo
+	// Outbox announces the work items that move to other statuses.
+	Outbox *Outbox
+	Audit  *Auditor
 }
 
 // Workflows returns limit of the workflows of the workspace after offset, by name,
@@ -265,7 +267,8 @@ func (uc WorkflowUsecase) AddTransition(ctx context.Context, actor Actor, worksp
 // SetRequirements makes requirements the only ones of the edge with transitionID. from
 // is as for AddStatus. SetRequirements returns WorkflowChanged as Update does, NotFound
 // for an edge of another workflow, and a RefusedEntry for the first one whose key
-// or name does not fit its kind.
+// or name does not fit its kind, or whose custom field or kind of relationship the
+// workspace does not have. A custom field gives its requirement the name.
 func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, workspaceID, id, transitionID string, from time.Time, requirements []Requirement) (Workflow, error) {
 	transitionID = strings.ToLower(transitionID)
 	named := make([]string, len(requirements))
@@ -284,9 +287,20 @@ func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, work
 			if !found {
 				return NotFound
 			}
+			fields, err := w.CustomFields(ctx, wf.WorkspaceID)
+			if err != nil {
+				return err
+			}
+			kinds, err := w.RelationshipKinds(ctx, wf.WorkspaceID)
+			if err != nil {
+				return err
+			}
+			before := edge.Requirements
 			edge.Requirements = make([]Requirement, len(requirements))
 			for i, r := range requirements {
-				var err error
+				if r, err = r.defined(fields, kinds, before); err != nil {
+					return RefusedEntry{RequirementEntry, i, err}
+				}
 				if edge.Requirements[i], err = newRequirement(r); err != nil {
 					return err
 				}
@@ -356,8 +370,9 @@ func (uc WorkflowUsecase) PreviewRetirement(ctx context.Context, actor Actor, wo
 //
 // from is as for AddStatus, and revision that of the impact that the actor saw. Retire
 // returns WorkflowChanged as Update does, InvalidRetirement for a status or replacement
-// that the workflow does not have or that is retired itself, ImpactChanged, and
-// StatusReplacementRequired for a status with work items and no replacement.
+// that the workflow does not have or that is retired itself, ImpactChanged,
+// StatusReplacementRequired for a status with work items and no replacement, and
+// StatusEffectMismatch as AccessState.mayReplaceStatus decides.
 func (uc WorkflowUsecase) Retire(ctx context.Context, actor Actor, workspaceID, id string, from time.Time, revision string, retired []StatusReplacement) (Workflow, error) {
 	move := statusMove{replacements: loweredReplacements(retired), refused: InvalidRetirement, revision: &revision}
 	statusIDs := make([]string, len(retired))
@@ -366,7 +381,7 @@ func (uc WorkflowUsecase) Retire(ctx context.Context, actor Actor, workspaceID, 
 	}
 	details := map[string]any{"statuses": move.details(nil, nil)}
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
-		from: &from, action: AuditWorkflowStatusRetire, details: details,
+		from: &from, action: AuditWorkflowStatusRetire, details: details, movesItems: true,
 		apply: func(w WorkflowWriter, wf *Workflow) error {
 			places, err := w.WorkflowPlaces(ctx, wf.WorkspaceID, "")
 			if err != nil {
@@ -376,7 +391,7 @@ func (uc WorkflowUsecase) Retire(ctx context.Context, actor Actor, workspaceID, 
 			if !found {
 				return InvalidRetirement
 			}
-			err = affected.carryOut(ctx, w, actor, move, func(named []map[string]any) { details["statuses"] = named })
+			err = affected.carryOut(ctx, w, uc.Outbox, actor, move, func(named []map[string]any) { details["statuses"] = named })
 			if err != nil {
 				return err
 			}
@@ -428,6 +443,8 @@ type workflowChange struct {
 	action AuditAction
 	// details go to the audit trail, with the ID of the workflow.
 	details map[string]any
+	// movesItems is true for a change that also touches work items.
+	movesItems bool
 	// apply changes the workflow, which change stores then. It runs after the state
 	// was compared with from.
 	apply func(WorkflowWriter, *Workflow) error
@@ -440,7 +457,11 @@ func (uc WorkflowUsecase) change(ctx context.Context, actor Actor, workspaceID, 
 	event := AuditEvent{Action: c.action, TargetType: TargetWorkspace, TargetID: workspaceID, Details: c.details}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	var saved Workflow
-	err = uc.manage(ctx, actor, workspaceID, func(w WorkflowWriter, workspaceID string) error {
+	around := ""
+	if c.movesItems {
+		around = id
+	}
+	err = uc.manageAround(ctx, actor, workspaceID, around, func(w WorkflowWriter, workspaceID string) error {
 		wf, err := w.Workflow(ctx, workspaceID, id)
 		if err != nil {
 			return err
@@ -465,8 +486,21 @@ func (uc WorkflowUsecase) change(ctx context.Context, actor Actor, workspaceID, 
 
 // manage runs change with the workspace locked, if the actor may manage workflows.
 func (uc WorkflowUsecase) manage(ctx context.Context, actor Actor, workspaceID string, change func(w WorkflowWriter, workspaceID string) error) error {
+	return uc.manageAround(ctx, actor, workspaceID, "", change)
+}
+
+// manageAround is manage for a change that also touches the work items with the workflow
+// that id names. An empty id stands for none.
+func (uc WorkflowUsecase) manageAround(ctx context.Context, actor Actor, workspaceID, id string, change func(w WorkflowWriter, workspaceID string) error) error {
 	return uc.Repo.WithWorkflowTransaction(ctx, func(w WorkflowWriter) error {
-		workspace, err := lockWorkspaceFor(ctx, w, actor, workspaceID, ManageWorkflows)
+		var people []string
+		if id != "" {
+			var err error
+			if people, err = w.PeopleAround(ctx, workspaceID, id); err != nil {
+				return err
+			}
+		}
+		workspace, err := lockWorkspaceFor(ctx, w, actor, workspaceID, ManageWorkflows, people...)
 		if err != nil {
 			return err
 		}

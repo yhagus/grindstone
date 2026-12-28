@@ -297,6 +297,136 @@ func testLockOrder(t *testing.T) {
 				}
 			}
 		})
+		// The user created several work items, is assigned to them and is in their history.
+		t.Run("the end of an account and a change of its work items", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("item-host-%d", round))
+			// above nests all work items of the list below a new one.
+			above := func(l stockedList) workItem {
+				items := s.foundItems(t, s.owner, "listId="+l.list.ID)
+				parent := s.newItem(t, l.list.ID, "Parent", "")
+				for _, i := range items {
+					s.nest(t, s.owner, i, parent.ID, 200, "")
+				}
+				return s.readItem(t, s.owner, parent.ID)
+			}
+			for i, c := range []struct {
+				name   string
+				status int
+				// change returns the request that needs the row of the last work item.
+				change func(l stockedList, w, next workflow, last workItem) (method, path, body string)
+			}{
+				{"edit", 200, func(l stockedList, _, _ workflow, last workItem) (method, path, body string) {
+					return "PATCH", "work-items/" + last.ID, `{"updatedAt":"` + written(last.UpdatedAt) + `","title":"Renamed","assignees":[],"primaryAssigneeId":""}`
+				}},
+				{"override", 200, func(l stockedList, w, next workflow, _ workItem) (method, path, body string) {
+					return "PATCH", "lists/" + l.list.ID, `{"updatedAt":"` + written(l.list.UpdatedAt) + `",` + mapping(t, w, next, [2]string{"Pending", "Pending"}) + `}`
+				}},
+				{"default", 200, func(l stockedList, w, next workflow, _ workItem) (method, path, body string) {
+					return "PATCH", "projects/" + l.project.ID, `{"updatedAt":"` + written(l.project.UpdatedAt) + `",` + mapping(t, w, next, [2]string{"Pending", "Pending"}) + `}`
+				}},
+				{"retirement", 200, func(_ stockedList, w, _ workflow, _ workItem) (method, path, body string) {
+					return "POST", "workflows/" + w.ID + "/retirement", `{"updatedAt":"` + written(w.UpdatedAt) + `","impactRevision":"` +
+						s.foresee(t, s.owner, w, "Pending").ImpactRevision + `","statuses":[` + replacing(w.status(t, "Pending"), w.status(t, "Done")) + `]}`
+				}},
+				{"discard", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					return "DELETE", "lists/" + l.list.ID, ""
+				}},
+				{"move", 200, func(l stockedList, w, _ workflow, _ workItem) (method, path, body string) {
+					there := s.itemsIn(t, "TO"+l.project.Identifier, w)
+					// Nothing gets lost, so the end of the account changes no decision.
+					s.enableEvery(t, "lists/"+there.list.ID)
+					items := s.foundItems(t, s.owner, "listId="+l.list.ID)
+					impact, _ := s.foreseeMove(t, s.owner, there.list.ID, 200, "", items...)
+					return "POST", "work-item-moves", relocationBody(there.list.ID, impact.Revision, "", items...)
+				}},
+				{"shelve", 200, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					parent := above(l)
+					return "POST", "work-items/" + parent.ID + "/archive", `{"updatedAt":"` + written(parent.UpdatedAt) + `"}`
+				}},
+				{"bin", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					return "DELETE", "work-items/" + above(l).ID, ""
+				}},
+				{"return", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					return "POST", "trash/" + s.discard(t, s.owner, "work_item", above(l).ID) + "/restore", ""
+				}},
+				{"clear", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					return "DELETE", "trash/" + s.discard(t, s.owner, "work_item", above(l).ID), ""
+				}},
+				{"purge", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					return "DELETE", "trash/" + s.discard(t, s.owner, "list", l.list.ID), ""
+				}},
+			} {
+				for j, deletionFirst := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s, deletion first %t", c.name, deletionFirst), func(t *testing.T) {
+						authorID, author := s.member(t, fmt.Sprintf("item-%s-%t-%d", c.name, deletionFirst, round), s.roles(t)["Admin"])
+						w, next := s.delivery(t, fmt.Sprintf("Former %d%d", i, j)), s.delivery(t, fmt.Sprintf("Next %d%d", i, j))
+						l := s.itemsIn(t, fmt.Sprintf("ITEM%d%d", i, j), w)
+						reviewer, team := s.field(t, fmt.Sprintf("reviewer_%d%d", i, j), "Reviewer", "user", ""), s.field(t, fmt.Sprintf("team_%d%d", i, j), "Team", "users", "")
+						s.enable(t, "lists/"+l.list.ID, activation(reviewer, true, false, `"`+authorID+`"`), activation(team, true, false, `["`+authorID+`"]`))
+						var last workItem
+						for range 5 {
+							last, _ = s.addItem(t, author, l.list.ID, "Work", assignment(authorID, authorID), 201, "")
+						}
+						method, path, body := c.change(l, w, next, last)
+						end, change := request("DELETE", "users/"+authorID, "", a.token, 204), request(method, s.path(path), body, s.owner, c.status)
+						if deletionFirst {
+							meet(t, "work_items", last.ID, end, change)
+						} else {
+							meet(t, "work_items", last.ID, change, end)
+						}
+					})
+				}
+			}
+		})
+		// The user is the author of both parents and has nothing to do with the work item.
+		t.Run("another parent, then the end of the author of both", func(t *testing.T) {
+			s := a.newWorkplace(t, fmt.Sprintf("parent-host-%d", round), "NEST")
+			authorID, author := s.member(t, fmt.Sprintf("parent-author-%d", round), s.roles(t)["Admin"])
+			former, _ := s.addItem(t, author, s.list.ID, "Former", "", 201, "")
+			next, _ := s.addItem(t, author, s.list.ID, "Next", "", 201, "")
+			item := s.newItem(t, s.list.ID, "Nested", childOf(former.ID))
+			// PostgreSQL stores Former after Next now, so the end of the account meets them in the
+			// opposite order.
+			a.state.PlaceWorkItem(t, former.ID, s.team.list(t, s.project, "Other", "").ID, former.StatusID)
+			meet(t, "work_items", former.ID, request("PUT", s.path("work-items/"+item.ID+"/parent"), nesting(item, next.ID), s.owner, 200), request("DELETE", "users/"+authorID, "", a.token, 204))
+			s.requireParent(t, s.owner, item.ID, shownParent(next))
+		})
+		// New work items name the user because of the project and the list.
+		t.Run("the end of an account and a creation with its defaults", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("default-host-%d", round))
+			w := s.delivery(t, "Delivery")
+			reviewer := s.field(t, "reviewer", "Reviewer", "user", "")
+			for i, deletionFirst := range []bool{false, true} {
+				id, _ := s.member(t, fmt.Sprintf("default-%t-%d", deletionFirst, round), s.roles(t)["Admin"])
+				l := s.itemsIn(t, fmt.Sprintf("AUTO%d", i), w)
+				s.patch(t, s.owner, l.project, `"defaultAssigneeId":"`+id+`"`, 200, "")
+				s.enable(t, "lists/"+l.list.ID, activation(reviewer, true, false, `"`+id+`"`))
+				end, create := request("DELETE", "users/"+id, "", a.token, 204), request("POST", s.path("work-items"), `{"listId":"`+l.list.ID+`","title":"Late"}`, s.owner, 201)
+				if deletionFirst {
+					meet(t, "projects", l.project.ID, end, create)
+				} else {
+					meet(t, "projects", l.project.ID, create, end)
+				}
+				if got := s.foundItems(t, s.owner, "listId="+l.list.ID); len(got) != 1 || len(got[0].Assignees) != 0 {
+					t.Errorf("the list holds %+v, want one work item without the user", got)
+				}
+			}
+		})
+		// Only a custom field names the user, whose end has to wait for the change.
+		t.Run("a change with a user in a custom field, then their end", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("value-host-%d", round))
+			reviewer, crew := s.field(t, "reviewer", "Reviewer", "user", ""), s.field(t, "crew", "Crew", "users", "")
+			l := s.itemsIn(t, "VALUE", s.delivery(t, "Delivery"))
+			defaultID, _ := s.member(t, fmt.Sprintf("value-default-%d", round), s.roles(t)["Member"])
+			presentID, _ := s.member(t, fmt.Sprintf("value-present-%d", round), s.roles(t)["Member"])
+			s.enable(t, "lists/"+l.list.ID, activation(crew, true, false, ""))
+			item := s.newItem(t, l.list.ID, "Shared", setting("crew", `["`+presentID+`"]`))
+			s.enable(t, "lists/"+l.list.ID, activation(crew, true, false, ""), activation(reviewer, true, false, `"`+defaultID+`"`))
+			meet(t, "projects", l.project.ID, request("POST", s.path("work-items"), `{"listId":"`+l.list.ID+`","title":"Late"}`, s.owner, 201), request("DELETE", "users/"+defaultID, "", a.token, 204))
+			meet(t, "work_items", item.ID, request("PATCH", s.path("work-items/"+item.ID), `{"updatedAt":"`+written(item.UpdatedAt)+`",`+setting("crew", `["`+presentID+`","`+s.w.OwnerID+`"]`)+`}`, s.owner, 200),
+				request("DELETE", "users/"+presentID, "", a.token, 204))
+			s.requireValues(t, s.owner, item.ID, map[string]string{"crew": `["` + s.w.OwnerID + `"]`, "reviewer": "null"})
+		})
 		// The user is the author of the workflow and of the project and list that choose it.
 		t.Run("the end of an account and a change around its workflow", func(t *testing.T) {
 			s := a.newTeam(t, fmt.Sprintf("designing-host-%d", round))

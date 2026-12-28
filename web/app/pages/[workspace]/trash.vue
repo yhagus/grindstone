@@ -20,10 +20,12 @@ const { loadPage, restoreItem, purgeItem } = useTrashRequests(props.workspace.id
 
 const outcome = shallowRef<TrashOutcome>();
 const { tree } = useWorkspaceTree();
-/** The address of what was restored, as soon as the tree has it. */
+/** The address of what was restored, as soon as the tree has it. The tree holds no work items. */
 const restoredPath = computed(() => {
   if (outcome.value?.kind !== "restored") return undefined;
-  const entry = tree.value?.find(outcome.value.item.resourceId);
+  const { key, resourceId } = outcome.value.item;
+  if (key !== undefined) return toWorkItemPath(props.workspace.slug, key);
+  const entry = tree.value?.find(resourceId);
   return entry && findEntryPath(props.workspace.slug, entry);
 });
 
@@ -78,13 +80,13 @@ watch(treeContents, (_, previous) => {
         tabindex="-1"
         class="text-sm wrap-anywhere outline-none"
       >
-        {{ messages.outcomes[outcome.kind](outcome.item.name) }}
+        {{ messages.outcomes[outcome.kind](nameTrashedItem(outcome.item)) }}
         <NuxtLink
           v-if="restoredPath"
           :to="restoredPath"
           class="inline-flex touch-target items-center rounded-sm font-medium underline underline-offset-4"
         >
-          {{ messages.outcomes.open(outcome.item.name) }}
+          {{ messages.outcomes.open(nameTrashedItem(outcome.item)) }}
         </NuxtLink>
       </p>
       <PagedList

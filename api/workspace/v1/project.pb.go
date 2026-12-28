@@ -48,7 +48,10 @@ type ProjectView struct {
 	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// What lists without a workflow of their own have. Empty for none.
-	WorkflowId    string `protobuf:"bytes,15,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	WorkflowId string `protobuf:"bytes,15,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	// The work items that the caller may view, without the archived ones. Only a request for
+	// one project counts them.
+	WorkItemCount *int32 `protobuf:"varint,16,opt,name=work_item_count,json=workItemCount,proto3,oneof" json:"work_item_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -186,6 +189,13 @@ func (x *ProjectView) GetWorkflowId() string {
 		return x.WorkflowId
 	}
 	return ""
+}
+
+func (x *ProjectView) GetWorkItemCount() int32 {
+	if x != nil && x.WorkItemCount != nil {
+		return *x.WorkItemCount
+	}
+	return 0
 }
 
 type ListProjectsRequest struct {
@@ -1063,7 +1073,7 @@ var File_api_workspace_v1_project_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
-	"\x1eapi/workspace/v1/project.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/workflow.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb0\x05\n" +
+	"\x1eapi/workspace/v1/project.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/workflow.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf1\x05\n" +
 	"\vProjectView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
@@ -1088,12 +1098,14 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
 	"\vworkflow_id\x18\x0f \x01(\tR\n" +
-	"workflowId\x1aS\n" +
+	"workflowId\x12+\n" +
+	"\x0fwork_item_count\x18\x10 \x01(\x05H\x01R\rworkItemCount\x88\x01\x01\x1aS\n" +
 	"\aFeature\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1c\n" +
 	"\tavailable\x18\x03 \x01(\bR\tavailableB\x0e\n" +
-	"\f_archived_at\"\xc1\x01\n" +
+	"\f_archived_atB\x12\n" +
+	"\x10_work_item_count\"\xc1\x01\n" +
 	"\x13ListProjectsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1f\n" +
 	"\barchived\x18\x02 \x01(\bH\x00R\barchived\x88\x01\x01\x12 \n" +

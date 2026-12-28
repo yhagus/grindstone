@@ -17,6 +17,10 @@ export const apiErrorMessages = defineMessages({
       "Nothing was changed. This would give more than you may pass on. You can only give permissions that your own roles contain, with the same limits.",
     projectArchived:
       "Nothing was changed, because this project is archived. It has to be unarchived first.",
+    workItemArchived:
+      "Nothing was changed, because a work item that this is about is archived. It has to be brought back from the archive first.",
+    hiddenSubItems:
+      "Nothing was changed. Sub-items belong to this that you may not view, or that you lack the permission for. Ask somebody who has access to all of them.",
     notFound: "This no longer exists. Reload the page to see what is there now.",
     unexpected: "Something went wrong on the server. Try again later.",
     invalidEmail: "Enter a valid email address, such as name@example.com.",
@@ -39,6 +43,10 @@ export const apiErrorMessages = defineMessages({
       "Tidak ada yang diubah. Ini akan memberikan lebih dari yang boleh Anda teruskan. Anda hanya dapat memberikan izin yang ada dalam peran Anda sendiri, dengan batasan yang sama.",
     projectArchived:
       "Tidak ada yang diubah, karena proyek ini diarsipkan. Pengarsipannya harus dibatalkan dahulu.",
+    workItemArchived:
+      "Tidak ada yang diubah, karena item kerja yang terkait dengan ini diarsipkan. Item itu harus dikembalikan dari arsip dahulu.",
+    hiddenSubItems:
+      "Tidak ada yang diubah. Ada subitem yang ikut serta, tetapi tidak dapat Anda lihat atau Anda tidak memiliki izinnya. Minta bantuan orang yang memiliki akses ke semuanya.",
     notFound: "Data ini sudah tidak ada. Muat ulang halaman untuk melihat keadaan terbaru.",
     unexpected: "Terjadi kesalahan pada server. Coba lagi nanti.",
     invalidEmail: "Masukkan alamat email yang valid, misalnya nama@example.com.",

@@ -107,7 +107,7 @@ func impactReply(impact biz.WorkflowImpact, err error) (*v1.WorkflowImpact, erro
 		out.Lists = append(out.Lists, &v1.WorkflowImpact_Place{Id: list.ID, Name: list.Name})
 	}
 	for _, s := range impact.Statuses {
-		out.Statuses = append(out.Statuses, &v1.WorkflowImpact_Status{StatusId: s.StatusID, Name: s.Name, Items: int32(s.Items)})
+		out.Statuses = append(out.Statuses, &v1.WorkflowImpact_Status{StatusId: s.StatusID, Name: s.Name, Items: int32(s.Items), ReplacementIds: s.ReplacementIDs})
 	}
 	for _, t := range impact.Transitions {
 		out.Transitions = append(out.Transitions, &v1.WorkflowImpact_Transition{Id: t.ID, FromStatusId: t.FromStatusID, ToStatusId: t.ToStatusID, Roles: t.Roles})
@@ -198,7 +198,10 @@ func (s *WorkflowService) CheckTransition(ctx context.Context, in *v1.CheckTrans
 		return nil, err
 	}
 	out := &v1.TransitionCheckView{Outcome: string(check.Outcome), HasTransition: check.HasTransition, IsGranted: check.Granted,
-		ChildrenPolicy: optional(string(check.Policy)), UnfinishedChildren: check.Unfinished}
+		ChildrenPolicy: optional(string(check.Policy))}
+	for _, child := range check.Unfinished {
+		out.UnfinishedChildren = append(out.UnfinishedChildren, child.Title)
+	}
 	for _, r := range check.Requirements {
 		out.Requirements = append(out.Requirements, &v1.TransitionCheckView_Requirement{Id: r.ID, Kind: string(r.Kind), Key: optional(r.Key),
 			Name: optional(r.Name), IsMet: r.Met, IsHidden: r.Hidden})

@@ -7,13 +7,15 @@ interface Dropdown {
   isExpanded: Ref<boolean>;
   /** Closes it and gives the focus to the toggle, because the content may have held it. */
   close(): void;
+  /** Listen to `keydown.esc` of the container with this. */
+  handleEscape(event: KeyboardEvent): void;
   /** Listen to `focusout` of the container with this. */
   handleFocusOut(event: FocusEvent): void;
 }
 
 /**
  * Opens and closes content that covers what follows it. It closes once the focus or the pointer goes
- * on from `container`, and when another page opens. Close it on Escape too.
+ * on from `container`, and when another page opens.
  */
 export function useDropdown(
   container: Readonly<Ref<HTMLElement | null>>,
@@ -26,6 +28,13 @@ export function useDropdown(
     if (!isExpanded.value) return;
     isExpanded.value = false;
     toggle.value?.focus();
+  }
+
+  function handleEscape(event: KeyboardEvent): void {
+    if (!isExpanded.value) return;
+    // An open work item beside it stays.
+    event.preventDefault();
+    close();
   }
 
   function handleFocusOut({ relatedTarget }: FocusEvent): void {
@@ -42,5 +51,5 @@ export function useDropdown(
   );
   watch(() => route.path, close);
 
-  return { isExpanded, close, handleFocusOut };
+  return { isExpanded, close, handleEscape, handleFocusOut };
 }

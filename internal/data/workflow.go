@@ -60,13 +60,13 @@ func requirementDocuments(requirements []biz.Requirement) []requirementDocument 
 
 // WithWorkflowSnapshot implements biz.WorkflowRepo.
 func (s *Store) WithWorkflowSnapshot(ctx context.Context, fn func(biz.WorkflowSnapshot) error) error {
-	return s.withItemSnapshot(ctx, func(snapshot itemSnapshot) error { return fn(snapshot) })
+	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
 }
 
 // WithWorkflowTransaction runs fn in a transaction covering the workflows of a
 // workspace.
 func (s *Store) WithWorkflowTransaction(ctx context.Context, fn func(biz.WorkflowWriter) error) error {
-	return s.withItemTransaction(ctx, func(w itemWriter) error { return fn(w) })
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
 }
 
 // Workflow implements the reading of one workflow in biz.WorkflowSnapshot and
@@ -198,15 +198,20 @@ func (w workspaceWriter) RevokeTransitions(ctx context.Context, workspaceID stri
 	for i, t := range transitions {
 		targets[i] = t.Target()
 	}
-	tx := w.tx.WithContext(ctx)
+	return revokeTargets(w.tx.WithContext(ctx), workspaceID, []string{biz.TransitionWorkItem}, targets)
+}
+
+// revokeTargets removes every grant of permissions for one of targets from the roles of the
+// workspace, whose UpdatedAt becomes later, and returns what it removed by role.
+func revokeTargets(tx *gorm.DB, workspaceID string, permissions, targets []string) ([]biz.RoleGrant, error) {
 	var rows []workspaceGrant
 	err := tx.Raw(`WITH revoked AS (
 			DELETE FROM role_permissions USING roles
 			WHERE roles.id = role_permissions.role_id AND roles.workspace_id = ?
-				AND role_permissions.permission = ? AND role_permissions.target = ANY(?::text[])
+				AND role_permissions.permission = ANY(?::text[]) AND role_permissions.target = ANY(?::text[])
 			RETURNING role_permissions.*
 		)
-		SELECT * FROM revoked ORDER BY role_id, target, condition`, workspaceID, biz.TransitionWorkItem, anyOf(targets)).Scan(&rows).Error
+		SELECT * FROM revoked ORDER BY role_id, permission, target, condition`, workspaceID, anyOf(permissions), anyOf(targets)).Scan(&rows).Error
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -329,4 +334,23 @@ func (w workspaceWriter) StatusCategoryInUse(ctx context.Context, workspaceID, i
 	var used bool
 	err := w.tx.WithContext(ctx).Raw("SELECT EXISTS (SELECT 1 FROM workflow_statuses WHERE workspace_id = ? AND category_id = ?)", workspaceID, id).Scan(&used).Error
 	return used, err
+}
+
+// TransitionsFrom implements biz.WorkItemSnapshot.
+func (s *Store) TransitionsFrom(ctx context.Context, workspaceID string, statusIDs []string) ([]biz.Transition, error) {
+	var rows []struct{ ID, FromStatusID, ToStatusID string }
+	err := s.db.WithContext(ctx).Table("workflow_transitions").
+		Select("workflow_transitions.id, workflow_transitions.from_status_id, workflow_transitions.to_status_id").
+		Joins("JOIN workflow_statuses ON workflow_statuses.id = workflow_transitions.to_status_id").
+		Where("workflow_transitions.workspace_id = ? AND workflow_transitions.from_status_id = ANY(?::uuid[])", workspaceID, anyOf(statusIDs)).
+		Order("workflow_statuses.position, workflow_transitions.id").Scan(&rows).Error
+	found := make([]biz.Transition, len(rows))
+	for i, row := range rows {
+		found[i] = biz.Transition{ID: row.ID, FromStatusID: row.FromStatusID, ToStatusID: row.ToStatusID}
+	}
+	return found, err
+}
+
+func (w workspaceWriter) TransitionsFrom(ctx context.Context, workspaceID string, statusIDs []string) ([]biz.Transition, error) {
+	return (&Store{db: w.tx}).TransitionsFrom(ctx, workspaceID, statusIDs)
 }

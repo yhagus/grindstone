@@ -31,13 +31,17 @@ type outboxEvent struct {
 // with the business change.
 type outboxWriter struct{ tx *gorm.DB }
 
-func (w outboxWriter) InsertOutboxEvent(ctx context.Context, r biz.OutboxRecord) error {
-	row := outboxEvent{ID: r.ID, Kind: r.Kind, Payload: r.Ciphertext, State: biz.OutboxPending,
-		AvailableAt: r.CreatedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.CreatedAt}
-	if !r.ExpiresAt.IsZero() {
-		row.ExpiresAt = &r.ExpiresAt
+func (w outboxWriter) InsertOutboxEvents(ctx context.Context, records []biz.OutboxRecord) error {
+	rows := make([]outboxEvent, len(records))
+	for i, r := range records {
+		rows[i] = outboxEvent{ID: r.ID, Kind: r.Kind, Payload: r.Ciphertext, State: biz.OutboxPending,
+			AvailableAt: r.CreatedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.CreatedAt}
+		if !r.ExpiresAt.IsZero() {
+			rows[i].ExpiresAt = &r.ExpiresAt
+		}
 	}
-	return w.tx.WithContext(ctx).Create(&row).Error
+	// A statement has a limit of parameters.
+	return w.tx.WithContext(ctx).CreateInBatches(&rows, 1000).Error
 }
 
 const unfinished = "state IN ('pending', 'queued', 'processing')"

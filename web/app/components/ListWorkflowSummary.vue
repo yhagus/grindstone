@@ -13,7 +13,7 @@ const messages = useMessages(workflowMessages);
 const checkMessages = useMessages(transitionCheckMessages);
 const titleId = useId();
 const { effective, failure, reload } = useListWorkflow(props.workspace.id, () => props.list);
-const { categories } = useStatusCategories(props.workspace.id);
+const { entries: categories } = useStatusCategories(props.workspace.id);
 const { canRead: canReadWorkflows } = useWorkflowReading(() => props.workspace);
 </script>
 

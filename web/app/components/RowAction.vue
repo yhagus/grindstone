@@ -11,6 +11,8 @@ const props = defineProps<{
   label: string;
   subject: string;
   question?: string;
+  /** Whether nothing can be done now, because another request about the same row is on its way. */
+  isLocked?: boolean;
   run: () => Promise<void>;
   explain?: (error: unknown) => string | undefined;
 }>();
@@ -34,6 +36,7 @@ watch(
 );
 
 async function handleTrigger(): Promise<void> {
+  if (props.isLocked) return;
   if (!props.question) return runAction();
   error.value = undefined;
   isAsking.value = true;
@@ -42,7 +45,7 @@ async function handleTrigger(): Promise<void> {
 }
 
 async function runAction(): Promise<void> {
-  if (isRunning.value) return;
+  if (isRunning.value || props.isLocked) return;
   isRunning.value = true;
   error.value = undefined;
   try {
@@ -87,7 +90,7 @@ async function closeConfirmation(): Promise<void> {
           variant="destructive"
           size="sm"
           class="touch-target aria-disabled:opacity-50"
-          :aria-disabled="isRunning"
+          :aria-disabled="isRunning || isLocked"
           @click="runAction"
         >
           {{ label }}
@@ -108,7 +111,7 @@ async function closeConfirmation(): Promise<void> {
       ref="trigger"
       type="button"
       :aria-label="`${label}: ${subject}`"
-      :aria-disabled="isRunning"
+      :aria-disabled="isRunning || isLocked"
       :class="
         buttonVariants({
           variant: 'outline',

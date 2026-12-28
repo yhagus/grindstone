@@ -1,0 +1,348 @@
+package biz
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// ActivityKind says what an entry in the history of a work item is about.
+type ActivityKind string
+
+const (
+	ItemCreated ActivityKind = "created"
+	ItemUpdated ActivityKind = "updated"
+	// ItemTransitioned is a change of the status by a transition, together with the fields
+	// that changed in the same request.
+	ItemTransitioned ActivityKind = "transitioned"
+	// StatusReplaced is a change of the status that came with one of the workflow.
+	StatusReplaced ActivityKind = "status_replaced"
+	// ItemLinked and ItemUnlinked are about one relationship with another work item, whose
+	// history has an entry too.
+	ItemLinked   ActivityKind = "linked"
+	ItemUnlinked ActivityKind = "unlinked"
+	// ItemParentChanged is another parent, or a sub-item that came or went.
+	ItemParentChanged ActivityKind = "parent_changed"
+	// ItemMoved is another list, with everything that changed on the way.
+	ItemMoved ActivityKind = "moved"
+	// ItemArchived, ItemUnarchived, ItemDeleted and ItemRestored have no changes. Each work
+	// item that came along has an entry, but not one that went with its list.
+	ItemArchived   ActivityKind = "archived"
+	ItemUnarchived ActivityKind = "unarchived"
+	ItemDeleted    ActivityKind = "deleted"
+	ItemRestored   ActivityKind = "restored"
+)
+
+// WorkItemActivity is an entry in the history of a work item. Nothing changes it later
+// but the end of the account of its actor.
+type WorkItemActivity struct {
+	ID, WorkspaceID, ItemID string
+	Kind                    ActivityKind
+	// Actor is empty once the user is deleted.
+	Actor   NamedReference
+	At      time.Time
+	Changes []FieldChange
+}
+
+// FieldChange is one field of a WorkItemActivity.
+type FieldChange struct {
+	// Field is the key that ViewWorkItemField names, one of shownItemFields, or
+	// RelationshipField.
+	Field string
+	// FieldID is that of a custom field, and empty for any other one. A later field can have
+	// the same key.
+	FieldID string
+	// Before and After are nil for no value, a string, a bool, a NamedReference, a
+	// []NamedReference, an ItemReference, a []ItemReference or a LinkReference. A stored one is
+	// what encoding/json reads of these. They hold the names of the time of the change.
+	Before, After any
+}
+
+// Identity returns what tells the field from every other one, also from those that are gone:
+// the ID of a custom field, and otherwise the key.
+func (c FieldChange) Identity() string { return cmp.Or(c.FieldID, c.Field) }
+
+// newItemActivity returns the entry about changes for the item, with a new UUIDv7.
+func newItemActivity(kind ActivityKind, i WorkItem, actor Actor, changes []FieldChange) (WorkItemActivity, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return WorkItemActivity{}, err
+	}
+	return WorkItemActivity{ID: id.String(), WorkspaceID: i.WorkspaceID, ItemID: i.ID, Kind: kind, Actor: NamedReference{ID: actor.UserID},
+		At: time.Now().UTC(), Changes: changes}, nil
+}
+
+// itemFieldValues are the fields that the history follows besides custom ones, in the order in which people see
+// them. A field without a value is nil.
+var itemFieldValues = []struct {
+	key   string
+	value func(WorkItem) any
+}{
+	{titleField, func(i WorkItem) any { return textValue(i.Title) }},
+	{StatusItemField, func(i WorkItem) any { return referenceValue(NamedReference{i.Status.ID, i.Status.Name}) }},
+	{DescriptionField, func(i WorkItem) any { return textValue(i.Description) }},
+	{TypeItemField, func(i WorkItem) any { return referenceValue(i.Type) }},
+	{PriorityItemField, func(i WorkItem) any { return referenceValue(i.Priority) }},
+	{LabelsField, func(i WorkItem) any { return referencesValue(i.Labels) }},
+	{AssigneesField, func(i WorkItem) any { return referencesValue(i.assigned()) }},
+	{PrimaryField, func(i WorkItem) any { return referenceValue(i.primary()) }},
+	{StartDateField, func(i WorkItem) any { return textValue(i.StartDate) }},
+	{DueDateField, func(i WorkItem) any { return textValue(i.DueDate) }},
+	{ReviewLinkItemField, func(i WorkItem) any { return textValue(i.ReviewLink) }},
+	{ParentField, func(i WorkItem) any {
+		if i.Parent.ID == "" {
+			return nil
+		}
+		return i.Parent.ItemReference
+	}},
+}
+
+func textValue(text string) any {
+	if text == "" {
+		return nil
+	}
+	return text
+}
+
+func referenceValue(r NamedReference) any {
+	if r.ID == "" {
+		return nil
+	}
+	return r
+}
+
+func referencesValue(references []NamedReference) any {
+	if len(references) == 0 {
+		return nil
+	}
+	return references
+}
+
+// itemChanges returns the fields in which after differs from before, the custom ones last.
+func itemChanges(before, after WorkItem) []FieldChange {
+	var changes []FieldChange
+	for _, f := range itemFieldValues {
+		if was, is := f.value(before), f.value(after); !reflect.DeepEqual(was, is) {
+			changes = append(changes, FieldChange{Field: f.key, Before: was, After: is})
+		}
+	}
+	return append(changes, customChanges(before, after)...)
+}
+
+// activityWriter adds to the history of work items.
+type activityWriter interface {
+	InsertActivities(ctx context.Context, activities []WorkItemActivity) error
+}
+
+// ActivityView says which entries of a history a reader may see. An entry about nothing
+// but hidden fields is not there for them.
+type ActivityView struct {
+	// AllFields is set when no field is hidden, also none that is deleted. Otherwise Fields
+	// are the visible ones, as FieldChange.Identity returns them.
+	AllFields bool
+	Fields    []string
+}
+
+func (v ActivityView) shows(c FieldChange) bool {
+	return v.AllFields || slices.Contains(v.Fields, c.Identity())
+}
+
+// activityReader reads the history of work items.
+type activityReader interface {
+	// Activities returns limit entries of the history of the work item that the view shows,
+	// the newest first, after the one with the ID after, or from the newest one when that is
+	// empty. It returns UnknownCursor when the work item has no such entry.
+	Activities(ctx context.Context, workspaceID, itemID string, view ActivityView, after string, limit int) ([]WorkItemActivity, error)
+}
+
+// activityView returns what d lets a reader see of the history. defined are the custom fields
+// of the workspace. A grant for a key is about the one that has it now, and not about a
+// deleted one that had it before.
+func (d Decision) activityView(defined []CustomField) ActivityView {
+	if d.Permits(Action{Permission: ViewWorkItemField}) {
+		return ActivityView{AllFields: true}
+	}
+	visible := slices.Clone(shownItemFields)
+	for _, key := range editableItemFields {
+		if d.viewsItemField(key) {
+			visible = append(visible, key)
+		}
+	}
+	for _, f := range defined {
+		if d.viewsItemField(f.Key) {
+			visible = append(visible, f.ID)
+		}
+	}
+	return ActivityView{Fields: visible}
+}
+
+// Activities returns limit entries of the history of the work item with id, the newest
+// first, after the one with the ID after, and whether there are more. It leaves out the
+// changes of fields that the actor may not view now, and the entries that hold no other.
+// It returns UnknownCursor when after is no entry of this history.
+func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspaceID, id, after string, limit int) (page []WorkItemActivity, more bool, err error) {
+	err = uc.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		i, err := r.WorkItem(ctx, workspace.ID, id)
+		if err != nil {
+			return err
+		}
+		reached, err := reachWorkItem(ctx, r, actor, i)
+		if err != nil {
+			return err
+		}
+		defined, err := r.CustomFields(ctx, workspace.ID)
+		if err != nil {
+			return err
+		}
+		view := reached.rights.activityView(defined)
+		page, err = r.Activities(ctx, workspace.ID, i.ID, view, after, limit+1)
+		if err != nil {
+			return err
+		}
+		if more = len(page) > limit; more {
+			page = page[:limit]
+		}
+		for n, e := range page {
+			// Everybody may know that something was linked. What it was comes below.
+			if e.Kind == ItemLinked || e.Kind == ItemUnlinked {
+				continue
+			}
+			page[n].Changes = slices.DeleteFunc(page[n].Changes, func(c FieldChange) bool { return !view.shows(c) })
+		}
+		if err := hideActivityItems(ctx, r, actor, workspace.ID, page); err != nil {
+			return err
+		}
+		return hideActivityPlaces(ctx, r, actor, workspace.ID, page)
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	return page, more, nil
+}
+
+// hideActivityItems leaves out of entries what they tell about work items that the actor may
+// not view now.
+func hideActivityItems(ctx context.Context, r itemReferenceReader, actor Actor, workspaceID string, entries []WorkItemActivity) error {
+	var ids []string
+	for _, e := range entries {
+		for _, c := range e.Changes {
+			ids = slices.Concat(ids, itemIDsIn(c.Before), itemIDsIn(c.After))
+		}
+	}
+	hides, err := hiddenItems(ctx, r, actor, workspaceID, ids)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		for n, c := range e.Changes {
+			e.Changes[n].Before, e.Changes[n].After = withoutItems(c.Before, hides), withoutItems(c.After, hides)
+		}
+	}
+	return nil
+}
+
+// placeReader reads the lists of a workspace and what one actor reaches in it.
+type placeReader interface {
+	navigationReader
+	itemPlaceReader
+}
+
+// hideActivityPlaces leaves out of entries what they tell about lists and projects that the
+// actor does not reach now. Nobody reaches one that is in the Trash or gone.
+func hideActivityPlaces(ctx context.Context, r placeReader, actor Actor, workspaceID string, entries []WorkItemActivity) error {
+	if !slices.ContainsFunc(entries, func(e WorkItemActivity) bool { return e.Kind == ItemMoved }) {
+		return nil
+	}
+	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
+	if err != nil {
+		return err
+	}
+	lists := map[string]bool{}
+	reaches := func(field, id string) (bool, error) {
+		if field == ProjectField {
+			return state.Decide(actor.UserID, id).Reaches(), nil
+		}
+		reached, asked := lists[id]
+		if asked {
+			return reached, nil
+		}
+		list, err := r.Node(ctx, workspaceID, ListNode, id)
+		if err != nil && !errors.Is(err, NotFound) {
+			return false, err
+		}
+		lists[id] = err == nil && state.Decide(actor.UserID, list.ScopeID()).Reaches()
+		return lists[id], nil
+	}
+	for _, e := range entries {
+		for n, c := range e.Changes {
+			if c.Field != ListField && c.Field != ProjectField {
+				continue
+			}
+			for _, side := range []*any{&e.Changes[n].Before, &e.Changes[n].After} {
+				place, _ := (*side).(map[string]any)
+				id, _ := place["id"].(string)
+				reached, err := reaches(c.Field, id)
+				if err != nil {
+					return err
+				}
+				if !reached {
+					*side = map[string]any{"isHidden": true}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// WorkItemChangedEvent tells the consumers of the outbox about a new entry in the history of a
+// work item. Read the entry by its ID, under the rights of whoever is to see it.
+const WorkItemChangedEvent = "work_item.changed"
+
+// RecordedActivity names a stored entry in the history of a work item.
+type RecordedActivity struct{ ID, ItemID string }
+
+// announceActivities records an event of the kind WorkItemChangedEvent for each of
+// activities, inside the transaction that stored them.
+func announceActivities(ctx context.Context, w OutboxWriter, outbox *Outbox, workspaceID string, activities []RecordedActivity) error {
+	messages := make([]OutboxMessage, len(activities))
+	for i, a := range activities {
+		payload, err := json.Marshal(map[string]string{"workspaceId": workspaceID, "itemId": a.ItemID, "activityId": a.ID})
+		if err != nil {
+			return err
+		}
+		messages[i] = OutboxMessage{Kind: WorkItemChangedEvent, Payload: payload}
+	}
+	return outbox.RecordAll(ctx, w, messages)
+}
+
+// recordItemActivity adds an entry about changes to the history of i and announces it.
+func (uc WorkItemUsecase) recordItemActivity(ctx context.Context, w WorkItemWriter, kind ActivityKind, i WorkItem, actor Actor, changes []FieldChange) error {
+	a, err := newItemActivity(kind, i, actor, changes)
+	if err != nil {
+		return err
+	}
+	return uc.recordActivities(ctx, w, i.WorkspaceID, []WorkItemActivity{a})
+}
+
+// recordActivities adds activities, all of one workspace, to the history of their work items
+// and announces them.
+func (uc WorkItemUsecase) recordActivities(ctx context.Context, w WorkItemWriter, workspaceID string, activities []WorkItemActivity) error {
+	if err := w.InsertActivities(ctx, activities); err != nil {
+		return err
+	}
+	recorded := make([]RecordedActivity, len(activities))
+	for n, a := range activities {
+		recorded[n] = RecordedActivity{a.ID, a.ItemID}
+	}
+	return announceActivities(ctx, w, uc.Outbox, workspaceID, recorded)
+}

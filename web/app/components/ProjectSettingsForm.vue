@@ -40,6 +40,7 @@ const entered = computed(() => ({
 }));
 const edits = computed(() => findProjectEdits(readProjectSettings(original.value), entered.value));
 const isEdited = computed(() => Object.keys(edits.value).length > 0);
+reportUnsavedEdits(isEdited);
 const canChangeVisibility = computed(() =>
   props.project.permissions.includes("membership.assign_roles"),
 );
@@ -57,13 +58,17 @@ const workflowSwitch = useWorkflowSwitch(props.workspaceId, {
 const { canSave } = workflowSwitch;
 
 // The page loads the project again from time to time. An edit in progress keeps its own start, so that
-// the API can tell when it is out of date.
+// the API can tell when it is out of date. A change of something else, such as the types of its work
+// items, takes nothing from the edit.
 watch(
   () => props.project,
   (project) => {
-    if (isEdited.value || project.updatedAt === original.value.updatedAt) return;
-    isSaved.value = false;
-    continueFrom(project, entered.value);
+    if (project.updatedAt === original.value.updatedAt) return;
+    const before = readProjectSettings(original.value);
+    const isChangedHere = !isSame(before, readProjectSettings(project));
+    if (isEdited.value && isChangedHere) return;
+    if (isChangedHere) isSaved.value = false;
+    continueFrom(project, before);
   },
 );
 

@@ -31,6 +31,8 @@ const (
 	DeleteList            = "list.delete"
 	PurgeTrash            = "trash.purge"
 	ManageWorkflows       = "workflow.manage"
+	ConfigureWorkItems    = "work_item.configure"
+	ManageFields          = "field.manage"
 	ViewPage              = "page.view"
 	CreatePage            = "page.create"
 	CreateComment         = "comment.create"
@@ -40,6 +42,8 @@ const (
 	EditWorkItemField     = "work_item.edit_field"
 	EditItemRelationships = "work_item.edit_relationships"
 	EditSubItems          = "work_item.edit_sub_items"
+	ArchiveWorkItem       = "work_item.archive"
+	DeleteWorkItem        = "work_item.delete"
 	TransitionWorkItem    = "work_item.transition"
 )
 
@@ -181,15 +185,19 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: DeleteList, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: PurgeTrash, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: ManageWorkflows, Conditions: always, Target: NoTarget, On: whole, Available: true},
+		{Name: ConfigureWorkItems, Conditions: always, Target: NoTarget, On: whole, Available: true},
+		{Name: ManageFields, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items},
-		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items},
-		{Name: ViewWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items},
-		{Name: EditWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items},
-		{Name: CreateWorkItem, Conditions: always, Target: NoTarget, On: scopes},
-		{Name: EditItemRelationships, Conditions: conditional, Target: NoTarget, On: items},
-		{Name: EditSubItems, Conditions: conditional, Target: NoTarget, On: items},
+		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},
+		{Name: ViewWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items, Available: true},
+		{Name: EditWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items, Available: true},
+		{Name: CreateWorkItem, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: EditItemRelationships, Conditions: conditional, Target: NoTarget, On: items, Available: true},
+		{Name: EditSubItems, Conditions: conditional, Target: NoTarget, On: items, Available: true},
+		{Name: ArchiveWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},
+		{Name: DeleteWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: TransitionWorkItem, Conditions: conditional, Target: RequiredTarget, On: items, Available: true},
 	}
 }

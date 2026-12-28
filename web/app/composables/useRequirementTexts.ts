@@ -5,6 +5,7 @@ interface RequirementTexts {
   describeRequirement(requirement: DescribedRequirement): string;
   /** The name of a standard field, or the key itself when this build does not know it. */
   nameField(key: string): string;
+  /** The name that the workspace gave to what a work item reads in a relationship. */
   nameRelationship(key: string): string;
 }
 
@@ -12,15 +13,21 @@ interface RequirementTexts {
  * Puts requirements of transitions into words, in the current language. Use it wherever one is shown, also
  * for a refused change of a real work item.
  */
-export function useRequirementTexts(): RequirementTexts {
+export function useRequirementTexts(workspaceId: string): RequirementTexts {
   const messages = useMessages(transitionRequirementMessages);
 
-  const nameField = (key: string): string => describe(messages.value.fields, key);
-  const nameRelationship = (key: string): string => describe(messages.value.relationships, key);
+  const fieldNames = useWorkItemFieldNames();
+  // The API can be newer than this build. What it added then keeps its own name.
+  const nameField = (key: string): string => fieldNames.nameField(key) ?? key;
+  const { entries: relationshipKinds } = useRelationshipKinds(workspaceId);
+  const relationshipNames = computed(
+    () => new Map(listReadings(relationshipKinds.value ?? []).map(({ key, name }) => [key, name])),
+  );
 
   return {
     nameField,
-    nameRelationship,
+    nameRelationship: (key) =>
+      relationshipNames.value.get(key) ?? messages.value.unnamedRelationship,
     describeRequirement({ kind, key = "", name = key, isHidden }) {
       const { needs } = messages.value;
       if (isHidden) return needs.hidden;
@@ -29,8 +36,10 @@ export function useRequirementTexts(): RequirementTexts {
           return needs.field(nameField(key));
         case "custom_field":
           return needs.customField(name);
-        case "relationship":
-          return needs.relationship(nameRelationship(key));
+        case "relationship": {
+          const relationship = relationshipNames.value.get(key);
+          return relationship ? needs.relationship(relationship) : needs.unnamedRelationship;
+        }
         case "review_link":
           return needs.reviewLink;
         case "children_finished":
@@ -38,9 +47,4 @@ export function useRequirementTexts(): RequirementTexts {
       }
     },
   };
-}
-
-/** The API can be newer than this build. What it added then keeps its own name. */
-function describe(texts: Record<string, string | undefined>, key: string): string {
-  return texts[key] ?? key;
 }

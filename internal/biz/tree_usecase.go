@@ -18,7 +18,9 @@ type TreeUsecase struct {
 	Repo TreeRepo
 	// Catalog names what the actor may do.
 	Catalog WorkspaceCatalog
-	Audit   *Auditor
+	// Outbox announces the work items that move to other statuses.
+	Outbox *Outbox
+	Audit  *Auditor
 }
 
 // Tree returns everything that the actor finds in the workspace.
@@ -305,6 +307,7 @@ func (uc TreeUsecase) Update(ctx context.Context, actor Actor, workspaceID strin
 	patch.describe(details)
 	return uc.change(ctx, actor, workspaceID, kind, id, nodeChange{
 		from: patch.From, action: kind.operations().auditUpdate, permission: kind.operations().update, details: details,
+		reachesOthers: patch.WorkflowID != nil || patch.asked(),
 		apply: func(w TreeWriter, tree actorTree, before Node) error {
 			after := before
 			replace(&after.Name, patch.Name)
@@ -318,7 +321,7 @@ func (uc TreeUsecase) Update(ctx context.Context, actor Actor, workspaceID strin
 				if err != nil {
 					return err
 				}
-				if err := patch.follow(ctx, w, actor, affected, details); err != nil {
+				if err := patch.follow(ctx, w, uc.Outbox, actor, affected, details); err != nil {
 					return err
 				}
 			}
@@ -334,8 +337,9 @@ type nodeChange struct {
 	action AuditAction
 	// permission is needed at Node.ScopeID.
 	permission string
-	// rearranges is true for a change that also touches the neighbors of the node.
-	rearranges bool
+	// reachesOthers is true for a change that also touches the neighbors of the node or its
+	// work items.
+	reachesOthers bool
 	// details go to the audit trail, with the IDs of the node and its project.
 	details map[string]any
 	// permit checks what the change needs besides permission, and is nil when that is
@@ -353,7 +357,7 @@ func (uc TreeUsecase) change(ctx context.Context, actor Actor, workspaceID strin
 	var saved ReachedNode
 	err = uc.Repo.WithTreeTransaction(ctx, func(w TreeWriter) error {
 		lock := func() (Workspace, error) { return LockForChange(ctx, w, actor, workspaceID) }
-		if c.rearranges {
+		if c.reachesOthers {
 			lock = func() (Workspace, error) { return lockAround(ctx, w, actor, workspaceID, id) }
 		}
 		workspace, err := lock()
@@ -454,7 +458,7 @@ func (uc TreeUsecase) Move(ctx context.Context, actor Actor, workspaceID string,
 		details["before_id"] = to.BeforeID
 	}
 	return uc.change(ctx, actor, workspaceID, kind, id, nodeChange{
-		from: to.From, action: does.auditMove, permission: does.update, rearranges: true, details: details,
+		from: to.From, action: does.auditMove, permission: does.update, reachesOthers: true, details: details,
 		permit: func(w TreeWriter, tree actorTree, n Node) error {
 			details["former_parent_id"] = n.ParentID
 			if !tree.allows(n.HolderID(), does.update) {

@@ -98,12 +98,13 @@ type workspaceLocker interface {
 	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
 }
 
-// peopleLocker is workspaceLocker for a change of a project that needs the users
-// named in it to stay as they are.
+// peopleLocker is workspaceLocker for a change of a project or work item that needs the
+// users named in it to stay as they are.
 type peopleLocker interface {
 	workspaceLocker
 	// PeopleAround returns the users that the project of the project, folder, list
-	// or deletion with id mentions anywhere. Deleting one of them changes the same
+	// or deletion with id mentions anywhere, its work items included. For a workflow these
+	// are the projects that use it, and for a work item it is that one alone. Deleting one of them changes the same
 	// records. A change of several of them, or one that stores such a user again,
 	// therefore locks them as LockUsers describes before the workspace.
 	PeopleAround(ctx context.Context, workspaceID, id string) ([]string, error)
@@ -194,6 +195,16 @@ func (d Decision) Permits(a Action) bool {
 	})
 }
 
+// requireAll returns Forbidden unless d permits every one of actions. It needs none.
+func (d Decision) requireAll(actions []Action) error {
+	for _, action := range actions {
+		if !d.Permits(action) {
+			return Forbidden
+		}
+	}
+	return nil
+}
+
 // Allows is Permits for a permission without a target.
 func (d Decision) Allows(permission string) bool { return d.Permits(Action{Permission: permission}) }
 
@@ -245,6 +256,12 @@ func (s AccessState) decidingScope(userID, scopeID string) Scope {
 		scopeID = scope.ParentID
 	}
 	return Scope{}
+}
+
+// assignable reports whether the user could view a work item directly in the scope once it
+// is assigned to them.
+func (s AccessState) assignable(userID, scopeID string) bool {
+	return s.DecideOn(userID, Resource{Kind: WorkItemResource, ScopeID: scopeID, AssigneeIDs: []string{userID}}).Allows(ViewWorkItem)
 }
 
 func (s AccessState) assigned(userID, scopeID string) []WorkspaceRole {

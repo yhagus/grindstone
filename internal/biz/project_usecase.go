@@ -18,7 +18,9 @@ type ProjectUsecase struct {
 	Repo ProjectRepo
 	// Catalog names what the actor may do in a project.
 	Catalog WorkspaceCatalog
-	Audit   *Auditor
+	// Outbox announces the work items that move to other statuses.
+	Outbox *Outbox
+	Audit  *Auditor
 }
 
 // reached returns the project with what the decision permits in it.
@@ -90,7 +92,8 @@ func (uc ProjectUsecase) find(ctx context.Context, actor Actor, workspaceID stri
 			return err
 		}
 		found = uc.reached(p, decision)
-		return nil
+		found.WorkItems, err = r.CountVisibleWorkItems(ctx, actor, workspace.ID, p.ID)
+		return err
 	})
 	if err != nil {
 		return ReachedProject{}, err
@@ -306,7 +309,7 @@ func (uc ProjectUsecase) Update(ctx context.Context, actor Actor, workspaceID, i
 			if err != nil {
 				return err
 			}
-			if err := patch.follow(ctx, w, actor, affected, details); err != nil {
+			if err := patch.follow(ctx, w, uc.Outbox, actor, affected, details); err != nil {
 				return err
 			}
 		}

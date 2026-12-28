@@ -39,6 +39,43 @@ var fieldFailures = []struct {
 	{biz.AmbiguousCategory, "isCancelled", "Set at most one of the flags"},
 	{biz.StatusCategoryLimit, "name", "The workspace has as many categories as it can"},
 	{biz.IncompleteCategoryOrder, "ids", "Name every category once"},
+	{biz.ChoiceLimit, "name", "There is no room for one more"},
+	{biz.IncompleteChoiceOrder, "ids", "Name every one once"},
+	{biz.InvalidTypeSelection, "typeIds", "Name at least one type of the workspace for a restriction, and none without it"},
+	{biz.UnknownCustomField, "fieldId", "Name a field of the workspace that you may view"},
+	{biz.InvalidFieldValue, "defaultValue", "Name a value that the field can hold here"},
+	{biz.StandardFieldKey, "key", "Every work item has a field with this key"},
+	{biz.InvalidFieldOptions, "config.options", "Name at least one option for a select, and none for another type"},
+	{biz.UnknownFieldOption, "id", "Name an option of the field once, or leave the ID out for a new one"},
+	{biz.FieldOptionNameTaken, "name", "Give each option a name of its own"},
+	{biz.InvalidFieldCurrency, "config.currency", "Name an ISO 4217 code for a currency, and none for another type"},
+	{biz.InvalidFieldDecimals, "config.decimals", "Only number, currency and percentage have decimals"},
+	{biz.InvalidFieldMinimum, "config.min", "Name a decimal number that the field can hold. Other types have no limits"},
+	{biz.InvalidFieldMaximum, "config.max", "Name a decimal number that the field can hold, not below the smallest. Other types have no limits"},
+	{biz.InvalidInitialStatus, "statusId", "Name a status of the list in which work can start"},
+	{biz.MissingExpectedStatus, "expectedStatusId", "Name the status that the work item had when you saw it"},
+	{biz.UnavailableType, "typeId", "Name a type that the project offers"},
+	{biz.UnknownPriority, "priorityId", "Name a priority of the workspace, or nothing for none"},
+	{biz.UnknownLabel, "labelIds", "Name labels of the project"},
+	{biz.AssigneeIneligible, "assignees", "Name members who can see the work item"},
+	{biz.UnassignedPrimary, "assignees", "The primary assignee has to be one of them"},
+	{biz.InvalidStartDate, "startDate", "Write a date as YYYY-MM-DD"},
+	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
+	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
+	{biz.UnknownCursor, "cursor", "Name the nextCursor of a page"},
+	{biz.InvalidInverseName, "inverseName", "Name the other direction of a directional kind differently, and leave it out for another one"},
+	{biz.UnknownRelationshipKind, "kindId", "Name a kind of relationship of the workspace"},
+	{biz.UnavailableLinkedItem, "itemId", "Name another work item of the workspace that you can see"},
+	{biz.WorkItemDraftLimit, "values", "You have as many drafts as you can. Create or delete one first"},
+	{biz.UnstorableValues, "values", "Save less text, and none with a NUL character"},
+	{biz.ParentInTemplate, "parentId", "A template has no parent"},
+	{biz.UnknownDraft, "draftId", "Name one of your drafts"},
+	{biz.UnknownTemplate, "templateId", "Name a template that the list offers"},
+	{biz.UnavailableParent, "parentId", "Name a work item of the same project that you can see"},
+	{biz.InvalidTypeReplacement, "typeReplacements", "Lead from a type in the preview to one that the project offers"},
+	{biz.InvalidMoveTarget, "listId", "Name another list than the present one"},
+	{biz.RelationshipLimit, "itemId", "One of the work items has as many relationships as it can"},
+	{biz.UnknownRelationshipKey, "item.relationships", "Name kinds of relationships of the workspace"},
 	{biz.WorkflowStatusLimit, "name", "The workflow has as many statuses as it can"},
 	{biz.IncompleteStatusOrder, "ids", "Name every status once"},
 	{biz.UnknownStatus, "statusIds", "Name statuses of the workflow"},
@@ -52,8 +89,8 @@ var fieldFailures = []struct {
 	{biz.WorkflowTransitionLimit, "toStatusId", "The workflow has as many transitions as it can"},
 	{biz.OtherWorkflow, "listId", "Name a list with this effective workflow"},
 	{biz.UnknownSubItemStatus, "statusId", "Name a status of the workflow"},
-	{biz.InvalidRequirementKey, "key", "Name what this kind of requirement is about, or nothing when it needs no key"},
-	{biz.InvalidRequirementName, "name", "Name a custom field in up to 100 characters, and nothing else"},
+	{biz.InvalidRequirementKey, "key", "Name what this kind of requirement is about, such as a custom field of the workspace, or nothing when it needs no key"},
+	{biz.InvalidRequirementName, "name", "Only a custom field has a name, of up to 100 characters"},
 	{biz.UnknownTransition, "transitionId", "Name a transition of the workflow"},
 	{biz.UnknownGrantedRole, "roleId", "Name a role of the workspace"},
 	{biz.RoleGrantLimit, "conditions", "The role has as many grants as it can"},
@@ -64,6 +101,8 @@ var entryLists = map[biz.EntryKind]string{
 	biz.StatusEntry:      "statuses",
 	biz.GrantChangeEntry: "changes",
 	biz.RequirementEntry: "requirements",
+	biz.OptionEntry:      "config.options",
+	biz.ActivationEntry:  "fields",
 	biz.SubItemEntry:     "item.children",
 }
 
@@ -77,7 +116,16 @@ func asViolations(err error) error {
 	if refused, ok := errors.AsType[biz.RefusedEntry](err); ok {
 		prefix = fmt.Sprintf("%s.%d.", entryLists[refused.Kind], refused.Index)
 	}
+	if _, ok := errors.AsType[biz.RefusedTemplateValues](err); ok {
+		prefix = "values."
+	}
 	found := violations{}
+	if refused, ok := errors.AsType[biz.RefusedValues](err); ok {
+		addRefusedValues(found, prefix+"customFields", refused)
+	}
+	if refused, ok := errors.AsType[biz.RefusedMoveValues](err); ok {
+		addRefusedValues(found, "fieldValues", biz.RefusedValues(refused))
+	}
 	for _, f := range fieldFailures {
 		if errors.Is(err, f.failure) {
 			found.add(prefix+f.field, f.message)
@@ -87,6 +135,24 @@ func asViolations(err error) error {
 		return found
 	}
 	return err
+}
+
+// valueFailures are what the client is told about a value of a custom field.
+var valueFailures = map[biz.Failure]string{
+	biz.FieldValueRequired: "Fill in this field",
+	biz.InvalidFieldValue:  "Name a value that the field can hold here",
+}
+
+// addRefusedValues names each custom field below the member of the request that holds the
+// values, except those that the caller may not view.
+func addRefusedValues(found violations, member string, refused biz.RefusedValues) {
+	for key, failure := range refused {
+		if key == "" {
+			found.add(member, "Fill in a field that you may not view")
+		} else {
+			found.add(member+"."+key, valueFailures[failure])
+		}
+	}
 }
 
 func describe(err error) problem {
@@ -99,7 +165,13 @@ func describe(err error) problem {
 	errors.As(err, &failure)
 	p := problem{Code: string(failure)}
 	if unmet, ok := errors.AsType[biz.UnmetRequirements](err); ok {
-		p.Details = requirementDetails(unmet.Requirements)
+		p.Details = requirementDetails(unmet)
+	}
+	if unconfirmed, ok := errors.AsType[biz.UnconfirmedSubItems](err); ok {
+		p.Details = []detail{{Field: "confirmed", Errors: []string{"Accept the unfinished sub-items"}, UnfinishedSubItems: describeUnfinished(unconfirmed.Unfinished)}}
+	}
+	if unmapped, ok := errors.AsType[biz.UnmappedMove](err); ok {
+		p.Details = unmappedDetails(unmapped)
 	}
 	switch failure {
 	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword:
@@ -119,7 +191,11 @@ func describe(err error) problem {
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
 		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
-		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired,
+		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
+		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
+		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.StatusEffectMismatch,
+		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
+		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems,
 		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
@@ -134,9 +210,9 @@ func describe(err error) problem {
 
 // requirementDetails names each unmet requirement in words and as the client can show it
 // in its own language.
-func requirementDetails(unmet []biz.Requirement) []detail {
-	details := make([]detail, len(unmet))
-	for i, r := range unmet {
+func requirementDetails(unmet biz.UnmetRequirements) []detail {
+	details := make([]detail, len(unmet.Requirements))
+	for i, r := range unmet.Requirements {
 		var message string
 		switch {
 		case r.Hidden:
@@ -154,8 +230,40 @@ func requirementDetails(unmet []biz.Requirement) []detail {
 		}
 		details[i] = detail{Field: "statusId", Errors: []string{message},
 			Requirement: &unmetRequirement{ID: r.ID, Kind: string(r.Kind), Key: r.Key, Name: r.Name, IsHidden: r.Hidden}}
+		if r.Kind == biz.ChildrenFinished {
+			details[i].UnfinishedSubItems = describeUnfinished(unmet.Unfinished)
+		}
 	}
 	return details
+}
+
+// unmappedDetails names each member of the request that has to decide something.
+func unmappedDetails(unmapped biz.UnmappedMove) []detail {
+	open := violations{}
+	if unmapped.Statuses {
+		open.add("statusReplacements", "Name a replacement for each status in the preview")
+	}
+	if unmapped.Types {
+		open.add("typeReplacements", "Name a replacement for each type in the preview")
+	}
+	for _, key := range unmapped.Fields {
+		open.add("fieldValues."+key, "Name a value for the work items that lack one")
+	}
+	if unmapped.HiddenField {
+		open.add("fieldValues", "The destination requires a value in a field that you may not view")
+	}
+	if unmapped.Loss {
+		open.add("acceptDiscarded", "Accept what the work items lose")
+	}
+	return open.details()
+}
+
+func describeUnfinished(s biz.UnfinishedSubItems) *unfinishedSubItems {
+	described := &unfinishedSubItems{Items: make([]unfinishedSubItem, len(s.Visible)), Total: s.Total, HiddenCount: s.Hidden}
+	for i, item := range s.Visible {
+		described.Items[i] = unfinishedSubItem(item)
+	}
+	return described
 }
 
 // respond describes err for a response and logs an internal error, the one

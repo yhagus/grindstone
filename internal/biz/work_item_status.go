@@ -13,8 +13,9 @@ type WorkItems interface {
 	workItemCounter
 	// ReplaceStatuses gives the work items that m names their new statuses. The history of
 	// each records the names of both statuses, the actor and the time. Earlier entries stay
-	// as they are. It asks nobody for a grant and checks no requirement.
-	ReplaceStatuses(ctx context.Context, m StatusMapping) error
+	// as they are. ReplaceStatuses returns the new ones, asks nobody for a grant and checks
+	// no requirement. Call it with the users locked whom PeopleAround returns.
+	ReplaceStatuses(ctx context.Context, m StatusMapping) ([]RecordedActivity, error)
 }
 
 type workItemCounter interface {

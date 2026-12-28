@@ -132,6 +132,126 @@ const (
 	IncompleteCategoryOrder Failure = "INCOMPLETE_CATEGORY_ORDER"
 	// StatusCategoryInUse stops deleting a category that a status is in.
 	StatusCategoryInUse Failure = "STATUS_CATEGORY_IN_USE"
+	// WorkItemTypeChanged rejects an edit that started from an earlier state of the
+	// type, and an order that started from another one.
+	WorkItemTypeChanged Failure = "WORK_ITEM_TYPE_CHANGED"
+	// WorkItemTypeNameTaken rejects a name that another type of the workspace has.
+	WorkItemTypeNameTaken Failure = "WORK_ITEM_TYPE_NAME_TAKEN"
+	// WorkItemTypeInUse stops deleting a type that a work item has, and the only one that a
+	// restricted project offers. The Trash counts too.
+	WorkItemTypeInUse Failure = "WORK_ITEM_TYPE_IN_USE"
+	// PriorityInUse stops deleting a priority that a work item has, also one in the Trash.
+	PriorityInUse Failure = "WORK_ITEM_PRIORITY_IN_USE"
+	// PriorityChanged rejects a change of priorities as WorkItemTypeChanged does for
+	// types.
+	PriorityChanged Failure = "WORK_ITEM_PRIORITY_CHANGED"
+	// PriorityNameTaken rejects a name that another priority of the workspace has.
+	PriorityNameTaken Failure = "WORK_ITEM_PRIORITY_NAME_TAKEN"
+	// ChoiceLimit rejects one more type or priority than a workspace can have, and one
+	// more label than a project can.
+	ChoiceLimit Failure = "CHOICE_LIMIT"
+	// IncompleteChoiceOrder rejects an order that does not name every type or priority of
+	// the workspace once.
+	IncompleteChoiceOrder Failure = "INCOMPLETE_CHOICE_ORDER"
+	// InvalidTypeSelection rejects a restriction without a type or with one that the
+	// workspace does not have, and types without a restriction.
+	InvalidTypeSelection Failure = "INVALID_TYPE_SELECTION"
+	// LabelChanged rejects an edit that started from an earlier state of the label.
+	LabelChanged Failure = "LABEL_CHANGED"
+	// LabelNameTaken rejects a name that another label of the project has.
+	LabelNameTaken Failure = "LABEL_NAME_TAKEN"
+	// CustomFieldChanged rejects an edit that started from an earlier state of the field.
+	CustomFieldChanged Failure = "CUSTOM_FIELD_CHANGED"
+	// CustomFieldKeyTaken rejects a key that another field of the workspace has.
+	CustomFieldKeyTaken Failure = "CUSTOM_FIELD_KEY_TAKEN"
+	// CustomFieldInUse stops deleting a field that a project or list enables, a work item
+	// has a value in or a transition requires, and a configuration that a stored value does not fit. The
+	// Trash counts too.
+	CustomFieldInUse Failure = "CUSTOM_FIELD_IN_USE"
+	// FieldConfigurationChanged rejects a change that started from other fields than
+	// the project or list has now.
+	FieldConfigurationChanged Failure = "FIELD_CONFIGURATION_CHANGED"
+	// UnknownCustomField rejects a field that the workspace does not have or that the
+	// actor may not view. It does not say which.
+	UnknownCustomField Failure = "UNKNOWN_CUSTOM_FIELD"
+	// InvalidFieldValue rejects what a custom field cannot hold.
+	InvalidFieldValue Failure = "INVALID_FIELD_VALUE"
+	// StandardFieldKey rejects a key under which every work item shows something.
+	StandardFieldKey Failure = "STANDARD_FIELD_KEY"
+	// InvalidFieldOptions rejects a select without options, and options of another type.
+	InvalidFieldOptions Failure = "INVALID_FIELD_OPTIONS"
+	// UnknownFieldOption rejects the ID of an option that the field does not have, or
+	// that the request names twice.
+	UnknownFieldOption Failure = "UNKNOWN_FIELD_OPTION"
+	// FieldOptionNameTaken rejects a name that another option of the field has.
+	FieldOptionNameTaken Failure = "FIELD_OPTION_NAME_TAKEN"
+	// InvalidFieldCurrency rejects a currency field without a code of ISO 4217, and a
+	// code for another type.
+	InvalidFieldCurrency Failure = "INVALID_FIELD_CURRENCY"
+	// InvalidFieldDecimals rejects decimals for a type that is no number.
+	InvalidFieldDecimals Failure = "INVALID_FIELD_DECIMALS"
+	// InvalidFieldMinimum rejects a smallest value that is no value of the field.
+	InvalidFieldMinimum Failure = "INVALID_FIELD_MINIMUM"
+	// InvalidFieldMaximum rejects a largest value as InvalidFieldMinimum does, and one
+	// below the smallest.
+	InvalidFieldMaximum Failure = "INVALID_FIELD_MAXIMUM"
+	// FieldValueRequired rejects a work item without a value in a custom field that its list
+	// requires.
+	FieldValueRequired Failure = "FIELD_VALUE_REQUIRED"
+	// WorkItemChanged rejects an edit that started from an earlier state of the work item.
+	WorkItemChanged Failure = "WORK_ITEM_CHANGED"
+	// RelationshipKindChanged rejects an edit that started from an earlier state of the kind.
+	RelationshipKindChanged Failure = "RELATIONSHIP_KIND_CHANGED"
+	// RelationshipKindNameTaken rejects a name that another kind of the workspace has in one
+	// of its directions.
+	RelationshipKindNameTaken Failure = "RELATIONSHIP_KIND_NAME_TAKEN"
+	// RelationshipKindInUse stops deleting a kind that a relationship has, also of a work
+	// item in the Trash, or that a transition requires.
+	RelationshipKindInUse Failure = "RELATIONSHIP_KIND_IN_USE"
+	// InvalidInverseName rejects a directional kind of relationship without a second name of
+	// its own, and another one with any.
+	InvalidInverseName Failure = "INVALID_INVERSE_NAME"
+	// UnknownRelationshipKind rejects a kind of relationship that the workspace does not have.
+	UnknownRelationshipKind Failure = "UNKNOWN_RELATIONSHIP_KIND"
+	// UnavailableLinkedItem rejects a relationship to a work item that does not exist in the
+	// workspace or that the actor may not view, and one to the work item itself. It does not
+	// say which.
+	UnavailableLinkedItem Failure = "UNAVAILABLE_LINKED_ITEM"
+	// RelationshipExists rejects a relationship that the two work items have already.
+	RelationshipExists Failure = "RELATIONSHIP_EXISTS"
+	// RelationshipLimit rejects one more relationship of a work item that has as many as it can.
+	RelationshipLimit Failure = "RELATIONSHIP_LIMIT"
+	// UnavailableParent rejects a parent that does not exist in the project of the work item or
+	// that the actor may not view. It does not say which.
+	UnavailableParent Failure = "UNAVAILABLE_PARENT"
+	// ParentCycle rejects a parent that is the work item itself or below it.
+	ParentCycle Failure = "WORK_ITEM_CYCLE"
+	// UnknownRelationshipKey rejects a key that no kind of relationship of the workspace has.
+	UnknownRelationshipKey Failure = "UNKNOWN_RELATIONSHIP_KEY"
+	// ListWithoutWorkflow rejects a work item in a list without an effective workflow, so
+	// that such a list never holds one and can always get its first workflow.
+	ListWithoutWorkflow Failure = "LIST_WITHOUT_WORKFLOW"
+	// InvalidInitialStatus rejects a status in which no work can start.
+	InvalidInitialStatus Failure = "INVALID_INITIAL_STATUS"
+	// UnavailableType rejects a type that the project does not offer.
+	UnavailableType Failure = "UNAVAILABLE_TYPE"
+	// UnknownPriority rejects a priority that the workspace does not have.
+	UnknownPriority Failure = "UNKNOWN_PRIORITY"
+	// UnknownLabel rejects a label that the project does not have.
+	UnknownLabel Failure = "UNKNOWN_LABEL"
+	// AssigneeIneligible rejects an assignee who is not a member with an enabled Staff
+	// identity or who could not view the work item. It does not say which.
+	AssigneeIneligible Failure = "ASSIGNEE_INELIGIBLE"
+	// UnassignedPrimary rejects a primary assignee who is not one of the assignees.
+	UnassignedPrimary Failure = "UNASSIGNED_PRIMARY"
+	// InvalidStartDate rejects a start that is no date.
+	InvalidStartDate Failure = "INVALID_START_DATE"
+	// InvalidDueDate rejects a due date that is no date or before the start.
+	InvalidDueDate Failure = "INVALID_DUE_DATE"
+	// InvalidReviewLink rejects a review link that is no http or https URL.
+	InvalidReviewLink Failure = "INVALID_REVIEW_LINK"
+	// UnknownCursor rejects a cursor that does not lead to a page of this list.
+	UnknownCursor Failure = "UNKNOWN_CURSOR"
 	// WorkflowChanged rejects a change that started from an earlier state of the
 	// workflow, its statuses, its transitions or their requirements.
 	WorkflowChanged Failure = "WORKFLOW_CHANGED"
@@ -169,6 +289,45 @@ const (
 	// StatusReplacementRequired rejects a change that would leave a work item in a status
 	// that its list no longer offers.
 	StatusReplacementRequired Failure = "STATUS_REPLACEMENT_REQUIRED"
+	// StatusEffectMismatch rejects a replacement that counts differently in reports than the
+	// status of the work items, unless the actor holds ManageWorkflows.
+	StatusEffectMismatch Failure = "STATUS_EFFECT_MISMATCH"
+	// MoveMappingRequired rejects a move that leaves something open that its impact asks for.
+	// UnmappedMove says what.
+	MoveMappingRequired Failure = "MOVE_MAPPING_REQUIRED"
+	// MoveHiddenSubItems stops a move to another project that would take a sub-item along that
+	// the actor may not view.
+	MoveHiddenSubItems Failure = "MOVE_HIDDEN_SUB_ITEMS"
+	// WorkItemArchived rejects a change of a work item that is set aside.
+	WorkItemArchived Failure = "WORK_ITEM_ARCHIVED"
+	// HiddenSubItems stops a change that takes sub-items along when the actor may not view one
+	// of them or lacks the right there. It does not say which.
+	HiddenSubItems Failure = "WORK_ITEM_HIDDEN_SUB_ITEMS"
+	// InvalidTypeReplacement rejects a replacement unless it leads from a type that a move
+	// asks about to one that the project of the destination offers.
+	InvalidTypeReplacement Failure = "INVALID_TYPE_REPLACEMENT"
+	// WorkItemDraftChanged rejects an edit of a draft that changed after the edit started.
+	WorkItemDraftChanged Failure = "WORK_ITEM_DRAFT_CHANGED"
+	// WorkItemDraftUsed rejects a creation from a draft that the actor does not have, mostly
+	// because a work item was created from it already.
+	WorkItemDraftUsed Failure = "WORK_ITEM_DRAFT_USED"
+	// WorkItemDraftLimit rejects more drafts than a member can have in a workspace.
+	WorkItemDraftLimit Failure = "WORK_ITEM_DRAFT_LIMIT"
+	// UnstorableValues rejects values of a draft or template that are too long together or
+	// that PostgreSQL cannot keep.
+	UnstorableValues Failure = "UNSTORABLE_VALUES"
+	// WorkItemTemplateChanged rejects an edit of a template that changed after the edit
+	// started.
+	WorkItemTemplateChanged Failure = "WORK_ITEM_TEMPLATE_CHANGED"
+	// ParentInTemplate rejects a template with a parent.
+	ParentInTemplate Failure = "PARENT_IN_TEMPLATE"
+	// UnknownDraft rejects a form that starts from a draft that the actor does not have.
+	UnknownDraft Failure = "UNKNOWN_DRAFT"
+	// UnknownTemplate rejects a form that starts from a template that the list does not
+	// offer.
+	UnknownTemplate Failure = "UNKNOWN_TEMPLATE"
+	// InvalidMoveTarget rejects a move of a work item to the list that it is in.
+	InvalidMoveTarget Failure = "INVALID_MOVE_TARGET"
 	// UnknownStatus rejects the preview for a status that the workflow does not have.
 	UnknownStatus Failure = "UNKNOWN_STATUS"
 	// InvalidRetirement rejects retiring a status that the workflow does not have, and a
@@ -177,6 +336,9 @@ const (
 	// InvalidStatusReplacement rejects a replacement unless it leads from a status of the
 	// former workflow to one of the next.
 	InvalidStatusReplacement Failure = "INVALID_STATUS_REPLACEMENT"
+	// MissingExpectedStatus rejects another status for a work item without the one that the
+	// actor saw.
+	MissingExpectedStatus Failure = "MISSING_EXPECTED_STATUS"
 	// StatusChanged rejects a transition of a work item that left the status from which
 	// the actor started.
 	StatusChanged Failure = "STATUS_CHANGED"
@@ -184,14 +346,15 @@ const (
 	// something. UnmetRequirements says what.
 	TransitionRequirementsUnmet Failure = "TRANSITION_REQUIREMENTS_UNMET"
 	// ConfirmationRequired rejects a transition until the actor accepts that some
-	// sub-items are not finished.
+	// sub-items are not finished. UnconfirmedSubItems says which.
 	ConfirmationRequired Failure = "TRANSITION_CONFIRMATION_REQUIRED"
 	// OtherWorkflow rejects a check at a list that has another effective workflow.
 	OtherWorkflow Failure = "OTHER_WORKFLOW"
 	// UnknownSubItemStatus rejects a sub-item in a status that the workflow does not
 	// have.
 	UnknownSubItemStatus Failure = "UNKNOWN_SUB_ITEM_STATUS"
-	// InvalidRequirementKey rejects a requirement whose key does not fit its kind.
+	// InvalidRequirementKey rejects a requirement whose key does not fit its kind, and a
+	// custom field that the workspace does not have.
 	InvalidRequirementKey Failure = "INVALID_REQUIREMENT_KEY"
 	// InvalidRequirementName rejects a requirement whose name does not fit its kind.
 	InvalidRequirementName Failure = "INVALID_REQUIREMENT_NAME"
@@ -242,6 +405,10 @@ const (
 	GrantChangeEntry EntryKind = "change"
 	// RequirementEntry is one of several requirements to store.
 	RequirementEntry EntryKind = "requirement"
+	// OptionEntry is an option of a custom field.
+	OptionEntry EntryKind = "option"
+	// ActivationEntry is what a project or list decides about one custom field.
+	ActivationEntry EntryKind = "activation"
 	// SubItemEntry is a sub-item of a proposed work item.
 	SubItemEntry EntryKind = "sub-item"
 )
@@ -260,9 +427,22 @@ func (e RefusedEntry) Unwrap() error { return e.Err }
 
 // UnmetRequirements is TransitionRequirementsUnmet with what the work item lacks, as
 // the actor may read it.
-type UnmetRequirements struct{ Requirements []Requirement }
+type UnmetRequirements struct {
+	Requirements []Requirement
+	// Unfinished are what a requirement of the kind ChildrenFinished is about, if there is one.
+	Unfinished UnfinishedSubItems
+}
 
 func (e UnmetRequirements) Error() string {
 	return fmt.Sprintf("%s: %v", TransitionRequirementsUnmet, e.Requirements)
 }
 func (e UnmetRequirements) Unwrap() error { return TransitionRequirementsUnmet }
+
+// UnconfirmedSubItems is ConfirmationRequired with the sub-items that are not finished, as the
+// actor may know them.
+type UnconfirmedSubItems struct{ Unfinished UnfinishedSubItems }
+
+func (e UnconfirmedSubItems) Error() string {
+	return fmt.Sprintf("%s: %d unfinished", ConfirmationRequired, e.Unfinished.Total+e.Unfinished.Hidden)
+}
+func (e UnconfirmedSubItems) Unwrap() error { return ConfirmationRequired }

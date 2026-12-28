@@ -1,0 +1,148 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// RelationshipKindService manages what links between the work items of a workspace mean.
+service RelationshipKindService {
+  rpc ListRelationshipKinds(ListRelationshipKindsRequest) returns (RelationshipKinds) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/relationship-kinds"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateRelationshipKind(CreateRelationshipKindRequest) returns (RelationshipKindView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/relationship-kinds" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateRelationshipKind(UpdateRelationshipKindRequest) returns (RelationshipKindView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/relationship-kinds/{kind_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteRelationshipKind(DeleteRelationshipKindRequest) returns (DeleteRelationshipKindResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/relationship-kinds/{kind_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// RelationshipService links the work items of a workspace.
+service RelationshipService {
+  rpc ListRelationships(ListRelationshipsRequest) returns (Relationships) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateRelationship(CreateRelationshipRequest) returns (RelationshipView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteRelationship(DeleteRelationshipRequest) returns (DeleteRelationshipResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships/{relationship_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message RelationshipKindView {
+  string id = 1;
+  // What the work item where a link starts reads.
+  string name = 2;
+  // What the one where it ends reads. Empty unless is_directional is set: both read the
+  // name then.
+  string inverse_name = 3;
+  bool is_directional = 4;
+  // Name the two readings in requirements of transitions, and never change. inward_key is
+  // empty like inverse_name.
+  string outward_key = 5;
+  string inward_key = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+// RelationshipKinds are all kinds of a workspace, the oldest first.
+message RelationshipKinds { repeated RelationshipKindView items = 1; }
+
+message ListRelationshipKindsRequest { string workspace_id = 1; }
+message CreateRelationshipKindRequest {
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  // Needed with is_directional, and only then.
+  optional string inverse_name = 3 [(buf.validate.field).string.max_len = 100];
+  // For good.
+  optional bool is_directional = 4;
+}
+message UpdateRelationshipKindRequest {
+  string workspace_id = 1;
+  string kind_id = 2;
+  // updated_at of the RelationshipKindView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string inverse_name = 5 [(buf.validate.field).string.max_len = 100];
+}
+message DeleteRelationshipKindRequest {
+  string workspace_id = 1;
+  string kind_id = 2;
+}
+message DeleteRelationshipKindResponse {}
+
+// RelationshipView is a link as the work item that was asked for reads it.
+message RelationshipView {
+  // Item is the work item at the other end.
+  message Item {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+    string project_id = 4;
+    WorkItemView.Status status = 5;
+  }
+  string id = 1;
+  // The outward_key or inward_key of its kind.
+  string key = 2;
+  Item item = 3;
+  // Whether the caller may edit the relationships of both work items.
+  bool can_delete = 4;
+}
+// Relationships are the links of a work item. Those with one in the Trash are left out.
+message Relationships {
+  // Group holds the links of one kind in one direction.
+  message Group {
+    // The outward_key or inward_key of the kind.
+    string key = 1;
+    string kind_id = 2;
+    string direction = 3;
+    // The name or inverse_name of the kind.
+    string name = 4;
+    // The oldest first.
+    repeated RelationshipView relationships = 5;
+    // How many more there are with work items that the caller may not view.
+    int32 hidden_count = 6;
+  }
+  // Whether the caller may edit the relationships of this work item. A link needs the right
+  // at its other end too.
+  bool can_edit = 1;
+  // In the order of the kinds, outward before inward, without empty ones.
+  repeated Group groups = 2;
+}
+
+message ListRelationshipsRequest {
+  string workspace_id = 1;
+  string work_item_id = 2;
+}
+message CreateRelationshipRequest {
+  string workspace_id = 1;
+  string work_item_id = 2;
+  string kind_id = 3 [(buf.validate.field).string.uuid = true];
+  // outward when the work item in the path reads the name of the kind, and inward when it
+  // reads the inverse one. Both are the same for a kind that is not directional.
+  string direction = 4 [(buf.validate.field).string = {in: ["outward", "inward"]}];
+  // The work item at the other end.
+  string item_id = 5 [(buf.validate.field).string.uuid = true];
+}
+message DeleteRelationshipRequest {
+  string workspace_id = 1;
+  string work_item_id = 2;
+  string relationship_id = 3;
+}
+message DeleteRelationshipResponse {}

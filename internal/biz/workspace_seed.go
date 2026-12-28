@@ -6,10 +6,11 @@ import "context"
 type workspaceSeeder interface {
 	presetWriter
 	categorySeeder
+	choiceSeeder
 }
 
-// seedWorkspace adds the presets and the status categories to the workspace, which
-// is locked or new, unless it received them before.
+// seedWorkspace adds the presets, the status categories and the work item types,
+// priorities and kinds of relationships to the workspace, which is locked or new, unless it received them before.
 func seedWorkspace(ctx context.Context, w workspaceSeeder, workspace Workspace, catalog WorkspaceCatalog) error {
 	if workspace.PresetsSeededAt == nil {
 		if err := seedPresets(ctx, w, workspace, catalog); err != nil {
@@ -17,7 +18,12 @@ func seedWorkspace(ctx context.Context, w workspaceSeeder, workspace Workspace, 
 		}
 	}
 	if workspace.CategoriesSeededAt == nil {
-		return seedCategories(ctx, w, workspace.ID)
+		if err := seedCategories(ctx, w, workspace.ID); err != nil {
+			return err
+		}
+	}
+	if workspace.WorkItemCatalogsSeededAt == nil {
+		return seedWorkItemCatalogs(ctx, w, workspace.ID)
 	}
 	return nil
 }
@@ -25,14 +31,14 @@ func seedWorkspace(ctx context.Context, w workspaceSeeder, workspace Workspace, 
 // WorkspaceSeedRepo finds the workspaces that are older than something that
 // workspaces start with.
 type WorkspaceSeedRepo interface {
-	// UnseededWorkspace returns a workspace that never received its presets or its
-	// status categories, if there is one.
+	// UnseededWorkspace returns a workspace that never received something that
+	// seedWorkspace adds, if there is one.
 	UnseededWorkspace(ctx context.Context) (w Workspace, found bool, err error)
 	WithWorkspaceTransaction(context.Context, func(WorkspaceWriter) error) error
 }
 
-// SeedWorkspaces adds the presets and the status categories to every workspace that
-// never received them, each workspace in a transaction of its own. It leaves
+// SeedWorkspaces adds what seedWorkspace does to every workspace that never received
+// it, each workspace in a transaction of its own. It leaves
 // everything else as the members customized it.
 func SeedWorkspaces(ctx context.Context, repo WorkspaceSeedRepo, catalog WorkspaceCatalog) error {
 	for {

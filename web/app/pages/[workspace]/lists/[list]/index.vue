@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import type { components } from "~/generated/api";
+import { workItemMessages } from "~/messages/workItems";
+
+defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
+
+const route = useRoute();
+const messages = useMessages(workItemMessages);
+const itemsId = useId();
+</script>
+
+<template>
+  <div>
+    <TreeNodePage
+      v-slot="{ tree, node }"
+      kind="list"
+      :node-id="String(route.params.list)"
+      :workspace-slug="workspace.slug"
+    >
+      <ListNavigation :workspace-slug="workspace.slug" :list-id="node.id" />
+      <WorkItemCreation :key="node.id" :workspace="workspace" :tree="tree" :list="node" />
+      <section :aria-labelledby="itemsId" class="space-y-4">
+        <h2 :id="itemsId" class="text-xl font-semibold">{{ messages.list.title }}</h2>
+        <WorkItemList :key="node.id" :workspace="workspace" :place="{ listId: node.id }" />
+      </section>
+      <ListWorkflowSummary :key="node.id" :workspace="workspace" :list="node" />
+    </TreeNodePage>
+  </div>
+</template>

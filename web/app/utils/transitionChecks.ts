@@ -1,6 +1,6 @@
 import type { components } from "../generated/api";
-import { RELATIONSHIP_KINDS, toRequirementSubject } from "./transitionRequirements";
-import type { DescribedRequirement, RelationshipKind } from "./transitionRequirements";
+import { toRequirementSubject } from "./transitionRequirements";
+import type { DescribedRequirement } from "./transitionRequirements";
 import type { WorkflowStatus } from "./workflows";
 
 /** The decision about a transition, with everything that led to it. */
@@ -18,7 +18,8 @@ export interface SubItemDraft {
 export interface ItemDraft {
   /** What the user entered for each field and for the review link, under the subject of its requirement. */
   values: Readonly<Record<string, string>>;
-  relationships: readonly RelationshipKind[];
+  /** The keys of what it reads in its relationships. */
+  relationships: readonly string[];
   children: readonly SubItemDraft[];
   isCreatedByMe: boolean;
   isAssignedToMe: boolean;
@@ -45,12 +46,9 @@ export function countsChildren(
   return isCompletion || requirements.some(({ kind }) => kind === "children_finished");
 }
 
-/** The kinds of relationships that `requirements` ask for. */
-export function listAskedRelationships(
-  requirements: readonly DescribedRequirement[],
-): RelationshipKind[] {
-  const asked = requirements.filter(({ kind }) => kind === "relationship").map(({ key }) => key);
-  return RELATIONSHIP_KINDS.filter((kind) => asked.includes(kind));
+/** The keys of the relationships that `requirements` ask for. */
+export function listAskedRelationships(requirements: readonly DescribedRequirement[]): string[] {
+  return requirements.flatMap(({ kind, key }) => (kind === "relationship" && key ? [key] : []));
 }
 
 /**
@@ -66,8 +64,8 @@ export function toCheckedItem(
   return {
     fields: collectValues(draft, requirements, "field"),
     customFields: collectValues(draft, requirements, "custom_field"),
-    relationships: listAskedRelationships(requirements).filter((kind) =>
-      draft.relationships.includes(kind),
+    relationships: listAskedRelationships(requirements).filter((key) =>
+      draft.relationships.includes(key),
     ),
     reviewLink: reviewLink && draft.values[toRequirementSubject(reviewLink)]?.trim(),
     children,

@@ -2,7 +2,7 @@
 export const treeMessages = defineMessages({
   en: {
     /** Also stand in for the name of something that the user may not know. */
-    kinds: { project: "Project", folder: "Folder", list: "List" },
+    kinds: { project: "Project", folder: "Folder", list: "List", work_item: "Work item" },
     /** Stand in for the name of a place where roles count, within a sentence. */
     closed: { project: "a project you cannot open", folder: "a folder you cannot open" },
     /** The same while nobody knows yet whether the user can open it. */
@@ -40,11 +40,6 @@ export const treeMessages = defineMessages({
       title: "Folders and lists",
       empty: "There are no folders or lists here that you can open.",
       pathOnly: "You can open only something inside. The project tree leads there.",
-    },
-    list: {
-      emptyTitle: "No work items yet",
-      emptyDetail:
-        "Lists cannot hold work items yet. They will appear here once that is available. The address of this list stays the same, also when the list moves.",
     },
     unavailable: {
       folder: "This folder is not available",
@@ -248,7 +243,7 @@ export const treeMessages = defineMessages({
     },
   },
   id: {
-    kinds: { project: "Proyek", folder: "Folder", list: "Daftar" },
+    kinds: { project: "Proyek", folder: "Folder", list: "Daftar", work_item: "Item kerja" },
     closed: {
       project: "proyek yang tidak dapat Anda buka",
       folder: "folder yang tidak dapat Anda buka",
@@ -286,11 +281,6 @@ export const treeMessages = defineMessages({
       title: "Folder dan daftar",
       empty: "Tidak ada folder atau daftar yang dapat Anda buka di sini.",
       pathOnly: "Anda hanya dapat membuka sesuatu di dalamnya. Struktur proyek mengarah ke sana.",
-    },
-    list: {
-      emptyTitle: "Belum ada item kerja",
-      emptyDetail:
-        "Daftar belum dapat memuat item kerja. Item kerja akan muncul di sini begitu tersedia. Alamat daftar ini tetap sama, juga ketika daftar dipindahkan.",
     },
     unavailable: {
       folder: "Folder ini tidak tersedia",

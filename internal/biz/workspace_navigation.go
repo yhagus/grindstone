@@ -70,12 +70,16 @@ func (f Favorite) openTo(member favoriteAccess) bool {
 	switch f.Type {
 	case FavoriteDestination:
 		switch f.ID {
-		case "home", "projects", "members", "access", "trash":
+		case "home", "work-items", "projects", "members", "access", "trash":
 			return true
 		case "roles":
 			return state.readsRoles(userID)
 		case "workflows":
 			return state.readsWorkflows(userID)
+		case "work-item-settings":
+			return state.Decide(userID, state.WorkspaceID).Allows(ConfigureWorkItems)
+		case "custom-fields":
+			return state.Decide(userID, state.WorkspaceID).Allows(ManageFields)
 		case "settings":
 			return state.Decide(userID, state.WorkspaceID).Allows(UpdateWorkspace)
 		}

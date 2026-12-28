@@ -124,6 +124,8 @@ var editableItemFields = []string{titleField, DescriptionField, TypeItemField, P
 // choose all.
 type WorkItemFilter struct {
 	ProjectID, ListID string
+	// FolderID chooses what is in the folder and in the folders below it.
+	FolderID string
 	// Query is a part of the title or a whole key, in any case.
 	Query string
 	// Archived chooses the work items that are set aside instead of all others.

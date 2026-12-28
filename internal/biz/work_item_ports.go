@@ -44,6 +44,7 @@ type WorkItemSnapshot interface {
 	movedItemReader
 	startReader
 	attachmentReader
+	workItemQueryReader
 	// WorkItemAt returns the work item with a current or former key, whose identifier is
 	// written in capitals, or NotFound.
 	WorkItemAt(ctx context.Context, workspaceID, identifier string, number int) (WorkItem, error)

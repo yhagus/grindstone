@@ -612,6 +612,42 @@ export interface paths {
         patch: operations["CustomFieldService_UpdateCustomField"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/estimation-scales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists all estimation scales of a workspace, in their order, at most 50. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["EstimationScaleService_ListEstimationScales"];
+        put?: never;
+        /** @description Adds a scale as the last one. Needs work_item.configure. Every value of FIBONACCI, LINEAR, HOURS and DAYS has an amount, none of T_SHIRT, and of CUSTOM all or none. Fails with 400 VALIDATION_FAILED on name when the workspace has 50 scales, on values.<index>.label for a label that an earlier value has and on values.<index>.amount for an amount that does not fit, and with 409 ESTIMATION_SCALE_NAME_TAKEN. */
+        post: operations["EstimationScaleService_CreateEstimationScale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/estimation-scales/{scaleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a scale. Needs work_item.configure. Fails with 409 ESTIMATION_SCALE_IN_USE while a project uses it or a work item has one of its values, also in the Trash or since the project chose another scale. */
+        delete: operations["EstimationScaleService_DeleteEstimationScale"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. The kind stays. Needs work_item.configure. values replaces the whole list: a value with an id stays the same one, whatever its label and place, so the work items keep it. Fails with 409 ESTIMATION_SCALE_CHANGED when the scale changed after the edit started, with 409 ESTIMATION_VALUE_IN_USE when a value is left out or has another amount while a work item has it, also one in the Trash or in a project that chose another scale since, with 400 VALIDATION_FAILED on values.<index>.id for a value that the scale does not have, and otherwise as the creation does. */
+        patch: operations["EstimationScaleService_UpdateEstimationScale"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/folders/{folderId}": {
         parameters: {
             query?: never;
@@ -1001,6 +1037,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/estimation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Lets the project estimate with a scale of the workspace, or not at all with an empty scaleId. Needs project.update there. The work items keep their estimates in the former scale. Nothing shows or counts these until the project has that scale again. Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started, and with 400 VALIDATION_FAILED on scaleId for a scale that the workspace does not have. */
+        put: operations["ProjectWorkItemService_SelectEstimationScale"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/fields": {
         parameters: {
             query?: never;
@@ -1089,6 +1142,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows how far the work items of a project are that the caller may view, without the archived ones, by the effect of their status. Answers 404 NOT_FOUND to anyone who does not reach the project. */
+        get: operations["ProgressService_GetProjectProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/unarchive": {
         parameters: {
             query?: never;
@@ -1113,7 +1183,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Shows what the work items of a project can be: every type of the workspace with whether the project offers it, the priorities and the labels of the project. Answers 404 NOT_FOUND to anyone who does not reach the project. */
+        /** @description Shows what the work items of a project can be: every type of the workspace with whether the project offers it, the priorities, the labels of the project and the scale with which it estimates. Answers 404 NOT_FOUND to anyone who does not reach the project. */
         get: operations["ProjectWorkItemService_GetWorkItemSettings"];
         put?: never;
         post?: never;
@@ -2166,6 +2236,21 @@ export interface components {
              */
             state: "ALLOWED" | "CONDITIONAL";
         };
+        EstimationScaleServiceCreateEstimationScaleBody: {
+            name: string;
+            /** @enum {string} */
+            kind: "FIBONACCI" | "LINEAR" | "T_SHIRT" | "HOURS" | "DAYS" | "CUSTOM";
+            values: components["schemas"]["v1EstimationValues"];
+        };
+        EstimationScaleServiceUpdateEstimationScaleBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the scale that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            values?: components["schemas"]["v1EstimationValues"];
+        };
         FieldActivationServiceReplaceListFieldsBody: {
             /** @description That of the FieldConfiguration that the change started from. */
             revision: string;
@@ -2195,6 +2280,25 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
+        };
+        /**
+         * @description Estimates count only the work items whose estimate the caller may view, and none that is
+         *     cancelled.
+         */
+        ItemProgressEstimates: {
+            /**
+             * @description What the amounts count. Absent for T_SHIRT and CUSTOM.
+             * @enum {string}
+             */
+            unit?: "POINTS" | "HOURS" | "DAYS";
+            /** @description Decimal strings. Absent for a scale without amounts, whose values have no sum. */
+            total?: string;
+            completed?: string;
+            /**
+             * Format: int32
+             * @description The work items without an estimate.
+             */
+            unestimatedCount: number;
         };
         ListAssignableMembersResponseMember: {
             /** Format: uuid */
@@ -2359,6 +2463,15 @@ export interface components {
             name: string;
             /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
             color: string;
+        };
+        ProjectWorkItemServiceSelectEstimationScaleBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the project that the change started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description A scale of the workspace, or empty for none. */
+            scaleId: string;
         };
         ProjectWorkItemServiceSelectWorkItemTypesBody: {
             /**
@@ -2670,9 +2783,9 @@ export interface components {
         WorkItemActivityFieldChange: {
             /** @description status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved. */
             field: string;
-            /** @description null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change. */
+            /** @description null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change. */
             before: unknown;
-            /** @description null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change. */
+            /** @description null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change. */
             after: unknown;
         };
         /** @description ReplaceWorkItemDisplayRequest replaces everything that the member saved. */
@@ -2828,6 +2941,8 @@ export interface components {
             };
             /** @description A work item of the same project, in any list. Empty for none. */
             parentId?: string;
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
             /**
              * Format: uuid
              * @description A draft of the caller that ends with the creation. The work item gets nothing from it.
@@ -2880,6 +2995,8 @@ export interface components {
             expectedStatusId?: string;
             /** @description Whether the caller accepts unfinished sub-items. */
             confirmed?: boolean;
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
         };
         WorkItemTemplateServiceCreateWorkItemTemplateBody: {
             /** @description The project whose lists offer it. Empty for every list of the workspace. It never changes. */
@@ -3136,7 +3253,7 @@ export interface components {
         };
         /** @description Item describes a work item. A value that is absent or blank does not count. */
         v1CheckTransitionRequestItem: {
-            /** @description Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date. */
+            /** @description Values by the key of a standard field: description, type, priority, estimate, labels, assignees, primary_assignee, start_date or due_date. */
             fields?: {
                 [key: string]: string;
             };
@@ -3280,6 +3397,46 @@ export interface components {
             kind: "workspace" | "project" | "folder";
         };
         v1EmailDomains: string[];
+        v1EstimationScaleView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "FIBONACCI" | "LINEAR" | "T_SHIRT" | "HOURS" | "DAYS" | "CUSTOM";
+            /**
+             * @description What the amounts count. Absent for T_SHIRT and CUSTOM.
+             * @enum {string}
+             */
+            unit?: "POINTS" | "HOURS" | "DAYS";
+            /** @description In their order. */
+            values: components["schemas"]["v1EstimationScaleViewValue"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        v1EstimationScaleViewValue: {
+            /**
+             * Format: uuid
+             * @description It stays when the label changes. Work items name the value by it.
+             */
+            id: string;
+            label: string;
+            /** @description A decimal string. Absent in a scale without amounts. */
+            amount?: string;
+        };
+        v1EstimationScales: components["schemas"]["v1EstimationScaleView"][];
+        v1EstimationValues: components["schemas"]["v1EstimationValuesValue"][];
+        v1EstimationValuesValue: {
+            /**
+             * Format: uuid
+             * @description That of a value to keep. A new one gets its ID from the server.
+             */
+            id?: string;
+            label: string;
+            /** @description A decimal string with up to 15 digits before the point and 6 after it, such as 0.5, and not below 0. */
+            amount?: string;
+        };
         v1ExpectedRoleIds: string[];
         /**
          * @description Favorite points to something the member pinned. The server decides which
@@ -3374,6 +3531,23 @@ export interface components {
             /** Format: uuid */
             scopeId: string;
             roleIds: string[];
+        };
+        /**
+         * @description ItemProgress is how far a set of work items is. It counts only those that the caller may
+         *     view and that are not archived.
+         */
+        v1ItemProgress: {
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            notStarted: number;
+            /** Format: int32 */
+            inProgress: number;
+            /** Format: int32 */
+            completed: number;
+            /** Format: int32 */
+            cancelled: number;
+            estimates?: components["schemas"]["ItemProgressEstimates"];
         };
         v1LabelView: {
             /** Format: uuid */
@@ -3896,6 +4070,8 @@ export interface components {
             customFields?: {
                 [key: string]: unknown;
             };
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
             /** @description Empty for none. A template has no parent. */
             parentId?: string;
         };
@@ -4055,7 +4231,7 @@ export interface components {
         v1TransitionRequirement: {
             /** @enum {string} */
             kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
-            /** @description For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds. */
+            /** @description For field one of description, type, priority, estimate, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds. */
             key?: string;
             /** @description Ignored for a custom field, which has a name already. Absent for the other kinds. */
             name?: string;
@@ -4302,7 +4478,7 @@ export interface components {
             labels: components["schemas"]["v1LabelView"][];
             /** @description The enabled custom fields of the list, as far as the caller may know. */
             fields: components["schemas"]["FieldConfigurationField"][];
-            /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields. */
+            /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields. estimate is missing while the project does not estimate. */
             editableFields: string[];
             defaultAssignee?: components["schemas"]["WorkItemViewPerson"];
             values?: components["schemas"]["v1SavedWorkItemValues"];
@@ -4313,6 +4489,7 @@ export interface components {
             people: components["schemas"]["WorkItemViewPerson"][];
             /** @description The parent and those that custom fields name, by title. */
             items: components["schemas"]["v1WorkItemFormItem"][];
+            estimationScale?: components["schemas"]["v1EstimationScaleView"];
         };
         /** @description Item is a work item that values name. */
         v1WorkItemFormItem: {
@@ -4396,9 +4573,10 @@ export interface components {
             labels: components["schemas"]["v1LabelView"][];
             /**
              * Format: date-time
-             * @description The updatedAt of the project. Another selection of types starts from it.
+             * @description The updatedAt of the project. Another selection of types or of a scale starts from it.
              */
             updatedAt: string;
+            estimationScale?: components["schemas"]["v1EstimationScaleView"];
         };
         /** @description Type is a type of the workspace, with whether the project offers it. */
         v1WorkItemSettingsType: {
@@ -4488,6 +4666,13 @@ export interface components {
             };
             transitions: components["schemas"]["WorkItemViewTransitions"];
             parent?: components["schemas"]["WorkItemViewParent"];
+            /**
+             * @description A value of the scale of the project. Empty for none, and absent while the project does not
+             *     estimate.
+             */
+            estimateId?: string;
+            /** @description The label of the estimate. Empty and absent as estimate_id is. */
+            estimateLabel?: string;
         };
         v1WorkItemViewStatus: {
             name: string;
@@ -4694,7 +4879,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise. */
             details?: {
@@ -6411,6 +6596,138 @@ export interface operations {
             };
         };
     };
+    EstimationScaleService_ListEstimationScales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1EstimationScales"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    EstimationScaleService_CreateEstimationScale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimationScaleServiceCreateEstimationScaleBody"];
+            };
+        };
+        responses: {
+            /** @description The scale was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1EstimationScaleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    EstimationScaleService_DeleteEstimationScale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scaleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    EstimationScaleService_UpdateEstimationScale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scaleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimationScaleServiceUpdateEstimationScaleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1EstimationScaleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     TreeService_GetFolder: {
         parameters: {
             query?: never;
@@ -7527,6 +7844,42 @@ export interface operations {
             };
         };
     };
+    ProjectWorkItemService_SelectEstimationScale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectWorkItemServiceSelectEstimationScaleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     FieldActivationService_GetProjectFields: {
         parameters: {
             query?: never;
@@ -7795,6 +8148,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1NodeView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProgressService_GetProjectProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ItemProgress"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

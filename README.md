@@ -911,7 +911,7 @@ A work item belongs to one list and has a key that is unique in its project, suc
   parent. Every change of it answers 409 `WORK_ITEM_ARCHIVED`, except a deletion, a status that changes with the workflow
   and a move of its parent to another project.
 - A display is personal, for each workspace, and ends with the membership. `presentation` is `panel`, `modal` or `page`.
-  `propertyOrder` has up to 250 keys, and one that names no property is left out of the answer. `collapsedSections` has up to 50
+  `propertyOrder` has up to 250 keys of fields, `status.effect` included, and one that names no property is left out of the answer. `collapsedSections` has up to 50
   names of the web application.
 - Start a query for work items at `VisibleRecords` with `workItemAccess` in `internal/data/work_item.go`, so that counts and
   pages hold nothing that the caller may not view.
@@ -1036,7 +1036,7 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 - `visibility` is `personal` or `shared`, and `layout` is `list`, `board`, `calendar`, `spreadsheet`, `gantt` or `timeline`. Nobody but
   its owner can find a personal view, whatever they hold. `canEdit` says whether the caller may change the view.
 - `definition` has the members `query`, `archived`, `filter`, `sorts` and `groupBy` of a query, and `properties`, the keys of the fields to
-  show in their order. Without `properties` the layout decides. `me` and relative dates stay as they are, so a view means something
+  show in their order, which are those of a query. Without `properties` the layout decides. `me` and relative dates stay as they are, so a view means something
   else for each viewer. Send these members with the place to `work-item-query` to get its work items.
 - `options` in the definition has the settings of single layouts. Each member can be left out, and stays while the view has another layout:
 
@@ -1153,7 +1153,8 @@ Up to 100 work items of any lists and projects get the same changes together, al
 - `labelIds` and `assignees` name the only ones afterwards. `addLabelIds`, `removeLabelIds`, `addAssigneeIds` and `removeAssigneeIds` leave
   the others alone instead. A work item has up to 50 of each. The primary assignee cannot go unless `primaryAssigneeId` names another one or nobody.
 - Each work item is judged on its state before all of the changes. Only a sub-item that gets the status in the same request counts with
-  it, so a parent can be completed together with its sub-items.
+  it, so a parent can be completed together with its sub-items, in any order and at any depth. This needs `work_item.view` on both, and
+  a sub-item that cannot change itself does not count: its parent then names its unfinished sub-items as well.
 - The reply has the work items in `items` in the order of the request, and in `changedCount` how many are different now. Each of those has
   an entry of its own in its history.
 - A work item that cannot change stops all with 409 `WORK_ITEM_EDITS_REFUSED`. `details` names every one of them by its position from 0, such

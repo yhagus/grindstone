@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// ProgressService shows how far work is.
+service ProgressService {
+  rpc GetProjectProgress(GetProjectProgressRequest) returns (ItemProgress) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/progress"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// ItemProgress is how far a set of work items is. It counts only those that the caller may
+// view and that are not archived.
+message ItemProgress {
+  // Estimates count only the work items whose estimate the caller may view, and none that is
+  // cancelled.
+  message Estimates {
+    // What the sums count. Absent for sizes and custom values.
+    optional string unit = 1;
+    // Decimal strings. Absent for a scale without amounts, whose values have no sum.
+    optional string total = 2;
+    optional string completed = 3;
+    // The work items without an estimate.
+    int32 unestimated_count = 4;
+  }
+  int32 total = 1;
+  int32 not_started = 2;
+  int32 in_progress = 3;
+  int32 completed = 4;
+  int32 cancelled = 5;
+  // Absent while the project does not estimate, and when the caller may view the estimate of
+  // none of the work items.
+  optional Estimates estimates = 6;
+}
+
+message GetProjectProgressRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+}

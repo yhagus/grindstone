@@ -44,6 +44,7 @@ type currentWorkItem struct {
 	Item                                            workItem `gorm:"embedded"`
 	ScopeID, Key, StatusName, StatusColor, TypeName string
 	PriorityName, CreatorName                       *string
+	EstimationScaleID, EstimateID, EstimateLabel    *string
 	Category                                        statusCategory `gorm:"embedded;embeddedPrefix:category_"`
 	ParentKey, ParentTitle                          *string
 	ParentTrashed                                   bool
@@ -54,6 +55,7 @@ func (row currentWorkItem) entity() biz.WorkItem {
 	return biz.WorkItem{ID: i.ID, WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, ListID: i.ListID, ScopeID: row.ScopeID, Key: row.Key, Title: i.Title,
 		Status: biz.WorkflowStatus{ID: i.StatusID, Name: row.StatusName, Color: row.StatusColor, Effect: row.Category.entity().Effect()},
 		Type:   biz.NamedReference{ID: i.TypeID, Name: row.TypeName}, Priority: biz.NamedReference{ID: valueOf(i.PriorityID), Name: valueOf(row.PriorityName)},
+		EstimationScaleID: valueOf(row.EstimationScaleID), Estimate: biz.NamedReference{ID: valueOf(row.EstimateID), Name: valueOf(row.EstimateLabel)},
 		Description: i.Description, StartDate: valueOf(i.StartDate), DueDate: valueOf(i.DueDate), ReviewLink: i.ReviewLink,
 		Parent:     biz.ParentReference{ItemReference: biz.ItemReference{ID: valueOf(i.ParentID), Key: valueOf(row.ParentKey), Title: valueOf(row.ParentTitle)}, Trashed: row.ParentTrashed},
 		CreatedBy:  biz.NamedReference{ID: valueOf(i.CreatedBy), Name: valueOf(row.CreatorName)},
@@ -83,7 +85,8 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 			project_identifiers.identifier || '-' || work_item_keys.number AS key,
 			workflow_statuses.name AS status_name, workflow_statuses.color AS status_color,
 			status_categories.is_started AS category_is_started, status_categories.is_completed AS category_is_completed, status_categories.is_cancelled AS category_is_cancelled,
-			work_item_types.name AS type_name, work_item_priorities.name AS priority_name, users.name AS creator_name,
+			work_item_types.name AS type_name, work_item_priorities.name AS priority_name, projects.estimation_scale_id,
+			estimation_values.id AS estimate_id, estimation_values.label AS estimate_label, users.name AS creator_name,
 			parent.key AS parent_key, parent.title AS parent_title, COALESCE(parent.trashed, false) AS parent_trashed`).
 		Joins("JOIN work_item_keys ON work_item_keys.item_id = record.id AND work_item_keys.is_current").
 		Joins("JOIN project_identifiers ON project_identifiers.project_id = record.project_id AND project_identifiers.is_current").
@@ -91,6 +94,9 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 		Joins("JOIN status_categories ON status_categories.id = workflow_statuses.category_id").
 		Joins("JOIN work_item_types ON work_item_types.id = record.type_id").
 		Joins("LEFT JOIN work_item_priorities ON work_item_priorities.id = record.priority_id").
+		Joins("JOIN projects ON projects.id = record.project_id").
+		Joins("LEFT JOIN work_item_estimates ON work_item_estimates.item_id = record.id AND work_item_estimates.scale_id = projects.estimation_scale_id").
+		Joins("LEFT JOIN estimation_values ON estimation_values.id = work_item_estimates.value_id").
 		Joins("LEFT JOIN users ON users.id = record.created_by").
 		Joins("LEFT JOIN (?) AS parent ON parent.id = record.parent_id", keyedWorkItems(db)).
 		Where(condition, args...).Order("record.id DESC").Scan(&rows).Error
@@ -277,8 +283,11 @@ func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem) err
 }
 
 // saveItemLists makes the labels and assignees of i its only ones, and leaves alone those
-// that it has already.
+// that it has already. It stores the estimate too.
 func saveItemLists(tx *gorm.DB, i biz.WorkItem) error {
+	if err := saveEstimate(tx, i); err != nil {
+		return err
+	}
 	labels, labelIDs := make([]workItemLabel, len(i.Labels)), make([]string, len(i.Labels))
 	for n, l := range i.Labels {
 		labels[n], labelIDs[n] = workItemLabel{WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, ItemID: i.ID, LabelID: l.ID}, l.ID

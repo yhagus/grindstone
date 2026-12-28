@@ -23,6 +23,8 @@ type Project struct {
 	// WorkflowID is the workflow of the lists that have none of their own, empty for
 	// none.
 	WorkflowID string
+	// EstimationScaleID is what the work items are estimated with, empty while they are not.
+	EstimationScaleID string
 	// FeatureSettings are what the project chose, see Features.
 	FeatureSettings []FeatureSetting
 	// CreatedBy is empty once the user is deleted.

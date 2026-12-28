@@ -4,8 +4,8 @@ import { subItemMessages } from "~/messages/subItems";
 import { workItemMessages } from "~/messages/workItems";
 
 /**
- * The direct sub-items of the open work item, with how many of all are finished. Of those that the user may
- * not view, it shows only the number.
+ * The direct sub-items of the open work item, with how many of them are finished. Of those that the user may
+ * not view, it shows only the number, and not whether they are finished.
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
@@ -21,7 +21,11 @@ const toItemLink = useWorkItemLink(props.workspace.slug);
 const section = useTemplateRef("section");
 const frame = useTemplateRef("frame");
 
-const { subItems, failure, reload, goTo } = useSubItems(props.workspace.id, props.item.id);
+const { subItems, failure, reload, goTo, forgetPage } = useSubItems(
+  props.workspace.id,
+  props.item.id,
+);
+onScopeDispose(forgetPage);
 // Another state of a sub-item gives the parent no other revision, so each answer of the API counts.
 watch(
   () => props.item,
@@ -139,8 +143,8 @@ props.openItem.registerSectionControls("sub_items", async () => {
         {{ messages.none }}
       </p>
       <template v-else>
-        <p role="status">
-          {{ messages.progress(subItems.finishedCount, countSubItems(subItems)) }}
+        <p v-if="subItems.total > 0" role="status">
+          {{ messages.progress(subItems.finishedCount, subItems.total) }}
         </p>
         <PageNavigation :page="subItems.page" :pages="countPages(subItems)" @go="goTo" />
         <ul class="divide-y border-y">

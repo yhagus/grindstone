@@ -142,7 +142,8 @@ const places = shallowRef<readonly WorkItemPlace[]>([]);
 const items = computed(() => [
   ...new Map(places.value.map(({ item }) => [item.id, item])).values(),
 ]);
-const selection = useWorkItemSelection(props.workspace.id, items);
+const readVisibleFields = (): string[] => shownCustomFields.value.map(({ key }) => key);
+const selection = useWorkItemSelection(props.workspace.id, items, readVisibleFields);
 const { chosen, isChosen, isFull, setChosen } = selection;
 const rights = useWorkItemRights(props.workspace.id, Object.values(TASK_PERMISSIONS), () => [
   ...items.value,
@@ -256,10 +257,12 @@ const goneKey = ref<string>();
 watch(selectedKey, () => {
   goneKey.value = undefined;
 });
-useLiveUpdates(props.workspace.id, (message) => {
-  if (message.type !== "work_items") return;
+useItemAccess(props.workspace.id, {
+  readIds: () => chosen.value.map(({ id }) => id),
   // A dialog that is open may be taking them away itself, and says so.
-  selection.drop(message.removed, openDialog.value === undefined);
+  onLost: (itemIds) => selection.drop(itemIds, openDialog.value === undefined),
+  onFound: (found) => found.forEach(selection.update),
+  readFields: readVisibleFields,
 });
 async function noticeGone({ key }: WorkItem): Promise<void> {
   // The details explain it for the open one.

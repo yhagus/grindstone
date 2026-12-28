@@ -35,6 +35,12 @@ const body = useTemplateRef("body");
 const stored = readDates(props.item);
 const dates = ref<ItemDates>({ ...stored, ...props.start });
 const isOrderWrong = ref(false);
+/** Whether the last change came from a button, which does not say what the dates are now. */
+const isMovedByStep = ref(false);
+const describeDates = useItemDateTexts();
+const movedText = useSettledText(() =>
+  isMovedByStep.value ? describeDates(dates.value) : undefined,
+);
 let isPressedElsewhere = false;
 
 const visibleFields = DATE_FIELDS.filter((field) => field in stored);
@@ -47,6 +53,12 @@ const canMove = computed(
 function change(changes: ItemDates): void {
   dates.value = { ...dates.value, ...changes };
   isOrderWrong.value = false;
+  isMovedByStep.value = false;
+}
+
+function moveBy(days: number): void {
+  change(shiftDates(dates.value, days));
+  isMovedByStep.value = true;
 }
 
 function save(): void {
@@ -109,7 +121,7 @@ function focusFirst(): void {
                 variant="outline"
                 size="sm"
                 class="touch-target"
-                @click="change(shiftDates(dates, days))"
+                @click="moveBy(days)"
               >
                 {{ messages.editor.steps[step] }}
               </Button>
@@ -127,6 +139,7 @@ function focusFirst(): void {
               {{ messages.editor.clear }}
             </Button>
           </div>
+          <p role="status" class="sr-only">{{ movedText }}</p>
           <div class="flex flex-wrap justify-end gap-2">
             <Button
               type="button"

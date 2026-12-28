@@ -1,7 +1,5 @@
 /** How many work items one request can change. */
 export const MOST_CHOSEN_ITEMS = 100;
-/** How many work items are loaded at the same time. */
-const REQUESTS_AT_ONCE = 10;
 
 export interface WorkItemSelection {
   /** In the order of the choice, each as the user saw it last. */
@@ -13,7 +11,10 @@ export interface WorkItemSelection {
   clear(): void;
   /** Takes over a newer state of a chosen work item. */
   update(item: WorkItem): void;
-  /** Loads the chosen work items again, all or those with `itemIds`. One that is gone leaves the selection. */
+  /**
+   * Loads the chosen work items again, all or those with `itemIds`. One that is gone leaves the selection. Throws
+   * when the API does not say how they are now, and leaves them as they were.
+   */
   refresh(itemIds?: readonly string[]): Promise<void>;
   /** Takes out those that the user may no longer view. `isAnnounced` adds their keys to `goneKeys`. */
   drop(itemIds: readonly string[], isAnnounced: boolean): void;
@@ -23,13 +24,14 @@ export interface WorkItemSelection {
 
 /**
  * Several work items of a list that the user chose to change together. `shown` are those on the open page of
- * the list. The others stay chosen.
+ * the list. The others stay chosen. `readFields` gives the keys of the custom fields that are visible there.
  */
 export function useWorkItemSelection(
   workspaceId: string,
   shown: Readonly<Ref<readonly WorkItem[]>>,
+  readFields: () => readonly string[],
 ): WorkItemSelection {
-  const { $api } = useNuxtApp();
+  const findItems = useWorkItemLookup(workspaceId, readFields);
   const chosenById = shallowReactive(new Map<string, WorkItem>());
   const goneKeys = shallowRef<readonly string[]>([]);
 
@@ -45,18 +47,6 @@ export function useWorkItemSelection(
     if (keys.length === 0) return;
     for (const id of itemIds) chosenById.delete(id);
     if (isAnnounced) goneKeys.value = [...goneKeys.value, ...keys];
-  }
-
-  async function refreshOne({ id }: WorkItem): Promise<void> {
-    const params = { path: { workspaceId, itemId: id } };
-    try {
-      update(
-        await unwrap($api.GET("/api/v1/workspaces/{workspaceId}/work-items/{itemId}", { params })),
-      );
-    } catch (failure) {
-      // Without a verdict, the next request of the user finds out.
-      if (isRefusal(failure, "NOT_FOUND")) drop([id], true);
-    }
   }
 
   return {
@@ -76,10 +66,11 @@ export function useWorkItemSelection(
     },
     update,
     async refresh(itemIds) {
-      const items = [...chosenById.values()].filter(({ id }) => itemIds?.includes(id) ?? true);
-      for (let start = 0; start < items.length; start += REQUESTS_AT_ONCE) {
-        await Promise.all(items.slice(start, start + REQUESTS_AT_ONCE).map(refreshOne));
-      }
+      const asked = [...chosenById.keys()].filter((id) => itemIds?.includes(id) ?? true);
+      const found = await findItems(asked);
+      for (const item of found.values()) update(item);
+      const gone = asked.filter((id) => !found.has(id));
+      drop(gone, true);
     },
     drop,
     goneKeys,

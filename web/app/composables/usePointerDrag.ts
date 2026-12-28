@@ -36,6 +36,8 @@ export function usePointerDrag<Dragged, Target>(source: {
   readScroller?: () => HTMLElement | null | undefined;
   /** How much of the left side of the scroller is covered by what stays in sight, in pixels. */
   readCoveredWidth?: () => number;
+  /** Scrolls whatever is near the pointer, in place of the scroller. It is called with each frame of a drag. */
+  scrollNear?: (point: Point) => void;
 }): PointerDrag<Dragged, Target> {
   const dragged = shallowRef<Dragged>();
   const pointer = shallowRef<Point>({ x: 0, y: 0 });
@@ -65,7 +67,7 @@ export function usePointerDrag<Dragged, Target>(source: {
   function begin(): void {
     dragged.value = press?.what;
     updateTarget();
-    frame = requestAnimationFrame(scrollNearEdge);
+    frame = requestAnimationFrame(scrollWithDrag);
   }
 
   function handleMove({ pointerId, clientX: x, clientY: y }: PointerEvent): void {
@@ -112,7 +114,13 @@ export function usePointerDrag<Dragged, Target>(source: {
     target.value = what === undefined ? undefined : source.findTarget(pointer.value, what);
   }
 
-  function scrollNearEdge(): void {
+  function scrollWithDrag(): void {
+    (source.scrollNear ?? scrollNearEdge)(pointer.value);
+    updateTarget();
+    frame = requestAnimationFrame(scrollWithDrag);
+  }
+
+  function scrollNearEdge({ x, y }: Point): void {
     const scroller = source.readScroller?.();
     const { top, bottom, left, right } = scroller?.getBoundingClientRect() ?? {
       top: 0,
@@ -120,15 +128,12 @@ export function usePointerDrag<Dragged, Target>(source: {
       left: 0,
       right: window.innerWidth,
     };
-    const { x, y } = pointer.value;
     const start = left + (scroller ? (source.readCoveredWidth?.() ?? 0) : 0);
     (scroller ?? window).scrollBy({
       left: findScrollStep(x, start, right),
       top: findScrollStep(y, top, bottom),
       behavior: "instant",
     });
-    updateTarget();
-    frame = requestAnimationFrame(scrollNearEdge);
   }
 
   onScopeDispose(finish);
@@ -142,12 +147,18 @@ export function usePointerDrag<Dragged, Target>(source: {
       if (dragged.value !== undefined && event.cancelable) event.preventDefault();
     },
     handleContextMenu(event) {
-      if (press && !press.isMouse) event.preventDefault();
+      if (dragged.value !== undefined || (press && !press.isMouse)) event.preventDefault();
     },
   };
 }
 
-function findScrollStep(position: number, start: number, end: number): number {
-  if (position < start + SCROLL_EDGE) return -SCROLL_STEP;
-  return position > end - SCROLL_EDGE ? SCROLL_STEP : 0;
+/** How far to scroll with the pointer at `position` between two edges: by `step`, within `edge` of one. */
+export function findScrollStep(
+  position: number,
+  start: number,
+  end: number,
+  { edge, step } = { edge: SCROLL_EDGE, step: SCROLL_STEP },
+): number {
+  if (position < start + edge) return -step;
+  return position > end - edge ? step : 0;
 }

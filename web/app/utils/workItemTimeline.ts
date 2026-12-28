@@ -1,7 +1,6 @@
 import type { DaySpan } from "./civilDays";
-import { addDays, hasCommonDay } from "./civilDays";
+import { addDays, countDays, hasCommonDay } from "./civilDays";
 import type { ChartBar, ChartRow, ChartScale } from "./timeChart";
-import { MARK_SIZE } from "./timeChart";
 import { toPlaceKey } from "./workItemLayouts";
 import type { WorkItem } from "./workItems";
 import { readDaySpan } from "./workItemSchedule";
@@ -41,45 +40,45 @@ function countAllocation(
   return { total: count, inParts: new Map(inParts), isComplete: !hasMore };
 }
 
-/** How many days have to be free between two signs for a single date, which can be wider than their day. */
-function countDaysBetweenMarks({ dayWidth }: ChartScale): number {
-  return Math.ceil(Math.max(0, MARK_SIZE - dayWidth) / dayWidth);
+/** The days that the bar takes in its lane. A short one is wider than its days. */
+function widenSpan({ first, last }: DaySpan, dayWidth: number, leastWidth: number): DaySpan {
+  const missing = Math.max(0, leastWidth - (countDays(first, last) + 1) * dayWidth);
+  const days = Math.ceil(missing / 2 / dayWidth);
+  return { first: addDays(first, -days), last: addDays(last, days) };
 }
 
 /** Puts each work item into the first lane in which it has room, in the order of `items`. */
 function layOutLanes(
   items: readonly WorkItem[],
-  daysBetween: number,
+  widen: (span: DaySpan) => DaySpan,
   toKey: (item: WorkItem) => string,
 ): ChartBar[] {
   const lanes: DaySpan[][] = [];
   return items.flatMap((item) => {
     const span = readDaySpan(item);
     if (!span) return [];
-    const wanted = {
-      first: addDays(span.first, -daysBetween),
-      last: addDays(span.last, daysBetween),
-    };
+    const wanted = widen(span);
     const free = lanes.findIndex((taken) => !taken.some((other) => hasCommonDay(other, wanted)));
     const lane = free >= 0 ? free : lanes.length;
-    lanes[lane] = [...(lanes[lane] ?? []), span];
+    lanes[lane] = [...(lanes[lane] ?? []), wanted];
     return { placeKey: toKey(item), item, lane };
   });
 }
 
 /**
  * A row for all work items together and one for each resource that has some. A work item with several resources
- * is in each of their rows, and counts once in `all`.
+ * is in each of their rows, and counts once in `all`. No bar is narrower than `leastBarWidth`, in pixels.
  */
 export function listTimelineRows<Resource extends LoadedItems & { value: string }>(
   resources: readonly Resource[],
   all: LoadedItems,
   parts: readonly DaySpan[],
-  scale: ChartScale,
+  { dayWidth }: ChartScale,
+  leastBarWidth: number,
 ): TimelineRow<Resource>[] {
   const used = resources.filter(({ count }) => count > 0);
   if (used.length === 0) return [];
-  const daysBetween = countDaysBetweenMarks(scale);
+  const widen = (span: DaySpan): DaySpan => widenSpan(span, dayWidth, leastBarWidth);
   return [
     {
       key: "all",
@@ -91,7 +90,7 @@ export function listTimelineRows<Resource extends LoadedItems & { value: string 
       allocation: countAllocation(all, parts),
     },
     ...used.map((resource): TimelineRow<Resource> => {
-      const bars = layOutLanes(resource.items ?? [], daysBetween, ({ id }) =>
+      const bars = layOutLanes(resource.items ?? [], widen, ({ id }) =>
         toPlaceKey(resource.value, id),
       );
       return {

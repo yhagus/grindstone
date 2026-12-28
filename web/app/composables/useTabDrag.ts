@@ -28,6 +28,8 @@ interface TabDrag {
   startDrag(event: PointerEvent, tabId: string): void;
   /** Listen to `touchmove` on the row with this, so that a finger that drags does not scroll. */
   handleTouchMove(event: TouchEvent): void;
+  /** Listen to `contextmenu` on the row with this. A finger that holds still opens no menu. */
+  handleContextMenu(event: MouseEvent): void;
 }
 
 /**
@@ -143,6 +145,9 @@ export function useTabDrag(
     startDrag,
     handleTouchMove(event) {
       if (draggedId.value && event.cancelable) event.preventDefault();
+    },
+    handleContextMenu(event) {
+      if (press && !press.isMouse) event.preventDefault();
     },
   };
 }

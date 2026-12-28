@@ -2,7 +2,7 @@
 import { workItemScheduleMessages } from "~/messages/workItemSchedule";
 
 /** The work items without dates beside a layout over time, page by page, from where the user schedules them. */
-defineProps<{
+const props = defineProps<{
   schedule: WorkItemSchedule;
   properties: readonly string[];
   canReschedule: (item: WorkItem) => boolean;
@@ -15,10 +15,18 @@ defineProps<{
 const emit = defineEmits<{
   grab: [event: PointerEvent, item: WorkItem];
   edit: [item: WorkItem, anchor: HTMLElement];
+  /** The last ones came, and this is the first of them. The focus needs a place. */
+  added: [item: WorkItem];
 }>();
 defineSlots<{ item?(props: { item: WorkItem }): unknown }>();
 
 const messages = useMessages(workItemScheduleMessages);
+const rest = useTemplateRef("rest");
+const showMore = useShowMore(rest, {
+  load: () => props.schedule.loadMoreUndated(),
+  readItems: () => props.schedule.undated.value ?? [],
+  focusItem: (item) => emit("added", item),
+});
 </script>
 
 <template>
@@ -36,22 +44,24 @@ const messages = useMessages(workItemScheduleMessages);
     @edit="(item, anchor) => emit('edit', item, anchor)"
   >
     <template #item="{ item }"><slot name="item" :item="item" /></template>
-    <LoadFailure
-      v-if="schedule.undatedFailure.value"
-      :error="schedule.undatedFailure.value"
-      class="mt-2"
-      @retry="schedule.loadMoreUndated"
-    />
-    <Button
-      v-else-if="schedule.hasMoreUndated.value"
-      type="button"
-      variant="ghost"
-      size="sm"
-      class="mt-1 touch-target"
-      @click="schedule.loadMoreUndated"
-    >
-      {{ messages.more }}
-    </Button>
+    <div ref="rest">
+      <LoadFailure
+        v-if="schedule.undatedFailure.value"
+        :error="schedule.undatedFailure.value"
+        class="mt-2"
+        @retry="showMore"
+      />
+      <Button
+        v-else-if="schedule.hasMoreUndated.value"
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="mt-1 touch-target"
+        @click="showMore"
+      >
+        {{ messages.more }}
+      </Button>
+    </div>
     <p v-if="schedule.undated.value?.length === 0" class="p-1 text-sm text-muted-foreground">
       {{ messages.undated.empty }}
     </p>

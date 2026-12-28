@@ -61,7 +61,7 @@ message NotificationSettings {
     // The key for which a browser subscribes, in URL-safe Base64. Absent without push.
     optional string push_public_key = 3;
   }
-  message Project {
+  message ProjectOverride {
     string project_id = 1;
     string name = 2;
     // Only the groups with a choice for this project.
@@ -71,7 +71,7 @@ message NotificationSettings {
   // Every group, with its default where the caller chose nothing.
   repeated EventDelivery events = 2;
   // Those projects with a choice that the caller reaches now, by name.
-  repeated Project projects = 3;
+  repeated ProjectOverride projects = 3;
   // Absent without quiet hours.
   optional QuietHours quiet_hours = 4;
   // From 0 to 23 in the time zone of the caller.

@@ -70,7 +70,7 @@ func notificationSettings(s biz.ShownNotificationSettings, err error) (*v1.Notif
 		out.Events = append(out.Events, eventDelivery(event, chosen))
 	}
 	for _, p := range s.Overrides {
-		project := &v1.NotificationSettings_Project{ProjectId: p.Project.ID, Name: p.Project.Name}
+		project := &v1.NotificationSettings_ProjectOverride{ProjectId: p.Project.ID, Name: p.Project.Name}
 		for _, event := range biz.NotificationEvents {
 			if chosen, found := p.Events[event]; found {
 				project.Events = append(project.Events, eventDelivery(event, chosen))

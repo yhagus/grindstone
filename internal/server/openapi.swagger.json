@@ -12140,6 +12140,31 @@
         "push"
       ]
     },
+    "NotificationSettingsProjectOverride": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EventDelivery"
+          },
+          "description": "Only the groups with a choice for this project."
+        }
+      },
+      "required": [
+        "projectId",
+        "name",
+        "events"
+      ]
+    },
     "NotificationSettingsServiceReplaceProjectNotificationSettingsBody": {
       "type": "object",
       "properties": {
@@ -13263,6 +13288,106 @@
         "parentId",
         "pathOnly",
         "permissions"
+      ]
+    },
+    "TreeProject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "pathOnly": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "identifier": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "archivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the project is archived."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "workspace.update",
+              "workspace.manage_roles",
+              "membership.invite",
+              "membership.remove",
+              "membership.assign_roles",
+              "project.create",
+              "project.update",
+              "project.delete",
+              "folder.view",
+              "folder.create",
+              "folder.update",
+              "folder.delete",
+              "list.create",
+              "list.update",
+              "list.delete",
+              "trash.purge",
+              "workflow.manage",
+              "work_item.configure",
+              "field.manage",
+              "cycle.manage",
+              "module.manage",
+              "page.view",
+              "page.create",
+              "comment.create",
+              "comment.moderate",
+              "attachment.create",
+              "work_item.view",
+              "work_item.view_field",
+              "work_item.edit_field",
+              "work_item.create",
+              "work_item.edit_relationships",
+              "work_item.edit_sub_items",
+              "work_item.archive",
+              "work_item.delete",
+              "work_item.transition"
+            ]
+          }
+        },
+        "listCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The lists that the caller sees at any depth."
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ProjectViewFeature"
+          },
+          "description": "In the order of the project. Empty for a path."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "private"
+          ],
+          "description": "Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it."
+        }
+      },
+      "required": [
+        "id",
+        "pathOnly",
+        "permissions",
+        "features"
       ]
     },
     "TreeServiceCreateFolderBody": {
@@ -18166,7 +18291,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1NotificationSettingsProject"
+            "$ref": "#/definitions/NotificationSettingsProjectOverride"
           },
           "description": "The projects with choices of their own, as far as the caller reaches them now. Each has only the groups with a choice there."
         },
@@ -18190,31 +18315,6 @@
         "projects",
         "digestHour",
         "timeZone"
-      ]
-    },
-    "v1NotificationSettingsProject": {
-      "type": "object",
-      "properties": {
-        "projectId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "name": {
-          "type": "string"
-        },
-        "events": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1EventDelivery"
-          },
-          "description": "Only the groups with a choice for this project."
-        }
-      },
-      "required": [
-        "projectId",
-        "name",
-        "events"
       ]
     },
     "v1Permissions": {
@@ -19863,7 +19963,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1TreeProject"
+            "$ref": "#/definitions/TreeProject"
           },
           "description": "By name, with the paths last."
         },
@@ -19880,106 +19980,6 @@
       "required": [
         "projects",
         "nodes"
-      ]
-    },
-    "v1TreeProject": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "pathOnly": {
-          "type": "boolean"
-        },
-        "name": {
-          "type": "string"
-        },
-        "identifier": {
-          "type": "string"
-        },
-        "icon": {
-          "type": "string"
-        },
-        "archivedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Absent unless the project is archived."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "permissions": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "workspace.update",
-              "workspace.manage_roles",
-              "membership.invite",
-              "membership.remove",
-              "membership.assign_roles",
-              "project.create",
-              "project.update",
-              "project.delete",
-              "folder.view",
-              "folder.create",
-              "folder.update",
-              "folder.delete",
-              "list.create",
-              "list.update",
-              "list.delete",
-              "trash.purge",
-              "workflow.manage",
-              "work_item.configure",
-              "field.manage",
-              "cycle.manage",
-              "module.manage",
-              "page.view",
-              "page.create",
-              "comment.create",
-              "comment.moderate",
-              "attachment.create",
-              "work_item.view",
-              "work_item.view_field",
-              "work_item.edit_field",
-              "work_item.create",
-              "work_item.edit_relationships",
-              "work_item.edit_sub_items",
-              "work_item.archive",
-              "work_item.delete",
-              "work_item.transition"
-            ]
-          }
-        },
-        "listCount": {
-          "type": "integer",
-          "format": "int32",
-          "description": "The lists that the caller sees at any depth."
-        },
-        "features": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/ProjectViewFeature"
-          },
-          "description": "In the order of the project. Empty for a path."
-        },
-        "visibility": {
-          "type": "string",
-          "enum": [
-            "workspace",
-            "private"
-          ],
-          "description": "Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it."
-        }
-      },
-      "required": [
-        "id",
-        "pathOnly",
-        "permissions",
-        "features"
       ]
     },
     "v1UpdateAdmissionSettingsRequest": {

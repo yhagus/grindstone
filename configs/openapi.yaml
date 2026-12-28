@@ -1801,7 +1801,7 @@ openapiOptions:
       option: {jsonSchema: {required: [channels, events, projects, digestHour, timeZone]}}
     - message: api.workspace.v1.NotificationSettings.Channels
       option: {jsonSchema: {required: [email, push]}}
-    - message: api.workspace.v1.NotificationSettings.Project
+    - message: api.workspace.v1.NotificationSettings.ProjectOverride
       option: {jsonSchema: {required: [projectId, name, events]}}
     - message: api.workspace.v1.EventDelivery
       option: {jsonSchema: {required: [event, inbox, email, push]}}
@@ -3576,7 +3576,7 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.ReplaceProjectNotificationSettingsRequest.project_id
       option: *uuid
-    - field: api.workspace.v1.NotificationSettings.Project.project_id
+    - field: api.workspace.v1.NotificationSettings.ProjectOverride.project_id
       option: *uuid
     - field: api.workspace.v1.NotificationSettings.channels
       option: {description: The channels that the installation offers besides the inbox.}

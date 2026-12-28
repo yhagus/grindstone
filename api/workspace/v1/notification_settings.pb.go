@@ -155,7 +155,7 @@ type NotificationSettings struct {
 	// Every group, with its default where the caller chose nothing.
 	Events []*EventDelivery `protobuf:"bytes,2,rep,name=events,proto3" json:"events,omitempty"`
 	// Those projects with a choice that the caller reaches now, by name.
-	Projects []*NotificationSettings_Project `protobuf:"bytes,3,rep,name=projects,proto3" json:"projects,omitempty"`
+	Projects []*NotificationSettings_ProjectOverride `protobuf:"bytes,3,rep,name=projects,proto3" json:"projects,omitempty"`
 	// Absent without quiet hours.
 	QuietHours *QuietHours `protobuf:"bytes,4,opt,name=quiet_hours,json=quietHours,proto3,oneof" json:"quiet_hours,omitempty"`
 	// From 0 to 23 in the time zone of the caller.
@@ -210,7 +210,7 @@ func (x *NotificationSettings) GetEvents() []*EventDelivery {
 	return nil
 }
 
-func (x *NotificationSettings) GetProjects() []*NotificationSettings_Project {
+func (x *NotificationSettings) GetProjects() []*NotificationSettings_ProjectOverride {
 	if x != nil {
 		return x.Projects
 	}
@@ -485,7 +485,7 @@ func (x *NotificationSettings_Channels) GetPushPublicKey() string {
 	return ""
 }
 
-type NotificationSettings_Project struct {
+type NotificationSettings_ProjectOverride struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
@@ -495,20 +495,20 @@ type NotificationSettings_Project struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *NotificationSettings_Project) Reset() {
-	*x = NotificationSettings_Project{}
+func (x *NotificationSettings_ProjectOverride) Reset() {
+	*x = NotificationSettings_ProjectOverride{}
 	mi := &file_api_workspace_v1_notification_settings_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *NotificationSettings_Project) String() string {
+func (x *NotificationSettings_ProjectOverride) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*NotificationSettings_Project) ProtoMessage() {}
+func (*NotificationSettings_ProjectOverride) ProtoMessage() {}
 
-func (x *NotificationSettings_Project) ProtoReflect() protoreflect.Message {
+func (x *NotificationSettings_ProjectOverride) ProtoReflect() protoreflect.Message {
 	mi := &file_api_workspace_v1_notification_settings_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -520,26 +520,26 @@ func (x *NotificationSettings_Project) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use NotificationSettings_Project.ProtoReflect.Descriptor instead.
-func (*NotificationSettings_Project) Descriptor() ([]byte, []int) {
+// Deprecated: Use NotificationSettings_ProjectOverride.ProtoReflect.Descriptor instead.
+func (*NotificationSettings_ProjectOverride) Descriptor() ([]byte, []int) {
 	return file_api_workspace_v1_notification_settings_proto_rawDescGZIP(), []int{2, 1}
 }
 
-func (x *NotificationSettings_Project) GetProjectId() string {
+func (x *NotificationSettings_ProjectOverride) GetProjectId() string {
 	if x != nil {
 		return x.ProjectId
 	}
 	return ""
 }
 
-func (x *NotificationSettings_Project) GetName() string {
+func (x *NotificationSettings_ProjectOverride) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-func (x *NotificationSettings_Project) GetEvents() []*EventDelivery {
+func (x *NotificationSettings_ProjectOverride) GetEvents() []*EventDelivery {
 	if x != nil {
 		return x.Events
 	}
@@ -606,11 +606,11 @@ const file_api_workspace_v1_notification_settings_proto_rawDesc = "" +
 	"QuietHours\x12:\n" +
 	"\x04from\x18\x01 \x01(\tB&\xbaH#r!2\x1f^([01][0-9]|2[0-3]):[0-5][0-9]$R\x04from\x12<\n" +
 	"\x05until\x18\x02 \x01(\tB&\xbaH#r!2\x1f^([01][0-9]|2[0-3]):[0-5][0-9]$R\x05until:T\xbaHQ\x1aO\n" +
-	"\x12quiet_hours.length\x12 begin and end at different times\x1a\x17this.from != this.until\"\xe8\x04\n" +
+	"\x12quiet_hours.length\x12 begin and end at different times\x1a\x17this.from != this.until\"\xf8\x04\n" +
 	"\x14NotificationSettings\x12K\n" +
 	"\bchannels\x18\x01 \x01(\v2/.api.workspace.v1.NotificationSettings.ChannelsR\bchannels\x127\n" +
-	"\x06events\x18\x02 \x03(\v2\x1f.api.workspace.v1.EventDeliveryR\x06events\x12J\n" +
-	"\bprojects\x18\x03 \x03(\v2..api.workspace.v1.NotificationSettings.ProjectR\bprojects\x12B\n" +
+	"\x06events\x18\x02 \x03(\v2\x1f.api.workspace.v1.EventDeliveryR\x06events\x12R\n" +
+	"\bprojects\x18\x03 \x03(\v26.api.workspace.v1.NotificationSettings.ProjectOverrideR\bprojects\x12B\n" +
 	"\vquiet_hours\x18\x04 \x01(\v2\x1c.api.workspace.v1.QuietHoursH\x00R\n" +
 	"quietHours\x88\x01\x01\x12\x1f\n" +
 	"\vdigest_hour\x18\x05 \x01(\x05R\n" +
@@ -620,8 +620,8 @@ const file_api_workspace_v1_notification_settings_proto_rawDesc = "" +
 	"\x05email\x18\x01 \x01(\bR\x05email\x12\x12\n" +
 	"\x04push\x18\x02 \x01(\bR\x04push\x12+\n" +
 	"\x0fpush_public_key\x18\x03 \x01(\tH\x00R\rpushPublicKey\x88\x01\x01B\x12\n" +
-	"\x10_push_public_key\x1au\n" +
-	"\aProject\x12\x1d\n" +
+	"\x10_push_public_key\x1a}\n" +
+	"\x0fProjectOverride\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x127\n" +
@@ -677,18 +677,18 @@ var file_api_workspace_v1_notification_settings_proto_goTypes = []any{
 	(*UpdateNotificationSettingsRequest)(nil),                  // 4: api.workspace.v1.UpdateNotificationSettingsRequest
 	(*ReplaceProjectNotificationSettingsRequest)(nil),          // 5: api.workspace.v1.ReplaceProjectNotificationSettingsRequest
 	(*NotificationSettings_Channels)(nil),                      // 6: api.workspace.v1.NotificationSettings.Channels
-	(*NotificationSettings_Project)(nil),                       // 7: api.workspace.v1.NotificationSettings.Project
+	(*NotificationSettings_ProjectOverride)(nil),               // 7: api.workspace.v1.NotificationSettings.ProjectOverride
 	(*UpdateNotificationSettingsRequest_QuietHoursChange)(nil), // 8: api.workspace.v1.UpdateNotificationSettingsRequest.QuietHoursChange
 }
 var file_api_workspace_v1_notification_settings_proto_depIdxs = []int32{
 	6,  // 0: api.workspace.v1.NotificationSettings.channels:type_name -> api.workspace.v1.NotificationSettings.Channels
 	0,  // 1: api.workspace.v1.NotificationSettings.events:type_name -> api.workspace.v1.EventDelivery
-	7,  // 2: api.workspace.v1.NotificationSettings.projects:type_name -> api.workspace.v1.NotificationSettings.Project
+	7,  // 2: api.workspace.v1.NotificationSettings.projects:type_name -> api.workspace.v1.NotificationSettings.ProjectOverride
 	1,  // 3: api.workspace.v1.NotificationSettings.quiet_hours:type_name -> api.workspace.v1.QuietHours
 	0,  // 4: api.workspace.v1.UpdateNotificationSettingsRequest.events:type_name -> api.workspace.v1.EventDelivery
 	8,  // 5: api.workspace.v1.UpdateNotificationSettingsRequest.quiet_hours:type_name -> api.workspace.v1.UpdateNotificationSettingsRequest.QuietHoursChange
 	0,  // 6: api.workspace.v1.ReplaceProjectNotificationSettingsRequest.events:type_name -> api.workspace.v1.EventDelivery
-	0,  // 7: api.workspace.v1.NotificationSettings.Project.events:type_name -> api.workspace.v1.EventDelivery
+	0,  // 7: api.workspace.v1.NotificationSettings.ProjectOverride.events:type_name -> api.workspace.v1.EventDelivery
 	1,  // 8: api.workspace.v1.UpdateNotificationSettingsRequest.QuietHoursChange.hours:type_name -> api.workspace.v1.QuietHours
 	3,  // 9: api.workspace.v1.NotificationSettingsService.GetNotificationSettings:input_type -> api.workspace.v1.GetNotificationSettingsRequest
 	4,  // 10: api.workspace.v1.NotificationSettingsService.UpdateNotificationSettings:input_type -> api.workspace.v1.UpdateNotificationSettingsRequest

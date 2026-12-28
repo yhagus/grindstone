@@ -12,7 +12,7 @@ const emit = defineEmits<{ dismiss: [] }>();
 const common = useMessages(commonMessages);
 const messages = useMessages(workItemCreationMessages);
 const itemTexts = useMessages(workItemMessages);
-const linkToCreated = useCreatedItemLink(props.workspaceSlug);
+const toItemLink = useWorkItemLink(props.workspaceSlug);
 
 const notice = computed(() => {
   if (!props.outcome) return undefined;
@@ -25,7 +25,7 @@ const notice = computed(() => {
   const { key } = props.outcome;
   if (key === undefined) return { text: messages.value.createdHidden };
   const { created, open } = itemTexts.value.create;
-  return { text: created(key), link: { label: open(key), to: linkToCreated(key) } };
+  return { text: created(key), link: { label: open(key), to: toItemLink(key) } };
 });
 </script>
 

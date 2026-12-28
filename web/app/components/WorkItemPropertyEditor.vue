@@ -11,6 +11,7 @@ const props = defineProps<{
   openItem: OpenWorkItem;
   item: WorkItem;
   property: string;
+  attempt?: StatusAttempt;
 }>();
 
 const CHOICE_FIELDS = { type: "typeId", priority: "priorityId" } as const;
@@ -41,6 +42,7 @@ const customFieldFailure = computed(() => customFields?.failure.value);
     :workspace-id="workspace.id"
     :open-item="openItem"
     :item="item"
+    :attempt="attempt"
   />
   <WorkItemLabelsProperty
     v-else-if="property === 'labels' && choices"

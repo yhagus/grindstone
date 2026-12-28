@@ -26,7 +26,7 @@ export function useWorkItemQueryFields(workspaceId: string): QueryFields {
   function nameStandardField(key: StandardQueryFieldKey): string {
     const { createdBy, createdAt, updatedAt } = itemTexts.value.details;
     switch (key) {
-      case "status_effect":
+      case "status.effect":
         return filterTexts.value.statusEffect;
       case "created_by":
         return createdBy;

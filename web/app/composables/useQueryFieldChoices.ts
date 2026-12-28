@@ -60,7 +60,7 @@ function useChoicesOf(workspaceId: string, place: QueryPlace, field: QueryField)
   if (field.kind === "person") return usePeople(workspaceId);
   if (field.custom) return useOptions(field.custom);
   switch (field.key) {
-    case "status_effect":
+    case "status.effect":
       return useStatusEffects();
     case "type":
       return useCatalogChoices(useWorkItemTypes(workspaceId));

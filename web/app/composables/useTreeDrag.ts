@@ -6,8 +6,6 @@ const TOUCH_SLIP_DISTANCE = 8;
 /** Near an edge of what scrolls, the drag scrolls it by this many pixels with each frame. */
 const SCROLL_EDGE = 40;
 const SCROLL_STEP = 8;
-/** The browser reports a click right after the end of a drag. It must not open a page. */
-const CLICK_WAIT_MS = 100;
 
 interface Press {
   nodeId: string;
@@ -172,19 +170,6 @@ export function useTreeDrag(
       if (draggedId.value && event.cancelable) event.preventDefault();
     },
   };
-}
-
-function ignoreNextClick(): void {
-  const wait = new AbortController();
-  window.addEventListener(
-    "click",
-    (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    },
-    { capture: true, once: true, signal: wait.signal },
-  );
-  setTimeout(() => wait.abort(), CLICK_WAIT_MS);
 }
 
 /** The closest element around `element` that scrolls up and down. */

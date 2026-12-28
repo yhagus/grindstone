@@ -28,9 +28,16 @@ test("keeps the same work and search when switching between list and status boar
     assignees: [],
     labelIds: [],
   }));
-  await page.route("**/api/v1/workspaces/*/work-item-query", (route) =>
-    route.fulfill({ json: { items, total: 3, groups: [] } }),
-  );
+  await page.route("**/api/v1/workspaces/*/work-item-query", (route) => {
+    // As the API does: groups only when somebody asks for them, and `group` limits the work items alone.
+    const { groupBy, group } = route.request().postDataJSON();
+    const groups = [
+      { value: "open", count: 2 },
+      { value: "done", count: 1 },
+    ];
+    const found = items.filter(({ statusId }) => group === undefined || statusId === group);
+    return route.fulfill({ json: { items: found, total: 3, groups: groupBy ? groups : [] } });
+  });
   await page.goto("/" + workspace.slug + "/work-items?search=Review");
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: "Review copy" })).toBeVisible();

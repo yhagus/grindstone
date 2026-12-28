@@ -291,7 +291,7 @@ A catalog is a short list that work items or workflows choose from: status categ
 
 ### Work items
 
-`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, and the page of a list its own. All three show `<WorkItemList>`, which keeps its search, its filter, its order, its page and the choice between active and archived work items in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
+`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, the page of a folder everything below it, and the page of a list its own. All four show `<WorkItemList>` with the tabs of its [saved views](#saved-views), and keep what is shown in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
 
 A list opens a work item over its own page, with `?item=ATL-142` in the address. Link to that with `toOpenWorkItem()`.
 
@@ -323,13 +323,30 @@ To edit and create them:
 
 ### Filters and queries
 
-`<WorkItemList>` always asks `POST …/work-item-query`, with or without a filter. `createCursorPages()` makes numbered pages of its cursors: each page starts right after the last item of the one before, so that nothing is shown twice or left out while others add work items. A page that opens from its address is found from the start, with one request for every five pages on the way.
+Work items always come from `POST …/work-item-query`, through `useWorkItemQuery()`, with or without a filter. `createCursorPages()` makes numbered pages of its cursors: each page starts right after the last item of the one before, so that nothing is shown twice or left out while others add work items. A page that opens from its address is found from the start, with one request for every five pages on the way.
 
 - `app/utils/workItemExpressions.ts` holds a filter without any interface: its type as the API takes and stores it, the tree that somebody edits, the address and the paths of a refusal. `app/utils/workItemQueryFields.ts` says which fields there are and how they compare. It repeats `internal/biz/work_item_query_field.go`, so change both.
 - `<WorkItemFilterBuilder>` edits an expression wherever one is needed. The model changes when the user applies the edit. Give it the paths that `readQueryProblems()` finds in a refusal, and it marks these conditions and moves the focus there. A condition about a field that is gone, or that the user may not view, stays with its key until the user repairs or removes it.
 - `<WorkItemSortFields>` edits the order, up to three fields.
 - `useQueryFieldChoices()` has what a condition can name. It asks for the statuses at one list for each workflow, because not every member may list the workflows.
-- `useWorkItemQueryAddress()` keeps both in the address: `?filter=` holds the expression as JSON, `?sort=priority,-due_date` the order.
+- In the address, `?filter=` holds the expression as JSON and `?sort=priority,-due_date` the order.
+
+### Saved views
+
+The first tab of a page of work items shows everything and is not saved. The others are the saved views of the place, in the order of the user. `?tab=<ID>` names the open one.
+
+- `useOpenView()` owns the tabs of a page. `shown` is the saved view with the changes of the user on top. `edit()` changes a part of it for the user alone: the address holds each part that differs from what is saved, such as `?tab=…&view=board&group=status`, so a reload and a link show the same. Saving sends these parts on top of the present definition. When somebody else changed the view meanwhile, `isOutdated` says so before the user saves again.
+- `app/utils/savedViews.ts` turns a view into the texts of the address and back. A new part of a definition needs a member of `ViewState` and `ViewTexts` there, and its place in `TEXT_OF` of `useOpenView()`. `toViewDefinition()` keeps what it does not know.
+- `<WorkItemViewTabs>` shows the tabs, `useViewActions()` holds what the menu of the open one offers, `<WorkItemViewDialog>` asks for names, confirmations and the order, and `<WorkItemViewNotice>` says what is unsaved, out of date, broken or gone.
+- The API lists the broken parts of a view in `problems` and refuses its query. `<WorkItemQueryControls>` marks each of them, for the filter, order and groups from the refusal and for the properties from `problems`.
+- `app/utils/workItemProperties.ts` says which properties a list can show and which ones a layout shows by itself. `<WorkItemRow>` writes their values.
+
+Each layout is a component in `WORK_ITEM_LAYOUTS` of `app/utils/workItemLayouts.ts`. To add one:
+
+1. Write a component that takes `WorkItemLayoutProps`, sends `shown` and `failed`, has the slots `failure` and `empty`, and exposes `WorkItemLayoutControl`. `<WorkItemBoardLayout>` is an example.
+2. Register it in `WORK_ITEM_LAYOUTS`. Its name and icon are there already, and the switch above the work items offers it from then on. Until then, a view with this layout shows a List and says why.
+
+A layout loads its work items with `useWorkItemQuery()`. `<WorkItemGroups>` loads and names the groups for one that has them, each with the count of the API, and `<WorkItemGroupItems>` the work items of a group once it comes into sight. `useWorkItemContext()` has what the page knows of single work items: which one is selected or chosen, and the names behind their IDs. `<WorkItemEntry>` shows one as a row or a card with all of that.
 
 ### Work item settings
 

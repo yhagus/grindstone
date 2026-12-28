@@ -378,7 +378,10 @@ test("keeps the sidebars of two workspaces apart on every device", async ({
   await page.goto(`/${atlas.slug}`);
   await submitSignInForm(page, owner);
   const navigation = page.getByRole("navigation", { name: "Staff navigation" });
+  // The sidebar takes no changes before the workspace is there.
+  await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
   await sidebarEdge(page).press("End");
+  await expectSidebarWidth(page, 480);
   await navigation.getByRole("button", { name: "Add Members to favorites" }).click();
   await switchTo(page, "Borealis");
   await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();

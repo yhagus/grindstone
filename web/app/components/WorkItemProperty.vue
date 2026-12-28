@@ -27,7 +27,7 @@ const messages = useMessages(workItemMessages);
 const { describeApiError } = useApiErrorMessages();
 const revealSection = useSectionReveal();
 const frame = useTemplateRef("frame");
-const { content, stored, isEdited, contested, isContested, error, commit } = props.edit;
+const { content, stored, isEdited, contested, isContested, isSaving, error, commit } = props.edit;
 
 const isConflict = computed(() => isContested.value || isRefusal(error.value, "WORK_ITEM_CHANGED"));
 /** Why the edit is not saved. Absent while nothing went wrong. */
@@ -38,6 +38,11 @@ const problem = computed(() => {
   if (isConflict.value) return changedMeanwhile(props.name);
   if (!error.value) return undefined;
   return props.isExplained ? invalid : describeApiError(error.value);
+});
+/** Why the API refused to save an edit over the change of somebody else, which `problem` does not say. */
+const refusal = computed(() => {
+  const isOther = error.value && !isRefusal(error.value, "WORK_ITEM_CHANGED") && !props.isExplained;
+  return isConflict.value && props.canEdit && isOther ? describeApiError(error.value) : undefined;
 });
 /** Whether to send the same again. Without a change, the API would refuse invalid input once more. */
 const canSaveAnyway = computed(() => props.canEdit && (isConflict.value || !props.isExplained));
@@ -65,6 +70,7 @@ props.edit.registerControls(async (field) => {
 
 /** Runs what a button of the notice does. The notice, and the focus in it, can be gone afterwards. */
 async function decide(run: () => unknown): Promise<void> {
+  if (isSaving.value) return;
   await run();
   await nextTick();
   if (!problem.value) frame.value?.focus();
@@ -91,6 +97,7 @@ async function decide(run: () => unknown): Promise<void> {
       <CircleAlert aria-hidden="true" />
       <AlertDescription>
         <p>{{ problem }}</p>
+        <p v-if="refusal">{{ refusal }}</p>
         <p v-if="isContested && canEdit" class="wrap-anywhere whitespace-pre-line">
           {{ messages.details.edit.storedNow(describe(contested)) }}
         </p>
@@ -104,7 +111,8 @@ async function decide(run: () => unknown): Promise<void> {
             type="button"
             variant="outline"
             size="sm"
-            class="touch-target text-foreground"
+            class="touch-target text-foreground aria-disabled:opacity-50"
+            :aria-disabled="isSaving"
             @click="decide(edit.saveAnyway)"
           >
             {{ messages.details.edit.save }}
@@ -113,7 +121,8 @@ async function decide(run: () => unknown): Promise<void> {
             type="button"
             variant="outline"
             size="sm"
-            class="touch-target text-foreground"
+            class="touch-target text-foreground aria-disabled:opacity-50"
+            :aria-disabled="isSaving"
             @click="decide(edit.discard)"
           >
             {{ messages.details.edit.discard }}

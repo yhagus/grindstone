@@ -40,6 +40,8 @@ export function useWorkItemMoveRefusals({
         return refused.withoutWorkflow;
       case "PROJECT_ARCHIVED":
         return refused.archived;
+      case "WORK_ITEM_ARCHIVED":
+        return refused.itemArchived;
       case "AUTH_FORBIDDEN":
         return explainForbidden();
       case "NOT_FOUND":

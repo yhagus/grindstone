@@ -15,8 +15,8 @@ export interface OpenWorkItem {
   failure: ComputedRef<unknown>;
   /** Asks the API again. The work item stays while this runs, and when the API gives no verdict. */
   reload(): Promise<void>;
-  /** Whether nothing of it can change, because its project is archived. */
-  isInArchivedProject: ComputedRef<boolean>;
+  /** Whether nothing of it can change, because it or its project is archived. */
+  isReadOnly: ComputedRef<boolean>;
   /** Whether to offer a change of the field. The API checks every change itself. */
   canEdit(field: keyof WorkItemValues): boolean;
   /**
@@ -37,15 +37,13 @@ export interface OpenWorkItem {
    * `change()`. `isConfirmed` accepts unfinished sub-items.
    */
   move(toStatusId: string, isConfirmed: boolean): Promise<void>;
-  /** What the last changes came to. */
+  /** What the last changes of this work item came to. While something is not saved, they are not "saved". */
   progress: ComputedRef<"idle" | "saving" | "saved">;
   /**
    * `commit` saves what somebody is still editing, and `isEdited` tells whether anything is left. Both count
    * until the calling component is gone.
    */
   registerEdit(commit: () => Promise<void>, isEdited: Readonly<Ref<boolean>>): void;
-  /** Whether a registered edit is not saved. After `finishSaving()`, only the user can decide about it. */
-  hasUnsavedEdits: ComputedRef<boolean>;
   /** Saves every edit that can be saved, and waits for that. Never throws. */
   finishSaving(): Promise<void>;
   /** `focus` leads to the controls of `fields`. It counts until the calling component is gone. */
@@ -74,11 +72,17 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     return `workspace:${workspaceId}:work-item-address:${key}`;
   }
 
+  /** How many changes besides those of fields ended, and how many of them the last answer includes. */
+  let endedChanges = 0;
+  let shownChanges = 0;
+
   async function ask(key: string): Promise<AddressAnswer> {
     const params = { path: { workspaceId, key } };
+    const includedChanges = endedChanges;
     const found = await unwrap(
       $api.GET("/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}", { params }),
     );
+    shownChanges = Math.max(shownChanges, includedChanges);
     // A change can end while an older state is on its way.
     const shown = item.value;
     return { address: key, item: shown && isLaterState(shown, found) ? shown : found };
@@ -121,13 +125,35 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   }
   onScopeDispose(onTabReturn(() => void reload()));
 
-  const isInArchivedProject = computed(() => {
+  const isReadOnly = computed(() => {
+    if (item.value?.archivedAt) return true;
     const project = item.value && tree.value?.find(item.value.projectId);
     return Boolean(project && tree.value && findArchivedProject(tree.value, project));
   });
 
+  /**
+   * Loads the state after the last change, if that failed then. A change that starts from an older one would
+   * run into a conflict that is none.
+   */
+  async function catchUp(): Promise<void> {
+    if (shownChanges === endedChanges) return;
+    await reload();
+    // After a refusal there is no work item any more, which the change itself finds out.
+    if (item.value && shownChanges < endedChanges) {
+      throw new Error("The state after the last change could not be loaded");
+    }
+  }
+
   const pendingChanges = ref(0);
   const wasSaved = ref(false);
+  // It says nothing about another work item in the place of this one.
+  watch(
+    () => item.value?.id,
+    () => {
+      wasSaved.value = false;
+    },
+    { flush: "sync" },
+  );
 
   /** Sends a change of `current` and shows the state after it. */
   async function patch(
@@ -139,9 +165,9 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
       const changed = await unwrap(
         $api.PATCH("/api/v1/workspaces/{workspaceId}/work-items/{itemId}", { params, body }),
       );
-      wasSaved.value = true;
       // The user may have opened another work item meanwhile.
       if (item.value?.id !== changed.id) return;
+      wasSaved.value = true;
       // Whoever may no longer view the work item after their own change gets nothing but its ID.
       if ("key" in changed) data.value = { address: address.value, item: changed };
       else await reload();
@@ -165,15 +191,21 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   /** Two changes at once would refuse each other, so each waits for the one before it. */
   let lastChange: Promise<unknown> = Promise.resolve();
   const registeredEdits = shallowReactive(new Map<() => Promise<void>, Readonly<Ref<boolean>>>());
+  const hasUnsavedEdits = computed(() =>
+    [...registeredEdits.values()].some((isEdited) => isEdited.value),
+  );
   const controls = shallowReactive(new Map<WorkItemFieldKey, () => void>());
   const sectionControls = shallowReactive(new Map<WorkItemSectionName, () => void>());
 
   function enqueue<Result>(sendChange: () => Promise<Result>): Promise<Result> {
     pendingChanges.value += 1;
     wasSaved.value = false;
-    const result = lastChange.then(sendChange).finally(() => {
-      pendingChanges.value -= 1;
-    });
+    const result = lastChange
+      .then(catchUp)
+      .then(sendChange)
+      .finally(() => {
+        pendingChanges.value -= 1;
+      });
     lastChange = result.catch(() => undefined);
     return result;
   }
@@ -183,7 +215,7 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
   }
 
   function isEditable(key: WorkItemFieldKey): boolean {
-    return !isInArchivedProject.value && Boolean(item.value?.editableFields.includes(key));
+    return !isReadOnly.value && Boolean(item.value?.editableFields.includes(key));
   }
 
   return {
@@ -191,24 +223,26 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     isUnavailable,
     failure: computed(() => (isUnavailable.value ? undefined : error.value?.cause)),
     reload,
-    isInArchivedProject,
+    isReadOnly,
     canEdit: (field) => isEditable(toWorkItemFieldKey(field)),
     change(edits) {
       const before = item.value;
       return enqueue(() => send(before, edits));
     },
     changeBeside(sendChange) {
+      const changedId = item.value?.id;
       return enqueue(async () => {
         try {
           const result = await sendChange();
-          wasSaved.value = true;
+          if (item.value?.id === changedId) wasSaved.value = true;
           return result;
         } finally {
+          endedChanges += 1;
           await reload();
         }
       });
     },
-    transitions: computed(() => (isInArchivedProject.value ? [] : (item.value?.transitions ?? []))),
+    transitions: computed(() => (isReadOnly.value ? [] : (item.value?.transitions ?? []))),
     async move(toStatusId, isConfirmed) {
       const seen = item.value;
       if (!seen) throw new Error("There is no open work item to move");
@@ -226,15 +260,12 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     },
     progress: computed(() => {
       if (pendingChanges.value > 0) return "saving";
-      return wasSaved.value ? "saved" : "idle";
+      return wasSaved.value && !hasUnsavedEdits.value ? "saved" : "idle";
     }),
     registerEdit(commit, isEdited) {
       registeredEdits.set(commit, isEdited);
       onScopeDispose(() => registeredEdits.delete(commit));
     },
-    hasUnsavedEdits: computed(() =>
-      [...registeredEdits.values()].some((isEdited) => isEdited.value),
-    ),
     finishSaving,
     registerControls(fields, focus) {
       const own = fields.map((field) => [toWorkItemFieldKey(field), () => focus(field)] as const);

@@ -76,7 +76,7 @@ const unfinished = computed(() => {
   const named = target.value && readUnfinishedSubItems(refusal.value);
   if (!named || areAllFinished(subItems.value)) return undefined;
   const current = keepUnfinished(named, subItems.value);
-  return current.items.length + current.hiddenCount > 0 ? current : undefined;
+  return current.total + current.hiddenCount > 0 ? current : undefined;
 });
 /** What unfinished sub-items cause here, in the words of the page that checks a transition. */
 const unfinishedEffect = computed(() => {
@@ -90,6 +90,7 @@ const problem = computed(() => {
   const { statusChanged, itemChanged, forbidden } = messages.value;
   if (isRefusal(refusal.value, "STATUS_CHANGED")) return statusChanged(props.item.status.name);
   if (isRefusal(refusal.value, "WORK_ITEM_CHANGED")) return itemChanged;
+  if (isRefusal(refusal.value, "WORK_ITEM_ARCHIVED")) return describeApiError(refusal.value);
   // Without the target, the reason of an earlier refusal no longer matters.
   if (isRefusal(refusal.value, "AUTH_FORBIDDEN") || !target.value) return forbidden;
   return describeApiError(refusal.value);

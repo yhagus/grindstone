@@ -14,6 +14,8 @@ export const trashMessages = defineMessages({
     purgedSoon: "Is deleted for good at the next cleanup",
     notRestorable:
       "You cannot restore this at the moment. Either you lack permission for it, or its project is in the Trash too and has to be restored first.",
+    notRestorableWorkItem:
+      "You cannot restore this at the moment. You lack a permission for it, or for a sub-item that went with it.",
     outcomes: {
       restored: (name: string) => `${name} is restored.`,
       purged: (name: string) => `${name} is deleted for good.`,
@@ -33,6 +35,10 @@ export const trashMessages = defineMessages({
       place: "Restore to",
       placeUnavailable: "This place is gone or closed to you now. Choose another one.",
       placeForbidden: "You may not restore it to this place. Choose another one.",
+      listUnavailable:
+        "It was not restored. A work item returns only to its own list, and that list, or the list of a sub-item that went with it, is in the Trash too. Restore the list first, or the folder or project that it went with.",
+      workItemForbidden:
+        "It was not restored. You need the permission to delete and to create work items in its list.",
       noPlace:
         "There is no place in the project that you may restore it to now. If the project is in the Trash too, restore it first. If it is archived, it has to be unarchived first.",
       submitHere: "Restore here",
@@ -47,6 +53,8 @@ export const trashMessages = defineMessages({
           `Delete the folder ${name} for good? Everything in it goes with it, also what was deleted there earlier and what you cannot see. Nothing can bring it back.`,
         list: (name: string) =>
           `Delete the list ${name} for good? Everything in it goes with it. Nothing can bring it back.`,
+        work_item: (name: string) =>
+          `Delete ${name} for good? The sub-items that went to the Trash with it go too, with their values and history. Nothing can bring them back. Sub-items that were deleted separately stay in the Trash.`,
       },
     },
     retention: {
@@ -82,6 +90,8 @@ export const trashMessages = defineMessages({
     purgedSoon: "Dihapus secara permanen pada pembersihan berikutnya",
     notRestorable:
       "Anda tidak dapat memulihkan ini saat ini. Mungkin Anda tidak memiliki izin, atau proyeknya juga ada di Sampah dan harus dipulihkan dahulu.",
+    notRestorableWorkItem:
+      "Anda tidak dapat memulihkan ini saat ini. Anda tidak memiliki izin untuk item ini atau untuk subitem yang ikut dihapus bersamanya.",
     outcomes: {
       restored: (name: string) => `${name} sudah dipulihkan.`,
       purged: (name: string) => `${name} sudah dihapus secara permanen.`,
@@ -102,6 +112,10 @@ export const trashMessages = defineMessages({
       placeUnavailable:
         "Tempat ini sekarang sudah tidak ada atau tertutup bagi Anda. Pilih tempat lain.",
       placeForbidden: "Anda tidak boleh memulihkannya ke tempat ini. Pilih tempat lain.",
+      listUnavailable:
+        "Ini belum dipulihkan. Item kerja hanya dapat kembali ke daftarnya sendiri, dan daftar itu, atau daftar subitem yang ikut dihapus bersamanya, juga ada di Sampah. Pulihkan dahulu daftar itu, atau folder atau proyek yang dihapus bersamanya.",
+      workItemForbidden:
+        "Ini belum dipulihkan. Anda memerlukan izin untuk menghapus dan membuat item kerja di daftarnya.",
       noPlace:
         "Saat ini tidak ada tempat di proyeknya yang boleh Anda pilih. Jika proyeknya juga ada di Sampah, pulihkan proyek itu dahulu. Jika proyeknya diarsipkan, pengarsipannya harus dibatalkan dahulu.",
       submitHere: "Pulihkan di sini",
@@ -116,6 +130,8 @@ export const trashMessages = defineMessages({
           `Hapus folder ${name} secara permanen? Semua isinya ikut terhapus, juga yang sudah dihapus sebelumnya dan yang tidak dapat Anda lihat. Tidak ada cara untuk mengembalikannya.`,
         list: (name: string) =>
           `Hapus daftar ${name} secara permanen? Semua isinya ikut terhapus. Tidak ada cara untuk mengembalikannya.`,
+        work_item: (name: string) =>
+          `Hapus ${name} secara permanen? Subitem yang masuk ke Sampah bersamanya ikut terhapus, beserta nilai dan riwayatnya. Tidak ada cara untuk mengembalikannya. Subitem yang dihapus secara terpisah tetap ada di Sampah.`,
       },
     },
     retention: {

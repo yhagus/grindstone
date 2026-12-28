@@ -79,7 +79,8 @@ export const customFieldMessages = defineMessages({
         "Permissions and transitions refer to the field by this key. It cannot be changed later.",
       keyInvalid:
         "Start with a small letter, followed by up to 63 small letters, digits and underscores.",
-      keyStandard: "Every work item already has a field with this key. Choose another one.",
+      keyReserved:
+        "This key is reserved for something that every work item has. Choose another one.",
       keyTaken: "Another field in this workspace has this key. Choose another one.",
       fixed: "The key and the type stay as they are.",
       options: "Options",
@@ -173,7 +174,8 @@ export const customFieldMessages = defineMessages({
       keyHint: "Izin dan transisi merujuk bidang dengan kunci ini. Kunci tidak dapat diubah nanti.",
       keyInvalid:
         "Awali dengan huruf kecil, diikuti paling banyak 63 huruf kecil, angka, dan garis bawah.",
-      keyStandard: "Setiap item kerja sudah memiliki bidang dengan kunci ini. Pilih kunci lain.",
+      keyReserved:
+        "Kunci ini dicadangkan untuk sesuatu yang dimiliki setiap item kerja. Pilih kunci lain.",
       keyTaken: "Bidang lain di ruang kerja ini memakai kunci ini. Pilih kunci lain.",
       fixed: "Kunci dan jenisnya tetap.",
       options: "Opsi",

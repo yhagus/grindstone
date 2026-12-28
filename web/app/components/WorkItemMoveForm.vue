@@ -78,16 +78,7 @@ const isReady = computed(
     </p>
     <!-- The API validates the fields, so the browser's own messages are turned off. -->
     <form v-else class="min-w-0 space-y-6" novalidate @submit.prevent="move.submit">
-      <details v-if="items.length > 1" class="text-sm">
-        <summary class="cursor-pointer rounded-sm py-1 font-medium max-md:py-3 pointer-coarse:py-3">
-          {{ messages.chosenItems(items.length) }}
-        </summary>
-        <ul class="divide-y border-y">
-          <li v-for="item in items" :key="item.id" class="py-2 wrap-anywhere">
-            {{ nameWorkItem(item) }}
-          </li>
-        </ul>
-      </details>
+      <ChosenWorkItems v-if="items.length > 1" :items="items" />
       <!-- Another list would not hear of a move that is on its way. -->
       <fieldset :disabled="isSubmitting" class="min-w-0">
         <SelectField

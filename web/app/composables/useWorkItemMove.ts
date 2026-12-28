@@ -1,16 +1,6 @@
-/** The work items to move, and what the page around them has to do for that. */
-interface MoveSource {
-  readItems: () => readonly WorkItem[];
+interface MoveSource extends WorkItemSource<MoveOutcome> {
   /** Whether the user sees the preview. It is loaded only then. */
   isShown: () => boolean;
-  /** Saves what somebody is still editing, so that the preview starts from the state after it. */
-  finishSaving: () => Promise<void>;
-  /** Sends the move in turn with other changes. */
-  send: <Result>(request: () => Promise<Result>) => Promise<Result>;
-  /** Loads the work items again, because the ones here are outdated. */
-  refresh: () => Promise<void>;
-  /** Hears of a move that happened, also when the caller is gone by then. */
-  finish: (outcome: MoveOutcome) => void;
 }
 
 export interface WorkItemMove {
@@ -134,7 +124,7 @@ export function useWorkItemMove(workspaceId: string, source: MoveSource): WorkIt
     submit: sendForm,
   } = useFormSubmission(async () => {
     const confirmed = preview.value;
-    if (!confirmed) return;
+    if (!confirmed || source.hasUnsavedInput()) return;
     const body = toMoveRequest(confirmed, decisions.value);
     sentValues.value = decisions.value.values;
     try {
@@ -217,6 +207,7 @@ function isOutdated(refusal: unknown): boolean {
     isRefusal(refusal, "AUTH_FORBIDDEN") ||
     isRefusal(refusal, "NOT_FOUND") ||
     isRefusal(refusal, "PROJECT_ARCHIVED") ||
+    isRefusal(refusal, "WORK_ITEM_ARCHIVED") ||
     rejectedFields(refusal).includes("listId")
   );
 }

@@ -40,7 +40,7 @@ const hasUnsavedEdits = collectUnsavedEdits();
 const openItem = useOpenWorkItem(props.workspace.id, () => props.itemKey);
 const { item, isUnavailable, finishSaving } = openItem;
 /** For changes of several work items in the list, which can include this one. */
-defineExpose({ openItem });
+defineExpose({ openItem, hasUnsavedEdits });
 
 const name = computed(() => {
   if (item.value) return nameWorkItem(item.value);
@@ -62,8 +62,8 @@ useHead({
   htmlAttrs: { class: () => (props.presentation === "panel" ? "" : "overflow-hidden") },
 });
 
-function isLeftOn({ query }: RouteLocationNormalized): boolean {
-  return String(query.item ?? "").toUpperCase() !== item.value?.key;
+function isStillShown(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
+  return isSamePlace(to, from) && String(to.query.item ?? "").toUpperCase() === item.value?.key;
 }
 
 /** Puts the current key in place of a former one or another spelling. The rest of the link stays. */
@@ -83,7 +83,10 @@ watch(
 );
 
 watch(item, (current, before) => {
-  if (current?.id === before?.id && current?.updatedAt !== before?.updatedAt) emit("changed");
+  // It went to the Trash, or the user lost access to it.
+  const isGone = before !== undefined && isUnavailable.value;
+  const isChanged = current?.id === before?.id && current?.updatedAt !== before?.updatedAt;
+  if (isGone || isChanged) emit("changed");
 });
 
 onMounted(() => frame.value?.focus());
@@ -208,7 +211,7 @@ watch(
     :is-edited="hasUnsavedEdits"
     :detail="messages.unsaved(item?.key ?? itemKey)"
     :submit="messages.leave"
-    :is-left-on="isLeftOn"
+    :is-still-shown="isStillShown"
     :finish-saving="finishSaving"
   />
 </template>

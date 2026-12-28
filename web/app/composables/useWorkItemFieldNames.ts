@@ -1,7 +1,7 @@
 import { subItemMessages } from "~/messages/subItems";
 import { workItemMessages } from "~/messages/workItems";
 
-/** Names the standard fields of a work item by the keys that the API gives them. */
+/** Names what every work item has by the keys that the API gives it. Every other place asks here. */
 export function useWorkItemFieldNames(): {
   /** `undefined` for the key of a custom field. */
   nameField(key: string): string | undefined;
@@ -11,9 +11,19 @@ export function useWorkItemFieldNames(): {
 
   return {
     nameField(key) {
-      const { fields } = messages.value;
-      if (key === "status") return fields.status;
-      if (key === "parent") return subItemTexts.value.parent.title;
+      const { fields, history } = messages.value;
+      switch (key) {
+        case "status":
+          return fields.status;
+        case "parent":
+          return subItemTexts.value.parent.title;
+        case "sub_items":
+          return subItemTexts.value.title;
+        case "list":
+        case "project":
+        case "key":
+          return history.places[key];
+      }
       const field = Object.entries(WORK_ITEM_FIELD_KEYS).find(([, itsKey]) => itsKey === key)?.[0];
       return field && isStandardWorkItemField(field) ? fields[field] : undefined;
     },

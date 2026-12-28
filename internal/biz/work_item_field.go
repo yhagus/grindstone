@@ -198,6 +198,12 @@ type itemFieldEditor struct {
 	isNew bool
 }
 
+// newItemFieldEditor returns the editor for a work item in which nothing is hidden from the
+// actor. Set views and hides where something can be.
+func newItemFieldEditor(r itemValuesReader, actor Actor, fields []ConfiguredField) itemFieldEditor {
+	return itemFieldEditor{reader: r, actor: actor, fields: fields, views: func(string) bool { return true }, hides: func(string) bool { return false }}
+}
+
 // fill returns i with values in the custom fields with keys. What i has already may stay,
 // also when it could not be chosen any more, and a work item that the actor may not view
 // stays in any case. fill returns RefusedValues for the values that the fields cannot hold

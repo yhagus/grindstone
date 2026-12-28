@@ -195,7 +195,8 @@ func (uc WorkItemUsecase) edited(ctx context.Context, w WorkItemWriter, actor Ac
 	if err != nil {
 		return WorkItem{}, err
 	}
-	custom := itemFieldEditor{reader: w, actor: actor, fields: before.fields, views: before.Views, hides: before.hides}
+	custom := newItemFieldEditor(w, actor, before.fields)
+	custom.views, custom.hides = before.Views, before.hides
 	return patch.valued(ctx, custom, place.fields(), settings, before.WorkItem, keys)
 }
 

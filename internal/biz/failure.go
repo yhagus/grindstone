@@ -439,6 +439,14 @@ const (
 	// UnknownGroup rejects a value that no group of the field can have, and one without
 	// groups.
 	UnknownGroup Failure = "UNKNOWN_GROUP"
+	// MalformedSchedule rejects a WorkItemSchedule with neither days nor Undated, or with both.
+	MalformedSchedule Failure = "MALFORMED_SCHEDULE"
+	// InvalidScheduleDay rejects an end of a WorkItemSchedule that is missing or no day.
+	InvalidScheduleDay Failure = "INVALID_SCHEDULE_DAY"
+	// ReversedSchedule and ScheduleTooLong reject a last day before the first one, and one too
+	// far behind it.
+	ReversedSchedule Failure = "REVERSED_SCHEDULE"
+	ScheduleTooLong  Failure = "SCHEDULE_TOO_LONG"
 )
 
 // EntryKind names a list of a request whose entries can be refused one by one.

@@ -447,6 +447,13 @@ openapiOptions:
           Shows the relationships of a work item as it reads them, grouped by kind and direction. Of work items that the caller
           may not view there is only a number, and those in the Trash are left out. Answers 404 NOT_FOUND for a work item that
           the caller may not view.
+    - method: api.workspace.v1.RelationshipService.QueryWorkItemLinks
+      option:
+        description: >-
+          Lists the links of directional kinds that up to 500 work items have, with each other or with any other work item of the workspace, each
+          once and the oldest first. Changes nothing. A link is there only when the caller may view the work items at both ends and
+          neither is in the Trash. Nothing tells of any other, and an ID that is unknown or hidden is ignored. Read the
+          work items themselves with the itemIds of a query. Answers 404 NOT_FOUND to anyone who is not a member.
     - method: api.workspace.v1.RelationshipService.CreateRelationship
       option:
         description: >-
@@ -569,12 +576,14 @@ openapiOptions:
           Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing.
           Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item
           counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item
-          that they may not view. With fields, the work items have the values of these custom fields. With groupLimit, every group
+          that they may not view. itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that
+          does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group
           comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400
           VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist,
           that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a
           value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one
-          place, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
+          place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends
+          before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
     - method: api.workspace.v1.WorkItemService.CreateWorkItem
       option:
         description: >-
@@ -697,7 +706,7 @@ openapiOptions:
           Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who
           reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400
           VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field,
-          definition.groupBy and definition.properties.0. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more
+          definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more
           than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.
         responses:
           "201": {description: The view was created., schema: {jsonSchema: {ref: .api.workspace.v1.SavedView}}}
@@ -1217,6 +1226,10 @@ openapiOptions:
       option: {jsonSchema: {required: [id, key, item, canDelete]}}
     - message: api.workspace.v1.RelationshipView.Item
       option: {jsonSchema: {required: [id, key, title, projectId, status]}}
+    - message: api.workspace.v1.WorkItemLinkView
+      option: {jsonSchema: {required: [id, kindId, fromId, toId, canDelete]}}
+    - message: api.workspace.v1.QueryWorkItemLinksRequest
+      option: {jsonSchema: {required: [itemIds]}}
     - message: api.workspace.v1.CreateRelationshipRequest
       option: {jsonSchema: {required: [kindId, direction, itemId]}}
     - message: api.workspace.v1.WorkItemSettings
@@ -1285,6 +1298,8 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, layout, definition, problems, canEdit, updatedAt]}}
     - message: api.workspace.v1.CreateSavedViewRequest
       option: {jsonSchema: {required: [name, layout]}}
+    - message: api.workspace.v1.SavedViewOptions.DrawnLink
+      option: {jsonSchema: {required: [kindId, first]}}
     - message: api.workspace.v1.ReplaceSavedViewOrderRequest
       option: {jsonSchema: {required: [ids]}}
     - message: api.workspace.v1.UpdateSavedViewRequest
@@ -2524,6 +2539,20 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.ListRelationshipsRequest.work_item_id
       option: *uuid
+    - field: api.workspace.v1.WorkItemLinkView.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemLinkView.kind_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemLinkView.from_id
+      option: {format: uuid, description: The work item that reads the name of the kind.}
+    - field: api.workspace.v1.WorkItemLinkView.to_id
+      option: {format: uuid, description: The work item that reads the inverseName of the kind.}
+    - field: api.workspace.v1.WorkItemLinkView.can_delete
+      option: {description: Whether the caller may edit the relationships of both work items.}
+    - field: api.workspace.v1.QueryWorkItemLinksRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.QueryWorkItemLinksRequest.item_ids
+      option: {format: uuid, description: "The work items whose links to find, up to 500."}
     - field: api.workspace.v1.CreateRelationshipRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.CreateRelationshipRequest.work_item_id
@@ -2604,6 +2633,16 @@ openapiOptions:
       option: {description: "The keys of up to 50 custom fields whose values to show in the work items. They can differ from page to page."}
     - field: api.workspace.v1.QueryWorkItemsRequest.group_limit
       option: {description: "How many work items to show at the start of each group, instead of items. Needs groupBy, and neither group nor cursor. limit counts for nothing then."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.item_ids
+      option: {description: "The only work items to find, 1 to 100, as far as they match the rest of the query."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.schedule
+      option: {description: "Either from with to, or undated as true. The dates are those that the caller may view."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.Schedule.from
+      option: {format: date, description: "The first of up to 400 days. Finds the work items on any of them: from the start to the due date, or on the day of the only date."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.Schedule.to
+      option: {format: date, description: "The last day, included. Not before from."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.Schedule.undated
+      option: {description: Whether to find the work items without a start and a due date instead.}
     - field: api.workspace.v1.QueryWorkItemsResponse.items
       option: {description: As a list of work items shows them. Empty with groupLimit.}
     - field: api.workspace.v1.QueryWorkItemsResponse.references
@@ -2639,6 +2678,8 @@ openapiOptions:
     - field: api.workspace.v1.CreateWorkItemRequest.status_id
       option: *uuid
     - field: api.workspace.v1.CreateWorkItemRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemIds.values
       option: *uuid
     - field: api.workspace.v1.WorkItemLabelIds.values
       option: *uuid
@@ -2736,6 +2777,26 @@ openapiOptions:
       option: {description: "The key of a field of choices, people, dates or a checkbox. Empty for no groups."}
     - field: api.workspace.v1.SavedViewDefinition.properties
       option: {description: "The keys of the fields to show, in this order, up to 250. Absent for those that the layout shows without a choice."}
+    - field: api.workspace.v1.SavedViewDefinition.options
+      option: {description: "The settings that only one layout has. They stay while the view has another one. Absent when there are none."}
+    - field: api.workspace.v1.SavedViewOptions.Spreadsheet.column_widths
+      option: {description: "Widths of 60 to 800 pixels by the key of the field, up to 250. The client chooses any other."}
+    - field: api.workspace.v1.SavedViewOptions.Calendar.scale
+      option: {enum: [month, week]}
+    - field: api.workspace.v1.SavedViewOptions.Gantt.scale
+      option: {enum: [day, week, month]}
+    - field: api.workspace.v1.SavedViewOptions.Gantt.links
+      option: {description: "The kinds of relationships to draw, each once. Absent for those that the client chooses, and empty for none."}
+    - field: api.workspace.v1.SavedViewOptions.Timeline.scale
+      option: {description: The rows are the groups of groupBy., enum: [week, month, quarter]}
+    - field: api.workspace.v1.SavedViewOptions.DrawnLink.kind_id
+      option: {format: uuid, description: A directional kind of the workspace.}
+    - field: api.workspace.v1.SavedViewOptions.DrawnLink.first
+      option:
+        description: >-
+          The end whose work item comes first in time: outward for the one that reads the name of the kind, inward for the one that
+          reads its inverseName.
+        enum: [outward, inward]
     - field: api.workspace.v1.ListSavedViewsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ListSavedViewsRequest.project_id

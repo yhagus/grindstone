@@ -1535,6 +1535,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-item-link-query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * QueryWorkItemLinks reads the links of many work items at once, and changes nothing. It is a
+         *     POST because the IDs are too long for an address.
+         * @description Lists the links of directional kinds that up to 500 work items have, with each other or with any other work item of the workspace, each once and the oldest first. Changes nothing. A link is there only when the caller may view the work items at both ends and neither is in the Trash. Nothing tells of any other, and an ID that is unknown or hidden is ignored. Read the work items themselves with the itemIds of a query. Answers 404 NOT_FOUND to anyone who is not a member.
+         */
+        post: operations["RelationshipService_QueryWorkItemLinks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-item-moves": {
         parameters: {
             query?: never;
@@ -1633,7 +1654,7 @@ export interface paths {
         put?: never;
         /**
          * QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
-         * @description Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. With fields, the work items have the values of these custom fields. With groupLimit, every group comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one place, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
+         * @description Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
          */
         post: operations["WorkItemService_QueryWorkItems"];
         delete?: never;
@@ -1740,7 +1761,7 @@ export interface paths {
         /** @description Lists the saved views of a project, folder or list, or of the workspace without any of them: the shared ones and the personal ones of the caller. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers 404 NOT_FOUND for a place that the caller does not reach. */
         get: operations["SavedViewService_ListSavedViews"];
         put?: never;
-        /** @description Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy and definition.properties.0. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED. */
+        /** @description Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED. */
         post: operations["SavedViewService_CreateSavedView"];
         delete?: never;
         options?: never;
@@ -2497,6 +2518,21 @@ export interface components {
             /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
             color?: string;
         };
+        /** @description Schedule is either from with to, or undated. */
+        QueryWorkItemsRequestSchedule: {
+            /**
+             * Format: date
+             * @description The first of up to 400 days. Finds the work items on any of them: from the start to the due date, or on the day of the only date.
+             */
+            from?: string;
+            /**
+             * Format: date
+             * @description The last day, included. Not before from.
+             */
+            to?: string;
+            /** @description Whether to find the work items without a start and a due date instead. */
+            undated?: boolean;
+        };
         QueryWorkItemsRequestSort: {
             /** @description The key of a standard or custom field. */
             field: string;
@@ -2547,10 +2583,55 @@ export interface components {
              */
             itemId: string;
         };
+        RelationshipServiceQueryWorkItemLinksBody: {
+            /** @description The work items whose links to find, up to 500. */
+            itemIds: string[];
+        };
         RoleServiceUpdateRoleBody: {
             name?: string;
             description?: string;
             permissions?: components["schemas"]["v1Permissions"];
+        };
+        SavedViewOptionsCalendar: {
+            /**
+             * @description What the calendar shows at once.
+             * @enum {string}
+             */
+            scale?: "month" | "week";
+        };
+        SavedViewOptionsDrawnLink: {
+            /**
+             * Format: uuid
+             * @description A directional kind of the workspace.
+             */
+            kindId: string;
+            /**
+             * @description The end whose work item comes first in time: outward for the one that reads the name of the kind, inward for the one that reads its inverseName.
+             * @enum {string}
+             */
+            first: "outward" | "inward";
+        };
+        SavedViewOptionsDrawnLinks: components["schemas"]["SavedViewOptionsDrawnLink"][];
+        SavedViewOptionsGantt: {
+            /**
+             * @description What a column stands for.
+             * @enum {string}
+             */
+            scale?: "day" | "week" | "month";
+            links?: components["schemas"]["SavedViewOptionsDrawnLinks"];
+        };
+        SavedViewOptionsSpreadsheet: {
+            /** @description Widths of 60 to 800 pixels by the key of the field, up to 250. The client chooses any other. */
+            columnWidths?: {
+                [key: string]: number;
+            };
+        };
+        SavedViewOptionsTimeline: {
+            /**
+             * @description The rows are the groups of groupBy.
+             * @enum {string}
+             */
+            scale?: "week" | "month" | "quarter";
         };
         SavedViewServiceCreateSavedViewBody: {
             /**
@@ -3066,6 +3147,8 @@ export interface components {
              * @description How many work items to show at the start of each group, instead of items. Needs groupBy, and neither group nor cursor. limit counts for nothing then.
              */
             groupLimit?: number;
+            itemIds?: components["schemas"]["v1WorkItemIds"];
+            schedule?: components["schemas"]["QueryWorkItemsRequestSchedule"];
         };
         WorkItemServiceUnarchiveWorkItemBody: {
             /**
@@ -4007,6 +4090,11 @@ export interface components {
             workItemCount?: number;
         };
         v1PropertyKeys: string[];
+        /**
+         * @description Those with at least one of the work items at an end, each once, the oldest first. A link
+         *     with a work item that the caller may not view is left out without a trace.
+         */
+        v1QueryWorkItemLinksResponse: components["schemas"]["v1WorkItemLinkView"][];
         v1QueryWorkItemsResponse: {
             /** @description As a list of work items shows them. Empty with groupLimit. */
             items: components["schemas"]["v1WorkItemView"][];
@@ -4179,8 +4267,7 @@ export interface components {
         };
         /**
          * @description SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
-         *     the result. Settings that only one layout has go into an optional message of their own, which
-         *     older views lack.
+         *     the result. Settings that only one layout has go into SavedViewOptions.
          */
         v1SavedViewDefinition: {
             /** @description A part of the title, or a whole key, in any case. */
@@ -4191,6 +4278,17 @@ export interface components {
             /** @description The key of a field of choices, people, dates or a checkbox. Empty for no groups. */
             groupBy?: string;
             properties?: components["schemas"]["v1PropertyKeys"];
+            options?: components["schemas"]["v1SavedViewOptions"];
+        };
+        /**
+         * @description SavedViewOptions has a message for each layout with settings of its own. They stay while
+         *     the view has another layout, and one that nobody chose is absent.
+         */
+        v1SavedViewOptions: {
+            spreadsheet?: components["schemas"]["SavedViewOptionsSpreadsheet"];
+            calendar?: components["schemas"]["SavedViewOptionsCalendar"];
+            gantt?: components["schemas"]["SavedViewOptionsGantt"];
+            timeline?: components["schemas"]["SavedViewOptionsTimeline"];
         };
         /**
          * @description SavedWorkItemValues are what a draft or a template holds for a new work item, as
@@ -4720,7 +4818,27 @@ export interface components {
             /** @enum {string} */
             effect: "not_started" | "in_progress" | "completed" | "cancelled";
         };
+        v1WorkItemIds: string[];
         v1WorkItemLabelIds: string[];
+        /** @description WorkItemLinkView is a link of a directional kind, read from neither end. */
+        v1WorkItemLinkView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            kindId: string;
+            /**
+             * Format: uuid
+             * @description The work item that reads the name of the kind.
+             */
+            fromId: string;
+            /**
+             * Format: uuid
+             * @description The work item that reads the inverseName of the kind.
+             */
+            toId: string;
+            /** @description Whether the caller may edit the relationships of both work items. */
+            canDelete: boolean;
+        };
         /**
          * @description WorkItemMoveImpact is what a move asks for and takes away. The sub-items that come along
          *     count too.
@@ -9437,6 +9555,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1UpdateWorkItemsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RelationshipService_QueryWorkItemLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelationshipServiceQueryWorkItemLinksBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1QueryWorkItemLinksResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

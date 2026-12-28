@@ -377,6 +377,7 @@ func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChang
 	for i, item := range c.Items {
 		itemIDs[i] = item.ID
 	}
+	itemIDs = append(itemIDs, c.Discussions...)
 	ctx, cancel := context.WithTimeout(ctx, liveReadTimeout)
 	defer cancel()
 	rights, err := h.repo.LiveRights(ctx, workspaceID, sessionsOf(viewers), itemIDs)

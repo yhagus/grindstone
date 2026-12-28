@@ -206,6 +206,15 @@ const (
 	// ParallelCyclesInUse stops the end of parallel cycles in a project while cycles overlap
 	// or several are active.
 	ParallelCyclesInUse Failure = "PARALLEL_CYCLES_IN_USE"
+	// CommentChanged rejects an edit that started from an earlier text of the comment.
+	CommentChanged Failure = "COMMENT_CHANGED"
+	// UnknownThread rejects a reply to something that is not the start of a thread of the work
+	// item.
+	UnknownThread Failure = "UNKNOWN_THREAD"
+	// UnavailableReference rejects a text that newly mentions somebody who cannot view the work
+	// item, or that newly refers to something else than a complete file of it.
+	// RefusedReferences says where.
+	UnavailableReference Failure = "UNAVAILABLE_REFERENCE"
 	// ModuleChanged rejects a change that started from an earlier state of the module.
 	ModuleChanged Failure = "MODULE_CHANGED"
 	// ModuleArchived stops every change of a module that is set aside, except its deletion and

@@ -53,10 +53,6 @@
       "description": "FieldActivationService shows and changes which custom fields the work items of a\nproject or list have."
     },
     {
-      "name": "ProgressService",
-      "description": "ProgressService shows how far work is."
-    },
-    {
       "name": "EstimationScaleService",
       "description": "EstimationScaleService manages what the projects of a workspace can estimate work with."
     },
@@ -75,6 +71,14 @@
     {
       "name": "WorkItemService",
       "description": "WorkItemService creates, finds and changes the work items of a workspace."
+    },
+    {
+      "name": "CommentService",
+      "description": "CommentService holds the discussions of the work items of a workspace. A thread is a\ncomment with its replies, one level deep, and has the ID of that comment."
+    },
+    {
+      "name": "ProgressService",
+      "description": "ProgressService shows how far work is."
     },
     {
       "name": "CycleService",
@@ -8197,6 +8201,594 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comment-threads": {
+      "get": {
+        "description": "Lists the discussion of a work item: the pinned threads first, and otherwise the newest first, each with its 5 latest replies. Needs work_item.view there. canComment and the other rights take into account that nothing changes while the work item or its project is archived. Answers 404 NOT_FOUND for a work item that the caller may not view.",
+        "operationId": "CommentService_ListCommentThreads",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListCommentThreadsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "Threads per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments": {
+      "post": {
+        "summary": "CreateComment starts a thread or replies in one.",
+        "description": "Starts a thread, or replies in the one of threadId, and tells the history of the work item. Needs work_item.view and comment.create. Fails with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the work item or refers to something else than a completed file of it, on threadId for something else than the start of a thread there, and with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "CommentService_CreateComment",
+        "responses": {
+          "201": {
+            "description": "The comment was written.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CommentServiceCreateCommentBody"
+            }
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}": {
+      "delete": {
+        "description": "Deletes a comment with its text and reactions, and tells the history of the work item. The replies in its thread stay below an empty comment with isDeleted, which goes with the last of them. Needs what an edit needs. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "CommentService_DeleteComment",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      },
+      "patch": {
+        "description": "Gives a comment another body. Needs comment.create for one's own comment, and comment.moderate for any other. References that the body had already may stay. Fails with 409 COMMENT_CHANGED when the body changed after the edit started, and otherwise as the creation does.",
+        "operationId": "CommentService_UpdateComment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CommentServiceUpdateCommentBody"
+            }
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin": {
+      "delete": {
+        "description": "Puts a pinned thread back among the others. Repeating it changes nothing. Needs what pinning needs, and fails like that.",
+        "operationId": "CommentService_UnpinCommentThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentThread"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      },
+      "put": {
+        "description": "Puts a thread before those that are not pinned. Repeating it changes nothing. Needs comment.moderate. Answers 404 NOT_FOUND for a reply and a deleted comment. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "CommentService_PinCommentThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentThread"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}": {
+      "delete": {
+        "description": "Takes a reaction of the caller away. Repeating it changes nothing. Needs what adding it needs, and fails like that.",
+        "operationId": "CommentService_RemoveCommentReaction",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "reaction",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      },
+      "put": {
+        "description": "Adds a reaction of the caller to a comment. Repeating it changes nothing. Needs work_item.view and comment.create. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "CommentService_AddCommentReaction",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "reaction",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/replies": {
+      "get": {
+        "description": "Lists replies of a thread, the oldest first. previousCursor of a page leads to the ones before it, and nextCursor to the ones after it. Needs work_item.view. Answers 404 NOT_FOUND for a comment that did not start a thread.",
+        "operationId": "CommentService_ListCommentReplies",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentReplies"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "description": "The comment that started the thread.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "previous_cursor or next_cursor of other replies. Without it the oldest ones.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "Replies per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution": {
+      "delete": {
+        "description": "Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that.",
+        "operationId": "CommentService_ReopenCommentThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentThread"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      },
+      "put": {
+        "description": "Marks a thread as resolved and tells the history of the work item. Repeating it changes nothing. The thread still takes replies. Needs comment.create for a thread that the caller started, and comment.moderate for any other. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "CommentService_ResolveCommentThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentThread"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/thread": {
+      "get": {
+        "summary": "GetCommentThread shows the thread of any comment, with the replies around it.",
+        "description": "Shows the thread of a comment: with up to 10 replies on each side of the comment when it is a reply, and with the latest replies when it started the thread. Needs work_item.view.",
+        "operationId": "CommentService_GetCommentThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentThread"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CommentService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent": {
       "put": {
         "summary": "ChangeWorkItemParent nests a work item below another one of its project, or below none.",
@@ -9335,6 +9927,72 @@
         "statusId"
       ]
     },
+    "CommentServiceCreateCommentBody": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text."
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The comment that started the thread to reply in. Absent for a new thread."
+        }
+      },
+      "required": [
+        "body"
+      ]
+    },
+    "CommentServiceUpdateCommentBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the comment that the edit started from. Send it exactly as received."
+        },
+        "body": {
+          "type": "string",
+          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "body"
+      ]
+    },
+    "CommentViewReaction": {
+      "type": "object",
+      "properties": {
+        "reaction": {
+          "type": "string",
+          "enum": [
+            "thumbs_up",
+            "thumbs_down",
+            "smile",
+            "celebrate",
+            "confused",
+            "heart",
+            "rocket",
+            "eyes"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "isMine": {
+          "type": "boolean",
+          "description": "Whether the caller is among them."
+        }
+      },
+      "required": [
+        "reaction",
+        "count",
+        "isMine"
+      ]
+    },
     "CustomFieldServiceCreateCustomFieldBody": {
       "type": "object",
       "properties": {
@@ -9683,6 +10341,7 @@
             "page.view",
             "page.create",
             "comment.create",
+            "comment.moderate",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -11270,6 +11929,7 @@
               "page.view",
               "page.create",
               "comment.create",
+              "comment.moderate",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -11359,6 +12019,7 @@
               "page.view",
               "page.create",
               "comment.create",
+              "comment.moderate",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -13318,6 +13979,161 @@
       },
       "description": "Item describes a work item. A value that is absent or blank does not count."
     },
+    "v1CommentReplies": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CommentView"
+          }
+        },
+        "previousCursor": {
+          "type": "string",
+          "description": "Leads to the replies before these. Absent without any, and on a page that next_cursor led to."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Leads to the replies after these. Absent without any, and on a page that previous_cursor led to."
+        }
+      },
+      "description": "CommentReplies are some replies of a thread, the oldest first.",
+      "required": [
+        "items"
+      ]
+    },
+    "v1CommentThread": {
+      "type": "object",
+      "properties": {
+        "comment": {
+          "$ref": "#/definitions/v1CommentView"
+        },
+        "replies": {
+          "$ref": "#/definitions/v1CommentReplies",
+          "description": "The latest replies, or those around the comment that the caller asked for."
+        },
+        "replyCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many there are on all pages."
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the thread is resolved."
+        },
+        "resolvedBy": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent unless the thread is resolved, and once the account is deleted."
+        },
+        "canPin": {
+          "type": "boolean"
+        },
+        "canResolve": {
+          "type": "boolean",
+          "description": "Whether the caller may resolve and reopen the thread."
+        }
+      },
+      "required": [
+        "comment",
+        "replies",
+        "replyCount",
+        "isPinned",
+        "canPin",
+        "canResolve"
+      ]
+    },
+    "v1CommentView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The comment that started the thread, which is this one unless it is a reply."
+        },
+        "author": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account or the comment is deleted."
+        },
+        "body": {
+          "type": "string",
+          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text."
+        },
+        "mentions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TextMention"
+          },
+          "description": "Those whom the body mentions and who may view the work item now, by their present names. Show no name for any other mention in the body."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TextAttachment"
+          },
+          "description": "The files of the work item to which the body refers."
+        },
+        "reactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/CommentViewReaction"
+          },
+          "description": "Those that somebody chose, in a fixed order."
+        },
+        "isEdited": {
+          "type": "boolean"
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Whether only the place of the comment is left for its replies."
+        },
+        "canEdit": {
+          "type": "boolean"
+        },
+        "canDelete": {
+          "type": "boolean"
+        },
+        "canReact": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Changes with the body alone."
+        }
+      },
+      "description": "CommentView is one comment. A deleted one, which only stays while it has replies, has an\nempty body and neither an author nor reactions.",
+      "required": [
+        "id",
+        "threadId",
+        "body",
+        "mentions",
+        "attachments",
+        "reactions",
+        "isEdited",
+        "isDeleted",
+        "canEdit",
+        "canDelete",
+        "canReact",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "v1CreateRoleRequest": {
       "type": "object",
       "properties": {
@@ -14469,6 +15285,31 @@
         "limit"
       ]
     },
+    "v1ListCommentThreadsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CommentThread"
+          },
+          "description": "The pinned ones first, and otherwise the newest first."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent on the last page."
+        },
+        "canComment": {
+          "type": "boolean",
+          "description": "Whether the caller may comment on the work item now."
+        }
+      },
+      "required": [
+        "items",
+        "canComment"
+      ]
+    },
     "v1ListCycleItemsResponse": {
       "type": "object",
       "properties": {
@@ -15567,6 +16408,7 @@
               "page.view",
               "page.create",
               "comment.create",
+              "comment.moderate",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -15835,6 +16677,7 @@
               "page.view",
               "page.create",
               "comment.create",
+              "comment.moderate",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -16767,6 +17610,54 @@
         "$ref": "#/definitions/v1StatusReplacement"
       }
     },
+    "v1TextAttachment": {
+      "type": "object",
+      "properties": {
+        "attachmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "TextAttachment is a file to which a text refers.",
+      "required": [
+        "attachmentId",
+        "name"
+      ]
+    },
+    "v1TextAttachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1TextAttachment"
+      }
+    },
+    "v1TextMention": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "TextMention is somebody whom a text mentions, as they are called now.",
+      "required": [
+        "userId",
+        "name"
+      ]
+    },
+    "v1TextMentions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1TextMention"
+      }
+    },
     "v1TokenPair": {
       "type": "object",
       "properties": {
@@ -17568,9 +18459,13 @@
             "archived",
             "unarchived",
             "deleted",
-            "restored"
+            "restored",
+            "commented",
+            "comment_deleted",
+            "thread_resolved",
+            "thread_reopened"
           ],
-          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -18441,6 +19336,14 @@
         "modules": {
           "$ref": "#/definitions/v1WorkItemViewModules",
           "description": "Those that are not archived, by name."
+        },
+        "descriptionMentions": {
+          "$ref": "#/definitions/v1TextMentions",
+          "description": "Those whom the description mentions and who may view the work item now, by their present names. Absent as the description is."
+        },
+        "descriptionAttachments": {
+          "$ref": "#/definitions/v1TextAttachments",
+          "description": "The files of the work item to which the description refers. Absent as the description is."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
@@ -18818,6 +19721,7 @@
             "page.view",
             "page.create",
             "comment.create",
+            "comment.moderate",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -18967,6 +19871,7 @@
             "page.view",
             "page.create",
             "comment.create",
+            "comment.moderate",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -19188,6 +20093,7 @@
             "PARALLEL_CYCLES_IN_USE",
             "MODULE_CHANGED",
             "MODULE_ARCHIVED",
+            "COMMENT_CHANGED",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",

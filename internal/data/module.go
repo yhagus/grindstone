@@ -22,9 +22,9 @@ type module struct {
 type moduleMember struct{ WorkspaceID, ModuleID, UserID string }
 
 type moduleLink struct {
-	ModuleID   string
-	Position   int
-	Title, URL string
+	WorkspaceID, ModuleID string
+	Position              int
+	Title, URL            string
 }
 
 // ledModule is a module with the name of its lead.
@@ -128,7 +128,7 @@ func (w workspaceWriter) UpdateModule(ctx context.Context, m biz.Module) error {
 		return err
 	}
 	for _, list := range []any{&moduleMember{}, &moduleLink{}} {
-		if err := w.tx.WithContext(ctx).Where("module_id = ?", m.ID).Delete(list).Error; err != nil {
+		if err := w.tx.WithContext(ctx).Where("workspace_id = ? AND module_id = ?", m.WorkspaceID, m.ID).Delete(list).Error; err != nil {
 			return err
 		}
 	}
@@ -152,7 +152,7 @@ func (w workspaceWriter) insertModuleLists(ctx context.Context, m biz.Module) er
 	}
 	links := make([]moduleLink, len(m.Links))
 	for i, l := range m.Links {
-		links[i] = moduleLink{ModuleID: m.ID, Position: i, Title: l.Title, URL: l.URL}
+		links[i] = moduleLink{WorkspaceID: m.WorkspaceID, ModuleID: m.ID, Position: i, Title: l.Title, URL: l.URL}
 	}
 	return tx.Create(&links).Error
 }

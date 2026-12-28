@@ -17,11 +17,6 @@ const groups = computed(() => groupCycles(props.cycles));
 function describePeriod({ startDate, endDate }: Cycle): string {
   return messages.value.period(formatCalendarDate(startDate), formatCalendarDate(endDate));
 }
-
-function describeProgress({ progress }: Cycle): string {
-  if (progress.total === 0) return messages.value.noItems;
-  return messages.value.completedOf(progress.completed, countWantedItems(progress));
-}
 </script>
 
 <template>
@@ -50,10 +45,7 @@ function describeProgress({ progress }: Cycle): string {
             {{ messages.ownedBy(cycle.owner?.name ?? messages.nobody) }}
           </p>
         </div>
-        <div class="space-y-2 self-center">
-          <p class="text-muted-foreground">{{ describeProgress(cycle) }}</p>
-          <ItemProgressBar :progress="cycle.progress" />
-        </div>
+        <ItemProgressLine :progress="cycle.progress" class="self-center" />
       </li>
     </ul>
   </section>

@@ -11,10 +11,10 @@ const props = defineProps<{
   most: number;
 }>();
 
-const { locale } = useLocale();
 const messages = useMessages(cycleReportMessages);
 const estimationTexts = useMessages(estimationMessages);
 const categoryTexts = useMessages(statusCategoryMessages);
+const { describeSum } = useEstimateSums();
 
 const counts = computed(() => countByEffect(props.progress).filter(({ count }) => count > 0));
 const barWidth = computed(() => `${(countWantedItems(props.progress) / props.most) * 100}%`);
@@ -22,25 +22,15 @@ const barWidth = computed(() => `${(countWantedItems(props.progress) / props.mos
 const estimates = computed(() => {
   const { estimates: known } = props.progress;
   if (!known) return [];
-  const { unit = "none", total, completed, unestimatedCount } = known;
-  const texts = estimationTexts.value.progress;
+  const { total, unestimatedCount } = known;
   const { estimate } = messages.value;
   // A sum of zero says nothing when there is no estimate to add up.
-  const hasSum =
-    total !== undefined && completed !== undefined && (Number(total) > 0 || unestimatedCount === 0);
+  const isTelling = Number(total) > 0 || unestimatedCount === 0;
+  const sum = isTelling ? describeSum(known) : undefined;
+  const { unestimated } = estimationTexts.value.progress;
   return [
-    ...(hasSum
-      ? [
-          estimate(
-            texts.estimated[unit],
-            texts.completedOf(
-              formatAmount(locale.value, completed),
-              formatAmount(locale.value, total),
-            ),
-          ),
-        ]
-      : []),
-    ...(unestimatedCount > 0 ? [estimate(texts.unestimated, String(unestimatedCount))] : []),
+    ...(sum ? [estimate(sum.name, sum.text)] : []),
+    ...(unestimatedCount > 0 ? [estimate(unestimated, String(unestimatedCount))] : []),
   ];
 });
 </script>

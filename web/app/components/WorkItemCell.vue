@@ -7,7 +7,18 @@ import { workItemMessages } from "~/messages/workItems";
  * One property of a work item in a row, below `<WorkItemList>`: its value, and for whoever may change it a
  * button that opens `<WorkItemCellEditor>`. A compact cell names the property too, because no column does.
  */
-const props = defineProps<{ item: WorkItem; property: string; isCompact?: boolean }>();
+const props = withDefaults(
+  defineProps<{
+    item: WorkItem;
+    property: string;
+    isCompact?: boolean;
+    /** Cuts off what does not fit, for rows of one height. */
+    isSingleLine?: boolean;
+    /** Whether Tab stops at the button. In a grid, it does at one cell only. */
+    isTabStop?: boolean;
+  }>(),
+  { isTabStop: true },
+);
 
 const messages = useMessages(workItemMessages);
 const { catalog, nameProperty, describeProperty, canEditProperty, leaveOutItem } =
@@ -44,6 +55,7 @@ async function handleGone(): Promise<void> {
       :type="canEdit ? 'button' : undefined"
       :aria-haspopup="canEdit ? 'dialog' : undefined"
       :aria-expanded="canEdit ? isOpen : undefined"
+      :tabindex="canEdit && !isTabStop ? -1 : undefined"
       class="flex min-h-7 min-w-0 items-center gap-1 rounded-md text-left"
       :class="{
         '-mx-1.5 touch-target max-w-[calc(100%+0.75rem)] px-1.5 hover:bg-secondary aria-expanded:bg-secondary':
@@ -62,8 +74,17 @@ async function handleGone(): Promise<void> {
         <span class="sr-only">{{ messages.none }}</span>
         <span aria-hidden="true" class="text-muted-foreground">–</span>
       </template>
-      <WorkItemStatus v-else-if="property === 'status'" :status="item.status" />
-      <WorkItemLabels v-else-if="property === 'labels'" :label-ids="item.labelIds ?? []" />
+      <WorkItemStatus
+        v-else-if="property === 'status'"
+        :status="item.status"
+        :class="{ 'overflow-hidden whitespace-nowrap': isSingleLine }"
+      />
+      <WorkItemLabels
+        v-else-if="property === 'labels'"
+        :label-ids="item.labelIds ?? []"
+        :class="{ 'flex-nowrap overflow-hidden whitespace-nowrap': isSingleLine }"
+        :title="isSingleLine ? text : undefined"
+      />
       <template v-else>
         <Flag
           v-if="property === 'priority'"

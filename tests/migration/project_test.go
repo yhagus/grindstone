@@ -438,7 +438,7 @@ func testPrivateProjects(t *testing.T, a identityAdmin) {
 	b, _ := apiHTTP(t, a.base, "GET", s.path("projects/"+open.ID), "", member, 200, "")
 	if got := decoded[project](t, b).Permissions; !slices.Equal(got, []string{"folder.view", "folder.create", "folder.update", "list.create", "list.update",
 		"page.view", "page.create", "comment.create", "work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
-		"work_item.edit_relationships", "work_item.edit_sub_items"}) {
+		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive"}) {
 		t.Errorf("a Member may %v, want what the preset grants", got)
 	}
 	// A private project needs a lead who has access already.
@@ -550,7 +550,7 @@ func testProjectReopening(t *testing.T, a identityAdmin) {
 	s.assign(t, p.ID, id, s.role(t, "Keeper", all("project.update", "membership.assign_roles", "folder.view", "folder.create", "folder.update", "folder.delete",
 		"list.create", "list.update", "list.delete", "trash.purge")...))
 	for _, permission := range []string{"page.view", "page.create", "comment.create", "work_item.view", "work_item.view_field", "work_item.edit_field",
-		"work_item.create", "work_item.edit_relationships", "work_item.edit_sub_items"} {
+		"work_item.create", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete"} {
 		a.state.AddGrant(t, s.roles(t)["Keeper"].ID, permission, "ALL", "")
 	}
 	p, _ = s.patch(t, admin, p, `"visibility":"private"`, 200, "")

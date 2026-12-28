@@ -140,7 +140,7 @@ _Avoid_ Saved search
 
 **Work Item Template** — Values that new work items can start with, available in every list of a workspace or of one project.
 
-**Archive** — A place for work the team has set aside while keeping it available for reference.
+**Archive** — A place for work the team has set aside while keeping it available for reference. An archived work item is read only and takes its sub-items along.
 
 **Trash** — A holding area for deleted work that can be restored until its retention period expires or an authorized person permanently deletes it.
 

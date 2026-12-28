@@ -54,6 +54,7 @@ func testRelationships(t *testing.T) {
 	t.Run("across projects", func(t *testing.T) { testLinkedProjects(t, a) })
 	t.Run("rights at both ends", func(t *testing.T) { testLinkRights(t, a) })
 	t.Run("hidden work items", func(t *testing.T) { testHiddenLinks(t, a) })
+	t.Run("a hidden start", func(t *testing.T) { testBlindLinks(t, a) })
 	t.Run("refused links", func(t *testing.T) { testRefusedLinks(t, a) })
 	t.Run("the Trash", func(t *testing.T) { testTrashedLinks(t, a) })
 	t.Run("an archived project", func(t *testing.T) { testArchivedLinks(t, a) })
@@ -302,14 +303,36 @@ func testHiddenLinks(t *testing.T, a identityAdmin) {
 	requireAudit(t, a, seen, "work_item.unlink")
 	s.requireLinks(t, s.owner, hidden.ID, "blocked_by inward Blocked by: HIDE-2", "relates_to outward Relates to: HIDE-2")
 
-	// A right to edit relationships shows nothing, and the lack of one at the start comes
-	// before anything about the other end.
-	_, blind := s.member(t, "link-hiding-blind", s.role(t, "Blind", all("folder.view", "work_item.edit_relationships")...))
-	s.link(t, blind, item.ID, blocks, "outward", open.ID, 404, "NOT_FOUND")
+	// The lack of a right at the start comes before anything about the other end.
 	_, reader := s.member(t, "link-hiding-reader", s.role(t, "Reader", all("folder.view", "work_item.view")...))
 	for _, id := range []string{open.ID, hidden.ID, unknownID} {
 		s.link(t, reader, item.ID, blocks, "outward", id, 403, "AUTH_FORBIDDEN")
 	}
+}
+
+// testBlindLinks edits the relationships of a work item that the actor may not view.
+func testBlindLinks(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "link-blind", "DIM")
+	id, token := s.member(t, "link-blind-editor", s.role(t, "Editor", append(all("folder.view", "work_item.edit_relationships"), grant("view", "ASSIGNED_TO_ME", ""))...))
+	unseen, seen := s.newItem(t, s.list.ID, "Unseen", ""), s.newItem(t, s.list.ID, "Seen", `"assignees":["`+id+`"]`)
+	other := s.newItem(t, s.list.ID, "Other", "")
+	blocks := s.kindNamed(t, "Blocks")
+	made, b := s.link(t, token, unseen.ID, blocks, "outward", seen.ID, 201, "")
+	if made.Item.ID != seen.ID || strings.Contains(string(b), "Unseen") || strings.Contains(string(b), unseen.ID) {
+		t.Errorf("the reply is %s, want only the work item that the actor may view", b)
+	}
+	s.requireLinks(t, s.owner, unseen.ID, "blocks outward Blocks: DIM-2")
+	apiHTTP(t, a.base, "GET", s.path("work-items/"+unseen.ID+"/relationships"), "", token, 404, "NOT_FOUND")
+	// The other end still has to be visible.
+	_, b = s.link(t, token, unseen.ID, blocks, "outward", other.ID, 400, "VALIDATION_FAILED")
+	requireFields(t, b, "itemId")
+	hidden, _ := s.link(t, s.owner, unseen.ID, blocks, "outward", other.ID, 201, "")
+	s.unlink(t, token, unseen.ID, hidden.ID, 404, "NOT_FOUND")
+	s.unlink(t, token, unseen.ID, made.ID, 204, "")
+	s.requireLinks(t, s.owner, unseen.ID, "blocks outward Blocks: DIM-3")
+	_, neither := s.member(t, "link-blind-neither", s.role(t, "Neither", all("folder.view")...))
+	s.link(t, neither, unseen.ID, blocks, "outward", seen.ID, 404, "NOT_FOUND")
+	s.unlink(t, neither, unseen.ID, hidden.ID, 404, "NOT_FOUND")
 }
 
 func testRefusedLinks(t *testing.T, a identityAdmin) {

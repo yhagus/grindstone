@@ -14,10 +14,11 @@ import (
 // trashItem is something deleted as those who may restore or purge it see it.
 type trashItem struct {
 	ID, Kind, ResourceID, Name, ProjectID string
-	ProjectName                           *string
-	DeletedAt, PurgeAt                    time.Time
-	DeletedBy                             *struct{ ID, Name string }
-	CanRestore, CanPurge                  bool
+	// Key is that of a work item.
+	Key, ProjectName     *string
+	DeletedAt, PurgeAt   time.Time
+	DeletedBy            *struct{ ID, Name string }
+	CanRestore, CanPurge bool
 }
 
 // testTrash deletes, restores and purges on a server of its own. Nothing there
@@ -56,7 +57,11 @@ func (s team) requireTrash(t *testing.T, token string, want ...string) {
 	t.Helper()
 	got := []string{}
 	for _, i := range s.trash(t, token) {
-		line := i.Kind + " " + i.Name + " in "
+		line := i.Kind + " "
+		if i.Key != nil {
+			line += *i.Key + " "
+		}
+		line += i.Name + " in "
 		if i.ProjectName == nil {
 			line += "(project)"
 		} else {
@@ -75,11 +80,11 @@ func (s team) requireTrash(t *testing.T, token string, want ...string) {
 	}
 }
 
-// discard deletes a project, folder or list as the owner of token, and returns the
+// discard deletes a project, folder, list or work_item as the owner of token, and returns the
 // ID of the deletion.
 func (s team) discard(t *testing.T, token, kind, id string) string {
 	t.Helper()
-	apiHTTP(t, s.base, "DELETE", s.path(kind+"s/"+id), "", token, 204, "")
+	apiHTTP(t, s.base, "DELETE", s.path(strings.ReplaceAll(kind, "_", "-")+"s/"+id), "", token, 204, "")
 	for _, i := range s.trash(t, token) {
 		if i.ResourceID == id && i.Kind == kind {
 			return i.ID

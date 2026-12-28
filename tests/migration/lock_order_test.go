@@ -300,6 +300,15 @@ func testLockOrder(t *testing.T) {
 		// The user created several work items, is assigned to them and is in their history.
 		t.Run("the end of an account and a change of its work items", func(t *testing.T) {
 			s := a.newTeam(t, fmt.Sprintf("item-host-%d", round))
+			// above nests all work items of the list below a new one.
+			above := func(l stockedList) workItem {
+				items := s.foundItems(t, s.owner, "listId="+l.list.ID)
+				parent := s.newItem(t, l.list.ID, "Parent", "")
+				for _, i := range items {
+					s.nest(t, s.owner, i, parent.ID, 200, "")
+				}
+				return s.readItem(t, s.owner, parent.ID)
+			}
 			for i, c := range []struct {
 				name   string
 				status int
@@ -329,6 +338,19 @@ func testLockOrder(t *testing.T) {
 					items := s.foundItems(t, s.owner, "listId="+l.list.ID)
 					impact, _ := s.foreseeMove(t, s.owner, there.list.ID, 200, "", items...)
 					return "POST", "work-item-moves", relocationBody(there.list.ID, impact.Revision, "", items...)
+				}},
+				{"shelve", 200, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					parent := above(l)
+					return "POST", "work-items/" + parent.ID + "/archive", `{"updatedAt":"` + written(parent.UpdatedAt) + `"}`
+				}},
+				{"bin", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					return "DELETE", "work-items/" + above(l).ID, ""
+				}},
+				{"return", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					return "POST", "trash/" + s.discard(t, s.owner, "work_item", above(l).ID) + "/restore", ""
+				}},
+				{"clear", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					return "DELETE", "trash/" + s.discard(t, s.owner, "work_item", above(l).ID), ""
 				}},
 				{"purge", 204, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
 					return "DELETE", "trash/" + s.discard(t, s.owner, "list", l.list.ID), ""

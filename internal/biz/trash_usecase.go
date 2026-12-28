@@ -3,13 +3,14 @@ package biz
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-// TrashUsecase deletes projects, folders and lists, brings them back and removes
+// TrashUsecase deletes projects, folders, lists and work items, brings them back and removes
 // them for good. It returns NotFound to anyone who is not a member and for
 // something that the actor does not reach, as Decision.Reaches describes. Where
 // the actor reaches it without the permission they need, it returns Forbidden. In
@@ -64,6 +65,48 @@ func (uc TrashUsecase) Delete(ctx context.Context, actor Actor, workspaceID stri
 	})
 }
 
+// DeleteWorkItem moves the work item with id to the Trash with the sub-items at any depth
+// that are not there yet. The actor needs the permission DeleteWorkItem on every one, but no
+// view of the work item with id, see ReachedWorkItem.Viewable. An archived work item and an
+// archived project permit it. DeleteWorkItem returns NotFound and Forbidden about the work
+// item, and then what readAlong does.
+func (uc TrashUsecase) DeleteWorkItem(ctx context.Context, actor Actor, workspaceID, id string) (err error) {
+	id = strings.ToLower(id)
+	details := map[string]any{"item_id": id}
+	event := AuditEvent{Action: AuditWorkItemDelete, TargetType: TargetWorkspace, TargetID: workspaceID, Details: details}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	deletionID, err := uuid.NewV7()
+	if err != nil {
+		return err
+	}
+	return uc.Repo.WithTrashTransaction(ctx, func(w TrashWriter) error {
+		workspace, err := lockBranch(ctx, w, actor, workspaceID, id)
+		if err != nil {
+			return err
+		}
+		item, err := w.WorkItem(ctx, workspace.ID, id)
+		if err != nil {
+			return err
+		}
+		details["project_id"] = item.ProjectID
+		if err := RequireActions(ctx, w, actor, workspace.ID, item.resource(), Action{Permission: DeleteWorkItem}); err != nil {
+			return err
+		}
+		along, err := readAlong(ctx, w, actor, workspace.ID, id, DeleteWorkItem, func(WorkItem) bool { return true })
+		if err != nil {
+			return err
+		}
+		d := Deletion{ID: deletionID.String(), WorkspaceID: workspace.ID, ProjectID: item.ProjectID, Kind: TrashedWorkItem, ResourceID: item.ID,
+			DeletedBy: actor.UserID, DeletedAt: time.Now().UTC()}
+		recorded, err := w.TrashWorkItems(ctx, d, append(along, item.ID))
+		if err != nil {
+			return err
+		}
+		details["deletion_id"] = d.ID
+		return announceActivities(ctx, w, uc.Outbox, workspace.ID, recorded)
+	})
+}
+
 // Items returns limit of the deletions that the actor may restore or purge after
 // offset, the latest first, and how many there are. That needs the permission to
 // delete the kind or PurgeTrash.
@@ -98,7 +141,8 @@ func (uc TrashUsecase) Items(ctx context.Context, actor Actor, workspaceID strin
 }
 
 // trashItems returns those of resources that the user reaches and may delete or
-// purge. s covers the workspace with its Trash.
+// purge. A work item is there even when they lack the right to something that went with it.
+// s covers the workspace with its Trash.
 func (s AccessState) trashItems(userID string, resources []TrashedResource, days int) []TrashItem {
 	// parents tells where the user may restore something to.
 	type destination struct {
@@ -117,13 +161,18 @@ func (s AccessState) trashItems(userID string, resources []TrashedResource, days
 	}
 	var items []TrashItem
 	for _, r := range resources {
-		decision := s.Decide(userID, r.scopeID())
-		mayDelete, mayPurge := decision.Allows(r.Kind.operations().delete), decision.Allows(PurgeTrash)
-		if !decision.Reaches() || !mayDelete && !mayPurge {
+		decision, does := s.decideOnTrashed(userID, r), r.Kind.operations()
+		mayDelete, mayPurge := decision.Allows(does.delete), decision.Allows(PurgeTrash)
+		if !s.reaches(userID, r) || !mayDelete && !mayPurge {
 			continue
 		}
-		items = append(items, TrashItem{TrashedResource: r, ProjectReached: s.Decide(userID, r.ProjectID).Reaches(), PurgeAt: r.purgeAt(days),
-			CanRestore: mayDelete && (r.Kind == TrashedProject || parents[destination{r.ProjectID, r.Kind}]), CanPurge: mayPurge})
+		item := TrashItem{TrashedResource: r, ProjectReached: s.Decide(userID, r.ProjectID).Reaches(), PurgeAt: r.purgeAt(days),
+			CanRestore: mayDelete && (r.Kind == TrashedProject || parents[destination{r.ProjectID, r.Kind}]), CanPurge: mayPurge}
+		if r.Kind == TrashedWorkItem {
+			item.CanRestore = s.requireTrashedItems(userID, r, does.delete, does.create) == nil
+			item.CanPurge = s.requireTrashedItems(userID, r, PurgeTrash) == nil
+		}
+		items = append(items, item)
 	}
 	return items
 }
@@ -153,13 +202,20 @@ func (s AccessState) projectOf(scopeID string) string {
 //
 // Restore needs the permission to delete the kind where it was, and to create it at
 // the parent. It returns RestoreParentUnavailable when the parent is in the Trash,
-// ProjectArchived, and UnknownParent as Create does and when a project is given a
-// parent.
+// ProjectArchived, and UnknownParent as Create does and when a project or work item is
+// given a parent.
+//
+// A work item returns to its list with the sub-items that went with it. That needs
+// DeleteWorkItem on each and CreateWorkItem at their lists, or fails as requireTrashedItems
+// does. It returns RestoreParentUnavailable while the list of one of them is in the Trash.
 func (uc TrashUsecase) Restore(ctx context.Context, actor Actor, workspaceID, deletionID string, parentID *string) (err error) {
 	parentID = lowered(parentID)
 	return uc.change(ctx, actor, workspaceID, deletionID, AuditTrashRestore, func(w TrashWriter, state AccessState, r TrashedResource, details map[string]any) error {
 		if parentID != nil {
 			details["parent_id"] = *parentID
+		}
+		if r.Kind == TrashedWorkItem {
+			return uc.restoreWorkItems(ctx, w, actor, state, r, parentID)
 		}
 		if !state.Decide(actor.UserID, r.scopeID()).Allows(r.Kind.operations().delete) {
 			return Forbidden
@@ -205,6 +261,33 @@ func (uc TrashUsecase) Restore(ctx context.Context, actor Actor, workspaceID, de
 	})
 }
 
+// restoreWorkItems is Restore for a TrashedWorkItem. state covers the workspace with its
+// Trash.
+func (uc TrashUsecase) restoreWorkItems(ctx context.Context, w TrashWriter, actor Actor, state AccessState, r TrashedResource, parentID *string) error {
+	does := r.Kind.operations()
+	if err := state.requireTrashedItems(actor.UserID, r, does.delete, does.create); err != nil {
+		return err
+	}
+	if parentID != nil && *parentID != "" {
+		return UnknownParent
+	}
+	if slices.ContainsFunc(r.Items, func(i TrashedItem) bool { return i.ListTrashed }) {
+		return RestoreParentUnavailable
+	}
+	project, err := w.Project(ctx, r.WorkspaceID, r.ProjectID)
+	if err != nil {
+		return err
+	}
+	if err := project.requireActive(); err != nil {
+		return err
+	}
+	recorded, err := w.UntrashWorkItems(ctx, r.Deletion, actor.UserID, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	return announceActivities(ctx, w, uc.Outbox, r.WorkspaceID, recorded)
+}
+
 // requireRestorable returns nil when the user may restore n to its ParentID. s
 // covers the workspace with its Trash. It fails as TrashUsecase.Restore describes.
 func (s AccessState) requireRestorable(userID string, n Node) error {
@@ -228,11 +311,16 @@ func (s AccessState) requireRestorable(userID string, n Node) error {
 }
 
 // Purge removes what the deletion took for good, and everything else that is
-// still in it. It needs PurgeTrash there. A work item elsewhere that loses its parent
-// becomes top-level.
+// still in it. It needs PurgeTrash there. With a work item go only the sub-items that went
+// to the Trash with it, on which PurgeTrash and the view are needed too, or it fails as
+// requireTrashedItems does. A work item elsewhere that loses its parent becomes top-level.
 func (uc TrashUsecase) Purge(ctx context.Context, actor Actor, workspaceID, deletionID string) error {
 	return uc.change(ctx, actor, workspaceID, deletionID, AuditTrashPurge, func(w TrashWriter, state AccessState, r TrashedResource, _ map[string]any) error {
-		if !state.Decide(actor.UserID, r.scopeID()).Allows(PurgeTrash) {
+		if r.Kind == TrashedWorkItem {
+			if err := state.requireTrashedItems(actor.UserID, r, PurgeTrash); err != nil {
+				return err
+			}
+		} else if !state.Decide(actor.UserID, r.scopeID()).Allows(PurgeTrash) {
 			return Forbidden
 		}
 		return uc.purge(ctx, w, r.Deletion, actor.UserID)
@@ -271,7 +359,7 @@ func (uc TrashUsecase) change(ctx context.Context, actor Actor, workspaceID, id 
 		if err != nil {
 			return err
 		}
-		if !state.Decide(actor.UserID, r.scopeID()).Reaches() {
+		if !state.reaches(actor.UserID, r) {
 			return NotFound
 		}
 		return apply(w, state, r, event.Details)

@@ -693,14 +693,15 @@ A project arranges its lists in folders of any depth. The paths follow
 
 #### Trash
 
-A deletion moves a project, folder or list to the Trash with everything in it. It can be restored until the
+A deletion moves a project, folder or list to the Trash with everything in it, and a work item with its sub-items. It can be restored until the
 retention of the workspace is over or somebody purges it. The paths follow `/api/v1/workspaces/{workspaceId}`.
 
 | Operation | Permission | Does |
 | --- | --- | --- |
 | `DELETE …/projects/{projectId}`, `…/folders/{folderId}`, `…/lists/{listId}` | `project.delete`, `folder.delete` or `list.delete` there | Moves it to the Trash |
+| `DELETE …/work-items/{itemId}` | `work_item.delete` on it and each sub-item | Moves it to the Trash |
 | `GET …/trash` | Member | Lists the deletions that the caller may restore or purge, the latest first |
-| `POST …/trash/{deletionId}/restore` with `{"parentId": "<folder ID>"}` | That of the deletion, and `folder.create` or `list.create` at the parent | Brings it back. Without `parentId` it returns to its former place |
+| `POST …/trash/{deletionId}/restore` with `{"parentId": "<folder ID>"}` | That of the deletion, and `folder.create` or `list.create` at the parent, or `work_item.create` at the list | Brings it back. Without `parentId` it returns to its former place |
 | `DELETE …/trash/{deletionId}` | `trash.purge` there | Removes it for good |
 | `GET …/trash-settings` | Member | Shows for how many days the workspace keeps deletions, 30 at first |
 | `PATCH …/trash-settings` with `{"retentionDays": 14}` | `trash.purge` in the whole workspace | Changes that, 1 to 3650 days, also for what is in the Trash already |
@@ -717,6 +718,13 @@ retention of the workspace is over or somebody purges it. The paths follow `/api
 - A purge also removes what was deleted earlier inside. Only then are the identifiers of a project free again,
   unless it ever gave a work item a [key](#work-items). Those stay reserved for good.
 - `purgeAt` is when the cleanup removes it, see [Cleanup of the Trash](#cleanup-of-the-trash).
+- A work item is listed with its `key` for whoever may view it. A deletion, restore or purge needs its right, and the view, on every
+  work item that it takes. A sub-item without them answers 409 `WORK_ITEM_HIDDEN_SUB_ITEMS`, which does not say which.
+  The history of each gets an entry `deleted` or `restored`. One that went with its list gets none.
+- A work item returns to its own list. While that is in the Trash, or the list of a sub-item that comes along, the restore
+  answers 409 `RESTORE_PARENT_UNAVAILABLE`.
+- A purge of a work item leaves alone what was deleted separately. When a purged list held only a part of a deletion, the rest
+  stays in the Trash with deletions of its own, as old as the former one.
 
 A query on projects starts at `currentProjects` and one on folders and lists at `projectNodes`, in
 `internal/data`. Both leave the Trash out, and so do `ActorAccess`, `ActorWorkspaceAccess` and
@@ -856,7 +864,7 @@ A work item belongs to one list and has a key that is unique in its project, suc
 | `GET …/lists/{listId}/work-item-form` | `work_item.create` there | Shows what a new work item can be, and what it gets without a choice |
 | `GET …/lists/{listId}/assignable-members?query=ada` | Reaching the list | Lists the members who could be assigned there |
 | `POST …/work-items` with `{"listId": "<list ID>", "title": "Sign in fails"}` | `work_item.create` there, and `work_item.edit_field` for any value but the title, type and status | Creates a work item |
-| `GET …/work-items?projectId=<project ID>&listId=<list ID>&query=sign` | Member | Lists the work items that the caller may view, the newest first, without descriptions |
+| `GET …/work-items?projectId=<project ID>&listId=<list ID>&query=sign&archived=false` | Member | Lists the work items that the caller may view, the newest first, without descriptions |
 | `GET …/work-items/{itemId}` | `work_item.view` | Shows a work item |
 | `GET …/work-item-addresses/{key}` | `work_item.view` | Finds a work item by a current or former key, in any case |
 | `PATCH …/work-items/{itemId}` with `{"updatedAt": "<updatedAt>", "priorityId": "<priority ID>", "customFields": {"environment": "<option ID>"}}` | `work_item.edit_field` for each field that changes | Changes the given fields, all or none |
@@ -888,6 +896,11 @@ A work item belongs to one list and has a key that is unique in its project, suc
   `work_item.changed`, in the same transaction. Entries hold the names of their time. A change of a field that the reader
   may not view now is left out. The [audit trail](#audit-records) records only the refused attempts.
 - A key is never given twice, whatever is purged, and a former identifier of the project works in it too.
+- `POST …/work-items/{itemId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` set a work item aside and end that, with
+  `work_item.archive` on it and each sub-item that comes along, as in the [Trash](#trash). What was archived earlier keeps its
+  `archivedAt` and does not return with the rest. An archived work item is in no list without `archived=true`, but still at its key and below its
+  parent. Every change of it answers 409 `WORK_ITEM_ARCHIVED`, except a deletion, a status that changes with the workflow
+  and a move of its parent to another project.
 - A display is personal, for each workspace, and ends with the membership. `presentation` is `panel`, `modal` or `page`.
   `propertyOrder` has up to 250 keys, and one that names no property is left out of the answer. `collapsedSections` has up to 50
   names of the web application.
@@ -932,14 +945,14 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`.
 | Operation | Permission | Does |
 | --- | --- | --- |
 | `GET …/relationships` | `work_item.view` | Shows the relationships as this work item reads them, grouped by kind and direction |
-| `POST …/relationships` with `{"kindId": "<kind ID>", "direction": "outward", "itemId": "<other item ID>"}` | `work_item.view` and `work_item.edit_relationships` on both | Links the two |
+| `POST …/relationships` with `{"kindId": "<kind ID>", "direction": "outward", "itemId": "<other item ID>"}` | `work_item.edit_relationships` on both, and `work_item.view` on the other one | Links the two |
 | `DELETE …/relationships/{relationshipId}` | The same | Ends the relationship, from either work item |
 
 - With `outward` this work item reads the `name` of the kind and the other one the `inverseName`. `inward` turns that round.
 - `hiddenCount` tells how many more there are with work items that the caller may not view. Such a work item answers a change
   like one that does not exist: 400 `VALIDATION_FAILED` on `itemId`, and 404 for ending the relationship.
-- The conflicts are 409 `RELATIONSHIP_EXISTS`, for a kind that is not directional from either side, and `PROJECT_ARCHIVED` when
-  the project of one of the two is archived. A work item takes up to 200 relationships.
+- The conflicts are 409 `RELATIONSHIP_EXISTS`, for a kind that is not directional from either side, and `PROJECT_ARCHIVED` or
+  `WORK_ITEM_ARCHIVED` when one of the two or its project is archived. A work item takes up to 200 relationships.
 - A change gives both work items a later `updatedAt` and an entry in their history, `linked` or `unlinked`, with the name
   that each reads. Who may not view the other work item sees `{"isHidden": true}` in its place.
 - While one of the two is in the [Trash](#trash), the relationship is not there and meets no requirement. It returns with the
@@ -1087,7 +1100,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
   counts as an unmet `children_finished` without an `id`. A [work item](#work-items) submits one with its other changes.
 - Only direct [sub-items](#sub-items) count, each by the `effect` of its status in the workflow of its own list, whoever may
   view it. Archived ones count, and those in the Trash do not. The entry about them in `details` has `unfinishedSubItems` with
-  the `items` that the caller may view and a `hiddenCount`.
+  the first 50 `items` that the caller may view, their `total` and a `hiddenCount` of the others.
 - A name that another workflow of the workspace has answers 409 `WORKFLOW_NAME_TAKEN`, and one that another
   status of the workflow has 409 `STATUS_NAME_TAKEN`.
 - A workflow that a project or list names cannot be deleted, also when that is in the [Trash](#trash), because it can
@@ -1350,7 +1363,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, and a deletion as `deletion_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup

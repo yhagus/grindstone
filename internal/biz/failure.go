@@ -298,6 +298,11 @@ const (
 	// MoveHiddenSubItems stops a move to another project that would take a sub-item along that
 	// the actor may not view.
 	MoveHiddenSubItems Failure = "MOVE_HIDDEN_SUB_ITEMS"
+	// WorkItemArchived rejects a change of a work item that is set aside.
+	WorkItemArchived Failure = "WORK_ITEM_ARCHIVED"
+	// HiddenSubItems stops a change that takes sub-items along when the actor may not view one
+	// of them or lacks the right there. It does not say which.
+	HiddenSubItems Failure = "WORK_ITEM_HIDDEN_SUB_ITEMS"
 	// InvalidTypeReplacement rejects a replacement unless it leads from a type that a move
 	// asks about to one that the project of the destination offers.
 	InvalidTypeReplacement Failure = "INVALID_TYPE_REPLACEMENT"
@@ -438,6 +443,6 @@ func (e UnmetRequirements) Unwrap() error { return TransitionRequirementsUnmet }
 type UnconfirmedSubItems struct{ Unfinished UnfinishedSubItems }
 
 func (e UnconfirmedSubItems) Error() string {
-	return fmt.Sprintf("%s: %d unfinished", ConfirmationRequired, len(e.Unfinished.Visible)+e.Unfinished.Hidden)
+	return fmt.Sprintf("%s: %d unfinished", ConfirmationRequired, e.Unfinished.Total+e.Unfinished.Hidden)
 }
 func (e UnconfirmedSubItems) Unwrap() error { return ConfirmationRequired }

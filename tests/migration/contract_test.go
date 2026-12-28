@@ -166,7 +166,7 @@ var (
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
 		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "page.view", "page.create", "comment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
-		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.transition",
+		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
 	grantCondition       = oneOf("ALL", "CREATED_BY_ME", "ASSIGNED_TO_ME")
 	workspacePermissions = arrayOf(*object(map[string]shape{
@@ -230,7 +230,7 @@ var (
 	})
 	trashPage = object(map[string]shape{
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("project", "folder", "list"), "resourceId": id, "name": text, "projectId": id, "projectName?": text,
+			"id": id, "kind": oneOf("project", "folder", "list", "work_item"), "key?": text, "resourceId": id, "name": text, "projectId": id, "projectName?": text,
 			"deletedAt": instant, "purgeAt": instant, "canRestore": boolean, "canPurge": boolean,
 			"deletedBy?": *object(map[string]shape{"id": id, "name": text}),
 		})),
@@ -315,7 +315,7 @@ var (
 	workItemActivities = object(map[string]shape{
 		"nextCursor?": id,
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "parent_changed", "moved"), "at": instant,
+			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored"), "at": instant,
 			"actor":   *object(map[string]shape{"kind": oneOf("user"), "id?": id, "name?": text}),
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
@@ -397,7 +397,7 @@ var (
 			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED",
-			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE",
+			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
@@ -407,7 +407,7 @@ var (
 		"message": text,
 		"details?": arrayOf(*object(map[string]shape{"field": text, "errors": arrayOf(text),
 			"requirement?":        *object(map[string]shape{"id?": id, "kind": requirementKind, "key?": text, "name?": text, "isHidden": boolean}),
-			"unfinishedSubItems?": *object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "hiddenCount": integer})})),
+			"unfinishedSubItems?": *object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "total": integer, "hiddenCount": integer})})),
 	})
 )
 
@@ -533,9 +533,10 @@ var operations = map[string]operation{
 	"TreeService_RestrictFolder": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}/restriction", status: 200, reply: nodeView, request: restriction},
 	"TreeService_MoveList":       {method: "POST", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/move", status: 200, reply: nodeView, request: nodePlace},
 
-	"TrashService_DeleteProject": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}", status: 204},
-	"TrashService_DeleteFolder":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 204},
-	"TrashService_DeleteList":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 204},
+	"TrashService_DeleteProject":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}", status: 204},
+	"TrashService_DeleteFolder":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 204},
+	"TrashService_DeleteList":     {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 204},
+	"TrashService_DeleteWorkItem": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}", status: 204},
 	"TrashService_ListTrash": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/trash", status: 200, reply: trashPage,
 		query: map[string]shape{"page": integer, "limit": integer}},
 	"TrashService_RestoreDeletion": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/trash/{deletionId}/restore", status: 204,
@@ -609,7 +610,7 @@ var operations = map[string]operation{
 		reply: object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "name": text, "email": text})), "total": integer, "page": integer, "limit": integer}),
 		query: map[string]shape{"query": text, "page": integer, "limit": integer}},
 	"WorkItemService_ListWorkItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 200, reply: workItemPage,
-		query: map[string]shape{"projectId": id, "listId": id, "query": text, "page": integer, "limit": integer}},
+		query: map[string]shape{"projectId": id, "listId": id, "query": text, "archived": boolean, "page": integer, "limit": integer}},
 	"WorkItemService_CreateWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 201, reply: workItemView,
 		request: object(map[string]shape{"listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id),
 			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text, "draftId?": id})},
@@ -621,6 +622,10 @@ var operations = map[string]operation{
 			"statusId?": id, "expectedStatusId?": id, "confirmed?": boolean})},
 	"WorkItemService_ChangeWorkItemParent": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent", status: 200, reply: workItemView,
 		request: object(map[string]shape{"updatedAt": instant, "parentId": text})},
+	"WorkItemService_ArchiveWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/archive", status: 200, reply: workItemView,
+		request: object(map[string]shape{"updatedAt": instant})},
+	"WorkItemService_UnarchiveWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/unarchive", status: 200, reply: workItemView,
+		request: object(map[string]shape{"updatedAt": instant})},
 	"WorkItemService_ListSubItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/sub-items", status: 200,
 		reply: object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "page": integer, "limit": integer, "hiddenCount": integer, "finishedCount": integer}),
 		query: map[string]shape{"page": integer, "limit": integer}},
@@ -1143,7 +1148,7 @@ func testResponses(t *testing.T, base, inbox string) {
 
 	// Folders and lists of the project.
 	changing := func(from any, members string) string {
-		return `{"updatedAt":"` + field(t, from, "updatedAt") + `",` + members + `}`
+		return strings.TrimSuffix(`{"updatedAt":"`+field(t, from, "updatedAt")+`",`+members, ",") + `}`
 	}
 	folder, _ := c.ok(t, "TreeService_CreateFolder", request{token: owner, params: projectID, body: `{"name":"Folder"}`})
 	folderID := []string{workspaceID[0], field(t, folder, "id")}
@@ -1411,6 +1416,21 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkItemService_ChangeWorkItemParent", request{token: owner, params: nestedID, body: changing(freed, `"parentId":"`+nestedID[1]+`"`)}, 409, "WORK_ITEM_CYCLE")
 	c.fail(t, "WorkItemService_ChangeWorkItemParent", request{token: owner, params: nestedID}, 400, "VALIDATION_FAILED", "parentId", "updatedAt")
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
+
+	// The archive and the Trash.
+	shelving := request{token: owner, params: nestedID, body: changing(freed, "")}
+	shelved, _ := c.ok(t, "WorkItemService_ArchiveWorkItem", shelving)
+	c.fail(t, "WorkItemService_ArchiveWorkItem", shelving, 409, "WORK_ITEM_CHANGED")
+	c.fail(t, "WorkItemService_ArchiveWorkItem", request{token: owner, params: nestedID, body: changing(shelved, "")}, 409, "WORK_ITEM_ARCHIVED")
+	c.fail(t, "WorkItemService_ArchiveWorkItem", request{token: owner, params: nestedID}, 400, "VALIDATION_FAILED", "updatedAt")
+	c.ok(t, "WorkItemService_ListWorkItems", request{token: owner, params: workspaceID, query: "?archived=true"})
+	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: nestedID, query: "?limit=1"})
+	c.ok(t, "WorkItemService_UnarchiveWorkItem", request{token: owner, params: nestedID, body: changing(shelved, "")})
+	c.fail(t, "WorkItemService_UnarchiveWorkItem", request{token: owner, params: nestedID}, 400, "VALIDATION_FAILED", "updatedAt")
+	c.ok(t, "TrashService_DeleteWorkItem", request{token: owner, params: nestedID})
+	c.fail(t, "TrashService_DeleteWorkItem", request{token: owner, params: nestedID}, 404, "NOT_FOUND")
+	deletedItem, _ := c.ok(t, "TrashService_ListTrash", request{token: owner, params: workspaceID, query: "?page=1&limit=1"})
+	c.ok(t, "TrashService_RestoreDeletion", request{token: owner, params: []string{workspaceID[0], field(t, deletedItem.(map[string]any)["items"].([]any)[0], "id")}})
 
 	// A move to another project, with every decision that one can need.
 	moveField, _ := c.ok(t, "CustomFieldService_CreateCustomField", request{token: owner, params: workspaceID, body: `{"key":"phase","name":"Phase","type":"text"}`})

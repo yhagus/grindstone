@@ -1,34 +1,35 @@
 <script setup lang="ts">
-import type { WorkItemLayoutControl, WorkItemLayoutProps } from "~/utils/workItemLayouts";
+import type {
+  WorkItemLayoutControl,
+  WorkItemLayoutProps,
+  WorkItemPlace,
+} from "~/utils/workItemLayouts";
 
-/** Shows the work items as rows, in pages or one group below the other. The address keeps the page. */
+/** Shows the work items as rows, all below each other or in groups that the user can close. */
 const props = defineProps<WorkItemLayoutProps>();
-const emit = defineEmits<{ shown: [items: readonly WorkItem[]]; failed: [error: unknown] }>();
+const emit = defineEmits<{
+  shown: [places: readonly WorkItemPlace[]];
+  failed: [error: unknown];
+  refused: [fields: readonly string[]];
+}>();
 defineSlots<{ failure(): unknown; empty(): unknown }>();
 
-const ITEM_CLASS = "py-2 hover:bg-accent";
-
-const route = useRoute();
-const router = useRouter();
-const id = useId();
-const queryWorkItems = useWorkItemQuery(props.workspaceId);
 const control = useTemplateRef<WorkItemLayoutControl>("control");
+const rows = useTemplateRef("rows");
+const heldPlace = ref<string>();
 
-const page = computed<number>({
-  get: () => {
-    const asked = Number(route.query.page);
-    return Number.isInteger(asked) && asked > 1 ? asked : 1;
+const closedGroups = shallowRef<ReadonlySet<string>>(new Set());
+watch(
+  () => props.groupBy,
+  () => {
+    closedGroups.value = new Set();
   },
-  set: (chosen) => {
-    void router.replace({
-      query: { ...route.query, page: chosen > 1 ? String(chosen) : undefined },
-    });
-  },
-});
-const load = computed(() => {
-  const { query } = props;
-  return createCursorPages((part) => queryWorkItems({ ...query, ...part }));
-});
+);
+function toggle(groupValue: string): void {
+  const { value: closed } = closedGroups;
+  const others = [...closed].filter((value) => value !== groupValue);
+  closedGroups.value = new Set(closed.has(groupValue) ? others : [...closed, groupValue]);
+}
 
 const shownProperties = computed(
   () =>
@@ -39,57 +40,41 @@ const shownProperties = computed(
 defineExpose({
   showFirstPage: async () => control.value?.showFirstPage(),
   checkAgain: async () => control.value?.checkAgain(),
+  replaceItem: (item: WorkItem) => control.value?.replaceItem(item),
+  forgetItem: (itemId: string) => control.value?.forgetItem(itemId),
+  hasMoreAfter: (placeKey: string) => control.value?.hasMoreAfter(placeKey) ?? false,
+  loadMoreAfter: async (placeKey: string) => control.value?.loadMoreAfter(placeKey),
+  holdPlace(placeKey: string | undefined) {
+    heldPlace.value = placeKey;
+    control.value?.holdPlace?.(placeKey);
+  },
+  revealPlace: async (placeKey: string) => rows.value?.reveal(placeKey),
 });
 </script>
 
 <template>
   <WorkItemGroups
-    v-if="groupBy"
     v-bind="props"
     :key="groupBy"
     ref="control"
+    :closed-groups="closedGroups"
     @shown="emit('shown', $event)"
     @failed="emit('failed', $event)"
+    @refused="emit('refused', $event)"
   >
-    <template #default="{ groups }">
-      <section v-for="group in groups" :key="group.value" :aria-labelledby="`${id}-${group.value}`">
-        <h3 class="flex min-h-9 items-center gap-2 py-1 text-xs font-medium">
-          <WorkItemGroupName :id="`${id}-${group.value}`" :group="group" />
-          <WorkItemGroupCount :count="group.count" />
-        </h3>
-        <WorkItemGroupItems
-          v-slot="{ item }"
-          :group="group"
-          class="divide-y border-y"
-          :item-class="ITEM_CLASS"
-        >
-          <WorkItemEntry :item="item" :properties="shownProperties" />
-        </WorkItemGroupItems>
-      </section>
+    <template #default="{ groups, loadMore }">
+      <WorkItemRows
+        ref="rows"
+        :groups="groups"
+        :is-grouped="groupBy !== ''"
+        :properties="shownProperties"
+        :closed-groups="closedGroups"
+        :held-place="heldPlace"
+        @toggle="toggle"
+        @more="loadMore"
+      />
     </template>
     <template #failure><slot name="failure" /></template>
     <template #empty><slot name="empty" /></template>
   </WorkItemGroups>
-  <PagedList
-    v-else
-    ref="control"
-    v-model:page="page"
-    :name="name"
-    :load="load"
-    empty=""
-    refresh-on-return
-    @shown="emit('shown', $event)"
-    @failed="emit('failed', $event)"
-  >
-    <template v-if="isRefused" #failure><slot name="failure" /></template>
-    <template #summary="{ total }"><WorkItemTotal :total="total" /></template>
-    <template #empty><slot name="empty" /></template>
-    <template #rows="{ items }">
-      <ul class="divide-y border-y">
-        <li v-for="item in items" :key="item.id" :class="ITEM_CLASS">
-          <WorkItemEntry :item="item" :properties="shownProperties" />
-        </li>
-      </ul>
-    </template>
-  </PagedList>
 </template>

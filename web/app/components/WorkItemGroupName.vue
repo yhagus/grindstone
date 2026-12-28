@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The name of a group, as a status where that is what groups the work items. */
-defineProps<{ group: WorkItemGroup }>();
+defineProps<{ group: Pick<WorkItemGroup, "name" | "color" | "status"> }>();
 </script>
 
 <template>

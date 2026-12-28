@@ -34,7 +34,10 @@ function show(changed: readonly string[] | undefined): void {
 const names = computed(() => new Map(fields.value?.map(({ key, name }) => [key, name])));
 const chosen = computed(() => shown.value ?? props.standard);
 const items = computed(() => chosen.value.map((key) => ({ id: key, label: nameProperty(key) })));
-const unused = computed(() => LISTED_PROPERTIES.filter((key) => !chosen.value.includes(key)));
+const unused = computed(() => {
+  const customKeys = fields.value?.filter(({ custom }) => custom).map(({ key }) => key) ?? [];
+  return [...LISTED_PROPERTIES, ...customKeys].filter((key) => !chosen.value.includes(key));
+});
 
 function nameProperty(key: string): string {
   return names.value.get(key) ?? filterTexts.value.unavailableField(key);
@@ -84,9 +87,6 @@ async function reset(): Promise<void> {
       <template #below="{ item }">
         <p v-if="isBroken(item.id)" class="text-sm text-destructive">
           {{ messages.properties.unavailable }}
-        </p>
-        <p v-else-if="!isListedProperty(item.id)" class="text-sm text-muted-foreground">
-          {{ messages.properties.notListed }}
         </p>
       </template>
     </ArrangeableList>

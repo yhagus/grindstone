@@ -62,8 +62,15 @@ export type FocusField = (field: keyof WorkItemValues) => void;
  * The open work item, found by its current or a former key. This is the only place that holds it, for a
  * page as for a panel: `<WorkItemDetails>` shows it. One `updatedAt` covers all fields. When the API
  * answers `WORK_ITEM_CHANGED`, the current state is loaded, and each field puts its own unsaved edit on top.
+ *
+ * A cell of a list knows its work item already and gives it with `readKnown`. Nothing is loaded then before a
+ * change needs it, and a newer state in the list counts here too.
  */
-export function useOpenWorkItem(workspaceId: string, readKey: () => string): OpenWorkItem {
+export function useOpenWorkItem(
+  workspaceId: string,
+  readKey: () => string,
+  readKnown?: () => WorkItem,
+): OpenWorkItem {
   const { $api, payload } = useNuxtApp();
   const { tree } = useWorkspaceTree();
   const address = computed(() => readKey().toUpperCase());
@@ -102,6 +109,7 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
         throw failure;
       }
     },
+    { immediate: !readKnown },
   );
 
   // Nuxt keeps the answer for the previous address until the next one arrives. It still counts when only
@@ -110,6 +118,17 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     const found = data.value;
     return isAnswerFor(address.value, found) ? found.item : undefined;
   });
+
+  if (readKnown) {
+    watch(
+      readKnown,
+      (known) => {
+        if (item.value && !isLaterState(known, item.value)) return;
+        data.value = { address: address.value, item: known };
+      },
+      { immediate: true },
+    );
+  }
 
   // The API refuses a key that no work item can have as invalid.
   const isUnavailable = computed(

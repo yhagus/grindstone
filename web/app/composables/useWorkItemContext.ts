@@ -1,8 +1,11 @@
+import type { components } from "~/generated/api";
+
 /** What the page around a layout knows of its work items, and what the user does with them there. */
 export interface WorkItemContext {
-  /** The one that the keyboard is at, or that is open. */
-  isSelected(itemId: string): boolean;
-  select(itemId: string): void;
+  workspace: ComputedRef<components["schemas"]["v1WorkspaceView"]>;
+  /** Whether the keyboard is at the place, or its work item is open. */
+  isSelected(placeKey: string): boolean;
+  select(placeKey: string): void;
   /** Whether the user can choose it, to do something with several at once. */
   canChoose(item: WorkItem): boolean;
   isChosen(itemId: string): boolean;
@@ -10,10 +13,18 @@ export interface WorkItemContext {
   setChosen(items: readonly WorkItem[], isChosen: boolean): void;
   /** Names and colors by ID, for the types and the priorities. */
   catalog: Readonly<Ref<ReadonlyMap<string, { name: string; color: string }>>>;
+  /** The name of a standard or custom field. */
+  nameProperty(key: string): string;
+  /** The value of a property for reading, or `undefined` without one. */
+  describeProperty(item: WorkItem, key: string): string | undefined;
+  /** Whether to offer a change of the property. The API checks every change itself. */
+  canEditProperty(item: WorkItem, key: string): boolean;
+  /** Shows a newer state of a work item everywhere on the page. */
+  replaceItem(item: WorkItem): void;
+  /** Takes out a work item that is gone for the user, and moves the focus to the next one. */
+  leaveOutItem(itemId: string): void;
   /** By ID, once they are loaded, which happens only while labels are visible. */
   labels: Readonly<Ref<ReadonlyMap<string, FieldChoice>>>;
-  /** `undefined` for a list or project that the user cannot open. */
-  findPlaceName(id: string): string | undefined;
   /** The statuses of that list in their order, also those without work items. */
   statuses: ComputedRef<readonly WorkflowStatus[]>;
 }

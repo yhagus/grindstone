@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import type { WorkItemLayoutControl, WorkItemLayoutProps } from "~/utils/workItemLayouts";
+import type {
+  WorkItemLayoutControl,
+  WorkItemLayoutProps,
+  WorkItemPlace,
+} from "~/utils/workItemLayouts";
 
 /** Shows the work items as cards in one column for each group, by status until somebody chooses a field. */
 const props = defineProps<WorkItemLayoutProps>();
-const emit = defineEmits<{ shown: [items: readonly WorkItem[]]; failed: [error: unknown] }>();
+const emit = defineEmits<{
+  shown: [places: readonly WorkItemPlace[]];
+  failed: [error: unknown];
+  refused: [fields: readonly string[]];
+}>();
 defineSlots<{ failure(): unknown; empty(): unknown }>();
 
 const id = useId();
@@ -20,6 +28,10 @@ const shownProperties = computed(
 defineExpose({
   showFirstPage: async () => control.value?.showFirstPage(),
   checkAgain: async () => control.value?.checkAgain(),
+  replaceItem: (item: WorkItem) => control.value?.replaceItem(item),
+  forgetItem: (itemId: string) => control.value?.forgetItem(itemId),
+  hasMoreAfter: (placeKey: string) => control.value?.hasMoreAfter(placeKey) ?? false,
+  loadMoreAfter: async (placeKey: string) => control.value?.loadMoreAfter(placeKey),
 });
 
 function columnTone({ status, color }: WorkItemGroup) {
@@ -51,8 +63,9 @@ function columnTone({ status, color }: WorkItemGroup) {
     :statuses="field === 'status' ? statuses : undefined"
     @shown="emit('shown', $event)"
     @failed="emit('failed', $event)"
+    @refused="emit('refused', $event)"
   >
-    <template #default="{ groups }">
+    <template #default="{ groups, loadMore }">
       <div v-if="groups.length > 0" class="flex items-start gap-2 overflow-x-auto pb-4">
         <section
           v-for="group in groups"
@@ -66,12 +79,13 @@ function columnTone({ status, color }: WorkItemGroup) {
             <WorkItemGroupCount :count="group.count" />
           </h3>
           <WorkItemGroupItems
-            v-slot="{ item }"
+            v-slot="{ item, placeKey }"
             :group="group"
+            :load-more="loadMore"
             class="space-y-2 pb-2"
             item-class="min-h-10 rounded-xl bg-card p-3 shadow-rest transition-shadow hover:shadow-raised has-aria-[current=true]:ring-1 has-aria-[current=true]:ring-primary"
           >
-            <WorkItemEntry :item="item" :properties="shownProperties" is-card />
+            <WorkItemEntry :item="item" :place-key="placeKey" :properties="shownProperties" />
           </WorkItemGroupItems>
         </section>
       </div>

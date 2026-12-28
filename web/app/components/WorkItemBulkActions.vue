@@ -10,7 +10,7 @@ import { workItemTaskMessages } from "~/messages/workItemTasks";
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
   selection: WorkItemSelection;
-  /** The work items on the open page of the list that can be chosen. */
+  /** The loaded work items of the list that can be chosen. */
   selectable: readonly WorkItem[];
   rights: WorkItemRights;
   /** The one that is open beside the list, whose edits are saved first. */
@@ -31,7 +31,9 @@ const outcome = shallowRef<MoveOutcome>();
 const taskOutcome = shallowRef<TaskOutcome>();
 const immovable = computed(() => chosen.value.filter((item) => !canMoveItem(tree.value, item)));
 const isPageChosen = computed({
-  get: () => props.selectable.length > 0 && props.selectable.every(({ id }) => isChosen(id)),
+  get: () =>
+    props.selectable.length > 0 &&
+    (isFull.value || props.selectable.every(({ id }) => isChosen(id))),
   set: (isChosenNow) => setChosen(props.selectable, isChosenNow),
 });
 const openKey = computed(() => props.openItem?.item.value?.key ?? "");

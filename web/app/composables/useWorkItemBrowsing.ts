@@ -1,20 +1,35 @@
+import type { WorkItemPlace } from "~/utils/workItemLayouts";
+
 interface WorkItemBrowsing {
   /** The key in the address. It can be a former one, or one that nobody has. */
   openKey: ComputedRef<string | undefined>;
-  selectedId: Readonly<Ref<string | undefined>>;
-  select(itemId: string): void;
+  /** The key of the place that the keyboard is at. */
+  selectedKey: Readonly<Ref<string | undefined>>;
+  select(placeKey: string): void;
+  /** Goes to what is now where the selected work item was, after that is gone. */
+  returnToPlace(): Promise<void>;
   navigation: ComputedRef<WorkItemNavigation>;
+}
+
+/** What the browsing needs from the layout that shows the work items. */
+interface BrowsedLayout {
+  hasMoreAfter(placeKey: string): boolean;
+  loadMoreAfter(placeKey: string): Promise<void>;
+  /** Brings the place in sight. */
+  revealPlace(placeKey: string): Promise<void>;
+  /** Moves the focus to the place, or to the list without one. */
+  focusPlace(placeKey: string | undefined): Promise<void>;
 }
 
 /**
  * Opens the work items of a list over the page that shows it, and moves through them. The address names the
- * open one as `?item=<key>`, so that a reload and a link show the same. `items` are those on the page of the
- * list. `focusItem` moves the focus to one of them, or to the list when it is not there.
+ * open one as `?item=<key>`, so that a reload and a link show the same. `places` has the loaded ones in the
+ * order in which the keyboard goes through them.
  */
 export function useWorkItemBrowsing(
   workspaceId: string,
-  items: Readonly<Ref<readonly WorkItem[]>>,
-  focusItem: (itemId: string | undefined) => void,
+  places: Readonly<Ref<readonly WorkItemPlace[]>>,
+  layout: BrowsedLayout,
 ): WorkItemBrowsing {
   const route = useRoute();
   const router = useRouter();
@@ -22,8 +37,10 @@ export function useWorkItemBrowsing(
   const { display, changeDisplay } = useWorkItemDisplay(workspaceId);
   loadWorkItemDisplay(workspaceId);
 
-  const selectedId = ref<string>();
-  const selected = computed(() => items.value.find(({ id }) => id === selectedId.value));
+  const selectedKey = ref<string>();
+  /** Where the selected place is, or was before it was gone. */
+  let selectedIndex = 0;
+  const selected = computed(() => places.value.find(({ key }) => key === selectedKey.value));
   const openKey = computed(() => {
     const { item } = route.query;
     return typeof item === "string" && item !== "" ? item : undefined;
@@ -33,29 +50,61 @@ export function useWorkItemBrowsing(
     return hasRoom.value ? display.value.presentation : "screen";
   });
 
+  /** Follows the open work item, and a selected one that belongs to another group now. */
+  function findCurrentPlace(): WorkItemPlace | undefined {
+    const key = openKey.value?.toUpperCase();
+    if (key && selected.value?.item.key !== key) {
+      return places.value.find(({ item }) => item.key === key);
+    }
+    const itemId = selectedKey.value?.split("/").at(-1);
+    return selected.value ?? places.value.find(({ item }) => item.id === itemId);
+  }
+
   watch(
-    [openKey, items],
+    [openKey, places],
     () => {
-      const key = openKey.value?.toUpperCase();
-      const open = items.value.find((item) => item.key === key);
-      if (open) selectedId.value = open.id;
+      const current = findCurrentPlace();
+      if (current) select(current.key);
     },
     { immediate: true },
   );
 
-  function findNeighbour(step: -1 | 1): WorkItem | undefined {
-    if (!selected.value) return openKey.value ? undefined : items.value[0];
-    return items.value[items.value.indexOf(selected.value) + step];
+  function select(placeKey: string): void {
+    selectedKey.value = placeKey;
+    const index = places.value.findIndex(({ key }) => key === placeKey);
+    if (index >= 0) selectedIndex = index;
   }
 
-  function goTo(item: WorkItem | undefined): (() => void) | undefined {
-    if (!item) return undefined;
-    return () => {
-      // Back leads to the list from here too, not through every work item that was open.
-      if (openKey.value) return void router.replace(toOpenWorkItem(route.query, item.key));
-      selectedId.value = item.id;
-      focusItem(item.id);
-    };
+  function findNeighbour(step: -1 | 1): WorkItemPlace | undefined {
+    if (selected.value) return places.value[places.value.indexOf(selected.value) + step];
+    if (openKey.value) return undefined;
+    // What was selected is gone, so the next one is in its place.
+    const index = step === 1 ? selectedIndex : selectedIndex - 1;
+    return places.value[selectedKey.value ? index : 0];
+  }
+
+  async function goTo({ key, item }: WorkItemPlace): Promise<void> {
+    select(key);
+    if (!openKey.value) return layout.focusPlace(key);
+    // Back leads to the list from here too, not through every work item that was open.
+    await router.replace(toOpenWorkItem(route.query, item.key));
+    await layout.revealPlace(key);
+  }
+
+  function goBy(step: -1 | 1): (() => Promise<void>) | undefined {
+    const neighbour = findNeighbour(step);
+    const placeKey = selected.value?.key;
+    if (step === 1 && placeKey && layout.hasMoreAfter(placeKey)) {
+      return async () => {
+        await layout.loadMoreAfter(placeKey);
+        await nextTick();
+        // Without an answer, the user stays where they are and can try again.
+        if (layout.hasMoreAfter(placeKey)) return;
+        const next = findNeighbour(step);
+        if (next) await goTo(next);
+      };
+    }
+    return neighbour && (() => goTo(neighbour));
   }
 
   function close(): void {
@@ -70,17 +119,22 @@ export function useWorkItemBrowsing(
   watch(openKey, async (key) => {
     if (key) return;
     await nextTick();
-    focusItem(selectedId.value);
+    await returnToPlace();
   });
 
+  async function returnToPlace(): Promise<void> {
+    const place = selected.value ?? places.value[Math.min(selectedIndex, places.value.length - 1)];
+    await layout.focusPlace(selectedKey.value && place?.key);
+  }
+
   const navigation = computed((): WorkItemNavigation => {
-    const { value: item } = selected;
+    const item = selected.value?.item;
     const isOpen = openKey.value !== undefined;
     return {
       selectedId: item?.id,
       presentation: presentation.value,
-      next: goTo(findNeighbour(1)),
-      previous: goTo(findNeighbour(-1)),
+      next: goBy(1),
+      previous: goBy(-1),
       open:
         item && !isOpen ? () => void router.push(toOpenWorkItem(route.query, item.key)) : undefined,
       close: isOpen ? close : undefined,
@@ -92,11 +146,12 @@ export function useWorkItemBrowsing(
 
   return {
     openKey,
-    selectedId: readonly(selectedId),
-    select(itemId) {
+    selectedKey: readonly(selectedKey),
+    select(placeKey) {
       // The open work item stays the selected one while the focus is in the list beside it.
-      if (!openKey.value) selectedId.value = itemId;
+      if (!openKey.value) select(placeKey);
     },
+    returnToPlace,
     navigation,
   };
 }

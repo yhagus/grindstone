@@ -369,7 +369,7 @@ test("lists each workspace after a creation, a join, a rename and a departure", 
   await expect(switcher.getByRole("listitem")).toHaveText(["Atlas", "Borealis"]);
 
   await switcher.getByRole("link", { name: "Borealis" }).click();
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Aurora");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("button", { name: "Workspace: Aurora", exact: true })).toBeVisible();

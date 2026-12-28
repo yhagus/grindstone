@@ -541,7 +541,7 @@ test("loads the favorites again when the API refuses an outdated list", async ({
   await navigation.getByRole("button", { name: "Add Members to favorites" }).click();
 
   await expect(linksOf(navigation, "Favorites")).toHaveText(["Home", "Members"]);
-  await expect(navigation.getByRole("link", { name: "Settings" })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect
     .poll(async () => (await readNavigation(request, owner, workspace.id)).favorites)

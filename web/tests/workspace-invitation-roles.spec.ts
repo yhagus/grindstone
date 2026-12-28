@@ -68,7 +68,9 @@ for (const text of ACCESS_LANGUAGES) {
 
       const elsewhere = await acceptElsewhere(page, invitee, text);
       const navigation = elsewhere.getByRole("navigation");
-      await expect(navigation.getByRole("link", { name: text.settings })).toHaveCount(0);
+      await expect(navigation.getByRole("link", { name: text.settings, exact: true })).toHaveCount(
+        0,
+      );
       await navigation.getByRole("link", { name: text.access }).click();
       const access = elsewhere.getByRole("region", { name: text.ownAccess });
       await expect(access.getByRole("listitem")).toHaveText([text.permissions.invite]);

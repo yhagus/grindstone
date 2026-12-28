@@ -61,9 +61,11 @@ type ReminderPatch struct {
 func (uc ReminderUsecase) Pending(ctx context.Context, actor Actor, workspaceID, cursor string, limit int) (reminders []ShownReminder, next string, err error) {
 	var after *ReminderPosition
 	if cursor != "" {
-		if after, err = readReminderCursor(cursor); err != nil {
+		c, err := readPlaceCursor[reminderCursor](cursor)
+		if err != nil {
 			return nil, "", err
 		}
+		after = new(ReminderPosition(c))
 	}
 	err = uc.Repo.WithInboxSnapshot(ctx, func(r InboxSnapshot) error {
 		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
@@ -76,7 +78,7 @@ func (uc ReminderUsecase) Pending(ctx context.Context, actor Actor, workspaceID,
 		}
 		if len(found) > limit {
 			found = found[:limit]
-			next = reminderCursor(found[limit-1].position()).String()
+			next = writePlaceCursor(reminderCursor(found[limit-1].position()))
 		}
 		reminders, err = showReminders(ctx, r, actor, workspace.ID, found)
 		return err

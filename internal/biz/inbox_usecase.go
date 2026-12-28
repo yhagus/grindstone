@@ -2,8 +2,6 @@ package biz
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"slices"
 	"strings"
 	"time"
@@ -64,8 +62,9 @@ type InboxSnapshot interface {
 	StaffNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
 	// PlacedItems returns what decides about access to each of the work items with ids, by ID.
 	PlacedItems(ctx context.Context, ids []string) (map[string]PlacedItem, error)
-	// AttachedFiles returns the complete files among the attachments of the work item.
-	AttachedFiles(ctx context.Context, workspaceID, itemID string, ids []string) ([]NamedReference, error)
+	// AttachedFiles returns the complete files among the attachments with ids, by the ID of their
+	// work item.
+	AttachedFiles(ctx context.Context, workspaceID string, ids []string) (map[string][]NamedReference, error)
 	// InboxEntries returns the entries of the page, those with the newest notification first,
 	// without the names of fields and without excerpts.
 	InboxEntries(ctx context.Context, actor Actor, workspaceID string, page InboxPage) ([]InboxEntry, error)
@@ -98,8 +97,7 @@ type InboxEntries struct {
 	AsOf *time.Time
 }
 
-// inboxCursor is what a cursor of entries holds, which the client could read and change. It
-// gives no access: it is only a place to continue from.
+// inboxCursor is what a cursor of entries holds.
 type inboxCursor struct {
 	View InboxView `json:"view"`
 	// Until is the moment of the first page.
@@ -108,27 +106,7 @@ type inboxCursor struct {
 	ID    string    `json:"id"`
 }
 
-func (c inboxCursor) String() string {
-	// Nothing in it can fail to be JSON.
-	document, _ := json.Marshal(c)
-	return base64.RawURLEncoding.EncodeToString(document)
-}
-
-// readInboxCursor returns what String wrote for the view, or UnknownCursor.
-func readInboxCursor(cursor string, view InboxView) (inboxCursor, error) {
-	document, err := base64.RawURLEncoding.DecodeString(cursor)
-	if err != nil {
-		return inboxCursor{}, UnknownCursor
-	}
-	var c inboxCursor
-	if json.Unmarshal(document, &c) != nil || c.View != view || !datable(c.At) || !datable(c.Until) {
-		return inboxCursor{}, UnknownCursor
-	}
-	if _, valid := canonicalID(c.ID); !valid {
-		return inboxCursor{}, UnknownCursor
-	}
-	return c, nil
-}
+func (c inboxCursor) place() (time.Time, string) { return c.At, c.ID }
 
 // Entries returns limit entries of the view after the cursor, or the first ones when that is
 // empty. What arrives between two pages is on none of them, so it moves nothing. It returns
@@ -136,9 +114,12 @@ func readInboxCursor(cursor string, view InboxView) (inboxCursor, error) {
 func (uc InboxUsecase) Entries(ctx context.Context, actor Actor, workspaceID string, view InboxView, cursor string, limit int) (entries InboxEntries, err error) {
 	page := InboxPage{View: view, Limit: limit + 1, Latest: inboxLatest}
 	if cursor != "" {
-		c, err := readInboxCursor(cursor, view)
+		c, err := readPlaceCursor[inboxCursor](cursor)
 		if err != nil {
 			return InboxEntries{}, err
+		}
+		if c.View != view || !datable(c.Until) {
+			return InboxEntries{}, UnknownCursor
 		}
 		page.Until, page.After = &c.Until, &InboxPosition{At: c.At, ID: c.ID}
 	}
@@ -158,7 +139,7 @@ func (uc InboxUsecase) Entries(ctx context.Context, actor Actor, workspaceID str
 		if len(found) > limit {
 			found = found[:limit]
 			last := found[limit-1].Position
-			entries.Next = inboxCursor{View: view, Until: *entries.AsOf, At: last.At, ID: last.ID}.String()
+			entries.Next = writePlaceCursor(inboxCursor{View: view, Until: *entries.AsOf, At: last.At, ID: last.ID})
 		}
 		entries.Items = found
 		if err := remindOf(ctx, r, actor, workspace.ID, found); err != nil {
@@ -241,18 +222,16 @@ func namedFields(identities []string, defined []CustomField) []ChangedField {
 // under the same conditions as in the whole text: somebody mentioned who can view the work item,
 // and a complete file of it.
 func excerptAll(ctx context.Context, r InboxSnapshot, workspaceID string, shown []*InboxNotification) error {
+	malformed := func(id string) bool { _, valid := canonicalID(id); return !valid }
 	refs := make([]textReferences, len(shown))
-	var people, items []string
-	files := map[string][]string{}
+	var people, items, files []string
 	for i, n := range shown {
 		refs[i] = referencesIn(n.Text)
-		refs[i].mentions = slices.DeleteFunc(refs[i].mentions, func(id string) bool { _, valid := canonicalID(id); return !valid })
+		refs[i].mentions, refs[i].attachments = slices.DeleteFunc(refs[i].mentions, malformed), slices.DeleteFunc(refs[i].attachments, malformed)
 		if len(refs[i].mentions) > 0 {
 			people, items = append(people, refs[i].mentions...), append(items, n.Item.ID)
 		}
-		if len(refs[i].attachments) > 0 {
-			files[n.Item.ID] = append(files[n.Item.ID], refs[i].attachments...)
-		}
+		files = append(files, refs[i].attachments...)
 	}
 	var names []NamedReference
 	var state AccessState
@@ -269,11 +248,10 @@ func excerptAll(ctx context.Context, r InboxSnapshot, workspaceID string, shown 
 			return err
 		}
 	}
-	attached := map[string][]NamedReference{}
-	for itemID, ids := range files {
-		ids = slices.DeleteFunc(ids, func(id string) bool { _, valid := canonicalID(id); return !valid })
+	var attached map[string][]NamedReference
+	if len(files) > 0 {
 		var err error
-		if attached[itemID], err = r.AttachedFiles(ctx, workspaceID, itemID, ids); err != nil {
+		if attached, err = r.AttachedFiles(ctx, workspaceID, files); err != nil {
 			return err
 		}
 	}

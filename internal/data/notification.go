@@ -98,11 +98,15 @@ func (s *Store) PlacedItems(ctx context.Context, ids []string) (map[string]biz.P
 }
 
 // AttachedFiles implements biz.InboxSnapshot.
-func (s *Store) AttachedFiles(ctx context.Context, workspaceID, itemID string, ids []string) ([]biz.NamedReference, error) {
-	var files []biz.NamedReference
-	err := s.db.WithContext(ctx).Table("work_item_attachments AS attachment").Select("attachment.id, attachment.name").
+func (s *Store) AttachedFiles(ctx context.Context, workspaceID string, ids []string) (map[string][]biz.NamedReference, error) {
+	var rows []struct{ ItemID, ID, Name string }
+	err := s.db.WithContext(ctx).Table("work_item_attachments AS attachment").Select("attachment.item_id, attachment.id, attachment.name").
 		Joins("JOIN stored_files AS file ON file.id = attachment.file_id AND file.completed_at IS NOT NULL").
-		Where("attachment.workspace_id = ? AND attachment.item_id = ? AND attachment.id = ANY(?::uuid[])", workspaceID, itemID, anyOf(ids)).Scan(&files).Error
+		Where("attachment.workspace_id = ? AND attachment.id = ANY(?::uuid[])", workspaceID, anyOf(ids)).Scan(&rows).Error
+	files := map[string][]biz.NamedReference{}
+	for _, row := range rows {
+		files[row.ItemID] = append(files[row.ItemID], biz.NamedReference{ID: row.ID, Name: row.Name})
+	}
 	return files, err
 }
 

@@ -5037,6 +5037,47 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-item-edits": {
+      "post": {
+        "summary": "UpdateWorkItems makes the same changes to several work items, all or none.",
+        "description": "Makes the same changes to up to 100 work items of any lists and projects, all or none. Each work item needs what the change of it alone needs, judged before all of the changes, and gets its own entry in its history. A sub-item that gets statusId here counts with that status for its parent. addLabelIds, removeLabelIds, addAssigneeIds and removeAssigneeIds leave the other labels and assignees alone. The primary assignee cannot go unless primaryAssigneeId names another one or nobody. Returns the work items in the order of the request, and in changedCount how many are different now. One that the caller may not view has only its id and updatedAt. Fails with 400 VALIDATION_FAILED for a malformed request and with 409 WORK_ITEM_EDITS_REFUSED when a work item stops the change. The details name every such work item by its position, with the errorCode, and the errors, requirement or unfinishedSubItems that its change alone would get.",
+        "operationId": "WorkItemService_UpdateWorkItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateWorkItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemServiceUpdateWorkItemsBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-item-moves": {
       "post": {
         "description": "Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 WORK_ITEM_ARCHIVED for a named one and for a parent that stays in another project, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds.",
@@ -9707,6 +9748,28 @@
         "updatedAt"
       ]
     },
+    "WorkItemServiceUpdateWorkItemsBody": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1UpdateWorkItemsRequestItem"
+          },
+          "description": "Each work item once.",
+          "maxItems": 100,
+          "minItems": 1
+        },
+        "changes": {
+          "$ref": "#/definitions/v1WorkItemChanges"
+        }
+      },
+      "required": [
+        "items",
+        "changes"
+      ]
+    },
     "WorkItemTemplateServiceCreateWorkItemTemplateBody": {
       "type": "object",
       "properties": {
@@ -13765,6 +13828,52 @@
         "name"
       ]
     },
+    "v1UpdateWorkItemsRequestItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the work item that the edit started from. Send it exactly as received."
+        },
+        "expectedStatusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The status that the caller saw. Needed with status_id."
+        }
+      },
+      "description": "Item is a work item as the caller saw it.",
+      "required": [
+        "id",
+        "updatedAt"
+      ]
+    },
+    "v1UpdateWorkItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemView"
+          },
+          "description": "As UpdateWorkItem returns each of them, in the order of the request."
+        },
+        "changedCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many work items are different now."
+        }
+      },
+      "required": [
+        "items",
+        "changedCount"
+      ]
+    },
     "v1UserSessionView": {
       "type": "object",
       "properties": {
@@ -14029,6 +14138,81 @@
         "type": "string",
         "format": "uuid"
       }
+    },
+    "v1WorkItemChanges": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 500,
+          "minLength": 1
+        },
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "labelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds",
+          "description": "The only labels afterwards, up to 50. Leave it out with addLabelIds or removeLabelIds."
+        },
+        "assignees": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds",
+          "description": "The only assignees afterwards, up to 50 user IDs. Leave it out with addAssigneeIds or removeAssigneeIds."
+        },
+        "primaryAssigneeId": {
+          "type": "string",
+          "description": "One of the assignees after the change. Empty for none."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, not before the start. Empty for none."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "An http or https URL. Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Another status, by a transition that the caller holds a grant for."
+        },
+        "confirmed": {
+          "type": "boolean",
+          "description": "Whether the caller accepts unfinished sub-items."
+        },
+        "addLabelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "removeLabelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "addAssigneeIds": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds"
+        },
+        "removeAssigneeIds": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds"
+        }
+      },
+      "description": "WorkItemChanges are what several work items get. Only the fields that are present change."
     },
     "v1WorkItemDisplay": {
       "type": "object",
@@ -15433,6 +15617,7 @@
             "STATUS_EFFECT_MISMATCH",
             "MOVE_MAPPING_REQUIRED",
             "MOVE_HIDDEN_SUB_ITEMS",
+            "WORK_ITEM_EDITS_REFUSED",
             "STATUS_CHANGED",
             "TRANSITION_REQUIREMENTS_UNMET",
             "TRANSITION_CONFIRMATION_REQUIRED",
@@ -15453,19 +15638,34 @@
         },
         "details": {
           "type": "array",
-          "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise.",
+          "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise.",
           "items": {
             "type": "object",
             "properties": {
               "field": {
                 "type": "string",
-                "description": "Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept."
+                "description": "Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept. For WORK_ITEM_EDITS_REFUSED it starts with the position of the work item, such as items.2 or items.2.typeId."
               },
               "errors": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
+              },
+              "errorCode": {
+                "type": "string",
+                "enum": [
+                  "VALIDATION_FAILED",
+                  "AUTH_FORBIDDEN",
+                  "NOT_FOUND",
+                  "STATUS_CHANGED",
+                  "WORK_ITEM_CHANGED",
+                  "PROJECT_ARCHIVED",
+                  "WORK_ITEM_ARCHIVED",
+                  "TRANSITION_REQUIREMENTS_UNMET",
+                  "TRANSITION_CONFIRMATION_REQUIRED"
+                ],
+                "description": "Why the work item stops the change. Present only for WORK_ITEM_EDITS_REFUSED."
               },
               "requirement": {
                 "type": "object",

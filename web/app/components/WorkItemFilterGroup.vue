@@ -30,7 +30,9 @@ const problemId = useId();
 
 const problem = computed(() => {
   if (!props.problems.some(({ nodeId }) => nodeId === group.value.id)) return undefined;
-  return props.position ? messages.value.problems.group : messages.value.problems.whole;
+  const { group: nested, noConditions, tooLarge } = messages.value.problems;
+  if (props.position) return nested;
+  return group.value.nodes.length === 0 ? noConditions : tooLarge;
 });
 
 function placeOf(index: number): string {
@@ -100,7 +102,7 @@ async function focusNode(node: FilterNode | undefined): Promise<void> {
       </Button>
     </div>
     <p v-if="problem" :id="problemId" class="text-sm text-destructive">{{ problem }}</p>
-    <p v-if="group.nodes.length === 0" class="text-sm text-muted-foreground">
+    <p v-else-if="group.nodes.length === 0" class="text-sm text-muted-foreground">
       {{ messages.empty }}
     </p>
     <template v-for="(node, index) in group.nodes" :key="node.id">

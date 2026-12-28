@@ -42,6 +42,10 @@ export function toDeletedComment(comment: WorkItemComment): WorkItemComment {
     canEdit: false,
     canDelete: false,
     canReact: false,
+    assignment: undefined,
+    canAssign: false,
+    canComplete: false,
+    canConvert: false,
   };
 }
 

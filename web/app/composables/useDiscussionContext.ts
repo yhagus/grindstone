@@ -5,6 +5,7 @@ export type CommentOutcome = keyof typeof commentMessages.en.outcome;
 /** What every part of the discussion of the open work item shares. */
 export interface DiscussionContext {
   workspaceId: string;
+  workspaceSlug: string;
   openItem: OpenWorkItem;
   readItem: () => WorkItem;
   discussion: Discussion;

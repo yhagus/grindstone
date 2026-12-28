@@ -8,7 +8,6 @@ import { inboxMessages } from "~/messages/inbox";
  * button. Its links lead to what they are about. What a kind shows and offers on its own is in `INBOX_KINDS`.
  */
 const props = defineProps<{
-  workspaceId: string;
   workspaceSlug: string;
   entry: InboxEntry;
   latest: InboxNotification;
@@ -30,6 +29,14 @@ const isExpanded = ref(false);
 
 const name = computed(() => nameSource(props.latest));
 const kind = computed(() => INBOX_KINDS[props.latest.kind] ?? UNKNOWN_INBOX_KIND);
+/** Something newer in the entry does not take away what an earlier notification offers. */
+const offer = computed(() => {
+  for (const notification of props.entry.notifications) {
+    const actions = INBOX_KINDS[notification.kind]?.actions;
+    if (actions) return { actions, notification };
+  }
+  return undefined;
+});
 const source = computed(() => toNotificationSource(props.workspaceSlug, props.latest));
 const others = computed(() =>
   props.entry.notifications.slice(1).map((notification) => ({
@@ -121,13 +128,7 @@ function handleOpenOther(notification: InboxNotification): void {
       </template>
     </div>
     <div class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1">
-      <component
-        :is="kind.actions"
-        v-if="kind.actions"
-        :workspace-id="workspaceId"
-        :workspace-slug="workspaceSlug"
-        :notification="latest"
-      />
+      <component :is="offer.actions" v-if="offer" :notification="offer.notification" />
       <InboxActions
         :entries="[entry]"
         :view="view"

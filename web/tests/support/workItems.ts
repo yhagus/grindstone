@@ -10,6 +10,7 @@ type Schemas = components["schemas"];
 type NewItem = Omit<Schemas["WorkItemServiceCreateWorkItemBody"], "listId">;
 type NewField = Pick<Schemas["v1CustomFieldView"], "key" | "name" | "type"> & {
   config?: { options: readonly { name: string; color: string }[] };
+  isRequired?: boolean;
 };
 
 interface NewStatus {
@@ -95,14 +96,16 @@ export async function createWorkplace(
     const listId = tree.nodes.find(({ name }) => name === "Design")?.id ?? "no list Design";
 
     const customFields: Schemas["v1CustomFieldView"][] = [];
-    for (const field of fields) customFields.push(await create("custom-fields", field));
+    for (const { isRequired: _, ...field } of fields) {
+      customFields.push(await create("custom-fields", field));
+    }
     if (customFields.length > 0) {
       const place = `${root}/projects/${project.id}/fields`;
       const { revision } = await read<{ revision: string }>(`projects/${project.id}/fields`);
-      const active = customFields.map((field) => ({
+      const active = customFields.map((field, index) => ({
         fieldId: field.id,
         isEnabled: true,
-        isRequired: false,
+        isRequired: fields[index]?.isRequired ?? false,
       }));
       const activation = await request.put(place, { headers, data: { revision, fields: active } });
       expect(activation.status()).toBe(200);

@@ -1,5 +1,16 @@
 <script setup lang="ts">
-import { CircleCheck, Ellipsis, Link, Pencil, Pin, PinOff, Trash2 } from "@lucide/vue";
+import {
+  CircleCheck,
+  Ellipsis,
+  Link,
+  Pencil,
+  Pin,
+  PinOff,
+  SquarePen,
+  Trash2,
+  UserCheck,
+  UserX,
+} from "@lucide/vue";
 
 import { commentMessages } from "~/messages/comments";
 import { workItemMessages } from "~/messages/workItems";
@@ -13,7 +24,8 @@ const messages = useMessages(commentMessages);
 const itemTexts = useMessages(workItemMessages);
 const { describeApiError } = useApiErrorMessages();
 const { formatDateTime } = useDates();
-const { discussion, drafts, linkedId, openAttachment, perform } = useDiscussionContext();
+const { discussion, drafts, linkedId, openAttachment, perform, readItem } = useDiscussionContext();
+const { canCreate, openCreation } = useWorkItemCreation();
 const frame = useTemplateRef("frame");
 const menuButton = useTemplateRef("menuButton");
 const removal = useTemplateRef("removal");
@@ -41,6 +53,7 @@ const resolution = computed(() => {
 
 const isMenuOpen = ref(false);
 const isAsking = ref(false);
+const isAssigning = ref(false);
 const isRunning = ref(false);
 const failure = shallowRef<unknown>();
 const problem = computed(() => {
@@ -63,7 +76,7 @@ async function run(change: () => Promise<CommentOutcome | undefined>): Promise<v
 }
 
 const actions = computed((): TreeAction[] => {
-  const texts = messages.value.actions;
+  const { actions: texts, followUp } = messages.value;
   const { comment, thread } = props;
   return [
     ...(comment.canEdit && !isEditing.value
@@ -77,6 +90,39 @@ const actions = computed((): TreeAction[] => {
             icon: thread.isPinned ? PinOff : Pin,
             group: "place" as const,
             run: togglePin,
+          },
+        ]
+      : []),
+    ...(comment.canAssign
+      ? [
+          {
+            id: "assign",
+            label: comment.assignment ? followUp.reassign : followUp.assign,
+            icon: UserCheck,
+            group: "access" as const,
+            run: startAssigning,
+          },
+        ]
+      : []),
+    ...(comment.canAssign && comment.assignment
+      ? [
+          {
+            id: "unassign",
+            label: followUp.unassign,
+            icon: UserX,
+            group: "access" as const,
+            run: unassign,
+          },
+        ]
+      : []),
+    ...(comment.canConvert && canCreate.value
+      ? [
+          {
+            id: "convert",
+            label: followUp.convert,
+            icon: SquarePen,
+            group: "create" as const,
+            run: convert,
           },
         ]
       : []),
@@ -112,6 +158,34 @@ function toggleResolution(): Promise<void> {
     await discussion.resolve(props.thread, isResolved);
     return isResolved ? "resolved" : "reopened";
   });
+}
+
+function startAssigning(): void {
+  isAssigning.value = true;
+}
+
+function unassign(): Promise<void> {
+  return run(async () => {
+    await discussion.assign(props.comment, undefined);
+    return "unassigned";
+  });
+}
+
+function completeAssignment(isDone: boolean): Promise<void> {
+  return run(async () => {
+    await discussion.completeAssignment(props.comment, isDone);
+    return isDone ? "completed" : "uncompleted";
+  });
+}
+
+function convert(): void {
+  openCreation({ source: { itemId: readItem().id, commentId: props.comment.id } });
+}
+
+async function handleAssigningClosed(): Promise<void> {
+  isAssigning.value = false;
+  await nextTick();
+  focusMenu();
 }
 
 function react(reaction: ReactionName, isOn: boolean): Promise<void> {
@@ -217,6 +291,7 @@ async function handleEditClosed(): Promise<void> {
       :attachments="toRichTextNames(comment.attachments)"
       :open-attachment="openAttachment"
     />
+    <CommentFollowUp :comment="comment" :is-locked="isRunning" @complete="completeAssignment" />
     <div class="flex flex-wrap items-center gap-1 empty:hidden">
       <CommentReactions
         v-if="!comment.isDeleted"
@@ -238,6 +313,11 @@ async function handleEditClosed(): Promise<void> {
         {{ thread.resolvedAt ? messages.actions.reopen : messages.actions.resolve }}
       </Button>
     </div>
+    <CommentAssignmentForm
+      v-if="isAssigning && comment.canAssign"
+      :comment="comment"
+      @closed="handleAssigningClosed"
+    />
     <div
       v-if="isAsking"
       ref="removal"

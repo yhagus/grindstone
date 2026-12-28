@@ -854,7 +854,8 @@ no migration. The paths follow `/api/v1/workspaces/{workspaceId}`.
 - 409 `CUSTOM_FIELD_IN_USE` refuses to delete a field that a project or list enables, a work item has a value in or a
   transition requires, and to remove an option, narrow a limit or change a currency that a value or default needs. What is
   in the Trash counts too.
-- Deleting a field ends the grants of `work_item.view_field` and `work_item.edit_field` for its key in every role.
+- Deleting a field ends the grants of `work_item.view_field` and `work_item.edit_field` for its key in every role. A later
+  field with that key starts without them, and without what templates held for the former one.
 
 #### Work items
 
@@ -879,6 +880,10 @@ A work item belongs to one list and has a key that is unique in its project, suc
   ones from the present status that they hold a grant for.
 - A right counts for the work item as it was before the change, and for a new one with the caller as its creator. One that is
   missing refuses the whole request. A field that has the value already needs none, unless the caller may not view it.
+- Some fields are judged together: `start_date` with `due_date`, and `assignees` with `primary_assignee`. To change one of a stored
+  work item also needs `work_item.view_field` for the other one, or the answer would tell its value. Without it the answer is
+  403 for every value, and `editableFields` leaves the field out. Whoever changes a field that they may not view can
+  keep nothing there that could not be chosen now, such as an assignee who lost access.
 - Whoever holds the right for a change can make it without viewing the work item. The answer then has only `id` and
   `updatedAt`. Without the right for any part the work item does not exist for them, and with some it is 403.
 - Work starts in a status that counts as `not_started`. Only a workflow without one starts at its first status. A list
@@ -896,7 +901,8 @@ A work item belongs to one list and has a key that is unique in its project, suc
   saw. The requirements judge the values after the change, so one request can add the review link and move the work item.
 - The conflicts are 409 `STATUS_CHANGED` when the work item left `expectedStatusId`, and `WORK_ITEM_CHANGED`. Every change adds one entry to the history and an outbox event of the kind
   `work_item.changed`, in the same transaction. Entries hold the names of their time. A change of a field that the reader
-  may not view now is left out. The [audit trail](#audit-records) records only the refused attempts.
+  may not view now is left out. What a deleted custom field held is only there for those who may view every field, also
+  when another field has its key now. The [audit trail](#audit-records) records only the refused attempts.
 - A key is never given twice, whatever is purged, and a former identifier of the project works in it too.
 - `POST …/work-items/{itemId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` set a work item aside and end that, with
   `work_item.archive` on it and each sub-item that comes along, as in the [Trash](#trash). What was archived earlier keeps its
@@ -926,7 +932,7 @@ gives a right. The paths follow `/api/v1/workspaces/{workspaceId}`.
 | `PATCH …/work-item-templates/{templateId}`, `DELETE …/work-item-templates/{templateId}` | The same | Changes the given fields, or deletes the template |
 | `GET …/lists/{listId}/work-item-form?draftId=<draft ID>` or `?templateId=<template ID>` | `work_item.create` there | Shows what the draft or template offers in this list |
 
-- `values` has the members of a creation besides `listId`, each optional, and up to 256 KiB together.
+- `values` has the members of a creation besides `listId`, each optional, and up to 256 KiB together in one request.
 - Nobody but its user can reach a draft, whatever they hold, and it ends with the membership. It takes values that are not
   valid now, and stays readable when its list is gone. A member has up to 100 in a workspace.
 - One draft becomes one work item. A second submission answers 409 `WORK_ITEM_DRAFT_USED`, and a refused creation keeps the draft.
@@ -972,15 +978,16 @@ fields, status and assignees. The paths follow `/api/v1/workspaces/{workspaceId}
 | `GET …/work-items/{itemId}/sub-items` | `work_item.view` | Lists the direct sub-items that the caller may view, the oldest first |
 
 - A work item shows its `parent` with `id`, `key` and `title`, or only `{"isHidden": true}` when the caller may not view it.
-- In a list of sub-items, `hiddenCount` tells how many more there are and `finishedCount` how many of all are completed or
-  cancelled. Archived ones are among them.
+- In a list of sub-items, `finishedCount` tells how many of `total` are completed or cancelled, and `hiddenCount` how many more
+  there are that the caller may not view, without saying whether they are finished. Archived ones are among them.
 - A parent of another project and one that the caller may not view answer 400 `VALIDATION_FAILED` on `parentId`, like an
   unknown one. The work item itself and those below it answer 409 `WORK_ITEM_CYCLE`.
 - The work item and both parents get a later `updatedAt` and an entry `parent_changed` in their history, with the field `parent`
   or `sub_items`.
 - While the parent is in the [Trash](#trash), a work item shows none, and has it again when it is restored. It still counts for
-  a cycle, because it can return. Any change of the parent ends the former one, which needs no right there. A purge makes
-  what remains top-level, with an entry in its history.
+  a cycle, because it can return. Any change of the parent ends the former one, which needs no right there, and so does an
+  empty `parentId`. A purge makes what remains top-level, with an entry in its history. Archiving, deleting and moving a
+  hierarchy stop at a sub-item in the Trash: what is below that one stays where it is.
 - Unfinished sub-items decide about completing their parent, see `childrenPolicy` under [Workflows](#workflows).
 
 #### Moves
@@ -996,7 +1003,8 @@ Up to 100 work items move together to another list of the workspace, all or none
 - Within a project a work item keeps its key, its parent and its sub-items where they are. In another project it gets the next
   key there, or its former one when it was there before. Every former key leads to the work item for whoever may view it now.
 - To another project the sub-items at any depth come along to the same list and stay nested. They need the same rights, and one that the
-  caller may not view answers 409 `MOVE_HIDDEN_SUB_ITEMS`. The parent of the work item ends. Sub-items in the Trash stay
+  caller may not view answers 409 `MOVE_HIDDEN_SUB_ITEMS`. The parent of the work item ends, which answers 409 `WORK_ITEM_ARCHIVED`
+  while that is archived. Sub-items in the Trash stay
   in their project and lose their parent.
 - A preview names in `statuses` and `types` what the destination does not have. The move sends a replacement for each in
   `statusReplacements` and `typeReplacements`, by the rule for the [effect of a status](#workflows). `fields` need a value in

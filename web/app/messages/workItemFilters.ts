@@ -113,7 +113,8 @@ export const workItemFilterMessages = defineMessages({
       operator: "The field cannot be compared like this. Choose another comparison.",
       operands: "Enter or choose a value that this field can have.",
       group: "This group is empty or nested too deeply. Remove it.",
-      whole: "The filter is too large. Remove some conditions.",
+      noConditions: "The filter has no conditions. Add one, or clear the filter.",
+      tooLarge: "The filter is too large. Remove some conditions.",
       sort: "The work items cannot be sorted by this field. Choose another one.",
     },
     refused:
@@ -205,7 +206,8 @@ export const workItemFilterMessages = defineMessages({
       operator: "Bidang ini tidak dapat dibandingkan seperti ini. Pilih perbandingan lain.",
       operands: "Masukkan atau pilih nilai yang dapat dimiliki bidang ini.",
       group: "Grup ini kosong atau bertingkat terlalu dalam. Hapus grup ini.",
-      whole: "Filter ini terlalu besar. Hapus beberapa syarat.",
+      noConditions: "Filter ini tidak memiliki syarat. Tambahkan syarat, atau kosongkan filter.",
+      tooLarge: "Filter ini terlalu besar. Hapus beberapa syarat.",
       sort: "Item kerja tidak dapat diurutkan menurut bidang ini. Pilih bidang lain.",
     },
     refused:

@@ -34,6 +34,8 @@ import { submitSignInForm } from "./support/signIn";
 import { addMemberWith, assignRoles, grantOf } from "./support/workspaceRoles";
 
 const CONFIRMATIONS = "**/attachments/*/confirmation";
+/** What the API answers while the object storage is down. */
+const OUTAGE = { errorCode: "SERVICE_UNAVAILABLE", message: "Service unavailable" };
 
 /** Creates "ATL-1: Ship it" in a workspace of a new user. */
 async function createItem(request: APIRequestContext) {
@@ -197,6 +199,144 @@ for (const text of ATTACHMENT_LANGUAGES) {
 
       await expect(uploads.getByRole("alert")).toHaveText(text.quotaExceeded);
     });
+
+    test("starts anew after the reservation ended", async ({ page, request }) => {
+      const { owner, place, item } = await createItem(request);
+      await openItem(page, owner, place.workspace.slug, text);
+      const { files, uploads, choose } = attachmentsOf(page, text);
+      const requests = watchUploads(page);
+      await page.route(CONFIRMATIONS, async (route) => {
+        await cancelElsewhere(request, place, item, route.request().url().split("/").at(-2) ?? "");
+        await route.continue();
+      });
+      await chooseFiles(page, choose, [textFile("notes.txt")]);
+      await expect(uploads.getByRole("alert")).toHaveText(text.expired);
+
+      await page.unroute(CONFIRMATIONS);
+      await uploads.getByRole("button", { name: text.retry }).click();
+
+      await expect(files).toHaveCount(1);
+      expect(requests).toEqual([
+        "reservation",
+        "transfer",
+        "confirmation",
+        "reservation",
+        "transfer",
+        "confirmation",
+      ]);
+    });
+
+    test("asks before an upload is left, and does not take it to another work item", async ({
+      page,
+      request,
+    }) => {
+      const { owner, place, item } = await createItem(request);
+      await createItemIn(request, place, "Write it down");
+      await page.goto(`/${place.workspace.slug}/work-items?item=ATL-1`);
+      await submitSignInForm(page, owner, text);
+      const { files, uploads, choose } = attachmentsOf(page, text);
+      const transfers = await holdTransfers(page);
+      await chooseFiles(page, choose, [textFile("notes.txt")]);
+      await expect.poll(transfers.count).toBe(1);
+
+      const closing = page.waitForEvent("dialog");
+      await page.close({ runBeforeUnload: true });
+      const warning = await closing;
+      expect(warning.type()).toBe("beforeunload");
+      await warning.dismiss();
+
+      const other = page.getByRole("main").getByRole("link", { name: "Write it down" });
+      await other.click();
+      const question = page.getByRole("dialog", { name: text.leaveQuestion });
+      await question.getByRole("button", { name: text.stay }).click();
+      await expect(uploads).toHaveCount(1);
+      await other.click();
+      await question.getByRole("button", { name: text.leave }).click();
+
+      await expect(page.getByRole("heading", { name: "Write it down" })).toBeVisible();
+      await expect(choose).toBeVisible();
+      await expect(uploads).toHaveCount(0);
+      await expect(files).toHaveCount(0);
+      await expect
+        .poll(async () => (await readAttachments(request, place, item)).limits?.availableBytes)
+        .toBe(10_737_418_240);
+    });
+
+    test("lets a reader save files but not add any, and nothing after a revocation", async ({
+      page,
+      request,
+    }) => {
+      const { place, item } = await createItem(request);
+      await attachFile(request, place, item, textFile("notes.txt"));
+      const reader = await createUser(request, ["user"]);
+      await addMemberWith(request, place.workspace, place.owner, reader, [
+        grantOf("folder.view"),
+        grantOf("work_item.view"),
+      ]);
+      await openItem(page, reader, place.workspace.slug, text);
+      const { section, files, choose, downloadOf } = attachmentsOf(page, text);
+      await expect(files).toHaveCount(1);
+      await expect(choose).toHaveCount(0);
+      await expect(section).not.toContainText(text.allowedTypes);
+      const saved = await saveFile(page, downloadOf("notes.txt"));
+      expect(saved).toEqual({ name: "notes.txt", bytes: Buffer.from("Known bytes") });
+
+      await assignRoles(request, place.workspace, place.owner, reader, []);
+      const refusal = page.waitForResponse((response) => response.url().endsWith("/download-link"));
+      await downloadOf("notes.txt").click();
+
+      expect((await refusal).status()).toBe(404);
+      await expect(page.getByRole("heading", { name: text.itemGone })).toBeVisible();
+      await expect(files).toHaveCount(0);
+    });
+
+    test("offers only downloads for an archived work item", async ({ page, request }) => {
+      const { owner, place, item } = await createItem(request);
+      await attachFile(request, place, item, textFile("notes.txt"));
+      await archiveWorkItem(request, place, item);
+      await openItem(page, owner, place.workspace.slug, text);
+      const { choose, downloadOf } = attachmentsOf(page, text);
+
+      const saved = await saveFile(page, downloadOf("notes.txt"));
+
+      expect(saved.bytes.toString()).toBe("Known bytes");
+      await expect(choose).toHaveCount(0);
+    });
+
+    test("brings the file back with a work item from the Trash", async ({ page, request }) => {
+      const { owner, place, item } = await createItem(request);
+      await attachFile(request, place, item, textFile("notes.txt"));
+      await trashAndRestoreWorkItem(request, place, item);
+      await openItem(page, owner, place.workspace.slug, text);
+
+      const saved = await saveFile(page, attachmentsOf(page, text).downloadOf("notes.txt"));
+
+      expect(saved).toEqual({ name: "notes.txt", bytes: Buffer.from("Known bytes") });
+    });
+
+    test("says when the storage does not answer a download, which can be tried again", async ({
+      page,
+      request,
+    }) => {
+      const { owner, place, item } = await createItem(request);
+      await attachFile(request, place, item, textFile("notes.txt"));
+      await openItem(page, owner, place.workspace.slug, text);
+      const { section, files, downloadOf } = attachmentsOf(page, text);
+      await page.route(
+        "**/download-link",
+        (route) => route.fulfill({ status: 503, json: OUTAGE }),
+        { times: 1 },
+      );
+      await downloadOf("notes.txt").click();
+      await expect(files.getByRole("alert")).toHaveText(text.outage);
+      await expect(section.getByRole("status")).toHaveText([""]);
+
+      const saved = await saveFile(page, downloadOf("notes.txt"));
+
+      expect(saved).toEqual({ name: "notes.txt", bytes: Buffer.from("Known bytes") });
+      await expect(section.getByRole("alert")).toHaveCount(0);
+      await expect(section.getByRole("status")).toHaveText([text.saving("notes.txt")]);
+    });
   });
 }
 
@@ -248,47 +388,16 @@ test("says when the storage does not answer, and does not send the bytes again",
   await openItem(page, owner, place.workspace.slug);
   const { files, uploads, choose } = attachmentsOf(page);
   const requests = watchUploads(page);
-  const outage = { errorCode: "SERVICE_UNAVAILABLE", message: "Service unavailable" };
-  await page.route(CONFIRMATIONS, (route) => route.fulfill({ status: 503, json: outage }), {
+  await page.route(CONFIRMATIONS, (route) => route.fulfill({ status: 503, json: OUTAGE }), {
     times: 1,
   });
   await chooseFiles(page, choose, [textFile("notes.txt")]);
-  await expect(uploads.getByRole("alert")).toHaveText(
-    "The storage for files does not answer. Try again later.",
-  );
+  await expect(uploads.getByRole("alert")).toHaveText(ENGLISH.outage);
 
   await uploads.getByRole("button", { name: "Try again" }).click();
 
   await expect(files).toHaveCount(1);
   expect(requests).toEqual(["reservation", "transfer", "confirmation", "confirmation"]);
-});
-
-test("starts anew after the reservation ended", async ({ page, request }) => {
-  const { owner, place, item } = await createItem(request);
-  await openItem(page, owner, place.workspace.slug);
-  const { files, uploads, choose } = attachmentsOf(page);
-  const requests = watchUploads(page);
-  await page.route(CONFIRMATIONS, async (route) => {
-    await cancelElsewhere(request, place, item, route.request().url().split("/").at(-2) ?? "");
-    await route.continue();
-  });
-  await chooseFiles(page, choose, [textFile("notes.txt")]);
-  await expect(uploads.getByRole("alert")).toHaveText(
-    "The upload took too long and has ended. Try again to start it anew.",
-  );
-
-  await page.unroute(CONFIRMATIONS);
-  await uploads.getByRole("button", { name: "Try again" }).click();
-
-  await expect(files).toHaveCount(1);
-  expect(requests).toEqual([
-    "reservation",
-    "transfer",
-    "confirmation",
-    "reservation",
-    "transfer",
-    "confirmation",
-  ]);
 });
 
 test("takes dropped files, also without a type from the browser", async ({ page, request }) => {
@@ -331,7 +440,24 @@ test("sends at most three files at once", async ({ page, request }) => {
   expect(transfers.count()).toBe(5);
 });
 
-test("asks before an upload is left, and does not take it to another work item", async ({
+test("archives a work item with an upload that failed", async ({ page, request }) => {
+  const { owner, place } = await createItem(request);
+  await openItem(page, owner, place.workspace.slug);
+  const { uploads, choose } = attachmentsOf(page);
+  await page.route(TRANSFERS, (route) => route.abort());
+  await chooseFiles(page, choose, [textFile("notes.txt")]);
+  await expect(uploads.getByRole("alert")).toHaveText(ENGLISH.interrupted);
+
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Archive ATL-1" })
+    .getByRole("button", { name: "Archive", exact: true })
+    .click();
+
+  await expect(page.getByText("This work item was archived on")).toBeVisible();
+});
+
+test("leaves an upload that failed without a question and gives its room back", async ({
   page,
   request,
 }) => {
@@ -339,86 +465,18 @@ test("asks before an upload is left, and does not take it to another work item",
   await createItemIn(request, place, "Write it down");
   await page.goto(`/${place.workspace.slug}/work-items?item=ATL-1`);
   await submitSignInForm(page, owner);
-  const { files, uploads, choose } = attachmentsOf(page);
-  const transfers = await holdTransfers(page);
+  const { uploads, choose } = attachmentsOf(page);
+  await page.route(TRANSFERS, (route) => route.abort());
   await chooseFiles(page, choose, [textFile("notes.txt")]);
-  await expect.poll(transfers.count).toBe(1);
+  await expect(uploads.getByRole("alert")).toHaveText(ENGLISH.interrupted);
+  expect((await readAttachments(request, place, item)).limits?.availableBytes).toBe(10_737_418_229);
 
-  const closing = page.waitForEvent("dialog");
-  await page.close({ runBeforeUnload: true });
-  const warning = await closing;
-  expect(warning.type()).toBe("beforeunload");
-  await warning.dismiss();
-
-  const other = page.getByRole("main").getByRole("link", { name: "Write it down" });
-  await other.click();
-  const question = page.getByRole("dialog", { name: "Leave without saving?" });
-  await question.getByRole("button", { name: "Keep editing" }).click();
-  await expect(uploads).toHaveCount(1);
-  await other.click();
-  await question.getByRole("button", { name: "Leave work item" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Write it down" }).click();
 
   await expect(page.getByRole("heading", { name: "Write it down" })).toBeVisible();
-  await expect(choose).toBeVisible();
-  await expect(uploads).toHaveCount(0);
-  await expect(files).toHaveCount(0);
   await expect
     .poll(async () => (await readAttachments(request, place, item)).limits?.availableBytes)
     .toBe(10_737_418_240);
-});
-
-test("lets a reader save files but not add any, and nothing after a revocation", async ({
-  page,
-  request,
-}) => {
-  const { place, item } = await createItem(request);
-  await attachFile(request, place, item, textFile("notes.txt"));
-  const reader = await createUser(request, ["user"]);
-  await addMemberWith(request, place.workspace, place.owner, reader, [
-    grantOf("folder.view"),
-    grantOf("work_item.view"),
-  ]);
-  await openItem(page, reader, place.workspace.slug);
-  const { section, files, choose, downloadOf } = attachmentsOf(page);
-  await expect(files).toHaveCount(1);
-  await expect(choose).toHaveCount(0);
-  await expect(section).not.toContainText("Allowed types");
-  const saved = await saveFile(page, downloadOf("notes.txt"));
-  expect(saved).toEqual({ name: "notes.txt", bytes: Buffer.from("Known bytes") });
-
-  await assignRoles(request, place.workspace, place.owner, reader, []);
-  const refusal = page.waitForResponse((response) => response.url().endsWith("/download-link"));
-  await downloadOf("notes.txt").click();
-
-  expect((await refusal).status()).toBe(404);
-  await expect(
-    page.getByRole("heading", { name: "This work item is not available" }),
-  ).toBeVisible();
-  await expect(files).toHaveCount(0);
-});
-
-test("offers only downloads for an archived work item", async ({ page, request }) => {
-  const { owner, place, item } = await createItem(request);
-  await attachFile(request, place, item, textFile("notes.txt"));
-  await archiveWorkItem(request, place, item);
-  await openItem(page, owner, place.workspace.slug);
-  const { choose, downloadOf } = attachmentsOf(page);
-
-  const saved = await saveFile(page, downloadOf("notes.txt"));
-
-  expect(saved.bytes.toString()).toBe("Known bytes");
-  await expect(choose).toHaveCount(0);
-});
-
-test("brings the file back with a work item from the Trash", async ({ page, request }) => {
-  const { owner, place, item } = await createItem(request);
-  await attachFile(request, place, item, textFile("notes.txt"));
-  await trashAndRestoreWorkItem(request, place, item);
-  await openItem(page, owner, place.workspace.slug);
-
-  const saved = await saveFile(page, attachmentsOf(page).downloadOf("notes.txt"));
-
-  expect(saved).toEqual({ name: "notes.txt", bytes: Buffer.from("Known bytes") });
 });
 
 test("says that an installation without object storage takes no files", async ({

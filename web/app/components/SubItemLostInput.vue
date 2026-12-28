@@ -23,7 +23,7 @@ const { formatCalendarDate } = useDates();
 const describeFieldValue = useFieldValueTexts(props.workspaceId);
 const { entries: customFields } = useCustomFields(props.workspaceId);
 const { data: members } = useWorkspaceMembers(props.workspaceId);
-// Every list of a project offers the same types and labels.
+// Every list of a project offers the same types, estimates and labels.
 const { nameChoice } = useWorkItemChoices(props.workspaceId, () => props.parent);
 const { effective } = useListWorkflow(props.workspaceId, () => ({
   id: props.listId,
@@ -44,12 +44,14 @@ const { nameReference } = useWorkItemReferences(props.workspaceId, () =>
 
 const input = computed(() => {
   const { title, description, startDate, dueDate, reviewLink } = props.entered;
-  const { statusId, typeId, priorityId, labelIds, assignees, primaryAssigneeId } = props.entered;
+  const { statusId, typeId, priorityId, estimateId, labelIds } = props.entered;
+  const { assignees, primaryAssigneeId } = props.entered;
   const texts: Record<string, string | undefined> = {
     title,
     status: statusId && nameStatus(statusId),
     type: typeId && nameChoice(typeId),
     priority: priorityId && nameChoice(priorityId),
+    estimate: estimateId && nameChoice(estimateId),
     description,
     assignees: assignees?.map(namePerson).join(", "),
     primary_assignee: primaryAssigneeId && namePerson(primaryAssigneeId),

@@ -4,15 +4,19 @@ interface OfferedChoices {
   /** The types that the project offers. */
   types: readonly WorkItemType[];
   labels: readonly ProjectLabel[];
+  /** Absent while the project does not estimate. */
+  estimationScale?: EstimationScale;
 }
 
 interface WorkItemChoices {
   /** `undefined` until they are loaded, and for whoever may not read them. */
   offered: ComputedRef<OfferedChoices | undefined>;
+  /** Whether the user may not read them. */
+  areChoicesUnavailable: ComputedRef<boolean>;
   /** The most urgent first. */
   priorities: ComputedRef<readonly WorkItemPriority[]>;
   /**
-   * The name of a type, priority or label, also of a type that the project no longer offers. Empty while
+   * The name of a type, priority, estimate or label, also of a type that the project no longer offers. Empty while
    * they are loaded.
    */
   nameChoice(id: string): string;
@@ -44,6 +48,7 @@ export function useWorkItemChoices(
     return {
       types: settings.types.filter(({ isAvailable }) => isAvailable),
       labels: settings.labels,
+      estimationScale: settings.estimationScale,
     };
   }
 
@@ -75,6 +80,7 @@ export function useWorkItemChoices(
       ...(types.entries.value ?? []),
       ...(priorities.entries.value ?? []),
       ...(answer.value?.labels ?? []),
+      ...listEstimates(answer.value?.estimationScale),
     ];
     return new Map(known.map(({ id, name }) => [id, name]));
   });
@@ -87,6 +93,7 @@ export function useWorkItemChoices(
 
   return {
     offered: computed(() => answer.value ?? undefined),
+    areChoicesUnavailable: computed(() => answer.value === null),
     priorities: computed(() => priorities.entries.value ?? []),
     nameChoice: (id) => names.value.get(id) ?? (isLoading.value ? "" : messages.value.unnamed),
     async reload() {

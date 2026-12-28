@@ -48,6 +48,12 @@ func (b browser) upload(t *testing.T, link, contentType string, body []byte) ans
 	return b.do(t, map[string]any{"command": "fetch", "method": "PUT", "url": link, "contentType": contentType, "body": body})
 }
 
+// save follows link and returns the name and the bytes of the file that the browser saves.
+func (b browser) save(t *testing.T, link string) answer {
+	t.Helper()
+	return b.do(t, map[string]any{"command": "save", "url": link})
+}
+
 // seen returns the page and everything the browser received since it started.
 func (b browser) seen(t *testing.T) string {
 	t.Helper()

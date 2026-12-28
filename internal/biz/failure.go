@@ -235,8 +235,11 @@ const (
 	// AttachmentMismatch rejects a file with another size or type than announced, and ends its
 	// reservation.
 	AttachmentMismatch Failure = "ATTACHMENT_MISMATCH"
-	// AttachmentExpired rejects the confirmation of an upload whose reservation ended.
+	// AttachmentExpired rejects the confirmation of an upload whose reservation ended, and
+	// another link for it.
 	AttachmentExpired Failure = "ATTACHMENT_EXPIRED"
+	// AttachmentComplete rejects another link for a confirmed upload, and its cancellation.
+	AttachmentComplete Failure = "ATTACHMENT_COMPLETE"
 	// UnavailableParent rejects a parent that does not exist in the project of the work item or
 	// that the actor may not view. It does not say which.
 	UnavailableParent Failure = "UNAVAILABLE_PARENT"

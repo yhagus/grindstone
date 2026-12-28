@@ -259,6 +259,61 @@ func (x *AttachmentUpload) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// AttachmentDownload says where to get the bytes of a completed file.
+type AttachmentDownload struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Answers a GET request with the bytes under the name of the file. Whoever has the link can use it.
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// When the transfer has to have started.
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AttachmentDownload) Reset() {
+	*x = AttachmentDownload{}
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttachmentDownload) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttachmentDownload) ProtoMessage() {}
+
+func (x *AttachmentDownload) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttachmentDownload.ProtoReflect.Descriptor instead.
+func (*AttachmentDownload) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AttachmentDownload) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *AttachmentDownload) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
 type ListAttachmentsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -269,7 +324,7 @@ type ListAttachmentsRequest struct {
 
 func (x *ListAttachmentsRequest) Reset() {
 	*x = ListAttachmentsRequest{}
-	mi := &file_api_workspace_v1_attachment_proto_msgTypes[3]
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -281,7 +336,7 @@ func (x *ListAttachmentsRequest) String() string {
 func (*ListAttachmentsRequest) ProtoMessage() {}
 
 func (x *ListAttachmentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_attachment_proto_msgTypes[3]
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -294,7 +349,7 @@ func (x *ListAttachmentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAttachmentsRequest.ProtoReflect.Descriptor instead.
 func (*ListAttachmentsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{3}
+	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListAttachmentsRequest) GetWorkspaceId() string {
@@ -325,7 +380,7 @@ type CreateAttachmentRequest struct {
 
 func (x *CreateAttachmentRequest) Reset() {
 	*x = CreateAttachmentRequest{}
-	mi := &file_api_workspace_v1_attachment_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -337,7 +392,7 @@ func (x *CreateAttachmentRequest) String() string {
 func (*CreateAttachmentRequest) ProtoMessage() {}
 
 func (x *CreateAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_attachment_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -350,7 +405,7 @@ func (x *CreateAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*CreateAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{4}
+	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateAttachmentRequest) GetWorkspaceId() string {
@@ -399,7 +454,7 @@ type ConfirmAttachmentRequest struct {
 
 func (x *ConfirmAttachmentRequest) Reset() {
 	*x = ConfirmAttachmentRequest{}
-	mi := &file_api_workspace_v1_attachment_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -411,7 +466,7 @@ func (x *ConfirmAttachmentRequest) String() string {
 func (*ConfirmAttachmentRequest) ProtoMessage() {}
 
 func (x *ConfirmAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_attachment_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -424,7 +479,7 @@ func (x *ConfirmAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{5}
+	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ConfirmAttachmentRequest) GetWorkspaceId() string {
@@ -448,6 +503,222 @@ func (x *ConfirmAttachmentRequest) GetAttachmentId() string {
 	return ""
 }
 
+type RenewUploadLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ItemId        string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	AttachmentId  string                 `protobuf:"bytes,3,opt,name=attachment_id,json=attachmentId,proto3" json:"attachment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenewUploadLinkRequest) Reset() {
+	*x = RenewUploadLinkRequest{}
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenewUploadLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenewUploadLinkRequest) ProtoMessage() {}
+
+func (x *RenewUploadLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenewUploadLinkRequest.ProtoReflect.Descriptor instead.
+func (*RenewUploadLinkRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RenewUploadLinkRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *RenewUploadLinkRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *RenewUploadLinkRequest) GetAttachmentId() string {
+	if x != nil {
+		return x.AttachmentId
+	}
+	return ""
+}
+
+type CancelUploadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ItemId        string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	AttachmentId  string                 `protobuf:"bytes,3,opt,name=attachment_id,json=attachmentId,proto3" json:"attachment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelUploadRequest) Reset() {
+	*x = CancelUploadRequest{}
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelUploadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelUploadRequest) ProtoMessage() {}
+
+func (x *CancelUploadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelUploadRequest.ProtoReflect.Descriptor instead.
+func (*CancelUploadRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *CancelUploadRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CancelUploadRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *CancelUploadRequest) GetAttachmentId() string {
+	if x != nil {
+		return x.AttachmentId
+	}
+	return ""
+}
+
+type CancelUploadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelUploadResponse) Reset() {
+	*x = CancelUploadResponse{}
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelUploadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelUploadResponse) ProtoMessage() {}
+
+func (x *CancelUploadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelUploadResponse.ProtoReflect.Descriptor instead.
+func (*CancelUploadResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{9}
+}
+
+type CreateDownloadLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ItemId        string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	AttachmentId  string                 `protobuf:"bytes,3,opt,name=attachment_id,json=attachmentId,proto3" json:"attachment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateDownloadLinkRequest) Reset() {
+	*x = CreateDownloadLinkRequest{}
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateDownloadLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateDownloadLinkRequest) ProtoMessage() {}
+
+func (x *CreateDownloadLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateDownloadLinkRequest.ProtoReflect.Descriptor instead.
+func (*CreateDownloadLinkRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_attachment_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *CreateDownloadLinkRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CreateDownloadLinkRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *CreateDownloadLinkRequest) GetAttachmentId() string {
+	if x != nil {
+		return x.AttachmentId
+	}
+	return ""
+}
+
 type AttachmentView_Person struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -458,7 +729,7 @@ type AttachmentView_Person struct {
 
 func (x *AttachmentView_Person) Reset() {
 	*x = AttachmentView_Person{}
-	mi := &file_api_workspace_v1_attachment_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -470,7 +741,7 @@ func (x *AttachmentView_Person) String() string {
 func (*AttachmentView_Person) ProtoMessage() {}
 
 func (x *AttachmentView_Person) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_attachment_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -515,7 +786,7 @@ type Attachments_Limits struct {
 
 func (x *Attachments_Limits) Reset() {
 	*x = Attachments_Limits{}
-	mi := &file_api_workspace_v1_attachment_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -527,7 +798,7 @@ func (x *Attachments_Limits) String() string {
 func (*Attachments_Limits) ProtoMessage() {}
 
 func (x *Attachments_Limits) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_attachment_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_attachment_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -601,7 +872,11 @@ const file_api_workspace_v1_attachment_proto_rawDesc = "" +
 	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"T\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"a\n" +
+	"\x12AttachmentDownload\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"T\n" +
 	"\x16ListAttachmentsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\aitem_id\x18\x02 \x01(\tR\x06itemId\"\xd7\x01\n" +
@@ -616,11 +891,27 @@ const file_api_workspace_v1_attachment_proto_rawDesc = "" +
 	"\x18ConfirmAttachmentRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12#\n" +
-	"\rattachment_id\x18\x03 \x01(\tR\fattachmentId2\xce\x04\n" +
+	"\rattachment_id\x18\x03 \x01(\tR\fattachmentId\"y\n" +
+	"\x16RenewUploadLinkRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12#\n" +
+	"\rattachment_id\x18\x03 \x01(\tR\fattachmentId\"v\n" +
+	"\x13CancelUploadRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12#\n" +
+	"\rattachment_id\x18\x03 \x01(\tR\fattachmentId\"\x16\n" +
+	"\x14CancelUploadResponse\"|\n" +
+	"\x19CreateDownloadLinkRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12#\n" +
+	"\rattachment_id\x18\x03 \x01(\tR\fattachmentId2\xba\t\n" +
 	"\x11AttachmentService\x12\xac\x01\n" +
 	"\x0fListAttachments\x12(.api.workspace.v1.ListAttachmentsRequest\x1a\x1d.api.workspace.v1.Attachments\"P\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02D\x12B/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments\x12\xb6\x01\n" +
 	"\x10CreateAttachment\x12).api.workspace.v1.CreateAttachmentRequest\x1a\".api.workspace.v1.AttachmentUpload\"S\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02G:\x01*\"B/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments\x12\xd0\x01\n" +
-	"\x11ConfirmAttachment\x12*.api.workspace.v1.ConfirmAttachmentRequest\x1a .api.workspace.v1.AttachmentView\"m\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02a\"_/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/confirmationB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
+	"\x11ConfirmAttachment\x12*.api.workspace.v1.ConfirmAttachmentRequest\x1a .api.workspace.v1.AttachmentView\"m\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02a\"_/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/confirmation\x12\xcd\x01\n" +
+	"\x0fRenewUploadLink\x12(.api.workspace.v1.RenewUploadLinkRequest\x1a\".api.workspace.v1.AttachmentUpload\"l\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02`\"^/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/upload-link\x12\xbf\x01\n" +
+	"\fCancelUpload\x12%.api.workspace.v1.CancelUploadRequest\x1a&.api.workspace.v1.CancelUploadResponse\"`\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02T*R/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}\x12\xd7\x01\n" +
+	"\x12CreateDownloadLink\x12+.api.workspace.v1.CreateDownloadLinkRequest\x1a$.api.workspace.v1.AttachmentDownload\"n\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02b\"`/api/v1/workspaces/{workspace_id}/work-items/{item_id}/attachments/{attachment_id}/download-linkB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
 var (
 	file_api_workspace_v1_attachment_proto_rawDescOnce sync.Once
@@ -634,38 +925,50 @@ func file_api_workspace_v1_attachment_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_attachment_proto_rawDescData
 }
 
-var file_api_workspace_v1_attachment_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_api_workspace_v1_attachment_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_api_workspace_v1_attachment_proto_goTypes = []any{
-	(*AttachmentView)(nil),           // 0: api.workspace.v1.AttachmentView
-	(*Attachments)(nil),              // 1: api.workspace.v1.Attachments
-	(*AttachmentUpload)(nil),         // 2: api.workspace.v1.AttachmentUpload
-	(*ListAttachmentsRequest)(nil),   // 3: api.workspace.v1.ListAttachmentsRequest
-	(*CreateAttachmentRequest)(nil),  // 4: api.workspace.v1.CreateAttachmentRequest
-	(*ConfirmAttachmentRequest)(nil), // 5: api.workspace.v1.ConfirmAttachmentRequest
-	(*AttachmentView_Person)(nil),    // 6: api.workspace.v1.AttachmentView.Person
-	(*Attachments_Limits)(nil),       // 7: api.workspace.v1.Attachments.Limits
-	nil,                              // 8: api.workspace.v1.AttachmentUpload.HeadersEntry
-	(*timestamppb.Timestamp)(nil),    // 9: google.protobuf.Timestamp
+	(*AttachmentView)(nil),            // 0: api.workspace.v1.AttachmentView
+	(*Attachments)(nil),               // 1: api.workspace.v1.Attachments
+	(*AttachmentUpload)(nil),          // 2: api.workspace.v1.AttachmentUpload
+	(*AttachmentDownload)(nil),        // 3: api.workspace.v1.AttachmentDownload
+	(*ListAttachmentsRequest)(nil),    // 4: api.workspace.v1.ListAttachmentsRequest
+	(*CreateAttachmentRequest)(nil),   // 5: api.workspace.v1.CreateAttachmentRequest
+	(*ConfirmAttachmentRequest)(nil),  // 6: api.workspace.v1.ConfirmAttachmentRequest
+	(*RenewUploadLinkRequest)(nil),    // 7: api.workspace.v1.RenewUploadLinkRequest
+	(*CancelUploadRequest)(nil),       // 8: api.workspace.v1.CancelUploadRequest
+	(*CancelUploadResponse)(nil),      // 9: api.workspace.v1.CancelUploadResponse
+	(*CreateDownloadLinkRequest)(nil), // 10: api.workspace.v1.CreateDownloadLinkRequest
+	(*AttachmentView_Person)(nil),     // 11: api.workspace.v1.AttachmentView.Person
+	(*Attachments_Limits)(nil),        // 12: api.workspace.v1.Attachments.Limits
+	nil,                               // 13: api.workspace.v1.AttachmentUpload.HeadersEntry
+	(*timestamppb.Timestamp)(nil),     // 14: google.protobuf.Timestamp
 }
 var file_api_workspace_v1_attachment_proto_depIdxs = []int32{
-	6,  // 0: api.workspace.v1.AttachmentView.created_by:type_name -> api.workspace.v1.AttachmentView.Person
-	9,  // 1: api.workspace.v1.AttachmentView.created_at:type_name -> google.protobuf.Timestamp
+	11, // 0: api.workspace.v1.AttachmentView.created_by:type_name -> api.workspace.v1.AttachmentView.Person
+	14, // 1: api.workspace.v1.AttachmentView.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: api.workspace.v1.Attachments.items:type_name -> api.workspace.v1.AttachmentView
-	7,  // 3: api.workspace.v1.Attachments.limits:type_name -> api.workspace.v1.Attachments.Limits
-	8,  // 4: api.workspace.v1.AttachmentUpload.headers:type_name -> api.workspace.v1.AttachmentUpload.HeadersEntry
-	9,  // 5: api.workspace.v1.AttachmentUpload.link_expires_at:type_name -> google.protobuf.Timestamp
-	9,  // 6: api.workspace.v1.AttachmentUpload.expires_at:type_name -> google.protobuf.Timestamp
-	3,  // 7: api.workspace.v1.AttachmentService.ListAttachments:input_type -> api.workspace.v1.ListAttachmentsRequest
-	4,  // 8: api.workspace.v1.AttachmentService.CreateAttachment:input_type -> api.workspace.v1.CreateAttachmentRequest
-	5,  // 9: api.workspace.v1.AttachmentService.ConfirmAttachment:input_type -> api.workspace.v1.ConfirmAttachmentRequest
-	1,  // 10: api.workspace.v1.AttachmentService.ListAttachments:output_type -> api.workspace.v1.Attachments
-	2,  // 11: api.workspace.v1.AttachmentService.CreateAttachment:output_type -> api.workspace.v1.AttachmentUpload
-	0,  // 12: api.workspace.v1.AttachmentService.ConfirmAttachment:output_type -> api.workspace.v1.AttachmentView
-	10, // [10:13] is the sub-list for method output_type
-	7,  // [7:10] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	12, // 3: api.workspace.v1.Attachments.limits:type_name -> api.workspace.v1.Attachments.Limits
+	13, // 4: api.workspace.v1.AttachmentUpload.headers:type_name -> api.workspace.v1.AttachmentUpload.HeadersEntry
+	14, // 5: api.workspace.v1.AttachmentUpload.link_expires_at:type_name -> google.protobuf.Timestamp
+	14, // 6: api.workspace.v1.AttachmentUpload.expires_at:type_name -> google.protobuf.Timestamp
+	14, // 7: api.workspace.v1.AttachmentDownload.expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 8: api.workspace.v1.AttachmentService.ListAttachments:input_type -> api.workspace.v1.ListAttachmentsRequest
+	5,  // 9: api.workspace.v1.AttachmentService.CreateAttachment:input_type -> api.workspace.v1.CreateAttachmentRequest
+	6,  // 10: api.workspace.v1.AttachmentService.ConfirmAttachment:input_type -> api.workspace.v1.ConfirmAttachmentRequest
+	7,  // 11: api.workspace.v1.AttachmentService.RenewUploadLink:input_type -> api.workspace.v1.RenewUploadLinkRequest
+	8,  // 12: api.workspace.v1.AttachmentService.CancelUpload:input_type -> api.workspace.v1.CancelUploadRequest
+	10, // 13: api.workspace.v1.AttachmentService.CreateDownloadLink:input_type -> api.workspace.v1.CreateDownloadLinkRequest
+	1,  // 14: api.workspace.v1.AttachmentService.ListAttachments:output_type -> api.workspace.v1.Attachments
+	2,  // 15: api.workspace.v1.AttachmentService.CreateAttachment:output_type -> api.workspace.v1.AttachmentUpload
+	0,  // 16: api.workspace.v1.AttachmentService.ConfirmAttachment:output_type -> api.workspace.v1.AttachmentView
+	2,  // 17: api.workspace.v1.AttachmentService.RenewUploadLink:output_type -> api.workspace.v1.AttachmentUpload
+	9,  // 18: api.workspace.v1.AttachmentService.CancelUpload:output_type -> api.workspace.v1.CancelUploadResponse
+	3,  // 19: api.workspace.v1.AttachmentService.CreateDownloadLink:output_type -> api.workspace.v1.AttachmentDownload
+	14, // [14:20] is the sub-list for method output_type
+	8,  // [8:14] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_attachment_proto_init() }
@@ -681,7 +984,7 @@ func file_api_workspace_v1_attachment_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_attachment_proto_rawDesc), len(file_api_workspace_v1_attachment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

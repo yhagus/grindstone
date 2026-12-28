@@ -79,24 +79,7 @@ func testAttachments(t *testing.T) {
 	if !strings.Contains(logs, "object storage failed") {
 		t.Error("the log does not tell the cause of the outage")
 	}
-	for _, link := range links {
-		signed, err := url.Parse(link)
-		if err != nil {
-			t.Fatal(err)
-		}
-		signature := signed.Query().Get("X-Amz-Signature")
-		if signature == "" {
-			t.Fatalf("the link %s has no signature", link)
-		}
-		for _, secret := range []string{store.SecretKey, store.Env["STORAGE_ACCESS_KEY"], signature, "X-Amz-"} {
-			if strings.Contains(logs, secret) {
-				t.Errorf("the log contains %s", secret)
-			}
-		}
-		if strings.Contains(link, store.SecretKey) {
-			t.Error("the link contains the secret key")
-		}
-	}
+	requireNoLinks(t, logs, store, links)
 }
 
 // attachmentBody writes the request for an upload.
@@ -580,6 +563,9 @@ func testWithoutStorage(t *testing.T) {
 	}
 	s.reserve(t, s.owner, item.ID, "no.txt", 5, 503, "SERVICE_UNAVAILABLE")
 	s.confirm(t, s.owner, item.ID, unknownID, 503, "SERVICE_UNAVAILABLE")
+	s.relink(t, s.owner, item.ID, unknownID, 503, "SERVICE_UNAVAILABLE")
+	s.cancel(t, s.owner, item.ID, unknownID, 503, "SERVICE_UNAVAILABLE")
+	s.downloadLink(t, s.owner, item.ID, unknownID, 503, "SERVICE_UNAVAILABLE")
 }
 
 // testStorageOutage returns the link of its upload.

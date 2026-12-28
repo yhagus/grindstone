@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -82,21 +83,44 @@ func (s *Store) SignUpload(ctx context.Context, key string, content biz.FileCont
 	return request.URL, nil
 }
 
-// SignDownload returns a link that reads key with a GET request for lifetime,
-// at most MaxDownloadLifetime. Anyone who has the link can use it. It does not
-// check that the object exists.
-func (s *Store) SignDownload(ctx context.Context, key string, lifetime time.Duration) (string, error) {
+// SignDownload returns a link that reads key with a GET request for lifetime, at most
+// MaxDownloadLifetime. The browser saves the bytes under name, as contentType, and neither it
+// nor a proxy keeps the answer. Anyone who has the link can use it. It does not check that the
+// object exists.
+func (s *Store) SignDownload(ctx context.Context, key, name, contentType string, lifetime time.Duration) (string, error) {
 	if err := checkLifetime(lifetime); err != nil {
 		return "", err
 	}
 	if lifetime > MaxDownloadLifetime {
 		return "", fmt.Errorf("a download link may last %s at most, not %s", MaxDownloadLifetime, lifetime)
 	}
-	request, err := s.links.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: &s.bucket, Key: &key}, s3.WithPresignExpires(lifetime))
+	request, err := s.links.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: &s.bucket, Key: &key, ResponseContentType: &contentType,
+		ResponseContentDisposition: aws.String(savedAs(name)), ResponseCacheControl: aws.String("private, no-store")}, s3.WithPresignExpires(lifetime))
 	if err != nil {
 		return "", fmt.Errorf("sign download: %w", err)
 	}
 	return request.URL, nil
+}
+
+// savedAs returns the Content-Disposition of RFC 6266 that saves a file under name. Clients
+// that do not know the encoding of RFC 8187 get a name in ASCII without the characters that
+// they read differently.
+func savedAs(name string) string {
+	plain := strings.Map(func(r rune) rune {
+		if r < ' ' || r > '~' || strings.ContainsRune(`"\%`, r) {
+			return '_'
+		}
+		return r
+	}, name)
+	var encoded strings.Builder
+	for _, b := range []byte(name) {
+		if 'a' <= b && b <= 'z' || 'A' <= b && b <= 'Z' || '0' <= b && b <= '9' || strings.IndexByte("!#$&+-.^_`|~", b) >= 0 {
+			encoded.WriteByte(b)
+		} else {
+			fmt.Fprintf(&encoded, "%%%02X", b)
+		}
+	}
+	return `attachment; filename="` + plain + `"; filename*=UTF-8''` + encoded.String()
 }
 
 // checkLifetime rejects what a link cannot express: it counts whole seconds.

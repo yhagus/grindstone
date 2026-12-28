@@ -6101,6 +6101,49 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}": {
+      "delete": {
+        "description": "Ends an upload of the caller that is not complete, and frees its room at once. A repeated call changes nothing. Needs work_item.view alone, also for an archived work item. Answers 404 NOT_FOUND for the upload of somebody else or for another work item, and for one that ended and was cleaned up. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "AttachmentService_CancelUpload",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AttachmentService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/confirmation": {
       "post": {
         "description": "Completes an upload after checking what arrived, and tells the history of the work item. A second confirmation answers with the same file and changes nothing. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another work item. Fails with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409 ATTACHMENT_MISMATCH for another size or type, which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 503 SERVICE_UNAVAILABLE when the object storage does not answer.",
@@ -6110,6 +6153,98 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/v1AttachmentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/download-link": {
+      "post": {
+        "description": "Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most, and a transfer that started by then may finish. Needs work_item.view on the work item now, also for an archived one. Answers 404 NOT_FOUND for a file that is not complete, and fails with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "AttachmentService_CreateDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/upload-link": {
+      "post": {
+        "description": "Answers with another link for an upload of the caller that is not complete, to try a transfer again. The reservation still ends at expiresAt. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another work item. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the end of the reservation, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "AttachmentService_RenewUploadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentUpload"
             }
           },
           "default": {
@@ -10059,6 +10194,25 @@
         "type": "string",
         "format": "uuid"
       }
+    },
+    "v1AttachmentDownload": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Answers a GET request with the bytes under the name of the file. Whoever has the link can use it."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the transfer has to have started."
+        }
+      },
+      "description": "AttachmentDownload says where to get the bytes of a completed file.",
+      "required": [
+        "url",
+        "expiresAt"
+      ]
     },
     "v1AttachmentUpload": {
       "type": "object",
@@ -15010,6 +15164,7 @@
             "ATTACHMENT_NOT_UPLOADED",
             "ATTACHMENT_MISMATCH",
             "ATTACHMENT_EXPIRED",
+            "ATTACHMENT_COMPLETE",
             "CUSTOM_FIELD_CHANGED",
             "CUSTOM_FIELD_KEY_TAKEN",
             "CUSTOM_FIELD_IN_USE",

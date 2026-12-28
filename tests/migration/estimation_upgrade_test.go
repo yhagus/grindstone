@@ -35,19 +35,21 @@ func TestEstimationUpgrade(t *testing.T) {
 	var template itemTemplate
 	var draft itemDraft
 	var narrow workspaceRole
+	var tab itemTab
 	func() {
 		a, stop := serve()
 		defer stop()
 		s = a.newWorkplace(t, "estimation-legacy", "OLD")
-		effort, taken := s.field(t, "effort", "Effort", "text", ""), s.field(t, "estimate_field", "Taken", "text", "")
+		effort, taken := s.field(t, "effort", "Effort", "date", ""), s.field(t, "estimate_field", "Taken", "text", "")
 		s.enable(t, "projects/"+s.project.ID, activation(effort, true, false, ""), activation(taken, true, false, ""))
-		item = s.newItem(t, s.list.ID, "Legacy", `"customFields":{"effort":"Weeks","estimate_field":"Kept"}`)
+		item = s.newItem(t, s.list.ID, "Legacy", `"customFields":{"effort":"2027-03-03","estimate_field":"Kept"}`)
 		w, edge := s.draw(t, s.flow, "Pending", "Done")
 		s.flow = s.require(t, w, edge, `{"kind":"custom_field","key":"effort"}`)
-		template, _ = s.template(t, s.owner, "Legacy", `"projectId":"`+s.project.ID+`","values":{"customFields":{"effort":"Days"}}`, 201, "")
-		draft = s.newDraft(t, s.owner, s.list.ID, `"customFields":{"effort":"Hours"}`)
+		template, _ = s.template(t, s.owner, "Legacy", `"projectId":"`+s.project.ID+`","values":{"customFields":{"effort":"2027-03-02"}}`, 201, "")
+		draft = s.newDraft(t, s.owner, s.list.ID, `"customFields":{"effort":"2027-03-01"}`)
 		s.display(t, s.owner, s.w.ID, `{"presentation":"page","propertyOrder":["effort","status"],"collapsedSections":[]}`, `{"presentation":"page","propertyOrder":["effort","status"],"collapsedSections":[]}`)
 		narrow = s.role(t, "Narrow", append(all("folder.view", "work_item.view"), grant("view_field", "ALL", "effort"), grant("edit_field", "ASSIGNED_TO_ME", "effort"))...)
+		tab = s.addLegacyView(t, "effort")
 		// What the migration has to take back.
 		points := s.scales(t)[0]
 		s.chooseScale(t, s.project.ID, points.ID)
@@ -82,23 +84,24 @@ func TestEstimationUpgrade(t *testing.T) {
 	if !slices.Equal(keys, []string{"Effort estimate_field_2", "Taken estimate_field"}) {
 		t.Errorf("the custom fields are %q, want a free key for the one called estimate", keys)
 	}
-	s.requireValues(t, s.owner, item.ID, map[string]string{"estimate_field_2": `"Weeks"`, "estimate_field": `"Kept"`})
+	s.requireValues(t, s.owner, item.ID, map[string]string{"estimate_field_2": `"2027-03-03"`, "estimate_field": `"Kept"`})
 	s.requireEstimate(t, s.owner, item.ID, "absent")
 	entries, _ := s.history(t, s.owner, item.ID, "limit=1")
-	if got := entries[0].describe(); !strings.Contains(got, `estimate_field_2 null to "Weeks"`) || strings.Contains(got, "estimate null") {
+	if got := entries[0].describe(); !strings.Contains(got, `estimate_field_2 null to "2027-03-03"`) || strings.Contains(got, "estimate null") {
 		t.Errorf("the entry is %s, want the value under the new key", got)
 	}
 	if got := s.templates(t, s.owner, ""); len(got) != 1 || got[0].ID != template.ID {
 		t.Errorf("the templates are %+v, want the one from before", got)
 	} else {
-		requireTemplateValues(t, got[0], `{"customFields":{"estimate_field_2":"Days"}}`)
+		requireTemplateValues(t, got[0], `{"customFields":{"estimate_field_2":"2027-03-02"}}`)
 	}
-	requireDraftValues(t, s.readDraft(t, s.owner, draft.ID, 200, ""), `{"customFields":{"estimate_field_2":"Hours"}}`)
+	requireDraftValues(t, s.readDraft(t, s.owner, draft.ID, 200, ""), `{"customFields":{"estimate_field_2":"2027-03-01"}}`)
 	s.requireDisplay(t, s.owner, s.w.ID, `{"presentation":"page","propertyOrder":["estimate_field_2","status"],"collapsedSections":[]}`)
 	flow := s.reread(t, s.flow)
 	if got := withoutIDs(t, flow.Transitions[0].Requirements); len(got) != 1 || got[0].Key != "estimate_field_2" || got[0].Kind != "custom_field" {
 		t.Errorf("the transition requires %+v, want the custom field alone", got)
 	}
+	s.requireRenamedView(t, tab, "estimate_field_2")
 	// Nobody gets a right for the new field from a grant for the old one.
 	targets := []string{}
 	for _, r := range s.roles(t) {

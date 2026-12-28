@@ -65,7 +65,7 @@ func (s *State) RenameCustomField(t *testing.T, workspaceID, from, to string) {
 	s.exec(t, "UPDATE custom_fields SET key = $3 WHERE workspace_id = $1 AND key = $2", workspaceID, from, to)
 	s.exec(t, "UPDATE role_permissions SET target = $3 FROM roles WHERE roles.id = role_id AND workspace_id = $1 AND target = $2", workspaceID, from, to)
 	for table, column := range map[string]string{"workflow_transitions": "requirements", "work_item_templates": "item_values", "work_item_drafts": "item_values",
-		"work_item_displays": "property_order", "work_item_activities": "changes"} {
+		"work_item_displays": "property_order", "work_item_activities": "changes", "saved_views": "definition"} {
 		s.exec(t, "UPDATE "+table+" SET "+column+" = replace("+column+`::text, '"' || $2 || '"', '"' || $3 || '"')::jsonb WHERE workspace_id = $1`, workspaceID, from, to)
 	}
 }

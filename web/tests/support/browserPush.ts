@@ -12,6 +12,7 @@ const PUSH_SUBSCRIPTION_URL = `${apiUrl}/api/v1/auth/push-subscription`;
 export async function fakePushService(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
     const key = "test-push-subscription";
+    const outageKey = "test-push-outage";
     const toSubscription = (endpoint: string) => ({
       endpoint,
       toJSON: () => ({
@@ -24,6 +25,10 @@ export async function fakePushService(context: BrowserContext): Promise<void> {
         },
       }),
       async unsubscribe() {
+        if (localStorage.getItem(outageKey)) {
+          localStorage.setItem(outageKey, "met");
+          throw new DOMException("The push service did not answer.", "NetworkError");
+        }
         localStorage.removeItem(key);
         return true;
       },
@@ -40,6 +45,19 @@ export async function fakePushService(context: BrowserContext): Promise<void> {
       },
     });
   });
+}
+
+/** From now on, the browser cannot end its subscription. Needs `fakePushService()`. */
+export async function startPushOutage(page: Page): Promise<void> {
+  await page.evaluate(() => localStorage.setItem("test-push-outage", "started"));
+}
+
+/** Ends the outage, once the application has failed to end the subscription. */
+export async function endPushOutage(page: Page): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("test-push-outage")))
+    .toBe("met");
+  await page.evaluate(() => localStorage.removeItem("test-push-outage"));
 }
 
 /** The address of the subscription that the browser has now. */

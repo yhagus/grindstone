@@ -76,6 +76,8 @@ export const notificationSettingsMessages = defineMessages({
       saved: "The choices for this project are saved.",
       remove: "Remove",
       removed: (project: string) => `${project} follows the whole workspace again.`,
+      removedMeanwhile:
+        "The choices for this project were removed elsewhere in the meantime. The form keeps only what you changed. Save it to choose for this project again, or discard it.",
     },
     push: {
       title: "Browser push in this browser",
@@ -184,6 +186,8 @@ export const notificationSettingsMessages = defineMessages({
       saved: "Pilihan untuk proyek ini sudah disimpan.",
       remove: "Hapus",
       removed: (project: string) => `${project} kembali mengikuti seluruh ruang kerja.`,
+      removedMeanwhile:
+        "Pilihan untuk proyek ini sudah dihapus di tempat lain. Formulir hanya menyimpan perubahan Anda. Simpan untuk membuat pilihan lagi bagi proyek ini, atau buang perubahannya.",
     },
     push: {
       title: "Push peramban di peramban ini",

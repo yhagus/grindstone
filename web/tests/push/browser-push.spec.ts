@@ -5,11 +5,13 @@ import { createUser } from "../support/accounts";
 import type { Account } from "../support/accounts";
 import {
   deliverPush,
+  endPushOutage,
   fakePushService,
   findWorker,
   readEndpoint,
   recordSubscriptions,
   setPermission,
+  startPushOutage,
 } from "../support/browserPush";
 import { findFaintParts } from "../support/contrast";
 import { openUserMenu } from "../support/dashboards";
@@ -118,6 +120,34 @@ for (const text of SETTINGS_LANGUAGES) {
       await expect(settings.push).toContainText(text.pushOff);
       await expect.poll(() => requests.at(-1)).toBe("DELETE 204");
       expect(await readEndpoint(page)).toBeNull();
+    });
+
+    test("ends what somebody else left on when a person signs in", async ({
+      page,
+      context,
+      request,
+    }) => {
+      await fakePushService(context);
+      await context.grantPermissions(["notifications"]);
+      const requests = await recordSubscriptions(page);
+      const ada = await createUser(request, ["user"], "Ada Lovelace");
+      const ben = await createUser(request, ["user"], "Ben Carter");
+      const settings = await openSettings(page, request, ada, text);
+      await settings.push.getByRole("button", { name: text.turnOn }).click();
+      await expect(settings.push).toContainText(text.pushOn);
+
+      const left = await readEndpoint(page);
+      await startPushOutage(page);
+      await signOut(page, text);
+      await endPushOutage(page);
+      expect(requests).toEqual([`PUT 204 ${left}`]);
+      expect(await readEndpoint(page)).toBe(left);
+
+      await submitSignInForm(page, ben, text);
+      await expect(page).toHaveURL("/");
+      await expect.poll(() => readEndpoint(page)).toBeNull();
+      // Nor does the API hear of a subscription for the new session.
+      expect(requests).toHaveLength(1);
     });
   });
 }

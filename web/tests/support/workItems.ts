@@ -174,6 +174,20 @@ export async function createProject(
   });
 }
 
+/** The ID of a project that `user` can open, by its name. */
+export async function findProjectId(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  user: Account,
+  name: string,
+): Promise<string> {
+  return asUser(request, user, async (headers) => {
+    const answer = await request.get(`${apiUrl}/api/v1/workspaces/${id}/tree`, { headers });
+    const { projects }: Schemas["v1Tree"] = await answer.json();
+    return projects.find((project) => project.name === name)?.id ?? `no project ${name}`;
+  });
+}
+
 /** Creates one more list at the root of a project, and returns its ID. */
 export async function createList(
   request: APIRequestContext,

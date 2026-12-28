@@ -392,9 +392,10 @@ To add a kind of notification, give it an icon in `INBOX_KINDS` in `app/utils/in
 
 `/atlas/notification-settings` has how the user hears of events in the workspace. The inbox links to it, and so does the menu of the user while a workspace is open. The [README of the API](../README.md#notification-settings) says what each choice does.
 
-- `<NotificationWorkspaceForm>` holds the choices for the whole workspace with the times, and `<NotificationProjectForm>` those for one project. Each is saved on its own with `useRebasedEdit()`: only edited fields are sent, and an edit stays when another device changes something meanwhile.
+- `<NotificationWorkspaceForm>` holds the choices for the whole workspace with the times, and `<NotificationProjectForm>` those for one project. Each is saved on its own with `useRebasedEdit()`, and an edit stays when another device changes something meanwhile. Each channel of an event and each time of the quiet hours counts as a choice of its own.
 - In a project, `null` stands for an event that follows the workspace. The row then says so, with what counts there, and has no controls. A project without any choice of its own is only a draft in the page.
-- The API replaces all choices for a project at once. `useNotificationSettings()` therefore asks for the stored ones first, with the request that also brings the time zone of the device.
+- The API takes an event with all its channels, both quiet hours, and all choices for a project at once. `useNotificationSettings()` therefore asks for the stored ones right before it saves, and makes the edit in them. For a project, the request that brings the time zone of the device answers with them.
+- When the choices for a project are removed elsewhere, its form stays as long as it has unsaved edits, and says so. Saving them chooses for the project again.
 - A channel that the installation does not offer has no control, and a sentence says that it is missing. A stored choice for it stays as it is. Without email and push there are no times either.
 
 To add a group of events, add it to `NOTIFICATION_EVENTS` and `mapEvents()` in `app/utils/notificationSettings.ts` and to the messages.

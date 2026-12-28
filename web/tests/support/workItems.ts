@@ -128,6 +128,23 @@ function byName(entries: readonly { id: string; name: string }[]): Record<string
   return Object.fromEntries(entries.map(({ id, name }) => [name, id]));
 }
 
+/** Creates one more list at the root of a project, and returns its ID. */
+export async function createList(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  owner: Account,
+  projectId: string,
+  name: string,
+): Promise<string> {
+  return asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${id}/projects/${projectId}/lists`;
+    const answer = await request.post(url, { headers, data: { name } });
+    expect(answer.status()).toBe(201);
+    const list: { id: string } = await answer.json();
+    return list.id;
+  });
+}
+
 /** Creates one more work item, as somebody else would while a page is open. */
 export async function createWorkItem(
   request: APIRequestContext,

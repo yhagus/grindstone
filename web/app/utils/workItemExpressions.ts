@@ -93,6 +93,21 @@ export function changeOperator(
   return { ...condition, operator, operands: isList ? kept : kept.slice(0, 1) };
 }
 
+/**
+ * The operands to edit. A link can have more or fewer than its operator needs, which the API refuses. Then all
+ * are empty, so that there is a control for each one that the user has to enter.
+ */
+export function listEditableOperands({
+  operator,
+  operands,
+}: FilterCondition): readonly ConditionOperand[] {
+  if (operator === "is_any_of" || operator === "is_none_of") return operands;
+  const needed = operator === "between" ? 2 : 1;
+  return operands.length === needed
+    ? operands
+    : Array.from({ length: needed }, () => ({ text: "" }));
+}
+
 export function countConditions(node: FilterNode): number {
   if (!isFilterGroup(node)) return 1;
   return node.nodes.reduce((count, child) => count + countConditions(child), 0);
@@ -155,6 +170,8 @@ export function readQueryProblems(error: unknown): QueryProblems | undefined {
 
 /** Finds the node that a path leads to in the filter that `startFilter()` made of the refused expression. */
 export function locateProblem(root: FilterGroup, path: string): FilterProblem {
+  // The empty path stands for the whole filter.
+  if (path === "") return { nodeId: root.id };
   const steps = path.split(".");
   let node: FilterNode = root;
   for (const [index, step] of steps.entries()) {

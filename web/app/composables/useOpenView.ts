@@ -57,6 +57,7 @@ const TEXT_OF: Record<keyof ViewState, keyof ViewTexts> = {
   calendarScale: "calendar",
   ganttScale: "gantt",
   ganttLinks: "links",
+  timelineScale: "timeline",
 };
 /** The parts that change how the work items look, but not which ones there are. */
 const PARTS_OF_LOOK: readonly (keyof ViewState)[] = [
@@ -65,6 +66,7 @@ const PARTS_OF_LOOK: readonly (keyof ViewState)[] = [
   "calendarScale",
   "ganttScale",
   "ganttLinks",
+  "timelineScale",
 ];
 const DEFAULT_TEXTS = writeView(DEFAULT_VIEW);
 
@@ -104,6 +106,7 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
     calendarScale: computed(() => readCalendarScale(texts.value.calendar)),
     ganttScale: computed(() => readGanttScale(texts.value.gantt)),
     ganttLinks: computed(() => readLinks(linksText.value)),
+    timelineScale: computed(() => readTimelineScale(texts.value.timeline)),
   });
 
   /** What the user changed in each view and did not save. */

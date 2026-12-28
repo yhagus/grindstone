@@ -99,8 +99,6 @@ export const workItemViewMessages = defineMessages({
     },
     gone: (name: string) =>
       `${name} is no longer available to you. What it showed is still here. Save it as a view of your own to keep it.`,
-    unavailableLayout: (layout: string) =>
-      `This view uses the layout ${layout}, which is not available yet. You see the work items in another one.`,
     broken: {
       title: "Parts of this view no longer work for you",
       detail: (parts: string) =>
@@ -253,8 +251,6 @@ export const workItemViewMessages = defineMessages({
     },
     gone: (name: string) =>
       `${name} tidak lagi tersedia untuk Anda. Isi yang ditampilkannya masih ada di sini. Simpan sebagai tampilan milik Anda untuk mempertahankannya.`,
-    unavailableLayout: (layout: string) =>
-      `Tampilan ini memakai tata letak ${layout}, yang belum tersedia. Anda melihat item kerjanya dalam tata letak lain.`,
     broken: {
       title: "Sebagian dari tampilan ini tidak lagi berfungsi untuk Anda",
       detail: (parts: string) =>

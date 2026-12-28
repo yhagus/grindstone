@@ -4,7 +4,6 @@ import { TriangleAlert } from "@lucide/vue";
 import { workItemGanttMessages } from "~/messages/workItemGantt";
 import { workItemScheduleMessages } from "~/messages/workItemSchedule";
 import { workItemViewMessages } from "~/messages/workItemViews";
-import type { DaySpan } from "~/utils/civilDays";
 import type {
   WorkItemLayoutControl,
   WorkItemLayoutProps,
@@ -26,28 +25,14 @@ defineSlots<{ failure(): unknown }>();
 const messages = useMessages(workItemGanttMessages);
 const scheduleTexts = useMessages(workItemScheduleMessages);
 const viewTexts = useMessages(workItemViewMessages);
-const { formatMonth, formatCalendarDate } = useDates();
-const { preferences } = usePreferences();
 const { view, editView, noticeGone } = useWorkItemContext();
 const id = useId();
 const chart = useTemplateRef<WorkItemLayoutControl & { centerDay(day: string): void }>("chart");
 
-function findPeriodOf(day: string): DaySpan {
-  const { period: unit } = CHART_SCALES[view.ganttScale];
-  return findUnitSpan(unit, day, preferences.value.firstWeekday);
-}
-const { today, namedDay, period, show, nameDay } = useShownPeriod(findPeriodOf);
-const title = computed(() => {
-  const { first, last } = period.value;
-  if (view.ganttScale === "day") return formatMonth(first);
-  if (view.ganttScale === "month") return first.slice(0, "2026".length);
-  return `${formatCalendarDate(first)} – ${formatCalendarDate(last)}`;
-});
-
-async function step(direction: -1 | 1): Promise<void> {
-  const { first, last } = period.value;
-  await show(direction === 1 ? addDays(last, 1) : findPeriodOf(addDays(first, -1)).first);
-}
+const scale = computed(() => GANTT_SCALES[view.ganttScale]);
+const { today, namedDay, period, title, show, nameDay, step } = useChartPeriod(
+  () => scale.value.period,
+);
 
 async function goToToday(): Promise<void> {
   await show(today.value);
@@ -55,10 +40,10 @@ async function goToToday(): Promise<void> {
   chart.value?.centerDay(today.value);
 }
 
-async function changeScale(scale: GanttScale): Promise<void> {
+async function changeScale(ganttScale: GanttScale): Promise<void> {
   // The present period of one scale can be another one of the other.
   await nameDay(namedDay.value);
-  editView({ ganttScale: scale });
+  editView({ ganttScale });
 }
 
 const { groupBy } = props;
@@ -127,7 +112,7 @@ defineExpose(passLayoutControl(() => chart.value));
     :label="messages.chart"
     :rows="rows"
     :range="period"
-    :scale="view.ganttScale"
+    :scale="scale"
     :today="today"
     :start-day="namedDay"
     :go-to="show"

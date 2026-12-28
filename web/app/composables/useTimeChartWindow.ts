@@ -35,7 +35,9 @@ interface TimeChartWindow<Row> extends Pick<
 }
 
 export const AXIS_HEIGHT = 48;
-const ROW_PADDING = 4;
+/** The line of a row that says something about each column. */
+export const COLUMN_TEXTS_HEIGHT = 28;
+export const ROW_PADDING = 4;
 const MOUSE_SIZES = { lane: 28, heading: 32 };
 const TOUCH_SIZES = { lane: 40, heading: 44 };
 /** Room for the title and the dates above the bar, and for a button that a finger hits. */
@@ -71,7 +73,8 @@ export function useTimeChartWindow<Row extends ChartRow>(
     const nameHeight = hasRoom.value ? 0 : STACKED_NAME_HEIGHT;
     let top = 0;
     return source.readRows().map((row, index) => {
-      const bars = nameHeight + row.laneCount * heights.value.lane + 2 * ROW_PADDING;
+      const texts = row.hasColumnTexts ? COLUMN_TEXTS_HEIGHT : 0;
+      const bars = nameHeight + texts + row.laneCount * heights.value.lane + 2 * ROW_PADDING;
       const height = row.kind === "heading" ? heights.value.heading : bars;
       const line = { row, index, top, height };
       top += height;
@@ -87,7 +90,7 @@ export function useTimeChartWindow<Row extends ChartRow>(
     const { first, last: end } = source.readRange();
     const dayCount = countDays(first, end) + 1;
     const room = (visibleWidth.value - nameWidth) / dayCount;
-    const dayWidth = Math.max(CHART_SCALES[source.readScale()].dayWidth, room);
+    const dayWidth = Math.max(source.readScale().dayWidth, room);
     const last = lines.value.at(-1);
     return {
       isStacked,
@@ -106,6 +109,7 @@ export function useTimeChartWindow<Row extends ChartRow>(
     const { lane } = heights.value;
     const places = new Map<string, BarPlace>();
     for (const { row, top } of lines.value) {
+      const barsTop = top + nameHeight + (row.hasColumnTexts ? COLUMN_TEXTS_HEIGHT : 0);
       for (const bar of row.bars) {
         const span = source.readSpan(bar);
         if (!span || !hasCommonDay(span, range)) continue;
@@ -116,7 +120,7 @@ export function useTimeChartWindow<Row extends ChartRow>(
         places.set(bar.placeKey, {
           left: isMark ? middle - MARK_SIZE / 2 : left,
           right: isMark ? middle + MARK_SIZE / 2 : right,
-          top: top + nameHeight + ROW_PADDING + bar.lane * lane + 2,
+          top: barsTop + ROW_PADDING + bar.lane * lane + 2,
           height: lane - 4,
           isMark,
           isContinued: span.first < range.first,
@@ -187,7 +191,9 @@ export function useTimeChartWindow<Row extends ChartRow>(
       const line = lines.value.find(({ row }) => row.bars.some((bar) => bar.placeKey === placeKey));
       if (!element || !line) return;
       const height = element.clientHeight - AXIS_HEIGHT;
-      element.scrollTop = findNearestOffset(element.scrollTop, line.top, line.height, height);
+      // Of a row that is higher than the chart, only the bar itself matters.
+      const stretch = place && line.height > height ? place : line;
+      element.scrollTop = findNearestOffset(element.scrollTop, stretch.top, stretch.height, height);
       if (!place) return;
       const width = element.clientWidth - sizes.value.nameWidth;
       const length = place.right - place.left;

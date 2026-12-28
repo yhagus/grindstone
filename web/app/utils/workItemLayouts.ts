@@ -6,6 +6,7 @@ import WorkItemCalendarLayout from "~/components/WorkItemCalendarLayout.vue";
 import WorkItemGanttLayout from "~/components/WorkItemGanttLayout.vue";
 import WorkItemListLayout from "~/components/WorkItemListLayout.vue";
 import WorkItemSpreadsheetLayout from "~/components/WorkItemSpreadsheetLayout.vue";
+import WorkItemTimelineLayout from "~/components/WorkItemTimelineLayout.vue";
 import type { QueryPlace } from "~/composables/useQueryFieldChoices";
 import type { WorkItemQueryBody } from "~/composables/useWorkItemQuery";
 
@@ -70,13 +71,14 @@ export interface WorkItemLayoutControl {
   focusPlace?(placeKey: string): Promise<void>;
 }
 
-/** The layouts that the interface has. To add one, write its component and register it here. */
-export const WORK_ITEM_LAYOUTS: Partial<Record<ViewLayout, Component>> = {
+/** The component of each layout. To add one, write it and register it here. */
+export const WORK_ITEM_LAYOUTS: Record<ViewLayout, Component> = {
   list: WorkItemListLayout,
   board: WorkItemBoardLayout,
   calendar: WorkItemCalendarLayout,
   spreadsheet: WorkItemSpreadsheetLayout,
   gantt: WorkItemGanttLayout,
+  timeline: WorkItemTimelineLayout,
 };
 
 export const LAYOUT_ICONS: Record<ViewLayout, Component> = {

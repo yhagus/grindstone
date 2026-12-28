@@ -77,10 +77,7 @@ const show = computed<"active" | "archived">({
   set: (chosen) => edit({ archived: chosen === "archived" }),
 });
 
-/** A layout that is not there yet gives its place to the List. */
-const layout = computed<ViewLayout>(() =>
-  WORK_ITEM_LAYOUTS[shown.layout] ? shown.layout : "list",
-);
+const layout = computed(() => shown.layout);
 const offeredLayouts = listFields(WORK_ITEM_LAYOUTS);
 const query = computed<WorkItemQuery>(() => ({
   ...place,

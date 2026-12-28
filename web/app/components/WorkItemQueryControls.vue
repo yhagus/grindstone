@@ -69,9 +69,9 @@ watch(
   { immediate: true },
 );
 
-/** On a Board, the statuses are the columns until somebody chooses another field. */
+/** A Board and a Timeline have groups of their own until somebody chooses a field. */
 const group = computed({
-  get: () => groupBy.value || (props.layout === "board" ? DEFAULT_BOARD_GROUP : ""),
+  get: () => groupBy.value || readDefaultGroup(props.layout),
   set: (key) => {
     groupBy.value = key;
   },
@@ -183,7 +183,7 @@ function toggle(panel: Panel): void {
         v-if="openPanel === 'group'"
         v-model="group"
         :workspace-id="workspaceId"
-        :can-be-none="layout !== 'board'"
+        :can-be-none="readDefaultGroup(layout) === ''"
         :has-problem="problems?.groupBy ?? false"
       />
     </div>

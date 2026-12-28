@@ -169,24 +169,41 @@ func likePattern(text string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(text) + "%"
 }
 
+// accessTo returns workItemAccess for the work items that match.
+func accessTo(matching biz.WorkItemFilter) RecordAccess {
+	access := workItemAccess
+	access.Where = "(record.archived_at IS NOT NULL) = @archived"
+	access.Args = map[string]any{"archived": matching.Archived}
+	if matching.ProjectID != "" {
+		access.Where += " AND record.project_id = @project"
+		access.Args["project"] = matching.ProjectID
+	}
+	if matching.FolderID != "" {
+		access.Where += ` AND record.list_id IN (WITH RECURSIVE below AS (
+				SELECT id, project_id FROM project_nodes WHERE id = @folder AND kind = 'folder'
+				UNION ALL
+				SELECT inner_node.id, inner_node.project_id FROM project_nodes AS inner_node
+				JOIN below ON inner_node.project_id = below.project_id AND inner_node.parent_id = below.id
+			) SELECT id FROM below)`
+		access.Args["folder"] = matching.FolderID
+	}
+	if matching.ListID != "" {
+		access.Where += " AND record.list_id = @list"
+		access.Args["list"] = matching.ListID
+	}
+	if matching.Query != "" {
+		access.Where += ` AND (record.title ILIKE @title OR EXISTS (SELECT FROM work_item_keys
+			JOIN project_identifiers ON project_identifiers.project_id = work_item_keys.project_id
+			WHERE work_item_keys.item_id = record.id AND project_identifiers.identifier || '-' || work_item_keys.number = @key ))`
+		access.Args["title"], access.Args["key"] = likePattern(matching.Query), strings.ToUpper(matching.Query)
+	}
+	return access
+}
+
 // visibleWorkItems selects the work items that match and that the actor may view, as
 // VisibleRecords does.
 func visibleWorkItems(db *gorm.DB, actor biz.Actor, workspaceID string, matching biz.WorkItemFilter) *gorm.DB {
-	query := db.Table("(?) AS visible", VisibleRecords(db, actor, workspaceID, workItemAccess)).
-		Joins("JOIN work_items ON work_items.id = visible.id").Where("(work_items.archived_at IS NOT NULL) = ?", matching.Archived)
-	if matching.ProjectID != "" {
-		query = query.Where("work_items.project_id = ?", matching.ProjectID)
-	}
-	if matching.ListID != "" {
-		query = query.Where("work_items.list_id = ?", matching.ListID)
-	}
-	if matching.Query != "" {
-		query = query.Where(`(work_items.title ILIKE ? OR EXISTS (SELECT FROM work_item_keys
-			JOIN project_identifiers ON project_identifiers.project_id = work_item_keys.project_id
-			WHERE work_item_keys.item_id = work_items.id AND project_identifiers.identifier || '-' || work_item_keys.number = ?))`,
-			likePattern(matching.Query), strings.ToUpper(matching.Query))
-	}
-	return query.Session(&gorm.Session{})
+	return db.Table("(?) AS visible", VisibleRecords(db, actor, workspaceID, accessTo(matching))).Session(&gorm.Session{})
 }
 
 // VisibleWorkItems implements biz.WorkItemSnapshot.
@@ -199,7 +216,7 @@ func (s *Store) VisibleWorkItems(ctx context.Context, actor biz.Actor, workspace
 	}
 	// IDs are UUIDv7, so they sort in the order of creation.
 	var ids []string
-	if err := visible.Order("work_items.id DESC").Limit(limit).Offset(offset).Pluck("work_items.id", &ids).Error; err != nil || len(ids) == 0 {
+	if err := visible.Order("visible.id DESC").Limit(limit).Offset(offset).Pluck("visible.id", &ids).Error; err != nil || len(ids) == 0 {
 		return nil, int(count), err
 	}
 	items, err := findWorkItems(db, "record.id = ANY(?::uuid[])", anyOf(ids))

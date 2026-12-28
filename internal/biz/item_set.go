@@ -16,15 +16,32 @@ type itemSetReader interface {
 	ProjectReader
 	navigationReader
 	estimationScaleReader
+	projectPartReader
 	// VisibleItemSets returns the IDs of the sets of the project that have a work item of
-	// which the actor may view the field, also an archived one.
+	// which the actor may view the field, also an archived one. A closed cycle has work items
+	// that moved to another project since then.
 	VisibleItemSets(ctx context.Context, actor Actor, workspaceID, projectID, field string) ([]string, error)
 	// TallyItemSets adds up, by the ID of the set, the work items of which the actor may view
 	// the field, without the archived ones.
 	TallyItemSets(ctx context.Context, actor Actor, workspaceID, projectID, field string) (map[string]ItemTally, error)
-	// CountVisibleWorkItems returns how many work items of the project the actor may view,
-	// without the archived ones.
-	CountVisibleWorkItems(ctx context.Context, actor Actor, workspaceID, projectID string) (int, error)
+}
+
+// projectPartReader reads what reachesPart asks for.
+type projectPartReader interface {
+	// ViewsWorkItemOf reports whether the actor may view a work item that the project has now,
+	// also an archived one.
+	ViewsWorkItemOf(ctx context.Context, actor Actor, workspaceID, projectID string) (bool, error)
+}
+
+// reachesPart reports whether the actor reaches the project or something in it: a folder, or a
+// work item that they may view. Only then they may learn about its item sets. A work item that
+// left the project does not lead there. state covers the workspace.
+func reachesPart(ctx context.Context, r projectPartReader, state AccessState, actor Actor, projectID string) (bool, error) {
+	isProject := func(s NavigationScope) bool { return s.ID == projectID }
+	if slices.ContainsFunc(state.navigation(actor.UserID, nil), isProject) {
+		return true, nil
+	}
+	return r.ViewsWorkItemOf(ctx, actor, state.WorkspaceID, projectID)
 }
 
 // itemSetPageReader reads the work items of an item set.
@@ -58,7 +75,7 @@ type itemSetViewer struct {
 
 // reachItemSets returns how the actor finds the item sets of the project: all of them when
 // they reach the project, and otherwise those with a work item that they may view. It returns
-// NotFound unless they reach something in the project.
+// NotFound unless they reach a part of the project, as reachesPart describes.
 func reachItemSets(ctx context.Context, r itemSetReader, actor Actor, workspaceID, projectID, field string) (itemSetViewer, error) {
 	p, err := r.Project(ctx, workspaceID, projectID)
 	if err != nil {
@@ -73,19 +90,15 @@ func reachItemSets(ctx context.Context, r itemSetReader, actor Actor, workspaceI
 		return viewer, nil
 	}
 	viewer.limited = true
-	if viewer.visible, err = r.VisibleItemSets(ctx, actor, workspaceID, p.ID, field); err != nil {
-		return itemSetViewer{}, err
-	}
-	leads := func(s NavigationScope) bool { return s.ID == p.ID }
-	if len(viewer.visible) > 0 || slices.ContainsFunc(state.navigation(actor.UserID, nil), leads) {
-		return viewer, nil
-	}
-	items, err := r.CountVisibleWorkItems(ctx, actor, workspaceID, p.ID)
+	reached, err := reachesPart(ctx, r, state, actor, p.ID)
 	if err != nil {
 		return itemSetViewer{}, err
 	}
-	if items == 0 {
+	if !reached {
 		return itemSetViewer{}, NotFound
+	}
+	if viewer.visible, err = r.VisibleItemSets(ctx, actor, workspaceID, p.ID, field); err != nil {
+		return itemSetViewer{}, err
 	}
 	return viewer, nil
 }

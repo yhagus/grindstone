@@ -3742,7 +3742,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/items": {
       "get": {
-        "description": "Lists the work items of a cycle of which the caller may view the cycles, the newest first, without the archived ones. Those of a closed cycle are shown as they are now, and its results as they were. Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the cycle.",
+        "description": "Lists the work items of a cycle of which the caller may view the cycles, the newest first, without the archived ones. For a closed cycle this is the present state, which lacks what is archived or in the Trash now. Its results are the history. Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the cycle.",
         "operationId": "CycleService_ListCycleItems",
         "responses": {
           "200": {
@@ -10570,11 +10570,11 @@
           "description": "status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved."
         },
         "before": {
-          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles, modules and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles, modules and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project, and for a cycle or module of a former project of which the caller reaches nothing. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         },
         "after": {
-          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles, modules and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles, modules and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project, and for a cycle or module of a former project of which the caller reaches nothing. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         }
       },

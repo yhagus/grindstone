@@ -32,6 +32,7 @@ const messages = useMessages(navigationMessages);
             {{ link.detail }}
           </span>
         </span>
+        <UnreadCount :count="link.unreadCount" class="ml-auto" />
       </NuxtLink>
       <!-- Hidden only until a mouse is on the row, and never where a finger may be used too. -->
       <button

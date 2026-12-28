@@ -10,6 +10,11 @@ export interface WorkItemSchedule {
   dated: ComputedRef<readonly WorkItem[] | undefined>;
   /** Those without a date that the user may view, page by page. */
   undated: ComputedRef<readonly WorkItem[] | undefined>;
+  /**
+   * The groups of the dated ones, as far as they are loaded. One with several values is in each of their groups.
+   * One that just got its first dates stays among the undated ones until its group is known.
+   */
+  datedGroups: ComputedRef<readonly WorkItemPart[]>;
   /** How many there are of each, also of those that are not loaded. */
   datedCount: ComputedRef<number>;
   undatedCount: ComputedRef<number>;
@@ -62,14 +67,20 @@ export function useWorkItemSchedule(
     readRange: () => DaySpan;
     /** The keys of the custom fields whose values are visible. */
     readFields: () => readonly string[];
+    /** The key of the field that groups the dated ones. Empty or absent for no groups. */
+    readGroupBy?: () => string;
     /** Hears that the user lost access to the work item at the held place, once it is gone from there. */
     onHeldGone: (item: WorkItem) => void;
   },
 ): WorkItemSchedule {
-  function loadPages(readSchedule: () => WorkItemQuery["schedule"]): WorkItemPages {
+  const readGroupBy = source.readGroupBy ?? (() => "");
+  function loadPages(
+    readSchedule: () => WorkItemQuery["schedule"],
+    readGroups: () => string,
+  ): WorkItemPages {
     return useWorkItemPages(workspaceId, {
       readQuery: () => ({ ...source.readQuery(), schedule: readSchedule() }),
-      readGroupBy: () => "",
+      readGroupBy: readGroups,
       readFields: source.readFields,
       onHeldGone: source.onHeldGone,
     });
@@ -77,17 +88,21 @@ export function useWorkItemSchedule(
   const datedPages = loadPages(() => {
     const { first, last } = source.readRange();
     return { from: first, to: last };
-  });
-  const undatedPages = loadPages(() => ({ undated: true }));
+  }, readGroupBy);
+  const undatedPages = loadPages(
+    () => ({ undated: true }),
+    () => "",
+  );
 
-  const datedPart = computed(() => datedPages.parts.value?.[0]);
+  const datedParts = computed(() => datedPages.parts.value);
   const undatedPart = computed(() => undatedPages.parts.value?.[0]);
   const expected = shallowReactive(new Map<string, ItemDates>());
 
   /** Each work item once. Since a change, both can have it, one of them in an earlier state. */
   const storedById = computed(() => {
     const items = new Map<string, WorkItem>();
-    for (const item of [...(datedPart.value?.items ?? []), ...(undatedPart.value?.items ?? [])]) {
+    const loaded = [...(datedParts.value ?? []), ...(undatedPart.value ? [undatedPart.value] : [])];
+    for (const item of loaded.flatMap((part) => part.items ?? [])) {
       const known = items.get(item.id);
       if (!known || isLaterState(item, known)) items.set(item.id, item);
     }
@@ -99,30 +114,57 @@ export function useWorkItemSchedule(
 
   /** `items` as they are shown now, after the ones that only just belong to them. */
   function arrange(
-    part: WorkItemPart | undefined,
+    items: readonly WorkItem[],
     belongs: (item: WorkItem) => boolean,
-  ): readonly WorkItem[] | undefined {
-    if (!part?.items) return undefined;
-    const order = new Map(part.items.map(({ id }, index) => [id, index]));
+  ): readonly WorkItem[] {
+    const order = new Map(items.map(({ id }, index) => [id, index]));
     return shown.value
       .filter(belongs)
       .toSorted((one, other) => (order.get(one.id) ?? -1) - (order.get(other.id) ?? -1));
   }
-  const dated = computed(() =>
-    arrange(datedPart.value, (item) => {
-      const span = readDaySpan(item);
-      return span !== undefined && hasCommonDay(span, source.readRange());
+  function isInRange(item: WorkItem): boolean {
+    const span = readDaySpan(item);
+    return span !== undefined && hasCommonDay(span, source.readRange());
+  }
+  const groupedIds = computed(
+    () => new Set((datedParts.value ?? []).flatMap(({ items = [] }) => items.map(({ id }) => id))),
+  );
+  function waitsForGroup(item: WorkItem): boolean {
+    return readGroupBy() !== "" && isInRange(item) && !groupedIds.value.has(item.id);
+  }
+
+  const dated = computed(() => {
+    const items = datedParts.value?.flatMap((part) => part.items ?? []);
+    return items && arrange(items, (item) => isInRange(item) && !waitsForGroup(item));
+  });
+  const datedGroups = computed(() =>
+    (datedParts.value ?? []).map((part): WorkItemPart => {
+      const ids = new Set(part.items?.map(({ id }) => id));
+      const items =
+        readGroupBy() === ""
+          ? dated.value
+          : arrange(part.items ?? [], (item) => ids.has(item.id) && isInRange(item));
+      return { ...part, items, count: count(part.hasMore, part.count, items) };
     }),
   );
-  const undated = computed(() =>
-    arrange(undatedPart.value, (item) => readDaySpan(item) === undefined),
+  const undated = computed(
+    () =>
+      undatedPart.value?.items &&
+      arrange(
+        undatedPart.value.items,
+        (item) => readDaySpan(item) === undefined || waitsForGroup(item),
+      ),
   );
 
+  const hasMoreDated = computed(() => datedParts.value?.some(({ hasMore }) => hasMore) ?? false);
   watch(
-    datedPart,
-    (part) => {
-      if (!part?.items || !part.hasMore || part.isLoading || part.failure) return;
-      if (part.items.length < MOST_LOADED) void datedPages.loadMore("");
+    datedParts,
+    (parts = []) => {
+      const loaded = parts.reduce((sum, { items = [] }) => sum + items.length, 0);
+      if (loaded >= MOST_LOADED || parts.some(({ isLoading }) => isLoading)) return;
+      // Of a group without work items here, only the count is known. There can be hundreds of those.
+      const next = parts.find(({ items, hasMore, failure }) => items && hasMore && !failure);
+      if (next) void datedPages.loadMore(next.value);
     },
     { immediate: true },
   );
@@ -130,15 +172,25 @@ export function useWorkItemSchedule(
   return {
     dated,
     undated,
-    datedCount: computed(() => count(datedPart.value, dated.value)),
-    undatedCount: computed(() => count(undatedPart.value, undated.value)),
+    datedGroups,
+    datedCount: computed(() => count(hasMoreDated.value, datedPages.total.value, dated.value)),
+    undatedCount: computed(() => {
+      const { hasMore = false, count: known = 0 } = undatedPart.value ?? {};
+      return count(hasMore, known, undated.value);
+    }),
     isLoading: computed(
       () =>
-        datedPages.isStarting.value || (datedPart.value?.isLoading ?? !datedPages.failure.value),
+        datedPages.isStarting.value ||
+        (datedParts.value?.some(({ isLoading }) => isLoading) ?? !datedPages.failure.value),
     ),
-    hasMoreDated: computed(() => datedPart.value?.hasMore ?? false),
-    loadMoreDated: () => datedPages.loadMore(""),
-    datedFailure: computed(() => datedPart.value?.failure),
+    hasMoreDated,
+    async loadMoreDated() {
+      const next = datedParts.value?.find(({ hasMore }) => hasMore);
+      if (next) await datedPages.loadMore(next.value);
+    },
+    datedFailure: computed(
+      () => datedParts.value?.find(({ failure }) => failure !== undefined)?.failure,
+    ),
     hasMoreUndated: computed(() => undatedPart.value?.hasMore ?? false),
     loadMoreUndated: () => undatedPages.loadMore(""),
     undatedFailure: computed(() => undatedPart.value?.failure),
@@ -170,11 +222,10 @@ export function useWorkItemSchedule(
       await Promise.all([datedPages.checkAgain(), undatedPages.checkAgain()]);
     },
     holdPlace(placeKey) {
-      for (const [pages, part] of [
-        [datedPages, datedPart.value],
-        [undatedPages, undatedPart.value],
-      ] as const) {
-        const isThere = part?.items?.some(({ id }) => toScheduledPlaceKey(id) === placeKey);
+      for (const pages of [datedPages, undatedPages]) {
+        const isThere = pages.parts.value?.some(({ value, items }) =>
+          items?.some(({ id }) => toPlaceKey(value, id) === placeKey),
+        );
         pages.holdPlace(isThere ? placeKey : undefined);
       }
     },
@@ -182,6 +233,6 @@ export function useWorkItemSchedule(
 }
 
 /** What is shown is newer than the count of the API, but only the API knows of what is not loaded. */
-function count(part: WorkItemPart | undefined, items: readonly WorkItem[] = []): number {
-  return part?.hasMore ? Math.max(part.count, items.length) : items.length;
+function count(hasMore: boolean, known: number, items: readonly WorkItem[] = []): number {
+  return hasMore ? Math.max(known, items.length) : items.length;
 }

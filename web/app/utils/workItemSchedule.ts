@@ -42,6 +42,21 @@ export function shiftDates(dates: ItemDates, days: number): ItemDates {
   return changeSetDates(dates, (day) => addDays(day, days));
 }
 
+/**
+ * Moves one end by a number of days, at most as far as the other end. The end of a work item without the date
+ * for it is the day of its only date.
+ */
+export function moveEnd(dates: ItemDates, field: DateField, days: number): ItemDates {
+  const span = readDaySpan(dates);
+  if (!span || days === 0) return {};
+  if (field === "startDate") {
+    const day = addDays(span.first, days);
+    return { startDate: dates.dueDate && day > dates.dueDate ? dates.dueDate : day };
+  }
+  const day = addDays(span.last, days);
+  return { dueDate: dates.startDate && day < dates.startDate ? dates.startDate : day };
+}
+
 /** Takes away every date that is set. */
 export function clearDates(dates: ItemDates): ItemDates {
   return changeSetDates(dates, () => "");

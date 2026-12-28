@@ -34,6 +34,8 @@ export function usePointerDrag<Dragged, Target>(source: {
   findTarget: (point: Point, dragged: Dragged) => Target | undefined;
   onDrop: (dragged: Dragged, target: Target) => void;
   readScroller?: () => HTMLElement | null | undefined;
+  /** How much of the left side of the scroller is covered by what stays in sight, in pixels. */
+  readCoveredWidth?: () => number;
 }): PointerDrag<Dragged, Target> {
   const dragged = shallowRef<Dragged>();
   const pointer = shallowRef<Point>({ x: 0, y: 0 });
@@ -119,8 +121,9 @@ export function usePointerDrag<Dragged, Target>(source: {
       right: window.innerWidth,
     };
     const { x, y } = pointer.value;
+    const start = left + (scroller ? (source.readCoveredWidth?.() ?? 0) : 0);
     (scroller ?? window).scrollBy({
-      left: findScrollStep(x, left, right),
+      left: findScrollStep(x, start, right),
       top: findScrollStep(y, top, bottom),
       behavior: "instant",
     });

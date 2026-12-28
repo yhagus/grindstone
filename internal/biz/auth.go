@@ -265,7 +265,8 @@ func (uc *AuthUsecase) Authenticate(ctx context.Context, raw string) (Identity, 
 	if err != nil {
 		return Identity{}, Unavailable
 	}
-	return Identity{SessionID: session.ID, Generation: session.IdentityGeneration, Profile: profile, Active: session.ActiveIdentity, Available: available}, nil
+	return Identity{SessionID: session.ID, Generation: session.IdentityGeneration, Profile: profile, Active: session.ActiveIdentity, Available: available,
+		TokenExpiresAt: claims.ExpiresAt.Time}, nil
 }
 
 // Revoke ends the user's session sid, auditing the outcome.

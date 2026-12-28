@@ -32,7 +32,7 @@ type Notification struct {
 	Kind  string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Absent once the account is deleted, and for what nobody did.
 	Actor *WorkItemView_Person `protobuf:"bytes,3,opt,name=actor,proto3,oneof" json:"actor,omitempty"`
-	// Absent for a reminder that stands alone.
+	// Absent for a reminder, which names its source itself.
 	Item    *Notification_Item    `protobuf:"bytes,4,opt,name=item,proto3,oneof" json:"item,omitempty"`
 	Comment *Notification_Comment `protobuf:"bytes,5,opt,name=comment,proto3,oneof" json:"comment,omitempty"`
 	Change  *Notification_Change  `protobuf:"bytes,6,opt,name=change,proto3,oneof" json:"change,omitempty"`
@@ -41,8 +41,10 @@ type Notification struct {
 	IsRead     bool   `protobuf:"varint,8,opt,name=is_read,json=isRead,proto3" json:"is_read,omitempty"`
 	IsArchived bool   `protobuf:"varint,9,opt,name=is_archived,json=isArchived,proto3" json:"is_archived,omitempty"`
 	// Absent unless it is set aside until then.
-	SnoozedUntil  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=snoozed_until,json=snoozedUntil,proto3,oneof" json:"snoozed_until,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	SnoozedUntil *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=snoozed_until,json=snoozedUntil,proto3,oneof" json:"snoozed_until,omitempty"`
+	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Absent unless the kind is reminder.
+	Reminder      *Reminder `protobuf:"bytes,12,opt,name=reminder,proto3,oneof" json:"reminder,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -154,8 +156,15 @@ func (x *Notification) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Notification) GetReminder() *Reminder {
+	if x != nil {
+		return x.Reminder
+	}
+	return nil
+}
+
 // InboxEntry is the notifications of a view that belong together: those about one thread, or
-// the others about one work item.
+// the others about one work item. A reminder has an entry of its own.
 type InboxEntry struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	GroupKey    string                 `protobuf:"bytes,1,opt,name=group_key,json=groupKey,proto3" json:"group_key,omitempty"`
@@ -962,7 +971,7 @@ var File_api_workspace_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
-	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xea\a\n" +
+	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/reminder.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb4\b\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12@\n" +
@@ -977,7 +986,8 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\rsnoozed_until\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampH\x04R\fsnoozedUntil\x88\x01\x01\x129\n" +
 	"\n" +
-	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x1a>\n" +
+	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
+	"\breminder\x18\f \x01(\v2\x1a.api.workspace.v1.ReminderH\x05R\breminder\x88\x01\x01\x1a>\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
@@ -1001,7 +1011,8 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
 	"\b_commentB\t\n" +
 	"\a_changeB\x10\n" +
-	"\x0e_snoozed_until\"\xa8\x01\n" +
+	"\x0e_snoozed_untilB\v\n" +
+	"\t_reminder\"\xa8\x01\n" +
 	"\n" +
 	"InboxEntry\x12\x1b\n" +
 	"\tgroup_key\x18\x01 \x01(\tR\bgroupKey\x12\x14\n" +
@@ -1097,6 +1108,7 @@ var file_api_workspace_v1_inbox_proto_goTypes = []any{
 	(*UpdateInboxRequest_Snooze)(nil),        // 12: api.workspace.v1.UpdateInboxRequest.Snooze
 	(*WorkItemView_Person)(nil),              // 13: api.workspace.v1.WorkItemView.Person
 	(*timestamppb.Timestamp)(nil),            // 14: google.protobuf.Timestamp
+	(*Reminder)(nil),                         // 15: api.workspace.v1.Reminder
 }
 var file_api_workspace_v1_inbox_proto_depIdxs = []int32{
 	13, // 0: api.workspace.v1.Notification.actor:type_name -> api.workspace.v1.WorkItemView.Person
@@ -1105,27 +1117,28 @@ var file_api_workspace_v1_inbox_proto_depIdxs = []int32{
 	10, // 3: api.workspace.v1.Notification.change:type_name -> api.workspace.v1.Notification.Change
 	14, // 4: api.workspace.v1.Notification.snoozed_until:type_name -> google.protobuf.Timestamp
 	14, // 5: api.workspace.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 6: api.workspace.v1.InboxEntry.notifications:type_name -> api.workspace.v1.Notification
-	1,  // 7: api.workspace.v1.ListInboxEntriesResponse.items:type_name -> api.workspace.v1.InboxEntry
-	14, // 8: api.workspace.v1.ListInboxEntriesResponse.as_of:type_name -> google.protobuf.Timestamp
-	14, // 9: api.workspace.v1.UpdateInboxRequest.until:type_name -> google.protobuf.Timestamp
-	12, // 10: api.workspace.v1.UpdateInboxRequest.snooze:type_name -> api.workspace.v1.UpdateInboxRequest.Snooze
-	14, // 11: api.workspace.v1.MarkInboxReadRequest.until:type_name -> google.protobuf.Timestamp
-	11, // 12: api.workspace.v1.Notification.Change.fields:type_name -> api.workspace.v1.Notification.Change.ChangedField
-	14, // 13: api.workspace.v1.UpdateInboxRequest.Snooze.until:type_name -> google.protobuf.Timestamp
-	3,  // 14: api.workspace.v1.InboxService.ListInboxEntries:input_type -> api.workspace.v1.ListInboxEntriesRequest
-	5,  // 15: api.workspace.v1.InboxService.GetInboxCounts:input_type -> api.workspace.v1.GetInboxCountsRequest
-	6,  // 16: api.workspace.v1.InboxService.UpdateInbox:input_type -> api.workspace.v1.UpdateInboxRequest
-	7,  // 17: api.workspace.v1.InboxService.MarkInboxRead:input_type -> api.workspace.v1.MarkInboxReadRequest
-	4,  // 18: api.workspace.v1.InboxService.ListInboxEntries:output_type -> api.workspace.v1.ListInboxEntriesResponse
-	2,  // 19: api.workspace.v1.InboxService.GetInboxCounts:output_type -> api.workspace.v1.InboxCounts
-	2,  // 20: api.workspace.v1.InboxService.UpdateInbox:output_type -> api.workspace.v1.InboxCounts
-	2,  // 21: api.workspace.v1.InboxService.MarkInboxRead:output_type -> api.workspace.v1.InboxCounts
-	18, // [18:22] is the sub-list for method output_type
-	14, // [14:18] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	15, // 6: api.workspace.v1.Notification.reminder:type_name -> api.workspace.v1.Reminder
+	0,  // 7: api.workspace.v1.InboxEntry.notifications:type_name -> api.workspace.v1.Notification
+	1,  // 8: api.workspace.v1.ListInboxEntriesResponse.items:type_name -> api.workspace.v1.InboxEntry
+	14, // 9: api.workspace.v1.ListInboxEntriesResponse.as_of:type_name -> google.protobuf.Timestamp
+	14, // 10: api.workspace.v1.UpdateInboxRequest.until:type_name -> google.protobuf.Timestamp
+	12, // 11: api.workspace.v1.UpdateInboxRequest.snooze:type_name -> api.workspace.v1.UpdateInboxRequest.Snooze
+	14, // 12: api.workspace.v1.MarkInboxReadRequest.until:type_name -> google.protobuf.Timestamp
+	11, // 13: api.workspace.v1.Notification.Change.fields:type_name -> api.workspace.v1.Notification.Change.ChangedField
+	14, // 14: api.workspace.v1.UpdateInboxRequest.Snooze.until:type_name -> google.protobuf.Timestamp
+	3,  // 15: api.workspace.v1.InboxService.ListInboxEntries:input_type -> api.workspace.v1.ListInboxEntriesRequest
+	5,  // 16: api.workspace.v1.InboxService.GetInboxCounts:input_type -> api.workspace.v1.GetInboxCountsRequest
+	6,  // 17: api.workspace.v1.InboxService.UpdateInbox:input_type -> api.workspace.v1.UpdateInboxRequest
+	7,  // 18: api.workspace.v1.InboxService.MarkInboxRead:input_type -> api.workspace.v1.MarkInboxReadRequest
+	4,  // 19: api.workspace.v1.InboxService.ListInboxEntries:output_type -> api.workspace.v1.ListInboxEntriesResponse
+	2,  // 20: api.workspace.v1.InboxService.GetInboxCounts:output_type -> api.workspace.v1.InboxCounts
+	2,  // 21: api.workspace.v1.InboxService.UpdateInbox:output_type -> api.workspace.v1.InboxCounts
+	2,  // 22: api.workspace.v1.InboxService.MarkInboxRead:output_type -> api.workspace.v1.InboxCounts
+	19, // [19:23] is the sub-list for method output_type
+	15, // [15:19] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_inbox_proto_init() }
@@ -1133,6 +1146,7 @@ func file_api_workspace_v1_inbox_proto_init() {
 	if File_api_workspace_v1_inbox_proto != nil {
 		return
 	}
+	file_api_workspace_v1_reminder_proto_init()
 	file_api_workspace_v1_work_item_proto_init()
 	file_api_workspace_v1_inbox_proto_msgTypes[0].OneofWrappers = []any{}
 	file_api_workspace_v1_inbox_proto_msgTypes[3].OneofWrappers = []any{}

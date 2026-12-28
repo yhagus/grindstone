@@ -148,6 +148,7 @@ func (s *Store) PeopleAroundComment(ctx context.Context, workspaceID, id string)
 		SELECT author_id FROM around WHERE author_id IS NOT NULL
 		UNION SELECT resolved_by FROM around WHERE resolved_by IS NOT NULL
 		UNION SELECT user_id FROM comment_reactions WHERE comment_id IN (SELECT id FROM around)
+		UNION SELECT user_id FROM reminders WHERE comment_id IN (SELECT id FROM around)
 		UNION SELECT assignee_id FROM comment_assignments WHERE comment_id IN (SELECT id FROM around)
 		UNION SELECT assigned_by FROM comment_assignments WHERE comment_id IN (SELECT id FROM around) AND assigned_by IS NOT NULL
 		UNION SELECT user_id FROM notifications WHERE comment_id IN (SELECT id FROM around)

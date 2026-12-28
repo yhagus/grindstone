@@ -1,5 +1,6 @@
 /**
  * The dialogs that a command can open, wherever their buttons are. "leave" asks about unsaved edits.
+ * "cycle-closure" closes the cycle of the page or transfers its unfinished work.
  * "move-item" moves the open work item, and "move-items" those chosen in a list. The same holds for the names
  * that start with a `WorkItemTask`. Open "tree" with `openTreeDialog()` of `useTreeDialog()`, which says what it is about,
  * and "create-work-item" with `openCreation()` of `useWorkItemCreation()`.
@@ -14,6 +15,7 @@ export type FrameDialog =
   | "create-work-item"
   | "move-item"
   | "move-items"
+  | "cycle-closure"
   | `${WorkItemTask}-${"item" | "items"}`;
 
 interface FrameDialogs {

@@ -9,15 +9,7 @@ const { locale } = useLocale();
 const messages = useMessages(estimationMessages);
 const categoryTexts = useMessages(statusCategoryMessages);
 
-const counts = computed(() => {
-  const { completed, inProgress, notStarted, cancelled } = props.progress;
-  return [
-    { effect: "completed", count: completed, color: "text-success" },
-    { effect: "in_progress", count: inProgress, color: "text-theme-text" },
-    { effect: "not_started", count: notStarted, color: "text-muted-foreground" },
-    { effect: "cancelled", count: cancelled, color: "text-muted-foreground" },
-  ] as const;
-});
+const counts = computed(() => countByEffect(props.progress));
 const estimates = computed(() => {
   const { estimates: known } = props.progress;
   if (!known) return undefined;

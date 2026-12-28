@@ -140,6 +140,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	relationships := &service.RelationshipService{Items: items.Items}
 	attachments := &service.AttachmentService{Attachments: newAttachments(cfg, logger, items.Items)}
 	comments := &service.CommentService{Comments: biz.CommentUsecase{Items: items.Items}}
+	inbox := &service.InboxService{Inbox: biz.InboxUsecase{Repo: store}}
 	workflows := &service.WorkflowService{Workflows: biz.WorkflowUsecase{Repo: store, Outbox: outbox, Audit: audit}, Roles: workspaceRoles.Roles, Tree: trees.Tree}
 	displays := &service.WorkItemDisplayService{Displays: biz.WorkItemDisplayUsecase{Repo: store}}
 	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
@@ -157,7 +158,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, Inbox: inbox, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		live := server.NewLive(auth.Auth, biz.NewLiveHub(store, logger), data.LiveFeed{Redis: cache, Logger: logger}, logger)
@@ -211,10 +212,7 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	}
 	handlers := fixtureHandlers(store)
 	maps.Copy(handlers, resourceFixtureHandlers(store, outbox))
-	// Nothing follows a change of a work item or its comments yet, so the event is delivered at once.
-	for _, kind := range []string{biz.WorkItemChangedEvent, biz.CommentCreatedEvent, biz.CommentEditedEvent, biz.CommentDeletedEvent, biz.CommentResolvedEvent} {
-		handlers[kind] = func(context.Context, biz.OutboxEvent) error { return nil }
-	}
+	maps.Copy(handlers, biz.Notifier{Repo: store}.Handlers())
 	for _, kind := range mail.Kinds() {
 		handlers[kind] = send
 	}

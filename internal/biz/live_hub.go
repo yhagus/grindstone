@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -368,7 +369,7 @@ func (h *LiveHub) end(v *LiveViewer) {
 func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChange) error {
 	viewers := h.viewersWhere(func(v *LiveViewer) bool {
 		_, follows := v.workspaces[workspaceID]
-		return follows
+		return follows && (!c.onlyInboxes() || slices.Contains(c.Inboxes, v.session.UserID))
 	})
 	if len(viewers) == 0 {
 		return nil

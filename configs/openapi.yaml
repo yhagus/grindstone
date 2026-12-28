@@ -617,6 +617,34 @@ openapiOptions:
     - method: api.workspace.v1.CommentService.ReopenCommentThread
       option:
         description: Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that.
+    - method: api.workspace.v1.WorkItemService.FollowWorkItem
+      option:
+        description: >-
+          Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it, comments on it or is mentioned
+          there follows it already, unless they stopped. Repeating it changes nothing. Needs work_item.view, also for an archived work item.
+    - method: api.workspace.v1.WorkItemService.UnfollowWorkItem
+      option:
+        description: >-
+          Ends the updates and replies of a work item for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it
+          changes nothing. Needs work_item.view.
+    - method: api.workspace.v1.InboxService.ListInboxEntries
+      option:
+        description: >-
+          Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each
+          holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the
+          caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count.
+    - method: api.workspace.v1.InboxService.GetInboxCounts
+      option:
+        description: Counts the unread notifications of each view, without those whose source the caller may not view now.
+    - method: api.workspace.v1.InboxService.UpdateInbox
+      option:
+        description: >-
+          Marks notifications as read or unread, sets them aside until a moment, or archives them, and the opposite. Name single ones, or whole entries as far as
+          they are in the view and arrived until the moment asOf of the list. Leaves out what the caller does not find. Changes neither work items nor
+          discussions, and nobody else's inbox. Answers the new counts.
+    - method: api.workspace.v1.InboxService.MarkInboxRead
+      option:
+        description: Marks everything in the view as read that arrived until the moment asOf of the list, and answers the new counts. What came later stays unread.
     - method: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings
       option:
         description: >-
@@ -1642,6 +1670,26 @@ openapiOptions:
       option: {jsonSchema: {required: [body]}}
     - message: api.workspace.v1.UpdateCommentRequest
       option: {jsonSchema: {required: [updatedAt, body]}}
+    - message: api.workspace.v1.WorkItemSubscription
+      option: {jsonSchema: {required: [isFollowing]}}
+    - message: api.workspace.v1.Notification
+      option: {jsonSchema: {required: [id, kind, excerpt, isRead, isArchived, createdAt]}}
+    - message: api.workspace.v1.Notification.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.Notification.Comment
+      option: {jsonSchema: {required: [id, threadId]}}
+    - message: api.workspace.v1.Notification.Change
+      option: {jsonSchema: {required: [kind, fields]}}
+    - message: api.workspace.v1.Notification.Change.ChangedField
+      option: {jsonSchema: {required: [key]}}
+    - message: api.workspace.v1.InboxEntry
+      option: {jsonSchema: {required: [groupKey, count, unreadCount, notifications]}}
+    - message: api.workspace.v1.InboxCounts
+      option: {jsonSchema: {required: [all, unread, mentions, replies, assignedComments, assignedWorkItems, reminders, snoozed, archived]}}
+    - message: api.workspace.v1.ListInboxEntriesResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.MarkInboxReadRequest
+      option: {jsonSchema: {required: [until]}}
     - message: api.workspace.v1.Attachments
       option: {jsonSchema: {required: [items, canAdd]}}
     - message: api.workspace.v1.Attachments.Limits
@@ -3350,6 +3398,84 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteRelationshipKindRequest.kind_id
       option: *uuid
+    - field: api.workspace.v1.FollowWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.FollowWorkItemRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UnfollowWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnfollowWorkItemRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListInboxEntriesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetInboxCountsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateInboxRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateInboxRequest.notification_ids
+      option: *uuid
+    - field: api.workspace.v1.MarkInboxReadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.Notification.id
+      option: *uuid
+    - field: api.workspace.v1.Notification.Item.id
+      option: *uuid
+    - field: api.workspace.v1.Notification.Comment.id
+      option: *uuid
+    - field: api.workspace.v1.Notification.Comment.thread_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.is_following
+      option: {description: Whether the caller follows the work item. Absent in a list of work items.}
+    - field: api.workspace.v1.Notification.kind
+      option:
+        description: >-
+          assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. status is another status and
+          subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
+        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder]
+    - field: api.workspace.v1.Notification.actor
+      option: {description: "Absent once the account is deleted, and for what nobody did."}
+    - field: api.workspace.v1.Notification.item
+      option: {description: "The work item with its present key and title. Absent for a reminder that stands alone."}
+    - field: api.workspace.v1.Notification.comment
+      option: {description: The comment to open. Absent for what is about none.}
+    - field: api.workspace.v1.Notification.excerpt
+      option:
+        description: >-
+          Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification.
+    - field: api.workspace.v1.Notification.change
+      option: {description: The entry in the history of the work item that it is about. Absent for a reminder.}
+    - field: api.workspace.v1.Notification.Change.kind
+      option: {description: The kind of an entry in the history of a work item.}
+    - field: api.workspace.v1.Notification.Change.fields
+      option: {description: The changed fields that the caller may view now. Empty for a kind that says enough by itself.}
+    - field: api.workspace.v1.Notification.snoozed_until
+      option: {description: Absent unless the notification is set aside until then.}
+    - field: api.workspace.v1.InboxEntry.group_key
+      option: {description: "Names the entry for a change of all of it. It stays the same."}
+    - field: api.workspace.v1.InboxEntry.count
+      option: {description: How many notifications of the view the entry holds.}
+    - field: api.workspace.v1.InboxEntry.notifications
+      option: {description: "The latest 5 of them, the newest first."}
+    - field: api.workspace.v1.ListInboxEntriesRequest.view
+      option: &inboxView
+        description: >-
+          all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that.
+          snoozed holds what is set aside until later, and archived what is put away. Defaults to all.
+        enum: [all, unread, mentions, replies, assigned_comments, assigned_work_items, reminders, snoozed, archived]
+    - field: api.workspace.v1.UpdateInboxRequest.view
+      option: *inboxView
+    - field: api.workspace.v1.MarkInboxReadRequest.view
+      option: *inboxView
+    - field: api.workspace.v1.ListInboxEntriesRequest.limit
+      option: {description: Entries per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListInboxEntriesResponse.as_of
+      option: {description: "The moment up to which the pages of this list reach. Send it as until, exactly as received. Absent in an empty view."}
+    - field: api.workspace.v1.UpdateInboxRequest.until
+      option: {description: "The asOf of the list that showed the groups. Without it their later notifications change as well. It does not concern notificationIds."}
+    - field: api.workspace.v1.UpdateInboxRequest.snooze
+      option: {description: "Sets aside until a later moment, or ends that without until."}
+    - field: api.workspace.v1.MarkInboxReadRequest.until
+      option: {description: "The asOf of the list that the caller saw, exactly as received."}
     - field: api.workspace.v1.ListCommentThreadsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ListCommentThreadsRequest.item_id

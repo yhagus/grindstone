@@ -337,7 +337,7 @@ var (
 		"cycles?":  arrayOf(*object(map[string]shape{"id": id, "name": text, "state": oneOf("PLANNED", "ACTIVE")})),
 		"modules?": arrayOf(*object(map[string]shape{"id": id, "name": text})),
 		"typeId?":  id, "priorityId?": text, "labelIds?": arrayOf(id), "description?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text,
-		"descriptionMentions?": textMentions, "descriptionAttachments?": textAttachments,
+		"descriptionMentions?": textMentions, "descriptionAttachments?": textAttachments, "isFollowing?": boolean,
 		"assignees?":     arrayOf(*object(map[string]shape{"id": id, "name": text, "isPrimary?": boolean})),
 		"createdBy?":     *object(map[string]shape{"id": id, "name": text}),
 		"editableFields": arrayOf(text), "customFields?": mapOf(anyValue), "transitions": arrayOf(*object(map[string]shape{"id": id, "toStatusId": id})),
@@ -396,7 +396,20 @@ var (
 		"resolvedBy?": *object(map[string]shape{"id": id, "name": text}), "canPin": boolean, "canResolve": boolean,
 	})
 	commentThreadsView = object(map[string]shape{"items": arrayOf(*commentThreadView), "nextCursor?": text, "canComment": boolean})
-	attachmentsView    = object(map[string]shape{
+	inboxView          = oneOf("all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived")
+	inboxCounted       = object(map[string]shape{"all": integer, "unread": integer, "mentions": integer, "replies": integer, "assignedComments": integer, "assignedWorkItems": integer,
+		"reminders": integer, "snoozed": integer, "archived": integer})
+	inboxEntriesView = object(map[string]shape{"nextCursor?": text, "asOf?": instant, "items": arrayOf(*object(map[string]shape{
+		"groupKey": text, "count": integer, "unreadCount": integer,
+		"notifications": arrayOf(*object(map[string]shape{
+			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder"),
+			"actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
+			"comment?": *object(map[string]shape{"id": id, "threadId": id}),
+			"change?":  *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
+			"excerpt":  text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant,
+		})),
+	}))})
+	attachmentsView = object(map[string]shape{
 		"items": arrayOf(*attachmentView), "canAdd": boolean,
 		"limits?": *object(map[string]shape{"maxFileBytes": integer, "allowedTypes": arrayOf(text), "availableBytes": integer}),
 	})
@@ -727,13 +740,23 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"body": text, "threadId?": id})},
 	"CommentService_UpdateComment": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", status: 200, reply: commentView,
 		request: object(map[string]shape{"updatedAt": instant, "body": text})},
-	"CommentService_DeleteComment":          {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", status: 204},
-	"CommentService_AddCommentReaction":     {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
-	"CommentService_RemoveCommentReaction":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
-	"CommentService_PinCommentThread":       {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
-	"CommentService_UnpinCommentThread":     {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
-	"CommentService_ResolveCommentThread":   {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
-	"CommentService_ReopenCommentThread":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
+	"CommentService_DeleteComment":         {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", status: 204},
+	"CommentService_AddCommentReaction":    {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
+	"CommentService_RemoveCommentReaction": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
+	"CommentService_PinCommentThread":      {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
+	"CommentService_UnpinCommentThread":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
+	"CommentService_ResolveCommentThread":  {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
+	"CommentService_ReopenCommentThread":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
+	"WorkItemService_FollowWorkItem":       {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"WorkItemService_UnfollowWorkItem":     {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"InboxService_ListInboxEntries": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/inbox", status: 200, reply: inboxEntriesView,
+		query: map[string]shape{"view": inboxView, "cursor": text, "limit": integer}},
+	"InboxService_GetInboxCounts": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/inbox/counts", status: 200, reply: inboxCounted},
+	"InboxService_UpdateInbox": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/inbox", status: 200, reply: inboxCounted,
+		request: object(map[string]shape{"notificationIds?": arrayOf(id), "groupKeys?": arrayOf(text), "view?": inboxView, "until?": instant, "isRead?": boolean, "isArchived?": boolean,
+			"snooze?": *object(map[string]shape{"until?": instant})})},
+	"InboxService_MarkInboxRead": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/inbox/read-all", status: 200, reply: inboxCounted,
+		request: object(map[string]shape{"view?": inboxView, "until": instant})},
 	"RelationshipService_ListRelationships": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 200, reply: relationshipsView},
 	"RelationshipService_QueryWorkItemLinks": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-link-query", status: 200,
 		reply:   new(arrayOf(*object(map[string]shape{"id": id, "kindId": id, "fromId": id, "toId": id, "canDelete": boolean}))),
@@ -2041,6 +2064,33 @@ func testResponses(t *testing.T, base, inbox string) {
 
 	c.ok(t, "WorkspaceService_TransferOwnership", succession)
 	c.fail(t, "WorkspaceService_TransferOwnership", succession, 403, "AUTH_FORBIDDEN")
+
+	// The former owner hears from the new one: an assignment, and a mention in a comment.
+	told, _ := c.ok(t, "WorkItemService_CreateWorkItem", request{token: guestToken, params: workspaceID,
+		body: `{"listId":"` + itemListID[1] + `","title":"Told","assignees":["` + assigneeID + `"]}`})
+	toldID := []string{workspaceID[0], field(t, told, "id")}
+	c.ok(t, "CommentService_CreateComment", request{token: guestToken, params: toldID, body: `{"body":"[@You](mention:` + assigneeID + `)"}`})
+	c.ok(t, "WorkItemService_FollowWorkItem", request{token: guestToken, params: toldID})
+	c.ok(t, "WorkItemService_UnfollowWorkItem", request{token: guestToken, params: toldID})
+	c.fail(t, "WorkItemService_FollowWorkItem", request{token: guestToken, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	var inboxed any
+	support.Poll(t, 30*time.Second, "the notifications of the former owner", func() bool {
+		inboxed, _ = c.ok(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?limit=1"})
+		return inboxed.(map[string]any)["nextCursor"] != nil
+	})
+	entry := inboxed.(map[string]any)["items"].([]any)[0]
+	asOf := field(t, inboxed, "asOf")
+	c.ok(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?view=mentions&limit=1"})
+	c.fail(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?view=mine&limit=0"}, 400, "VALIDATION_FAILED", "limit", "view")
+	c.fail(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?cursor=other"}, 400, "VALIDATION_FAILED", "cursor")
+	c.ok(t, "InboxService_GetInboxCounts", request{token: owner, params: workspaceID})
+	c.fail(t, "InboxService_GetInboxCounts", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "InboxService_MarkInboxRead", request{token: owner, params: workspaceID, body: `{"view":"all","until":"` + asOf + `"}`})
+	c.fail(t, "InboxService_MarkInboxRead", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "until")
+	c.ok(t, "InboxService_UpdateInbox", request{token: owner, params: workspaceID, body: `{"notificationIds":["` + field(t, entry.(map[string]any)["notifications"].([]any)[0], "id") +
+		`"],"groupKeys":["` + field(t, entry, "groupKey") + `"],"view":"all","until":"` + asOf + `","isRead":false,"isArchived":false,"snooze":{"until":"2999-01-01T00:00:00Z"}}`})
+	c.ok(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?view=snoozed"})
+	c.fail(t, "InboxService_UpdateInbox", request{token: owner, params: workspaceID, body: `{"notificationIds":["other"],"snooze":{}}`}, 400, "VALIDATION_FAILED", "notificationIds")
 	c.fail(t, "UserService_DeleteUser", request{token: admin, params: []string{field(t, guest, "id")}}, 409, "WORKSPACE_OWNER_PROTECTED")
 	c.ok(t, "RoleService_DeleteRole", request{token: admin, params: roleID})
 

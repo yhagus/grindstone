@@ -1,0 +1,168 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// InboxService holds the notifications of the caller in one workspace. Nothing here changes
+// what a notification is about.
+service InboxService {
+  rpc ListInboxEntries(ListInboxEntriesRequest) returns (ListInboxEntriesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/inbox"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetInboxCounts(GetInboxCountsRequest) returns (InboxCounts) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/inbox/counts"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // UpdateInbox changes the state of chosen notifications and of whole entries.
+  rpc UpdateInbox(UpdateInboxRequest) returns (InboxCounts) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/inbox" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // MarkInboxRead marks everything in a view as read, up to a moment.
+  rpc MarkInboxRead(MarkInboxReadRequest) returns (InboxCounts) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/inbox/read-all" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// Notification tells one recipient about one event.
+message Notification {
+  message Item {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+  }
+  message Comment {
+    string id = 1;
+    // The comment that started the thread, which is this one unless it is a reply.
+    string thread_id = 2;
+  }
+  // Change is an entry in the history of the work item.
+  message Change {
+    message ChangedField {
+      string key = 1;
+      // Absent for a field that is no custom one.
+      optional string name = 2;
+    }
+    string kind = 1;
+    // Those that the caller may view now.
+    repeated ChangedField fields = 2;
+    // The names of the statuses at that time. Absent unless the notification is about them.
+    optional string status_before = 3;
+    optional string status_after = 4;
+  }
+  string id = 1;
+  string kind = 2;
+  // Absent once the account is deleted, and for what nobody did.
+  optional WorkItemView.Person actor = 3;
+  // Absent for a reminder that stands alone.
+  optional Item item = 4;
+  optional Comment comment = 5;
+  optional Change change = 6;
+  // The start of the text that it is about, without formatting. Empty for none.
+  string excerpt = 7;
+  bool is_read = 8;
+  bool is_archived = 9;
+  // Absent unless it is set aside until then.
+  optional google.protobuf.Timestamp snoozed_until = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+// InboxEntry is the notifications of a view that belong together: those about one thread, or
+// the others about one work item.
+message InboxEntry {
+  string group_key = 1;
+  int32 count = 2;
+  int32 unread_count = 3;
+  // The latest 5, the newest first.
+  repeated Notification notifications = 4;
+}
+
+// InboxCounts is how many unread notifications each view has.
+message InboxCounts {
+  int32 all = 1;
+  int32 unread = 2;
+  int32 mentions = 3;
+  int32 replies = 4;
+  int32 assigned_comments = 5;
+  int32 assigned_work_items = 6;
+  int32 reminders = 7;
+  int32 snoozed = 8;
+  int32 archived = 9;
+}
+
+message ListInboxEntriesRequest {
+  string workspace_id = 1;
+  // Absent for all.
+  optional string view = 2 [(buf.validate.field).string = {
+    in: ["all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived"]
+  }];
+  // next_cursor of the page before.
+  optional string cursor = 3 [(buf.validate.field).string.max_len = 500];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListInboxEntriesResponse {
+  // By their latest notification, the newest first.
+  repeated InboxEntry items = 1;
+  // Absent on the last page.
+  optional string next_cursor = 2;
+  // The moment up to which the pages of this list reach. Absent in an empty view.
+  optional google.protobuf.Timestamp as_of = 3;
+}
+message GetInboxCountsRequest { string workspace_id = 1; }
+message UpdateInboxRequest {
+  option (buf.validate.message).cel = {
+    id: "inbox.selection"
+    message: "name notifications or groups"
+    expression: "size(this.notification_ids) + size(this.group_keys) > 0"
+  };
+  option (buf.validate.message).cel = {
+    id: "inbox.change"
+    message: "name at least one change"
+    expression: "has(this.is_read) || has(this.is_archived) || has(this.snooze)"
+  };
+  message Snooze {
+    // Absent to end it.
+    optional google.protobuf.Timestamp until = 1 [(buf.validate.field).timestamp.gt_now = true];
+  }
+  string workspace_id = 1;
+  repeated string notification_ids = 2 [(buf.validate.field).repeated = {
+    max_items: 100
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // Whole entries, as far as they are in the view.
+  repeated string group_keys = 3 [(buf.validate.field).repeated = {
+    max_items: 100
+    items: {
+      string: {max_len: 100 pattern: "^[a-z]+:[0-9A-Fa-f-]+$"}
+    }
+  }];
+  // Absent for all.
+  optional string view = 4 [(buf.validate.field).string = {
+    in: ["all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived"]
+  }];
+  // as_of of the list that showed the groups. What came later stays as it is.
+  optional google.protobuf.Timestamp until = 5;
+  optional bool is_read = 6;
+  optional bool is_archived = 7;
+  optional Snooze snooze = 8;
+}
+message MarkInboxReadRequest {
+  string workspace_id = 1;
+  // Absent for all.
+  optional string view = 2 [(buf.validate.field).string = {
+    in: ["all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived"]
+  }];
+  // as_of of the list that the caller saw. What came later stays unread.
+  google.protobuf.Timestamp until = 3 [(buf.validate.field).required = true];
+}

@@ -64,6 +64,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterRelationshipServiceHTTPServer(srv, services.Relationships)
 	workspacev1.RegisterAttachmentServiceHTTPServer(srv, services.Attachments)
 	workspacev1.RegisterCommentServiceHTTPServer(srv, services.Comments)
+	workspacev1.RegisterInboxServiceHTTPServer(srv, services.Inbox)
 	workspacev1.RegisterWorkItemDraftServiceHTTPServer(srv, services.WorkItemDrafts)
 	workspacev1.RegisterSavedViewServiceHTTPServer(srv, services.SavedViews)
 	workspacev1.RegisterWorkItemTemplateServiceHTTPServer(srv, services.WorkItemTemplates)

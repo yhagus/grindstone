@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
@@ -48,6 +49,7 @@ var textParser = parser.NewParser(
 		util.Prioritized(parser.NewLinkParser(), 200),
 		util.Prioritized(parser.NewAutoLinkParser(), 300),
 		util.Prioritized(parser.NewEmphasisParser(), 400),
+		util.Prioritized(extension.NewStrikethroughParser(), 500),
 	),
 )
 
@@ -70,24 +72,36 @@ func referencesIn(markdown string) textReferences {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
-		var target string
-		switch n := n.(type) {
-		case *ast.Link:
-			target = string(n.Destination)
-		case *ast.Image:
-			target = string(n.Destination)
-		case *ast.AutoLink:
-			target = string(n.URL(source))
-		}
-		target = strings.ToLower(target)
-		if id, isMention := strings.CutPrefix(target, mentionScheme); isMention {
+		switch scheme, id := referenceIn(n, source); scheme {
+		case mentionScheme:
 			found.mentions = add(found.mentions, id)
-		} else if id, isAttachment := strings.CutPrefix(target, attachmentScheme); isAttachment {
+		case attachmentScheme:
 			found.attachments = add(found.attachments, id)
 		}
 		return ast.WalkContinue, nil
 	})
 	return found
+}
+
+// referenceIn returns the scheme and the ID of the reference that n is. The scheme is empty for
+// anything else.
+func referenceIn(n ast.Node, source []byte) (scheme, id string) {
+	var target string
+	switch n := n.(type) {
+	case *ast.Link:
+		target = string(n.Destination)
+	case *ast.Image:
+		target = string(n.Destination)
+	case *ast.AutoLink:
+		target = string(n.URL(source))
+	}
+	target = strings.ToLower(target)
+	for _, scheme := range []string{mentionScheme, attachmentScheme} {
+		if id, found := strings.CutPrefix(target, scheme); found {
+			return scheme, id
+		}
+	}
+	return "", ""
 }
 
 // addedReferences returns the references of after that before does not have.

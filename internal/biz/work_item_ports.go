@@ -22,6 +22,7 @@ type itemDetailReader interface {
 	itemReferenceReader
 	transitionsReader
 	textReferenceReader
+	subscriptionReader
 }
 
 // itemPlaceReader reads the lists of work items and what work items there can be.
@@ -80,6 +81,7 @@ type WorkItemWriter interface {
 	draftEnder
 	attachmentWriter
 	commentWriter
+	subscriptionWriter
 	// InsertWorkItem stores i under the next key of its project, which nobody had before.
 	// It ignores the key of i and its custom fields.
 	InsertWorkItem(ctx context.Context, i WorkItem) error

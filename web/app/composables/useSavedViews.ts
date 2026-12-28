@@ -50,7 +50,7 @@ export function useSavedViews(workspaceId: string, place: QueryPlace): SavedView
   }
 
   const { answer, failure, reload, show } = useSharedAnswer(
-    `workspace:${workspaceId}:views:${place.listId ?? place.folderId ?? place.projectId ?? ""}`,
+    `workspace:${workspaceId}:views:${namePlace(place)}`,
     load,
   );
   useLiveReload(workspaceId, reload, {

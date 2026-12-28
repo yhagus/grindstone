@@ -286,6 +286,7 @@ defineExpose({
     <div class="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_264px]">
       <WorkItemCalendarGrid
         data-region="grid"
+        :label="messages.grid(title)"
         :weeks="weeks"
         :period="period"
         :scale="view.calendarScale"
@@ -334,10 +335,14 @@ defineExpose({
           @edit="
             (item, anchor) => openEditor(item, toScheduledPlaceKey(item.id), anchor, 'undated')
           "
+          @added="focusPlace(toScheduledPlaceKey($event.id), 'undated')"
         />
       </div>
     </div>
-    <WorkItemScheduleRest :schedule="schedule" />
+    <WorkItemScheduleRest
+      :schedule="schedule"
+      @added="focusPlace(toScheduledPlaceKey($event.id), 'grid')"
+    />
     <WorkItemRescheduleNotices
       :refusals="refusals"
       :saved="saved"

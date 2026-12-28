@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { Pencil } from "@lucide/vue";
+
 import { workItemMoveMessages } from "~/messages/workItemMoves";
 import { workItemMessages } from "~/messages/workItems";
+import { workItemViewMessages } from "~/messages/workItemViews";
 
 /**
  * A work item as a row of `<WorkItemGrid>`. The box that chooses it, the key and the title stay in sight, and
- * the link opens it over the page. Enter opens the editor of a cell, and F2 also that of the title.
+ * the link opens it over the page. Enter opens the editor of a cell, and F2 or the button in it that of the title.
  */
 const props = defineProps<{
   item: WorkItem;
@@ -19,6 +22,7 @@ const props = defineProps<{
 const route = useRoute();
 const messages = useMessages(workItemMessages);
 const moveTexts = useMessages(workItemMoveMessages);
+const viewTexts = useMessages(workItemViewMessages);
 const { formatDate } = useDates();
 const {
   isSelected,
@@ -36,6 +40,7 @@ const titleCell = useTemplateRef("titleCell");
 const isTitleOpen = ref(false);
 
 const isCurrent = computed(() => isSelected(props.placeKey));
+const canEditTitle = computed(() => canEditProperty(props.item, TITLE_COLUMN));
 const isChosenNow = computed(() => isChosen(props.item.id));
 const canToggle = computed(() => canChoose(props.item) && (isChosenNow.value || !isFull.value));
 /** A cell that stays in sight covers the others, so it needs a color of its own below that of the row. */
@@ -50,7 +55,7 @@ function toTabIndex(column: string): 0 | -1 {
 }
 
 function openEditor(event: KeyboardEvent, column: string): void {
-  if (column === TITLE_COLUMN) isTitleOpen.value = canEditProperty(props.item, TITLE_COLUMN);
+  if (column === TITLE_COLUMN) isTitleOpen.value = canEditTitle.value;
   else if (event.currentTarget instanceof HTMLElement) {
     event.currentTarget.querySelector("button")?.click();
   }
@@ -109,6 +114,7 @@ async function leaveOut(): Promise<void> {
         aria-colindex="2"
         :data-column="TITLE_COLUMN"
         class="flex min-w-0 flex-1 items-center gap-x-2 pr-2 max-md:flex-col max-md:items-stretch max-md:justify-center pointer-coarse:flex-col pointer-coarse:items-stretch pointer-coarse:justify-center"
+        :class="{ 'max-md:pr-12 pointer-coarse:pr-12': canEditTitle }"
         @keydown.f2.prevent="openEditor($event, TITLE_COLUMN)"
       >
         <!-- With a finger, the whole cell opens the work item. -->
@@ -129,6 +135,22 @@ async function leaveOut(): Promise<void> {
         >
           {{ item.title }}
         </NuxtLink>
+        <!-- With the keyboard, F2 does the same from the link, which is the stop in this cell. -->
+        <Button
+          v-if="canEditTitle"
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          tabindex="-1"
+          class="ml-auto touch-target shrink-0 text-muted-foreground group-hover/row:opacity-100 aria-expanded:opacity-100 max-md:absolute max-md:right-0.5 max-md:z-10 pointer-coarse:absolute pointer-coarse:right-0.5 pointer-coarse:z-10 md:pointer-fine:opacity-0"
+          aria-haspopup="dialog"
+          :aria-expanded="isTitleOpen"
+          :aria-label="viewTexts.grid.editTitle(item.key)"
+          :title="viewTexts.grid.editTitle(item.key)"
+          @click="isTitleOpen = true"
+        >
+          <Pencil aria-hidden="true" />
+        </Button>
         <WorkItemCellEditor
           v-if="isTitleOpen"
           :item="item"

@@ -30,7 +30,8 @@ const LANGUAGES = [
     password: "Password",
     signIn: "Sign in",
     total: (count: number) => `${count} work item${count === 1 ? "" : "s"}`,
-    lost: "You may not see the latest changes by others. Reconnecting.",
+    lost: "You might not see the latest changes by others. Reconnecting.",
+    close: "Close",
     gone: "ATL-1 is no longer available to you.",
     empty: "No work items yet.",
     itemUnavailable: "This work item is not available",
@@ -41,6 +42,7 @@ const LANGUAGES = [
     signIn: "Masuk",
     total: (count: number) => `${count} item kerja`,
     lost: "Perubahan terbaru dari orang lain mungkin belum terlihat. Menghubungkan kembali.",
+    close: "Tutup",
     gone: "ATL-1 tidak lagi tersedia untuk Anda.",
     empty: "Belum ada item kerja.",
     itemUnavailable: "Item kerja ini tidak tersedia",
@@ -541,4 +543,27 @@ test("connects again after the API refuses the token or stops", async ({ browser
 
   await changeWorkItem(request, workspace, owner, "ATL-1", { title: "Sign in is slow" });
   await expect(shownTitles(page)).toHaveText(["Sign in is slow"]);
+});
+
+test("returns the focus to where the user was when they close the notice", async ({
+  page,
+  request,
+}) => {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const { listId } = await createWorkplace(request, workspace, owner, [], () => [
+    { title: "Pay by card" },
+  ]);
+  await page.routeWebSocket(/\/api\/v1\/live/, (route) => route.close());
+  await page.goto(`/${workspace.slug}/lists/${listId}`);
+  await submitSignInForm(page, owner, TEXT);
+  const link = shownTitles(page).filter({ hasText: "Pay by card" });
+  const notice = page.getByRole("status").filter({ hasText: TEXT.lost });
+  await expect(link).toBeVisible();
+  await expect(notice).toBeVisible();
+  await link.focus();
+  await notice.getByRole("button", { name: TEXT.close }).focus();
+  await page.keyboard.press("Enter");
+  await expect(notice).toHaveCount(0);
+  await expect(link).toBeFocused();
 });

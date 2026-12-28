@@ -67,9 +67,27 @@ interface Dragged {
   /** The day that they took it at. Absent for one from the list without dates. */
   grabbedDay: string | undefined;
 }
+/** What a key does: moves both dates, or only the one of that end. */
+interface KeyChange {
+  days: number;
+  end?: DateField;
+}
 type DropTarget = { day: string } | { isUndated: true };
 
-const DAY_STEPS: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
+/**
+ * What an arrow key with Shift changes: both dates, or one of them together with Alt. Control has no part in it,
+ * because macOS goes to another desktop with that and an arrow, also with Shift.
+ */
+const SHIFT_KEYS: Partial<Record<string, KeyChange>> = {
+  ArrowLeft: { days: -1 },
+  ArrowRight: { days: 1 },
+};
+const ALT_SHIFT_KEYS: Partial<Record<string, KeyChange>> = {
+  ArrowLeft: { days: -1, end: "dueDate" },
+  ArrowRight: { days: 1, end: "dueDate" },
+  ArrowUp: { days: -1, end: "startDate" },
+  ArrowDown: { days: 1, end: "startDate" },
+};
 
 const messages = useMessages(timeChartMessages);
 const scheduleTexts = useMessages(workItemScheduleMessages);
@@ -197,20 +215,21 @@ watch(pending, async (current) => {
   if (current) await revealBar(current.placeKey);
 });
 
-/** Which date alone the press is about. */
-function readEnd({ altKey, ctrlKey }: KeyboardEvent): DateField | undefined {
-  if (altKey) return "dueDate";
-  return ctrlKey ? "startDate" : undefined;
-}
+/** The dates of the last bar whose presses the user took back. */
+const takenBack = shallowRef<ItemDates>();
+const pendingText = useSettledText(() => {
+  const current = pending.value?.dates ?? takenBack.value;
+  return current && describeDates(current);
+});
 
-/** Changes the dates by a day with Shift: both, or with Alt the due date and with Ctrl the start date alone. */
 function moveByKey(event: KeyboardEvent, placeKey: string): void {
-  const days = DAY_STEPS[event.key];
+  const keyChange = (event.altKey ? ALT_SHIFT_KEYS : SHIFT_KEYS)[event.key];
   const bar = findBar(placeKey);
-  if (!days || !bar || !event.shiftKey || event.metaKey || (event.altKey && event.ctrlKey)) return;
+  if (!keyChange || !bar || !event.shiftKey || event.metaKey || event.ctrlKey) return;
   event.preventDefault();
+  const { days, end } = keyChange;
   const { item } = bar;
-  const end = readEnd(event);
+  takenBack.value = undefined;
   if (end ? !canEditDate(item, end) : !canMove(item)) return;
   press(item, placeKey, (from) => (end ? moveEnd(from, end, days) : shiftDates(from, days)));
   const span = pending.value && readDaySpan(pending.value.dates);
@@ -226,6 +245,7 @@ function handleKey(event: KeyboardEvent): void {
     // Nothing else closes, such as the open work item.
     event.preventDefault();
     event.stopPropagation();
+    takenBack.value = readDates(pending.value.item);
     return drop();
   }
   if (event.key === "F2") {
@@ -390,11 +410,16 @@ defineExpose({
         :is-drop-target="dropTarget !== undefined && 'isUndated' in dropTarget"
         @grab="grabUndated"
         @edit="(item, anchor) => openEditor(item, toScheduledPlaceKey(item.id), anchor, 'undated')"
+        @added="focusPlace(toScheduledPlaceKey($event.id))"
       >
         <template #item="{ item }"><slot name="undated" :item="item" /></template>
       </WorkItemUndatedList>
     </div>
-    <WorkItemScheduleRest :schedule="schedule" />
+    <WorkItemScheduleRest
+      :schedule="schedule"
+      @added="focusPlace(toScheduledPlaceKey($event.id))"
+    />
+    <p role="status" class="sr-only">{{ pendingText }}</p>
     <WorkItemRescheduleNotices
       :refusals="refusals"
       :saved="saved"

@@ -27,6 +27,7 @@ const messages = useMessages(workItemTimelineMessages);
 const scheduleTexts = useMessages(workItemScheduleMessages);
 const viewTexts = useMessages(workItemViewMessages);
 const { preferences } = usePreferences();
+const hasLargeTargets = useHasLargeTargets();
 const { view, editView, noticeGone } = useWorkItemContext();
 const chart = useTemplateRef<WorkItemLayoutControl & { centerDay(day: string): void }>("chart");
 
@@ -85,7 +86,8 @@ const rows = computed(() => {
     hasMore: hasMoreDated.value,
   };
   const parts = splitSpan(period.value, scale.value.column, preferences.value.firstWeekday);
-  return listTimelineRows(resources.value, all, parts, scale.value);
+  const leastBarWidth = findLeastBarWidth(hasLargeTargets.value);
+  return listTimelineRows(resources.value, all, parts, scale.value, leastBarWidth);
 });
 
 defineExpose(passLayoutControl(() => chart.value));

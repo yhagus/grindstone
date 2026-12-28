@@ -6,6 +6,7 @@ import type { Account } from "./support/accounts";
 import { apiUrl } from "./support/environment";
 import { createView, readView } from "./support/savedViews";
 import { submitSignInForm } from "./support/signIn";
+import { expectTouchTargets } from "./support/targets";
 import {
   changeWorkItem,
   createManyWorkItems,
@@ -116,9 +117,9 @@ function rowOf(page: Page, text: Text, name: string): Locator {
 }
 
 /** The bar in a row, or the sign for its only date, with the dates that it says. */
-function barIn(row: Locator, title: string, dates?: string): Locator {
-  const name = dates === undefined ? new RegExp(`^${title}, `) : `${title}, ${dates}`;
-  return row.getByRole("link", { name, exact: true });
+function barIn(row: Locator, title: string, dates = ".*"): Locator {
+  const name = new RegExp(`^ATL-\\d+: ${title}, Pending, ${dates}$`);
+  return row.getByRole("link", { name });
 }
 
 /** Expects what a row says about March: how many work items in all of it, and in each of its weeks. */
@@ -562,17 +563,48 @@ for (const text of LANGUAGES) {
       ]);
 
       const more = page.getByRole("button", { name: text.more, exact: true });
-      for (const left of [4, 3, 2, 1, 0]) {
+      for (const left of [4, 3, 2, 1]) {
         await more.click();
         await expect(numbers.nth(1)).toHaveText(
-          left === 0
-            ? `24${february1}: ${text.count(24)}`
-            : `≥ ${24 - left}${february1}: ${text.atLeast(24 - left)}`,
+          `≥ ${24 - left}${february1}: ${text.atLeast(24 - left)}`,
         );
+        await expect(more).toBeFocused();
       }
+      // The button goes, and the focus goes on to what came last.
+      await more.click();
+      await expect(barIn(chartOf(page, text), "Task 02-24")).toBeFocused();
+      await chartOf(page, text).evaluate((chart) => chart.scrollTo({ top: 0 }));
+      await expect(numbers.nth(1)).toHaveText(`24${february1}: ${text.count(24)}`);
       await expect(page.getByText(text.incomplete)).toHaveCount(0);
       await expect(numbers.nth(0)).toHaveText(`31${january1}: ${text.count(31)}`);
       await expect(numbers.nth(2)).toHaveText(`0${march1}: ${text.count(0)}`);
+    });
+
+    test.describe("by touch on a tablet", () => {
+      test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } });
+
+      test("has targets for a finger that keep apart, also for work on neighbouring days", async ({
+        page,
+        request,
+      }) => {
+        const owner = await createUser(request, ["user"], "Olivia Owner");
+        const workspace = await createWorkspace(request, owner);
+        const { listId } = await createWorkplace(request, workspace, owner, [], () => [
+          { title: "Draft", startDate: "2026-03-09", dueDate: "2026-03-20" },
+          { title: "Review", startDate: "2026-03-21", dueDate: "2026-03-22" },
+          { title: "Print", dueDate: "2026-03-23" },
+          { title: "Send", dueDate: "2026-03-24" },
+        ]);
+        const path = `/${workspace.slug}/lists/${listId}?view=timeline&date=2026-03-10`;
+        await openTimeline(page, owner, text, path);
+        for (const scale of ["month", "quarter"]) {
+          await page.goto(`${path}&timeline=${scale}`);
+          await expect(chartOf(page, text).locator("[data-bar]")).toHaveCount(4);
+          await expectTouchTargets(
+            chartOf(page, text).locator("[data-bar] a, [data-bar] [data-end]"),
+          );
+        }
+      });
     });
 
     test.describe("by touch on a phone", () => {

@@ -194,7 +194,7 @@ Some situations still cost a session or some time:
 - When the connection drops after the API replaced the cookie, the browser never receives the new one. The next refresh is refused and the user signs in again.
 - When a tab is closed or reloaded while it refreshes, its request goes on. The next refresh waits up to 2 seconds for that answer. An answer that takes longer ends the session as above.
 - A tab that cannot get its turn within 10 seconds reports that the server could not be reached. The user can try again.
-- While a tab stays open in front of the user and sends no request, it does not notice that its session was revoked or that its identities changed. It asks the API when the user comes back to it from another tab or window, once for each return, and a page can ask with `$session.check()`. The first tab that learns of the end of the session tells the others.
+- While a tab without work items stays open in front of the user and sends no request, it does not notice that its session was revoked or that its identities changed. On a page with work items, the [live connection](#live-updates) tells it. It also asks the API when the user comes back to it from another tab or window, once for each return, and a page can ask with `$session.check()`. The first tab that learns of the end of the session tells the others.
 - Browsers have Web Locks only on HTTPS and localhost. On any other address, the tabs claim a refresh through a note in local storage, which adds 100 milliseconds to each. Two tabs can still use the same cookie, and end the session, when a refresh takes longer than 2 seconds.
 
 ## Registration
@@ -257,6 +257,18 @@ The owner cannot leave. On the same page they transfer the ownership to another 
 
 A change of the name or address sends the `updatedAt` of the workspace that the edit started from, exactly as received. The API answers `WORKSPACE_CHANGED` when somebody changed the workspace since. `<WorkspaceSettingsForm>` then explains that and shows the current values. An edit in progress survives when the page loads the workspace again, and keeps its earlier `updatedAt`.
 
+### Live updates
+
+`$live`, in `app/utils/liveConnection.ts`, is the one connection of the tab to `GET /api/v1/live`. The [README of the API](../README.md#live-updates) lists the messages and close codes. It knows nothing about work items: whatever else follows changes in a workspace uses it too.
+
+- `useLiveUpdates(workspaceId, listener)` listens for as long as the component is open. The connection is open only while somebody listens.
+- A message has IDs and never values. Ask the API for those, through `createLiveReading()`: it merges messages that come together, waits when they would cost too many requests, and reads nothing in a tab that nobody sees, because the return to it does. `useLiveReload()` does that for one answer, `useLiveItems()` for a section that shows other work items, and `useLiveWorkspace()` for the workspace, its permissions and its tree. That one also takes the workspace away when the membership ends.
+- Take away what `removed` names, and everything after `refused`, before you ask the API. Drop answers to requests from before that.
+- `subscribed` comes after each connection. What was read before can be out of date. `untilSubscribed()` lets a first read wait for that, one second at most.
+- Pages with settings do not listen, because their forms compare what the user saw with what is there. They notice a lost membership with their next request.
+
+`authenticateSocket()` of the session writes the access token into the connection, so that no other code sees it, and renews it before it expires. The connection ends with the session and with the identity, and a new one begins for the next. After an interruption it tries again after 2 to 30 seconds, at random, and at once when the network or the user returns. Meanwhile `<LiveNotice>` says that changes of others may be missing. It checks every minute whether the API still answers, because the browser tells nobody about pings.
+
 ### Roles
 
 `/atlas/roles` lists the roles of the workspace for those who manage roles or invite, and for those who assign roles anywhere, also in a single folder. With `workspace.manage_roles` they are also created, duplicated, edited and deleted. An owner can always do that, even without a role.
@@ -291,21 +303,22 @@ A catalog is a short list that work items or workflows choose from: status categ
 
 ### Work items
 
-`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, and the page of a list its own. All three show `<WorkItemList>`, which keeps its search, its filter, its order, its page and the choice between active and archived work items in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
+`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, the page of a folder everything below it, and the page of a list its own. All four show `<WorkItemList>` with the tabs of its [saved views](#saved-views), and keep what is shown in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
 
 A list opens a work item over its own page, with `?item=ATL-142` in the address. Link to that with `toOpenWorkItem()`.
 
 - `useWorkItemDisplay()` has what the account remembers: the presentation (side panel, dialog or full page), the order of the properties and the folded sections. A narrow screen always shows the work item on the full screen.
 - `<WorkItemFrame>` shows it. The presentations differ only in their styles, so that switching keeps what the user typed. Do not give one of them elements of its own around `<WorkItemDetails>`.
-- `useWorkItemBrowsing()` selects, opens and closes the work items of a list and moves through them. It announces what is possible with `announceWorkItemNavigation()`, for the keys J, K, Enter and Escape in `useCommands()` and for `<DashboardFrame>`, which takes what is covered out of reach.
+- `useWorkItemBrowsing()` selects, opens and closes the work items of a list and moves through them, also into what is not loaded yet. It selects a place and not a work item, because one with several values is in several groups. It announces what is possible with `announceWorkItemNavigation()`, for the keys J, K, Enter and Escape in `useCommands()` and for `<DashboardFrame>`, which takes what is covered out of reach.
 - Each section of `<WorkItemDetails>` is a `<WorkItemSection>` with a name in `WorkItemSectionName`. Its content stays on the page while it is folded. `useSectionReveal()` opens it from inside, as `findControls(key)` and an edit that is not saved do.
 - A new property goes into `properties` of `<WorkItemProperties>`, under a key that the API knows, and into the template below. What the user can do with the whole work item goes into the header of `<WorkItemDetails>`.
-- `useWorkItemSelection()` holds up to 100 work items that the user chose in a list, also from other pages of it. `<WorkItemBulkActions>` has a button for each thing to do with them, and `<ChosenWorkItems>` names them in its dialogs.
+- `useWorkItemSelection()` holds up to 100 work items that the user chose in a list, also when they are no longer on the page. `<WorkItemBulkActions>` has a button for each thing to do with them, in every layout, and `<ChosenWorkItems>` names them in its dialogs.
+- `<WorkItemBulkEdit>` gives those work items the same values with one request, all or none, through `useWorkItemBulkEdit()`. `app/utils/workItemEdits.ts` says which properties it offers, what can be done with each, and how that becomes the request. To add a property, put it into `BULK_PROPERTIES` and `toChange()` there. A property is on offer once the user may change it in one of the work items. The API decides about the rest, and `useWorkItemEditRefusals()` explains each work item that stops the change. The values and the choice of work items stay, and the user goes on without the refused ones, loads the present state of the stale ones, or accepts unfinished sub-items. A custom field is on offer only while it is a visible property, because the API tells whether it can change only then.
 - `<WorkItemTaskDialog>` archives work items, brings them back or moves them to the Trash, for the open one as for those chosen in a list. `useWorkItemTask()` sends one request for each, parents first, and keeps the reason of each that failed. Those stay chosen. An archived work item is read only: `isReadOnly` of the open work item says so, because `editableFields` and `transitions` ignore it.
 
 To edit and create them:
 
-- `useOpenWorkItem(workspaceId, readKey)` owns the open work item: it finds it, sends its changes one after the other and loads the current state after a refusal. `<WorkItemDetails>` shows it. Both know nothing about the page, so the frame over a list uses them too. Whoever holds them adds a `<LeaveConfirmation>` with `finishSaving`, which saves what the user was still typing and asks only about what cannot be saved.
+- `useOpenWorkItem(workspaceId, readKey)` owns the open work item: it finds it, sends its changes one after the other and loads the current state after a refusal. `<WorkItemDetails>` shows it. Both know nothing about the page, so the frame over a list uses them too. A cell of a list passes the work item that it has as `readKnown`, and nothing is loaded before a change needs it. Whoever holds them adds a `<LeaveConfirmation>` with `finishSaving`, which saves what the user was still typing and asks only about what cannot be saved.
 - `useWorkItemEdit(openItem, fields)` edits fields that belong together, and `<WorkItemProperty>` is the frame around their controls. It saves once the focus leaves, or at once with `commit()`. An edit that the API refused stays, with the reason and the choice to save or discard it. After somebody else changed the same field, nothing is saved before the user decides.
 - A field that is absent from the answer does not appear. One that is not in `editableFields` is text. A date is missing there while the user may not view the other date, and the primary assignee while they may not view the assignees.
 - The value of a custom field stands beside the standard ones, under a name such as `customFields.effort`, which `toCustomFieldPath()` makes. `toWorkItemChange()` turns the names back into the object that the API takes. `<WorkItemCustomFieldProperty>` edits one.
@@ -323,14 +336,70 @@ To edit and create them:
 
 ### Filters and queries
 
-`<WorkItemList>` always asks `POST …/work-item-query`, with or without a filter. `createCursorPages()` makes numbered pages of its cursors: each page starts right after the last item of the one before, so that nothing is shown twice or left out while others add work items. A page that opens from its address is found from the start, with one request for every five pages on the way.
+Work items always come from `POST …/work-item-query`, through `useWorkItemQuery()`, with or without a filter. `useWorkItemPages()` loads them for every [layout](#saved-views).
 
 - `app/utils/workItemExpressions.ts` holds a filter without any interface: its type as the API takes and stores it, the tree that somebody edits, the address and the paths of a refusal. `app/utils/workItemQueryFields.ts` says which fields there are and how they compare. It repeats `internal/biz/work_item_query_field.go`, so change both.
 - `<WorkItemFilterBuilder>` edits an expression wherever one is needed. The model changes when the user applies the edit. Give it the paths that `readQueryProblems()` finds in a refusal, and it marks these conditions and moves the focus there. A condition about a field that is gone, or that the user may not view, stays with its key until the user repairs or removes it.
 - `useWorkItemQuery()` asks for the work items of `<WorkItemList>` and `<PlannedItems>`. A page can give it a fixed condition, such as the cycle that it shows, which the user can neither see nor drop. It then takes the paths of a refusal back to the filter of the user. Set `has-fixed-condition` on `<WorkItemQueryControls>` too, because the condition counts towards the limits.
 - `<WorkItemSortFields>` edits the order, up to three fields.
 - `useQueryFieldChoices()` has what a condition can name. It asks for the statuses at one list for each workflow, because not every member may list the workflows. Somebody who reaches only a folder of a project cannot find out its scale, so they can choose from the values of every scale of the workspace.
-- `useWorkItemQueryAddress()` keeps both in the address: `?filter=` holds the expression as JSON, `?sort=priority,-due_date` the order.
+- In the address, `?filter=` holds the expression as JSON and `?sort=priority,-due_date` the order.
+
+### Saved views
+
+The first tab of a page of work items shows everything and is not saved. The others are the saved views of the place, in the order of the user. `?tab=<ID>` names the open one.
+
+- `useOpenView()` owns the tabs of a page. `shown` is the saved view with the changes of the user on top. `edit()` changes a part of it for the user alone: the address holds each part that differs from what is saved, such as `?tab=…&view=board&group=status`, so a reload and a link show the same. Saving sends these parts on top of the present definition. When somebody else changed the view meanwhile, `isOutdated` says so before the user saves again.
+- `app/utils/savedViews.ts` turns a view into the texts of the address and back. A new part of a definition needs a member of `ViewState` and `ViewTexts` there, and its place in `TEXT_OF` of `useOpenView()`. `toViewDefinition()` keeps what it does not know.
+- `<WorkItemViewTabs>` shows the tabs, `useViewActions()` holds what the menu of the open one offers, `<WorkItemViewDialog>` asks for names, confirmations and the order, and `<WorkItemViewNotice>` says what is unsaved, out of date, broken or gone.
+- The API lists the broken parts of a view in `problems` and refuses its query. `<WorkItemQueryControls>` marks each of them, for the filter, order and groups from the refusal and for the properties from `problems`.
+- `app/utils/workItemProperties.ts` says which properties a list can show and which ones a layout shows by itself. Custom fields can be shown too. `describeProperty()` of `useWorkItemContext()` writes their values.
+
+Each layout is a component in `WORK_ITEM_LAYOUTS` of `app/utils/workItemLayouts.ts`. To add one:
+
+1. Write a component that takes `WorkItemLayoutProps`, sends `shown`, `failed` and `refused`, has the slots `failure` and `empty`, and exposes `WorkItemLayoutControl`. The element around each work item has its place as `data-place`. `<WorkItemListLayout>` is an example.
+2. Register it in `WORK_ITEM_LAYOUTS`. Its name and icon are there already, and the switch above the work items offers it from then on. Until then, a view with this layout shows a List and says why.
+
+A layout loads its work items with `useWorkItemPages()`, usually through `<WorkItemGroups>`, which also names the groups. The module holds each work item once and every group as a list of IDs:
+
+- It starts with one request, also for all groups together, and goes on by cursor with `loadMore(group)`. The API allows 100 requests a minute, so call that only for what comes into sight.
+- `replaceItem()` shows a newer state of a work item everywhere, `forgetItem()` takes one out, and `checkAgain()` loads again as much as is loaded. What the user has loaded and chosen stays. Calls that come while a check runs lead to one more check together.
+- It follows the live connection by itself, so a layout has nothing to do for that. As long as one request can load everything again, a message costs that one. Otherwise, one asks for the work items that changed last, with the present counts. It is enough when none of them has another place. One that is new or has another value in a field of the order takes 1 further request for each 100 rows down to its place, and one that disappeared up to 1. After a `refresh`, everything loaded is read again, which takes 20 requests for 2,000 rows.
+- `holdPlace()` keeps a work item where it is while the user is at it, although it no longer matches the filter or belongs to another group since an edit. It moves once they leave. `useHeldPlace()` follows the focus for that.
+
+The List is `<WorkItemRows>`. Only the rows near the screen are on the page, with `useWindowVirtualizer()` of `@tanstack/vue-virtual`, which measures rows of different heights and adds nothing to look at. The row that the user is at stays on the page wherever they scroll, so that it keeps the focus. The rows keep their place on the screen when something above them loads or changes its height. Without room for a column for each property, the values wrap below the title, so nothing scrolls sideways.
+
+The Spreadsheet is `<WorkItemGrid>`, one grid for all groups, which scrolls by itself in both directions. The box, the key and the title stay in sight, and so do the names of the columns.
+
+- `useWorkItemGridWindow()` decides which rows and columns are on the page, and where. All rows have the same height, which depends only on the pointer and the width of the screen. What comes or goes above the part in sight leaves that where it is.
+- `useWorkItemGridFocus()` follows the ARIA grid pattern: the arrow keys, Home, End, Page Up and Page Down. Ctrl with Home or End goes to the first or last cell. One cell is a stop for Tab. The focus goes to the control in a cell, or to the cell without one, so Enter does what the control does, and in a cell that nobody edits it opens the work item. F2 edits, also the title. The keys J and K move to the same column of another work item.
+- The columns are the `properties` of the view in their order. Dragging the name of a column moves it, and so do its menu and Shift with an arrow key. `arrangeProperties()` of `useWorkItemContext()` puts the order into the view. The widths come from `findColumnWidth()`, because a view cannot store them yet.
+- A layout with cells exposes `focusPlace()`, so that the focus returns to the same cell after the details close.
+
+The Board is `<WorkItemBoard>`, one column for each group, which scrolls by itself. The order of the cards is that of the view, because the API keeps no order that somebody sets by hand, and a line above the columns says so.
+
+- `useBoardField()` says which columns are there without cards: every status of the list, or of a place with only one workflow, every priority, type and option, and one for no value. People, labels and dates have a column only while they have work items.
+- `useBoardMoves()` gives a work item the value of another column. `toCardChange()` in `app/utils/workItemBoard.ts` says what that changes: of several assignees, labels or options, only the one of the column. The card is in its new column at once, on top of what `useWorkItemPages()` has. It goes back when the API refuses, with the reason on the card, and keeps the focus. What a transition still needs opens the editor of the status beside the card, with the move as its `attempt`.
+- The interface marks the columns that the card cannot go to, but a drop there and Shift with an arrow key still ask the API, which decides. The menu of a card offers only the others.
+- `useCardDrag()` drags with a mouse or a finger and scrolls the Board and the column at their edges.
+- `<WorkItemBoardCards>` has all cards of a column on the page up to 50, and of a longer one those near the part in sight. `<WorkItemBoard>` does the same for more than 20 columns. The card with the focus and the dragged one always stay.
+- `<WorkItemBoardCreation>` creates in a column by title alone, with the defaults of the list, on the page of a list and where a new work item can start in that column. On a page with several lists, the button opens the form instead.
+
+The Calendar is `<WorkItemCalendarLayout>`: the days of a month or week, a list for the chosen day and one for the work items without dates. The view keeps the scale in `definition.options.calendar`, and `?date=` names the period while that is not the present one, so a saved view opens at today. Weeks begin as the user likes it, and today is that of their time zone.
+
+- `useCalendarPeriod()` has the period and the day that the user is at. `<WorkItemCalendarGrid>` draws the days with one stop for Tab and the keys of the ARIA grid pattern, and `layOutWeek()` of `app/utils/workItemCalendar.ts` puts the bars into lanes. A narrow screen shows a number for each day in place of the bars.
+- `focusPlace()` of the layout finds a work item again wherever it is now: as a bar, in the list of its day or in that without dates. The focus follows a work item that gets other dates, also from somebody else.
+
+These parts are for every layout that shows work items over time:
+
+- `app/utils/civilDays.ts` counts with days, which are texts such as `2026-12-31` and never moments. Only `readToday()` in `app/utils/dates.ts` asks for a time zone. `app/utils/workItemSchedule.ts` says what happens to the dates of a work item: a shift moves every date that is set, so the length stays and one date stays one date.
+- `useWorkItemSchedule()` loads the work items in a range of days and those without dates, on top of `useWorkItemPages()` for each. It loads up to 500 of the range by itself. `hasMoreDated` says that there are more, and the layout has to say so. A work item has the same place key with and without dates.
+- `useWorkItemReschedule()` saves other dates. They show at once, and a refusal brings back the stored ones and puts the reason into `refusals`, for `<WorkItemRescheduleNotices>`, where the user tries again on the present state. A change of the dates that the user did not see is never replaced.
+- `<WorkItemScheduleEditor>` changes dates without dragging, `<WorkItemScheduleList>` shows work items with a button for it, and `usePointerDrag()` drags anything with a mouse or a finger. Both ways end in `reschedule()`.
+
+`<WorkItemCell>` shows one property of a work item, for a row as for a spreadsheet, and opens `<WorkItemCellEditor>` for whoever may change it. That holds the editor of the details in a popover, through `<WorkItemPropertyEditor>`. Closing it saves, and an edit that was refused keeps it open with the reason, the input and the present value.
+
+`useWorkItemContext()` has what the page knows of single work items: which one is selected or chosen, the names behind their IDs, and what the user may change. `<WorkItemEntry>` shows one as a card on the Board with all of that.
 
 ### Work item settings
 
@@ -554,6 +623,8 @@ pnpm test:e2e tests/proxy
 ```
 
 The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. Run those in `tests/last-administrator` alone too: they disable the Administrator identity of everyone but the seeded administrator. For those in `tests/local-mail`, which also cover invitations, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
+
+Those in `tests/replicas` need a second API process with the same database, Redis and settings, on a port of its own. `E2E_SECOND_API_URL` has its address.
 
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 

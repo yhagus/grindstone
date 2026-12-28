@@ -25,8 +25,12 @@ const props = defineProps<{
   presentation: ShownPresentation;
   navigation: WorkItemNavigation;
 }>();
-/** The work item is in another state, also when somebody else changed it. */
-const emit = defineEmits<{ changed: [] }>();
+const emit = defineEmits<{
+  /** The work item is in another state, also when somebody else changed it. */
+  changed: [item: WorkItem];
+  /** It went to the Trash, or the user lost access to it. */
+  gone: [itemId: string];
+}>();
 
 const PRESENTATION_ICONS = { panel: PanelRight, modal: AppWindow, page: Maximize2 };
 
@@ -83,10 +87,11 @@ watch(
 );
 
 watch(item, (current, before) => {
-  // It went to the Trash, or the user lost access to it.
-  const isGone = before !== undefined && isUnavailable.value;
-  const isChanged = current?.id === before?.id && current?.updatedAt !== before?.updatedAt;
-  if (isGone || isChanged) emit("changed");
+  if (!before) return;
+  if (isUnavailable.value) emit("gone", before.id);
+  else if (current?.id === before.id && current.updatedAt !== before.updatedAt) {
+    emit("changed", current);
+  }
 });
 
 onMounted(() => frame.value?.focus());
@@ -202,6 +207,7 @@ watch(
         <div class="mx-auto max-w-6xl space-y-5">
           <!-- The one of the page is behind the dialog. -->
           <UnsavedNotice v-if="presentation === 'modal'" is-inline />
+          <LiveNotice v-if="presentation === 'modal'" is-inline />
           <WorkItemDetails :workspace="workspace" :open-item="openItem" />
         </div>
       </div>

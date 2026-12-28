@@ -1,6 +1,7 @@
 package migration_test
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"slices"
@@ -31,6 +32,13 @@ func testQueriedWorkItems(t *testing.T) {
 	t.Run("a custom field like the effect of the status", func(t *testing.T) { testCustomStatusEffect(t, a) })
 	t.Run("no page", func(t *testing.T) { testQueryWithoutPage(t, a) })
 	t.Run("groups", func(t *testing.T) { testQueryGroups(t, a) })
+	t.Run("chosen custom fields", func(t *testing.T) { testChosenFields(t, a) })
+	t.Run("custom fields of every type", func(t *testing.T) { testFilledFieldTypes(t, a) })
+	t.Run("the start of every group", func(t *testing.T) { testFilledGroups(t, a) })
+	t.Run("the start of many groups", func(t *testing.T) { testManyFilledGroups(t, a) })
+	t.Run("a place in the calendar", func(t *testing.T) { testScheduledQueries(t, a) })
+	t.Run("a wrong range of days", func(t *testing.T) { testRefusedSchedules(t, a) })
+	t.Run("some work items", func(t *testing.T) { testQueriedIDs(t, a) })
 	t.Run("places", func(t *testing.T) { testQueryPlaces(t, a) })
 	t.Run("refusals", func(t *testing.T) { testRefusedQueries(t, a) })
 	t.Run("estimates", func(t *testing.T) { testQueriedEstimates(t, a) })
@@ -222,6 +230,12 @@ func testQueryCursors(t *testing.T, a identityAdmin) {
 	}
 	if !strings.Contains(string(document), "2026-03-04") {
 		t.Fatalf("the cursor holds %s, want the due date to tamper with", document)
+	}
+	// Another identity would end the cursors that clients got from an earlier version.
+	identity := sha256.Sum256([]byte(`{"WorkspaceID":"` + s.w.ID + `","UserID":"` + s.w.OwnerID + `","Query":{"ProjectID":"","ListID":"","FolderID":"","Query":"","Archived":false,` +
+		`"Expression":null,"Sorts":[{"Field":"due_date","Descending":false}],"GroupBy":"","Group":null,"TimeZone":""}}`))
+	if want := base64.RawURLEncoding.EncodeToString(identity[:]); !strings.Contains(string(document), `"query":"`+want+`"`) {
+		t.Errorf("the cursor holds %s, want the query %s", document, want)
 	}
 	forged := func(old, changed string) string {
 		return base64.RawURLEncoding.EncodeToString([]byte(strings.Replace(string(document), old, changed, 1)))
@@ -485,6 +499,10 @@ func testManyReferences(t *testing.T, a identityAdmin) {
 	got := s.query(t, s.owner, `"groupBy":"parent","sorts":[{"field":"parent"}],"limit":1`)
 	if groups := got.groups(map[string]string{parent.ID: "Parent"}); groups != "Parent 5000, - 1" || got.Total != 5001 {
 		t.Errorf("groups by the parent = %s of %d, want Parent 5000, - 1 of 5001", groups, got.Total)
+	}
+	filled := s.show(t, s.owner, `"groupBy":"parent","sorts":[{"field":"parent"}],"groupLimit":2`)
+	if lines, want := filled.filled(map[string]string{parent.ID: "Parent", "": "-"}), []string{"Parent 5000: MANY-5001 MANY-5000 ...", "- 1: MANY-1"}; !slices.Equal(lines, want) {
+		t.Errorf("the groups by the parent start as %q, want %q", lines, want)
 	}
 }
 

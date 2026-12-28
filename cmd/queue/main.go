@@ -39,7 +39,7 @@ func status(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
-	store, err := data.NewStore(pool)
+	store, err := data.NewStore(pool, nil)
 	if err != nil {
 		return err
 	}

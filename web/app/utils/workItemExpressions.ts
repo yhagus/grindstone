@@ -158,6 +158,7 @@ export interface QueryProblems {
   filter: readonly string[];
   /** The positions of the refused fields in the order. */
   sorts: readonly number[];
+  groupBy: boolean;
 }
 
 /** Which parts of a query are to blame for a refusal, or `undefined` when it has another reason. */
@@ -165,7 +166,8 @@ export function readQueryProblems(error: unknown): QueryProblems | undefined {
   const paths = rejectedFields(error).map((path) => path.split("."));
   const filter = paths.filter(([part]) => part === "filter").map((path) => path.slice(1).join("."));
   const sorts = paths.filter(([part]) => part === "sorts").map(([, index]) => Number(index));
-  return filter.length + sorts.length > 0 ? { filter, sorts } : undefined;
+  const groupBy = paths.some(([part]) => part === "groupBy");
+  return groupBy || filter.length + sorts.length > 0 ? { filter, sorts, groupBy } : undefined;
 }
 
 /**
@@ -180,8 +182,8 @@ export function addFixedCondition(
 }
 
 /** The problems of the expression that `addFixedCondition()` got, by the paths within that. */
-export function readProblemsBeside({ filter, sorts }: QueryProblems): QueryProblems {
-  return { filter: filter.map((path) => path.replace(/^all\.1\.?/, "")), sorts };
+export function readProblemsBeside(problems: QueryProblems): QueryProblems {
+  return { ...problems, filter: problems.filter.map((path) => path.replace(/^all\.1\.?/, "")) };
 }
 
 /** Whether the API refused the condition of the page, as for a user who may view its field nowhere. */

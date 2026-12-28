@@ -96,7 +96,7 @@ export async function deleteRole(
   });
 }
 
-/** Makes these the only roles of `member` in the whole workspace, as its owner. */
+/** Makes these the only roles of `member` in the whole workspace, or in one project or folder, as its owner. */
 export async function assignRoles(
   request: APIRequestContext,
   workspace: Workspace,

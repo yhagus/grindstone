@@ -3,7 +3,7 @@ import { CircleAlert } from "@lucide/vue";
 
 import { workItemFilterMessages } from "~/messages/workItemFilters";
 
-/** Says that the address has a filter that nobody can read, see `useWorkItemQueryAddress()`. */
+/** Says that the address has a filter that nobody can read. */
 const emit = defineEmits<{ drop: [] }>();
 
 const messages = useMessages(workItemFilterMessages);

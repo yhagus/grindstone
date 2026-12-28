@@ -77,20 +77,53 @@ func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItem
 
 func (s *WorkItemService) QueryWorkItems(ctx context.Context, in *v1.QueryWorkItemsRequest) (*v1.QueryWorkItemsResponse, error) {
 	q := biz.WorkItemQuery{WorkItemFilter: biz.WorkItemFilter{ProjectID: in.GetProjectId(), FolderID: in.GetFolderId(), ListID: in.GetListId(), Query: in.GetQuery(), Archived: in.GetArchived()},
-		GroupBy: in.GetGroupBy(), Group: in.Group, TimeZone: in.GetTimeZone()}
+		Sorts: workItemSorts(in.Sorts), GroupBy: in.GetGroupBy(), Group: in.Group, TimeZone: in.GetTimeZone(), Fields: in.Fields, GroupLimit: int(in.GetGroupLimit())}
+	if in.ItemIds != nil {
+		q.ItemIDs = in.ItemIds.Values
+	}
+	if in.Schedule != nil {
+		q.Schedule = &biz.WorkItemSchedule{From: in.Schedule.GetFrom(), To: in.Schedule.GetTo(), Undated: in.Schedule.GetUndated()}
+	}
 	if in.Filter != nil {
 		q.Expression = new(workItemExpression(in.Filter))
-	}
-	for _, sort := range in.Sorts {
-		q.Sorts = append(q.Sorts, biz.WorkItemSort{Field: sort.Field, Descending: sort.Descending})
 	}
 	found, err := s.Items.Query(ctx, CurrentActor(ctx), in.WorkspaceId, q, in.GetCursor(), int(in.GetLimit()))
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.QueryWorkItemsResponse{Items: listedWorkItems(found.Items), Total: int32(found.Total)}
+	views := func(items []biz.ReachedWorkItem) ([]*v1.WorkItemView, error) {
+		views := listedWorkItems(items)
+		if len(in.Fields) == 0 {
+			return views, nil
+		}
+		for n, i := range items {
+			var err error
+			if views[n].CustomFields, err = customFieldViews(i); err != nil {
+				return nil, err
+			}
+		}
+		return views, nil
+	}
+	out := &v1.QueryWorkItemsResponse{Total: int32(found.Total)}
+	if out.Items, err = views(found.Items); err != nil {
+		return nil, err
+	}
 	for _, g := range found.Groups {
-		out.Groups = append(out.Groups, &v1.QueryWorkItemsResponse_Group{Value: g.Value, Count: int32(g.Count)})
+		view := &v1.QueryWorkItemsResponse_Group{Value: g.Value, Count: int32(g.Count)}
+		if start, filled := found.Starts[g.Value]; filled {
+			items, err := views(start.Items)
+			if err != nil {
+				return nil, err
+			}
+			view.Items, view.NextCursor = &v1.QueryWorkItemsResponse_Items{Values: items}, optional(start.Cursor)
+		}
+		out.Groups = append(out.Groups, view)
+	}
+	if len(in.Fields) > 0 {
+		out.References = &v1.QueryWorkItemsResponse_References{}
+		for _, r := range found.References {
+			out.References.Values = append(out.References.Values, &v1.QueryWorkItemsResponse_Reference{Id: r.ID, Key: r.Key, Title: r.Title})
+		}
 	}
 	if found.Cursor != "" {
 		out.NextCursor = &found.Cursor
@@ -213,9 +246,18 @@ func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 		return blindWorkItemView(i), nil
 	}
 	view := workItemView(i)
-	view.CustomFields = &structpb.Struct{Fields: map[string]*structpb.Value{}}
+	if view.CustomFields, err = customFieldViews(i); err != nil {
+		return nil, err
+	}
+	return view, nil
+}
+
+// customFieldViews returns the custom fields of a work item that the caller may view.
+func customFieldViews(i biz.ReachedWorkItem) (*structpb.Struct, error) {
+	view := &structpb.Struct{Fields: map[string]*structpb.Value{}}
 	for key, value := range i.VisibleValues() {
-		if view.CustomFields.Fields[key], err = fieldValueView(value); err != nil {
+		var err error
+		if view.Fields[key], err = fieldValueView(value); err != nil {
 			return nil, err
 		}
 	}

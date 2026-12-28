@@ -2,16 +2,21 @@ import { cycleMessages } from "~/messages/cycles";
 import { statusCategoryMessages } from "~/messages/statusCategories";
 import { workItemFilterMessages } from "~/messages/workItemFilters";
 
-/** Where the work items of a query are. Without either, in the whole workspace. */
+/** Where the work items of a query are. It has at most one of these, and none for the whole workspace. */
 export interface QueryPlace {
   projectId?: string;
+  /** With everything below it. */
+  folderId?: string;
   listId?: string;
 }
 
 /** Something that a field can have, by the value that a condition holds. */
-interface FieldChoice {
+export interface FieldChoice {
   value: string;
   name: string;
+  color?: string;
+  /** Only of a status. */
+  status?: WorkItem["status"];
   /** What tells it from others with the same name, such as the project of a label. */
   place?: string;
   /** How far a cycle is, or that a module is archived. */
@@ -19,6 +24,8 @@ interface FieldChoice {
 }
 
 interface FieldChoices {
+  /** What is known of each value, in the same order. */
+  choices: ComputedRef<readonly FieldChoice[] | undefined>;
   /** The text of each value, in the order to show them. `undefined` until they are loaded. */
   options: ComputedRef<Record<string, string> | undefined>;
   /** Why nothing is loaded, for `<LoadFailure>`. */
@@ -55,6 +62,7 @@ export function useQueryFieldChoices(
   }
 
   return {
+    choices,
     options: computed(
       () =>
         choices.value &&
@@ -95,7 +103,7 @@ function useChoicesOf(workspaceId: string, place: QueryPlace, field: QueryField)
 const ALREADY_LOADED = { failure: computed(() => undefined), reload: () => Promise.resolve() };
 
 function useOptions({ config }: CustomField): LoadedChoices {
-  const choices = config.options.map(({ id, name }) => ({ value: id, name }));
+  const choices = config.options.map(({ id, name, color }) => ({ value: id, name, color }));
   return { choices: computed(() => choices), ...ALREADY_LOADED };
 }
 
@@ -112,11 +120,13 @@ function useCatalogChoices({
   failure,
   reload,
 }: {
-  entries: ComputedRef<readonly CatalogEntry[] | undefined>;
+  entries: ComputedRef<readonly (CatalogEntry & { color?: string })[] | undefined>;
   failure: ComputedRef<unknown>;
   reload(): Promise<void>;
 }): LoadedChoices {
-  const choices = computed(() => entries.value?.map(({ id, name }) => ({ value: id, name })));
+  const choices = computed(() =>
+    entries.value?.map(({ id, name, color }) => ({ value: id, name, color })),
+  );
   return { choices, failure, reload };
 }
 
@@ -148,7 +158,7 @@ function useLists(place: QueryPlace): LoadedChoices {
     return (
       current &&
       listProjects(current, place).flatMap((project) =>
-        listsOf(current, project).map(({ id, name }) => ({
+        listsOf(current, project, place).map(({ id, name }) => ({
           value: id,
           name,
           place: nameProject(project),
@@ -171,7 +181,7 @@ function useLabels(workspaceId: string, place: QueryPlace): LoadedChoices {
         params,
       }),
     );
-    return labels.map(({ id, name }) => ({ value: id, name, place: project.name }));
+    return labels.map(({ id, name, color }) => ({ value: id, name, color, place: project.name }));
   });
 }
 
@@ -265,15 +275,17 @@ function useModuleChoices(workspaceId: string, place: QueryPlace): LoadedChoices
 function useStatuses(workspaceId: string, place: QueryPlace): LoadedChoices {
   const { loadListWorkflow } = useWorkflowRequests(workspaceId);
   return usePerProject(workspaceId, place, "statuses", async (project, tree) => {
-    const lists = listsOf(tree, project).filter(({ id }) => !place.listId || id === place.listId);
+    const lists = listsOf(tree, project, place);
     const onePerWorkflow = new Map(lists.map((list) => [list.workflowId, list]));
     const answers = await Promise.all(
       [...onePerWorkflow.values()].map(({ id }) => loadListWorkflow(id)),
     );
     return answers.flatMap(({ workflow }) =>
-      (workflow?.statuses ?? []).map(({ id, name }) => ({
+      (workflow?.statuses ?? []).map(({ id, name, color, effect }) => ({
         value: id,
         name,
+        color,
+        status: { name, color, effect },
         place: workflow?.name,
       })),
     );
@@ -291,7 +303,7 @@ function usePerProject(
   load: (project: ProjectEntry, tree: WorkspaceTree) => Promise<FieldChoice[]>,
 ): LoadedChoices {
   const { tree, failure: treeFailure, reload: reloadTree } = useWorkspaceTree();
-  const where = place.listId ?? place.projectId ?? "";
+  const where = place.listId ?? place.folderId ?? place.projectId ?? "";
 
   const { data, error, refresh } = useAsyncData(
     `workspace:${workspaceId}:query-choices:${what}:${where}`,
@@ -333,12 +345,15 @@ function withoutSinglePlace(choices: readonly FieldChoice[]): FieldChoice[] {
 
 /** The projects of the place, also those in which the user sees only a folder or list. */
 function listProjects(tree: WorkspaceTree, place: QueryPlace): readonly ProjectEntry[] {
-  const projectId = place.listId ? tree.find(place.listId)?.projectId : place.projectId;
+  const nodeId = place.listId ?? place.folderId;
+  const projectId = nodeId ? tree.find(nodeId)?.projectId : place.projectId;
   return projectId ? tree.projects.filter(({ id }) => id === projectId) : tree.projects;
 }
 
-function listsOf(tree: WorkspaceTree, project: ProjectEntry): ReachedNode[] {
-  return listBranch(tree, project)
+/** The lists of the project that the user can open, only those in the place. */
+function listsOf(tree: WorkspaceTree, project: ProjectEntry, place: QueryPlace): ReachedNode[] {
+  const nodeId = place.listId ?? place.folderId;
+  return listBranch(tree, (nodeId && tree.find(nodeId)) || project)
     .filter(isReachedNode)
     .filter(({ kind }) => kind === "list");
 }

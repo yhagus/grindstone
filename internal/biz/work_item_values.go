@@ -27,6 +27,9 @@ type WorkItemValues struct {
 	CustomFields map[string]FieldValue
 }
 
+// maxItemReferences is how many labels, and how many assignees, a work item can have.
+const maxItemReferences = 50
+
 // canonical returns v with its IDs as PostgreSQL writes them.
 func (v WorkItemValues) canonical() WorkItemValues {
 	v.TypeID, v.PriorityID, v.PrimaryAssigneeID, v.EstimateID = lowered(v.TypeID), lowered(v.PriorityID), lowered(v.PrimaryAssigneeID), lowered(v.EstimateID)
@@ -120,7 +123,7 @@ type itemValuesReader interface {
 // are those of the project. What i has already may stay, also when it could not be chosen
 // any more, but only in a field that the actor may view: for anybody else the answer would
 // tell whether it is there. valued returns every failure about v joined: UnavailableType, UnknownPriority,
-// UnknownEstimate, UnknownLabel, AssigneeIneligible, UnassignedPrimary, InvalidStartDate, InvalidDueDate,
+// UnknownEstimate, UnknownLabel, ItemLabelLimit, AssigneeIneligible, UnassignedPrimary, AssigneeLimit, InvalidStartDate, InvalidDueDate,
 // InvalidReviewLink and what itemFieldEditor.fill does.
 func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p FieldPlace, settings WorkItemSettings, i WorkItem, keys []string) (WorkItem, error) {
 	var refused error
@@ -151,7 +154,13 @@ func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p Fi
 		}
 		i.Estimate = NamedReference{chosen.ID, chosen.Label}
 	}
+	if v.AssigneeIDs != nil && len(*v.AssigneeIDs) > max(maxItemReferences, len(i.Assignees)) {
+		refused = errors.Join(refused, AssigneeLimit)
+	}
 	if v.LabelIDs != nil {
+		if len(*v.LabelIDs) > max(maxItemReferences, len(i.Labels)) {
+			refused = errors.Join(refused, ItemLabelLimit)
+		}
 		i.Labels = nil
 		for _, l := range settings.Labels {
 			if slices.Contains(*v.LabelIDs, l.ID) {
@@ -215,7 +224,7 @@ func (v WorkItemValues) assign(ctx context.Context, custom itemFieldEditor, p Fi
 		return nil
 	}
 	ids, primary := referenceIDs(i.assigned()), i.primary().ID
-	var present []string
+	present := custom.keptAssigneeIDs
 	if v.AssigneeIDs == nil || custom.views(AssigneesField) {
 		present = slices.Clone(ids)
 	}

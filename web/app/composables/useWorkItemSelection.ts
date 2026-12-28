@@ -13,8 +13,10 @@ export interface WorkItemSelection {
   clear(): void;
   /** Takes over a newer state of a chosen work item. */
   update(item: WorkItem): void;
-  /** Loads every chosen work item again. One that is gone leaves the selection. */
-  refresh(): Promise<void>;
+  /** Loads the chosen work items again, all or those with `itemIds`. One that is gone leaves the selection. */
+  refresh(itemIds?: readonly string[]): Promise<void>;
+  /** Takes out those that the user may no longer view. `isAnnounced` adds their keys to `goneKeys`. */
+  drop(itemIds: readonly string[], isAnnounced: boolean): void;
   /** The keys of those that left the selection this way, until the user chooses again. */
   goneKeys: Readonly<Ref<readonly string[]>>;
 }
@@ -38,7 +40,14 @@ export function useWorkItemSelection(
   }
   watch(shown, (items) => items.forEach(update));
 
-  async function refreshOne({ id, key }: WorkItem): Promise<void> {
+  function drop(itemIds: readonly string[], isAnnounced: boolean): void {
+    const keys = itemIds.flatMap((id) => chosenById.get(id)?.key ?? []);
+    if (keys.length === 0) return;
+    for (const id of itemIds) chosenById.delete(id);
+    if (isAnnounced) goneKeys.value = [...goneKeys.value, ...keys];
+  }
+
+  async function refreshOne({ id }: WorkItem): Promise<void> {
     const params = { path: { workspaceId, itemId: id } };
     try {
       update(
@@ -46,8 +55,7 @@ export function useWorkItemSelection(
       );
     } catch (failure) {
       // Without a verdict, the next request of the user finds out.
-      if (!isRefusal(failure, "NOT_FOUND")) return;
-      if (chosenById.delete(id)) goneKeys.value = [...goneKeys.value, key];
+      if (isRefusal(failure, "NOT_FOUND")) drop([id], true);
     }
   }
 
@@ -67,12 +75,13 @@ export function useWorkItemSelection(
       chosenById.clear();
     },
     update,
-    async refresh() {
-      const items = [...chosenById.values()];
+    async refresh(itemIds) {
+      const items = [...chosenById.values()].filter(({ id }) => itemIds?.includes(id) ?? true);
       for (let start = 0; start < items.length; start += REQUESTS_AT_ONCE) {
         await Promise.all(items.slice(start, start + REQUESTS_AT_ONCE).map(refreshOne));
       }
     },
+    drop,
     goneKeys,
   };
 }

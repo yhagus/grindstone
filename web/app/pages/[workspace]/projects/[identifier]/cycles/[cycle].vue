@@ -367,7 +367,6 @@ async function handleEdit(): Promise<void> {
       :project-id="project.id"
       :plan-id="cycle.id"
       :plan-name="cycle.name"
-      :name="`workspace:${workspace.id}:cycle:${cycle.id}:items`"
       :empty="messages.page.noItems"
       field-key="cycles"
       :is-open="isOpen"

@@ -88,6 +88,8 @@ func (x *WorkItemDisplay) GetCollapsedSections() []string {
 	return nil
 }
 
+// PropertyKeys are keys that a query of work items can name. Some standard ones have a dot,
+// which no custom field has.
 type PropertyKeys struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
@@ -298,9 +300,9 @@ const file_api_workspace_v1_work_item_display_proto_rawDesc = "" +
 	"\x0fWorkItemDisplay\x12\"\n" +
 	"\fpresentation\x18\x01 \x01(\tR\fpresentation\x12%\n" +
 	"\x0eproperty_order\x18\x02 \x03(\tR\rpropertyOrder\x12-\n" +
-	"\x12collapsed_sections\x18\x03 \x03(\tR\x11collapsedSections\"O\n" +
-	"\fPropertyKeys\x12?\n" +
-	"\x06values\x18\x01 \x03(\tB'\xbaH$\x92\x01!\x10\xfa\x01\x18\x01\"\x1ar\x182\x16^[a-z][a-z0-9_]{0,63}$R\x06values\"W\n" +
+	"\x12collapsed_sections\x18\x03 \x03(\tR\x11collapsedSections\"i\n" +
+	"\fPropertyKeys\x12Y\n" +
+	"\x06values\x18\x01 \x03(\tBA\xbaH>\x92\x01;\x10\xfa\x01\x18\x01\"4r220^[a-z][a-z0-9_]{0,63}([.][a-z][a-z0-9_]{0,63})?$R\x06values\"W\n" +
 	"\fSectionNames\x12G\n" +
 	"\x06values\x18\x01 \x03(\tB/\xbaH,\x92\x01)\x102\x18\x01\"#r!\x18@2\x1d^[A-Za-z0-9][A-Za-z0-9._:-]*$R\x06values\">\n" +
 	"\x19GetWorkItemDisplayRequest\x12!\n" +

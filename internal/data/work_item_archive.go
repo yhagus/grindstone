@@ -41,5 +41,6 @@ func markWorkItems(tx *gorm.DB, kind biz.ActivityKind, change, condition string,
 			WHERE workspace_id = @workspace AND `+condition+`
 			RETURNING id
 		)`+insertActivities("marked", "'{}'", "'[]'"), args).Scan(&recorded).Error
+	noteActivities(tx, recorded)
 	return recorded, err
 }

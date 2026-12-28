@@ -10,6 +10,9 @@ openapiOptions:
         info:
           title: Service API
           version: v1
+          description: >-
+            GET /api/v1/live opens a WebSocket that announces changes. This format cannot describe its messages:
+            see "Live updates" in README.md.
         securityDefinitions:
           security:
             bearer:
@@ -472,6 +475,13 @@ openapiOptions:
           Shows the relationships of a work item as it reads them, grouped by kind and direction. Of work items that the caller
           may not view there is only a number, and those in the Trash are left out. Answers 404 NOT_FOUND for a work item that
           the caller may not view.
+    - method: api.workspace.v1.RelationshipService.QueryWorkItemLinks
+      option:
+        description: >-
+          Lists the links of directional kinds that up to 500 work items have, with each other or with any other work item of the workspace, each
+          once and the oldest first. Changes nothing. A link is there only when the caller may view the work items at both ends and
+          neither is in the Trash. Nothing tells of any other, and an ID that is unknown or hidden is ignored. Read the
+          work items themselves with the itemIds of a query. Answers 404 NOT_FOUND to anyone who is not a member.
     - method: api.workspace.v1.RelationshipService.CreateRelationship
       option:
         description: >-
@@ -769,11 +779,14 @@ openapiOptions:
           Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing.
           Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item
           counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item
-          that they may not view. Send nextCursor as cursor with the same query for the next page. Fails with 400
+          that they may not view. itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that
+          does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group
+          comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400
           VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist,
           that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a
-          value that it cannot have. It fails on sorts.0.field, groupBy and group likewise, on projectId, folderId and listId for more than one
-          place, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
+          value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one
+          place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends
+          before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
     - method: api.workspace.v1.WorkItemService.CreateWorkItem
       option:
         description: >-
@@ -811,6 +824,17 @@ openapiOptions:
           the creation does, also for emptying a required custom field. Then 409 TRANSITION_REQUIREMENTS_UNMET names what the
           transition still needs, and 409 TRANSITION_CONFIRMATION_REQUIRED asks for confirmed. People who are there already may
           stay without access, and so do work items in a custom field that the caller may not view.
+    - method: api.workspace.v1.WorkItemService.UpdateWorkItems
+      option:
+        description: >-
+          Makes the same changes to up to 100 work items of any lists and projects, all or none. Each work item needs what the
+          change of it alone needs, judged before all of the changes, and gets its own entry in its history. A sub-item that gets
+          statusId here counts with that status for its parent. addLabelIds, removeLabelIds, addAssigneeIds and removeAssigneeIds
+          leave the other labels and assignees alone. The primary assignee cannot go unless primaryAssigneeId names another one or
+          nobody. Returns the work items in the order of the request, and in changedCount how many are different now. One that the
+          caller may not view has only its id and updatedAt. Fails with 400 VALIDATION_FAILED for a malformed request and with 409
+          WORK_ITEM_EDITS_REFUSED when a work item stops the change. The details name every such work item by its position,
+          with the errorCode, and the errors, requirement or unfinishedSubItems that its change alone would get.
     - method: api.workspace.v1.WorkItemService.ChangeWorkItemParent
       option:
         description: >-
@@ -872,6 +896,54 @@ openapiOptions:
       option:
         responses:
           "204": {description: The draft was deleted.}
+    - method: api.workspace.v1.SavedViewService.ListSavedViews
+      option:
+        description: >-
+          Lists the saved views of a project, folder or list, or of the workspace without any of them: the shared ones and the personal ones of
+          the caller. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over
+          work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers
+          404 NOT_FOUND for a place that the caller does not reach.
+    - method: api.workspace.v1.SavedViewService.CreateSavedView
+      option:
+        description: >-
+          Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who
+          reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400
+          VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field,
+          definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more
+          than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.
+        responses:
+          "201": {description: The view was created., schema: {jsonSchema: {ref: .api.workspace.v1.SavedView}}}
+    - method: api.workspace.v1.SavedViewService.ReplaceSavedViewOrder
+      option:
+        description: >-
+          Arranges the views of a place for the caller alone, and returns them as the list does. The last change counts. An ID that is
+          no view that the caller finds there is left out, and a view that ids does not name comes last.
+    - method: api.workspace.v1.SavedViewService.GetSavedView
+      option:
+        description: >-
+          Returns a view as it was saved. problems names the positions in it that the caller cannot use now, such as a field that was
+          deleted or that they may view nowhere, which read the same. The query of the definition fails while there are any in its filter,
+          sorts or groupBy. Answers 404 NOT_FOUND for a personal view of somebody else, like an unknown one.
+    - method: api.workspace.v1.SavedViewService.UpdateSavedView
+      option:
+        description: >-
+          Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or
+          list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds
+          it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation.
+          Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED
+          on visibility to make a view personal whose owner left the workspace.
+    - method: api.workspace.v1.SavedViewService.DuplicateSavedView
+      option:
+        description: >-
+          Adds a personal view of the caller to the same place, which is like the first one and independent of it. Whoever finds a view
+          may duplicate it. Fails with 400 VALIDATION_FAILED on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.
+        responses:
+          "201": {description: The copy was created., schema: {jsonSchema: {ref: .api.workspace.v1.SavedView}}}
+    - method: api.workspace.v1.SavedViewService.DeleteSavedView
+      option:
+        description: Deletes a view for everybody. Needs what a change of the view does, and fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "204": {description: The view was deleted.}
     - method: api.workspace.v1.WorkItemTemplateService.ListWorkItemTemplates
       option:
         description: >-
@@ -1429,6 +1501,10 @@ openapiOptions:
       option: {jsonSchema: {required: [id, key, item, canDelete]}}
     - message: api.workspace.v1.RelationshipView.Item
       option: {jsonSchema: {required: [id, key, title, projectId, status]}}
+    - message: api.workspace.v1.WorkItemLinkView
+      option: {jsonSchema: {required: [id, kindId, fromId, toId, canDelete]}}
+    - message: api.workspace.v1.QueryWorkItemLinksRequest
+      option: {jsonSchema: {required: [itemIds]}}
     - message: api.workspace.v1.CreateRelationshipRequest
       option: {jsonSchema: {required: [kindId, direction, itemId]}}
     - message: api.workspace.v1.WorkItemSettings
@@ -1495,6 +1571,16 @@ openapiOptions:
       option: {jsonSchema: {required: [id, listId, templateId, values, updatedAt]}}
     - message: api.workspace.v1.UpdateWorkItemDraftRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.SavedView
+      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, layout, definition, problems, canEdit, updatedAt]}}
+    - message: api.workspace.v1.CreateSavedViewRequest
+      option: {jsonSchema: {required: [name, layout]}}
+    - message: api.workspace.v1.SavedViewOptions.DrawnLink
+      option: {jsonSchema: {required: [kindId, first]}}
+    - message: api.workspace.v1.ReplaceSavedViewOrderRequest
+      option: {jsonSchema: {required: [ids]}}
+    - message: api.workspace.v1.UpdateSavedViewRequest
+      option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.WorkItemTemplateView
       option: {jsonSchema: {required: [id, projectId, name, description, values, updatedAt]}}
     - message: api.workspace.v1.CreateWorkItemTemplateRequest
@@ -1513,6 +1599,8 @@ openapiOptions:
       option: {jsonSchema: {required: [items, total, groups]}}
     - message: api.workspace.v1.QueryWorkItemsResponse.Group
       option: {jsonSchema: {required: [value, count]}}
+    - message: api.workspace.v1.QueryWorkItemsResponse.Reference
+      option: {jsonSchema: {required: [id, key, title]}}
     - message: api.workspace.v1.WorkItemExpression.Condition
       option: {jsonSchema: {required: [field, operator]}}
     - message: api.workspace.v1.WorkItemExpression.RelativeDate
@@ -1529,6 +1617,12 @@ openapiOptions:
       option: {jsonSchema: {required: [listId, title]}}
     - message: api.workspace.v1.UpdateWorkItemRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.UpdateWorkItemsRequest
+      option: {jsonSchema: {required: [items, changes]}}
+    - message: api.workspace.v1.UpdateWorkItemsRequest.Item
+      option: {jsonSchema: {required: [id, updatedAt]}}
+    - message: api.workspace.v1.UpdateWorkItemsResponse
+      option: {jsonSchema: {required: [items, changedCount]}}
     - message: api.workspace.v1.ListWorkItemActivitiesResponse
       option: {jsonSchema: {required: [items]}}
     - message: api.workspace.v1.PreviewWorkItemMoveRequest
@@ -1853,13 +1947,15 @@ openapiOptions:
         description: >-
           Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has
           each field that the list enables and each other one with a value, as far as the caller may view them. Work items that
-          the caller may not view are left out of a value. Absent in a list of work items.
+          the caller may not view are left out of a value. In a list of work items only a query has them, those among its fields.
     - field: api.workspace.v1.CreateWorkItemRequest.custom_fields
       option: &customValues
         description: >-
           Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array
           are none.
     - field: api.workspace.v1.UpdateWorkItemRequest.custom_fields
+      option: *customValues
+    - field: api.workspace.v1.WorkItemChanges.custom_fields
       option: *customValues
     - field: api.workspace.v1.SavedWorkItemValues.custom_fields
       option: *customValues
@@ -1898,11 +1994,25 @@ openapiOptions:
       option: *itemDescription
     - field: api.workspace.v1.UpdateWorkItemDraftRequest.updated_at
       option: {description: The updatedAt of the draft that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateSavedViewRequest.updated_at
+      option: {description: The updatedAt of the view that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateWorkItemTemplateRequest.updated_at
       option: {description: The updatedAt of the template that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateWorkItemRequest.assignees
       option: *itemAssignees
     - field: api.workspace.v1.UpdateWorkItemRequest.updated_at
+      option: {description: The updatedAt of the work item that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.WorkItemChanges.title
+      option: *itemTitle
+    - field: api.workspace.v1.WorkItemChanges.description
+      option: *itemDescription
+    - field: api.workspace.v1.WorkItemChanges.assignees
+      option: {description: "The only assignees afterwards, up to 50 user IDs. Leave it out with addAssigneeIds or removeAssigneeIds."}
+    - field: api.workspace.v1.WorkItemChanges.label_ids
+      option: {description: "The only labels afterwards, up to 50. Leave it out with addLabelIds or removeLabelIds."}
+    - field: api.workspace.v1.UpdateWorkItemsRequest.items
+      option: {description: Each work item once., minItems: 1, maxItems: 100}
+    - field: api.workspace.v1.UpdateWorkItemsRequest.Item.updated_at
       option: {description: The updatedAt of the work item that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.WorkItemActivity.Actor.kind
       option: {enum: [user]}
@@ -3090,6 +3200,20 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.ListRelationshipsRequest.work_item_id
       option: *uuid
+    - field: api.workspace.v1.WorkItemLinkView.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemLinkView.kind_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemLinkView.from_id
+      option: {format: uuid, description: The work item that reads the name of the kind.}
+    - field: api.workspace.v1.WorkItemLinkView.to_id
+      option: {format: uuid, description: The work item that reads the inverseName of the kind.}
+    - field: api.workspace.v1.WorkItemLinkView.can_delete
+      option: {description: Whether the caller may edit the relationships of both work items.}
+    - field: api.workspace.v1.QueryWorkItemLinksRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.QueryWorkItemLinksRequest.item_ids
+      option: {format: uuid, description: "The work items whose links to find, up to 500."}
     - field: api.workspace.v1.CreateRelationshipRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.CreateRelationshipRequest.work_item_id
@@ -3166,6 +3290,30 @@ openapiOptions:
       option: {description: "The key of a field of choices, such as estimate, cycles or modules, of people, dates or a checkbox."}
     - field: api.workspace.v1.QueryWorkItemsRequest.cursor
       option: {description: "nextCursor of the page before, with the same query."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.fields
+      option: {description: "The keys of up to 50 custom fields whose values to show in the work items. They can differ from page to page."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.group_limit
+      option: {description: "How many work items to show at the start of each group, instead of items. Needs groupBy, and neither group nor cursor. limit counts for nothing then."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.item_ids
+      option: {description: "The only work items to find, 1 to 100, as far as they match the rest of the query."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.schedule
+      option: {description: "Either from with to, or undated as true. The dates are those that the caller may view."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.Schedule.from
+      option: {format: date, description: "The first of up to 400 days. Finds the work items on any of them: from the start to the due date, or on the day of the only date."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.Schedule.to
+      option: {format: date, description: "The last day, included. Not before from."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.Schedule.undated
+      option: {description: Whether to find the work items without a start and a due date instead.}
+    - field: api.workspace.v1.QueryWorkItemsResponse.items
+      option: {description: As a list of work items shows them. Empty with groupLimit.}
+    - field: api.workspace.v1.QueryWorkItemsResponse.references
+      option: {description: "The work items to which the shown values of custom fields refer, each once. The caller may view all of them. Absent without fields."}
+    - field: api.workspace.v1.QueryWorkItemsResponse.Reference.id
+      option: *uuid
+    - field: api.workspace.v1.QueryWorkItemsResponse.Group.items
+      option: {description: "The first work items with groupLimit, in the first 50 groups. Absent in any other group."}
+    - field: api.workspace.v1.QueryWorkItemsResponse.Group.next_cursor
+      option: {description: "The cursor for the rest of the group, with the same query and the value as group. Absent when nothing follows."}
     - field: api.workspace.v1.QueryWorkItemsResponse.groups
       option: {description: "Every group of all pages, in the order of the field, the one without a value last. Empty without groupBy."}
     - field: api.workspace.v1.WorkItemExpression.Condition.operator
@@ -3192,6 +3340,8 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.CreateWorkItemRequest.type_id
       option: *uuid
+    - field: api.workspace.v1.WorkItemIds.values
+      option: *uuid
     - field: api.workspace.v1.WorkItemLabelIds.values
       option: *uuid
     - field: api.workspace.v1.WorkItemAssigneeIds.values
@@ -3211,6 +3361,16 @@ openapiOptions:
     - field: api.workspace.v1.UpdateWorkItemRequest.status_id
       option: *uuid
     - field: api.workspace.v1.UpdateWorkItemRequest.expected_status_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemsRequest.Item.id
+      option: *uuid
+    - field: api.workspace.v1.UpdateWorkItemsRequest.Item.expected_status_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemChanges.type_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemChanges.status_id
       option: *uuid
     - field: api.workspace.v1.WorkItemView.Transition.id
       option: *uuid
@@ -3261,6 +3421,94 @@ openapiOptions:
     - field: api.workspace.v1.DeleteWorkItemDraftRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.DeleteWorkItemDraftRequest.draft_id
+      option: *uuid
+    - field: api.workspace.v1.SavedView.id
+      option: *uuid
+    - field: api.workspace.v1.SavedView.owner
+      option: {description: Whose view it is. They can have left the workspace. Absent once the account is deleted.}
+    - field: api.workspace.v1.SavedView.visibility
+      option: &savedViewVisibility {enum: [personal, shared]}
+    - field: api.workspace.v1.SavedView.layout
+      option: &savedViewLayout {enum: [list, board, calendar, spreadsheet, gantt, timeline]}
+    - field: api.workspace.v1.SavedView.project_id
+      option: {description: "The place is at most one of projectId, folderId and listId, and the workspace when all are empty."}
+    - field: api.workspace.v1.SavedView.problems
+      option: {description: "The positions that the caller cannot use now, such as definition.filter.all.0.condition.field."}
+    - field: api.workspace.v1.SavedViewDefinition.group_by
+      option: {description: "The key of a field of choices, people, dates or a checkbox. Empty for no groups."}
+    - field: api.workspace.v1.SavedViewDefinition.properties
+      option: {description: "The keys of the fields to show, in this order, up to 250. Absent for those that the layout shows without a choice."}
+    - field: api.workspace.v1.SavedViewDefinition.options
+      option: {description: "The settings that only one layout has. They stay while the view has another one. Absent when there are none."}
+    - field: api.workspace.v1.SavedViewOptions.Spreadsheet.column_widths
+      option: {description: "Widths of 60 to 800 pixels by the key of the field, up to 250. The client chooses any other."}
+    - field: api.workspace.v1.SavedViewOptions.Calendar.scale
+      option: {enum: [month, week]}
+    - field: api.workspace.v1.SavedViewOptions.Gantt.scale
+      option: {enum: [day, week, month]}
+    - field: api.workspace.v1.SavedViewOptions.Gantt.links
+      option: {description: "The kinds of relationships to draw, each once. Absent for those that the client chooses, and empty for none."}
+    - field: api.workspace.v1.SavedViewOptions.Timeline.scale
+      option: {description: The rows are the groups of groupBy., enum: [week, month, quarter]}
+    - field: api.workspace.v1.SavedViewOptions.DrawnLink.kind_id
+      option: {format: uuid, description: A directional kind of the workspace.}
+    - field: api.workspace.v1.SavedViewOptions.DrawnLink.first
+      option:
+        description: >-
+          The end whose work item comes first in time: outward for the one that reads the name of the kind, inward for the one that
+          reads its inverseName.
+        enum: [outward, inward]
+    - field: api.workspace.v1.ListSavedViewsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListSavedViewsRequest.project_id
+      option: &viewPlace {format: uuid, description: "At most one of projectId, folderId and listId."}
+    - field: api.workspace.v1.ListSavedViewsRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.ListSavedViewsRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateSavedViewRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateSavedViewRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.CreateSavedViewRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.CreateSavedViewRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateSavedViewRequest.visibility
+      option: {description: Defaults to personal., enum: [personal, shared]}
+    - field: api.workspace.v1.CreateSavedViewRequest.layout
+      option: *savedViewLayout
+    - field: api.workspace.v1.ReplaceSavedViewOrderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceSavedViewOrderRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.ReplaceSavedViewOrderRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceSavedViewOrderRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceSavedViewOrderRequest.ids
+      option: *uuid
+    - field: api.workspace.v1.GetSavedViewRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetSavedViewRequest.view_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateSavedViewRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateSavedViewRequest.view_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateSavedViewRequest.visibility
+      option: *savedViewVisibility
+    - field: api.workspace.v1.UpdateSavedViewRequest.layout
+      option: *savedViewLayout
+    - field: api.workspace.v1.DuplicateSavedViewRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DuplicateSavedViewRequest.view_id
+      option: *uuid
+    - field: api.workspace.v1.DuplicateSavedViewRequest.name
+      option: {description: That of the first view without one.}
+    - field: api.workspace.v1.DeleteSavedViewRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteSavedViewRequest.view_id
       option: *uuid
     - field: api.workspace.v1.WorkItemTemplateView.id
       option: *uuid

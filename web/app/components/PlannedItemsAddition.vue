@@ -4,9 +4,10 @@ import { CircleAlert } from "@lucide/vue";
 import { plannedItemMessages } from "~/messages/plannedItems";
 import { workItemMoveMessages } from "~/messages/workItemMoves";
 import { workItemMessages } from "~/messages/workItems";
+import type { WorkItemQuery } from "~/utils/workItemLayouts";
 
 /**
- * Finds work items of a project that a plan does not have yet, chooses several, also from different pages, and
+ * Finds work items of a project that a plan does not have yet, chooses several, also with different searches, and
  * adds them at once, for `<PlannedItems>`. The search, the filter and the order are not in the address, because
  * that has those of the plan.
  */
@@ -43,24 +44,27 @@ function toggle(): void {
 const search = ref("");
 const expression = shallowRef<WorkItemExpression>();
 const sorts = shallowRef<readonly WorkItemSort[]>([]);
-const { load, failure, problems } = useWorkItemQuery(
-  props.workspaceId,
-  () => ({
-    place: { projectId: props.projectId },
-    search: search.value,
-    isArchived: false,
-    expression: expression.value,
-    sorts: sorts.value,
-  }),
-  { field: props.fieldKey, operator: "is_none_of", operands: [{ text: props.planId }] },
-);
+const query = computed<WorkItemQuery>(() => ({
+  projectId: props.projectId,
+  query: search.value || undefined,
+  filter: expression.value,
+  sorts: [...sorts.value],
+  timeZone: readDeviceTimeZone(),
+}));
+const problems = shallowRef<QueryProblems>();
+const notInPlan: WorkItemCondition = {
+  field: props.fieldKey,
+  operator: "is_none_of",
+  operands: [{ text: props.planId }],
+};
 
 const pages = useTemplateRef("pages");
 const items = shallowRef<readonly WorkItem[]>([]);
-const { chosen, isChosen, isFull, setChosen, clear, refresh, goneKeys } = useWorkItemSelection(
-  props.workspaceId,
-  items,
-);
+const { chosen, isChosen, isFull, setChosen, clear, refresh, drop, goneKeys } =
+  useWorkItemSelection(props.workspaceId, items);
+useLiveUpdates(props.workspaceId, (message) => {
+  if (message.type === "work_items") drop(message.removed, true);
+});
 const selectable = computed(() =>
   items.value.filter((item) => item.editableFields.includes(props.fieldKey)),
 );
@@ -74,18 +78,17 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   isMissing.value = !hasInput.value;
   if (isMissing.value) return;
   const sent = chosen.value;
+  const sentIds = sent.map((item) => item.id);
   try {
-    await props.add(
-      sent.map((item) => item.id),
-      () => setChosen(sent, false),
-    );
+    await props.add(sentIds, () => {
+      setChosen(sent, false);
+      pages.value?.forgetItems(sentIds);
+    });
   } catch (refusal) {
     // One that is gone would make every further attempt fail.
     await refresh();
     throw refusal;
   }
-  // The pages before this one can have places left by what was added.
-  await pages.value?.showFirstPage();
 });
 
 function choose(changed: readonly WorkItem[], isChosenNow: boolean): void {
@@ -220,7 +223,7 @@ defineExpose({
               <slot name="refusal" :error="error" />
             </AlertDescription>
           </Alert>
-          <!-- They can be on other pages, or outside the filter by now. -->
+          <!-- They can be outside the search or the filter by now. -->
           <details v-if="hasInput">
             <summary
               class="cursor-pointer rounded-sm py-1 font-medium max-md:py-3 pointer-coarse:py-3"
@@ -248,51 +251,45 @@ defineExpose({
             </ul>
           </details>
         </form>
-        <PagedList
+        <PlannedItemPages
           ref="pages"
-          :name="`workspace:${workspaceId}:${fieldKey}:${planId}:candidates`"
-          :load="load"
+          v-slot="{ items: rows }"
+          :workspace-id="workspaceId"
+          :query="query"
+          :fixed="notInPlan"
           :empty="search || expression ? itemTexts.list.noMatch.active : messages.add.none"
-          refresh-on-return
+          is-total-shown
           @shown="items = $event"
-          @failed="failure = $event"
+          @refused="problems = $event"
         >
-          <template v-if="problems" #failure><WorkItemQueryRefusal /></template>
-          <template #summary="{ total }">
-            <p v-if="total > 0" role="status" class="text-sm text-muted-foreground">
-              {{ itemTexts.list.total(total) }}
-            </p>
-          </template>
-          <template #rows="{ items: rows }">
-            <ul class="divide-y border-y text-sm">
-              <li v-for="item in rows" :key="item.id" class="flex items-start gap-3 py-2">
-                <Checkbox
-                  :id="`${id}-${item.id}`"
-                  class="mt-0.5 max-md:mt-3.5 pointer-coarse:mt-3.5"
-                  :model-value="isChosen(item.id)"
-                  :disabled="!canChoose(item)"
-                  :aria-describedby="`${id}-${item.id}-details`"
-                  @update:model-value="choose([item], $event)"
-                />
-                <div class="min-w-0 flex-1 space-y-1">
-                  <Label
-                    :for="`${id}-${item.id}`"
-                    class="touch-target text-sm leading-5 font-medium wrap-anywhere"
-                  >
-                    {{ nameWorkItem(item) }}
-                  </Label>
-                  <p
-                    :id="`${id}-${item.id}-details`"
-                    class="flex flex-wrap gap-x-3 text-muted-foreground"
-                  >
-                    <WorkItemStatus :status="item.status" class="text-foreground" />
-                    <span class="min-w-0 wrap-anywhere">{{ describe(item) }}</span>
-                  </p>
-                </div>
-              </li>
-            </ul>
-          </template>
-        </PagedList>
+          <ul class="divide-y border-y text-sm empty:hidden">
+            <li v-for="item in rows" :key="item.id" class="flex items-start gap-3 py-2">
+              <Checkbox
+                :id="`${id}-${item.id}`"
+                class="mt-0.5 max-md:mt-3.5 pointer-coarse:mt-3.5"
+                :model-value="isChosen(item.id)"
+                :disabled="!canChoose(item)"
+                :aria-describedby="`${id}-${item.id}-details`"
+                @update:model-value="choose([item], $event)"
+              />
+              <div class="min-w-0 flex-1 space-y-1">
+                <Label
+                  :for="`${id}-${item.id}`"
+                  class="touch-target text-sm leading-5 font-medium wrap-anywhere"
+                >
+                  {{ nameWorkItem(item) }}
+                </Label>
+                <p
+                  :id="`${id}-${item.id}-details`"
+                  class="flex flex-wrap gap-x-3 text-muted-foreground"
+                >
+                  <WorkItemStatus :status="item.status" class="text-foreground" />
+                  <span class="min-w-0 wrap-anywhere">{{ describe(item) }}</span>
+                </p>
+              </div>
+            </li>
+          </ul>
+        </PlannedItemPages>
       </template>
     </div>
   </div>

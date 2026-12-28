@@ -2,6 +2,7 @@
 import type { components } from "~/generated/api";
 import { plannedItemMessages } from "~/messages/plannedItems";
 import { workItemMessages } from "~/messages/workItems";
+import type { WorkItemPlace, WorkItemQuery } from "~/utils/workItemLayouts";
 
 /**
  * The work items of something with which a project plans, such as a cycle, from any of its lists. They open
@@ -14,8 +15,6 @@ const props = defineProps<{
   projectId: string;
   planId: string;
   planName: string;
-  /** The key of the loaded data. */
-  name: string;
   /** Stands in for the list when the plan has no work items. */
   empty: string;
   fieldKey: "cycles" | "modules";
@@ -36,8 +35,12 @@ defineSlots<{ refusal?(props: { error: unknown }): unknown }>();
 const messages = useMessages(plannedItemMessages);
 const itemTexts = useMessages(workItemMessages);
 const { tree } = useWorkspaceTree();
-const { entries: types } = useWorkItemTypes(props.workspace.id);
-const { entries: priorities } = useWorkItemPriorities(props.workspace.id);
+const { entries: types, reload: reloadTypes } = useWorkItemTypes(props.workspace.id);
+const { entries: priorities, reload: reloadPriorities } = useWorkItemPriorities(props.workspace.id);
+useLiveWorkspace(props.workspace.id);
+useLiveReload(props.workspace.id, () => Promise.all([reloadTypes(), reloadPriorities()]), {
+  requests: 2,
+});
 const mayEditSome = useFieldEditing(props.workspace.id, props.projectId, props.fieldKey);
 const titleId = useId();
 
@@ -47,17 +50,18 @@ const catalog = computed(() => {
 });
 
 const { expression, isUnreadable, sorts } = useWorkItemQueryAddress();
-const { load, failure, problems } = useWorkItemQuery(
-  props.workspace.id,
-  () => ({
-    place: { projectId: props.projectId },
-    search: "",
-    isArchived: false,
-    expression: expression.value,
-    sorts: sorts.value,
-  }),
-  { field: props.fieldKey, operator: "is_any_of", operands: [{ text: props.planId }] },
-);
+const query = computed<WorkItemQuery>(() => ({
+  projectId: props.projectId,
+  filter: expression.value,
+  sorts: [...sorts.value],
+  timeZone: readDeviceTimeZone(),
+}));
+const problems = shallowRef<QueryProblems>();
+const inPlan: WorkItemCondition = {
+  field: props.fieldKey,
+  operator: "is_any_of",
+  operands: [{ text: props.planId }],
+};
 
 const frame = useTemplateRef("frame");
 const pages = useTemplateRef("pages");
@@ -65,15 +69,26 @@ const addition = useTemplateRef("addition");
 const openFrame = useTemplateRef("openFrame");
 const items = shallowRef<readonly WorkItem[]>([]);
 
-function focusItem(itemId: string | undefined): void {
-  const link = frame.value?.querySelector<HTMLElement>(`[data-item-id="${itemId}"]`);
-  (link ?? frame.value)?.focus();
+const places = computed(() =>
+  items.value.map((item): WorkItemPlace => ({ key: toPlaceKey("", item.id), item })),
+);
+
+function findLink(placeKey: string): HTMLElement | null | undefined {
+  return frame.value?.querySelector<HTMLElement>(
+    `[data-place="${CSS.escape(placeKey)}"] [data-item-id]`,
+  );
 }
 
-const { openKey, selectedId, select, navigation } = useWorkItemBrowsing(
+const { openKey, selectedKey, select, navigation } = useWorkItemBrowsing(
   props.workspace.id,
-  items,
-  focusItem,
+  places,
+  {
+    hasMoreAfter: (placeKey) =>
+      Boolean(pages.value?.hasMore) && places.value.at(-1)?.key === placeKey,
+    loadMoreAfter: async () => pages.value?.loadMore(),
+    revealPlace: async (placeKey) => findLink(placeKey)?.scrollIntoView({ block: "nearest" }),
+    focusPlace: async (placeKey) => ((placeKey && findLink(placeKey)) || frame.value)?.focus(),
+  },
 );
 
 function findListName(item: WorkItem): string | undefined {
@@ -114,6 +129,7 @@ async function takeOut(item: WorkItem): Promise<string> {
     // Somebody took it out in the meantime, which is what the user wanted.
     if (!isRefusal(error, "NOT_FOUND")) throw error;
   }
+  pages.value?.forgetItems([item.id]);
   return messages.value.removed(nameWorkItem(item));
 }
 
@@ -169,45 +185,42 @@ defineExpose({
       has-fixed-condition
     />
     <WorkItemFilterUnreadable v-if="isUnreadable" @drop="expression = undefined" />
-    <PagedList
+    <PlannedItemPages
       ref="pages"
-      :name="name"
-      :load="load"
+      v-slot="{ items: rows }"
+      :workspace-id="workspace.id"
+      :query="query"
+      :fixed="inPlan"
       :empty="expression ? itemTexts.list.noMatch.active : empty"
-      refresh-on-return
+      :is-total-shown="expression !== undefined"
       @shown="items = $event"
-      @failed="failure = $event"
+      @refused="problems = $event"
     >
-      <template v-if="problems" #failure><WorkItemQueryRefusal /></template>
-      <template #summary="{ total }">
-        <p v-if="expression && total > 0" role="status" class="text-sm text-muted-foreground">
-          {{ itemTexts.list.total(total) }}
-        </p>
-      </template>
-      <template #rows="{ items: rows }">
-        <WorkItemCollection v-slot="{ item }" :items="rows">
-          <div
-            class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2"
-            @focusin="select(item.id)"
-          >
-            <WorkItemRow
-              :item="item"
-              :is-selected="item.id === selectedId"
-              :catalog="catalog"
-              :list-name="findListName(item)"
-              class="min-w-0 flex-1 basis-60"
-            />
-            <RowAction
-              v-if="isOpen && isEditable(item)"
-              :label="messages.remove"
-              :subject="nameWorkItem(item)"
-              :run="() => handleRemoval(item)"
-              :explain="explain"
-            />
-          </div>
-        </WorkItemCollection>
-      </template>
-    </PagedList>
+      <ul class="divide-y border-y empty:hidden">
+        <li
+          v-for="item in rows"
+          :key="item.id"
+          :data-place="toPlaceKey('', item.id)"
+          class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-2 hover:bg-accent"
+          @focusin="select(toPlaceKey('', item.id))"
+        >
+          <WorkItemRow
+            :item="item"
+            :is-selected="selectedKey === toPlaceKey('', item.id)"
+            :catalog="catalog"
+            :list-name="findListName(item)"
+            class="min-w-0 flex-1 basis-60"
+          />
+          <RowAction
+            v-if="isOpen && isEditable(item)"
+            :label="messages.remove"
+            :subject="nameWorkItem(item)"
+            :run="() => handleRemoval(item)"
+            :explain="explain"
+          />
+        </li>
+      </ul>
+    </PlannedItemPages>
     <WorkItemFrame
       v-if="openKey && navigation.presentation"
       ref="openFrame"

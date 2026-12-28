@@ -141,6 +141,7 @@ const selectable = computed(() =>
   items.value.filter(
     (item) =>
       canMoveItem(tree.value, item) ||
+      isBulkEditable(item, canEditProperty) ||
       Object.values(TASK_PERMISSIONS).some((permission) => rights.can(permission, item)),
   ),
 );
@@ -164,6 +165,8 @@ const { openKey, selectedKey, select, returnToPlace, navigation } = useWorkItemB
       findLink(placeKey)?.scrollIntoView({ block: "nearest" });
     },
     async focusPlace(placeKey) {
+      const { value: control } = layoutControl;
+      if (placeKey && control?.focusPlace) return control.focusPlace(placeKey);
       if (placeKey) await layoutControl.value?.revealPlace?.(placeKey);
       const link = placeKey && findLink(placeKey);
       const isRevealed = layoutControl.value?.revealPlace !== undefined;
@@ -206,6 +209,9 @@ provideWorkItemContext({
   nameProperty,
   describeProperty,
   canEditProperty,
+  arrangeProperties(keys) {
+    properties.value = keys;
+  },
   replaceItem: (item) => layoutControl.value?.replaceItem(item),
   async leaveOutItem(itemId) {
     layoutControl.value?.forgetItem(itemId);
@@ -309,6 +315,7 @@ function askAboutView(task: ViewTask): void {
       </Alert>
       <WorkItemBulkActions
         :workspace="workspace"
+        :place="place"
         :selection="selection"
         :selectable="selectable"
         :rights="rights"

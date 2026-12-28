@@ -14,7 +14,7 @@ useHead({ title: () => messages.value.priorities.title });
 const hasUnsavedEdits = collectUnsavedEdits();
 
 const catalog = useWorkItemPriorities(props.workspace.id);
-onScopeDispose(onTabReturn(() => void catalog.reload()));
+useReadOnReturn(() => catalog.reload());
 </script>
 
 <template>

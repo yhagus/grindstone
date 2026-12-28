@@ -63,7 +63,7 @@ export const storageDiagnosticsMessages = defineMessages({
   },
   id: {
     title: "Penyimpanan",
-    detail: "Lihat apakah penyimpanan file berfungsi dan seberapa banyak yang terpakai.",
+    detail: "Lihat apakah penyimpanan berkas berfungsi dan seberapa banyak yang terpakai.",
     loading: "Memeriksa penyimpanan",
     status: {
       title: "Status",
@@ -73,28 +73,28 @@ export const storageDiagnosticsMessages = defineMessages({
       ready: {
         label: "Siap",
         meaning:
-          "Server dapat menjangkau penyimpanan, sehingga file dapat ditambahkan dan diunduh.",
+          "Server dapat menjangkau penyimpanan, sehingga berkas dapat ditambahkan dan diunduh.",
         advice:
           "Tidak ada yang perlu dilakukan. Jika transfer tetap gagal di browser, periksa alamat yang dipakai browser, STORAGE_PUBLIC_ENDPOINT.",
       },
       unreachable: {
         label: "Tidak terjangkau",
         meaning:
-          "Penyimpanan tidak menjawab. Tidak ada yang dapat menambahkan atau mengunduh file, tetapi daftar file tetap dapat dibuka.",
+          "Penyimpanan tidak menjawab. Tidak ada yang dapat menambahkan atau mengunduh berkas, tetapi daftar berkas tetap dapat dibuka.",
         advice:
           "Jalankan penyimpanan, atau perbaiki alamatnya, STORAGE_ENDPOINT, atau jaringannya. Setelah alamatnya diubah, mulai ulang server. Selain itu, transfer berlanjut dengan sendirinya.",
       },
       misconfigured: {
         label: "Menolak server",
         meaning:
-          "Penyimpanan menjawab, tetapi menolak kunci server atau tidak memiliki bucket yang dimaksud. Tidak ada yang dapat menambahkan atau mengunduh file.",
+          "Penyimpanan menjawab, tetapi menolak kunci server atau tidak memiliki bucket yang dimaksud. Tidak ada yang dapat menambahkan atau mengunduh berkas.",
         advice:
           "Cocokkan STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, STORAGE_REGION, dan STORAGE_BUCKET dengan penyimpanan, serta jam keduanya. Mulai ulang server setelah ada perubahan. Panduan docs/installation.md menjelaskan cara membuat bucket yang belum ada.",
       },
       not_configured: {
         label: "Belum disiapkan",
         meaning:
-          "Server tidak memiliki kunci penyimpanan, sehingga tidak ada yang dapat menambahkan file.",
+          "Server tidak memiliki kunci penyimpanan, sehingga tidak ada yang dapat menambahkan berkas.",
         advice:
           "Ikuti bagian tentang penyimpanan dalam panduan docs/installation.md, lalu mulai ulang server.",
       },
@@ -102,9 +102,9 @@ export const storageDiagnosticsMessages = defineMessages({
     usage: {
       title: "Pemakaian",
       detail:
-        "File yang tidak lagi dimiliki item kerja mana pun juga terhitung sebagai selesai sampai dihapus, jadi jangan menjumlahkan angka-angka ini.",
-      files: (_count, shown) => `${shown} file`,
-      complete: { label: "Selesai", detail: "File yang sudah diterima seluruhnya." },
+        "Berkas yang tidak lagi dimiliki item kerja mana pun juga terhitung sebagai selesai sampai dihapus, jadi jangan menjumlahkan angka-angka ini.",
+      files: (_count, shown) => `${shown} berkas`,
+      complete: { label: "Selesai", detail: "Berkas yang sudah diterima seluruhnya." },
       pending: {
         label: "Tertunda",
         detail: "Unggahan yang sedang berjalan, beserta ruang yang dicadangkan untuknya.",
@@ -116,13 +116,13 @@ export const storageDiagnosticsMessages = defineMessages({
     },
     limits: {
       title: "Batas",
-      maxFile: "File terbesar",
+      maxFile: "Berkas terbesar",
       workspaceQuota: "Kuota setiap ruang kerja",
     },
     workspaces: {
       title: "Ruang kerja terbesar",
       detail: "Paling banyak sepuluh, dimulai dari yang terbesar. Unggahan tertunda ikut dihitung.",
-      empty: "Belum ada ruang kerja yang menyimpan file.",
+      empty: "Belum ada ruang kerja yang menyimpan berkas.",
       share: (percentage) => `${percentage} dari kuota`,
       smallShare: "kurang dari 1% dari kuota",
     },

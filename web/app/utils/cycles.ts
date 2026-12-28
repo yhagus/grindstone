@@ -7,6 +7,16 @@ import type { AddressedProject } from "./planning";
 export type Cycle = components["schemas"]["v1CycleView"];
 export type CycleState = Cycle["state"];
 export type CycleSettings = components["schemas"]["v1CycleSettings"];
+/** The plan of a cycle beside its delivery: as it is now, or as it was when the cycle was closed. */
+export type CycleReport = components["schemas"]["v1CycleReport"];
+export type CycleScope = NonNullable<CycleReport["scope"]>;
+export type CycleWorkload = NonNullable<CycleReport["workload"]>;
+/** A work item as it was when its cycle was closed. */
+export type CycleResult = components["schemas"]["v1CycleResult"];
+/** What closing a cycle, or transferring its unfinished work, came to. */
+export type CycleClosure = components["schemas"]["v1CycleClosure"];
+/** What somebody who manages cycles can do about the end of one. */
+export type CycleClosureTask = "close" | "transfer";
 
 type RefusalDetail = NonNullable<components["schemas"]["ErrorResponse"]["details"]>[number];
 /** The work items of a refused change that another active cycle has. Of hidden ones, only the number is known. */
@@ -46,6 +56,13 @@ export function groupCycles(cycles: readonly Cycle[]): CycleGroup[] {
 
 export function toCyclePath(slug: string, project: AddressedProject, cycleId: string): string {
   return `${toProjectPath(slug, project)}/cycles/${cycleId}`;
+}
+
+/** The cycles that can take the unfinished work of `source`: those that start later and are not closed. */
+export function findDestinations(cycles: readonly Cycle[], source: Cycle): Cycle[] {
+  return cycles.filter(
+    ({ state, startDate }) => state !== "CLOSED" && startDate > source.startDate,
+  );
 }
 
 /** The work items for which the API refused to start a cycle or to add to it. */

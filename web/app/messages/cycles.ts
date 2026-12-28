@@ -50,6 +50,8 @@ export const cycleMessages = defineMessages({
     },
     dates: "Dates",
     startedAt: "Started",
+    closedAt: "Closed",
+    transferredTo: "Unfinished work went to",
     storedNow: (value: string) => `Saved now: ${value}`,
     nobody: "Nobody",
     invalid: invalid.en,
@@ -62,6 +64,12 @@ export const cycleMessages = defineMessages({
         "Nothing was changed. Another cycle of this project is active, and the project does not allow parallel cycles.",
       notPlanned: "Nothing was changed, because somebody already started this cycle.",
       closed: "Nothing was changed, because this cycle is closed.",
+      notActive: "Nothing was changed, because this cycle is not active.",
+      notClosed: "Nothing was changed, because this cycle is not closed yet.",
+      alreadyTransferred:
+        "Nothing was changed, because somebody already transferred the unfinished work to another cycle. This page now shows which one.",
+      destination:
+        "Nothing was changed, because that cycle can no longer take the work. It may be closed or deleted, or it no longer starts later. Choose again.",
       itemsInActiveCycle:
         "Nothing was changed. A work item can be in only one active cycle, and these are in another one already:",
       itemsUnavailable:
@@ -108,6 +116,9 @@ export const cycleMessages = defineMessages({
       progress: "Progress",
       progressDetail:
         "Counts the work items of the cycle that you may view, without the archived ones.",
+      recordedDetail:
+        "Counts the work items as they were when the cycle was closed, also the archived ones. Later changes do not change these numbers. You see only work items that you may view.",
+      closedMeanwhile: (name: string) => `Somebody closed ${name} in the meantime.`,
       noItems: "The cycle has no work items that you may view.",
       edit: "Edit cycle",
       submit: "Save changes",
@@ -166,6 +177,8 @@ export const cycleMessages = defineMessages({
     },
     dates: "Tanggal",
     startedAt: "Dimulai",
+    closedAt: "Ditutup",
+    transferredTo: "Pekerjaan yang belum selesai dipindahkan ke",
     storedNow: (value: string) => `Yang tersimpan sekarang: ${value}`,
     nobody: "Tidak ada",
     invalid: invalid.id,
@@ -178,6 +191,12 @@ export const cycleMessages = defineMessages({
         "Tidak ada yang diubah. Siklus lain di proyek ini sedang aktif, dan proyek tidak mengizinkan siklus paralel.",
       notPlanned: "Tidak ada yang diubah, karena seseorang sudah memulai siklus ini.",
       closed: "Tidak ada yang diubah, karena siklus ini sudah ditutup.",
+      notActive: "Tidak ada yang diubah, karena siklus ini tidak aktif.",
+      notClosed: "Tidak ada yang diubah, karena siklus ini belum ditutup.",
+      alreadyTransferred:
+        "Tidak ada yang diubah, karena seseorang sudah memindahkan pekerjaan yang belum selesai ke siklus lain. Halaman ini sekarang menampilkan siklus tersebut.",
+      destination:
+        "Tidak ada yang diubah, karena siklus itu tidak lagi dapat menerima pekerjaannya. Mungkin siklus itu sudah ditutup atau dihapus, atau tidak lagi dimulai sesudahnya. Pilih lagi.",
       itemsInActiveCycle:
         "Tidak ada yang diubah. Item kerja hanya dapat berada di satu siklus aktif, dan item berikut sudah berada di siklus aktif lain:",
       itemsUnavailable:
@@ -222,6 +241,9 @@ export const cycleMessages = defineMessages({
       progress: "Kemajuan",
       progressDetail:
         "Menghitung item kerja dalam siklus ini yang dapat Anda lihat, tanpa yang diarsipkan.",
+      recordedDetail:
+        "Menghitung item kerja seperti keadaannya saat siklus ditutup, termasuk yang diarsipkan. Perubahan sesudahnya tidak mengubah jumlah ini. Anda hanya melihat item kerja yang dapat Anda lihat.",
+      closedMeanwhile: (name: string) => `Seseorang sudah menutup ${name} sementara itu.`,
       noItems: "Siklus ini tidak memiliki item kerja yang dapat Anda lihat.",
       edit: "Ubah siklus",
       submit: "Simpan perubahan",

@@ -54,6 +54,7 @@ const TEXT_OF: Record<keyof ViewState, keyof ViewTexts> = {
   sorts: "sort",
   groupBy: "group",
   properties: "properties",
+  calendarScale: "calendar",
 };
 const DEFAULT_TEXTS = writeView(DEFAULT_VIEW);
 
@@ -89,6 +90,7 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
     sorts: computed(() => readSorts(sortText.value)),
     groupBy: computed(() => texts.value.group),
     properties: computed(() => readProperties(propertiesText.value)),
+    calendarScale: computed(() => readCalendarScale(texts.value.calendar)),
   });
 
   /** What the user changed in each view and did not save. */
@@ -145,7 +147,7 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
     const next = { ...texts.value };
     for (const part of listFields(edits)) next[TEXT_OF[part]] = edited[TEXT_OF[part]];
     const isSameWork = listFields(edits).every(
-      (part) => part === "layout" || part === "properties",
+      (part) => part === "layout" || part === "properties" || part === "calendarScale",
     );
     const page = isSameWork ? route.query.page : undefined;
     const query = { ...route.query, ...findViewChanges(next, savedTexts.value), page };

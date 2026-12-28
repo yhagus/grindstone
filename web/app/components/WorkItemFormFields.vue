@@ -134,7 +134,7 @@ const problem = computed(() => {
   if (!error.value) return undefined;
   // Whoever holds the draft says so, because the form then starts again without it.
   if (isRefusal(error.value, "WORK_ITEM_DRAFT_USED")) return undefined;
-  if (props.refusalText) return props.refusalText;
+  if (props.refusalText !== undefined) return props.refusalText || undefined;
   const { permissionChanged, parentForbidden, parentGone } = messages.value.create;
   if (isRefusal(error.value, "AUTH_FORBIDDEN")) {
     return parentId.value ? parentForbidden : permissionChanged;

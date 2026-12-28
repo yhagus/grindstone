@@ -443,6 +443,80 @@ for (const text of LANGUAGES) {
   });
 }
 
+for (const text of LANGUAGES) {
+  test(`changes dates by touch in List and Board on a phone, in ${text.locale}`, async ({
+    browser,
+    request,
+  }) => {
+    const { ada, ben, workspace } = await createPeople(request);
+    await createWorkplace(request, workspace, ada, [], ({ members }) => {
+      const assignees = [members[ben.email] ?? ""];
+      return [
+        { title: "Print flyers", assignees, dueDate: dayInKiritimati(0) },
+        { title: "Send the invoice", assignees, dueDate: dayInKiritimati(-1) },
+      ];
+    });
+    const readDueDate = async (key: string) =>
+      (await readWorkItem(request, workspace, ben, key)).dueDate;
+    const phone = { viewport: PHONE, hasTouch: true, isMobile: true };
+    const path = `/${workspace.slug}/my-work`;
+    const page = await openInHonolulu(browser, ben, path, text, phone);
+    const row = page.getByRole("row").filter({ hasText: "ATL-1" });
+    await row.getByRole("button", { name: text.due }).tap();
+    const editor = page.getByRole("dialog");
+    await editor.locator("[name=dueDate]").fill(dayInKiritimati(1));
+    await editor.getByRole("button", { name: text.close }).tap();
+    await expectCount(page, "today", 0, text);
+    await expectCount(page, "upcoming", 1, text);
+    expect(await readDueDate("ATL-1")).toBe(dayInKiritimati(1));
+
+    await groupLink(page, "overdue", text).tap();
+    await page.getByRole("button", { name: text.layouts[1], exact: true }).tap();
+    const card = page.getByRole("main").getByRole("link", { name: "Send the invoice" });
+    await expect(card).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(PHONE.width);
+    await card.tap();
+    await page.locator("[name=dueDate]").fill(dayInKiritimati(0));
+    await page.locator("[name=dueDate]").blur();
+    await expectCount(page, "overdue", 0, text);
+    await expectCount(page, "today", 1, text);
+    expect(await readDueDate("ATL-2")).toBe(dayInKiritimati(0));
+  });
+}
+
+test("the day begins at midnight where the person is, not where the device is", async ({
+  browser,
+  request,
+}) => {
+  const { ada, ben, workspace } = await createPeople(request);
+  await savePreferences(request, ben, { timeZone: "Asia/Tokyo" });
+  const inTokyo = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" });
+  const today = inTokyo.format(new Date());
+  await createWorkplace(request, workspace, ada, [], ({ members }) => [
+    { title: "Print flyers", assignees: [members[ben.email] ?? ""], dueDate: today },
+  ]);
+  // In New York, the next midnight is then 13 or 14 hours away.
+  const context = await browser.newContext({ locale: "en-US", timezoneId: "America/New_York" });
+  const page = await context.newPage();
+  await page.goto("/login");
+  await submitSignInForm(page, ben, ENGLISH);
+  await expect(page).toHaveURL("/");
+  // Without the live connection, only the new day makes the page ask again.
+  await blockLiveLine(page);
+  await page.clock.install({ time: new Date(`${today}T00:00:00+09:00`).getTime() - 10 * 60_000 });
+  await page.goto(`/${workspace.slug}/my-work`);
+  await expectKeys(page, ["ATL-1"]);
+  await changeWorkItem(request, workspace, ada, "ATL-1", { dueDate: "" });
+
+  await page.clock.fastForward("05:00");
+  // The page would have asked by the time that this has its answer.
+  await page.evaluate(() => window.useNuxtApp().$api.GET("/api/v1/auth/me"));
+  await expectKeys(page, ["ATL-1"]);
+  await page.clock.fastForward("07:00");
+  await expectKeys(page, []);
+  await expectCount(page, "noDueDate", 1);
+});
+
 test("the groups follow midnight and the chosen time zone while the page is open", async ({
   browser,
   request,

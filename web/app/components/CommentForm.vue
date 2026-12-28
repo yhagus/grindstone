@@ -85,7 +85,7 @@ async function submitText(): Promise<void> {
   try {
     const outcome = await props.send(body.value);
     drafts.close(props.place);
-    announce(outcome);
+    void announce(outcome);
     emit("closed");
   } catch (refusal) {
     error.value = refusal;

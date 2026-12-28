@@ -28,7 +28,7 @@ export function useNewDescription(
     hasStaleReferences: (text) => hasOtherReferences(text, isKept),
     dropStaleReferences: (text) =>
       replaceOtherReferences(text, isKept, (kind) =>
-        kind === "mention" ? messages.value.someone : messages.value.file,
+        describeReference(kind, undefined, messages.value),
       ),
   };
 }

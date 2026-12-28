@@ -39,7 +39,7 @@ export const workItemCreationMessages = defineMessages({
         forbidden: "You may no longer create work items from this comment.",
       },
       refused: {
-        gone: "Nothing was created. The comment was deleted, or you can no longer see it. What you entered stays here, so you can still copy it.",
+        gone: "Nothing was created. The comment was deleted, or you can no longer see it, so its text is no longer in this form. What you entered yourself stays here, so you can still copy it.",
         forbidden:
           "Nothing was created, because you may no longer create work items from this comment. What you entered stays here, so you can still copy it.",
       },
@@ -121,7 +121,7 @@ export const workItemCreationMessages = defineMessages({
         forbidden: "Anda tidak lagi dapat membuat item kerja dari komentar ini.",
       },
       refused: {
-        gone: "Belum ada yang dibuat. Komentar ini sudah dihapus, atau Anda tidak lagi dapat melihatnya. Isian Anda tetap di sini, jadi masih dapat disalin.",
+        gone: "Belum ada yang dibuat. Komentar ini sudah dihapus, atau Anda tidak lagi dapat melihatnya, jadi teksnya tidak ada lagi di formulir ini. Isian Anda sendiri tetap di sini, jadi masih dapat disalin.",
         forbidden:
           "Belum ada yang dibuat, karena Anda tidak lagi dapat membuat item kerja dari komentar ini. Isian Anda tetap di sini, jadi masih dapat disalin.",
       },

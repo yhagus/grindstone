@@ -26,12 +26,7 @@ export function useReminders(workspaceId: string): Reminders {
   const saved = useSavedReminder();
   const path = { workspaceId };
 
-  const list = shallowRef<ReminderList>();
-  const failure = shallowRef<unknown>();
-  let lastRead = 0;
   let hasAsked = false;
-  /** Counts what the user changed and what went away, so that no answer from before that brings it back. */
-  let changes = 0;
 
   function readPage(cursor?: string) {
     return unwrap(
@@ -41,7 +36,14 @@ export function useReminders(workspaceId: string): Reminders {
     );
   }
 
-  async function readAsMuch(count: number, noteRequests: NoteRequests): Promise<ReminderList> {
+  async function readAsMuch(
+    shown: ReminderList | undefined,
+    noteRequests: NoteRequests,
+  ): Promise<ReminderList> {
+    // Otherwise, nobody would learn of a change between the first answer and the first message.
+    if (!hasAsked) await $live.untilSubscribed(workspaceId);
+    hasAsked = true;
+    const count = shown?.items.length ?? 0;
     noteRequests(1);
     let { items, nextCursor } = await readPage();
     while (nextCursor && items.length < count) {
@@ -53,29 +55,14 @@ export function useReminders(workspaceId: string): Reminders {
     return { items, nextCursor };
   }
 
-  /** Only the last call counts. Returns whether the API gave a verdict. */
-  async function load(noteRequests: NoteRequests = () => undefined): Promise<boolean> {
-    lastRead += 1;
-    const request = lastRead;
-    // Otherwise, nobody would learn of a change between the first answer and the first message.
-    if (!hasAsked) await $live.untilSubscribed(workspaceId);
-    hasAsked = true;
-    const changesBefore = changes;
-    try {
-      const fresh = await readAsMuch(list.value?.items.length ?? 0, noteRequests);
-      if (request !== lastRead) return true;
-      if (changes !== changesBefore) return await load(noteRequests);
-      list.value = fresh;
-      failure.value = undefined;
-      return true;
-    } catch (error) {
-      if (request !== lastRead) return true;
-      if (isVerdict(error)) list.value = undefined;
-      if (!list.value) failure.value = error;
-      return isVerdict(error);
-    }
-  }
-
+  const {
+    state: list,
+    failure,
+    load,
+    change,
+    clear,
+    extend,
+  } = usePagedReading<ReminderList>({ read: readAsMuch });
   const reading = createLiveReading(load, () =>
     Math.max(1, Math.ceil((list.value?.items.length ?? 0) / REMINDERS_AT_ONCE)),
   );
@@ -85,11 +72,7 @@ export function useReminders(workspaceId: string): Reminders {
     if (reminder) reading.requestOwn();
   });
   useLiveUpdates(workspaceId, (message) => {
-    if (message.type === "refused") {
-      changes += 1;
-      list.value = undefined;
-      return;
-    }
+    if (message.type === "refused") return clear();
     if (message.type === "views" || !hasAsked) return;
     if (message.type === "work_items") hideSources(message.removed);
     reading.request();
@@ -98,29 +81,24 @@ export function useReminders(workspaceId: string): Reminders {
   /** Takes away what the reminders say about these work items before the API is asked. */
   function hideSources(itemIds: readonly string[]): void {
     if (itemIds.length === 0) return;
-    changes += 1;
-    if (!list.value) return;
-    const items = list.value.items.map((reminder) => hideReminderSource(reminder, itemIds));
-    list.value = { ...list.value, items };
-  }
-
-  async function loadMore(): Promise<void> {
-    const { nextCursor: cursor } = list.value ?? {};
-    if (!cursor) return;
-    const changesBefore = changes;
-    const page = await readPage(cursor);
-    // The list can end elsewhere since then, or have lost what this page still has.
-    if (cursor !== list.value?.nextCursor || changes !== changesBefore) return loadMore();
-    changes += 1;
-    const items = addReminders(list.value.items, page.items);
-    list.value = { items, nextCursor: page.nextCursor };
+    change((shown) => ({
+      ...shown,
+      items: shown.items.map((reminder) => hideReminderSource(reminder, itemIds)),
+    }));
   }
 
   return {
     reminders: computed(() => list.value?.items),
     failure,
     hasMore: computed(() => list.value?.nextCursor !== undefined),
-    loadMore,
+    loadMore: () =>
+      extend(
+        ({ nextCursor }) => (nextCursor ? readPage(nextCursor) : undefined),
+        ({ items }, page) => ({
+          items: addReminders(items, page.items),
+          nextCursor: page.nextCursor,
+        }),
+      ),
     reload: () => load(),
     async cancel({ id }) {
       await unwrap(
@@ -128,11 +106,10 @@ export function useReminders(workspaceId: string): Reminders {
           params: { path: { workspaceId, reminderId: id } },
         }),
       );
-      changes += 1;
-      if (list.value) {
-        const items = list.value.items.filter((reminder) => reminder.id !== id);
-        list.value = { ...list.value, items };
-      }
+      change((shown) => ({
+        ...shown,
+        items: shown.items.filter((reminder) => reminder.id !== id),
+      }));
       reading.requestOwn();
     },
   };

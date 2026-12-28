@@ -243,6 +243,12 @@ func workItemView(i biz.ReachedWorkItem) *v1.WorkItemView {
 			out.LabelIds.Values = append(out.LabelIds.Values, l.ID)
 		}
 	}
+	if i.Views(biz.CyclesField) {
+		out.Cycles = &v1.WorkItemView_Cycles{}
+		for _, c := range i.Cycles {
+			out.Cycles.Values = append(out.Cycles.Values, &v1.WorkItemView_Cycle{Id: c.ID, Name: c.Name, State: string(c.State)})
+		}
+	}
 	if i.Views(biz.AssigneesField) {
 		out.Assignees = &v1.WorkItemView_Assignees{}
 		for _, a := range i.Assignees {

@@ -280,28 +280,28 @@ func RequireTransition(ctx context.Context, r transitionReader, actor Actor, wor
 	}
 }
 
-// UnfinishedSubItems are those of a work item, as one user may know them.
-type UnfinishedSubItems struct {
-	// Visible are the first maxNamedSubItems that the user may view, in the order of their
+// KnownItems are work items about which a refusal tells, as one user may know them.
+type KnownItems struct {
+	// Visible are the first maxNamedItems that the user may view, in the order of their
 	// creation.
 	Visible []ItemReference
 	// Total is how many they may view, and Hidden how many more there are.
 	Total, Hidden int
 }
 
-// maxNamedSubItems is how many unfinished sub-items a refusal names.
-const maxNamedSubItems = 50
+// maxNamedItems is how many work items a refusal names.
+const maxNamedItems = 50
 
 // readUnfinished returns the sub-items as the actor, who has rights on their parent, may
 // know them. Without a view of the parent they learn only how many there are.
-func readUnfinished(ctx context.Context, r itemReferenceReader, actor Actor, workspaceID string, rights Decision, subItems []SubItem) (UnfinishedSubItems, error) {
+func readUnfinished(ctx context.Context, r itemReferenceReader, actor Actor, workspaceID string, rights Decision, subItems []SubItem) (KnownItems, error) {
 	if !rights.Allows(ViewWorkItem) {
-		return UnfinishedSubItems{Hidden: len(subItems)}, nil
+		return KnownItems{Hidden: len(subItems)}, nil
 	}
 	ids := make([]string, len(subItems))
 	for i, s := range subItems {
 		ids[i] = s.ID
 	}
 	visible, err := r.ItemReferences(ctx, actor, workspaceID, ids)
-	return UnfinishedSubItems{Visible: visible[:min(len(visible), maxNamedSubItems)], Total: len(visible), Hidden: len(ids) - len(visible)}, err
+	return KnownItems{Visible: visible[:min(len(visible), maxNamedItems)], Total: len(visible), Hidden: len(ids) - len(visible)}, err
 }

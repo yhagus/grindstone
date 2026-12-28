@@ -209,7 +209,8 @@ func (uc WorkItemUsecase) Form(ctx context.Context, actor Actor, workspaceID, li
 			form.Assignee = p.assignee
 		}
 		for _, key := range editableItemFields {
-			if key == EstimateField && form.Scale == nil {
+			// A work item gets its cycles later.
+			if key == CyclesField || key == EstimateField && form.Scale == nil {
 				continue
 			}
 			if createdFreely(key) || rights.Permits(Action{Permission: EditWorkItemField, Target: key}) {

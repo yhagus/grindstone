@@ -10,32 +10,30 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(subItemMessages);
-const { describeApiError } = useApiErrorMessages();
 const toItemLink = useWorkItemLink(props.workspace.slug);
 const { changeParent, explainRefusal } = useParentChange(props.workspace.id);
 const { subItems } = useSubItems(props.workspace.id, props.item.id);
-const { canEditSubItems } = useSubItemRights(props.workspace.id, () => [props.item]);
+const { can } = useWorkItemRights(props.workspace.id, ["work_item.edit_sub_items"], () => [
+  props.item,
+]);
 const frame = useTemplateRef("frame");
 
-const canEdit = computed(() => canEditSubItems(props.item));
+const canEdit = computed(() => can("work_item.edit_sub_items", props.item));
 const parentName = computed(() => nameParent(props.item));
 const texts = computed(() => {
   const { parent } = messages.value;
   return { ...parent, open: props.item.parent ? parent.change : parent.choose };
 });
 
-/** What the user did last, which is read out. */
-const outcome = shallowRef<{ parent?: string }>();
+const { outcome, problem, announce, runForButton } = useSectionOutcome<{ parent?: string }>(
+  frame,
+  explainRefusal,
+);
 const notice = computed(() => {
   if (!outcome.value) return "";
   const { saved, removed } = messages.value.parent;
   return outcome.value.parent ? saved(outcome.value.parent) : removed;
 });
-/** Why the API refused to end the parent, when the button for that is gone since. */
-const refusal = shallowRef<unknown>();
-const problem = computed(
-  () => refusal.value && (explainRefusal(refusal.value) ?? describeApiError(refusal.value)),
-);
 
 /** Whether `candidate` can be the parent, as far as is known here. The API knows the whole hierarchy. */
 function canBeParent(candidate: WorkItem): boolean {
@@ -48,8 +46,6 @@ function canBeParent(candidate: WorkItem): boolean {
 
 async function change(parentId: string): Promise<void> {
   const seen = props.item;
-  outcome.value = undefined;
-  refusal.value = undefined;
   await props.openItem.changeBeside(() => {
     const current = props.openItem.item.value;
     // While this waited, somebody else can have changed the parent. With the state that the user saw, the
@@ -60,21 +56,19 @@ async function change(parentId: string): Promise<void> {
 }
 
 async function choose(parent: WorkItem): Promise<void> {
+  announce(undefined);
   await change(parent.id);
-  outcome.value = { parent: nameWorkItem(parent) };
+  announce({ parent: nameWorkItem(parent) });
 }
 
-async function removeParent(): Promise<void> {
-  try {
-    await change("");
-    outcome.value = {};
-  } catch (error) {
-    if (canEdit.value && props.item.parent) throw error;
-    refusal.value = error;
-  }
-  await nextTick();
-  // The button that had the focus is gone.
-  if (document.activeElement === document.body) frame.value?.focus();
+function removeParent(): Promise<void> {
+  return runForButton(
+    async () => {
+      await change("");
+      return {};
+    },
+    () => canEdit.value && props.item.parent !== undefined,
+  );
 }
 </script>
 

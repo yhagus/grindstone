@@ -12,6 +12,8 @@ const props = defineProps<{
   refusal: unknown;
   stored?: Partial<CustomFieldContent>;
   isExisting?: boolean;
+  /** The keys that a new field cannot have, because another one does. */
+  takenKeys?: readonly string[];
 }>();
 const emit = defineEmits<{ change: [edits: Partial<CustomFieldContent>] }>();
 
@@ -55,10 +57,11 @@ function describeStored(value: string | undefined): string | undefined {
 /** The slot of a catalog also changes its general fields, such as the name. */
 function handleGeneralChange(edits: Partial<CatalogContent>): void {
   const { name } = edits;
-  const isKeySuggested = props.content.key === suggestFieldKey(props.content.name);
+  const { takenKeys = [], content } = props;
+  const isKeySuggested = content.key === suggestFieldKey(content.name, takenKeys);
   const suggestion =
     name !== undefined && !props.isExisting && isKeySuggested
-      ? { key: suggestFieldKey(name) }
+      ? { key: suggestFieldKey(name, takenKeys) }
       : undefined;
   emit("change", { ...edits, ...suggestion });
 }

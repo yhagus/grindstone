@@ -12,9 +12,8 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(treeMessages);
-const { formatDate } = useDates();
 const { moveToTrash } = useTreeTrash();
-const { data: settings, error: settingsError } = useTrashSettings(props.tree.workspaceId);
+const deadline = useTrashDeadline(props.tree.workspaceId, () => messages.value.trash);
 
 const contents = computed(() => {
   if (props.entry.kind === "list") return undefined;
@@ -22,11 +21,6 @@ const contents = computed(() => {
   if (entries.length === 0) return messages.value.trash.nothingSeen;
   const folderCount = entries.filter(({ kind }) => kind === "folder").length;
   return messages.value.trash.contents(folderCount, entries.length - folderCount);
-});
-const deadline = computed(() => {
-  const { until, untilLoading, untilUnknown } = messages.value.trash;
-  if (settings.value) return until(formatDate(findPurgeDate(settings.value.retentionDays)));
-  return settingsError.value ? untilUnknown : untilLoading;
 });
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {

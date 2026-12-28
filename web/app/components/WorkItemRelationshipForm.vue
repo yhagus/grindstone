@@ -45,17 +45,7 @@ const options = computed<Record<string, string>>(() => ({
 }));
 
 const hasInput = computed(() => chosenKey.value !== "" || chosenIds.value.length > 0);
-const isInputLost = computed(() => !props.canEdit && hasInput.value);
 reportUnsavedEdits(hasInput);
-const { nameReference } = useWorkItemReferences(props.workspaceId, () =>
-  isInputLost.value ? chosenIds.value : [],
-);
-const lostInput = computed(() =>
-  [reading.value?.name, ...chosenIds.value.map(nameReference)].filter(Boolean).join(" – "),
-);
-watch(isInputLost, (isLost) => {
-  if (isLost) void revealSection();
-});
 
 function clear(): void {
   chosenKey.value = "";
@@ -79,6 +69,17 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   }
   // The user may have gone on while the request was on its way.
   if (chosenKey.value === sent.key && chosenIds.value === sentIds) clear();
+});
+// While the link is on its way, nobody knows whether the input is lost.
+const isInputLost = computed(() => !props.canEdit && hasInput.value && !isSubmitting.value);
+const { nameReference } = useWorkItemReferences(props.workspaceId, () =>
+  isInputLost.value ? chosenIds.value : [],
+);
+const lostInput = computed(() =>
+  [reading.value?.name, ...chosenIds.value.map(nameReference)].filter(Boolean).join(" – "),
+);
+watch(isInputLost, (isLost) => {
+  if (isLost) void revealSection();
 });
 // The reason was about the previous choice.
 watch([chosenKey, chosenIds], () => {

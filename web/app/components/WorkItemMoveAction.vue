@@ -12,7 +12,8 @@ const props = defineProps<{
 const messages = useMessages(workItemMoveMessages);
 const { tree } = useWorkspaceTree();
 const { showDialog } = useFrameDialogs();
-const { hasUnsavedEdits } = props.openItem;
+/** The choices for the move belong to the page too, but must not block the move itself. */
+const hasOtherInput = reportUnsavedEdits(collectUnsavedEdits());
 
 const canMove = computed(() => canMoveItem(tree.value, props.item));
 </script>
@@ -35,7 +36,7 @@ const canMove = computed(() => canMoveItem(tree.value, props.item));
       :workspace-id="workspaceId"
       :items="[item]"
       :immovable="canMove ? [] : [item]"
-      :has-unsaved-edits="hasUnsavedEdits"
+      :has-unsaved-input="hasOtherInput"
       :unsaved-text="messages.unsaved"
       :finish-saving="openItem.finishSaving"
       :send="openItem.changeBeside"

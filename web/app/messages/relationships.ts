@@ -27,7 +27,7 @@ export const relationshipMessages = defineMessages({
         "This work item cannot be linked. It is no longer available to you, or one of the two has as many relationships as it can have.",
       exists: "The two are linked like that already.",
       permissionLost:
-        "You may no longer change the relationships of this work item, so your input is not saved.",
+        "You can no longer change the relationships of this work item, so your input is not saved.",
       discard: "Discard my input",
     },
     remove: {

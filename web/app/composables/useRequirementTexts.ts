@@ -16,7 +16,9 @@ interface RequirementTexts {
 export function useRequirementTexts(workspaceId: string): RequirementTexts {
   const messages = useMessages(transitionRequirementMessages);
 
-  const nameField = (key: string): string => describe(messages.value.fields, key);
+  const fieldNames = useWorkItemFieldNames();
+  // The API can be newer than this build. What it added then keeps its own name.
+  const nameField = (key: string): string => fieldNames.nameField(key) ?? key;
   const { entries: relationshipKinds } = useRelationshipKinds(workspaceId);
   const relationshipNames = computed(
     () => new Map(listReadings(relationshipKinds.value ?? []).map(({ key, name }) => [key, name])),
@@ -45,9 +47,4 @@ export function useRequirementTexts(workspaceId: string): RequirementTexts {
       }
     },
   };
-}
-
-/** The API can be newer than this build. What it added then keeps its own name. */
-function describe(texts: Record<string, string | undefined>, key: string): string {
-  return texts[key] ?? key;
 }

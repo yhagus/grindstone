@@ -54,7 +54,7 @@ watch(
     <LeaveConfirmation
       :is-edited="hasUnsavedEdits"
       :detail="common.leave.unsaved"
-      :is-same-place="(to) => isSameItem(to.params.key)"
+      :is-still-shown="(to, from) => isSamePlace(to, from) || isSameItem(to.params.key)"
       :finish-saving="finishSaving"
     />
   </div>

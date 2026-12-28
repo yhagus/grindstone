@@ -5,6 +5,7 @@ import { workItemMessages } from "~/messages/workItems";
 const props = defineProps<{ openItem: OpenWorkItem }>();
 
 const FIELDS = ["startDate", "dueDate"] as const;
+type DateField = (typeof FIELDS)[number];
 
 const messages = useMessages(workItemMessages);
 const { formatCalendarDate } = useDates();
@@ -19,6 +20,13 @@ const name = computed(() =>
 
 function describeDay(day: string | undefined): string {
   return day ? formatCalendarDate(day) : messages.value.none;
+}
+
+/** What is wrong with the date. When it does not fit one that the user cannot edit, that is said here too. */
+function explain(field: DateField): string | undefined {
+  const other = field === "startDate" ? "dueDate" : "startDate";
+  const isOtherRefused = errors.value[other] !== undefined && !props.openItem.canEdit(other);
+  return errors.value[field] ?? (isOtherRefused ? messages.value.dateOrder : undefined);
 }
 
 function describe(values: WorkItemEdits): string {
@@ -43,7 +51,7 @@ function describe(values: WorkItemEdits): string {
         :label="messages.fields[field]"
         :name="field"
         type="date"
-        :error="errors[field]"
+        :error="explain(field)"
         @update:model-value="edit.change({ [field]: $event })"
       />
       <div v-else class="space-y-1 text-sm">

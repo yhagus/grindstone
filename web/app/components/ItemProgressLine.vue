@@ -12,19 +12,11 @@ const messages = useMessages(itemProgressMessages);
   <div v-else class="space-y-2">
     <p class="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
       <span class="flex items-center gap-1">
-        <component
-          :is="EFFECT_ICONS.completed"
-          aria-hidden="true"
-          class="size-4 shrink-0 text-success"
-        />
+        <StatusEffectIcon effect="completed" class="size-4 text-success" />
         {{ messages.completedOf(progress.completed, countWantedItems(progress)) }}
       </span>
       <span v-if="progress.inProgress > 0" class="flex items-center gap-1">
-        <component
-          :is="EFFECT_ICONS.in_progress"
-          aria-hidden="true"
-          class="size-4 shrink-0 text-theme-text"
-        />
+        <StatusEffectIcon effect="in_progress" class="size-4 text-theme-text" />
         {{ messages.inProgress(progress.inProgress) }}
       </span>
     </p>

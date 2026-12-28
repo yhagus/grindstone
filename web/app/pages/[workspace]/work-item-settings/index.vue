@@ -14,7 +14,7 @@ useHead({ title: () => messages.value.types.title });
 const hasUnsavedEdits = collectUnsavedEdits();
 
 const catalog = useWorkItemTypes(props.workspace.id);
-onScopeDispose(onTabReturn(() => void catalog.reload()));
+useReadOnReturn(() => catalog.reload());
 </script>
 
 <template>

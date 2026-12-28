@@ -6,11 +6,18 @@ import type { QueryField } from "./workItemQueryFields";
 import { isLaterState, readWorkItemValues, toCustomFieldPath } from "./workItems";
 import type { NewWorkItem, WorkItem } from "./workItems";
 
-/** A card on its way from one column to another. The API names a column by the value of its work items. */
+/** A move of a card from one column to another. The API names a column by the value of its work items. */
 export interface CardMove {
   from: string;
   to: string;
-  /** The state after the move. Absent while the request is on its way. */
+}
+
+/** Where the moves of one card lead that the loaded groups may not know of yet. */
+export interface MovedCard {
+  /** The columns that it left, and those that it is in instead. */
+  left: readonly string[];
+  entered: readonly string[];
+  /** The state after the last move. Absent while the request is on its way. */
   saved?: WorkItem;
 }
 
@@ -101,25 +108,42 @@ function swap(ids: readonly string[], from: string, to: string): string[] {
   return to === "" ? [] : [...new Set([...ids.filter((id) => id !== from), to])];
 }
 
+/** Adds a move of `item` to those before it, as long as nobody else changed the card since. */
+export function addCardMove(
+  before: MovedCard | undefined,
+  item: WorkItem,
+  { from, to }: CardMove,
+): MovedCard {
+  const isOver = before?.saved && isLaterState(item, before.saved);
+  const { left, entered } = before && !isOver ? before : { left: [], entered: [] };
+  return {
+    left: [...new Set([...left, from])].filter((value) => value !== to),
+    entered: [...new Set([...entered, to])].filter((value) => value !== from),
+  };
+}
+
 /**
  * The columns with every card where the user put it, also before the loaded groups say so. A move is over once
- * its card has left the former column, or somebody changed it again.
+ * its card has left the former columns, or somebody changed it again.
  */
 export function placeMovedCards<Group extends WorkItemPart>(
   groups: readonly Group[],
-  moves: ReadonlyMap<string, CardMove>,
+  moves: ReadonlyMap<string, MovedCard>,
 ): readonly Group[] {
   let placed = groups;
-  for (const [itemId, { from, to, saved }] of moves) {
-    const item = placed.find(({ value }) => value === from)?.items?.find(({ id }) => id === itemId);
+  for (const [itemId, { left, entered, saved }] of moves) {
+    const item = placed
+      .filter(({ value }) => left.includes(value))
+      .flatMap(({ items = [] }) => items)
+      .find(({ id }) => id === itemId);
     if (!item || (saved && isLaterState(item, saved))) continue;
     placed = placed.map((group) => {
-      if (group.value === from) {
+      const isThere = group.items?.some(({ id }) => id === itemId);
+      if (isThere && left.includes(group.value)) {
         const items = group.items?.filter(({ id }) => id !== itemId);
         return { ...group, items, count: Math.max(0, group.count - 1) };
       }
-      const isThere = group.items?.some(({ id }) => id === itemId);
-      if (group.value !== to || isThere) return group;
+      if (isThere || !entered.includes(group.value)) return group;
       return { ...group, items: group.items && [item, ...group.items], count: group.count + 1 };
     });
   }

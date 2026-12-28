@@ -17,6 +17,8 @@ interface WorkItemReschedule {
    * has the reason. Never throws. Changes of the same work item go one after the other.
    */
   reschedule(item: WorkItem, dates: ItemDates, isShownAtOnce?: boolean): Promise<void>;
+  /** Whether a change waits for the answer to the one before it. */
+  isWaiting: ComputedRef<boolean>;
   /** Whether to offer a change of the date. The API checks every change itself. */
   canEditDate(item: WorkItem, field: DateField): boolean;
   /** Whether any date can change. */
@@ -45,6 +47,18 @@ export function useWorkItemReschedule(
   const refusals = shallowReactive(new Map<string, RefusedReschedule>());
   const saved = shallowRef<WorkItem>();
   const lastChanges = new Map<string, Promise<void>>();
+  const waitingCount = ref(0);
+  /** Those that the user lost access to while a change of them was on its way. */
+  const lostIds = new Set<string>();
+  useItemAccess(workspaceId, {
+    readIds: () => [...new Set([...refusals.keys(), ...lastChanges.keys()])],
+    onLost(itemIds) {
+      for (const id of itemIds) {
+        refusals.delete(id);
+        if (lastChanges.has(id)) lostIds.add(id);
+      }
+    },
+  });
 
   function leaveOut(item: WorkItem): void {
     schedule.forgetItem(item.id);
@@ -70,7 +84,9 @@ export function useWorkItemReschedule(
     const isOutdated = !hasSameDates(seen, current);
     const { updatedAt } = isOutdated ? seen : current;
     const params = { path: { workspaceId, itemId: seen.id } };
-    const changed = await unwrap($api.PATCH(itemPath, { params, body: { ...dates, updatedAt } }));
+    const body = { ...dates, updatedAt };
+    // `keepalive` lets the change arrive although the user has left the page.
+    const changed = await unwrap($api.PATCH(itemPath, { params, body, keepalive: true }));
     // Whoever may no longer view the work item after their own change gets nothing but its ID.
     if (!("key" in changed)) return leaveOut(seen);
     replaceItem(changed);
@@ -82,12 +98,16 @@ export function useWorkItemReschedule(
     item: WorkItem,
     dates: ItemDates,
   ): Promise<void> {
-    await before;
+    if (before) {
+      waitingCount.value++;
+      await before;
+      waitingCount.value--;
+    }
     try {
       await save(item, dates);
     } catch (error) {
       const present = await loadPresent(item);
-      if (present) refusals.set(item.id, { item: present, dates, error });
+      if (present && !lostIds.has(item.id)) refusals.set(item.id, { item: present, dates, error });
       else leaveOut(item);
     }
   }
@@ -97,6 +117,7 @@ export function useWorkItemReschedule(
   }
 
   return {
+    isWaiting: computed(() => waitingCount.value > 0),
     canEditDate,
     canReschedule: (item) => DATE_FIELDS.some((field) => canEditDate(item, field)),
     canMove: (item) => canShift(readDates(item), (field) => canEditDate(item, field)),
@@ -109,6 +130,7 @@ export function useWorkItemReschedule(
       // The user can have gone on to other dates meanwhile.
       if (lastChanges.get(item.id) !== change) return;
       lastChanges.delete(item.id);
+      lostIds.delete(item.id);
       schedule.expectDates(item.id, undefined);
     },
     refusals,

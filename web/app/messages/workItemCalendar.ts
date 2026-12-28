@@ -13,6 +13,8 @@ export const workItemCalendarMessages = defineMessages({
     },
     more: (count: number) => `+${count} more`,
     moreOn: (count: number, day: string) => `+${count} more on ${day}`,
+    /** The days as a table, for screen readers. */
+    grid: (period: string) => `Calendar, ${period}`,
     emptyDay: "No work items on this day.",
     keys: "The arrow keys, Home, End, Page Up and Page Down move between the days. Enter goes to the work items of the day, and Escape back. On a work item, Enter opens it and F2 changes its dates.",
   },
@@ -26,6 +28,7 @@ export const workItemCalendarMessages = defineMessages({
       count === 0 ? `${day}, tidak ada item kerja` : `${day}, ${count} item kerja`,
     more: (count: number) => `+${count} lagi`,
     moreOn: (count: number, day: string) => `+${count} lagi pada ${day}`,
+    grid: (period: string) => `Kalender, ${period}`,
     emptyDay: "Tidak ada item kerja pada tanggal ini.",
     keys: "Tombol panah, Home, End, Page Up, dan Page Down berpindah antarhari. Enter menuju item kerja pada hari itu, dan Escape kembali. Pada item kerja, Enter membukanya dan F2 mengubah tanggalnya.",
   },

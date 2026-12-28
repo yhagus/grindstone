@@ -6,6 +6,7 @@ import type { Account } from "./support/accounts";
 import { createView, readView } from "./support/savedViews";
 import { submitSignInForm } from "./support/signIn";
 import {
+  changeWorkItem,
   createManyWorkItems,
   createWorkItem,
   createWorkplace,
@@ -25,6 +26,9 @@ const LANGUAGES = [
     moved: "Due date is now 2 of 3.",
     moveLeft: "Move left",
     hidePriority: "Hide Priority",
+    editTitle: "Edit the title of ATL-1",
+    changedMeanwhile: /^Somebody changed this work item in the meantime/,
+    saveInput: "Save my input",
     saveView: "Save changes",
     save: "Close",
   },
@@ -39,6 +43,9 @@ const LANGUAGES = [
     moved: "Tenggat sekarang ke-2 dari 3.",
     moveLeft: "Pindahkan ke kiri",
     hidePriority: "Sembunyikan Prioritas",
+    editTitle: "Ubah judul ATL-1",
+    changedMeanwhile: /^Seseorang sudah mengubah item kerja ini sementara itu/,
+    saveInput: "Simpan isian saya",
     saveView: "Simpan perubahan",
     save: "Tutup",
   },
@@ -148,8 +155,11 @@ for (const text of LANGUAGES) {
       await expect(headings).toHaveText([...text.arranged]);
       await page.getByRole("button", { name: text.saveView }).click();
       await expect(page.getByRole("button", { name: text.saveView })).toHaveCount(0);
-      const saved = await readView(request, workspace, owner, view.id);
-      expect(saved.definition.properties).toEqual(["environment", "due_date", "priority"]);
+      await expect
+        .poll(
+          async () => (await readView(request, workspace, owner, view.id)).definition.properties,
+        )
+        .toEqual(["environment", "due_date", "priority"]);
       const reopened = await context.newPage();
       await reopened.goto(path);
       await expect(reopened.getByRole("columnheader")).toHaveText([...text.arranged]);
@@ -178,8 +188,17 @@ for (const text of LANGUAGES) {
         owner,
         others.map((title) => ({ listId, title })),
       );
-      const view = "view=spreadsheet&sort=title&properties=priority,project,due_date";
-      await signInAndOpen(page, owner, text, `/${workspace.slug}/lists/${listId}?${view}`);
+      const view = await createView(request, workspace, owner, {
+        listId,
+        name: "Sheet",
+        visibility: "personal",
+        layout: "spreadsheet",
+        definition: {
+          sorts: [{ field: "title", descending: false }],
+          properties: ["priority", "project", "due_date"],
+        },
+      });
+      await signInAndOpen(page, owner, text, `/${workspace.slug}/lists/${listId}?tab=${view.id}`);
       const { keyboard } = page;
       const editor = page.getByRole("dialog");
       await expect(linkTo(page, "Import 001")).toBeVisible();
@@ -237,15 +256,33 @@ for (const text of LANGUAGES) {
       await expect(page.getByRole("columnheader").first()).toBeFocused();
       await keyboard.press("Control+End");
       await expect(rowOf(page, "Import 060").getByRole("button").last()).toBeFocused();
-      await keyboard.press("PageUp");
-      await expect(linkTo(page, "Import 060")).toBeAttached();
-      await expect(rowOf(page, "Import 060").getByRole("button").last()).not.toBeFocused();
+      // Thirteen rows of the grid are in sight at once.
+      const focusedRow = page.getByRole("row").filter({ has: page.locator(":focus") });
+      for (const [key, rowNumber] of [
+        ["PageUp", "48"],
+        ["PageUp", "35"],
+        ["PageDown", "48"],
+        ["PageDown", "61"],
+      ] as const) {
+        await keyboard.press(key);
+        await expect(focusedRow).toHaveAttribute("aria-rowindex", rowNumber);
+      }
 
       const first = await readWorkItem(request, workspace, owner, "ATL-1");
       const second = await readWorkItem(request, workspace, owner, "ATL-2");
       expect(first.priorityId).toBe(priorities.Low);
       expect(second.priorityId).toBe(priorities.Urgent);
       expect(second.title).toBe("Import 052 again");
+
+      // The tab has the edits from both sides of the border between the pages.
+      await page.reload();
+      await expect(cellOf(page, "Import 001", text.priority)).toHaveText(`${text.priority}: Low`);
+      await cellOf(page, "Import 001", text.priority).focus();
+      for (let press = 0; press < 51; press++) await keyboard.press("ArrowDown");
+      await expect(cellOf(page, "Import 052 again", text.priority)).toBeFocused();
+      await expect(cellOf(page, "Import 052 again", text.priority)).toHaveText(
+        `${text.priority}: Urgent`,
+      );
     });
 
     test("goes through groups with the keyboard, closes one and keeps an edited row", async ({
@@ -299,6 +336,44 @@ for (const text of LANGUAGES) {
       await expect(low.getByRole("link")).toHaveText(["Pay by card", "Pay by phone"]);
     });
 
+    test("edits a title with the mouse, and explains a stale edit of a cell", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const { listId, priorities } = await createWorkplace(
+        request,
+        workspace,
+        owner,
+        [],
+        (choices) => [{ title: "Pay by card", priorityId: choices.priorities.Medium }],
+      );
+      const view = "view=spreadsheet&properties=priority";
+      await signInAndOpen(page, owner, text, `/${workspace.slug}/lists/${listId}?${view}`);
+      const editor = page.getByRole("dialog");
+      await linkTo(page, "Pay by card").hover();
+      await page.getByRole("button", { name: text.editTitle }).click();
+      await editor.getByRole("textbox", { name: text.title }).fill("Pay by phone");
+      await editor.getByRole("button", { name: text.save }).click();
+      await expect(linkTo(page, "Pay by phone")).toBeFocused();
+      await expect(page).not.toHaveURL(/item=/);
+
+      const priority = cellOf(page, "Pay by phone", text.priority);
+      const choice = editor.getByRole("combobox", { name: text.priority });
+      await priority.click();
+      await expect(choice).toBeFocused();
+      await changeWorkItem(request, workspace, owner, "ATL-1", { priorityId: priorities.Low });
+      await choice.selectOption({ label: "Urgent" });
+      await expect(editor.getByText(text.changedMeanwhile)).toBeVisible();
+      await expect(choice.locator("option:checked")).toHaveText("Urgent");
+      await expect(priority).toHaveText(`${text.priority}: Low`);
+      const stale = await readWorkItem(request, workspace, owner, "ATL-1");
+      expect([stale.title, stale.priorityId]).toEqual(["Pay by phone", priorities.Low]);
+      await editor.getByRole("button", { name: text.saveInput }).click();
+      await expect(priority).toHaveText(`${text.priority}: Urgent`);
+    });
+
     test.describe("by touch on a phone", () => {
       test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
@@ -317,9 +392,18 @@ for (const text of LANGUAGES) {
         );
         const view = "view=spreadsheet&properties=due_date,environment,project,priority";
         await signInAndOpen(page, owner, text, `/${workspace.slug}/lists/${listId}?${view}`);
-        const link = linkTo(page, "Pay by card");
+        const link = page.getByRole("grid").getByRole("link", { name: /^Pay by card/ });
         await expect(link).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+        const editTitle = page.getByRole("button", { name: text.editTitle });
+        const target = await editTitle.boundingBox();
+        expect(Math.min(target?.width ?? 0, target?.height ?? 0)).toBeGreaterThanOrEqual(44);
+        await editTitle.tap();
+        const titleEditor = page.getByRole("dialog");
+        await titleEditor.getByRole("textbox", { name: text.title }).fill("Pay by card now");
+        await titleEditor.getByRole("button", { name: text.save }).tap();
+        await expect(linkTo(page, "Pay by card now")).toBeFocused();
 
         await page.getByRole("grid").evaluate((grid) => {
           grid.scrollIntoView({ block: "center" });

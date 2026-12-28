@@ -91,8 +91,12 @@ export function useOpenWorkItem(
   let lostId: string | undefined;
   /** Counts what messages took away, so that no answer from before that shows it again. */
   let losses = 0;
-  /** Whether an answer that says nothing new leaves everything as it is. */
-  let isOnlyNewsWanted = false;
+  /**
+   * Whether the next answer counts even if it is the state that is shown. The sections load again with it, and
+   * they show more than has a revision, such as files. It holds until the latest request is answered.
+   */
+  let isEverythingWanted = false;
+  let requests = 0;
   let hasAsked = false;
 
   async function ask(key: string): Promise<AddressAnswer> {
@@ -100,6 +104,8 @@ export function useOpenWorkItem(
     // Otherwise, nobody would learn of a change between the first answer and the first message.
     if (!hasAsked) await $live.untilSubscribed(workspaceId);
     hasAsked = true;
+    requests += 1;
+    const request = requests;
     const includedChanges = endedChanges;
     const lossesBefore = losses;
     const found = await unwrap(
@@ -111,7 +117,9 @@ export function useOpenWorkItem(
     // A change can end while an older state is on its way.
     const shown = item.value;
     const isKept =
-      shown && (isLaterState(shown, found) || (isOnlyNewsWanted && isSame(shown, found)));
+      shown && (isLaterState(shown, found) || (!isEverythingWanted && isSame(shown, found)));
+    // The answer of a request that another one replaced is not shown.
+    if (request === requests) isEverythingWanted = false;
     return { address: key, item: isKept ? shown : found };
   }
 
@@ -155,10 +163,14 @@ export function useOpenWorkItem(
   );
 
   async function reload(): Promise<void> {
+    isEverythingWanted = true;
+    await askAgain();
+  }
+
+  async function askAgain(): Promise<void> {
     // An answer that is on its way may be from before the user lost access.
     await refresh({ dedupe: "cancel" });
   }
-  onScopeDispose(onTabReturn(() => void reload()));
 
   const isReadOnly = computed(() => {
     if (item.value?.archivedAt) return true;
@@ -190,6 +202,9 @@ export function useOpenWorkItem(
     { flush: "sync" },
   );
 
+  /** The revision of the user's last change until the message about it comes, which says nothing new. */
+  let ownRevision: string | undefined;
+
   /** Sends a change of `current` and shows the state after it. */
   async function patch(
     current: WorkItem,
@@ -202,6 +217,7 @@ export function useOpenWorkItem(
       );
       // The user may have opened another work item meanwhile.
       if (item.value?.id !== changed.id) return;
+      ownRevision = changed.updatedAt;
       wasSaved.value = true;
       // Whoever may no longer view the work item after their own change gets nothing but its ID.
       if ("key" in changed) data.value = { address: address.value, item: changed };
@@ -232,24 +248,28 @@ export function useOpenWorkItem(
   const controls = shallowReactive(new Map<WorkItemFieldKey, () => void>());
   const sectionControls = shallowReactive(new Map<WorkItemSectionName, () => void>());
 
-  if (!readKnown) followLiveUpdates();
+  if (readKnown) useReadOnReturn(reload);
+  else followLiveUpdates();
 
   function followLiveUpdates(): void {
-    /** Whether the rights of the user can be others, which gives the work item no other revision. */
+    /** Whether something can be new that gives the work item no other revision, such as rights or files. */
     let isAnythingChanged = false;
     const reading = createLiveReading(
-      async () => {
+      async (noteRequests) => {
         await lastChange;
-        isOnlyNewsWanted = !isAnythingChanged;
+        noteRequests(1);
+        isEverythingWanted ||= isAnythingChanged;
         isAnythingChanged = false;
-        try {
-          await reload();
-        } finally {
-          isOnlyNewsWanted = false;
-        }
+        await askAgain();
         return true;
       },
       () => 1,
+    );
+    onScopeDispose(
+      onTabReturn(() => {
+        isAnythingChanged = true;
+        reading.request();
+      }),
     );
     useLiveUpdates(workspaceId, (message) => {
       if (message.type === "refresh" || message.type === "subscribed") {
@@ -262,7 +282,13 @@ export function useOpenWorkItem(
         const isNamed = [id, parent?.id].some(
           (known) => known && [...message.changed, ...message.removed].includes(known),
         );
-        if (isNamed) reading.request();
+        if (!isNamed) return;
+        if (id !== undefined && message.changed.includes(id)) {
+          const isOwn = ownRevision !== undefined && item.value?.updatedAt === ownRevision;
+          ownRevision = undefined;
+          isAnythingChanged ||= !isOwn;
+        }
+        reading.request();
       }
     });
   }

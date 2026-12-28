@@ -23,6 +23,7 @@ defineSlots<{
   default(props: {
     groups: readonly WorkItemGroup[];
     loadMore: (groupValue: string) => Promise<void>;
+    checkNow: () => Promise<void>;
   }): unknown;
   failure(): unknown;
   empty(): unknown;
@@ -105,7 +106,7 @@ defineExpose({
   <div v-else-if="parts" class="space-y-4">
     <WorkItemTotal :total="total" />
     <slot v-if="total === 0" name="empty" />
-    <slot :groups="groups" :load-more="pages.loadMore" />
+    <slot :groups="groups" :load-more="pages.loadMore" :check-now="pages.checkNow" />
   </div>
   <p v-else role="status" class="text-muted-foreground">{{ messages.groupBy.loading }}</p>
 </template>

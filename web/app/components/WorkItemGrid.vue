@@ -112,11 +112,14 @@ function hideColumn(property: string): void {
   });
 }
 
-const { draggedId, mark, startDrag, handleTouchMove } = useTabDrag(frame, (property, place) => {
-  const others = properties.value.filter((key) => key !== property);
-  const index = others.indexOf(place.tabId) + (place.side === "after" ? 1 : 0);
-  arrange(others.toSpliced(index, 0, property), property);
-});
+const { draggedId, mark, startDrag, handleTouchMove, handleContextMenu } = useTabDrag(
+  frame,
+  (property, place) => {
+    const others = properties.value.filter((key) => key !== property);
+    const index = others.indexOf(place.tabId) + (place.side === "after" ? 1 : 0);
+    arrange(others.toSpliced(index, 0, property), property);
+  },
+);
 
 defineExpose({
   /** Brings the place in sight, in the column where the user is. */
@@ -144,6 +147,7 @@ defineExpose({
       @focusin="followFocus"
       @keydown="handleKey"
       @touchmove="handleTouchMove"
+      @contextmenu="handleContextMenu"
     >
       <div role="rowgroup" class="sticky top-0 z-20" :style="{ width: `${sizes.width}px` }">
         <WorkItemGridHeader

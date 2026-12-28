@@ -60,10 +60,12 @@ const notInPlan: WorkItemCondition = {
 
 const pages = useTemplateRef("pages");
 const items = shallowRef<readonly WorkItem[]>([]);
-const { chosen, isChosen, isFull, setChosen, clear, refresh, drop, goneKeys } =
-  useWorkItemSelection(props.workspaceId, items);
-useLiveUpdates(props.workspaceId, (message) => {
-  if (message.type === "work_items") drop(message.removed, true);
+const { chosen, isChosen, isFull, setChosen, clear, update, refresh, drop, goneKeys } =
+  useWorkItemSelection(props.workspaceId, items, () => []);
+useItemAccess(props.workspaceId, {
+  readIds: () => chosen.value.map((item) => item.id),
+  onLost: (itemIds) => drop(itemIds, true),
+  onFound: (found) => found.forEach(update),
 });
 const selectable = computed(() =>
   items.value.filter((item) => item.editableFields.includes(props.fieldKey)),

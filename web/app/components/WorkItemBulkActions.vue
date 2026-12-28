@@ -92,8 +92,15 @@ async function finishSaving(): Promise<void> {
   if (props.openItem.item.value) update(props.openItem.item.value);
 }
 
-async function refreshAll(itemIds?: readonly string[]): Promise<void> {
+/** Throws when the API does not say how the chosen ones are now. */
+async function loadPresent(itemIds: readonly string[]): Promise<void> {
   await Promise.all([refresh(itemIds), props.openItem?.reload()]);
+  emit("changed");
+}
+
+async function refreshAll(): Promise<void> {
+  // Without an answer, the next request of the user finds out.
+  await Promise.allSettled([refresh(), props.openItem?.reload()]);
   emit("changed");
 }
 
@@ -201,7 +208,7 @@ function finishTask(result: TaskOutcome): void {
     :has-unsaved-input="hasUnsavedInput"
     :unsaved-text="taskTexts.unsavedOpen(openKey)"
     :finish-saving="finishSaving"
-    :refresh="refreshAll"
+    :refresh="loadPresent"
     :finish="finishEdit"
     @leave-out="setChosen($event, false)"
   />

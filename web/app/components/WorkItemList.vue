@@ -69,15 +69,13 @@ const expression = usePart("filter");
 const sorts = usePart("sorts");
 const groupBy = usePart("groupBy");
 const properties = usePart("properties");
+const links = usePart("ganttLinks");
 const show = computed<"active" | "archived">({
   get: () => (shown.archived ? "archived" : "active"),
   set: (chosen) => edit({ archived: chosen === "archived" }),
 });
 
-/** A layout that is not there yet gives its place to the List. */
-const layout = computed<ViewLayout>(() =>
-  WORK_ITEM_LAYOUTS[shown.layout] ? shown.layout : "list",
-);
+const layout = computed(() => shown.layout);
 const offeredLayouts = listFields(WORK_ITEM_LAYOUTS);
 const query = computed<WorkItemQuery>(() => ({
   ...place,
@@ -112,6 +110,10 @@ const brokenProperties = computed(() => {
     shown.properties?.includes(key),
   );
 });
+const brokenLinks = computed(() => {
+  const broken = open.value && layout.value === "gantt" ? listBrokenLinks(open.value) : [];
+  return broken.filter((kindId) => shown.ganttLinks?.some((link) => link.kindId === kindId));
+});
 const brokenParts = computed(() => {
   const { filter = [], sorts: refusedSorts = [], groupBy: isGroupRefused } = problems.value ?? {};
   const parts = {
@@ -119,6 +121,7 @@ const brokenParts = computed(() => {
     sorts: refusedSorts.length > 0,
     groupBy: isGroupRefused ?? false,
     properties: brokenProperties.value.length > 0,
+    links: brokenLinks.value.length > 0,
   };
   return listFields(parts).filter((part) => parts[part]);
 });
@@ -137,7 +140,8 @@ const places = shallowRef<readonly WorkItemPlace[]>([]);
 const items = computed(() => [
   ...new Map(places.value.map(({ item }) => [item.id, item])).values(),
 ]);
-const selection = useWorkItemSelection(props.workspace.id, items);
+const readVisibleFields = (): string[] => shownCustomFields.value.map(({ key }) => key);
+const selection = useWorkItemSelection(props.workspace.id, items, readVisibleFields);
 const { chosen, isChosen, isFull, setChosen } = selection;
 const rights = useWorkItemRights(props.workspace.id, Object.values(TASK_PERMISSIONS), () => [
   ...items.value,
@@ -251,10 +255,12 @@ const goneKey = ref<string>();
 watch(selectedKey, () => {
   goneKey.value = undefined;
 });
-useLiveUpdates(props.workspace.id, (message) => {
-  if (message.type !== "work_items") return;
+useItemAccess(props.workspace.id, {
+  readIds: () => chosen.value.map(({ id }) => id),
   // A dialog that is open may be taking them away itself, and says so.
-  selection.drop(message.removed, openDialog.value === undefined);
+  onLost: (itemIds) => selection.drop(itemIds, openDialog.value === undefined),
+  onFound: (found) => found.forEach(selection.update),
+  readFields: readVisibleFields,
 });
 async function noticeGone({ key }: WorkItem): Promise<void> {
   // The details explain it for the open one.
@@ -283,7 +289,7 @@ function askAboutView(task: ViewTask): void {
     <template v-if="isReady">
       <div class="flex min-h-[41px] flex-wrap items-center justify-between gap-2 border-b pb-1">
         <div class="flex flex-wrap items-center gap-2">
-          <div role="group" :aria-label="viewTexts.layout" class="flex gap-0.5">
+          <div role="group" :aria-label="viewTexts.layout" class="flex flex-wrap gap-0.5">
             <button
               v-for="offered in offeredLayouts"
               :key="offered"
@@ -323,11 +329,13 @@ function askAboutView(task: ViewTask): void {
         v-model:sorts="sorts"
         v-model:group-by="groupBy"
         v-model:properties="properties"
+        v-model:links="links"
         :workspace-id="workspace.id"
         :place="place"
         :problems="problems"
         :layout="layout"
         :broken-properties="brokenProperties"
+        :broken-links="brokenLinks"
       />
       <WorkItemFilterUnreadable v-if="isFilterUnreadable" @drop="expression = undefined" />
       <WorkItemBulkActions

@@ -14,6 +14,21 @@ const { isLost } = useNuxtApp().$live;
 const common = useMessages(commonMessages);
 const messages = useMessages(liveUpdateMessages);
 const isDismissed = ref(false);
+/** Where the user was before they went to this notice. */
+let lastPlace: HTMLElement | undefined;
+
+function rememberPlace({ relatedTarget, currentTarget }: FocusEvent): void {
+  if (!(relatedTarget instanceof HTMLElement) || !(currentTarget instanceof HTMLElement)) return;
+  if (!currentTarget.contains(relatedTarget)) lastPlace = relatedTarget;
+}
+
+async function dismiss(): Promise<void> {
+  isDismissed.value = true;
+  await nextTick();
+  const place = lastPlace?.isConnected ? lastPlace : document.getElementById("main-content");
+  place?.focus();
+}
+
 watch(isLost, () => {
   isDismissed.value = false;
 });
@@ -21,7 +36,7 @@ watch(isLost, () => {
 
 <template>
   <!-- It is always there, because screen readers announce only what changes inside. -->
-  <div role="status">
+  <div role="status" @focusin="rememberPlace">
     <Alert
       v-if="isLost && !isDismissed"
       :class="isInline ? undefined : 'border-0 pr-14 shadow-menu'"
@@ -34,7 +49,7 @@ watch(isLost, () => {
         size="icon-sm"
         class="absolute top-2 right-2 touch-target"
         :aria-label="common.close"
-        @click="isDismissed = true"
+        @click="dismiss"
       >
         <X aria-hidden="true" />
       </Button>

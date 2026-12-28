@@ -59,6 +59,26 @@ export function useLiveItems(
 }
 
 /**
+ * Calls `read` when a message says that the discussion of the work item changed. `read` returns whether it
+ * got an answer, and `countRequests` how many requests it takes. Whatever else can change what the user sees
+ * there comes with the open work item.
+ */
+export function useLiveComments(
+  workspaceId: string,
+  readItem: () => { id: string },
+  read: () => Promise<boolean>,
+  countRequests: () => number = () => 1,
+): void {
+  const reading = createLiveReading((noteRequests) => {
+    noteRequests(countRequests());
+    return read();
+  }, countRequests);
+  useLiveUpdates(workspaceId, (message) => {
+    if (message.type === "comments" && message.changed.includes(readItem().id)) reading.request();
+  });
+}
+
+/**
  * Calls `reload` after anything can have changed, and after the connection was interrupted. For answers that
  * no message names, such as catalogs. `isReadAtStart` says that it is read before the first connection is there,
  * and matters enough to read it once more then. `alsoAfter` names a message that is about it alone, and

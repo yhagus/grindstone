@@ -725,7 +725,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count. */
+        /** @description Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count. Only a reminder stays, without its source. */
         get: operations["InboxService_ListInboxEntries"];
         put?: never;
         post?: never;

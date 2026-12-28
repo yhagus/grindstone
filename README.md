@@ -1537,7 +1537,7 @@ One event gives one person at most one notification, of the first kind in this t
 - `asOf` is the moment up to which a list and its further pages reach. Send it as `until`, and what arrived later stays as it is.
 - A change ignores what the caller does not find, and answers the new counts. Work items, assignments and discussions stay as they are, and so does everybody else's inbox.
 - A notification stores only what it is about. The key, title, names and `excerpt` are those of now, and the change names only fields that the caller may view.
-  Without access to the source the notification is in no list and no count. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
+  Without access to the source the notification is in no list and no count, except a [reminder](#reminders), which stays without its source. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
   work item or the membership.
 - The access counts at the delivery as well: whoever has none then gets nothing, also not later.
 - Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. `deliveryOf` there decides where it goes.

@@ -207,6 +207,7 @@ watch(
         <div class="mx-auto max-w-6xl space-y-5">
           <!-- The one of the page is behind the dialog. -->
           <UnsavedNotice v-if="presentation === 'modal'" is-inline />
+          <LiveNotice v-if="presentation === 'modal'" is-inline />
           <WorkItemDetails :workspace="workspace" :open-item="openItem" />
         </div>
       </div>

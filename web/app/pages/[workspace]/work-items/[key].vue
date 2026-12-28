@@ -11,6 +11,7 @@ const messages = useMessages(workItemMessages);
 const common = useMessages(commonMessages);
 const hasUnsavedEdits = collectUnsavedEdits();
 
+useLiveWorkspace(props.workspace.id);
 const openItem = useOpenWorkItem(props.workspace.id, () => String(route.params.key));
 const { item, isUnavailable, finishSaving } = openItem;
 loadWorkItemDisplay(props.workspace.id);

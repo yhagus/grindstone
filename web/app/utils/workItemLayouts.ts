@@ -12,7 +12,7 @@ import type { ViewLayout } from "./savedViews";
 /** Which work items a page asks for, without the part of them that one request is about. */
 export type WorkItemQuery = Omit<
   WorkItemQueryBody,
-  "groupBy" | "group" | "cursor" | "limit" | "groupLimit" | "fields"
+  "groupBy" | "group" | "cursor" | "limit" | "groupLimit" | "fields" | "itemIds"
 >;
 
 /** Where a layout shows a work item. One with several values is in several groups. */

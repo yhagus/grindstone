@@ -51,6 +51,8 @@ const GROUP_LIMIT = 20;
 const NEXT_LIMIT = 100;
 /** The most work items that a check of all groups asks for in one request. */
 const MOST_CHECKED_AT_ONCE = 1000;
+/** How many work items an answer about changed ones has. More changes at once lead to a full check. */
+const CHANGED_LIMIT = 100;
 /** The most custom fields that one request can name. */
 const MOST_FIELDS = 50;
 
@@ -72,6 +74,10 @@ interface Stored {
  * The work items of a query, which every layout loads through this. It starts with one request, also for all
  * groups together, and goes on by cursor. Another query or field to group by starts afresh. The API allows
  * only so many requests a minute, so ask for more only when somebody can see it.
+ *
+ * It follows the live connection by itself. A message names work items but not whether they match the query or
+ * where they belong, so one request asks for the matching ones that changed last, with the present counts. Only
+ * when that does not tell the place of one, more of what is loaded is read again.
  */
 export function useWorkItemPages(
   workspaceId: string,
@@ -81,10 +87,16 @@ export function useWorkItemPages(
     readGroupBy: () => string;
     /** The keys of the custom fields whose values are visible. */
     readFields: () => readonly string[];
+    /** Hears that the user lost access to the work item at the held place, once it is gone from there. */
+    onHeldGone: (item: WorkItem) => void;
   },
 ): WorkItemPages {
   const queryWorkItems = useWorkItemQuery(workspaceId);
-  const { remember: rememberReference } = useWorkItemReferences(workspaceId, () => []);
+  const { remember: rememberReference, forget: forgetReference } = useWorkItemReferences(
+    workspaceId,
+    () => [],
+  );
+  const { $api, $live } = useNuxtApp();
 
   const itemsById = shallowReactive(new Map<string, WorkItem>());
   const stored = shallowRef<Stored>();
@@ -96,8 +108,25 @@ export function useWorkItemPages(
   /** Counts the starts, so that no answer to an earlier query arrives in a later one. */
   let currentStart = 0;
   let heldPlace: string | undefined;
+  /** The work item that only has its place because that is held. The counts are without it. */
+  let uncountedId: string | undefined;
   /** Whether a work item may belong elsewhere since it was replaced. */
   let isOutdated = false;
+  /** Whether anything was asked for, so that it can be out of date. */
+  let hasAsked = false;
+
+  /** What messages named since the last check. `isAllChanged` when that can be anything. */
+  let changedIds = new Set<string>();
+  /** The same for changes of the user's own, of which the state is known already. */
+  let ownIds = new Set<string>();
+  /** The revision of each work item in the last answer about the query. */
+  const answeredRevisions = new Map<string, string>();
+  let isAllChanged = false;
+  /** The work items that got another state in a field that decides about their place, and are still at the former one. */
+  const displacedIds = new Set<string>();
+  /** Counts the messages that took something away, and which of them named a work item last. */
+  let removals = 0;
+  const removedAt = new Map<string, number>();
 
   function listFields(): string[] {
     const refused = refusedFields.value;
@@ -108,12 +137,18 @@ export function useWorkItemPages(
   }
 
   async function ask(
-    part: Pick<WorkItemQueryBody, "group" | "cursor" | "limit" | "groupLimit">,
+    part: Pick<
+      WorkItemQueryBody,
+      "group" | "cursor" | "limit" | "groupLimit" | "sorts" | "itemIds"
+    >,
   ): Promise<QueryAnswer> {
+    hasAsked = true;
+    const askedAt = removals;
     const fields = listFields();
     const groupBy = source.readGroupBy() || undefined;
     try {
-      return await queryWorkItems({ ...source.readQuery(), groupBy, fields, ...part });
+      const answer = await queryWorkItems({ ...source.readQuery(), groupBy, fields, ...part });
+      return leaveOut(answer, (id) => (removedAt.get(id) ?? 0) > askedAt);
     } catch (refusal) {
       const refused = listRefusedFields(refusal, fields);
       if (refused.length === 0) throw refusal;
@@ -122,11 +157,20 @@ export function useWorkItemPages(
     }
   }
 
-  /** Returns the IDs. An answer that was on its way can be older than what is known. */
+  /** Takes over a state unless it is older than what is known, as an answer that was on its way can be. */
+  function adopt(item: WorkItem): void {
+    const known = itemsById.get(item.id);
+    if (known && isLaterState(known, item)) return;
+    const fields = listFieldsOfPlace(source.readQuery(), source.readGroupBy());
+    if (known && !isPlaceKept(known, item, fields)) displacedIds.add(item.id);
+    itemsById.set(item.id, item);
+  }
+
+  /** Returns the IDs. */
   function remember(items: readonly WorkItem[]): string[] {
     for (const item of items) {
-      const known = itemsById.get(item.id);
-      if (!known || !isLaterState(known, item)) itemsById.set(item.id, item);
+      adopt(item);
+      answeredRevisions.set(item.id, item.updatedAt);
     }
     return [...new Set(items.map(({ id }) => id))];
   }
@@ -156,7 +200,9 @@ export function useWorkItemPages(
     stored.value = current;
     const shownIds = new Set(current.parts.flatMap(({ itemIds }) => itemIds ?? []));
     for (const id of itemsById.keys()) {
-      if (!shownIds.has(id)) itemsById.delete(id);
+      if (shownIds.has(id)) continue;
+      itemsById.delete(id);
+      answeredRevisions.delete(id);
     }
   }
 
@@ -169,6 +215,8 @@ export function useWorkItemPages(
 
   function start(): Promise<void> {
     const ownStart = ++currentStart;
+    settleReading();
+    displacedIds.clear();
     waitingCheck = undefined;
     loadingParts.clear();
     refusedFields.value = [];
@@ -180,6 +228,9 @@ export function useWorkItemPages(
 
   async function loadStart(ownStart: number): Promise<void> {
     try {
+      // Otherwise, nobody would learn of a change between this answer and the first message.
+      if (!hasAsked) await $live.untilSubscribed(workspaceId);
+      if (ownStart !== currentStart) return;
       const current = await askForStart(source.readGroupBy() ? GROUP_LIMIT : FIRST_LIMIT);
       if (ownStart !== currentStart) return;
       partFailures.clear();
@@ -237,34 +288,259 @@ export function useWorkItemPages(
       }
       return reached;
     }
-    return { total: current.total, parts: await Promise.all(current.parts.map(catchUp)) };
+    const reached = await Promise.all(current.parts.map(catchUp));
+    displacedIds.clear();
+    return { total: current.total, parts: reached };
   }
 
   let waitingCheck: Promise<void> | undefined;
 
-  async function check(ownStart: number): Promise<void> {
-    waitingCheck = undefined;
+  /** A message about the change is on its way too, and one check is enough for both. */
+  async function checkOwnChange(): Promise<void> {
+    if (failure.value || !$live.isSubscribed(workspaceId)) return checkAgain();
+    isAllChanged = true;
+    reading.requestOwn();
+  }
+
+  async function check(
+    ownStart: number,
+    read: (before: Stored) => Promise<Stored>,
+  ): Promise<boolean> {
     const before = stored.value;
-    if (ownStart !== currentStart || !before) return;
+    if (ownStart !== currentStart || !before) return true;
     isOutdated = false;
     try {
-      const current = await askAgain(before);
-      if (ownStart !== currentStart || !stored.value) return;
-      const parts = keepPlace(heldPlace, stored.value.parts, current.parts);
+      const current = await read(before);
+      if (ownStart !== currentStart || !stored.value) return true;
+      // A message can have taken a work item out meanwhile.
+      const present = current.parts.map((part) => ({
+        ...part,
+        itemIds: part.itemIds?.filter((id) => itemsById.has(id)),
+      }));
+      const lost = await findLostHeld(present);
+      if (ownStart !== currentStart || !stored.value) return true;
+      const parts = lost ? present : keepPlace(heldPlace, stored.value.parts, present);
       show({ total: current.total, parts });
-      isOutdated ||= !isSame(listItemIds(parts), listItemIds(current.parts));
+      isOutdated ||= !isSame(listItemIds(parts), listItemIds(present));
+      if (lost) source.onHeldGone(lost);
+      return true;
     } catch {
       // The next check asks again, at the latest when the user goes on to another place.
       isOutdated = true;
+      isAllChanged = true;
+      return false;
     }
+  }
+
+  function readHeldId(): string | undefined {
+    return heldPlace?.slice(heldPlace.lastIndexOf("/") + 1);
+  }
+
+  /**
+   * The work item at the held place when the user lost access to it, so that nothing of it can stay. One that
+   * is not in the answer can also just match no more, and keeps its place.
+   */
+  async function findLostHeld(present: readonly StoredPart[]): Promise<WorkItem | undefined> {
+    uncountedId = undefined;
+    const id = readHeldId();
+    const held = id === undefined ? undefined : itemsById.get(id);
+    if (!held || present.some(({ itemIds }) => itemIds?.includes(held.id))) return undefined;
+    try {
+      const params = { path: { workspaceId, itemId: held.id } };
+      const itemPath = "/api/v1/workspaces/{workspaceId}/work-items/{itemId}";
+      adopt(await unwrap($api.GET(itemPath, { params })));
+    } catch (refusal) {
+      if (isRefusal(refusal, "NOT_FOUND")) return held;
+    }
+    uncountedId = held.id;
+    return undefined;
   }
 
   async function checkAgain(): Promise<void> {
     if (failure.value) return start();
     const ownStart = currentStart;
-    waitingCheck ??= enqueue(() => check(ownStart));
+    waitingCheck ??= enqueue(async () => {
+      waitingCheck = undefined;
+      settleReading();
+      await check(ownStart, askAgain);
+    });
     return waitingCheck;
   }
+
+  /** How many requests `askAgain()` sends at most for what is loaded now. */
+  function countRequests(): number {
+    if (!stored.value) return 1;
+    const { parts } = stored.value;
+    const further = parts.map(({ itemIds = [] }) =>
+      Math.max(0, Math.ceil(itemIds.length / NEXT_LIMIT) - 1),
+    );
+    const isLittle = NEXT_LIMIT * parts.length <= MOST_CHECKED_AT_ONCE;
+    return 1 + (isLittle ? further.reduce((sum, count) => sum + count, 0) : parts.length);
+  }
+
+  const reading = createLiveReading(readChanges, countRequests);
+
+  /** Everything that messages said until now is part of the answer to the next request. */
+  function settleReading(): void {
+    reading.settle();
+    changedIds = new Set();
+    ownIds = new Set();
+    isAllChanged = false;
+  }
+
+  /** Whether an answer about the query had the state that is shown, so that its place is known too. */
+  function isAnswered(id: string): boolean {
+    const known = itemsById.get(id);
+    return (
+      known !== undefined && answeredRevisions.get(id) === known.updatedAt && !displacedIds.has(id)
+    );
+  }
+
+  async function readChanges(): Promise<boolean> {
+    if (failure.value) {
+      await start();
+      return true;
+    }
+    const ownStart = currentStart;
+    let hasSucceeded = true;
+    await enqueue(async () => {
+      if (ownStart !== currentStart) return;
+      const ids = new Set([...changedIds, ...[...ownIds].filter((id) => !isAnswered(id))]);
+      if (!isAllChanged && ids.size === 0) return;
+      const isFull = isAllChanged || ids.size > CHANGED_LIMIT || countRequests() === 1;
+      settleReading();
+      hasSucceeded = await check(ownStart, (before) =>
+        isFull ? askAgain(before) : askForChanged(before, ids),
+      );
+    });
+    return hasSucceeded;
+  }
+
+  /** `before` with the present state of the work items in `ids`, with as few requests as possible. */
+  async function askForChanged(before: Stored, ids: ReadonlySet<string>): Promise<Stored> {
+    const latest = [{ field: "updated_at", descending: true }];
+    const answer = await ask({ sorts: latest, limit: CHANGED_LIMIT });
+    answer.references?.forEach(rememberReference);
+    const { moved, gone } = await placeChanged(ids, answer);
+    const counts = source.readGroupBy() ? answer.groups : [{ value: "", count: answer.total }];
+    const hasSameGroups = isSame(
+      counts.map(({ value }) => value),
+      before.parts.map(({ value }) => value),
+    );
+    if (!hasSameGroups) return askAgain(before);
+
+    moved.forEach((id) => displacedIds.delete(id));
+    const kept: Stored = {
+      total: answer.total,
+      parts: before.parts.map((part, index) => ({
+        ...part,
+        count: counts[index]?.count ?? part.count,
+        itemIds: part.itemIds?.filter((id) => !gone.has(id)),
+      })),
+    };
+    if (moved.size === 0) {
+      remember(answer.items.filter(({ id }) => itemsById.has(id)));
+      return kept;
+    }
+    const [only] = kept.parts;
+    if (source.readGroupBy() || !only) return askAgain(before);
+    return { total: kept.total, parts: [await findPlaces(only, moved)] };
+  }
+
+  /**
+   * Tells which of the work items in `ids` match no more, and which can have another place or are new.
+   * `latest` are the matching ones that changed last.
+   */
+  async function placeChanged(
+    ids: ReadonlySet<string>,
+    latest: QueryAnswer,
+  ): Promise<{ moved: Set<string>; gone: Set<string> }> {
+    const fields = listFieldsOfPlace(source.readQuery(), source.readGroupBy());
+    const moved = new Set<string>();
+    const absent: WorkItem[] = [];
+    for (const id of ids) {
+      const known = itemsById.get(id);
+      const now = latest.items.find((item) => item.id === id);
+      const isKept = known && now && !displacedIds.has(id) && isPlaceKept(known, now, fields);
+      if (now && !isKept) moved.add(id);
+      if (known && !now) absent.push(known);
+    }
+    const gone = new Set(absent.map(({ id }) => id));
+    if (absent.length === 0 || !latest.nextCursor) return { moved, gone };
+
+    // A few changes, such as that of a parent, give a work item no other revision, so it is not among the
+    // latest although it still matches. The counts of this answer are about these work items alone.
+    const answer = await ask({ itemIds: [...gone], limit: CHANGED_LIMIT });
+    for (const item of answer.items) {
+      if (!gone.delete(item.id)) continue;
+      const known = itemsById.get(item.id);
+      if (known && isPlaceKept(known, item, fields)) adopt(item);
+      else moved.add(item.id);
+    }
+    return { moved, gone };
+  }
+
+  /** Reads `part` again from the start, until every work item in `moved` has its place or all is read. */
+  async function findPlaces(part: StoredPart, moved: ReadonlySet<string>): Promise<StoredPart> {
+    const others = part.itemIds?.filter((id) => !moved.has(id)) ?? [];
+    let reached: StoredPart = { ...part, itemIds: [], nextCursor: undefined };
+    do {
+      reached = await extend(reached, NEXT_LIMIT);
+      const found = new Set(reached.itemIds);
+      const rest = others.filter((id) => !found.has(id));
+      // The order of the rest is still the same.
+      if ([...moved].every((id) => found.has(id)) && rest.length > 0) {
+        return { ...part, itemIds: [...found, ...rest] };
+      }
+    } while (reached.nextCursor && (reached.itemIds?.length ?? 0) < (part.itemIds?.length ?? 0));
+    return reached;
+  }
+
+  function takeOut(itemIds: readonly string[]): void {
+    const loaded = itemIds.filter((id) => itemsById.has(id));
+    if (!stored.value || loaded.length === 0) return;
+    const { total, parts } = stored.value;
+    const counted = loaded.filter((id) => id !== uncountedId);
+    show({
+      total: total - counted.length,
+      parts: parts.map((part) => {
+        const left = part.itemIds?.filter((id) => !loaded.includes(id));
+        const lost = part.itemIds?.filter((id) => counted.includes(id)).length ?? 0;
+        return { ...part, count: part.count - lost, itemIds: left };
+      }),
+    });
+  }
+
+  useLiveUpdates(workspaceId, (message) => {
+    switch (message.type) {
+      case "work_items": {
+        removals += 1;
+        for (const id of message.removed) {
+          removedAt.set(id, removals);
+          changedIds.add(id);
+          forgetReference(id);
+        }
+        const heldId = readHeldId();
+        const held = heldId && message.removed.includes(heldId) && itemsById.get(heldId);
+        takeOut(message.removed);
+        if (held) source.onHeldGone(held);
+        for (const id of message.changed) changedIds.add(id);
+        return reading.request();
+      }
+      case "refresh":
+      case "subscribed":
+        if (!hasAsked) return;
+        isAllChanged = true;
+        return reading.request();
+      case "refused":
+        // Nothing of it may appear again, whatever is still on its way.
+        currentStart += 1;
+        settleReading();
+        stored.value = undefined;
+        return itemsById.clear();
+      case "views":
+    }
+  });
 
   // The caller can make a new but equal query at any time.
   watch(
@@ -294,28 +570,15 @@ export function useWorkItemPages(
     refusedFields,
     loadMore,
     replaceItem(item) {
-      const known = itemsById.get(item.id);
-      if (known && !isLaterState(known, item)) itemsById.set(item.id, item);
-      if (heldPlace === undefined) void checkAgain();
-      else isOutdated = true;
+      if (itemsById.has(item.id)) adopt(item);
+      if (isAnswered(item.id)) return;
+      ownIds.add(item.id);
+      if (heldPlace !== undefined) isOutdated = true;
+      else if ($live.isSubscribed(workspaceId)) reading.requestOwn();
+      else void checkAgain();
     },
-    forgetItem(itemId) {
-      if (!stored.value || !itemsById.has(itemId)) return;
-      const { total, parts } = stored.value;
-      show({
-        total: total - 1,
-        parts: parts.map((part) =>
-          part.itemIds?.includes(itemId)
-            ? {
-                ...part,
-                count: part.count - 1,
-                itemIds: part.itemIds.filter((id) => id !== itemId),
-              }
-            : part,
-        ),
-      });
-    },
-    checkAgain,
+    forgetItem: (itemId) => takeOut([itemId]),
+    checkAgain: checkOwnChange,
     holdPlace(placeKey) {
       if (placeKey === heldPlace) return;
       heldPlace = placeKey;
@@ -391,4 +654,47 @@ function findPlaceAfter(above: readonly { value: string }[], values: readonly st
   const known = new Set(values);
   const nearest = above.findLast(({ value }) => known.has(value));
   return nearest ? values.indexOf(nearest.value) + 1 : 0;
+}
+
+/** The answer without the work items that `isGone` names. */
+function leaveOut(answer: QueryAnswer, isGone: (id: string) => boolean): QueryAnswer {
+  const isLeft = ({ id }: { id: string }): boolean => !isGone(id);
+  return {
+    ...answer,
+    items: answer.items.filter(isLeft),
+    groups: answer.groups.map((group) => ({ ...group, items: group.items?.filter(isLeft) })),
+    references: answer.references?.filter(isLeft),
+  };
+}
+
+/** The fields that decide where a work item belongs. */
+function listFieldsOfPlace({ sorts = [] }: WorkItemQuery, groupBy: string): string[] {
+  const sorted = sorts.map(({ field }) => field);
+  return groupBy ? [...sorted, groupBy] : sorted;
+}
+
+/** What a work item has in a field that can decide about its place. A field that is not here can have changed. */
+const PLACE_VALUES: Record<string, (item: WorkItem) => unknown> = {
+  title: ({ title }) => title,
+  status: ({ statusId }) => statusId,
+  "status.effect": ({ status }) => status.effect,
+  type: ({ typeId }) => typeId,
+  priority: ({ priorityId }) => priorityId,
+  labels: ({ labelIds }) => labelIds,
+  assignees: ({ assignees }) => assignees,
+  primary_assignee: ({ assignees }) => assignees,
+  start_date: ({ startDate }) => startDate,
+  due_date: ({ dueDate }) => dueDate,
+  project: ({ projectId }) => projectId,
+  list: ({ listId }) => listId,
+  parent: ({ parent }) => parent,
+  created_by: ({ createdBy }) => createdBy,
+  created_at: ({ createdAt }) => createdAt,
+};
+
+function isPlaceKept(before: WorkItem, now: WorkItem, fields: readonly string[]): boolean {
+  return fields.every((field) => {
+    const read = PLACE_VALUES[field];
+    return read !== undefined && isSame(read(before), read(now));
+  });
 }

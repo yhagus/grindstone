@@ -2,6 +2,7 @@
 import { CircleAlert } from "@lucide/vue";
 
 import type { components } from "~/generated/api";
+import { liveUpdateMessages } from "~/messages/liveUpdates";
 import { workItemFilterMessages } from "~/messages/workItemFilters";
 import { workItemMoveMessages } from "~/messages/workItemMoves";
 import { workItemMessages } from "~/messages/workItems";
@@ -23,10 +24,18 @@ const messages = useMessages(workItemMessages);
 const viewTexts = useMessages(workItemViewMessages);
 const moveTexts = useMessages(workItemMoveMessages);
 const filterTexts = useMessages(workItemFilterMessages);
+const liveTexts = useMessages(liveUpdateMessages);
 const hasUnsavedEdits = collectUnsavedEdits();
 const { tree } = useWorkspaceTree();
-const { entries: types } = useWorkItemTypes(props.workspace.id);
-const { entries: priorities } = useWorkItemPriorities(props.workspace.id);
+const { entries: types, reload: reloadTypes } = useWorkItemTypes(props.workspace.id);
+const { entries: priorities, reload: reloadPriorities } = useWorkItemPriorities(props.workspace.id);
+const { reload: reloadCustomFields } = useCustomFields(props.workspace.id);
+useLiveWorkspace(props.workspace.id);
+useLiveReload(
+  props.workspace.id,
+  () => Promise.all([reloadTypes(), reloadPriorities(), reloadCustomFields()]),
+  { requests: 3 },
+);
 
 const catalog = computed(() => {
   const choices = [...(types.value ?? []), ...(priorities.value ?? [])];
@@ -213,6 +222,7 @@ provideWorkItemContext({
     properties.value = keys;
   },
   replaceItem: (item) => layoutControl.value?.replaceItem(item),
+  noticeGone: (item) => void noticeGone(item),
   async leaveOutItem(itemId) {
     layoutControl.value?.forgetItem(itemId);
     await nextTick();
@@ -234,7 +244,27 @@ watch(created, (item) => {
   if (item && isHere(item)) void layoutControl.value?.showFirstPage();
 });
 
-const { showDialog } = useFrameDialogs();
+const { showDialog, openDialog } = useFrameDialogs();
+
+/** The work item that the user was at when they lost access to it. */
+const goneKey = ref<string>();
+watch(selectedKey, () => {
+  goneKey.value = undefined;
+});
+useLiveUpdates(props.workspace.id, (message) => {
+  if (message.type !== "work_items") return;
+  // A dialog that is open may be taking them away itself, and says so.
+  selection.drop(message.removed, openDialog.value === undefined);
+});
+async function noticeGone({ key }: WorkItem): Promise<void> {
+  // The details explain it for the open one.
+  if (openKey.value || openDialog.value) return;
+  await nextTick();
+  await returnToPlace();
+  // The focus selects another one.
+  await nextTick();
+  goneKey.value = key;
+}
 const viewTask = ref<ViewTask>("create");
 function askAboutView(task: ViewTask): void {
   viewTask.value = task;
@@ -336,6 +366,9 @@ function askAboutView(task: ViewTask): void {
         :fields="shownCustomFields"
         :items="items"
       />
+      <p role="status" class="text-sm wrap-anywhere empty:sr-only">
+        <template v-if="goneKey">{{ liveTexts.gone(goneKey) }}</template>
+      </p>
       <component
         :is="WORK_ITEM_LAYOUTS[layout]"
         ref="layoutControl"

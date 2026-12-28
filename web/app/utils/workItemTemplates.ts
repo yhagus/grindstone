@@ -1,7 +1,7 @@
 import type { components } from "../generated/api";
 import type { CatalogContent } from "./catalogs";
 import { findDifferences, keepFields, rebaseContent } from "./edits";
-import { readSavedValues } from "./workItems";
+import { keepPrimaryAssignee, readSavedValues } from "./workItems";
 import type { NewWorkItem } from "./workItems";
 
 /** What new work items can start with, in one project or in the whole workspace. */
@@ -30,8 +30,9 @@ export function matchPrimaryAssignee(
   entered: Partial<NewWorkItem>,
 ): Partial<NewWorkItem> {
   const { assignees, primaryAssigneeId } = { ...offered, ...entered };
-  if (!assignees || !primaryAssigneeId || assignees.includes(primaryAssigneeId)) return entered;
-  return { ...entered, primaryAssigneeId: "" };
+  if (!assignees || !primaryAssigneeId) return entered;
+  const kept = keepPrimaryAssignee(assignees, primaryAssigneeId);
+  return kept ? entered : { ...entered, primaryAssigneeId: kept };
 }
 
 /** Like `rebaseContent()`, for each value of the template by itself. */

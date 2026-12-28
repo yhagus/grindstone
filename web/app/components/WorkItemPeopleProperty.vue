@@ -31,11 +31,9 @@ function change(edits: WorkItemEdits): void {
 }
 
 function chooseAssignees(userIds: readonly string[]): void {
-  const { primaryAssigneeId } = content.value;
-  const losesPrimary = Boolean(primaryAssigneeId) && !userIds.includes(primaryAssigneeId ?? "");
+  const primaryAssigneeId = keepPrimaryAssignee(userIds, content.value.primaryAssigneeId);
   // Without the right for it, the API explains that the primary one has to stay.
-  const canClear = losesPrimary && canEditPrimary.value;
-  change({ assignees: userIds.toSorted(), ...(canClear && { primaryAssigneeId: "" }) });
+  change({ assignees: userIds.toSorted(), ...(canEditPrimary.value && { primaryAssigneeId }) });
 }
 
 function namePerson(userId: string): string {

@@ -49,7 +49,8 @@ const { findPlace, focusPlace } = useKeptFocus(frame, () => [entries.value, chos
 
 const outcome = ref("");
 const problem = shallowRef<unknown>();
-const isLossTold = ref(false);
+/** What became of entries that the user did not change. */
+const notice = ref<"lost" | "noneLeft">();
 
 /** Says it again too when it is the same as before. */
 async function announce(text: string): Promise<void> {
@@ -61,16 +62,16 @@ async function announce(text: string): Promise<void> {
 watch(view, () => {
   outcome.value = "";
   problem.value = undefined;
-  isLossTold.value = false;
+  notice.value = undefined;
 });
 watch(losses, () => {
-  isLossTold.value = true;
+  notice.value = "lost";
 });
 watch(arrivals, () => void announce(messages.value.arrived));
 
 async function perform(change: () => Promise<void>, done?: string): Promise<void> {
   problem.value = undefined;
-  isLossTold.value = false;
+  notice.value = undefined;
   try {
     await change();
     if (done) await announce(done);
@@ -102,6 +103,10 @@ async function snoozeUntil(until: string): Promise<void> {
   const subjects = (entries.value ?? []).filter(({ groupKey }) =>
     snoozedKeys.value.includes(groupKey),
   );
+  if (subjects.length === 0) {
+    notice.value = "noneLeft";
+    return;
+  }
   await inbox.change(subjects, toInboxChange("snooze", until));
   await announce(messages.value.done.snooze(subjects.length));
 }
@@ -157,7 +162,7 @@ async function markAllRead(): Promise<void> {
 
     <p role="status" class="sr-only">{{ outcome }}</p>
     <p role="status" class="text-sm text-muted-foreground empty:hidden">
-      {{ isLossTold ? messages.lost : "" }}
+      {{ notice && messages[notice] }}
     </p>
     <p v-if="problem" role="alert" class="text-sm text-destructive">
       {{ describeApiError(problem) }}

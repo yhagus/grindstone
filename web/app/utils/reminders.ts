@@ -1,6 +1,6 @@
 import type { components } from "../generated/api";
-import { addDays } from "./civilDays";
 import { readToday, toLocalDateTime } from "./dates";
+import { HOURS_UNTIL_LATER, toMorning } from "./dayPresets";
 import { toWorkItemPath } from "./workItems";
 
 export type Reminder = components["schemas"]["v1Reminder"];
@@ -28,9 +28,7 @@ export function hideReminderSource(reminder: Reminder, itemIds: readonly string[
   return { ...reminder, source: { kind: source.kind, isAvailable: false } };
 }
 
-const HOURS_UNTIL_LATER = 3;
 const LAST_HOUR = 23;
-const START_OF_DAY = "09:00";
 
 export type ReminderPreset = "laterToday" | "tomorrow" | "nextWeek";
 
@@ -47,8 +45,8 @@ export function listReminderPresets(
   const [hour = 0, minute = 0] = clock.split(":").map(Number);
   const laterHour = hour + HOURS_UNTIL_LATER + (minute > 0 ? 1 : 0);
   const mornings = [
-    { preset: "tomorrow" as const, localTime: `${addDays(today, 1)}T${START_OF_DAY}` },
-    { preset: "nextWeek" as const, localTime: `${addDays(today, 7)}T${START_OF_DAY}` },
+    { preset: "tomorrow" as const, localTime: toMorning(today, "tomorrow") },
+    { preset: "nextWeek" as const, localTime: toMorning(today, "nextWeek") },
   ];
   if (laterHour > LAST_HOUR) return mornings;
   const laterToday = `${today}T${String(laterHour).padStart(2, "0")}:00`;

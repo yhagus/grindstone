@@ -38,6 +38,20 @@ export function formatTime(
   });
 }
 
+/** Writes a day without a time, which is the same in every time zone, as `options` say. */
+export function formatCivilDay(
+  day: string,
+  locale: Locale,
+  options: Pick<Intl.DateTimeFormatOptions, "weekday" | "month" | "year">,
+): string {
+  return new Date(day).toLocaleDateString(DATE_LOCALES[locale], { ...options, timeZone: "UTC" });
+}
+
+/** The day that it is in a time zone, such as "2026-12-31". */
+export function readToday(now: Date, timeZone: string): string {
+  return toLocalDateTime(now.toISOString(), timeZone).slice(0, "2026-12-31".length);
+}
+
 /** The time zone of this device. */
 export function readDeviceTimeZone(): string {
   return new Intl.DateTimeFormat().resolvedOptions().timeZone;

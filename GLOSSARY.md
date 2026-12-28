@@ -130,7 +130,7 @@ _Avoid_ Sprint
 
 ### Views and collaboration
 
-**View** — A saved selection of work items with its own filters, grouping, ordering, visible properties and layout. Several views of the same list can use the same layout.
+**View** — A saved selection of work items with its own filters, grouping, ordering, visible properties and layout. Several views of the same list can use the same layout. It is a tab of a workspace, project, folder or list, holds no work items and gives nobody access to any. A personal view exists for its owner alone, and a shared one for everybody who reaches the place. Each person puts the tabs in an order of their own.
 
 _Avoid_ Saved search
 

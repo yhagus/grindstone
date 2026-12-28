@@ -17,7 +17,7 @@ func (s *Store) DetailedWorkItems(ctx context.Context, workspaceID string, ids [
 		return nil, err
 	}
 	slices.Reverse(items)
-	return items, fillCustomFields(db, items)
+	return items, fillCustomFields(db, items, nil)
 }
 
 func (w workspaceWriter) DetailedWorkItems(ctx context.Context, workspaceID string, ids []string) ([]biz.WorkItem, error) {
@@ -45,6 +45,12 @@ func (w workspaceWriter) MoveWorkItems(ctx context.Context, to biz.Node, items [
 		for a, assignee := range i.Assignees {
 			places[n].Assignees[a] = assignee.ID
 		}
+	}
+	if err := noteItemsBefore(ctx, tx, ids...); err != nil {
+		return err
+	}
+	if err := noteItemsShowing(tx, to.WorkspaceID, ids...); err != nil {
+		return err
 	}
 	document, err := json.Marshal(places)
 	if err != nil {

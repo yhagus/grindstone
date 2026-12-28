@@ -107,6 +107,9 @@ const (
 	RestoreParentUnavailable Failure = "RESTORE_PARENT_UNAVAILABLE"
 	// AmbiguousPlace rejects a query in more than one of a project, a folder and a list.
 	AmbiguousPlace Failure = "AMBIGUOUS_PLACE"
+	// MisplacedGroupLimit rejects a limit for each group in a query without groups, for one
+	// group and for a later page.
+	MisplacedGroupLimit Failure = "MISPLACED_GROUP_LIMIT"
 	// UnknownParent rejects a parent that is no folder the actor reaches in the
 	// workspace. It does not say why.
 	UnknownParent Failure = "UNKNOWN_PARENT"
@@ -149,8 +152,8 @@ const (
 	PriorityChanged Failure = "WORK_ITEM_PRIORITY_CHANGED"
 	// PriorityNameTaken rejects a name that another priority of the workspace has.
 	PriorityNameTaken Failure = "WORK_ITEM_PRIORITY_NAME_TAKEN"
-	// ChoiceLimit rejects one more type or priority than a workspace can have, and one
-	// more label than a project can.
+	// ChoiceLimit rejects one more type or priority than a workspace can have, one more label
+	// than a project can, and one more template or saved view than a place can.
 	ChoiceLimit Failure = "CHOICE_LIMIT"
 	// IncompleteChoiceOrder rejects an order that does not name every type or priority of
 	// the workspace once.
@@ -300,6 +303,13 @@ const (
 	// MoveHiddenSubItems stops a move to another project that would take a sub-item along that
 	// the actor may not view.
 	MoveHiddenSubItems Failure = "MOVE_HIDDEN_SUB_ITEMS"
+	// WorkItemEditsRefused rejects one change of several work items. RefusedEdits says which of
+	// them stop it, and why.
+	WorkItemEditsRefused Failure = "WORK_ITEM_EDITS_REFUSED"
+	// ItemLabelLimit and AssigneeLimit reject one more label or assignee than a work item can
+	// have.
+	ItemLabelLimit Failure = "ITEM_LABEL_LIMIT"
+	AssigneeLimit  Failure = "ASSIGNEE_LIMIT"
 	// WorkItemArchived rejects a change of a work item that is set aside.
 	WorkItemArchived Failure = "WORK_ITEM_ARCHIVED"
 	// HiddenSubItems stops a change that takes sub-items along when the actor may not view one
@@ -321,6 +331,14 @@ const (
 	// WorkItemTemplateChanged rejects an edit of a template that changed after the edit
 	// started.
 	WorkItemTemplateChanged Failure = "WORK_ITEM_TEMPLATE_CHANGED"
+	// SavedViewChanged rejects an edit of a saved view that changed after the edit started.
+	SavedViewChanged Failure = "SAVED_VIEW_CHANGED"
+	// ViewWithoutOwner rejects to end the sharing of a view whose owner left the workspace or
+	// is deleted, because nobody could find it then.
+	ViewWithoutOwner Failure = "VIEW_WITHOUT_OWNER"
+	// UnstorableDefinition rejects the definition of a saved view that is too long or that
+	// PostgreSQL cannot keep.
+	UnstorableDefinition Failure = "UNSTORABLE_DEFINITION"
 	// ParentInTemplate rejects a template with a parent.
 	ParentInTemplate Failure = "PARENT_IN_TEMPLATE"
 	// UnknownDraft rejects a form that starts from a draft that the actor does not have.
@@ -421,6 +439,14 @@ const (
 	// UnknownGroup rejects a value that no group of the field can have, and one without
 	// groups.
 	UnknownGroup Failure = "UNKNOWN_GROUP"
+	// MalformedSchedule rejects a WorkItemSchedule with neither days nor Undated, or with both.
+	MalformedSchedule Failure = "MALFORMED_SCHEDULE"
+	// InvalidScheduleDay rejects an end of a WorkItemSchedule that is missing or no day.
+	InvalidScheduleDay Failure = "INVALID_SCHEDULE_DAY"
+	// ReversedSchedule and ScheduleTooLong reject a last day before the first one, and one too
+	// far behind it.
+	ReversedSchedule Failure = "REVERSED_SCHEDULE"
+	ScheduleTooLong  Failure = "SCHEDULE_TOO_LONG"
 )
 
 // EntryKind names a list of a request whose entries can be refused one by one.
@@ -439,6 +465,8 @@ const (
 	ActivationEntry EntryKind = "activation"
 	// SubItemEntry is a sub-item of a proposed work item.
 	SubItemEntry EntryKind = "sub-item"
+	// EditedItemEntry is one of several work items to change.
+	EditedItemEntry EntryKind = "item"
 )
 
 // RefusedEntry is what is wrong with one entry of a list in a request.

@@ -169,13 +169,28 @@ func (g Guard) cors(next http.Handler) http.Handler {
 // csrf rejects cross-origin browser mutations from untrusted origins with 403.
 // Requests without browser fetch metadata, such as API clients, pass.
 func (g Guard) csrf() khttp.FilterFunc {
+	protection := g.crossOriginProtection()
+	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		encodeError(w, r, biz.Forbidden)
+	}))
+	return protection.Handler
+}
+
+func (g Guard) crossOriginProtection() *http.CrossOriginProtection {
 	protection := http.NewCrossOriginProtection()
 	for _, origin := range g.Origins {
 		// conf.Load already validated each origin.
 		_ = protection.AddTrustedOrigin(origin)
 	}
-	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		encodeError(w, r, biz.Forbidden)
-	}))
-	return protection.Handler
+	return protection
+}
+
+// allowsSocket reports whether a page may open the WebSocket that r asks for. CORS does not
+// cover these, so this applies the same rule: the API's own origin and the trusted ones pass,
+// and so do clients that are no browser.
+func (g Guard) allowsSocket(r *http.Request) bool {
+	// The protection lets every GET pass, because others change nothing.
+	asked := r.Clone(r.Context())
+	asked.Method = http.MethodPost
+	return g.crossOriginProtection().Check(asked) == nil
 }

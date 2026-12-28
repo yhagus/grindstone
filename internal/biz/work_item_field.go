@@ -147,11 +147,28 @@ func placedFields(ctx context.Context, r fieldActivationReader, p FieldPlace, fi
 	if err != nil {
 		return nil, err
 	}
-	byID, placed := fieldsByID(fields), activations.effective()
+	return activations.defined(fields), nil
+}
+
+// defined is effective with the definitions of the custom fields, which are among fields.
+func (a placedActivations) defined(fields []CustomField) []ConfiguredField {
+	byID, placed := fieldsByID(fields), a.effective()
 	for i := range placed {
 		placed[i].Field = byID[placed[i].Field.ID]
 	}
-	return placed, nil
+	return placed
+}
+
+// referredItems returns the IDs of the work items to which the parent and the custom fields
+// of i refer.
+func (i WorkItem) referredItems() []string {
+	referred := named(i.Parent.ID)
+	for _, v := range i.CustomFields {
+		for _, item := range v.Items {
+			referred = append(referred, item.ID)
+		}
+	}
+	return referred
 }
 
 // fieldKeyed returns the one of fields with key.
@@ -202,6 +219,8 @@ type itemFieldEditor struct {
 	// may not view the work item with an ID.
 	views func(key string) bool
 	hides func(id string) bool
+	// keptAssigneeIDs may stay assigned in any case, because the actor did not name them.
+	keptAssigneeIDs []string
 	// isNew is set for a creation, which has to fill in every required field. A work item
 	// that lacks one already can do without.
 	isNew bool
@@ -330,7 +349,7 @@ func (i WorkItem) seen(hides func(id string) bool) WorkItem {
 func hiddenItems(ctx context.Context, r itemReferenceReader, actor Actor, workspaceID string, ids []string) (func(id string) bool, error) {
 	visible := map[string]bool{}
 	if len(ids) > 0 {
-		found, err := r.ItemReferences(ctx, actor, workspaceID, ids)
+		found, err := r.ItemReferences(ctx, actor, workspaceID, canonicalIDs(ids))
 		if err != nil {
 			return nil, err
 		}

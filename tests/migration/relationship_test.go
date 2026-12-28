@@ -55,6 +55,7 @@ func testRelationships(t *testing.T) {
 	t.Run("rights at both ends", func(t *testing.T) { testLinkRights(t, a) })
 	t.Run("hidden work items", func(t *testing.T) { testHiddenLinks(t, a) })
 	t.Run("a hidden start", func(t *testing.T) { testBlindLinks(t, a) })
+	t.Run("of several work items", func(t *testing.T) { testLinksBetween(t, a) })
 	t.Run("refused links", func(t *testing.T) { testRefusedLinks(t, a) })
 	t.Run("the Trash", func(t *testing.T) { testTrashedLinks(t, a) })
 	t.Run("an archived project", func(t *testing.T) { testArchivedLinks(t, a) })

@@ -15,6 +15,8 @@ interface SignedInTab {
   identity?: IdentityRecord;
   availableIdentities?: DashboardIdentity[];
   accessToken?: string;
+  /** When `accessToken` is due for a new one, by the clock of this device. */
+  renewAt?: number;
 }
 
 export interface Session {
@@ -54,6 +56,7 @@ export interface Session {
 /** What the API says about a session when it hands out an access token. */
 interface Access {
   accessToken: string;
+  renewAt: number;
   identity: IdentityRecord;
   availableIdentities: DashboardIdentity[];
 }
@@ -68,6 +71,13 @@ interface SessionParts {
    * made. Throws when that fails for any reason but a refusal.
    */
   fetchWithSession(request: Request): Promise<Response>;
+  /**
+   * Authenticates the live connection with its first message, or prolongs it, with a new access token when
+   * the present one is about to expire or `isRefused`. The token goes nowhere but into the socket. Returns
+   * after how many milliseconds to call this again, or `undefined` when nothing was sent, because the
+   * session or the connection has ended. Throws when no new token arrives.
+   */
+  authenticateSocket(socket: WebSocket, isRefused: boolean): Promise<number | undefined>;
 }
 
 const LOGOUT_PATH = "/api/v1/auth/logout";
@@ -77,6 +87,10 @@ const SIGN_OUT_LIMIT_MS = 10_000;
 // takes at most (REQUEST_TIMEOUT). Whoever waits for its result is released earlier.
 const ANSWER_LIMIT_MS = 30_000;
 const RENEWAL_PATIENCE_MS = 10_000;
+
+// A connection that lasts gets its next token this long before the present one expires, or after half
+// of a short lifetime. The API cuts both ends of it to whole seconds. Browsers wake a tab in the background only once a minute.
+const RENEWAL_LEAD_MS = 120_000;
 
 // A check holds the turn, so it must not keep a sign-out in another tab waiting for long.
 const CHECK_LIMIT_MS = 5_000;
@@ -335,6 +349,23 @@ export function createSession(authApi: ApiClient): SessionParts {
     return refusal ?? fetch(secondRequest);
   }
 
+  async function authenticateSocket(
+    socket: WebSocket,
+    isRefused: boolean,
+  ): Promise<number | undefined> {
+    followRecord();
+    const before = state.value;
+    if (!before.isSignedIn) return undefined;
+    const isDue = !before.accessToken || Date.now() >= (before.renewAt ?? 0);
+    if (isDue || isRefused) await renew();
+
+    const tab = state.value;
+    if (!tab.isSignedIn || tab.id !== before.id || !tab.accessToken) return undefined;
+    if (socket.readyState !== WebSocket.OPEN) return undefined;
+    socket.send(JSON.stringify({ type: "authenticate", accessToken: tab.accessToken }));
+    return Math.max(0, (tab.renewAt ?? 0) - Date.now());
+  }
+
   function readActiveIdentity(): SessionIdentity | undefined {
     return state.value.isSignedIn ? state.value.identity?.activeIdentity : undefined;
   }
@@ -433,6 +464,7 @@ export function createSession(authApi: ApiClient): SessionParts {
   return {
     session,
     fetchWithSession,
+    authenticateSocket,
     async restore() {
       followRecord();
       try {
@@ -452,6 +484,7 @@ function toAccess(
 ): Access {
   return {
     accessToken,
+    renewAt: Date.now() + readRenewalDelay(accessToken),
     identity: {
       activeIdentity: toSessionIdentity(activeIdentity),
       generation: readGeneration(accessToken),
@@ -465,13 +498,26 @@ function toAccess(
  * `gen`. It puts answers in order that arrive in another one. The API alone verifies the token.
  */
 function readGeneration(accessToken: string): number {
+  return readClaims(accessToken).gen ?? 0;
+}
+
+/** How long after its arrival to replace the token. The clock of this device can differ from that of the API. */
+function readRenewalDelay(accessToken: string): number {
+  const { iat, exp } = readClaims(accessToken);
+  if (iat === undefined || exp === undefined) return 0;
+  const lifetime = (exp - iat) * 1000;
+  return lifetime - Math.min(RENEWAL_LEAD_MS, lifetime / 2);
+}
+
+/** The numbers among the claims. */
+function readClaims(accessToken: string): Partial<Record<string, number>> {
   try {
     const payload = accessToken.split(".")[1] ?? "";
     const claims: unknown = JSON.parse(atob(payload.replaceAll("-", "+").replaceAll("_", "/")));
-    const hasGeneration = typeof claims === "object" && claims !== null && "gen" in claims;
-    return hasGeneration && typeof claims.gen === "number" ? claims.gen : 0;
+    const numbers = Object.entries(claims ?? {}).filter(([, claim]) => typeof claim === "number");
+    return Object.fromEntries(numbers);
   } catch {
-    return 0;
+    return {};
   }
 }
 

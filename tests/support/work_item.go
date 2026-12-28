@@ -61,7 +61,7 @@ func (s *State) InsertSubItems(t *testing.T, parentID string, n int, archived bo
 // can only read.
 func (s *State) WorkItems(t *testing.T) biz.WorkItemUsecase {
 	t.Helper()
-	store, err := data.NewStore(s.db)
+	store, err := data.NewStore(s.db, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

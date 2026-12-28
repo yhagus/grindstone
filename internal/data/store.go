@@ -11,8 +11,10 @@ import (
 // PostgreSQL and MySQL alike; dialect.go holds what differs.
 type Store struct{ db *gorm.DB }
 
-func NewStore(pool *sql.DB) (*Store, error) {
-	db, err := gorm.Open(dialect(pool), &gorm.Config{
+// NewStore returns a store that announces each committed change through publisher, or nowhere
+// when that is nil. Something that people see while it changes needs a publisher.
+func NewStore(pool *sql.DB, publisher *Publisher) (*Store, error) {
+	db, err := gorm.Open(dialect(&recordingPool{DB: pool, publisher: publisher}), &gorm.Config{
 		DisableAutomaticPing: true,
 		// Report unique violations as gorm.ErrDuplicatedKey on every database.
 		TranslateError: true,

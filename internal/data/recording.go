@@ -1,0 +1,288 @@
+package data
+
+import (
+	"context"
+	"database/sql"
+	"regexp"
+	"slices"
+	"strings"
+
+	"gorm.io/gorm"
+
+	"grindstone/internal/biz"
+)
+
+// recordingPool is the connection pool of a Store. Every statement and every commit of the
+// Store passes through it, so it sees each change whatever operation makes it, and hands it to
+// the publisher once it is committed.
+//
+// A write to a table that tableEffects does not list counts as a wide change of the locked
+// workspace. An operation that forgets to describe its change is therefore announced too, only
+// less precisely.
+type recordingPool struct {
+	*sql.DB
+	// publisher is nil while nobody is to know.
+	publisher *Publisher
+}
+
+// BeginTx implements gorm.ConnPoolBeginner.
+func (p *recordingPool) BeginTx(ctx context.Context, opts *sql.TxOptions) (gorm.ConnPool, error) {
+	tx, err := p.DB.BeginTx(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &recordingTx{Tx: tx, publisher: p.publisher}, nil
+}
+
+// GetDBConn implements gorm.GetDBConnector.
+func (p *recordingPool) GetDBConn() (*sql.DB, error) { return p.DB, nil }
+
+func (p *recordingPool) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	result, err := p.DB.ExecContext(ctx, query, args...)
+	if err == nil {
+		// Without a transaction the statement is committed already.
+		var r record
+		r.read(query)
+		p.publisher.add(r)
+	}
+	return result, err
+}
+
+func (p *recordingPool) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	rows, err := p.DB.QueryContext(ctx, query, args...)
+	if err == nil {
+		var r record
+		r.read(query)
+		p.publisher.add(r)
+	}
+	return rows, err
+}
+
+func (p *recordingPool) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	row := p.DB.QueryRowContext(ctx, query, args...)
+	if row.Err() == nil {
+		var r record
+		r.read(query)
+		p.publisher.add(r)
+	}
+	return row
+}
+
+// recordingTx is a transaction of a recordingPool. One goroutine uses it, like any transaction.
+type recordingTx struct {
+	*sql.Tx
+	publisher *Publisher
+	record    record
+}
+
+func (t *recordingTx) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	t.record.read(query)
+	return t.Tx.ExecContext(ctx, query, args...)
+}
+
+func (t *recordingTx) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	t.record.read(query)
+	return t.Tx.QueryContext(ctx, query, args...)
+}
+
+func (t *recordingTx) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	t.record.read(query)
+	return t.Tx.QueryRowContext(ctx, query, args...)
+}
+
+// Commit implements gorm.TxCommitter.
+func (t *recordingTx) Commit() error {
+	if err := t.Tx.Commit(); err != nil {
+		return err
+	}
+	t.publisher.add(t.record)
+	return nil
+}
+
+// record is what one transaction changed, as far as live connections care.
+type record struct {
+	// workspaces are those that the transaction locked.
+	workspaces []string
+	// items are the IDs of the changed work items in the order of their change, and before
+	// what decided about access to those for which that can have changed.
+	items  []string
+	before map[string]biz.ItemAccess
+	// views are the scopes of the places whose shared views changed.
+	views []string
+
+	wroteItems, wide, sessions bool
+}
+
+// tableEffect says what a write to a table means for live connections.
+type tableEffect int
+
+const (
+	// wideEffect is that of every table that tableEffects does not list.
+	wideEffect tableEffect = iota
+	// noEffect is for what no open view shows, or what its writer describes itself.
+	noEffect
+	// itemEffect is for parts of a work item. Its writer names the work item in the record.
+	itemEffect
+	// sessionEffect is for what decides whether a session can go on. A new row ends none.
+	sessionEffect
+	// roleEffect is for roles, which count only in a workspace and not in the installation.
+	roleEffect
+)
+
+var tableEffects = map[string]tableEffect{
+	"audit_events": noEffect, "outbox_events": noEffect, "verification_tokens": noEffect, "spent_refresh_tokens": noEffect,
+	"installation_settings": noEffect, "invitations": noEffect, "workspace_invitations": noEffect, "workspace_invitation_roles": noEffect,
+	"user_preferences": noEffect, "workspace_navigations": noEffect, "work_item_displays": noEffect,
+	"work_item_drafts": noEffect, "work_item_templates": noEffect,
+	// The work items and places in the Trash change as well.
+	"deletions": noEffect, "work_item_activities": noEffect,
+	// noteSharedView describes these.
+	"saved_views": noEffect, "saved_view_orders": noEffect,
+
+	"work_items": itemEffect, "work_item_assignees": itemEffect, "work_item_labels": itemEffect, "work_item_keys": itemEffect,
+	"work_item_field_values": itemEffect, "work_item_links": itemEffect,
+
+	"sessions": sessionEffect, "users": sessionEffect, "user_identities": sessionEffect, "user_provider_links": sessionEffect,
+	"sign_in_providers": sessionEffect, "sign_in_provider_identities": sessionEffect,
+
+	"roles": roleEffect, "role_permissions": roleEffect, "user_roles": roleEffect,
+}
+
+// written finds the tables that a statement writes. The first group is not empty for a clause
+// that only looks like a write, such as FOR UPDATE and DO UPDATE.
+var written = regexp.MustCompile(`(?i)\b(for\s+(?:no\s+key\s+)?|do\s+)?(insert\s+into|delete\s+from|update)\s+(?:only\s+)?"?([a-z_]+)`)
+
+// numbering reserves the number of a new work item in its project, which shows nowhere.
+const numbering = "UPDATE projects SET next_item_number = next_item_number + "
+
+// read adds what the statement writes.
+func (r *record) read(statement string) {
+	if strings.HasPrefix(statement, "SELECT") {
+		return
+	}
+	for _, write := range written.FindAllStringSubmatch(strings.ReplaceAll(statement, numbering, ""), -1) {
+		if write[1] != "" {
+			continue
+		}
+		switch tableEffects[strings.ToLower(write[3])] {
+		case wideEffect:
+			r.wide = true
+		case itemEffect:
+			r.wroteItems = true
+		case sessionEffect:
+			isNew := strings.EqualFold(write[2][:len("insert")], "insert") && !strings.Contains(strings.ToUpper(statement), "DO UPDATE")
+			r.sessions = r.sessions || !isNew
+		case roleEffect:
+			r.wide = r.wide || len(r.workspaces) > 0
+		case noEffect:
+		}
+	}
+}
+
+// change returns the record as connections learn of it, still without what decides about access
+// to the work items now.
+func (r *record) change() biz.LiveChange {
+	c := biz.LiveChange{Sessions: r.sessions}
+	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || len(r.items) > biz.MaxLiveItems}
+	if !in.Wide {
+		in.Views = r.views
+		for _, id := range r.items {
+			i := biz.ItemChange{ID: id}
+			if before, differs := r.before[id]; differs {
+				i.Before = &before
+			}
+			in.Items = append(in.Items, i)
+		}
+	}
+	if !in.Wide && len(in.Items) == 0 && len(in.Views) == 0 {
+		return c
+	}
+	if len(r.workspaces) == 0 {
+		c.Everything = true
+		return c
+	}
+	c.Workspaces = map[string]biz.WorkspaceChange{}
+	for _, id := range r.workspaces {
+		c.Workspaces[id] = in
+	}
+	return c
+}
+
+// recordOf returns the record of the transaction tx. Outside one it returns a record that
+// nobody reads.
+func recordOf(tx *gorm.DB) *record {
+	if t, ok := tx.Statement.ConnPool.(*recordingTx); ok {
+		return &t.record
+	}
+	return &record{}
+}
+
+func (r *record) noteWorkspace(id string) {
+	if !slices.Contains(r.workspaces, id) {
+		r.workspaces = append(r.workspaces, id)
+	}
+}
+
+// noteWide says that anything can have changed in the workspaces.
+func (r *record) noteWide(workspaceIDs ...string) {
+	for _, id := range workspaceIDs {
+		r.noteWorkspace(id)
+		r.wide = true
+	}
+}
+
+// noteItems names work items that the transaction changes. When a change can also decide who may
+// view them, call noteItemsBefore before it instead.
+func (r *record) noteItems(ids ...string) {
+	if len(r.items) > biz.MaxLiveItems {
+		return // Already too many to name.
+	}
+	for _, id := range ids {
+		if !slices.Contains(r.items, id) {
+			r.items = append(r.items, id)
+		}
+	}
+}
+
+func noteActivities(tx *gorm.DB, recorded []biz.RecordedActivity) {
+	ids := make([]string, len(recorded))
+	for i, a := range recorded {
+		ids[i] = a.ItemID
+	}
+	recordOf(tx).noteItems(ids...)
+}
+
+// noteItemsBefore names work items whose place or assignees the transaction is about to change
+// or that it deletes, and keeps who may view them until then.
+func noteItemsBefore(ctx context.Context, tx *gorm.DB, ids ...string) error {
+	r := recordOf(tx)
+	r.noteItems(ids...)
+	if len(r.items) > biz.MaxLiveItems {
+		return nil
+	}
+	placed, err := viewableItems(ctx, tx.Statement.ConnPool, ids)
+	if err != nil {
+		return err
+	}
+	if r.before == nil {
+		r.before = map[string]biz.ItemAccess{}
+	}
+	for id, p := range placed {
+		if _, known := r.before[id]; !known {
+			r.before[id] = p.ItemAccess
+		}
+	}
+	return nil
+}
+
+// noteSharedView names the place of the view with id unless it is personal. Call it before a
+// change that can hide the view and after one that can show it.
+func noteSharedView(tx *gorm.DB, id string) error {
+	var scopes []string
+	err := tx.Raw(`SELECT COALESCE(CASE node.kind WHEN 'folder' THEN node.id ELSE COALESCE(node.parent_id, node.project_id) END, view.project_id, view.workspace_id)
+		FROM saved_views AS view LEFT JOIN project_nodes AS node ON node.id = view.node_id
+		WHERE view.id = ? AND view.personal_to IS NULL`, id).Scan(&scopes).Error
+	r := recordOf(tx)
+	r.views = append(r.views, scopes...)
+	return err
+}

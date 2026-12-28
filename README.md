@@ -1046,6 +1046,50 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 - A view can be added while the caller finds fewer than 100 in the place, and it has up to 100 shared ones. The conflict of an edit is 409
   `SAVED_VIEW_CHANGED`. The [audit trail](#audit-records) records changes of shared views, but nothing about personal ones.
 
+#### Live updates
+
+`GET /api/v1/live` opens a WebSocket that tells a client what to read again. It carries IDs and never values: the client
+reads those through the operations above, which apply its rights. Every message is a JSON object with a `type`.
+
+| The client sends | The server answers |
+| --- | --- |
+| `{"type":"authenticate","accessToken":"<access token>"}`, within 5 seconds and before anything else | `{"type":"ready"}` |
+| `{"type":"subscribe","workspaceId":"<workspace ID>"}` | `{"type":"subscribed","workspaceId":"…"}`, or `{"type":"refused","workspaceId":"…"}` for a workspace where the caller is no member who acts as Staff, and for a sixth one |
+| `{"type":"unsubscribe","workspaceId":"<workspace ID>"}` | Nothing |
+
+| The server sends | When |
+| --- | --- |
+| `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
+| `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields or catalogs changed, more than 100 work items did at once, or messages were lost |
+| `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
+
+- Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
+  one, and one message can stand for several changes. After a reconnect, read everything again.
+- Send `authenticate` with a new access token before the former one expires. The answer is `ready` again and the subscriptions stay.
+  The token has to belong to the same session and identity.
+- The access token belongs in that message only. The address, headers and logs never hold it. A browser page needs an origin that may
+  [call the API](#one-address-or-two-hosts), or gets 403.
+- Rights count as they are in the database when a message is sent. Whoever loses a grant gets `refresh`, and nothing more
+  about what it covered. While Redis or the database does not answer, nothing is sent.
+- A message has at most 16 KiB. The server pings every 25 seconds.
+
+| Close code | Meaning | What a client does |
+| --- | --- | --- |
+| 4400 | A message is no JSON or has an unknown type | Nothing: this is a mistake in the client |
+| 4401 | No valid access token in time, it expired, or it belongs to another session or identity | Refresh the token and connect again |
+| 4403 | The session ended, changed its identity, or lost the account | Connect again only with a token issued afterwards |
+| 4408 | The client reads too slowly | Connect again |
+| 4429 | The user has 20 connections to this replica | Close another one first |
+| 4503 | The server stops, or cannot reach Redis or the database | Connect again after a growing, random delay |
+| 1009 | A message is too long | Nothing, as for 4400 |
+
+Every API replica and worker announces its changes in the Redis channel `live:changes` once they are committed, and every API replica
+listens there. `recordingPool` in `internal/data/recording.go` sees each statement of the application. An operation that writes
+a table which `tableEffects` does not list there causes a `refresh`, so describe a change more precisely where that is too much. A
+new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. Changes made with `psql` announce
+nothing.
+
 #### Drafts and templates
 
 A draft keeps a work item that somebody has not created yet, and a template holds what new ones can start with. Neither
@@ -1438,7 +1482,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `DB_PASSWORD` | required secret | Database password |
 | `DB_SSLMODE` | `disable` | Database TLS; production refuses `disable` except over loopback and for the bundled database |
 | `DB_BUNDLED` | `false` | Whether the database is the container of `compose.deploy.local.yaml`, which sets it |
-| `REDIS_ADDR` | `127.0.0.1:6379` | Redis host:port for revocation, throttling, cache and jobs |
+| `REDIS_ADDR` | `127.0.0.1:6379` | Redis host:port for revocation, throttling, cache, jobs and live updates |
 | `SEED_ADMIN_EMAIL` | none | Administrator that `make db-seed` creates |
 | `SEED_ADMIN_PASSWORD` | required secret for seeding | Initial administrator password, 8–128 characters |
 | `ACCESS_TOKEN_TTL` | `15m` | Access token lifetime |
@@ -1615,7 +1659,8 @@ Every HTTP and gRPC response carries an `X-Request-ID` (a valid one sent
 by the caller is kept). Log lines written with a request or job context
 include `request_id`, `trace_id` and `span_id`, and incoming W3C
 `traceparent` headers continue the caller's trace. No telemetry backend
-is needed to start.
+is needed to start. A connection for [live updates](#live-updates) counts as one short request
+of the operation `live`, and its end is a debug line.
 
 Set OTEL_EXPORTER_OTLP_ENDPOINT to an OTLP/HTTP collector to export
 traces; it is empty, so disabled, by default. The standard `OTEL_*`

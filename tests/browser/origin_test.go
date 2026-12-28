@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorilla/websocket"
 	tcexec "github.com/testcontainers/testcontainers-go/exec"
 
 	"grindstone/tests/support"
@@ -69,6 +70,28 @@ func (a *app) testOneOrigin(t *testing.T) {
 	t.Run("refuses unrelated origins", func(t *testing.T) {
 		refusesOrigin(t, s, "https://evil.example.test", "cross-site")
 		refusesOrigin(t, s, "http://localhost:1", "same-site")
+	})
+
+	t.Run("passes live updates on", func(t *testing.T) {
+		dial := func(origin string) (*websocket.Conn, *http.Response, error) {
+			return websocket.DefaultDialer.DialContext(t.Context(), "ws"+strings.TrimPrefix(s.webURL, "http")+"/api/v1/live", http.Header{"Origin": {origin}})
+		}
+		socket, _, err := dial(s.webURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer socket.Close()
+		if err := socket.WriteJSON(map[string]string{"type": "authenticate", "accessToken": signIn(t, s).accessToken}); err != nil {
+			t.Fatal(err)
+		}
+		_ = socket.SetReadDeadline(time.Now().Add(backgroundLimit))
+		_, message, err := socket.ReadMessage()
+		if err != nil || string(message) != `{"type":"ready"}` {
+			t.Errorf("answered %q and %v, want ready", message, err)
+		}
+		if _, res, err := dial("https://evil.example.test"); err == nil || res == nil || res.StatusCode != http.StatusForbidden {
+			t.Errorf("another origin got %+v and %v, want 403", res, err)
+		}
 	})
 
 	t.Run("has no echo endpoint", func(t *testing.T) {

@@ -110,6 +110,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("effective permissions", testEffectivePermissions)
 	t.Run("access to resources", testResourceAccess)
 	t.Run("invited roles", testInvitedRoles)
+	t.Run("live updates", func(t *testing.T) { testLiveUpdates(t, redis) })
 	t.Run("lock order", testLockOrder)
 	t.Run("invitations", testInvitations)
 	t.Run("browser and abuse controls", func(t *testing.T) { testSecurity(t, redis) })

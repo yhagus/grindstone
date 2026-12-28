@@ -200,6 +200,7 @@ func (w workspaceWriter) SaveFieldValues(ctx context.Context, workspaceID string
 		return nil
 	}
 	tx := w.tx.WithContext(ctx)
+	recordOf(tx).noteItems(ids...)
 	err := tx.Exec(`DELETE FROM work_item_field_values USING unnest(?::uuid[], ?::text[]) AS replaced(item_id, key), custom_fields
 		WHERE custom_fields.workspace_id = ? AND custom_fields.key = replaced.key
 		AND work_item_field_values.item_id = replaced.item_id AND work_item_field_values.field_id = custom_fields.id`, anyOf(ids), anyOf(keys), workspaceID).Error

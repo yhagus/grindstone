@@ -339,6 +339,12 @@ func testLockOrder(t *testing.T) {
 					impact, _ := s.foreseeMove(t, s.owner, there.list.ID, 200, "", items...)
 					return "POST", "work-item-moves", relocationBody(there.list.ID, impact.Revision, "", items...)
 				}},
+				{"several", 200, func(l stockedList, w, _ workflow, last workItem) (method, path, body string) {
+					// The other project has a larger ID, and its work item comes first.
+					other := s.itemsIn(t, "BY"+l.project.Identifier, w)
+					away := s.newItem(t, other.list.ID, "Away", "")
+					return "POST", "work-item-edits", editsBody(`"title":"Renamed","assignees":[],"primaryAssigneeId":""`, append([]workItem{away}, s.foundItems(t, s.owner, "listId="+l.list.ID)...)...)
+				}},
 				{"shelve", 200, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
 					parent := above(l)
 					return "POST", "work-items/" + parent.ID + "/archive", `{"updatedAt":"` + written(parent.UpdatedAt) + `"}`
@@ -373,6 +379,55 @@ func testLockOrder(t *testing.T) {
 							meet(t, "work_items", last.ID, end, change)
 						} else {
 							meet(t, "work_items", last.ID, change, end)
+						}
+					})
+				}
+			}
+		})
+		// The user owns shared and personal views in two lists and arranged them.
+		t.Run("the end of an account and a change of its views", func(t *testing.T) {
+			s := a.newWorkplace(t, fmt.Sprintf("tab-host-%d", round), "TABLOCK")
+			for i, c := range []struct {
+				name   string
+				status int
+				// change returns the request that needs the row of the view, which is in the folder.
+				change func(folder node, v itemTab) (method, path, body string)
+				// refused is the status once the owner is gone.
+				refused int
+			}{
+				{"edit", 200, func(_ node, v itemTab) (method, path, body string) {
+					return "PATCH", "work-item-views/" + v.ID, `{"updatedAt":"` + written(v.UpdatedAt) + `","name":"Renamed"}`
+				}, 200},
+				{"unshare", 200, func(_ node, v itemTab) (method, path, body string) {
+					return "PATCH", "work-item-views/" + v.ID, `{"updatedAt":"` + written(v.UpdatedAt) + `","visibility":"personal"}`
+				}, 400},
+				{"delete", 204, func(_ node, v itemTab) (method, path, body string) {
+					return "DELETE", "work-item-views/" + v.ID, ""
+				}, 204},
+				{"purge", 204, func(folder node, _ itemTab) (method, path, body string) {
+					return "DELETE", "trash/" + s.discard(t, s.owner, "folder", folder.ID), ""
+				}, 204},
+			} {
+				for j, deletionFirst := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s, deletion first %t", c.name, deletionFirst), func(t *testing.T) {
+						authorID, author := s.member(t, fmt.Sprintf("tab-%s-%t-%d", c.name, deletionFirst, round), s.roles(t)["Member"])
+						folder := s.folder(t, s.project, fmt.Sprintf("Folder %d%d", i, j), "")
+						lists := []node{s.team.list(t, s.project, "First", folder.ID), s.team.list(t, s.project, "Second", folder.ID)}
+						// A purge deletes the views of the first list first, and the end of the account the
+						// oldest ones, which are in the second.
+						views := map[string]itemTab{}
+						for _, list := range []node{lists[1], lists[0]} {
+							in := `"listId":"` + list.ID + `",`
+							views[list.Name] = s.newTab(t, author, "Shared", in+shared)
+							s.arrangeTabs(t, author, in, s.newTab(t, author, "Personal", in))
+						}
+						held := views["Second"]
+						method, path, body := c.change(folder, held)
+						end := request("DELETE", "users/"+authorID, "", a.token, 204)
+						if deletionFirst {
+							meet(t, "saved_views", held.ID, end, request(method, s.path(path), body, s.owner, c.refused))
+						} else {
+							meet(t, "saved_views", held.ID, request(method, s.path(path), body, s.owner, c.status), end)
 						}
 					})
 				}

@@ -1,12 +1,14 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"grindstone/internal/biz"
 )
@@ -33,9 +35,12 @@ var fieldFailures = []struct {
 	{biz.ProjectLeadIneligible, "leadId", "Name a member who can see the project"},
 	{biz.ProjectAssigneeIneligible, "defaultAssigneeId", "Name a member who can see the project"},
 	{biz.UnknownFeatures, "features", "Name every feature once"},
+	{biz.UnstorableDefinition, "definition", "Save at most 64 KiB, and no NUL character"},
+	{biz.ViewWithoutOwner, "visibility", "Nobody is left to whom the view could belong alone"},
 	{biz.AmbiguousPlace, "projectId", "Name at most one of a project, a folder and a list"},
 	{biz.AmbiguousPlace, "folderId", "Name at most one of a project, a folder and a list"},
 	{biz.AmbiguousPlace, "listId", "Name at most one of a project, a folder and a list"},
+	{biz.MisplacedGroupLimit, "groupLimit", "Name groupBy, and neither group nor cursor"},
 	{biz.UnknownParent, "parentId", "Name a folder of the project that you can open"},
 	{biz.AmbiguousCategory, "isStarted", "Set at most one of the flags"},
 	{biz.AmbiguousCategory, "isCompleted", "Set at most one of the flags"},
@@ -62,6 +67,8 @@ var fieldFailures = []struct {
 	{biz.UnknownLabel, "labelIds", "Name labels of the project"},
 	{biz.AssigneeIneligible, "assignees", "Name members who can see the work item"},
 	{biz.UnassignedPrimary, "assignees", "The primary assignee has to be one of them"},
+	{biz.ItemLabelLimit, "labelIds", "A work item has up to 50 labels"},
+	{biz.AssigneeLimit, "assignees", "A work item has up to 50 assignees"},
 	{biz.InvalidStartDate, "startDate", "Write a date as YYYY-MM-DD"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
@@ -107,6 +114,7 @@ var entryLists = map[biz.EntryKind]string{
 	biz.OptionEntry:      "config.options",
 	biz.ActivationEntry:  "fields",
 	biz.SubItemEntry:     "item.children",
+	biz.EditedItemEntry:  "items",
 }
 
 // asViolations returns err, or what it says about fields of the request.
@@ -122,6 +130,12 @@ func asViolations(err error) error {
 	if _, ok := errors.AsType[biz.RefusedTemplateValues](err); ok {
 		prefix = "values."
 	}
+	if _, ok := errors.AsType[biz.RefusedDefinition](err); ok {
+		prefix = "definition."
+	}
+	if _, ok := errors.AsType[biz.RefusedChanges](err); ok {
+		prefix = "changes."
+	}
 	found := violations{}
 	if refused, ok := errors.AsType[biz.RefusedValues](err); ok {
 		addRefusedValues(found, prefix+"customFields", refused)
@@ -130,7 +144,9 @@ func asViolations(err error) error {
 		addRefusedValues(found, "fieldValues", biz.RefusedValues(refused))
 	}
 	if refused, ok := errors.AsType[biz.RefusedQuery](err); ok {
-		addQueryProblems(found, refused)
+		for _, p := range refused {
+			found.add(prefix+p.Position(), queryFailures[p.Failure])
+		}
 	}
 	for _, f := range fieldFailures {
 		if errors.Is(err, f.failure) {
@@ -161,32 +177,23 @@ func addRefusedValues(found violations, member string, refused biz.RefusedValues
 	}
 }
 
-// queryParts are the paths of what a biz.QueryProblem can be about.
-var queryParts = map[biz.QueryPart]string{biz.FilterPart: "filter", biz.SortsPart: "sorts", biz.GroupByPart: "groupBy", biz.GroupPart: "group"}
-
 // queryFailures are what the client is told about a part of a query.
 var queryFailures = map[biz.Failure]string{
-	biz.UnknownQueryField:   "Name a field that you may view",
-	biz.UnsupportedOperator: "Name an operator that the field supports",
-	biz.WrongOperandCount:   "Name as many operands as the operator needs",
-	biz.InvalidOperand:      "Name a value that the field can be compared with",
-	biz.MalformedExpression: "Name exactly one of all, any and condition, with at least one entry",
-	biz.ExpressionTooDeep:   "Put a condition into at most 5 groups",
-	biz.ExpressionTooLarge:  "Name at most 100 conditions",
-	biz.UnsortableField:     "Name a field that has an order",
-	biz.UngroupableField:    "Name a field that has groups",
-	biz.UnknownGroup:        "Name the value of a group of the field in groupBy",
-}
-
-// addQueryProblems names the position of each problem in the request.
-func addQueryProblems(found violations, refused biz.RefusedQuery) {
-	for _, p := range refused {
-		path := queryParts[p.Part]
-		if p.Path != "" {
-			path += "." + p.Path
-		}
-		found.add(path, queryFailures[p.Failure])
-	}
+	biz.UnknownQueryField:       "Name a field that you may view",
+	biz.UnsupportedOperator:     "Name an operator that the field supports",
+	biz.WrongOperandCount:       "Name as many operands as the operator needs",
+	biz.InvalidOperand:          "Name a value that the field can be compared with",
+	biz.MalformedExpression:     "Name exactly one of all, any and condition, with at least one entry",
+	biz.ExpressionTooDeep:       "Put a condition into at most 5 groups",
+	biz.ExpressionTooLarge:      "Name at most 100 conditions",
+	biz.UnsortableField:         "Name a field that has an order",
+	biz.UngroupableField:        "Name a field that has groups",
+	biz.UnknownGroup:            "Name the value of a group of the field in groupBy",
+	biz.UnknownRelationshipKind: "Name a directional kind of relationship of the workspace",
+	biz.MalformedSchedule:       "Name either from and to, or undated as true",
+	biz.InvalidScheduleDay:      "Name a day as YYYY-MM-DD",
+	biz.ReversedSchedule:        "Name a day that is not before from",
+	biz.ScheduleTooLong:         "Name at most 400 days, from and to included",
 }
 
 func describe(err error) problem {
@@ -203,6 +210,9 @@ func describe(err error) problem {
 	}
 	if unconfirmed, ok := errors.AsType[biz.UnconfirmedSubItems](err); ok {
 		p.Details = []detail{{Field: "confirmed", Errors: []string{"Accept the unfinished sub-items"}, UnfinishedSubItems: describeUnfinished(unconfirmed.Unfinished)}}
+	}
+	if refused, ok := errors.AsType[biz.RefusedEdits](err); ok {
+		p.Details = refusedEditDetails(refused)
 	}
 	if unmapped, ok := errors.AsType[biz.UnmappedMove](err); ok {
 		p.Details = unmappedDetails(unmapped)
@@ -227,9 +237,9 @@ func describe(err error) problem {
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
 		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
-		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.StatusEffectMismatch,
+		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
-		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems,
+		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems, biz.WorkItemEditsRefused,
 		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
@@ -290,6 +300,37 @@ func unmappedDetails(unmapped biz.UnmappedMove) []detail {
 		open.add("acceptDiscarded", "Accept what the work items lose")
 	}
 	return open.details()
+}
+
+// editFailures are what the client is told about a work item that stops a change of several,
+// where the failure has no details of its own.
+var editFailures = map[string]string{
+	string(biz.NotFound):         "Name a work item that you can see",
+	string(biz.Forbidden):        "You may not make this change here",
+	string(biz.StatusChanged):    "The status changed after you saw it",
+	string(biz.WorkItemChanged):  "The work item changed after you saw it",
+	string(biz.ProjectArchived):  "The project is archived",
+	string(biz.WorkItemArchived): "The work item is archived",
+}
+
+// refusedEditDetails says of each work item in the request that stops the change what
+// describe would say of it alone.
+func refusedEditDetails(refused biz.RefusedEdits) []detail {
+	var details []detail
+	for _, entry := range refused {
+		at, p := fmt.Sprintf("%s.%d", entryLists[entry.Kind], entry.Index), describe(entry)
+		if len(p.Details) == 0 {
+			p.Details = []detail{{Field: at, Errors: []string{cmp.Or(editFailures[p.Code], p.Message)}}}
+		}
+		for _, d := range p.Details {
+			if d.Field != at && !strings.HasPrefix(d.Field, at+".") {
+				d.Field = at + "." + d.Field
+			}
+			d.Code = p.Code
+			details = append(details, d)
+		}
+	}
+	return details
 }
 
 func describeUnfinished(s biz.UnfinishedSubItems) *unfinishedSubItems {

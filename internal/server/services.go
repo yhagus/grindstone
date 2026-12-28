@@ -24,6 +24,7 @@ type Services struct {
 	Relationships      *service.RelationshipService
 	WorkItemMoves      *service.WorkItemMoveService
 	WorkItemDrafts     *service.WorkItemDraftService
+	SavedViews         *service.SavedViewService
 	WorkItemTemplates  *service.WorkItemTemplateService
 	RelationshipKinds  *service.RelationshipKindService
 	ProjectWorkItems   *service.ProjectWorkItemService

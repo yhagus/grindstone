@@ -241,6 +241,7 @@ var RelationshipKindService_ServiceDesc = grpc.ServiceDesc{
 
 const (
 	RelationshipService_ListRelationships_FullMethodName  = "/api.workspace.v1.RelationshipService/ListRelationships"
+	RelationshipService_QueryWorkItemLinks_FullMethodName = "/api.workspace.v1.RelationshipService/QueryWorkItemLinks"
 	RelationshipService_CreateRelationship_FullMethodName = "/api.workspace.v1.RelationshipService/CreateRelationship"
 	RelationshipService_DeleteRelationship_FullMethodName = "/api.workspace.v1.RelationshipService/DeleteRelationship"
 )
@@ -252,6 +253,9 @@ const (
 // RelationshipService links the work items of a workspace.
 type RelationshipServiceClient interface {
 	ListRelationships(ctx context.Context, in *ListRelationshipsRequest, opts ...grpc.CallOption) (*Relationships, error)
+	// QueryWorkItemLinks reads the links of many work items at once, and changes nothing. It is a
+	// POST because the IDs are too long for an address.
+	QueryWorkItemLinks(ctx context.Context, in *QueryWorkItemLinksRequest, opts ...grpc.CallOption) (*QueryWorkItemLinksResponse, error)
 	CreateRelationship(ctx context.Context, in *CreateRelationshipRequest, opts ...grpc.CallOption) (*RelationshipView, error)
 	DeleteRelationship(ctx context.Context, in *DeleteRelationshipRequest, opts ...grpc.CallOption) (*DeleteRelationshipResponse, error)
 }
@@ -268,6 +272,16 @@ func (c *relationshipServiceClient) ListRelationships(ctx context.Context, in *L
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Relationships)
 	err := c.cc.Invoke(ctx, RelationshipService_ListRelationships_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *relationshipServiceClient) QueryWorkItemLinks(ctx context.Context, in *QueryWorkItemLinksRequest, opts ...grpc.CallOption) (*QueryWorkItemLinksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryWorkItemLinksResponse)
+	err := c.cc.Invoke(ctx, RelationshipService_QueryWorkItemLinks_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -301,6 +315,9 @@ func (c *relationshipServiceClient) DeleteRelationship(ctx context.Context, in *
 // RelationshipService links the work items of a workspace.
 type RelationshipServiceServer interface {
 	ListRelationships(context.Context, *ListRelationshipsRequest) (*Relationships, error)
+	// QueryWorkItemLinks reads the links of many work items at once, and changes nothing. It is a
+	// POST because the IDs are too long for an address.
+	QueryWorkItemLinks(context.Context, *QueryWorkItemLinksRequest) (*QueryWorkItemLinksResponse, error)
 	CreateRelationship(context.Context, *CreateRelationshipRequest) (*RelationshipView, error)
 	DeleteRelationship(context.Context, *DeleteRelationshipRequest) (*DeleteRelationshipResponse, error)
 	mustEmbedUnimplementedRelationshipServiceServer()
@@ -315,6 +332,9 @@ type UnimplementedRelationshipServiceServer struct{}
 
 func (UnimplementedRelationshipServiceServer) ListRelationships(context.Context, *ListRelationshipsRequest) (*Relationships, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListRelationships not implemented")
+}
+func (UnimplementedRelationshipServiceServer) QueryWorkItemLinks(context.Context, *QueryWorkItemLinksRequest) (*QueryWorkItemLinksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method QueryWorkItemLinks not implemented")
 }
 func (UnimplementedRelationshipServiceServer) CreateRelationship(context.Context, *CreateRelationshipRequest) (*RelationshipView, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateRelationship not implemented")
@@ -357,6 +377,24 @@ func _RelationshipService_ListRelationships_Handler(srv interface{}, ctx context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(RelationshipServiceServer).ListRelationships(ctx, req.(*ListRelationshipsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _RelationshipService_QueryWorkItemLinks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryWorkItemLinksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RelationshipServiceServer).QueryWorkItemLinks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RelationshipService_QueryWorkItemLinks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RelationshipServiceServer).QueryWorkItemLinks(ctx, req.(*QueryWorkItemLinksRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -407,6 +445,10 @@ var RelationshipService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListRelationships",
 			Handler:    _RelationshipService_ListRelationships_Handler,
+		},
+		{
+			MethodName: "QueryWorkItemLinks",
+			Handler:    _RelationshipService_QueryWorkItemLinks_Handler,
 		},
 		{
 			MethodName: "CreateRelationship",

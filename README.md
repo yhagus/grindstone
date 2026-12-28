@@ -911,7 +911,7 @@ A work item belongs to one list and has a key that is unique in its project, suc
   parent. Every change of it answers 409 `WORK_ITEM_ARCHIVED`, except a deletion, a status that changes with the workflow
   and a move of its parent to another project.
 - A display is personal, for each workspace, and ends with the membership. `presentation` is `panel`, `modal` or `page`.
-  `propertyOrder` has up to 250 keys, and one that names no property is left out of the answer. `collapsedSections` has up to 50
+  `propertyOrder` has up to 250 keys of fields, `status.effect` included, and one that names no property is left out of the answer. `collapsedSections` has up to 50
   names of the web application.
 - Start a query for work items at `VisibleRecords` with `workItemAccess` in `internal/data/work_item.go`, so that counts and
   pages hold nothing that the caller may not view.
@@ -945,6 +945,28 @@ left out:
 The answer has `items` as the list of work items shows them, `total`, `groups` with a `value` and `count` each, and `nextCursor`
 unless it is the last page. The next page is the same request with that as `cursor`.
 
+To show custom fields too, and to fill groups without one request for each, add these members:
+
+```json
+{"groupBy": "status", "groupLimit": 20, "fields": ["environment", "related"]}
+```
+
+```json
+{
+  "items": [],
+  "total": 31,
+  "groups": [
+    {
+      "value": "<status ID>",
+      "count": 30,
+      "items": [{"id": "<work item ID>", "key": "ATL-142", "customFields": {"environment": null, "related": ["<work item ID>"]}}],
+      "nextCursor": "<cursor>"
+    }
+  ],
+  "references": [{"id": "<work item ID>", "key": "ATL-7", "title": "Sign in fails"}]
+}
+```
+
 - The place is at most one of `projectId`, `folderId`, which includes everything below the folder, and `listId`. `query` and
   `archived` are those of the list.
 - A node of `filter` is one of `all`, `any` and `condition`. A condition can be inside up to 5 groups, and there can be 100.
@@ -972,12 +994,126 @@ unless it is the last page. The next page is the same request with that as `curs
   tell it: such values come last either way like missing ones, and their groups follow the named ones by ID.
 - `groupBy` counts the work items by any field but texts, numbers and moments. One with several labels or people is in each of their
   groups, and `total` counts it once. `group` with the `value` of one shows only its items, and leaves `total` and `groups` as they are.
-- A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and
-  every count. So does a reference to a work item that they may not view.
-- 400 `VALIDATION_FAILED` names everything that is wrong at its position, such as `filter.all.1.any.0.condition.field`. A field that
+- `groupLimit`, up to 100, gives each of the first 50 groups its first `items`, and a `nextCursor` when more follow, which continues the same query
+  with the `value` as `group`. The other groups have only their `count`. The `items` beside `groups` are empty then, and `limit`
+  counts for nothing. It needs `groupBy`, and neither `group` nor `cursor`.
+- `schedule` keeps the work items with a place in some days, and is either `{"from": "2026-03-01", "to": "2026-03-31"}`, both included and at
+  most 400 days, or `{"undated": true}`. A work item is on every day from its start to its due date, or on the day of the only date. One without
+  either is undated.
+- `itemIds` are 1 to 100 work items, and the query finds no others. One that does not match, that is gone or that the caller may not view is just
+  missing. After a [live update](#live-updates) this tells which of the changed ones are in a view now.
+- Both narrow the query like `filter`: for `total`, `groups` and every page, and together with all other members.
+- `fields` are the keys of up to 50 custom fields. Each work item then has `customFields` with these as `GET …/work-items/{itemId}` shows
+  them: `null` for no value, and none that the caller may not view there or that the list does not enable, unless it has a value. `editableFields` includes
+  those of them that the caller may change. `references` names the work items in the values. The names of people are those of the members,
+  and the names of options are in the definition of the field.
+- A field that the caller may not view on a work item counts as having no value there, in the filter, the schedule, the order, the groups and
+  every count. With a hidden start date a work item is only on the day when it is due, and with both dates hidden it is undated. So does a reference to a work item that they may not view.
+- 400 `VALIDATION_FAILED` names everything that is wrong at its position, such as `filter.all.1.any.0.condition.field` or `fields.0`. A field that
   does not exist, that was deleted and that the caller may view nowhere get the same answer there. `operator` and `operands.0` stand for an
-  operator that the field does not have and a value that it cannot have.
-- `cursor` belongs to one caller and one query. Only `limit` may differ. Any other one fails on `cursor`.
+  operator that the field does not have and a value that it cannot have. A wrong range fails on `schedule`, `schedule.from` or `schedule.to`.
+- `cursor` belongs to one caller and one query. Only `limit` and `fields` may differ. Any other one fails on `cursor`.
+
+#### Saved views
+
+A saved view is a tab over the work items of the workspace, a project, a folder or a list. It holds a
+[query](#queries-of-work-items) and how to show the result, never work items, and gives access to none. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/work-item-views?listId=<list ID>` | Reaching the place | Lists the shared views there and those of the caller, in the order of the caller |
+| `POST …/work-item-views` with `{"listId": "<list ID>", "name": "Urgent", "visibility": "shared", "layout": "board", "definition": {"groupBy": "status"}}` | Reaching the place | Adds a view, a personal one without `visibility` |
+| `GET …/work-item-views/{viewId}` | Finding it | Shows a view |
+| `PATCH …/work-item-views/{viewId}` with `{"updatedAt": "<updatedAt>", "name": "Now"}` | Being the owner, or for a shared one `workspace.update`, `project.update`, `folder.update` or `list.update` at its place | Changes the given fields. `definition` replaces the whole former one |
+| `POST …/work-item-views/{viewId}/duplicate` with `{"name": "Mine"}` | Finding it | Adds an independent personal copy to the same place |
+| `DELETE …/work-item-views/{viewId}` | That of a change | Deletes the view for everybody |
+| `PUT …/work-item-views/order` with `{"listId": "<list ID>", "ids": ["<view ID>"]}` | Reaching the place | Arranges the tabs of the place for the caller alone |
+
+- The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder
+  or list that moves takes its views along, and the access to them follows. A place that the caller does not reach
+  answers 404, also when they can view a single work item there. Every member reaches the workspace.
+- `visibility` is `personal` or `shared`, and `layout` is `list`, `board`, `calendar`, `spreadsheet`, `gantt` or `timeline`. Nobody but
+  its owner can find a personal view, whatever they hold. `canEdit` says whether the caller may change the view.
+- `definition` has the members `query`, `archived`, `filter`, `sorts` and `groupBy` of a query, and `properties`, the keys of the fields to
+  show in their order, which are those of a query. Without `properties` the layout decides. `me` and relative dates stay as they are, so a view means something
+  else for each viewer. Send these members with the place to `work-item-query` to get its work items.
+- `options` in the definition has the settings of single layouts. Each member can be left out, and stays while the view has another layout:
+
+| Member | Holds |
+| --- | --- |
+| `"spreadsheet": {"columnWidths": {"title": 300}}` | Widths of 60 to 800 pixels by the key of a field, as in `properties` |
+| `"calendar": {"scale": "month"}` | `month` or `week` |
+| `"gantt": {"scale": "week", "links": [{"kindId": "<kind ID>", "first": "outward"}]}` | `day`, `week` or `month`, and the directional [kinds](#relationships) to draw, each once |
+| `"timeline": {"scale": "month"}` | `week`, `month` or `quarter`. The rows are the groups of `groupBy` |
+
+- `first` is the end that comes first in time: `outward` for the work item that reads the `name` of the kind. Without `links` the client chooses: of
+  the kinds of a new workspace it draws the one with the `outwardKey` `blocks`, `outward` first, and the one with `depends_on`, `inward` first. These keys stay
+  when somebody renames the kinds. An empty `links` draws none.
+- A definition is validated when it is saved: 400 `VALIDATION_FAILED` on positions such as
+  `definition.filter.all.0.condition.field`, `definition.sorts.0.field`, `definition.groupBy`, `definition.properties.0`, `definition.options.spreadsheet.columnWidths.cost`
+  and `definition.options.gantt.links.0.kindId`, and on `definition` for more than 64 KiB.
+- What a view names can be gone later, or hidden from another viewer. `problems` lists the positions that the caller cannot use now,
+  without telling these two apart. The definition stays whole, and its query fails while a problem is in `filter`, `sorts` or `groupBy`. An
+  edit may leave such a part as it is or take it away, so a view can be renamed and repaired one part at a time. Anything that is new or
+  different has to be possible.
+- Views that the caller did not arrange come last, the oldest first. An order ignores IDs of views that the caller does not find.
+- Somebody else who ends the sharing leaves the view to its owner. That answers 400 `VALIDATION_FAILED` on `visibility` when
+  the owner left the workspace. Personal views and orders end with the membership. Shared views stay, and have no `owner` once the account is deleted.
+- The Trash hides the views of a place and brings them back with it, and a purge deletes them. In an archived project every
+  change but an order answers 409 `PROJECT_ARCHIVED`.
+- A view can be added while the caller finds fewer than 100 in the place, and it has up to 100 shared ones. The conflict of an edit is 409
+  `SAVED_VIEW_CHANGED`. The [audit trail](#audit-records) records changes of shared views, but nothing about personal ones.
+
+#### Live updates
+
+`GET /api/v1/live` opens a WebSocket that tells a client what to read again. It carries IDs and never values: the client
+reads those through the operations above, which apply its rights. Every message is a JSON object with a `type`.
+
+| The client sends | The server answers |
+| --- | --- |
+| `{"type":"authenticate","accessToken":"<access token>"}`, within 5 seconds and before anything else | `{"type":"ready"}` |
+| `{"type":"subscribe","workspaceId":"<workspace ID>"}` | `{"type":"subscribed","workspaceId":"…"}`, or `{"type":"refused","workspaceId":"…"}` for a workspace where the caller is no member who acts as Staff, and for a sixth one. Both repeat the ID as the client wrote it, and so do later messages |
+| `{"type":"unsubscribe","workspaceId":"<workspace ID>"}` | Nothing |
+
+| The server sends | When |
+| --- | --- |
+| `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
+| `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields or catalogs changed, more than 100 work items did at once, those that show them included, or messages were lost |
+| `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
+
+- Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
+  one, and one message can stand for several changes. After a reconnect, read everything again.
+- A work item is in `changed` as well when it shows another one that got a new title or key, went to the Trash or came back:
+  its parent, or one in a custom field.
+- A client may send 60 messages at once, and one more for each second that passes. One that sends more is closed with 4429.
+  Subscribing again to a workspace changes nothing and is answered with `subscribed`.
+- Send `authenticate` with a new access token before the former one expires. The answer is `ready` again and the subscriptions stay.
+  The token has to belong to the same session and identity.
+- The access token belongs in that message only. The address, headers and logs never hold it. A browser page needs an origin that may
+  [call the API](#one-address-or-two-hosts), or gets 403.
+- Rights count as they are in the database when a message is sent. Whoever loses a grant gets `refresh`, and nothing more
+  about what it covered. While Redis or the database does not answer, nothing is sent.
+- A message has at most 16 KiB. The server pings every 25 seconds.
+
+| Close code | Meaning | What a client does |
+| --- | --- | --- |
+| 4400 | A message is no JSON or has an unknown type | Nothing: this is a mistake in the client |
+| 4401 | No valid access token in time, it expired, or it belongs to another session or identity | Refresh the token and connect again |
+| 4403 | The session ended, changed its identity, or lost the account | Connect again only with a token issued afterwards |
+| 4408 | The client reads too slowly. One that reads nothing for 5 seconds loses the connection without a code | Connect again |
+| 4429 | The user has 20 connections to this replica, or this one sent too many messages | Close another connection or send less, and connect again after a minute |
+| 4503 | The server stops, or cannot reach Redis or the database | Connect again after a growing, random delay |
+| 1009 | A message is too long | Nothing, as for 4400 |
+
+Every API replica and worker announces its changes in the Redis channel `live:changes` once they are committed, and every API replica
+listens there. Who may view a work item is read from the database when a replica delivers the change, not when it is announced.
+`recordingPool` in `internal/data/recording.go` sees each statement of the application. An operation that writes
+a table which `tableEffects` does not list there causes a `refresh`, so describe a change more precisely where that is too much. One that
+changes sessions names them with `noteSessions`, or else every replica checks all of its connections. A
+new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. Changes made with `psql` announce
+nothing.
 
 #### Drafts and templates
 
@@ -1009,6 +1145,40 @@ gives a right. The paths follow `/api/v1/workspaces/{workspaceId}`.
 - The conflicts of an edit are 409 `WORK_ITEM_DRAFT_CHANGED` and `WORK_ITEM_TEMPLATE_CHANGED`. The
   [audit trail](#audit-records) records changes of templates, but not of drafts.
 
+#### Changes of several work items
+
+Up to 100 work items of any lists and projects get the same changes together, all or none. The path follows
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `POST …/work-item-edits` with `{"items": [{"id": "<item ID>", "updatedAt": "<updatedAt>", "expectedStatusId": "<status ID>"}], "changes": {"priorityId": "<priority ID>"}}` | That of the same change of each work item | Changes the given fields of all |
+
+- `changes` takes what a change of one work item does, custom fields, `statusId` and `confirmed` included. `expectedStatusId` belongs
+  to each work item and is only needed with `statusId`.
+- `labelIds` and `assignees` name the only ones afterwards. `addLabelIds`, `removeLabelIds`, `addAssigneeIds` and `removeAssigneeIds` leave
+  the others alone instead. A work item has up to 50 of each. The primary assignee cannot go unless `primaryAssigneeId` names another one or nobody.
+- Each work item is judged on its state before all of the changes. Only a sub-item that gets the status in the same request counts with
+  it, so a parent can be completed together with its sub-items, in any order and at any depth. This needs `work_item.view` on both, and
+  a sub-item that cannot change itself does not count: its parent then names its unfinished sub-items as well.
+- The reply has the work items in `items` in the order of the request, and in `changedCount` how many are different now. Each of those has
+  an entry of its own in its history.
+- A work item that cannot change stops all with 409 `WORK_ITEM_EDITS_REFUSED`. `details` names every one of them by its position from 0, such
+  as `items.2` or `items.2.typeId`, with the `errorCode` that its change alone would get. One that the caller may not view is `NOT_FOUND`,
+  like one that does not exist. The [audit trail](#audit-records) records which ones were forbidden.
+
+```json
+{
+  "statusCode": 409,
+  "errorCode": "WORK_ITEM_EDITS_REFUSED",
+  "message": "Conflict",
+  "details": [
+    {"field": "items.0", "errors": ["You may not make this change here"], "errorCode": "AUTH_FORBIDDEN"},
+    {"field": "items.2.typeId", "errors": ["Name a type that the project offers"], "errorCode": "VALIDATION_FAILED"}
+  ]
+}
+```
+
 #### Relationships
 
 A relationship links two work items of a workspace, also of different projects. It moves nothing and gives nobody access.
@@ -1029,6 +1199,18 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`.
   that each reads. Who may not view the other work item sees `{"isHidden": true}` in its place.
 - While one of the two is in the [Trash](#trash), the relationship is not there and meets no requirement. It returns with the
   work item, and a purge ends it.
+
+`POST /api/v1/workspaces/{workspaceId}/work-item-link-query` with `{"itemIds": ["<item ID>"]}` reads the links of up to 500 work items at once, for
+every member:
+
+```json
+[{"id": "<relationship ID>", "kindId": "<kind ID>", "fromId": "<item ID>", "toId": "<other item ID>", "canDelete": true}]
+```
+
+- The answer has the links of directional kinds with at least one of the work items at an end, each once and the oldest first. `fromId` reads the
+  `name` of the kind and `toId` the `inverseName`.
+- A link is there only when the caller may view both work items and neither is in the Trash. Nothing tells of the others, not even a number, and
+  an unknown ID is ignored. The other end can be in another project or archived. A [query](#queries-of-work-items) with `itemIds` shows it.
 
 #### Sub-items
 
@@ -1371,7 +1553,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `DB_PASSWORD` | required secret | Database password |
 | `DB_SSLMODE` | `disable` | Database TLS; production refuses `disable` except over loopback and for the bundled database |
 | `DB_BUNDLED` | `false` | Whether the database is the container of `compose.deploy.local.yaml`, which sets it |
-| `REDIS_ADDR` | `127.0.0.1:6379` | Redis host:port for revocation, throttling, cache and jobs |
+| `REDIS_ADDR` | `127.0.0.1:6379` | Redis host:port for revocation, throttling, cache, jobs and live updates |
 | `SEED_ADMIN_EMAIL` | none | Administrator that `make db-seed` creates |
 | `SEED_ADMIN_PASSWORD` | required secret for seeding | Initial administrator password, 8–128 characters |
 | `ACCESS_TOKEN_TTL` | `15m` | Access token lifetime |
@@ -1428,7 +1610,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, work item template, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, work item template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -1437,9 +1619,9 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as
@@ -1548,7 +1730,8 @@ Every HTTP and gRPC response carries an `X-Request-ID` (a valid one sent
 by the caller is kept). Log lines written with a request or job context
 include `request_id`, `trace_id` and `span_id`, and incoming W3C
 `traceparent` headers continue the caller's trace. No telemetry backend
-is needed to start.
+is needed to start. A connection for [live updates](#live-updates) counts as one short request
+of the operation `live`, and its end is a debug line.
 
 Set OTEL_EXPORTER_OTLP_ENDPOINT to an OTLP/HTTP collector to export
 traces; it is empty, so disabled, by default. The standard `OTEL_*`

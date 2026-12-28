@@ -1,8 +1,9 @@
 /**
  * The dialogs that a command can open, wherever their buttons are. "leave" asks about unsaved edits.
- * "move-item" moves the open work item, and "move-items" those chosen in a list. The same holds for the names
+ * "move-item" moves the open work item, and "move-items" those chosen in a list, which "edit-items" changes. The same holds for the names
  * that start with a `WorkItemTask`. Open "tree" with `openTreeDialog()` of `useTreeDialog()`, which says what it is about,
- * and "create-work-item" with `openCreation()` of `useWorkItemCreation()`.
+ * and "create-work-item" with `openCreation()` of `useWorkItemCreation()`. "saved-view" is what
+ * `<WorkItemViewDialog>` asks about the tabs of a list.
  */
 export type FrameDialog =
   | "commands"
@@ -12,8 +13,10 @@ export type FrameDialog =
   | "leave"
   | "tree"
   | "create-work-item"
+  | "saved-view"
   | "move-item"
   | "move-items"
+  | "edit-items"
   | `${WorkItemTask}-${"item" | "items"}`;
 
 interface FrameDialogs {

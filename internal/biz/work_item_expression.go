@@ -153,14 +153,21 @@ type ResolvedCondition struct {
 // and moments as RFC 3339 writes them for a QueriedMoment.
 type Period struct{ From, To string }
 
-// QueryPart is a member of a WorkItemQuery that can be refused.
+// QueryPart is a member of a WorkItemQuery or SavedViewDefinition that can be refused, by its
+// name in the API.
 type QueryPart string
 
 const (
-	FilterPart  QueryPart = "filter"
-	SortsPart   QueryPart = "sorts"
-	GroupByPart QueryPart = "group by"
-	GroupPart   QueryPart = "group"
+	FilterPart QueryPart = "filter"
+	// SchedulePart has the paths from and to.
+	SchedulePart QueryPart = "schedule"
+	SortsPart    QueryPart = "sorts"
+	GroupByPart  QueryPart = "groupBy"
+	GroupPart    QueryPart = "group"
+	FieldsPart   QueryPart = "fields"
+	// PropertiesPart and OptionsPart are only in a SavedViewDefinition.
+	PropertiesPart QueryPart = "properties"
+	OptionsPart    QueryPart = "options"
 )
 
 // QueryProblem is one thing that is wrong with a query.
@@ -172,6 +179,9 @@ type QueryProblem struct {
 	Failure Failure
 }
 
+// Position leads to the problem from the query, such as filter.all.0.condition.field.
+func (p QueryProblem) Position() string { return below(string(p.Part), p.Path) }
+
 // RefusedQuery is everything that is wrong with a query. UnknownQueryField among it says the
 // same about a field that is not there, that is gone and that the viewer may view nowhere.
 type RefusedQuery []QueryProblem
@@ -179,7 +189,7 @@ type RefusedQuery []QueryProblem
 func (r RefusedQuery) Error() string {
 	problems := make([]string, len(r))
 	for i, p := range r {
-		problems[i] = string(p.Part) + " " + p.Path + ": " + p.Failure.Error()
+		problems[i] = p.Position() + ": " + p.Failure.Error()
 	}
 	return strings.Join(problems, ", ")
 }
@@ -218,12 +228,9 @@ func (r *expressionResolver) refuse(path string, failure Failure) {
 	r.problems = append(r.problems, QueryProblem{FilterPart, path, failure})
 }
 
-// below returns the path of a member of what is at path.
+// below returns the path of a member of what is at path. Either can be empty.
 func below(path string, members ...string) string {
-	if path != "" {
-		members = append([]string{path}, members...)
-	}
-	return strings.Join(members, ".")
+	return strings.Trim(path+"."+strings.Join(members, "."), ".")
 }
 
 // node resolves e, which has as many groups around it as groups says.

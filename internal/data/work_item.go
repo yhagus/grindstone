@@ -138,7 +138,7 @@ func takeWorkItem(db *gorm.DB, condition string, args ...any) (biz.WorkItem, err
 	if len(found) == 0 {
 		return biz.WorkItem{}, biz.NotFound
 	}
-	return found[0], fillCustomFields(db, found[:1])
+	return found[0], fillCustomFields(db, found[:1], nil)
 }
 
 // WithWorkItemSnapshot implements biz.WorkItemRepo.
@@ -272,6 +272,7 @@ func (w workspaceWriter) InsertWorkItem(ctx context.Context, i biz.WorkItem) err
 	if err != nil {
 		return err
 	}
+	recordOf(tx).noteItems(i.ID)
 	row := newWorkItemRow(i)
 	if err := tx.Create(&row).Error; err != nil {
 		return err
@@ -284,6 +285,18 @@ func (w workspaceWriter) InsertWorkItem(ctx context.Context, i biz.WorkItem) err
 
 func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem) error {
 	tx := w.tx.WithContext(ctx)
+	if err := noteItemsBefore(ctx, tx, i.ID); err != nil {
+		return err
+	}
+	var former string
+	if err := tx.Model(&workItem{}).Where("workspace_id = ? AND id = ?", i.WorkspaceID, i.ID).Pluck("title", &former).Error; err != nil {
+		return err
+	}
+	if former != i.Title {
+		if err := noteItemsShowing(tx, i.WorkspaceID, i.ID); err != nil {
+			return err
+		}
+	}
 	row := newWorkItemRow(i)
 	changes := map[string]any{"status_id": row.StatusID, "type_id": row.TypeID, "priority_id": row.PriorityID, "title": row.Title, "description": row.Description,
 		"start_date": row.StartDate, "due_date": row.DueDate, "review_link": row.ReviewLink, "updated_at": nextUpdate()}

@@ -207,7 +207,10 @@ type SubmittedTransition struct {
 	// ExpectedStatusID is the status that the actor saw.
 	ExpectedStatusID, ToStatusID string
 	Item                         TransitionItem
-	Confirmed                    bool
+	// Along are the IDs of work items that get ToStatusID in the same transaction. Those among
+	// the sub-items count as if they had it already, which the answer can tell the actor.
+	Along     []string
+	Confirmed bool
 }
 
 // RequireTransition returns the next status when the actor may make the change now, whatever
@@ -249,6 +252,13 @@ func RequireTransition(ctx context.Context, r transitionReader, actor Actor, wor
 	if err != nil {
 		return WorkflowStatus{}, err
 	}
+	to, _ := wf.status(t.ToStatusID)
+	t.Item.SubItems = slices.Clone(t.Item.SubItems)
+	for n, s := range t.Item.SubItems {
+		if slices.Contains(t.Along, s.ID) {
+			t.Item.SubItems[n].Effect = to.Effect
+		}
+	}
 	check := wf.decideTransition(rights, t.StatusID, t.ToStatusID, t.Item, t.Confirmed)
 	if !check.HasTransition || !check.Granted {
 		return WorkflowStatus{}, Forbidden
@@ -258,7 +268,6 @@ func RequireTransition(ctx context.Context, r transitionReader, actor Actor, wor
 	}
 	switch check.Outcome {
 	case TransitionAllowed:
-		to, _ := wf.status(t.ToStatusID)
 		return to, nil
 	case NeedsConfirmation:
 		unfinished, err := readUnfinished(ctx, r, actor, workspaceID, rights, check.Unfinished)

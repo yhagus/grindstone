@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
+import { workItemEditMessages } from "~/messages/workItemEdits";
 import { workItemMoveMessages } from "~/messages/workItemMoves";
 import { workItemTaskMessages } from "~/messages/workItemTasks";
 
@@ -9,8 +10,10 @@ import { workItemTaskMessages } from "~/messages/workItemTasks";
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
+  /** Where the list is. */
+  place: QueryPlace;
   selection: WorkItemSelection;
-  /** The work items on the open page of the list that can be chosen. */
+  /** The loaded work items of the list that can be chosen. */
   selectable: readonly WorkItem[];
   rights: WorkItemRights;
   /** The one that is open beside the list, whose edits are saved first. */
@@ -22,6 +25,8 @@ const emit = defineEmits<{ changed: [] }>();
 
 const messages = useMessages(workItemMoveMessages);
 const taskTexts = useMessages(workItemTaskMessages);
+const editTexts = useMessages(workItemEditMessages);
+const { canEditProperty } = useWorkItemContext();
 const { tree } = useWorkspaceTree();
 const { showDialog } = useFrameDialogs();
 const pageId = useId();
@@ -29,9 +34,29 @@ const { chosen, isChosen, isFull, goneKeys, setChosen, clear, update, refresh } 
 
 const outcome = shallowRef<MoveOutcome>();
 const taskOutcome = shallowRef<TaskOutcome>();
+/** What came of the last edit of several, which leaves them chosen, and those that it went on without. */
+const editOutcome = shallowRef<{ result: EditOutcome; leftOut: readonly WorkItem[] }>();
+const editText = computed(() => {
+  if (!editOutcome.value) return "";
+  const { result, leftOut } = editOutcome.value;
+  const { done, same, leftOut: notChanged } = editTexts.value;
+  const sameCount = result.items.length - result.changedCount;
+  return [
+    done(result.changedCount),
+    sameCount > 0 && same(sameCount),
+    leftOut.length > 0 && notChanged(leftOut.map(({ key }) => key).join(", ")),
+  ]
+    .filter(Boolean)
+    .join(" ");
+});
+const canEditAny = computed(() =>
+  chosen.value.some((item) => isBulkEditable(item, canEditProperty)),
+);
 const immovable = computed(() => chosen.value.filter((item) => !canMoveItem(tree.value, item)));
 const isPageChosen = computed({
-  get: () => props.selectable.length > 0 && props.selectable.every(({ id }) => isChosen(id)),
+  get: () =>
+    props.selectable.length > 0 &&
+    (isFull.value || props.selectable.every(({ id }) => isChosen(id))),
   set: (isChosenNow) => setChosen(props.selectable, isChosenNow),
 });
 const openKey = computed(() => props.openItem?.item.value?.key ?? "");
@@ -48,6 +73,7 @@ const isNothingPossible = computed(
   () =>
     chosen.value.length > 0 &&
     offeredTasks.value.length === 0 &&
+    !canEditAny.value &&
     immovable.value.length === chosen.value.length,
 );
 
@@ -56,6 +82,7 @@ watch(chosen, (items, before) => {
   // Those that a task left behind say nothing new.
   const isAnyAdded = items.some((item) => !before.some(({ id }) => id === item.id));
   if (isAnyAdded) taskOutcome.value = undefined;
+  if (isAnyAdded || items.length === 0) editOutcome.value = undefined;
 });
 
 async function finishSaving(): Promise<void> {
@@ -65,23 +92,35 @@ async function finishSaving(): Promise<void> {
   if (props.openItem.item.value) update(props.openItem.item.value);
 }
 
-async function refreshAll(): Promise<void> {
-  await Promise.all([refresh(), props.openItem?.reload()]);
+async function refreshAll(itemIds?: readonly string[]): Promise<void> {
+  await Promise.all([refresh(itemIds), props.openItem?.reload()]);
   emit("changed");
 }
 
 async function finishMove(result: MoveOutcome): Promise<void> {
   clear();
   taskOutcome.value = undefined;
+  editOutcome.value = undefined;
   outcome.value = result;
   emit("changed");
   // It can have moved too, also as a sub-item.
   await props.openItem?.reload();
 }
 
+function finishEdit(result: EditOutcome, leftOut: readonly WorkItem[]): void {
+  // One that the user may not view any more has no key.
+  for (const item of result.items) if (item.key) update(item);
+  outcome.value = undefined;
+  taskOutcome.value = undefined;
+  editOutcome.value = { result, leftOut };
+  emit("changed");
+  void props.openItem?.reload();
+}
+
 function finishTask(result: TaskOutcome): void {
   setChosen([...result.done, ...result.gone], false);
   outcome.value = undefined;
+  editOutcome.value = undefined;
   taskOutcome.value = result;
   emit("changed");
   // It can have gone along, as a sub-item.
@@ -109,6 +148,17 @@ function finishTask(result: TaskOutcome): void {
       <template v-if="isFull">{{ messages.selection.full(MOST_CHOSEN_ITEMS) }}</template>
     </p>
     <div v-if="chosen.length > 0" class="flex flex-wrap gap-2">
+      <Button
+        v-if="canEditAny"
+        type="button"
+        variant="outline"
+        size="sm"
+        class="touch-target"
+        aria-haspopup="dialog"
+        @click="showDialog('edit-items')"
+      >
+        {{ editTexts.open }}
+      </Button>
       <Button
         v-if="immovable.length < chosen.length"
         type="button"
@@ -140,7 +190,21 @@ function finishTask(result: TaskOutcome): void {
   <p v-if="goneKeys.length > 0" role="status" class="text-sm wrap-anywhere">
     {{ messages.selection.gone(goneKeys.join(", ")) }}
   </p>
+  <p role="status" class="text-sm wrap-anywhere" :class="{ 'sr-only': !editText }">
+    {{ editText }}
+  </p>
   <WorkItemMoveNotice :outcome="outcome" />
+  <WorkItemBulkEdit
+    :workspace-id="workspace.id"
+    :place="place"
+    :items="chosen"
+    :has-unsaved-input="hasUnsavedInput"
+    :unsaved-text="taskTexts.unsavedOpen(openKey)"
+    :finish-saving="finishSaving"
+    :refresh="refreshAll"
+    :finish="finishEdit"
+    @leave-out="setChosen($event, false)"
+  />
   <WorkItemTaskNotice
     :workspace-id="workspace.id"
     :workspace-slug="workspace.slug"

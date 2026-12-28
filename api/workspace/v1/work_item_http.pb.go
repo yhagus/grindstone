@@ -30,6 +30,7 @@ const OperationWorkItemServiceListWorkItems = "/api.workspace.v1.WorkItemService
 const OperationWorkItemServiceQueryWorkItems = "/api.workspace.v1.WorkItemService/QueryWorkItems"
 const OperationWorkItemServiceUnarchiveWorkItem = "/api.workspace.v1.WorkItemService/UnarchiveWorkItem"
 const OperationWorkItemServiceUpdateWorkItem = "/api.workspace.v1.WorkItemService/UpdateWorkItem"
+const OperationWorkItemServiceUpdateWorkItems = "/api.workspace.v1.WorkItemService/UpdateWorkItems"
 
 type WorkItemServiceHTTPServer interface {
 	// ArchiveWorkItem ArchiveWorkItem sets a work item aside with every sub-item that is not archived yet.
@@ -50,6 +51,8 @@ type WorkItemServiceHTTPServer interface {
 	// UnarchiveWorkItem UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.
 	UnarchiveWorkItem(context.Context, *UnarchiveWorkItemRequest) (*WorkItemView, error)
 	UpdateWorkItem(context.Context, *UpdateWorkItemRequest) (*WorkItemView, error)
+	// UpdateWorkItems UpdateWorkItems makes the same changes to several work items, all or none.
+	UpdateWorkItems(context.Context, *UpdateWorkItemsRequest) (*UpdateWorkItemsResponse, error)
 }
 
 func RegisterWorkItemServiceHTTPServer(s *http.Server, srv WorkItemServiceHTTPServer) {
@@ -62,6 +65,7 @@ func RegisterWorkItemServiceHTTPServer(s *http.Server, srv WorkItemServiceHTTPSe
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}", _WorkItemService_GetWorkItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-item-addresses/{key}", _WorkItemService_FindWorkItem0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}", _WorkItemService_UpdateWorkItem0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-item-edits", _WorkItemService_UpdateWorkItems0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/parent", _WorkItemService_ChangeWorkItemParent0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/archive", _WorkItemService_ArchiveWorkItem0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/unarchive", _WorkItemService_UnarchiveWorkItem0_HTTP_Handler(srv))
@@ -245,6 +249,28 @@ func _WorkItemService_UpdateWorkItem0_HTTP_Handler(srv WorkItemServiceHTTPServer
 	}
 }
 
+func _WorkItemService_UpdateWorkItems0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in UpdateWorkItemsRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkItemServiceUpdateWorkItems)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.UpdateWorkItems(ctx, req.(*UpdateWorkItemsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*UpdateWorkItemsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _WorkItemService_ChangeWorkItemParent0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ChangeWorkItemParentRequest
@@ -374,6 +400,8 @@ type WorkItemServiceHTTPClient interface {
 	// UnarchiveWorkItem UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.
 	UnarchiveWorkItem(ctx context.Context, req *UnarchiveWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	UpdateWorkItem(ctx context.Context, req *UpdateWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
+	// UpdateWorkItems UpdateWorkItems makes the same changes to several work items, all or none.
+	UpdateWorkItems(ctx context.Context, req *UpdateWorkItemsRequest, opts ...http.CallOption) (rsp *UpdateWorkItemsResponse, err error)
 }
 
 type WorkItemServiceHTTPClientImpl struct {
@@ -597,6 +625,24 @@ func (c *WorkItemServiceHTTPClientImpl) UpdateWorkItem(ctx context.Context, in *
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "PATCH", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UpdateWorkItems UpdateWorkItems makes the same changes to several work items, all or none.
+func (c *WorkItemServiceHTTPClientImpl) UpdateWorkItems(ctx context.Context, in *UpdateWorkItemsRequest, opts ...http.CallOption) (*UpdateWorkItemsResponse, error) {
+	var out UpdateWorkItemsResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/work-item-edits"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkItemServiceUpdateWorkItems),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

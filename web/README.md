@@ -341,7 +341,13 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 - `/atlas/projects/WEB/cycles` lists the cycles of a project by state, plans new ones and holds the setting for parallel cycles. `/atlas/projects/WEB/cycles/<id>` is the page of one. `useCycles()`, `useCycle()`, `useCycleMembership()` and `useCycleSettings()` hold the requests, and `useCycleRefusals()` explains what the API refuses.
 - Somebody who reaches only a folder of a project knows neither its name nor its identifier. For them, the address has the ID of the project instead, and only the pages with `definePageMeta({ isOpenToPart: true })` open. These pages take a `PlanningProject`. For everybody else, such an address changes to the one with the identifier.
 - `<PlannedItems>` shows the work items of something with which a project plans, adds several from any list and takes them out. It knows nothing of cycles: the page gives it the requests, the key of the field that somebody has to be able to edit, and the texts of refusals.
-- `<WorkItemCyclesProperty>` shows the cycles in the editor of a work item. Its changes are requests of their own, through `changeBeside()`, and no edit of a field.
+- `<WorkItemCyclesProperty>` shows the cycles in the editor of a work item. `<WorkItemPlansProperty>` and `<WorkItemPlanAddition>` hold what it shares with the modules. Their changes are requests of their own, through `changeBeside()`, and no edit of a field.
+
+### Modules
+
+- `/atlas/projects/WEB/modules` lists the modules of a project and creates new ones. `?show=archived` lists the archived ones instead. `/atlas/projects/WEB/modules/<id>` is the page of one. `useModules()`, `useModule()` and `useModuleMembership()` hold the requests, and `useModuleRefusals()` explains what the API refuses.
+- The page of an archived module is read-only until somebody with `module.manage` restores it. An open form stays when somebody else archives the module, so that its input is not lost.
+- Modules use `<PlannedItems>`, a `PlanningProject` and `isOpenToPart` as [cycles](#cycles) do.
 
 ### Custom fields
 

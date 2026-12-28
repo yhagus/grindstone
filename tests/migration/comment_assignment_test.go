@@ -484,8 +484,11 @@ func testLiveAssignments(t *testing.T, a identityAdmin) {
 	s.settle(t)
 	w := watch(t, a.base, adaToken, s.w.ID)
 	event := `{"type":"comments","workspaceId":"` + s.w.ID + `","changed":["` + item.ID + `"]}`
+	s.charge(t, s.owner, item.ID, root.ID, ada, 200, "")
+	// Ada follows the work item from now on.
+	w.expectChanged(t, s.team, item)
+	w.expect(t, event)
 	for _, change := range []func(){
-		func() { s.charge(t, s.owner, item.ID, root.ID, ada, 200, "") },
 		func() { s.complete(t, s.owner, "PUT", item.ID, root.ID, 200, "") },
 		func() { s.charge(t, s.owner, item.ID, root.ID, "", 200, "") },
 	} {

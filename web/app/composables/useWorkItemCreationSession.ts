@@ -34,7 +34,10 @@ export interface CreationSession {
   conversion?: CommentConversionRequest;
   /** The keys of the work items that came from the comment before. */
   formerKeys?: readonly string[];
-  /** Why the comment could not become a work item when the user last tried. */
+  /**
+   * Why the comment cannot become a work item. "gone" is final, and nothing that it said is left here then.
+   * "forbidden" is what the last attempt found, and the next one can succeed.
+   */
   conversionRefusal?: ConversionRefusal;
 }
 
@@ -167,8 +170,10 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
     const current: Opening = { request };
     opening.value = current;
     try {
+      const changesBefore = sourceAccess.countChanges();
       const state = await readSource(source);
       if (opening.value !== current) return;
+      if (sourceAccess.countChanges() !== changesBefore) return openComment(request, source);
       if ("refusal" in state) {
         opening.value = { ...current, conversionRefusal: state.refusal };
         return;
@@ -191,15 +196,47 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
     return offered?.id ?? "";
   }
 
+  const sourceAccess = useSourceAccess(workspaceId, {
+    readSource: () =>
+      session.value?.conversionRefusal === "gone"
+        ? undefined
+        : (session.value?.conversion ?? opening.value?.request.source),
+    async check() {
+      try {
+        if ((await findConversionRefusal()) === "gone") loseSource();
+        return true;
+      } catch (failure) {
+        return isVerdict(failure);
+      }
+    },
+    onLost: loseSource,
+  });
+
+  /** Takes away what the form has from the comment. What the user made of it is their own. */
+  function loseSource(): void {
+    if (!session.value) return;
+    const given = keepFields(
+      session.value.given,
+      (field) => field !== "title" && field !== "description",
+    );
+    update({ given, formerKeys: [], conversionRefusal: "gone" });
+  }
+
+  /** Why the comment of the open form cannot become a work item now, if that is so. */
+  async function findConversionRefusal(): Promise<ConversionRefusal | undefined> {
+    const { conversion, round } = session.value ?? {};
+    if (!conversion) return undefined;
+    const state = await readSource(conversion);
+    return session.value?.round === round && "refusal" in state ? state.refusal : undefined;
+  }
+
   /** Finds out whether the comment, and not the values or the list, is why the API refused. */
   async function explainConversionRefusal(refusal: unknown): Promise<void> {
-    const { conversion, round } = session.value ?? {};
-    const isAboutRights = isRefusal(refusal, "NOT_FOUND") || isRefusal(refusal, "AUTH_FORBIDDEN");
-    if (!conversion || !isAboutRights) return;
+    if (!isRefusal(refusal, "NOT_FOUND") && !isRefusal(refusal, "AUTH_FORBIDDEN")) return;
     try {
-      const state = await readSource(conversion);
-      if (session.value?.round !== round || !("refusal" in state)) return;
-      update({ conversionRefusal: state.refusal });
+      const reason = await findConversionRefusal();
+      if (reason === "gone") loseSource();
+      else if (reason) update({ conversionRefusal: reason });
     } catch {
       // The form then explains the refusal without this.
     }

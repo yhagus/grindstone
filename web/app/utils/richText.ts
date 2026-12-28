@@ -73,6 +73,9 @@ export function toRichTextNames(
   }));
 }
 
+/** What a text can refer to: a person or a file. */
+export type ReferenceKind = "mention" | "attachment";
+
 /** Something to choose for a text, in the list beside the cursor. */
 export interface RichTextOption extends RichTextName {
   detail?: string;
@@ -395,7 +398,7 @@ export function countCharacters(text: string): number {
 }
 
 /** Says which references of a text may stay. */
-export type ReferenceFilter = (kind: "mention" | "attachment", id: string) => boolean;
+export type ReferenceFilter = (kind: ReferenceKind, id: string) => boolean;
 
 /** A reference as the editor writes it, or as somebody types it. */
 const WRITTEN_REFERENCE = new RegExp(
@@ -414,7 +417,7 @@ export function hasOtherReferences(text: string, isKept: ReferenceFilter): boole
 export function replaceOtherReferences(
   text: string,
   isKept: ReferenceFilter,
-  describe: (kind: "mention" | "attachment", id: string) => string,
+  describe: (kind: ReferenceKind, id: string) => string,
 ): string {
   const { blocks, after } = parseRichText(text, "description");
   const written = blocks.map(({ node, source, before }) => {
@@ -434,9 +437,7 @@ export function replaceOtherReferences(
   return written.join("") + after;
 }
 
-function listReferences(
-  blocks: readonly RichTextBlock[],
-): { kind: "mention" | "attachment"; id: string }[] {
+function listReferences(blocks: readonly RichTextBlock[]): { kind: ReferenceKind; id: string }[] {
   return listTextBlocks(blocks)
     .flat()
     .flatMap((node) => {
@@ -466,7 +467,7 @@ function listTextBlocks(blocks: readonly RichTextBlock[]): RichTextInline[][] {
 /** The first line of a comment with any words, without its formatting. `nameReference` says what a reference is called. */
 export function readFirstLine(
   comment: string,
-  nameReference: (kind: "mention" | "attachment", id: string) => string,
+  nameReference: (kind: ReferenceKind, id: string) => string,
 ): string {
   const lines = listTextBlocks(listNodes(parseRichText(comment, "comment"))).flatMap((nodes) =>
     nodes
@@ -477,9 +478,9 @@ export function readFirstLine(
           case "hardBreak":
             return "\n";
           case "mention":
-            return nameReference("mention", node.attrs.userId);
+            return nameReference(node.type, node.attrs.userId);
           case "attachment":
-            return nameReference("attachment", node.attrs.attachmentId);
+            return nameReference(node.type, node.attrs.attachmentId);
         }
       })
       .join("")

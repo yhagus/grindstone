@@ -19,7 +19,7 @@ const props = defineProps<{
   draftId?: string;
   /** The comment that becomes the work item, if one does. */
   conversion?: CommentConversionRequest;
-  /** Why the creation was refused, when whoever holds the form knows better. */
+  /** Why the creation was refused, when whoever holds the form knows better. Empty when they say it themselves. */
   refusalText?: string;
   sendInTurn?: OpenWorkItem["changeBeside"];
   /** Whether nothing can be sent now, because another request about the same input is on its way. */

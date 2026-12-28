@@ -34,9 +34,10 @@ const pickerList = useTemplateRef("pickerList");
 /** People that the user just mentioned. The API names them only once the text is saved. */
 const chosenPeople = shallowRef<readonly RichTextName[]>([]);
 provideRichTextNames({
-  namePerson: (id) =>
-    findRichTextName(props.mentions, id) ?? findRichTextName(chosenPeople.value, id),
-  nameAttachment: (id) => findRichTextName(props.attachments, id),
+  findName: (kind, id) =>
+    kind === "mention"
+      ? (findRichTextName(props.mentions, id) ?? findRichTextName(chosenPeople.value, id))
+      : findRichTextName(props.attachments, id),
   openAttachment: props.openAttachment && ((id) => props.openAttachment?.(id)),
 });
 

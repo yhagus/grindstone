@@ -10,7 +10,7 @@ import { HEADING_LEVELS, isLinkAddress } from "./richText";
 import type { RichTextSurface } from "./richText";
 
 /** A node that stands for a person or a file. `idField` is the attribute with its ID. */
-function createReference(name: "mention" | "attachment", idField: string): Node {
+function createReference(name: ReferenceKind, idField: string): Node {
   const idAttribute = `data-${name}-id`;
   return Node.create({
     name,

@@ -12,11 +12,13 @@ import {
   discussionOf,
 } from "./support/comments";
 import { findFaintParts } from "./support/contrast";
-import { INBOX_LANGUAGES, inboxOf } from "./support/inbox";
+import { INBOX_LANGUAGES, inboxOf, readInbox } from "./support/inbox";
+import { blockLiveLine } from "./support/liveUpdates";
 import { PHONE } from "./support/navigation";
 import { savePreferences } from "./support/preferences";
 import { planWork } from "./support/projects";
 import { descriptionOf, RICH_TEXT_LANGUAGES } from "./support/richText";
+import { submitSignInForm } from "./support/signIn";
 import { expectTouchTargets } from "./support/targets";
 import { createWorkplace } from "./support/workItems";
 import { assignRoles, createRole } from "./support/workspaceRoles";
@@ -54,7 +56,7 @@ const LANGUAGES = [
     open: "Open ATL-1",
     former: "This comment already led to ATL-1.",
     conversionGone:
-      "Nothing was created. The comment was deleted, or you can no longer see it. What you entered stays here, so you can still copy it.",
+      "Nothing was created. The comment was deleted, or you can no longer see it, so its text is no longer in this form. What you entered yourself stays here, so you can still copy it.",
     forbiddenComment:
       "Nothing was created, because you may no longer create work items from this comment. What you entered stays here, so you can still copy it.",
     forbiddenList:
@@ -85,7 +87,7 @@ const LANGUAGES = [
     open: "Buka ATL-1",
     former: "Komentar ini sudah menghasilkan ATL-1.",
     conversionGone:
-      "Belum ada yang dibuat. Komentar ini sudah dihapus, atau Anda tidak lagi dapat melihatnya. Isian Anda tetap di sini, jadi masih dapat disalin.",
+      "Belum ada yang dibuat. Komentar ini sudah dihapus, atau Anda tidak lagi dapat melihatnya, jadi teksnya tidak ada lagi di formulir ini. Isian Anda sendiri tetap di sini, jadi masih dapat disalin.",
     forbiddenComment:
       "Belum ada yang dibuat, karena Anda tidak lagi dapat membuat item kerja dari komentar ini. Isian Anda tetap di sini, jadi masih dapat disalin.",
     forbiddenList:
@@ -93,6 +95,13 @@ const LANGUAGES = [
   },
 ] as const;
 type Text = (typeof LANGUAGES)[number];
+
+/** How a phone shows it. Colors do not depend on the language, so one theme is enough for the second one. */
+const PHONES = [
+  { theme: "light", text: LANGUAGES[0] },
+  { theme: "dark", text: LANGUAGES[0] },
+  { theme: "light", text: LANGUAGES[1] },
+] as const;
 
 const CONVERSIONS = "**/comments/*/work-items";
 const REASON = { key: "reason", name: "Reason", type: "text", isRequired: true } as const;
@@ -311,8 +320,11 @@ for (const text of LANGUAGES) {
       await hideSource();
       await expect(inbox.main.getByText("Secret words")).toHaveCount(0);
 
-      await form.submit.click();
-      await expect(form.dialog.getByText(text.conversionGone)).toBeVisible();
+      // Nobody has to try first.
+      await expect(form.dialog.getByRole("alert")).toHaveText(text.conversionGone);
+      await expect(form.description).toHaveText("");
+      await expect(form.dialog).not.toContainText("Secret");
+      await expect(form.submit).toHaveAttribute("aria-disabled", "true");
       await expect(form.title).toHaveValue("Order longer cables");
       await expect(form.reason).toHaveValue("They are too short");
       const asked = discussionOf(adaPage, text).comment("Secret words");
@@ -370,13 +382,55 @@ for (const text of LANGUAGES) {
       await expect(form.title).toHaveValue("Order longer cables");
 
       await deleteComment();
-      await form.submit.click();
-      await expect(form.dialog.getByText(text.conversionGone)).toBeVisible();
+      await expect(form.dialog.getByRole("alert")).toHaveText(text.conversionGone);
+      await expect(form.description).toHaveText("");
+      await expect(form.submit).toHaveAttribute("aria-disabled", "true");
       await expect(form.title).toHaveValue("Order longer cables");
       await expect(form.reason).toHaveValue("They are too short");
     });
   });
 }
+
+test("a refused submission takes the text of a lost comment away, but nothing of the user's own", async ({
+  browser,
+  request,
+}) => {
+  const [text] = LANGUAGES;
+  const { ben, workspace, listId, inboxPath, assign, hideSource } = await createFollowUp(
+    request,
+    "Secret words",
+  );
+  await assign();
+  await expect
+    .poll(async () => (await readInbox(request, workspace, ben, "assigned_comments")).length, {
+      timeout: 20_000,
+    })
+    .toBe(1);
+  const context = await browser.newContext({ locale: text.locale });
+  const page = await context.newPage();
+  // Without live updates, only the refusal says it.
+  await blockLiveLine(page);
+  await page.goto("/login");
+  await submitSignInForm(page, ben, text);
+  await expect(page).toHaveURL("/");
+  await page.goto(inboxPath);
+  const form = conversionOf(page, text);
+  await convertButton(inboxOf(page, text.inboxText).list, text).click();
+  await form.list.selectOption(listId);
+  await expect(form.title).toHaveValue("Secret words");
+  await form.reason.fill("They are too short");
+  await form.description.press("ControlOrMeta+a");
+  await form.description.pressSequentially("My own plan");
+  await hideSource();
+
+  await form.submit.click();
+  await expect(form.dialog.getByRole("alert")).toHaveText(text.conversionGone);
+  await expect(form.title).toHaveValue("");
+  await expect(form.description).toHaveText("My own plan");
+  await expect(form.reason).toHaveValue("They are too short");
+  await expect(form.dialog).not.toContainText("Secret");
+  await expect(form.submit).toHaveAttribute("aria-disabled", "true");
+});
 
 test("the text of the comment names its files, which the new work item does not have", async ({
   browser,
@@ -405,12 +459,11 @@ test("the text of the comment names its files, which the new work item does not 
   await expect(asked.getByRole("link")).toHaveText(["ATL-1: Ada Lovelace has site *plan*.txt"]);
 });
 
-for (const theme of ["light", "dark"] as const) {
-  test(`a follow-up fits a phone and is readable in the ${theme} theme`, async ({
+for (const { theme, text } of PHONES) {
+  test(`a follow-up fits a phone and is readable in the ${theme} theme, in ${text.locale}`, async ({
     browser,
     request,
   }) => {
-    const [text] = LANGUAGES;
     const { ben, listId, itemPath, assign } = await createFollowUp(request, "Check it");
     await savePreferences(request, ben, { theme });
     await assign();

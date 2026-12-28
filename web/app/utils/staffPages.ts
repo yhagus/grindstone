@@ -1,4 +1,5 @@
 import {
+  CalendarCheck,
   FolderKanban,
   FolderPlus,
   House,
@@ -82,6 +83,12 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         label: defineMessages({ en: "Inbox", id: "Kotak masuk" }),
         icon: Inbox,
         isFrequent: true,
+      },
+      {
+        id: "my-work",
+        path: "/my-work",
+        label: defineMessages({ en: "My Work", id: "Pekerjaan Saya" }),
+        icon: CalendarCheck,
       },
       {
         id: "work-items",

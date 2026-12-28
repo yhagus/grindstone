@@ -7,6 +7,9 @@ const RETRY_MS = 10_000;
  */
 const OWN_MESSAGE_MS = 2000;
 
+/** Tells that a read sends `count` requests, or that many more. */
+export type NoteRequests = (count: number) => void;
+
 export interface LiveReading {
   /** Reads soon, once for all calls until then. */
   request(): void;
@@ -25,18 +28,21 @@ export interface LiveReading {
 
 /**
  * Lets something other than the user cause a read, such as messages of the live connection, but not one each.
- * All of these reads share one budget, which `countRequests` says how much of this one takes. `read` returns
- * whether it succeeded: otherwise it is tried again, and also when the API refused requests meanwhile, because
- * not every read tells. In a tab that nobody sees, nothing is read. What was missed there is read once, when the
- * user returns to it.
+ * All of these reads share one budget. `countRequests` estimates how much of it takes what is wanted now, and
+ * `read` notes each request that it does send, which corrects that. It returns whether it succeeded: otherwise it
+ * is tried again, and also when the API refused requests meanwhile, because not every read tells. In a tab that
+ * nobody sees, nothing is read or kept from the budget. What was missed there is read once, when the user returns
+ * to it.
  */
 export function createLiveReading(
-  read: () => Promise<boolean>,
+  read: (noteRequests: NoteRequests) => Promise<boolean>,
   countRequests: () => number,
 ): LiveReading {
   let timer: number | undefined;
   let dueAt = Infinity;
-  /** What the read that is due took from the budget. */
+  /** How many requests of the read that is due are planned with the budget. */
+  let planned = 0;
+  /** What that took from it, which is less when the debt was at its limit. */
   let taken = 0;
   /** From when the budget allows it. */
   let allowedAt = 0;
@@ -46,9 +52,14 @@ export function createLiveReading(
   let isMissed = false;
   let isDisposed = false;
 
+  /** Takes what the read costs by now, which can be more than at the first call for it. */
   function take(): void {
-    taken = countRequests();
-    allowedAt = Date.now() + takeRequests(taken);
+    const missing = countRequests() - planned;
+    if (missing <= 0) return;
+    planned += missing;
+    const share = takeRequests(missing);
+    taken += share.taken;
+    allowedAt = Date.now() + share.delay;
   }
 
   function settle(): void {
@@ -59,14 +70,18 @@ export function createLiveReading(
     isAwaitingMessage = false;
     if (taken > 0) returnRequests(taken);
     taken = 0;
+    planned = 0;
+    allowedAt = 0;
   }
 
+  /** Reads after `delay` or when it was due already, but not before the budget allows it. */
   function schedule(delay: number): void {
-    const wantedAt = Date.now() + delay;
-    if (wantedAt >= dueAt) return;
+    take();
+    const wantedAt = Math.min(Date.now() + delay, dueAt);
+    // The user does not wait for the budget, but what comes after this does.
+    dueAt = isOwn ? wantedAt : Math.max(wantedAt, allowedAt);
     window.clearTimeout(timer);
-    dueAt = wantedAt;
-    timer = window.setTimeout(() => void run(), delay);
+    timer = window.setTimeout(() => void run(), dueAt - Date.now());
   }
 
   function request(shortestDelay = MERGE_MS): void {
@@ -75,34 +90,43 @@ export function createLiveReading(
       isMissed = true;
       return;
     }
-    if (dueAt === Infinity) take();
-    schedule(Math.max(shortestDelay, allowedAt - Date.now()));
+    schedule(shortestDelay);
   }
 
-  /** The user does not wait for the budget, but what comes after this does. */
   function requestForUser(delay: number): void {
     if (isDisposed) return;
-    if (dueAt === Infinity) take();
     isOwn = true;
     schedule(delay);
   }
 
   async function run(): Promise<void> {
-    if (document.visibilityState === "hidden") {
-      settle();
-      isMissed = true;
-      return;
-    }
     // The API can have refused others since this one got its time.
     if (!isOwn && areAutomaticReadsPaused()) {
       settle();
       return request();
     }
-    // These are sent now.
+    // These are sent now, so nothing gives them back.
+    const expected = planned;
+    const paid = taken;
     taken = 0;
     settle();
-    if (!(await read()) || areAutomaticReadsPaused()) request(RETRY_MS);
+    let sent = 0;
+    const hasSucceeded = await read((count) => {
+      const unpaid = sent + count - Math.max(expected, sent);
+      sent += count;
+      if (unpaid > 0) takeRequests(unpaid);
+    });
+    if (sent < paid) returnRequests(paid - sent);
+    if (!hasSucceeded || areAutomaticReadsPaused()) request(RETRY_MS);
   }
+
+  /** Also before the tab closes or loads again, when nobody else could give back what it took. */
+  function handleVisibilityChange(): void {
+    if (document.visibilityState !== "hidden" || dueAt === Infinity) return;
+    settle();
+    isMissed = true;
+  }
+  document.addEventListener("visibilitychange", handleVisibilityChange);
 
   const stopWaiting = onTabReturn(() => {
     if (!isMissed) return;
@@ -111,6 +135,7 @@ export function createLiveReading(
   });
   onScopeDispose(() => {
     stopWaiting();
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
     settle();
     isDisposed = true;
   });

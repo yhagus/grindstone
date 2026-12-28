@@ -56,7 +56,12 @@ const schedule = useWorkItemSchedule(props.workspaceId, {
   readGroupBy: () => groupBy,
   onHeldGone: noticeGone,
 });
-const { isLoading, hasMoreDated, datedCount } = schedule;
+const { isLoading, isStarting, hasMoreDated, datedCount } = schedule;
+/** Before that, the first numbers would grow with each answer. Later ones say themselves what is missing. */
+const hasLoadedOnce = ref(false);
+watch(isLoading, (isStillLoading) => (hasLoadedOnce.value ||= !isStillLoading), {
+  immediate: true,
+});
 const shownProperties = computed(
   () =>
     props.properties ??
@@ -141,24 +146,27 @@ defineExpose(passLayoutControl(() => chart.value));
           <WorkItemGroupName v-if="row.resource" :group="row.resource" />
           <template v-else>{{ messages.all }}</template>
         </h4>
-        <template v-if="!isLoading">
+        <template v-if="hasLoadedOnce">
           <WorkItemTimelineItems
             v-if="row.resource"
             :name="row.resource.name"
-            :total="row.allocation.total"
+            :total="isStarting ? undefined : row.allocation.total"
             :bars="row.bars"
             :can-reschedule="canReschedule"
             @edit="edit"
           />
           <p v-else class="shrink-0 pr-5 text-xs font-medium text-muted-foreground tabular-nums">
-            {{ messages.count(row.allocation.total) }}
+            {{ isStarting ? messages.unknown : messages.count(row.allocation.total) }}
           </p>
         </template>
       </div>
     </template>
     <template #column="{ row, span }">
-      <!-- What is still loading could make each number wrong. -->
-      <WorkItemAllocationCount v-if="!isLoading" :allocation="row.allocation" :span="span" />
+      <WorkItemAllocationCount
+        v-if="hasLoadedOnce"
+        :allocation="isStarting ? undefined : row.allocation"
+        :span="span"
+      />
     </template>
     <template #failure><slot name="failure" /></template>
   </WorkItemScheduleChart>

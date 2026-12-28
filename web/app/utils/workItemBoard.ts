@@ -16,7 +16,7 @@ export interface CardMove {
 
 /**
  * What a work item has in the column `value` of a Board by `field`. `undefined` when nobody can give it that,
- * because nobody sets the field by hand or it always has a value.
+ * because it is no value of a work item, such as a cycle, nobody sets the field by hand or it always has a value.
  */
 export function toColumnValues(field: QueryField, value: string): Partial<NewWorkItem> | undefined {
   if (field.custom) {
@@ -29,6 +29,8 @@ export function toColumnValues(field: QueryField, value: string): Partial<NewWor
       return value ? { typeId: value } : undefined;
     case "priority":
       return { priorityId: value };
+    case "estimate":
+      return { estimateId: value };
     case "start_date":
       return { startDate: value };
     case "due_date":

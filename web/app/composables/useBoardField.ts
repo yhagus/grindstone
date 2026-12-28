@@ -16,23 +16,23 @@ export function useBoardField(workspaceId: string, place: QueryPlace, key: strin
   });
   // People, labels and dates can be many, so only those with work items have a column.
   const catalog =
-    standard && (key === "status" || key === "priority" || key === "type")
+    standard && ["status", "priority", "type", "estimate"].includes(key)
       ? useQueryFieldChoices(workspaceId, place, standard).choices
       : undefined;
 
   const expectedValues = computed((): readonly string[] => {
-    if (key === "status") {
-      if (place.listId) return statuses.value.map(({ id }) => id);
-      // Statuses of several workflows name theirs, and all of them together would be too many.
-      const isOneWorkflow = catalog?.value?.every((choice) => choice.place === undefined);
-      return isOneWorkflow ? (catalog?.value?.map(({ value }) => value) ?? []) : [];
-    }
+    if (key === "status" && place.listId) return statuses.value.map(({ id }) => id);
+    // Statuses of several workflows name theirs, and estimates of several scales too. All of them together would
+    // be too many.
+    const isOneSource = catalog?.value?.every((choice) => choice.place === undefined);
+    const offered = isOneSource || key === "priority" || key === "type" ? catalog?.value : [];
+    if (key === "status") return offered?.map(({ value }) => value) ?? [];
     const { value: known } = field;
     if (!known) return [];
     const options = known.custom?.config.options.map(({ id }) => id) ?? [];
     const flags = known.kind === "flag" ? ["true", "false"] : [];
     const none = toColumnValues(known, "") ? [""] : [];
-    return [...(catalog?.value?.map(({ value }) => value) ?? []), ...options, ...flags, ...none];
+    return [...(offered?.map(({ value }) => value) ?? []), ...options, ...flags, ...none];
   });
   return { field, expectedValues };
 }

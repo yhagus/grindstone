@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
 import { customFieldMessages } from "~/messages/customFields";
+import { workItemMessages } from "~/messages/workItems";
 
 /**
  * The editor of the details for one property, on its own. `property` is the key by which views and grants name
@@ -14,18 +15,19 @@ const props = defineProps<{
   attempt?: StatusAttempt;
 }>();
 
-const CHOICE_FIELDS = { type: "typeId", priority: "priorityId" } as const;
+const itemTexts = useMessages(workItemMessages);
 
 const fieldTexts = useMessages(customFieldMessages);
 const isCustom = props.property !== "title" && !isListedProperty(props.property);
 
-const choiceField = props.property === "type" ? CHOICE_FIELDS.type : CHOICE_FIELDS.priority;
-const choices = ["type", "priority", "labels"].includes(props.property)
+const choices = ["type", "priority", "estimate", "labels"].includes(props.property)
   ? useWorkItemChoices(props.workspace.id, () => props.item)
   : undefined;
-const offered = computed(() =>
-  props.property === "type" ? choices?.offered.value?.types : choices?.priorities.value,
-);
+/** The work item knows the label itself, for whoever may not read the scale of the project. */
+function nameEstimate(id: string): string {
+  const { estimateId, estimateLabel } = props.item;
+  return (id === estimateId && estimateLabel) || (choices?.nameChoice(id) ?? "");
+}
 
 const customFields = isCustom
   ? useWorkItemCustomFields(props.workspace.id, () => props.item)
@@ -52,10 +54,19 @@ const customFieldFailure = computed(() => customFields?.failure.value);
     @outdated="choices.reload"
   />
   <WorkItemChoiceProperty
-    v-else-if="choices"
-    :field="choiceField"
+    v-else-if="property === 'estimate' && choices"
+    field="estimateId"
     :open-item="openItem"
-    :offered="offered ?? []"
+    :offered="listEstimates(choices.offered.value?.estimationScale)"
+    :name-choice="nameEstimate"
+    :hint="choices.areChoicesUnavailable.value ? itemTexts.estimatesUnavailable : undefined"
+    @outdated="choices.reload"
+  />
+  <WorkItemChoiceProperty
+    v-else-if="choices"
+    :field="property === 'type' ? 'typeId' : 'priorityId'"
+    :open-item="openItem"
+    :offered="property === 'type' ? (choices.offered.value?.types ?? []) : choices.priorities.value"
     :name-choice="choices.nameChoice"
     @outdated="choices.reload"
   />

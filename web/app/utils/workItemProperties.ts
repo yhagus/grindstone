@@ -16,6 +16,9 @@ export const LISTED_PROPERTIES = [
   "assignees",
   "primary_assignee",
   "labels",
+  "estimate",
+  "cycles",
+  "modules",
   "start_date",
   "due_date",
   "review_link",
@@ -28,13 +31,17 @@ export const LISTED_PROPERTIES = [
 ] as const satisfies StandardQueryFieldKey[];
 export type ListedProperty = (typeof LISTED_PROPERTIES)[number];
 
-/** Those that people change by themselves. A move or a link changes the others, or nobody does. */
+/**
+ * Those that people change by themselves. A move, a link or a plan, such as a cycle, changes the others, or nobody
+ * does.
+ */
 const EDITED_PROPERTIES: readonly string[] = [
   "type",
   "priority",
   "assignees",
   "primary_assignee",
   "labels",
+  "estimate",
   "start_date",
   "due_date",
   "review_link",

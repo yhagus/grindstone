@@ -3,6 +3,7 @@ import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
 import type { Account } from "./support/accounts";
+import { openLive } from "./support/boards";
 import { findFaintParts } from "./support/contrast";
 import { PHONE, smallTargets } from "./support/navigation";
 import { savePreferences } from "./support/preferences";
@@ -240,6 +241,8 @@ test("says in a second tab what the first one did", async ({ page, context, requ
   await expect(page.getByRole("button", { name: "Close cycle" })).toBeVisible();
   const [second, third] = [await context.newPage(), await context.newPage()];
   for (const tab of [second, third]) {
+    // The user can be faster than the message about the closure. No message arrives here.
+    await tab.routeWebSocket(/\/api\/v1\/live/, () => undefined);
     await tab.goto(path);
     await tab.getByRole("button", { name: "Close cycle" }).click();
   }
@@ -267,6 +270,24 @@ test("says in a second tab what the first one did", async ({ page, context, requ
 
   await second.getByRole("main").getByRole("link", { name: "February" }).click();
   await expect(region(second, "Work items").getByRole("link")).toHaveText(["Take the photos"]);
+});
+
+test("ends the question about a cycle that somebody else closes", async ({ browser, request }) => {
+  const owner = await createUser(request, ["user"]);
+  const { workspace, website, january, february, path } = await planJanuary(request, owner);
+  const text = { locale: "en-US", password: "Password", signIn: "Sign in" };
+  const { page } = await openLive(browser, owner, path, text);
+  await page.getByRole("button", { name: "Close cycle" }).click();
+  await expect(page.getByRole("dialog").getByRole("combobox")).toBeVisible();
+
+  await planWork(request, workspace, owner, (planner) =>
+    planner.closeCycle(website, january, february),
+  );
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Somebody closed January in the meantime.")).toBeVisible();
+  await expect(region(page, "Results").getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("main").getByRole("link", { name: "February" })).toBeVisible();
+  await expect(page.locator("body")).not.toBeFocused();
 });
 
 test("keeps the numbers of a closed cycle when a category counts otherwise", async ({

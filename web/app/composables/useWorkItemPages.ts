@@ -53,8 +53,6 @@ const NEXT_LIMIT = 100;
 const MOST_CHECKED_AT_ONCE = 1000;
 /** How many work items an answer about changed ones has. More changes at once lead to a full check. */
 const CHANGED_LIMIT = 100;
-/** The most work items for which one request finds out whether they still match. */
-const DOUBTFUL_LIMIT = 20;
 /** The most custom fields that one request can name. */
 const MOST_FIELDS = 50;
 
@@ -139,7 +137,10 @@ export function useWorkItemPages(
   }
 
   async function ask(
-    part: Pick<WorkItemQueryBody, "group" | "cursor" | "limit" | "groupLimit" | "sorts" | "filter">,
+    part: Pick<
+      WorkItemQueryBody,
+      "group" | "cursor" | "limit" | "groupLimit" | "sorts" | "itemIds"
+    >,
   ): Promise<QueryAnswer> {
     hasAsked = true;
     const askedAt = removals;
@@ -420,15 +421,14 @@ export function useWorkItemPages(
     const latest = [{ field: "updated_at", descending: true }];
     const answer = await ask({ sorts: latest, limit: CHANGED_LIMIT });
     answer.references?.forEach(rememberReference);
-    const places = await placeChanged(ids, answer);
+    const { moved, gone } = await placeChanged(ids, answer);
     const counts = source.readGroupBy() ? answer.groups : [{ value: "", count: answer.total }];
     const hasSameGroups = isSame(
       counts.map(({ value }) => value),
       before.parts.map(({ value }) => value),
     );
-    if (!places || !hasSameGroups) return askAgain(before);
+    if (!hasSameGroups) return askAgain(before);
 
-    const { moved, gone } = places;
     moved.forEach((id) => displacedIds.delete(id));
     const kept: Stored = {
       total: answer.total,
@@ -449,12 +449,12 @@ export function useWorkItemPages(
 
   /**
    * Tells which of the work items in `ids` match no more, and which can have another place or are new.
-   * `latest` are the matching ones that changed last. Returns `undefined` when that needs a full check.
+   * `latest` are the matching ones that changed last.
    */
   async function placeChanged(
     ids: ReadonlySet<string>,
     latest: QueryAnswer,
-  ): Promise<{ moved: Set<string>; gone: Set<string> } | undefined> {
+  ): Promise<{ moved: Set<string>; gone: Set<string> }> {
     const fields = listFieldsOfPlace(source.readQuery(), source.readGroupBy());
     const moved = new Set<string>();
     const absent: WorkItem[] = [];
@@ -467,19 +467,10 @@ export function useWorkItemPages(
     }
     const gone = new Set(absent.map(({ id }) => id));
     if (absent.length === 0 || !latest.nextCursor) return { moved, gone };
-    if (absent.length > DOUBTFUL_LIMIT) return undefined;
 
     // A few changes, such as that of a parent, give a work item no other revision, so it is not among the
-    // latest although it still matches. It then has the title that is known.
-    const { filter } = source.readQuery();
-    const titles = absent.map(({ title }) => ({
-      condition: { field: "title", operator: "equals" as const, operands: [{ text: title }] },
-    }));
-    const answer = await ask({
-      filter: { all: [...(filter ? [filter] : []), { any: titles }] },
-      limit: CHANGED_LIMIT,
-    });
-    if (answer.nextCursor) return undefined;
+    // latest although it still matches. The counts of this answer are about these work items alone.
+    const answer = await ask({ itemIds: [...gone], limit: CHANGED_LIMIT });
     for (const item of answer.items) {
       if (!gone.delete(item.id)) continue;
       const known = itemsById.get(item.id);

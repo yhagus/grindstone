@@ -6,6 +6,7 @@ import "api/policy/v1/policy.proto";
 import "api/workspace/v1/custom_field.proto";
 import "api/workspace/v1/project_work_item.proto";
 import "api/workspace/v1/work_item_catalog.proto";
+import "api/workspace/v1/work_item_expression.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/struct.proto";
@@ -25,6 +26,11 @@ service WorkItemService {
   }
   rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse) {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
+  rpc QueryWorkItems(QueryWorkItemsRequest) returns (QueryWorkItemsResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-query" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
   rpc CreateWorkItem(CreateWorkItemRequest) returns (WorkItemView) {
@@ -275,6 +281,56 @@ message ListWorkItemsResponse {
   int32 total = 2;
   int32 page = 3;
   int32 limit = 4;
+}
+
+message QueryWorkItemsRequest {
+  message Sort {
+    // The key of a standard or custom field.
+    string field = 1;
+    // Work items without a value come last either way.
+    bool descending = 2;
+  }
+  string workspace_id = 1;
+  // At most one of project_id, folder_id and list_id.
+  optional string project_id = 2 [(buf.validate.field).string.uuid = true];
+  // With everything below it.
+  optional string folder_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 4 [(buf.validate.field).string.uuid = true];
+  // A part of the title, or a whole key, in any case.
+  optional string query = 5 [(buf.validate.field).string.max_len = 200];
+  optional bool archived = 6;
+  optional WorkItemExpression filter = 7;
+  // Those that are equal in all of them come the newest first.
+  repeated Sort sorts = 8 [(buf.validate.field).repeated.max_items = 3];
+  // The key of a field.
+  optional string group_by = 9;
+  // The value of one group, to get only its items. Empty for the group without a value.
+  optional string group = 10 [(buf.validate.field).string.max_len = 100];
+  // The IANA name of the time zone of the device. It counts while the preferences leave the
+  // time zone to the device.
+  optional string time_zone = 11 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$"
+    not_in: ["Local", "Factory"]
+  }];
+  // next_cursor of the page before, with the same query.
+  optional string cursor = 12 [(buf.validate.field).string.max_len = 40000];
+  optional int32 limit = 13 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message QueryWorkItemsResponse {
+  message Group {
+    // An ID, an option, an effect, a date, true or false. Empty for no value.
+    string value = 1;
+    int32 count = 2;
+  }
+  // As a list of work items shows them.
+  repeated WorkItemView items = 1;
+  // How many match on all pages, whatever group limits the items to.
+  int32 total = 2;
+  // Every group of all pages, the one without a value last. Empty without group_by.
+  repeated Group groups = 3;
+  // Absent on the last page.
+  optional string next_cursor = 4;
 }
 
 message WorkItemLabelIds {

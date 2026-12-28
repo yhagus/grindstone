@@ -26,7 +26,7 @@ const {
   failure: categoriesFailure,
   reload: reloadCategories,
 } = useStatusCategories(props.workspace.id);
-onScopeDispose(onTabReturn(() => void reloadCategories()));
+useReadOnReturn(() => reloadCategories());
 
 const hasUnsavedEdits = collectUnsavedEdits();
 const isRemoved = ref(false);

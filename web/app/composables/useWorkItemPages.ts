@@ -40,7 +40,8 @@ export interface WorkItemPages {
   forgetItem(itemId: string): void;
   /**
    * Loads again as much as is loaded, which can take several requests. What is there stays when the API cannot
-   * say what is there now. Calls while this runs lead to one more check together.
+   * say what is there now, and is asked again. When it refuses the query, `failure` takes the place of
+   * everything. Calls while this runs lead to one more check together.
    */
   checkAgain(): Promise<void>;
   /** Keeps the work item at this place while the user is at it, even if it belongs elsewhere now. */
@@ -56,7 +57,7 @@ const MOST_CHECKED_AT_ONCE = 1000;
 /** How many work items an answer about changed ones has. More changes at once lead to a full check. */
 const CHANGED_LIMIT = 100;
 /** The most custom fields that one request can name. */
-const MOST_FIELDS = 50;
+export const MOST_QUERIED_FIELDS = 50;
 
 interface StoredPart {
   value: string;
@@ -136,7 +137,7 @@ export function useWorkItemPages(
     return source
       .readFields()
       .filter((key) => !refused.includes(key))
-      .slice(0, MOST_FIELDS);
+      .slice(0, MOST_QUERIED_FIELDS);
   }
 
   async function ask(
@@ -330,12 +331,25 @@ export function useWorkItemPages(
       isOutdated ||= !isSame(listItemIds(parts), listItemIds(present));
       if (lost) source.onHeldGone(lost);
       return true;
-    } catch {
-      // The next check asks again, at the latest when the user goes on to another place.
-      isOutdated = true;
+    } catch (refusal) {
+      if (ownStart !== currentStart) return true;
+      if (isRefusedQuery(refusal)) {
+        showRefusal(refusal);
+        return true;
+      }
       isAllChanged = true;
       return false;
     }
+  }
+
+  /** Nothing of what was there may stay: it can be private now, and nobody would keep it up to date. */
+  function showRefusal(refusal: unknown): void {
+    settleReading();
+    stored.value = undefined;
+    itemsById.clear();
+    answeredRevisions.clear();
+    partFailures.clear();
+    failure.value = refusal;
   }
 
   function readHeldId(): string | undefined {
@@ -368,7 +382,7 @@ export function useWorkItemPages(
     waitingCheck ??= enqueue(async () => {
       waitingCheck = undefined;
       settleReading();
-      await check(ownStart, askAgain);
+      if (!(await check(ownStart, askAgain))) reading.retry();
     });
     return waitingCheck;
   }
@@ -463,22 +477,23 @@ export function useWorkItemPages(
   ): Promise<{ moved: Set<string>; gone: Set<string> }> {
     const fields = listFieldsOfPlace(source.readQuery(), source.readGroupBy());
     const moved = new Set<string>();
-    const absent: WorkItem[] = [];
+    const absent = new Set<string>();
     for (const id of ids) {
       const known = itemsById.get(id);
       const now = latest.items.find((item) => item.id === id);
       const isKept = known && now && !displacedIds.has(id) && isPlaceKept(known, now, fields);
       if (now && !isKept) moved.add(id);
-      if (known && !now) absent.push(known);
+      if (!now) absent.add(id);
     }
-    const gone = new Set(absent.map(({ id }) => id));
-    if (absent.length === 0 || !latest.nextCursor) return { moved, gone };
+    const gone = new Set([...absent].filter((id) => itemsById.has(id)));
+    if (absent.size === 0 || !latest.nextCursor) return { moved, gone };
 
     // A few changes, such as that of a parent, give a work item no other revision, so it is not among the
-    // latest although it still matches. The counts of this answer are about these work items alone.
-    const answer = await ask({ itemIds: [...gone], limit: CHANGED_LIMIT });
+    // latest although it matches. The counts of this answer are about these work items alone.
+    const answer = await ask({ itemIds: [...absent], limit: CHANGED_LIMIT });
     for (const item of answer.items) {
-      if (!gone.delete(item.id)) continue;
+      if (!absent.has(item.id)) continue;
+      gone.delete(item.id);
       const known = itemsById.get(item.id);
       if (known && isPlaceKept(known, item, fields)) adopt(item);
       else moved.add(item.id);
@@ -558,7 +573,12 @@ export function useWorkItemPages(
   watch(source.readFields, (fields, before) => {
     if (fields.some((key) => !before.includes(key))) void checkAgain();
   });
-  onScopeDispose(onTabReturn(() => void checkAgain()));
+  onScopeDispose(
+    onTabReturn(() => {
+      isAllChanged = true;
+      reading.request();
+    }),
+  );
 
   return {
     parts: computed(() =>
@@ -590,9 +610,16 @@ export function useWorkItemPages(
     holdPlace(placeKey) {
       if (placeKey === heldPlace) return;
       heldPlace = placeKey;
-      if (isOutdated) void checkAgain();
+      if (!isOutdated) return;
+      isAllChanged = true;
+      reading.requestOwn();
     },
   };
+}
+
+/** An ended session says nothing about the query, and everything else waits for a better moment. */
+function isRefusedQuery(failure: unknown): boolean {
+  return isVerdict(failure) && failure.status !== 401;
 }
 
 function hasMore({ itemIds, nextCursor, count }: StoredPart): boolean {
@@ -604,7 +631,7 @@ function listItemIds(parts: readonly StoredPart[]): Record<string, readonly stri
 }
 
 /** The API names a field that it refuses by its position among `fields`. */
-function listRefusedFields(refusal: unknown, fields: readonly string[]): string[] {
+export function listRefusedFields(refusal: unknown, fields: readonly string[]): string[] {
   return rejectedFields(refusal).flatMap((path) => {
     const [part, index] = path.split(".");
     return part === "fields" ? (fields[Number(index)] ?? []) : [];

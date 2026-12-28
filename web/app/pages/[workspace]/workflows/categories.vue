@@ -25,7 +25,7 @@ const { entries: categories, failure: categoriesFailure, reload: reloadCategorie
 const failure = computed(() => categoriesFailure.value ?? permissionsFailure.value);
 const canManage = computed(() => can("workflow.manage"));
 
-onScopeDispose(onTabReturn(() => void reloadCategories()));
+useReadOnReturn(() => reloadCategories());
 
 async function retry(): Promise<void> {
   await Promise.all([reloadCategories(), reloadPermissions()]);

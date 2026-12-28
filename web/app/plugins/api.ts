@@ -15,6 +15,11 @@ export default defineNuxtPlugin({
     await restore();
 
     const api = createApiClient({ ...options, customFetch: fetchWithSession });
+    api.use({
+      onResponse({ response }) {
+        if (response.status === 429) pauseAutomaticReads(response);
+      },
+    });
     const live = createLiveConnection({
       address: toLiveAddress(apiBaseUrl),
       session,

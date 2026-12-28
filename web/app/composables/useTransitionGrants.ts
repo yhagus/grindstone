@@ -26,7 +26,7 @@ export function useTransitionGrants(
       keepWithoutVerdict(loadTransitionGrants(workflowId), () => data.value),
     { deep: false, enabled: () => toValue(mayRead), watch: [() => toValue(mayRead)] },
   );
-  onScopeDispose(onTabReturn(() => void refresh()));
+  useReadOnReturn(() => refresh());
 
   return {
     grants: data,

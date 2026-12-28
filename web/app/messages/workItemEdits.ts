@@ -56,6 +56,7 @@ export const workItemEditMessages = defineMessages({
       statusId: "Its workflow does not have this status.",
       typeId: "Its project does not offer this type.",
       priorityId: "This priority no longer exists.",
+      estimateId: "Its project does not estimate with this value.",
       labelIds: "Its project does not have all of these labels, or it would get more than 50.",
       addLabelIds: "Its project does not have all of these labels, or it would get more than 50.",
       assignees:
@@ -119,6 +120,7 @@ export const workItemEditMessages = defineMessages({
       statusId: "Alur kerjanya tidak memiliki status ini.",
       typeId: "Proyeknya tidak menawarkan jenis ini.",
       priorityId: "Prioritas ini sudah tidak ada.",
+      estimateId: "Proyeknya tidak memakai nilai estimasi ini.",
       labelIds: "Proyeknya tidak memiliki semua label ini, atau labelnya akan lebih dari 50.",
       addLabelIds: "Proyeknya tidak memiliki semua label ini, atau labelnya akan lebih dari 50.",
       assignees:

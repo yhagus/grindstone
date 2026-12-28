@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"grindstone/internal/conf"
 	"grindstone/tests/support"
@@ -333,11 +334,23 @@ func testLockOrder(t *testing.T) {
 				}},
 				{"move", 200, func(l stockedList, w, _ workflow, _ workItem) (method, path, body string) {
 					there := s.itemsIn(t, "TO"+l.project.Identifier, w)
-					// Nothing gets lost, so the end of the account changes no decision.
+					// Only the cycle gets lost, so the end of the account changes no decision.
 					s.enableEvery(t, "lists/"+there.list.ID)
 					items := s.foundItems(t, s.owner, "listId="+l.list.ID)
 					impact, _ := s.foreseeMove(t, s.owner, there.list.ID, 200, "", items...)
-					return "POST", "work-item-moves", relocationBody(there.list.ID, impact.Revision, "", items...)
+					return "POST", "work-item-moves", relocationBody(there.list.ID, impact.Revision, acceptingLoss, items...)
+				}},
+				{"commit", 200, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					items := s.foundItems(t, s.owner, "listId="+l.list.ID)
+					return "POST", "projects/" + l.project.ID + "/cycles/" + s.newCycle(t, l.project.ID, "Next", "2027-02-01", "2027-02-28").ID + "/items", `{"itemIds":` + jsonList(itemIDs(items...)) + `}`
+				}},
+				{"withdraw", 204, func(l stockedList, _, _ workflow, last workItem) (method, path, body string) {
+					return "DELETE", "projects/" + l.project.ID + "/cycles/" + s.cycles(t, s.owner, l.project.ID)[0].ID + "/items/" + last.ID, ""
+				}},
+				{"carry", 200, func(l stockedList, _, _ workflow, _ workItem) (method, path, body string) {
+					c := s.cycles(t, s.owner, l.project.ID)[0]
+					s.startCycle(t, s.owner, l.project.ID, c.ID, 200, "")
+					return "POST", "projects/" + l.project.ID + "/cycles/" + c.ID + "/close", into(s.newCycle(t, l.project.ID, "Next", "2027-02-01", "2027-02-28"))
 				}},
 				{"several", 200, func(l stockedList, w, _ workflow, last workItem) (method, path, body string) {
 					// The other project has a larger ID, and its work item comes first.
@@ -373,12 +386,87 @@ func testLockOrder(t *testing.T) {
 						for range 5 {
 							last, _ = s.addItem(t, author, l.list.ID, "Work", assignment(authorID, authorID), 201, "")
 						}
+						planned, _ := s.cycle(t, author, l.project.ID, "January", "2027-01-01", "2027-01-31", "", 201, "")
+						s.commit(t, author, l.project.ID, planned, itemIDs(s.foundItems(t, author, "listId="+l.list.ID)...), 200, "")
+						last = s.readItem(t, s.owner, last.ID)
 						method, path, body := c.change(l, w, next, last)
 						end, change := request("DELETE", "users/"+authorID, "", a.token, 204), request(method, s.path(path), body, s.owner, c.status)
 						if deletionFirst {
 							meet(t, "work_items", last.ID, end, change)
 						} else {
 							meet(t, "work_items", last.ID, change, end)
+						}
+					})
+				}
+			}
+		})
+		// The user owns the cycle and chose its work items.
+		t.Run("the end of an account and a change of its cycle", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("cycle-host-%d", round))
+			w := s.delivery(t, "Delivery")
+			for i, c := range []struct {
+				method, rest, body string
+				status             int
+			}{{"PATCH", "", `"name":"Renamed"`, 200}, {"POST", "/start", "", 200}, {"POST", "/close", "", 200}, {"DELETE", "", "", 204}} {
+				for j, deletionFirst := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s%s, deletion first %t", c.method, c.rest, deletionFirst), func(t *testing.T) {
+						authorID, author := s.member(t, fmt.Sprintf("cycle-author-%d-%d-%d", i, j, round), s.roles(t)["Admin"])
+						l := s.itemsIn(t, fmt.Sprintf("CYC%d%d", i, j), w)
+						planned, _ := s.cycle(t, author, l.project.ID, "January", "2027-01-01", "2027-01-31", "", 201, "")
+						s.commit(t, author, l.project.ID, planned, itemIDs(s.newItem(t, l.list.ID, "One", ""), s.newItem(t, l.list.ID, "Two", "")), 200, "")
+						if c.rest == "/close" {
+							s.startCycle(t, s.owner, l.project.ID, planned.ID, 200, "")
+						}
+						body := c.body
+						if body != "" {
+							body = `{"updatedAt":"` + written(planned.UpdatedAt) + `",` + body + `}`
+						}
+						end, change := request("DELETE", "users/"+authorID, "", a.token, 204), request(c.method, s.cyclePath(l.project.ID, "/"+planned.ID+c.rest), body, s.owner, c.status)
+						if deletionFirst {
+							meet(t, "cycles", planned.ID, end, change)
+						} else {
+							meet(t, "cycles", planned.ID, change, end)
+						}
+					})
+				}
+			}
+		})
+		// The user is in no other place of the project, so only this one makes a change wait for them.
+		t.Run("the end of an account that only a cycle or module names", func(t *testing.T) {
+			s := a.newWorkplace(t, fmt.Sprintf("named-host-%d", round), "NAMED")
+			p := s.project.ID
+			s.allowParallel(t, s.owner, p, true, 200, "")
+			for i, c := range []struct {
+				name string
+				// add returns the path of what names the user, and its revision.
+				add func(id string) (path string, updatedAt time.Time)
+			}{
+				{"owner", func(id string) (string, time.Time) {
+					c, _ := s.cycle(t, s.owner, p, "Cycle", "2027-01-01", "2027-01-31", `"ownerId":"`+id+`"`, 201, "")
+					return s.cyclePath(p, "/"+c.ID), c.UpdatedAt
+				}},
+				{"lead", func(id string) (string, time.Time) {
+					m, _ := s.module(t, s.owner, p, "Module", `"leadId":"`+id+`"`, 201, "")
+					return s.modulePath(p, "/"+m.ID), m.UpdatedAt
+				}},
+				{"member", func(id string) (string, time.Time) {
+					m, _ := s.module(t, s.owner, p, "Module", `"leadId":"","memberIds":["`+id+`"]`, 201, "")
+					return s.modulePath(p, "/"+m.ID), m.UpdatedAt
+				}},
+			} {
+				for _, deletionFirst := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s, deletion first %t", c.name, deletionFirst), func(t *testing.T) {
+						id, _ := s.member(t, fmt.Sprintf("named-%d-%t-%d", i, deletionFirst, round), s.roles(t)["Member"])
+						path, updatedAt := c.add(id)
+						end, change := request("DELETE", "users/"+id, "", a.token, 204), request("PATCH", path, `{"updatedAt":"`+written(updatedAt)+`","name":"Renamed"}`, s.owner, 200)
+						if deletionFirst {
+							meet(t, "users", id, end, change)
+						} else {
+							meet(t, "users", id, change, end)
+						}
+						b, _ := apiHTTP(t, a.base, "GET", path, "", s.owner, 200, "")
+						if strings.Contains(string(b), id) || !strings.Contains(string(b), `"name":"Renamed"`) {
+							t.Errorf("afterwards it is %s, want it renamed and without the user", b)
 						}
 					})
 				}

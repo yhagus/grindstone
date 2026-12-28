@@ -34,6 +34,7 @@ func testSavedViews(t *testing.T) {
 	t.Run("who may change them", func(t *testing.T) { testViewAuthority(t, a) })
 	t.Run("a removed field", func(t *testing.T) { testBrokenViews(t, a) })
 	t.Run("a hidden field", func(t *testing.T) { testHiddenViewFields(t, a) })
+	t.Run("planning", func(t *testing.T) { testPlanningViews(t, a) })
 	t.Run("the options of layouts", func(t *testing.T) { testViewOptions(t, a) })
 	t.Run("options that name what is gone", func(t *testing.T) { testBrokenViewOptions(t, a) })
 	t.Run("a hidden column", func(t *testing.T) { testHiddenColumns(t, a) })
@@ -570,6 +571,63 @@ func testHiddenViewFields(t *testing.T, a identityAdmin) {
 	}
 	requireProblems(t, s.readTab(t, s.owner, v.ID, 200, ""))
 	s.requireShown(t, s.owner, edited, "Rich")
+}
+
+// testPlanningViews shares views by estimate, cycle and module with people who may view these on some of the work
+// only, or nowhere.
+func testPlanningViews(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "view-planning", "PLAN")
+	p := s.project.ID
+	points := s.scales(t)[0]
+	s.chooseScale(t, p, points.ID)
+	folder := s.folder(t, s.project, "Open", "")
+	inside := s.team.list(t, s.project, "Inside", folder.ID)
+	five, eight := points.value(t, "5"), points.value(t, "8")
+	hidden, shown := s.newItem(t, s.list.ID, "Hidden", estimate(eight)), s.newItem(t, inside.ID, "Shown", estimate(five))
+	secret, known := s.newCycle(t, p, "Secret", "2027-01-01", "2027-01-31"), s.newCycle(t, p, "Known", "2027-02-01", "2027-02-28")
+	s.commit(t, s.owner, p, secret, itemIDs(hidden), 200, "")
+	s.commit(t, s.owner, p, known, itemIDs(hidden, shown), 200, "")
+	private, public := s.newModule(t, p, "Private"), s.newModule(t, p, "Public")
+	s.group(t, s.owner, p, private, itemIDs(hidden), 200, "")
+	s.group(t, s.owner, p, public, itemIDs(hidden, shown), 200, "")
+	names := map[string]string{five: "5", eight: "8", secret.ID: "Secret", known.ID: "Known", private.ID: "Private", public.ID: "Public"}
+	guestID, guest := s.member(t, "view-planning-guest")
+	s.assign(t, folder.ID, guestID, s.roles(t)["Guest"])
+	_, unable := s.member(t, "view-planning-unable", s.role(t, "Bare view", all("folder.view", "work_item.view")...))
+
+	for _, c := range []struct{ field, value, all, some string }{
+		{"estimate", eight, "5 1, 8 1", "5 1"},
+		{"cycles", secret.ID, "Known 2, Secret 1", "Known 1"},
+		{"modules", private.ID, "Private 1, Public 2", "Public 1"},
+	} {
+		t.Run(c.field, func(t *testing.T) {
+			grouped := s.newTab(t, s.owner, "Grouped", shared+`"definition":{"sorts":[`+sortBy(c.field, false)+`],"groupBy":"`+c.field+`","properties":["`+c.field+`"],"options":{"spreadsheet":{"columnWidths":{"`+c.field+`":200}}}}`)
+			chosen := s.newTab(t, s.owner, "Chosen", shared+`"definition":{"filter":`+condition(c.field, "is_any_of", word(c.value))+`}`)
+			requireProblems(t, grouped)
+			s.requireShown(t, s.owner, chosen, "Hidden")
+			for _, viewer := range []struct{ token, groups string }{{s.owner, c.all}, {guest, c.some}} {
+				found := s.readTab(t, viewer.token, grouped.ID, 200, "")
+				requireProblems(t, found)
+				if got := s.query(t, viewer.token, queryOf(t, found)+`,"groupLimit":10`).groups(names); got != viewer.groups {
+					t.Errorf("the groups are %s, want %s", got, viewer.groups)
+				}
+			}
+			// The view names the ID, which finds nothing for whoever may not view the work item with it.
+			requireProblems(t, s.readTab(t, guest, chosen.ID, 200, ""))
+			s.requireShown(t, guest, chosen)
+
+			requireProblems(t, s.readTab(t, unable, grouped.ID, 200, ""), "definition.sorts.0.field", "definition.groupBy", "definition.properties.0", "definition.options.spreadsheet.columnWidths."+c.field)
+			s.refuseQuery(t, unable, queryOf(t, grouped), "groupBy", "sorts.0.field")
+		})
+	}
+
+	// What is deleted has no work items any more, and breaks no view.
+	gone := s.newTab(t, s.owner, "Gone", `"definition":{"filter":`+anyOf(condition("cycles", "is_any_of", word(secret.ID)), condition("modules", "is_any_of", word(private.ID)))+`}`)
+	s.requireShown(t, s.owner, gone, "Hidden")
+	s.dropCycle(t, s.owner, p, secret.ID, 204, "")
+	s.dropModule(t, s.owner, p, private.ID, 204, "")
+	requireProblems(t, s.readTab(t, s.owner, gone.ID, 200, ""))
+	s.requireShown(t, s.owner, gone)
 }
 
 // testMovedViews moves a folder with its views to where one viewer has no access and another

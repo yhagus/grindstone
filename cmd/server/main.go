@@ -126,11 +126,14 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	categories := &service.StatusCategoryService{Categories: biz.StatusCategoryUsecase{Repo: store, Audit: audit}}
 	types := &service.WorkItemTypeService{Types: biz.WorkItemChoiceUsecase{Kind: biz.TypeChoice, Repo: store, Audit: audit}}
 	priorities := &service.WorkItemPriorityService{Priorities: biz.WorkItemChoiceUsecase{Kind: biz.PriorityChoice, Repo: store, Audit: audit}}
+	scales := &service.EstimationScaleService{Scales: biz.EstimationScaleUsecase{Repo: store, Audit: audit}}
 	relationshipKinds := &service.RelationshipKindService{Kinds: biz.RelationshipKindUsecase{Repo: store, Audit: audit}}
 	projectWorkItems := &service.ProjectWorkItemService{Settings: biz.WorkItemSettingsUsecase{Repo: store, Audit: audit}}
 	customFields := &service.CustomFieldService{Fields: biz.CustomFieldUsecase{Repo: store, Audit: audit}}
 	activations := &service.FieldActivationService{Activations: biz.FieldActivationUsecase{Repo: store, Audit: audit}}
 	items := &service.WorkItemService{Items: biz.WorkItemUsecase{Repo: store, Outbox: outbox, Audit: audit}}
+	cycles := &service.CycleService{Cycles: biz.CycleUsecase{Repo: store, Outbox: outbox, Audit: audit}}
+	modules := &service.ModuleService{Modules: biz.ModuleUsecase{Repo: store, Outbox: outbox, Audit: audit}}
 	drafts := &service.WorkItemDraftService{Drafts: biz.WorkItemDraftUsecase{Repo: store}}
 	templates := &service.WorkItemTemplateService{Templates: biz.WorkItemTemplateUsecase{Repo: store, Audit: audit}}
 	savedViews := &service.SavedViewService{Views: biz.SavedViewUsecase{Repo: store, Audit: audit}}
@@ -153,7 +156,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		live := server.NewLive(auth.Auth, biz.NewLiveHub(store, logger), data.LiveFeed{Redis: cache, Logger: logger}, logger)

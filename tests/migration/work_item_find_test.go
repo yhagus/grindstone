@@ -205,7 +205,8 @@ type itemForm struct {
 		IsEnabled, IsRequired bool
 		DefaultValue          any
 	}
-	EditableFields []string
+	EditableFields  []string
+	EstimationScale *estimationScale
 }
 
 func (s team) form(t *testing.T, token, listID string, status int, code string) itemForm {

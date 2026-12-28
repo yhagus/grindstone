@@ -29,6 +29,8 @@ export interface WorkItemValues {
   description: string;
   typeId: string;
   priorityId: string;
+  /** A value of the estimation scale of the project. */
+  estimateId: string;
   labelIds: string[];
   /** The IDs of the assignees. */
   assignees: string[];
@@ -67,6 +69,7 @@ export const WORK_ITEM_FIELD_KEYS = {
   description: "description",
   typeId: "type",
   priorityId: "priority",
+  estimateId: "estimate",
   labelIds: "labels",
   assignees: "assignees",
   primaryAssigneeId: "primary_assignee",
@@ -96,12 +99,14 @@ export function toWorkItemFieldKey(field: keyof WorkItemValues): WorkItemFieldKe
 
 /** The values of the fields that the user may view. IDs of labels and people are sorted, so that their order is no edit. */
 export function readWorkItemValues(item: WorkItem): WorkItemEdits {
-  const { title, description, typeId, priorityId, startDate, dueDate, reviewLink } = item;
+  const { title, description, typeId, priorityId, estimateId } = item;
+  const { startDate, dueDate, reviewLink } = item;
   const standard = dropMissing<WorkItemValues>({
     title,
     description,
     typeId,
     priorityId,
+    estimateId,
     labelIds: item.labelIds?.toSorted(),
     assignees: item.assignees?.map(({ id }) => id).toSorted(),
     primaryAssigneeId: readPrimaryAssigneeId(item),
@@ -166,6 +171,7 @@ function readFormDefaults(form: WorkItemForm): NewWorkItem {
     statusId,
     typeId,
     priorityId,
+    estimateId: "",
     labelIds: [],
     assignees: defaultAssignee ? [defaultAssignee.id] : [],
     primaryAssigneeId: "",
@@ -205,6 +211,11 @@ export function fitToList(
     if (field === "title") return true;
     if (field === "typeId") return isOffered(form.types, values.typeId);
     if (field === "statusId") return isOffered(form.statuses, values.statusId);
+    // Another project can have another scale.
+    const estimates = form.estimationScale?.values ?? [];
+    if (field === "estimateId" && values.estimateId && !isOffered(estimates, values.estimateId)) {
+      return false;
+    }
     // Another project has labels of its own.
     if (field === "labelIds" && values.labelIds?.length && !labelIds?.length) return false;
     return canSetInForm(form, field);

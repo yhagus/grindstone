@@ -16,7 +16,9 @@ const props = withDefaults(
     position?: string;
     /** How many groups are around its conditions, itself included. */
     depth: number;
-    /** Whether the whole filter has as many conditions as it can. */
+    /** How many conditions the whole filter can have. */
+    most: number;
+    /** Whether it has that many. */
     isFull: boolean;
   }>(),
   { position: "" },
@@ -115,6 +117,7 @@ async function focusNode(node: FilterNode | undefined): Promise<void> {
         :problems="problems"
         :position="placeOf(index)"
         :depth="depth + 1"
+        :most="most"
         :is-full="isFull"
         @update:model-value="replaceNode"
         @remove="remove(index)"
@@ -132,7 +135,7 @@ async function focusNode(node: FilterNode | undefined): Promise<void> {
       />
     </template>
     <p v-if="isFull" class="text-sm text-muted-foreground">
-      {{ messages.full(MOST_CONDITIONS) }}
+      {{ messages.full(most) }}
     </p>
     <div v-else class="flex flex-wrap gap-2">
       <Button

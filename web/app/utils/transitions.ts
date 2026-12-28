@@ -7,7 +7,8 @@ export type WorkflowTransition = Workflow["transitions"][number];
 /** The roles of a workspace, and which of them have which transitions of one workflow. */
 export type TransitionGrants = components["schemas"]["v1TransitionGrantsView"];
 /** Replaces the conditions under which one role has one transition. */
-export type TransitionGrantChange = components["schemas"]["UpdateTransitionGrantsRequestChange"];
+export type TransitionGrantChange =
+  components["schemas"]["WorkflowServiceUpdateTransitionGrantsBody"]["changes"][number];
 
 /** The two ends of a transition that the user chooses. Empty while nothing is chosen. */
 export interface TransitionEnds {

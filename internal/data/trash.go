@@ -183,6 +183,8 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 		), items AS (
 			SELECT id, created_by FROM work_items WHERE project_id IN (SELECT id FROM project)
 			UNION SELECT id, created_by FROM work_items WHERE workspace_id = @workspace AND id = @id
+		), project_cycles AS (
+			SELECT id, owner_id FROM cycles WHERE workspace_id = @workspace AND project_id IN (SELECT id FROM project)
 		), people AS (
 			SELECT unnest(ARRAY[lead_id, default_assignee_id, created_by]) AS id FROM projects WHERE id IN (SELECT id FROM project)
 			UNION SELECT created_by FROM project_nodes WHERE project_id IN (SELECT id FROM project)
@@ -192,6 +194,12 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 			UNION SELECT created_by FROM items
 			UNION SELECT user_id FROM work_item_assignees WHERE item_id IN (SELECT id FROM items)
 			UNION SELECT user_id FROM work_item_field_values WHERE item_id IN (SELECT id FROM items)
+			UNION SELECT owner_id FROM project_cycles
+			UNION SELECT lead_id FROM modules WHERE project_id IN (SELECT id FROM project)
+			UNION SELECT user_id FROM module_members WHERE module_id IN (SELECT id FROM modules WHERE project_id IN (SELECT id FROM project))
+			-- Each of the two finds its rows by an index, which one condition with OR would not.
+			UNION SELECT unnest(ARRAY[added_by, removed_by]) FROM cycle_memberships WHERE workspace_id = @workspace AND item_id IN (SELECT id FROM items)
+			UNION SELECT unnest(ARRAY[added_by, removed_by]) FROM cycle_memberships WHERE workspace_id = @workspace AND cycle_id IN (SELECT id FROM project_cycles)
 			-- A new work item gets the defaults.
 			UNION SELECT entry.id::uuid FROM field_activations
 				JOIN custom_fields ON custom_fields.id = field_activations.field_id AND custom_fields.type IN ('user', 'users')

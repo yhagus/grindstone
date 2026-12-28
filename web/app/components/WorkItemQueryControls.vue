@@ -14,20 +14,23 @@ const props = defineProps<{
   place: QueryPlace;
   /** What the API refused in the present filter, order and groups. */
   problems?: QueryProblems;
-  layout: ViewLayout;
+  /** Whether the page puts the filter beside a condition of its own, which takes a condition and a group. */
+  hasFixedCondition?: boolean;
+  /** Absent for a list that nobody can group and that always shows the same properties. */
+  layout?: ViewLayout;
   /** The keys of visible properties that the user cannot use. */
-  brokenProperties: readonly string[];
+  brokenProperties?: readonly string[];
   /** The IDs of the kinds that a Gantt should draw and that are gone. */
-  brokenLinks: readonly string[];
+  brokenLinks?: readonly string[];
 }>();
 const expression = defineModel<WorkItemExpression | undefined>("expression", { required: true });
 const sorts = defineModel<readonly WorkItemSort[]>("sorts", { required: true });
 /** Empty when nobody chose a field. The layout then decides. */
-const groupBy = defineModel<string>("groupBy", { required: true });
-const properties = defineModel<readonly string[] | undefined>("properties", { required: true });
+const groupBy = defineModel<string>("groupBy", { default: "" });
+const properties = defineModel<readonly string[] | undefined>("properties");
 
 /** Which relationships a Gantt draws. */
-const links = defineModel<readonly DrawnLink[] | undefined>("links", { required: true });
+const links = defineModel<readonly DrawnLink[] | undefined>("links");
 
 type Panel = "filter" | "sort" | "group" | "properties" | "links";
 
@@ -46,8 +49,8 @@ const brokenPanels = computed(() => {
   if (filter.length > 0) panels.push("filter");
   if (brokenSorts.length > 0) panels.push("sort");
   if (isGroupBroken) panels.push("group");
-  if (props.brokenProperties.length > 0) panels.push("properties");
-  if (props.brokenLinks.length > 0) panels.push("links");
+  if (props.brokenProperties?.length) panels.push("properties");
+  if (props.brokenLinks?.length) panels.push("links");
   return panels;
 });
 /** Nothing is loaded for controls that nobody opened. */
@@ -59,8 +62,8 @@ watch(openPanel, (panel) => {
 watch(
   [
     () => props.problems,
-    () => props.brokenProperties.length > 0,
-    () => props.brokenLinks.length > 0,
+    () => Boolean(props.brokenProperties?.length),
+    () => Boolean(props.brokenLinks?.length),
   ],
   () => {
     const [first] = brokenPanels.value;
@@ -69,15 +72,18 @@ watch(
   { immediate: true },
 );
 
+const defaultGroup = computed(() => (props.layout ? readDefaultGroup(props.layout) : ""));
 /** A Board and a Timeline have groups of their own until somebody chooses a field. */
 const group = computed({
-  get: () => groupBy.value || readDefaultGroup(props.layout),
+  get: () => groupBy.value || defaultGroup.value,
   set: (key) => {
     groupBy.value = key;
   },
 });
 const standardProperties = computed(() =>
-  listStandardProperties(props.layout, groupBy.value, props.place.listId !== undefined),
+  props.layout
+    ? listStandardProperties(props.layout, groupBy.value, props.place.listId !== undefined)
+    : [],
 );
 
 const buttons = computed(() => {
@@ -125,8 +131,9 @@ const buttons = computed(() => {
 const offeredButtons = computed(() =>
   buttons.value.filter(({ panel }) => {
     // A Calendar has its days in place of groups.
-    if (panel === "group") return props.layout !== "calendar";
-    return panel !== "links" || props.layout === "gantt";
+    if (panel === "group") return props.layout && props.layout !== "calendar";
+    if (panel === "links") return props.layout === "gantt";
+    return panel !== "properties" || props.layout;
   }),
 );
 
@@ -168,6 +175,7 @@ function toggle(panel: Panel): void {
         :workspace-id="workspaceId"
         :place="place"
         :problems="problems?.filter"
+        :has-fixed-condition="hasFixedCondition"
       />
     </div>
     <div v-show="openPanel === 'sort'" :id="`${id}-sort`" class="rounded-lg border p-3">
@@ -183,7 +191,7 @@ function toggle(panel: Panel): void {
         v-if="openPanel === 'group'"
         v-model="group"
         :workspace-id="workspaceId"
-        :can-be-none="readDefaultGroup(layout) === ''"
+        :can-be-none="defaultGroup === ''"
         :has-problem="problems?.groupBy ?? false"
       />
     </div>
@@ -193,7 +201,7 @@ function toggle(panel: Panel): void {
         v-model="properties"
         :workspace-id="workspaceId"
         :standard="standardProperties"
-        :broken-keys="brokenProperties"
+        :broken-keys="brokenProperties ?? []"
       />
     </div>
     <div

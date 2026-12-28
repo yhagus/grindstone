@@ -6,7 +6,7 @@ import type { QueryField, QueryKind } from "./workItemQueryFields";
 
 /** Selects work items by nested conditions, as the API takes and stores it. */
 export type WorkItemExpression = components["schemas"]["v1WorkItemExpression"];
-type WorkItemCondition = components["schemas"]["WorkItemExpressionCondition"];
+export type WorkItemCondition = components["schemas"]["WorkItemExpressionCondition"];
 export type ConditionOperator = WorkItemCondition["operator"];
 /** What a field is compared with. It has exactly one of its members. */
 export type ConditionOperand = components["schemas"]["WorkItemExpressionOperand"];
@@ -168,6 +168,27 @@ export function readQueryProblems(error: unknown): QueryProblems | undefined {
   const sorts = paths.filter(([part]) => part === "sorts").map(([, index]) => Number(index));
   const groupBy = paths.some(([part]) => part === "groupBy");
   return groupBy || filter.length + sorts.length > 0 ? { filter, sorts, groupBy } : undefined;
+}
+
+/**
+ * The expression that also asks for `condition`, which the page decides and nobody can edit. `readProblemsBeside()`
+ * knows where each part of it is.
+ */
+export function addFixedCondition(
+  condition: WorkItemCondition,
+  expression: WorkItemExpression | undefined,
+): WorkItemExpression {
+  return { all: [{ condition }, ...(expression ? [expression] : [])] };
+}
+
+/** The problems of the expression that `addFixedCondition()` got, by the paths within that. */
+export function readProblemsBeside(problems: QueryProblems): QueryProblems {
+  return { ...problems, filter: problems.filter.map((path) => path.replace(/^all\.1\.?/, "")) };
+}
+
+/** Whether the API refused the condition of the page, as for a user who may view its field nowhere. */
+export function isFixedConditionRefused(error: unknown): boolean {
+  return Boolean(readQueryProblems(error)?.filter.some((path) => path.startsWith("all.0.")));
 }
 
 /** Finds the node that a path leads to in the filter that `startFilter()` made of the refused expression. */

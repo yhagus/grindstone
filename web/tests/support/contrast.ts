@@ -72,6 +72,8 @@ export function findFaintParts(page: Page, region = "body"): Promise<FaintPart[]
       for (const control of root.querySelectorAll(
         "input, select, textarea, [role=radio], [role=checkbox]",
       )) {
+        // Nobody sees a hidden control, such as the file input behind a button.
+        if (!control.checkVisibility({ visibilityProperty: true })) continue;
         const { borderTopColor, borderTopWidth } = getComputedStyle(control);
         const name = `border of ${control.getAttribute("name") ?? control.id}`;
         const measured = contrast(borderTopColor, backgroundsOf(control.parentElement));

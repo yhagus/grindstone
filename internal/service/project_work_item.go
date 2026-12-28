@@ -32,6 +32,14 @@ func (s *ProjectWorkItemService) SelectWorkItemTypes(ctx context.Context, in *v1
 	return workItemSettingsView(settings), nil
 }
 
+func (s *ProjectWorkItemService) SelectEstimationScale(ctx context.Context, in *v1.SelectEstimationScaleRequest) (*v1.WorkItemSettings, error) {
+	settings, err := s.Settings.SelectScale(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.UpdatedAt.AsTime(), in.GetScaleId())
+	if err != nil {
+		return nil, err
+	}
+	return workItemSettingsView(settings), nil
+}
+
 func (s *ProjectWorkItemService) CreateLabel(ctx context.Context, in *v1.CreateLabelRequest) (*v1.LabelView, error) {
 	l, err := s.Settings.CreateLabel(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, biz.Label{Name: in.Name, Color: in.Color})
 	if err != nil {
@@ -58,7 +66,7 @@ func (s *ProjectWorkItemService) DeleteLabel(ctx context.Context, in *v1.DeleteL
 
 func workItemSettingsView(settings biz.WorkItemSettings) *v1.WorkItemSettings {
 	view := &v1.WorkItemSettings{Restricted: settings.Selection.Restricted, Priorities: priorityViews(settings.Priorities),
-		UpdatedAt: timestamppb.New(settings.ProjectUpdatedAt)}
+		EstimationScale: estimationScaleView(settings.Scale), UpdatedAt: timestamppb.New(settings.ProjectUpdatedAt)}
 	for _, c := range settings.Types {
 		view.Types = append(view.Types, &v1.WorkItemSettings_Type{Id: c.ID, Name: c.Name, Icon: c.Icon, Color: c.Color, Description: c.Description,
 			CreatedAt: timestamppb.New(c.CreatedAt), UpdatedAt: timestamppb.New(c.UpdatedAt), IsAvailable: settings.Selection.Offers(c.ID)})

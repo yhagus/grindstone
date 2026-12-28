@@ -13,6 +13,8 @@ import (
 type project struct {
 	ID, WorkspaceID, Name, Description, Icon, TimeZone string
 	LeadID, DefaultAssigneeID, WorkflowID, CreatedBy   *string
+	EstimationScaleID                                  *string
+	AllowsParallelCycles                               bool
 	Features                                           []featureDocument `gorm:"serializer:json"`
 	ArchivedAt                                         *time.Time
 	CreatedAt, UpdatedAt                               time.Time
@@ -48,7 +50,7 @@ func (current currentProject) entity() biz.Project {
 	row := current.Project
 	p := biz.Project{ID: row.ID, WorkspaceID: row.WorkspaceID, Name: row.Name, Description: row.Description, Identifier: current.Identifier,
 		Icon: row.Icon, Private: current.Restricted, LeadID: valueOf(row.LeadID), DefaultAssigneeID: valueOf(row.DefaultAssigneeID),
-		TimeZone: row.TimeZone, WorkflowID: valueOf(row.WorkflowID), CreatedBy: valueOf(row.CreatedBy), ArchivedAt: row.ArchivedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+		TimeZone: row.TimeZone, WorkflowID: valueOf(row.WorkflowID), EstimationScaleID: valueOf(row.EstimationScaleID), AllowsParallelCycles: row.AllowsParallelCycles, CreatedBy: valueOf(row.CreatedBy), ArchivedAt: row.ArchivedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 	for _, f := range row.Features {
 		p.FeatureSettings = append(p.FeatureSettings, biz.FeatureSetting(f))
 	}

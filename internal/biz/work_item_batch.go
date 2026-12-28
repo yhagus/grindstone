@@ -26,6 +26,7 @@ type itemBatch struct {
 	transitions map[string][]Transition
 	choices     map[ChoiceKind][]WorkItemChoice
 	selections  map[string]TypeSelection
+	scales      map[string]EstimationScale
 	labels      map[string][]Label
 	memberNames map[string][]NamedReference
 }
@@ -46,7 +47,7 @@ func newItemBatch(ctx context.Context, w WorkItemWriter, actor Actor, workspaceI
 	b := &itemBatch{WorkItemWriter: w, items: map[string]WorkItem{}, isVisible: map[string]bool{}, visible: map[string]ItemReference{},
 		access: map[actorScope]AccessState{}, fields: map[string][]CustomField{}, activations: map[FieldPlace][]FieldActivation{},
 		nodes: map[string]Node{}, projects: map[string]Project{}, workflows: map[string]Workflow{}, transitions: map[string][]Transition{},
-		choices: map[ChoiceKind][]WorkItemChoice{}, selections: map[string]TypeSelection{}, labels: map[string][]Label{}, memberNames: map[string][]NamedReference{}}
+		choices: map[ChoiceKind][]WorkItemChoice{}, selections: map[string]TypeSelection{}, scales: map[string]EstimationScale{}, labels: map[string][]Label{}, memberNames: map[string][]NamedReference{}}
 	var referred []string
 	for _, i := range stored {
 		b.items[i.ID], referred = i, append(referred, i.referredItems()...)
@@ -144,6 +145,10 @@ func (b *itemBatch) WorkItemChoices(ctx context.Context, kind ChoiceKind, worksp
 
 func (b *itemBatch) TypeSelection(ctx context.Context, workspaceID, projectID string) (TypeSelection, error) {
 	return recalled(b.selections, projectID, func() (TypeSelection, error) { return b.WorkItemWriter.TypeSelection(ctx, workspaceID, projectID) })
+}
+
+func (b *itemBatch) EstimationScale(ctx context.Context, workspaceID, id string) (EstimationScale, error) {
+	return recalled(b.scales, id, func() (EstimationScale, error) { return b.WorkItemWriter.EstimationScale(ctx, workspaceID, id) })
 }
 
 func (b *itemBatch) Labels(ctx context.Context, workspaceID, projectID string) ([]Label, error) {

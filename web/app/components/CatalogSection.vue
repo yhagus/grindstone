@@ -37,7 +37,7 @@ const { entries, failure, reload } = props.catalog;
       <CatalogList :catalog="catalog" :texts="texts" :explain="explain">
         <template v-if="$slots.label" #label="slot"><slot name="label" v-bind="slot" /></template>
         <template v-if="$slots.fields" #fields="slot">
-          <slot name="fields" v-bind="slot" is-existing />
+          <slot name="fields" v-bind="slot" :is-existing="true" />
         </template>
       </CatalogList>
       <section :aria-labelledby="createTitleId" class="space-y-4">

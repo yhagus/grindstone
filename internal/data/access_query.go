@@ -29,6 +29,9 @@ type RecordAccess struct {
 	ViewField string
 	// Fields holds the value of each field by key.
 	Fields map[string]string
+	// InTrash includes the records of scopes in the Trash, for facts that outlive a deletion.
+	// The rights are those that the scopes had there. Table has to include such records too.
+	InTrash bool
 	// Targets holds the key that ViewField names for each of Fields that has another one,
 	// because its own is only the name of a column.
 	Targets map[string]string
@@ -92,7 +95,11 @@ func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAc
 		rights = append(rights, fmt.Sprintf("array_agg(condition) FILTER (WHERE permission = @view_field AND target IN ('', @%[1]s)) AS %[1]s", field))
 		columns = append(columns, fmt.Sprintf(`CASE WHEN rights.%s && met.conditions THEN %s END AS "%s"`, field, a.Fields[key], key))
 	}
-	// scopes leaves out what is in the Trash, and with it the records there.
+	scopes := "SELECT id, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace"
+	if !a.InTrash {
+		scopes += " AND NOT trashed"
+	}
+	// scopes leaves out what is in the Trash, and with it the records there, unless a includes it.
 	// decided leads from each scope to the nearest one with an assignment. It walks
 	// down from the assignments and stops where another one or a restriction does.
 	where := ""
@@ -100,7 +107,7 @@ func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAc
 		where = " AND (" + a.Where + ")"
 	}
 	return tx.Raw(`WITH RECURSIVE scopes AS (
-			SELECT id, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace AND NOT trashed
+			`+scopes+`
 		), held AS (
 			SELECT scope_id, role_id FROM user_roles
 			JOIN scopes ON scopes.id = user_roles.scope_id

@@ -94,9 +94,11 @@ export function useWorkItemPages(
     readFields: () => readonly string[];
     /** Hears that the user lost access to the work item at the held place, once it is gone from there. */
     onHeldGone: (item: WorkItem) => void;
+    /** A condition of the page that the query does not name, see `useWorkItemQuery()`. */
+    fixed?: WorkItemCondition;
   },
 ): WorkItemPages {
-  const queryWorkItems = useWorkItemQuery(workspaceId);
+  const queryWorkItems = useWorkItemQuery(workspaceId, source.fixed);
   const { remember: rememberReference, forget: forgetReference } = useWorkItemReferences(
     workspaceId,
     () => [],
@@ -741,13 +743,17 @@ function listFieldsOfPlace({ sorts = [] }: WorkItemQuery, groupBy: string): stri
   return groupBy ? [...sorted, groupBy] : sorted;
 }
 
-/** What a work item has in a field that can decide about its place. A field that is not here can have changed. */
+/**
+ * What a work item has in a field that can decide about its place. A field that is not here can have changed, such
+ * as `cycles`, because a work item does not name the closed ones.
+ */
 const PLACE_VALUES: Record<string, (item: WorkItem) => unknown> = {
   title: ({ title }) => title,
   status: ({ statusId }) => statusId,
   "status.effect": ({ status }) => status.effect,
   type: ({ typeId }) => typeId,
   priority: ({ priorityId }) => priorityId,
+  estimate: ({ estimateId }) => estimateId,
   labels: ({ labelIds }) => labelIds,
   assignees: ({ assignees }) => assignees,
   primary_assignee: ({ assignees }) => assignees,

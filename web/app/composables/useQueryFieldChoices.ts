@@ -1,3 +1,4 @@
+import { cycleMessages } from "~/messages/cycles";
 import { statusCategoryMessages } from "~/messages/statusCategories";
 import { workItemFilterMessages } from "~/messages/workItemFilters";
 
@@ -18,6 +19,8 @@ export interface FieldChoice {
   status?: WorkItem["status"];
   /** What tells it from others with the same name, such as the project of a label. */
   place?: string;
+  /** How far a cycle is, or that a module is archived. */
+  state?: CycleState | "ARCHIVED";
 }
 
 interface FieldChoices {
@@ -46,10 +49,16 @@ export function useQueryFieldChoices(
   field: QueryField,
 ): FieldChoices {
   const messages = useMessages(workItemFilterMessages);
+  const cycleTexts = useMessages(cycleMessages);
   const { choices, failure, reload } = useChoicesOf(workspaceId, place, field);
 
-  function nameChoice({ name, place: where }: FieldChoice): string {
-    return where ? messages.value.valueIn(name, where) : name;
+  function nameState(state: NonNullable<FieldChoice["state"]>): string {
+    return state === "ARCHIVED" ? messages.value.archived : cycleTexts.value.states[state];
+  }
+
+  function nameChoice({ name, state, place: where }: FieldChoice): string {
+    const details = [state && nameState(state), where].filter(Boolean);
+    return details.length > 0 ? messages.value.valueIn(name, details.join(", ")) : name;
   }
 
   return {
@@ -78,6 +87,12 @@ function useChoicesOf(workspaceId: string, place: QueryPlace, field: QueryField)
       return useStatuses(workspaceId, place);
     case "labels":
       return useLabels(workspaceId, place);
+    case "estimate":
+      return useEstimates(workspaceId, place);
+    case "cycles":
+      return useCycleChoices(workspaceId, place);
+    case "modules":
+      return useModuleChoices(workspaceId, place);
     case "project":
       return useProjects();
     default:
@@ -146,7 +161,7 @@ function useLists(place: QueryPlace): LoadedChoices {
         listsOf(current, project, place).map(({ id, name }) => ({
           value: id,
           name,
-          place: project.isPathOnly ? undefined : project.name,
+          place: nameProject(project),
         })),
       )
     );
@@ -167,6 +182,89 @@ function useLabels(workspaceId: string, place: QueryPlace): LoadedChoices {
       }),
     );
     return labels.map(({ id, name, color }) => ({ value: id, name, color, place: project.name }));
+  });
+}
+
+/**
+ * The values of every scale with which a project in the place estimates, in the order of the scale. Whoever
+ * sees only a folder in a project cannot find out its scale, so this then has all scales of the workspace.
+ */
+function useEstimates(workspaceId: string, place: QueryPlace): LoadedChoices {
+  const { $api } = useNuxtApp();
+  const { tree } = useWorkspaceTree();
+  const { entries: scales, failure, reload } = useEstimationScales(workspaceId);
+  const used = usePerProject(workspaceId, place, "scales", async (project) => {
+    if (project.isPathOnly) return [];
+    const params = { path: { workspaceId, projectId: project.id } };
+    const { estimationScale } = await unwrap(
+      $api.GET("/api/v1/workspaces/{workspaceId}/projects/{projectId}/work-item-settings", {
+        params,
+      }),
+    );
+    return estimationScale ? [{ value: estimationScale.id, name: estimationScale.name }] : [];
+  });
+
+  const choices = computed(() => {
+    const { value: usedScales } = used.choices;
+    if (!scales.value || !usedScales || !tree.value) return undefined;
+    const isAnyUnknown = listProjects(tree.value, place).some(({ isPathOnly }) => isPathOnly);
+    const offered = scales.value.filter(
+      ({ id }) => isAnyUnknown || usedScales.some(({ value }) => value === id),
+    );
+    return withoutSinglePlace(
+      offered.flatMap(({ name: scale, values }) =>
+        values.map(({ id, label }) => ({ value: id, name: label, place: scale })),
+      ),
+    );
+  });
+  return {
+    choices,
+    failure: computed(() => failure.value ?? used.failure.value),
+    async reload() {
+      await Promise.all([reload(), used.reload()]);
+    },
+  };
+}
+
+/** The cycles that the user finds in each project, the active ones first and the closed ones last. */
+function useCycleChoices(workspaceId: string, place: QueryPlace): LoadedChoices {
+  const { $api } = useNuxtApp();
+  return usePerProject(workspaceId, place, "cycles", async (project) => {
+    const params = { path: { workspaceId, projectId: project.id } };
+    const cycles = await unwrap(
+      $api.GET("/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", { params }),
+    );
+    return groupCycles(cycles).flatMap((group) =>
+      group.cycles.map(({ id, name, state }) => ({
+        value: id,
+        name,
+        state,
+        place: nameProject(project),
+      })),
+    );
+  });
+}
+
+/** The modules that the user finds in each project, the archived ones last. */
+function useModuleChoices(workspaceId: string, place: QueryPlace): LoadedChoices {
+  const { $api } = useNuxtApp();
+  return usePerProject(workspaceId, place, "modules", async (project) => {
+    const path = { workspaceId, projectId: project.id };
+    const answers = await Promise.all(
+      [false, true].map((archived) =>
+        unwrap(
+          $api.GET("/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules", {
+            params: { path, query: { archived } },
+          }),
+        ),
+      ),
+    );
+    return answers.flat().map(({ id, name, archivedAt }) => ({
+      value: id,
+      name,
+      state: archivedAt ? ("ARCHIVED" as const) : undefined,
+      place: nameProject(project),
+    }));
   });
 }
 
@@ -232,6 +330,11 @@ function usePerProject(
       else await refresh();
     },
   };
+}
+
+/** Nobody knows the name of a project in which they see only a folder. */
+function nameProject(project: ProjectEntry): string | undefined {
+  return project.isPathOnly ? undefined : project.name;
 }
 
 /** The place says nothing when all have the same one. */

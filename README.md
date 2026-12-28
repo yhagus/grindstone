@@ -803,7 +803,7 @@ A project chooses among the types and has labels of its own:
 
 | Operation | Permission | Does |
 | --- | --- | --- |
-| `GET …/projects/{projectId}/work-item-settings` | Reaching the project | Shows all types with `isAvailable`, the priorities and the labels |
+| `GET …/projects/{projectId}/work-item-settings` | Reaching the project | Shows all types with `isAvailable`, the priorities, the labels and the `estimationScale` |
 | `PUT …/projects/{projectId}/work-item-types` with `{"updatedAt": "<updatedAt>", "restricted": true, "typeIds": ["<type ID>"]}` | `project.update` there | Offers only these types. With `"restricted": false` and no `typeIds`, every type again |
 | `POST …/projects/{projectId}/labels` with `{"name": "Backend", "color": "#0091ff"}` | `project.update` there | Adds a label |
 | `PATCH …/projects/{projectId}/labels/{labelId}` with `{"updatedAt": "<updatedAt>", "name": "API"}` | `project.update` there | Changes the given fields |
@@ -814,6 +814,136 @@ A project chooses among the types and has labels of its own:
 - The `updatedAt` of the settings is that of the project, so the conflict of a selection is 409 `PROJECT_CHANGED`.
   Labels have an `updatedAt` of their own, with 409 `LABEL_CHANGED`, and leave that of the project as it is.
 - A project has up to 500 labels. A name that another label of the project has answers 409 `LABEL_NAME_TAKEN`.
+
+#### Estimation
+
+A workspace defines the scales with which its projects can estimate work. Each project uses one of them, or none, which is
+the default. The paths follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/estimation-scales` | Member | Lists all scales with their values, in their order |
+| `POST …/estimation-scales` with `{"name": "Risk", "kind": "CUSTOM", "values": [{"label": "Low", "amount": "1"}, {"label": "High", "amount": "5"}]}` | `work_item.configure` | Adds a scale as the last one |
+| `PATCH …/estimation-scales/{scaleId}` with `{"updatedAt": "<updatedAt>", "values": [{"id": "<value ID>", "label": "Lowest", "amount": "1"}]}` | `work_item.configure` | Changes the name or the whole list of values |
+| `DELETE …/estimation-scales/{scaleId}` | `work_item.configure` | Deletes a scale that nothing uses |
+| `PUT …/projects/{projectId}/estimation` with `{"updatedAt": "<updatedAt>", "scaleId": "<scale ID>"}` | `project.update` there | Lets the project estimate with the scale, or not at all with an empty `scaleId` |
+| `GET …/projects/{projectId}/progress` | Reaching the project | Counts the work items by the effect of their status and sums their estimates |
+
+- `kind` is `FIBONACCI`, `LINEAR`, `T_SHIRT`, `HOURS`, `DAYS` or `CUSTOM` and never changes. Every value has an `amount`, a
+  decimal string from 0, except for `T_SHIRT`, where none has one, and `CUSTOM`, where all or none do. `unit` says what the
+  amounts count: `POINTS`, `HOURS` or `DAYS`, and nothing for the other two.
+- A new workspace starts with one scale of each kind but `CUSTOM`. `make db-seed` adds them once to workspaces from before
+  they existed, except those whose name is taken.
+- A workspace has up to 50 scales, and a scale 1 to 50 values. A label that is there twice, an `id` that the scale does not
+  have and an amount that does not fit the kind answer 400 `VALIDATION_FAILED` on a member such as `values.2.label`.
+- `values` in an edit are all values after it. One with its `id` stays the same, whatever its label and place, so work items
+  keep it. One without is new. To leave out a value that a work item has, or to give it another amount, answers 409
+  `ESTIMATION_VALUE_IN_USE`.
+- A scale that a project uses or whose values work items have cannot be deleted, which answers 409 `ESTIMATION_SCALE_IN_USE`.
+  Both conflicts count the Trash and estimates in a former scale of a project. The others are 409 `ESTIMATION_SCALE_CHANGED`
+  and `ESTIMATION_SCALE_NAME_TAKEN`, and `PROJECT_CHANGED` for the choice of a project.
+- A work item has its estimate in `estimateId`, with the label in `estimateLabel`. The field has the key `estimate` in grants
+  and requirements. A value that is not one of the scale of the project answers 400 `VALIDATION_FAILED` on `estimateId`. While the
+  project does not estimate, both members are absent and every value is refused.
+- When a project chooses another scale, the work items keep their estimates in the former one. Nobody sees or counts them
+  until the project uses that scale again. A move to another project keeps the estimate only when both use the same scale.
+- The progress counts only the work items that the caller may view, without the archived ones. `estimates` leaves out the cancelled
+  ones, and those whose estimate the caller may not view. It is absent when that leaves nothing to tell or the project does not
+  estimate. Only a scale with amounts has a `total` and a `completed` sum.
+
+#### Cycles
+
+A cycle is a period for which a project plans work. The paths follow
+`/api/v1/workspaces/{workspaceId}/projects/{projectId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/cycles`, `GET …/cycles/{cycleId}` | Reaching the project or a part of it | Lists the cycles by their dates, or shows one |
+| `POST …/cycles` with `{"name": "January", "description": "", "ownerId": "<user ID>", "startDate": "2027-01-04", "endDate": "2027-01-15"}` | `cycle.manage` | Plans a cycle |
+| `PATCH …/cycles/{cycleId}` with `{"updatedAt": "<updatedAt>", "endDate": "2027-01-22"}` | `cycle.manage` | Changes the given fields |
+| `DELETE …/cycles/{cycleId}` | `cycle.manage` | Deletes a cycle that nobody started |
+| `POST …/cycles/{cycleId}/start` | `cycle.manage` | Makes a planned cycle active, whatever its dates are |
+| `POST …/cycles/{cycleId}/close` with `{"destinationId": "<cycle ID>"}` or without a body | `cycle.manage` | Closes an active cycle and records its results. With a destination it transfers the unfinished work too |
+| `POST …/cycles/{cycleId}/transfer` with `{"destinationId": "<cycle ID>"}` | `cycle.manage` | Puts the unfinished work of a closed cycle into another one, once |
+| `GET …/cycles/{cycleId}/report` | As for the cycle | Shows the workload by assignee and the changes of the scope since the start |
+| `GET …/cycles/{cycleId}/results` | As for the cycle | Lists the work items of a closed cycle as they were at its closure, the newest first |
+| `GET …/cycles/{cycleId}/items` | As for the cycle | Lists its work items as they are now, the newest first |
+| `POST …/cycles/{cycleId}/items` with `{"itemIds": ["<work item ID>"]}` | `work_item.edit_field` for `cycles` on each | Adds up to 100 work items, all of them or none |
+| `DELETE …/cycles/{cycleId}/items/{itemId}` | `work_item.edit_field` for `cycles` | Takes the work item out |
+| `GET …/cycle-settings` | Reaching the project | Shows `allowsParallelCycles` with the `updatedAt` of the project |
+| `PUT …/cycle-settings` with `{"updatedAt": "<updatedAt>", "allowsParallelCycles": true}` | `project.update` | Lets cycles overlap, or ends that |
+
+- `state` is `PLANNED`, `ACTIVE` or `CLOSED`. Both dates belong to the cycle. A missing date and an end before the start answer
+  400 `VALIDATION_FAILED`. `ownerId` is a member who can see the project, empty for nobody and the caller when it is absent. It
+  gives no authority, and leaving the workspace clears it.
+- Cycles of a project that are not closed may not share a day, which answers 409 `CYCLES_OVERLAP`, and one is active at a time,
+  otherwise 409 `CYCLE_ALREADY_ACTIVE`. `allowsParallelCycles` lifts both rules. It cannot end while cycles need it, which answers 409
+  `PARALLEL_CYCLES_IN_USE`. A project has up to 200 cycles that are not closed.
+- A work item can be in several planned cycles but in one active cycle, also with parallel cycles. A start or an addition against
+  that answers 409 `WORK_ITEM_IN_ACTIVE_CYCLE`. `conflictingItems` in its detail names the work items whose cycles the caller may view and counts the
+  others. One in the Trash counts too, because it can return.
+- The cycles of a work item are the field `cycles` in grants. The work item shows those that are not closed, and its history tells the
+  changes. A caller without a view of the field finds the work item in no cycle and cannot change its cycles. No transition can
+  require the field.
+- A work item of another project, one in the Trash or one that the caller may not view answers 400 `VALIDATION_FAILED` on
+  `itemIds`, and an archived one 409 `WORK_ITEM_ARCHIVED`. A move within the project keeps the cycles. A move to another project ends them.
+- The progress is that of the [estimation](#estimation), for the work items of the cycle whose cycles the caller may view.
+- Somebody who reaches only a part of the project finds the cycles with a work item whose cycles they may view, with `"isLimited": true`
+  and without the description. Every other cycle is 404 `NOT_FOUND`. A part is a folder, or a work item that the project has now. A
+  closed cycle keeps work that moved to another project, but whoever sees it only there finds nothing of the former project.
+- `items` of a closed cycle is the present state: work items as they are now, without those that somebody archived, deleted or
+  purged since the closure, and with one that came back from the Trash. `results` is the history: what the cycle had at its closure, as it was then.
+- The closure copies the facts about each work item: key, title, status, category with its effect, estimate and assignees, and whether it
+  was there at the start. `progress`, the report and the results of a closed cycle come from these copies, so no later change of a
+  status, category, scale, estimate or name alters them. Only a purge of a work item takes its facts away. Who may see the
+  facts is decided by the rights of now, also for work items in the Trash, in the archive or in another project.
+- Before the closure the same report comes from the work items as they are, without archived ones. The closure records archived ones as
+  well, and nothing that is in the Trash at that moment.
+- `scope` counts what came and went after the start. A work item that came and left again is in `added` and in `removed`.
+  `initialCount` and `added` without `removed` are what the cycle has. A transfer after the closure removes nothing.
+  `isTrashed` marks one that is in the Trash now, as in the results.
+- In `workload` a work item with several assignees counts in full for each of them. Those whose assignees the caller may not view are in no
+  share, and an estimate that the caller may not view is in no sum.
+- A transfer takes the work items that were neither completed nor cancelled at the closure and are not so now. It leaves behind and only counts
+  what is archived, in the Trash, in another project or in another active cycle. What the destination has already stays there
+  once. The caller needs no right for the work items. `transfer` in the answer counts all of them and how many are hidden from the caller.
+- The destination is a cycle of the project that is not closed and starts after the closed one starts. Any other answers 400
+  `VALIDATION_FAILED` on `destinationId`, and then the cycle is not closed either.
+- A repeated closure or transfer answers as the first one did and changes nothing. A closure that names a destination after one without it
+  does the transfer. Another destination answers 409 `CYCLE_ALREADY_TRANSFERRED`, until the cycle that got the work is deleted.
+- The other conflicts are 409 `CYCLE_CHANGED`, `CYCLE_NOT_ACTIVE` for the closure of a planned cycle, `CYCLE_NOT_CLOSED` for the transfer or
+  results of a cycle that is not closed, `CYCLE_NOT_PLANNED` for the start or deletion of a cycle that was started, `CYCLE_CLOSED`,
+  `PROJECT_CHANGED` and `PROJECT_ARCHIVED`.
+
+#### Modules
+
+A module is a deliverable by which a project groups work, whatever the lists and cycles of the work items are. The paths follow
+`/api/v1/workspaces/{workspaceId}/projects/{projectId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/modules`, `GET …/modules/{moduleId}` | Reaching the project or a part of it | Lists the modules by name, only the archived ones with `?archived=true` and otherwise the others, or shows one |
+| `POST …/modules` with `{"name": "Payments", "description": "", "leadId": "<user ID>", "memberIds": ["<user ID>"], "status": "PLANNED", "startDate": "2027-01-04", "dueDate": "", "links": [{"title": "Brief", "url": "https://example.com"}]}` | `module.manage` | Adds a module. Only the name is required |
+| `PATCH …/modules/{moduleId}` with `{"updatedAt": "<updatedAt>", "status": "PAUSED"}` | `module.manage` | Changes the given fields. `memberIds` and `links` replace the whole list |
+| `POST …/modules/{moduleId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` | `module.manage` | Sets the module aside, or brings it back |
+| `DELETE …/modules/{moduleId}` | `module.manage` | Deletes the module, also an archived one, and leaves its work items |
+| `GET …/modules/{moduleId}/items` | As for the module | Lists its work items, the newest first |
+| `POST …/modules/{moduleId}/items` with `{"itemIds": ["<work item ID>"]}` | `work_item.edit_field` for `modules` on each | Adds up to 100 work items, all of them or none |
+| `DELETE …/modules/{moduleId}/items/{itemId}` | `work_item.edit_field` for `modules` | Takes the work item out |
+
+- `status` is `BACKLOG`, `PLANNED`, `IN_PROGRESS`, `PAUSED`, `COMPLETED` or `CANCELLED`. People set it, and the work items do not
+  change it. Both dates can be empty. A due date before the start answers 400 `VALIDATION_FAILED`, and so does a link that is no http
+  or https address. A module has up to 100 members and 50 links, and a project up to 200 modules that are not archived.
+- The lead and the members are members who can see the project. `leadId` is empty for nobody and the caller when it is absent.
+  Neither gives any authority, and leaving the workspace ends both.
+- A work item can be in several modules and counts in each. The modules of a work item are the field `modules` in grants, with
+  the rules of the field `cycles`. The work item shows those that are not archived.
+- An archived module stays readable. Every other change of it, also adding or removing work items, answers 409 `MODULE_ARCHIVED`,
+  except its deletion. Its work items stay as they are, and show it again after `/unarchive`.
+- A move within the project keeps the modules. A move to another project ends them, also the archived ones.
+- Somebody who reaches only a part of the project finds the modules with a work item whose modules they may view, with
+  `"isLimited": true` and without the description, members and links. Every other module is 404 `NOT_FOUND`.
+- The other conflicts are 409 `MODULE_CHANGED`, `PROJECT_ARCHIVED` and `WORK_ITEM_ARCHIVED`.
 
 #### Custom fields
 
@@ -903,7 +1033,9 @@ A work item belongs to one list and has a key that is unique in its project, suc
 - The conflicts are 409 `STATUS_CHANGED` when the work item left `expectedStatusId`, and `WORK_ITEM_CHANGED`. Every change adds one entry to the history and an outbox event of the kind
   `work_item.changed`, in the same transaction. Entries hold the names of their time. A change of a field that the reader
   may not view now is left out. What a deleted custom field held is only there for those who may view every field, also
-  when another field has its key now. The [audit trail](#audit-records) records only the refused attempts.
+  when another field has its key now. Work items, lists and projects that the reader may not view now appear as `{"isHidden": true}`, and
+  so do the cycles and modules of a former project of which they reach nothing. A deleted one is hidden unless they reach a part of every
+  project that had the work item. The [audit trail](#audit-records) records only the refused attempts.
 - A key is never given twice, whatever is purged, and a former identifier of the project works in it too.
 - `POST …/work-items/{itemId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` set a work item aside and end that, with
   `work_item.archive` on it and each sub-item that comes along, as in the [Trash](#trash). What was archived earlier keeps its
@@ -976,7 +1108,7 @@ To show custom fields too, and to fill groups without one request for each, add 
 | Fields | Operators |
 | --- | --- |
 | `title`, `description`, `review_link` and custom texts, in any case | `contains`, `does_not_contain`, `equals`, `does_not_equal` |
-| `status`, `status.effect`, `type`, `priority`, `labels`, `project`, `list`, `parent`, custom selects and work items | `is_any_of`, `is_none_of` |
+| `status`, `status.effect`, `type`, `priority`, `estimate`, `labels`, `cycles`, `modules`, `project`, `list`, `parent`, custom selects and work items | `is_any_of`, `is_none_of` |
 | `assignees`, `primary_assignee`, `created_by` and custom people, also with `me` | `is_any_of`, `is_none_of` |
 | `start_date`, `due_date`, `created_at`, `updated_at` and custom dates | `equals`, `does_not_equal`, `before`, `after`, `on_or_before`, `on_or_after`, `between` |
 | Custom numbers | `equals`, `does_not_equal`, `less_than`, `less_than_or_equal`, `greater_than`, `greater_than_or_equal`, `between` |
@@ -989,11 +1121,12 @@ To show custom fields too, and to fill groups without one request for each, add 
   midnight. The time zone and the first day of the week are those in the preferences of the caller. `timeZone` counts while
   they leave it to the device, and without both it is UTC.
 - Up to 3 `sorts` order the work items. What has no value comes last either way, and equal ones the newest first. Priorities,
-  types and options come in their order, statuses in that of their workflow, and people, labels and places by name.
+  types and options come in their order, statuses in that of their workflow, estimates in that of the scales and then of their
+  values, and people, labels, cycles, modules and places by name.
   A project, folder or list that the caller does not reach has no name for them, and neither have its labels. The order does not
   tell it: such values come last either way like missing ones, and their groups follow the named ones by ID.
-- `groupBy` counts the work items by any field but texts, numbers and moments. One with several labels or people is in each of their
-  groups, and `total` counts it once. `group` with the `value` of one shows only its items, and leaves `total` and `groups` as they are.
+- `groupBy` counts the work items by any field but texts, numbers and moments. One with several labels, cycles, modules or people is in each of
+  their groups, and `total` counts it once. `group` with the `value` of one shows only its items, and leaves `total` and `groups` as they are.
 - `groupLimit`, up to 100, gives each of the first 50 groups its first `items`, and a `nextCursor` when more follow, which continues the same query
   with the `value` as `group`. The other groups have only their `count`. The `items` beside `groups` are empty then, and `limit`
   counts for nothing. It needs `groupBy`, and neither `group` nor `cursor`.
@@ -1007,6 +1140,9 @@ To show custom fields too, and to fill groups without one request for each, add 
   them: `null` for no value, and none that the caller may not view there or that the list does not enable, unless it has a value. `editableFields` includes
   those of them that the caller may change. `references` names the work items in the values. The names of people are those of the members,
   and the names of options are in the definition of the field.
+- `estimate` takes the ID of a value of an estimation scale. Only an estimate in the present scale of the project counts, so there is none
+  while the project does not estimate. `cycles` and `modules` take the IDs of those that have the work item now, also of closed cycles and
+  archived modules, but only of the project where the work item is. A closed cycle of a former project does not count. With several IDs `is_any_of` finds a work item once, whatever number of them has it.
 - A field that the caller may not view on a work item counts as having no value there, in the filter, the schedule, the order, the groups and
   every count. With a hidden start date a work item is only on the day when it is due, and with both dates hidden it is undated. So does a reference to a work item that they may not view.
 - 400 `VALIDATION_FAILED` names everything that is wrong at its position, such as `filter.all.1.any.0.condition.field` or `fields.0`. A field that
@@ -1080,11 +1216,13 @@ reads those through the operations above, which apply its rights. Every message 
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
-| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields or catalogs changed, more than 100 work items did at once, those that show them included, or messages were lost |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
   one, and one message can stand for several changes. After a reconnect, read everything again.
+- Work items that get an estimate, or go into or out of a cycle or module, are in `changed`. A cycle that starts, closes or hands
+  its work on is a `refresh`, because it changes what others count.
 - A work item is in `changed` as well when it shows another one that got a new title or key, went to the Trash or came back:
   its parent, or one in a custom field.
 - A client may send 60 messages at once, and one more for each second that passes. One that sends more is closed with 4429.
@@ -1137,7 +1275,7 @@ gives a right. The paths follow `/api/v1/workspaces/{workspaceId}`.
   valid now, and stays readable when its list is gone. A member has up to 100 in a workspace.
 - One draft becomes one work item. A second submission answers 409 `WORK_ITEM_DRAFT_USED`, and a refused creation keeps the draft.
 - A template is validated when it is saved: 400 `VALIDATION_FAILED` on a member such as `values.typeId`. It has no parent and names no
-  work items, and only one of a project has labels. What it names can be gone later. An edit can send that back unchanged.
+  work items, and only one of a project has labels and an estimate. What it names can be gone later. An edit can send that back unchanged.
   The workspace and each project have up to 100.
 - Who may not view a field does not see its value in a template. Their change leaves it as it is.
 - The form answers in `values` only what the caller may set in this list now, with the names in `people` and `items`. `dropped`
@@ -1156,6 +1294,7 @@ Up to 100 work items of any lists and projects get the same changes together, al
 
 - `changes` takes what a change of one work item does, custom fields, `statusId` and `confirmed` included. `expectedStatusId` belongs
   to each work item and is only needed with `statusId`.
+- `estimateId` has to be a value of the scale with which the project of each work item estimates, or empty for none.
 - `labelIds` and `assignees` name the only ones afterwards. `addLabelIds`, `removeLabelIds`, `addAssigneeIds` and `removeAssigneeIds` leave
   the others alone instead. A work item has up to 50 of each. The primary assignee cannot go unless `primaryAssigneeId` names another one or nobody.
 - Each work item is judged on its state before all of the changes. Only a sub-item that gets the status in the same request counts with
@@ -1298,7 +1437,7 @@ Up to 100 work items move together to another list of the workspace, all or none
 - A preview names in `statuses` and `types` what the destination does not have. The move sends a replacement for each in
   `statusReplacements` and `typeReplacements`, by the rule for the [effect of a status](#workflows). `fields` need a value in
   `fieldValues`, with `work_item.edit_field` for the key at the destination. A required field with a default gets that.
-- `discarded` names the labels of another project, assignees who could not view the work item there, and values in custom fields
+- `discarded` names the labels, open cycles and modules of another project, an estimate in another scale than that of the destination, assignees who could not view the work item there, and values in custom fields
   that the destination does not enable. `hiddenDiscarded` counts the fields that the caller may not view. The move needs
   `"acceptDiscarded": true` for either. A type that the caller may not view counts as lost and becomes the first one offered.
 - 409 `MOVE_MAPPING_REQUIRED` names in `details` each member of the request that lacks a decision. The other conflicts are
@@ -1381,7 +1520,9 @@ follow `/api/v1/workspaces/{workspaceId}`.
   `custom_field` in a [custom field](#custom-fields) of the workspace, which gives it the `name`. `relationship` needs
   one that the work item reads with that key of a [kind](#work-item-types-and-priorities) of the workspace, whoever may view
   the other work item, and `review_link` an absolute http or https URL, which nobody opens. `children_finished` needs every
-  sub-item completed or cancelled. Blank values do not count.
+  sub-item completed or cancelled. Blank values do not count. A workflow can serve projects that lack a required field: a custom field
+  that the list does not enable, or `estimate` while the project does not estimate. There the requirement stays, so it refuses the
+  transition, and the check and the refusal name the field.
 - `childrenPolicy` decides about unfinished sub-items when a work item enters a completed status from one that is not:
   `allow` proceeds, `warn` needs `"confirmed": true` and `block` refuses. A new workflow warns. The requirement
   `children_finished` refuses whatever the policy says and whatever was confirmed.
@@ -1656,7 +1797,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, work item template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, module, work item template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -1667,7 +1808,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

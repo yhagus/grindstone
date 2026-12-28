@@ -76,9 +76,12 @@ type workItemMover interface {
 	// LeaveSubItems makes each work item top-level that is directly below one of those with
 	// ids and is not among them. Each gets a later UpdatedAt and an entry in its history.
 	LeaveSubItems(ctx context.Context, workspaceID string, ids []string, actorID string, at time.Time) ([]RecordedActivity, error)
+	// LeaveCycles ends the memberships of the work items with ids in cycles that are not
+	// closed.
+	LeaveCycles(ctx context.Context, workspaceID string, ids []string, actorID string, at time.Time) error
 	// MoveWorkItems puts items into the list, as they are to be afterwards except for their
 	// custom fields. Their assignees have to be among the present ones, and they lose the
-	// labels of another project. In another project each gets its former key there, or else the
+	// labels and modules of another project. In another project each gets its former key there, or else the
 	// next one. Their other keys keep leading to them.
 	MoveWorkItems(ctx context.Context, to Node, items []WorkItem) error
 }
@@ -260,11 +263,15 @@ func (uc WorkItemUsecase) Move(ctx context.Context, actor Actor, workspaceID str
 			return err
 		}
 		// Only what is in the Trash stays below them, and it belongs to the project.
-		left, err := w.LeaveSubItems(ctx, workspace.ID, p.leaving(), actor.UserID, time.Now().UTC())
+		now := time.Now().UTC()
+		left, err := w.LeaveSubItems(ctx, workspace.ID, p.leaving(), actor.UserID, now)
 		if err != nil {
 			return err
 		}
 		if err := announceActivities(ctx, w, uc.Outbox, workspace.ID, left); err != nil {
+			return err
+		}
+		if err := w.LeaveCycles(ctx, workspace.ID, p.leaving(), actor.UserID, now); err != nil {
 			return err
 		}
 		if err := w.MoveWorkItems(ctx, p.to.list, after); err != nil {

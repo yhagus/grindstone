@@ -23,6 +23,7 @@ type itemValuesDocument struct {
 	TypeID            *string                   `json:"typeId,omitempty"`
 	PriorityID        *string                   `json:"priorityId,omitempty"`
 	Description       *string                   `json:"description,omitempty"`
+	EstimateID        *string                   `json:"estimateId,omitempty"`
 	LabelIDs          *[]string                 `json:"labelIds,omitempty"`
 	AssigneeIDs       *[]string                 `json:"assignees,omitempty"`
 	PrimaryAssigneeID *string                   `json:"primaryAssigneeId,omitempty"`

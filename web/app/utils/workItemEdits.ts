@@ -19,6 +19,7 @@ export const BULK_PROPERTIES = [
   "assignees",
   "primary_assignee",
   "labels",
+  "estimate",
   "start_date",
   "due_date",
 ] as const satisfies readonly (typeof LISTED_PROPERTIES)[number][];
@@ -150,6 +151,8 @@ function toChange(
       return { statusId: text };
     case "priority":
       return { priorityId: text };
+    case "estimate":
+      return { estimateId: text };
     case "type":
       return { typeId: text };
     case "primary_assignee":

@@ -1,0 +1,51 @@
+/** The work items of something that a project plans with, such as a cycle, which goes by its name here. */
+export const plannedItemMessages = defineMessages({
+  en: {
+    title: "Work items",
+    remove: "Remove",
+    removed: (item: string) => `${item} is removed.`,
+    add: {
+      open: "Add work items",
+      close: "Close form",
+      choose: (plan: string) => `Work items to add to ${plan}`,
+      hint: "Here are the work items of every list in the project that are not in it yet. You can search and choose several times, then add all at once.",
+      search: "Search by title or key",
+      none: "There are no other work items in the project.",
+      estimate: (label: string) => `Estimate: ${label}`,
+      locked: "You may not add this one",
+      review: "Show the chosen ones",
+      takeBack: "Do not add",
+      submit: "Add chosen work items",
+      submitting: "Adding",
+      missing: "Choose at least one work item.",
+      added: (count: number) =>
+        count === 1 ? "1 work item is added." : `${count} work items are added.`,
+      permissionLost: "You can no longer add work items here, so your choice is not saved.",
+      discard: "Discard my choice",
+    },
+  },
+  id: {
+    title: "Item kerja",
+    remove: "Keluarkan",
+    removed: (item: string) => `${item} sudah dikeluarkan.`,
+    add: {
+      open: "Tambahkan item kerja",
+      close: "Tutup formulir",
+      choose: (plan: string) => `Item kerja untuk ditambahkan ke ${plan}`,
+      hint: "Di sini ada item kerja dari setiap daftar di proyek ini yang belum termasuk di dalamnya. Anda dapat mencari dan memilih beberapa kali, lalu menambahkan semuanya sekaligus.",
+      search: "Cari menurut judul atau kunci",
+      none: "Tidak ada item kerja lain di proyek ini.",
+      estimate: (label: string) => `Estimasi: ${label}`,
+      locked: "Anda tidak dapat menambahkan yang ini",
+      review: "Tampilkan yang dipilih",
+      takeBack: "Batal tambahkan",
+      submit: "Tambahkan yang dipilih",
+      submitting: "Menambahkan",
+      missing: "Pilih paling sedikit satu item kerja.",
+      added: (count: number) => `${count} item kerja sudah ditambahkan.`,
+      permissionLost:
+        "Anda tidak lagi dapat menambahkan item kerja di sini, jadi pilihan Anda tidak disimpan.",
+      discard: "Buang pilihan saya",
+    },
+  },
+});

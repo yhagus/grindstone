@@ -23,8 +23,17 @@ type WorkItem struct {
 	Status WorkflowStatus
 	Type   NamedReference
 	// Priority is empty for none.
-	Priority    NamedReference
+	Priority NamedReference
+	// EstimationScaleID is the present scale of the project, empty while it does not estimate.
+	EstimationScaleID string
+	// Estimate is a value of that scale, named by its label and empty for none. An estimate in
+	// a former scale of the project is not here.
+	Estimate    NamedReference
 	Description string
+	// Cycles are those that have the work item and are not closed, by their dates.
+	Cycles []ItemCycle
+	// Modules are those that have the work item, by name, also the archived ones.
+	Modules []ItemModule
 	// Labels and Assignees are ordered by name.
 	Labels    []NamedReference
 	Assignees []Assignee
@@ -94,11 +103,16 @@ const (
 	// EditWorkItemField is about it.
 	titleField = "title"
 	// StatusItemField is no field that anybody can be allowed to edit: its transitions are.
-	StatusItemField     = "status"
-	DescriptionField    = "description"
-	TypeItemField       = "type"
-	PriorityItemField   = "priority"
-	LabelsField         = "labels"
+	StatusItemField   = "status"
+	DescriptionField  = "description"
+	TypeItemField     = "type"
+	PriorityItemField = "priority"
+	LabelsField       = "labels"
+	// CyclesField needs EditWorkItemField for a change of the cycles that have the work item,
+	// which is an operation of its own.
+	CyclesField = "cycles"
+	// ModulesField is for the modules what CyclesField is for the cycles.
+	ModulesField        = "modules"
 	AssigneesField      = "assignees"
 	PrimaryField        = "primary_assignee"
 	StartDateField      = "start_date"
@@ -116,9 +130,9 @@ const (
 )
 
 // editableItemFields are the keys that EditWorkItemField can name for a change of the work
-// item itself, in the order in which people see them. Moving, which the key of the list
-// allows, is another operation.
-var editableItemFields = []string{titleField, DescriptionField, TypeItemField, PriorityItemField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField, ReviewLinkItemField}
+// item itself, in the order in which people see them. The cycles and modules have
+// operations of their own. So has moving, which the key of the list allows.
+var editableItemFields = []string{titleField, DescriptionField, TypeItemField, PriorityItemField, EstimateField, LabelsField, CyclesField, ModulesField, AssigneesField, PrimaryField, StartDateField, DueDateField, ReviewLinkItemField}
 
 // WorkItemFilter chooses among the work items that somebody may view. Empty members
 // choose all.

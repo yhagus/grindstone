@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ProjectWorkItemService_GetWorkItemSettings_FullMethodName = "/api.workspace.v1.ProjectWorkItemService/GetWorkItemSettings"
-	ProjectWorkItemService_SelectWorkItemTypes_FullMethodName = "/api.workspace.v1.ProjectWorkItemService/SelectWorkItemTypes"
-	ProjectWorkItemService_CreateLabel_FullMethodName         = "/api.workspace.v1.ProjectWorkItemService/CreateLabel"
-	ProjectWorkItemService_UpdateLabel_FullMethodName         = "/api.workspace.v1.ProjectWorkItemService/UpdateLabel"
-	ProjectWorkItemService_DeleteLabel_FullMethodName         = "/api.workspace.v1.ProjectWorkItemService/DeleteLabel"
+	ProjectWorkItemService_GetWorkItemSettings_FullMethodName   = "/api.workspace.v1.ProjectWorkItemService/GetWorkItemSettings"
+	ProjectWorkItemService_SelectWorkItemTypes_FullMethodName   = "/api.workspace.v1.ProjectWorkItemService/SelectWorkItemTypes"
+	ProjectWorkItemService_SelectEstimationScale_FullMethodName = "/api.workspace.v1.ProjectWorkItemService/SelectEstimationScale"
+	ProjectWorkItemService_CreateLabel_FullMethodName           = "/api.workspace.v1.ProjectWorkItemService/CreateLabel"
+	ProjectWorkItemService_UpdateLabel_FullMethodName           = "/api.workspace.v1.ProjectWorkItemService/UpdateLabel"
+	ProjectWorkItemService_DeleteLabel_FullMethodName           = "/api.workspace.v1.ProjectWorkItemService/DeleteLabel"
 )
 
 // ProjectWorkItemServiceClient is the client API for ProjectWorkItemService service.
@@ -34,6 +35,7 @@ const (
 type ProjectWorkItemServiceClient interface {
 	GetWorkItemSettings(ctx context.Context, in *GetWorkItemSettingsRequest, opts ...grpc.CallOption) (*WorkItemSettings, error)
 	SelectWorkItemTypes(ctx context.Context, in *SelectWorkItemTypesRequest, opts ...grpc.CallOption) (*WorkItemSettings, error)
+	SelectEstimationScale(ctx context.Context, in *SelectEstimationScaleRequest, opts ...grpc.CallOption) (*WorkItemSettings, error)
 	CreateLabel(ctx context.Context, in *CreateLabelRequest, opts ...grpc.CallOption) (*LabelView, error)
 	UpdateLabel(ctx context.Context, in *UpdateLabelRequest, opts ...grpc.CallOption) (*LabelView, error)
 	DeleteLabel(ctx context.Context, in *DeleteLabelRequest, opts ...grpc.CallOption) (*DeleteLabelResponse, error)
@@ -61,6 +63,16 @@ func (c *projectWorkItemServiceClient) SelectWorkItemTypes(ctx context.Context, 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(WorkItemSettings)
 	err := c.cc.Invoke(ctx, ProjectWorkItemService_SelectWorkItemTypes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectWorkItemServiceClient) SelectEstimationScale(ctx context.Context, in *SelectEstimationScaleRequest, opts ...grpc.CallOption) (*WorkItemSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkItemSettings)
+	err := c.cc.Invoke(ctx, ProjectWorkItemService_SelectEstimationScale_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -105,6 +117,7 @@ func (c *projectWorkItemServiceClient) DeleteLabel(ctx context.Context, in *Dele
 type ProjectWorkItemServiceServer interface {
 	GetWorkItemSettings(context.Context, *GetWorkItemSettingsRequest) (*WorkItemSettings, error)
 	SelectWorkItemTypes(context.Context, *SelectWorkItemTypesRequest) (*WorkItemSettings, error)
+	SelectEstimationScale(context.Context, *SelectEstimationScaleRequest) (*WorkItemSettings, error)
 	CreateLabel(context.Context, *CreateLabelRequest) (*LabelView, error)
 	UpdateLabel(context.Context, *UpdateLabelRequest) (*LabelView, error)
 	DeleteLabel(context.Context, *DeleteLabelRequest) (*DeleteLabelResponse, error)
@@ -123,6 +136,9 @@ func (UnimplementedProjectWorkItemServiceServer) GetWorkItemSettings(context.Con
 }
 func (UnimplementedProjectWorkItemServiceServer) SelectWorkItemTypes(context.Context, *SelectWorkItemTypesRequest) (*WorkItemSettings, error) {
 	return nil, status.Error(codes.Unimplemented, "method SelectWorkItemTypes not implemented")
+}
+func (UnimplementedProjectWorkItemServiceServer) SelectEstimationScale(context.Context, *SelectEstimationScaleRequest) (*WorkItemSettings, error) {
+	return nil, status.Error(codes.Unimplemented, "method SelectEstimationScale not implemented")
 }
 func (UnimplementedProjectWorkItemServiceServer) CreateLabel(context.Context, *CreateLabelRequest) (*LabelView, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateLabel not implemented")
@@ -187,6 +203,24 @@ func _ProjectWorkItemService_SelectWorkItemTypes_Handler(srv interface{}, ctx co
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ProjectWorkItemServiceServer).SelectWorkItemTypes(ctx, req.(*SelectWorkItemTypesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectWorkItemService_SelectEstimationScale_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SelectEstimationScaleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectWorkItemServiceServer).SelectEstimationScale(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectWorkItemService_SelectEstimationScale_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectWorkItemServiceServer).SelectEstimationScale(ctx, req.(*SelectEstimationScaleRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -259,6 +293,10 @@ var ProjectWorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SelectWorkItemTypes",
 			Handler:    _ProjectWorkItemService_SelectWorkItemTypes_Handler,
+		},
+		{
+			MethodName: "SelectEstimationScale",
+			Handler:    _ProjectWorkItemService_SelectEstimationScale_Handler,
 		},
 		{
 			MethodName: "CreateLabel",

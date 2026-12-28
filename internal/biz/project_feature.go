@@ -21,8 +21,8 @@ type FeatureSetting struct {
 // only place that says which exist and which are available.
 var projectFeatures = []ProjectFeature{
 	{Key: "work_items", Enabled: true, Available: true},
-	{Key: "cycles", Enabled: true},
-	{Key: "modules", Enabled: true},
+	{Key: "cycles", Enabled: true, Available: true},
+	{Key: "modules", Enabled: true, Available: true},
 	{Key: "intake", Enabled: true},
 	{Key: "views", Enabled: true},
 	{Key: "analytics", Enabled: true},

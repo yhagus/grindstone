@@ -14,7 +14,6 @@ const props = defineProps<{
 
 const toItemLink = useWorkItemLink(props.workspace.slug);
 const messages = useMessages(relationshipMessages);
-const { describeApiError } = useApiErrorMessages();
 const frame = useTemplateRef("frame");
 const { relationships, failure, reload, canEdit, link, unlink } = useWorkItemRelationships(
   props.workspace.id,
@@ -27,12 +26,15 @@ watch(
   () => void reload(),
 );
 
-/** What the user did last, which is read out. */
-const outcome = shallowRef<{
+interface Outcome {
   kind: "linked" | "unlinked" | "gone";
   relationship: string;
   item: string;
-}>();
+}
+const { outcome, problem, announce, runForButton } = useSectionOutcome<Outcome>(
+  frame,
+  explainRemoval,
+);
 const notice = computed(() => {
   if (!outcome.value) return "";
   const { kind, relationship, item } = outcome.value;
@@ -41,15 +43,8 @@ const notice = computed(() => {
     : messages.value.remove[kind](relationship, item);
 });
 
-/** Why the API refused to remove a relationship whose button is gone since, so that it cannot say so. */
-const refusal = shallowRef<unknown>();
-const problem = computed(
-  () => refusal.value && (explainRemoval(refusal.value) ?? describeApiError(refusal.value)),
-);
-
 function handleLinked(relationship: string, item: string): void {
-  refusal.value = undefined;
-  outcome.value = { kind: "linked", relationship, item };
+  announce({ kind: "linked", relationship, item });
 }
 
 function isRemovable(relationshipId: string): boolean {
@@ -57,25 +52,26 @@ function isRemovable(relationshipId: string): boolean {
   return canEdit.value && links.some((each) => each.id === relationshipId && each.canDelete);
 }
 
-async function remove(relationship: string, { id, item }: Relationship): Promise<void> {
-  outcome.value = undefined;
-  refusal.value = undefined;
+async function endRelationship(
+  relationship: string,
+  { id, item: other }: Relationship,
+): Promise<Outcome> {
+  const item = nameWorkItem(other);
   try {
     await unlink(id);
-    outcome.value = { kind: "unlinked", relationship, item: nameWorkItem(item) };
+    return { kind: "unlinked", relationship, item };
   } catch (error) {
     // Somebody removed it in the meantime, or the user may no longer view the other work item.
-    if (isRefusal(error, "NOT_FOUND")) {
-      outcome.value = { kind: "gone", relationship, item: nameWorkItem(item) };
-    } else if (isRemovable(id)) {
-      throw error;
-    } else {
-      refusal.value = error;
-    }
+    if (isRefusal(error, "NOT_FOUND")) return { kind: "gone", relationship, item };
+    throw error;
   }
-  await nextTick();
-  // The button that had the focus is gone.
-  if (document.activeElement === document.body) frame.value?.focus();
+}
+
+function remove(relationship: string, ended: Relationship): Promise<void> {
+  return runForButton(
+    () => endRelationship(relationship, ended),
+    () => isRemovable(ended.id),
+  );
 }
 
 function explainRemoval(error: unknown): string | undefined {

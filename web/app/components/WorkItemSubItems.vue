@@ -15,7 +15,6 @@ const props = defineProps<{
 
 const messages = useMessages(subItemMessages);
 const itemTexts = useMessages(workItemMessages);
-const { describeApiError } = useApiErrorMessages();
 const { formatDate } = useDates();
 const toItemLink = useWorkItemLink(props.workspace.slug);
 const section = useTemplateRef("section");
@@ -38,8 +37,15 @@ const { can } = useWorkItemRights(props.workspace.id, ["work_item.edit_sub_items
 ]);
 const canEdit = computed(() => can("work_item.edit_sub_items", props.item));
 
-/** What the user did last, which is read out. The API does not name a sub-item that they may not view. */
-const outcome = shallowRef<{ kind: "created" | "added" | "removed" | "gone"; item?: string }>();
+/** The API does not name a sub-item that the user may not view. */
+interface Outcome {
+  kind: "created" | "added" | "removed" | "gone";
+  item?: string;
+}
+const { outcome, problem, announce, runForButton } = useSectionOutcome<Outcome>(
+  frame,
+  explainRefusal,
+);
 const notice = computed(() => {
   if (!outcome.value) return "";
   const { kind, item } = outcome.value;
@@ -55,11 +61,6 @@ const notice = computed(() => {
       return texts.remove[kind](item);
   }
 });
-/** Why the API refused to take out a sub-item whose button is gone since, so that it cannot say so. */
-const refusal = shallowRef<unknown>();
-const problem = computed(
-  () => refusal.value && (explainRefusal(refusal.value) ?? describeApiError(refusal.value)),
-);
 
 /** Whether `candidate` can become a sub-item, as far as is known here. The API knows the whole hierarchy. */
 function canBeSubItem(candidate: WorkItem): boolean {
@@ -75,8 +76,6 @@ function describeMove(candidate: WorkItem): string | undefined {
 }
 
 async function change(subItem: WorkItem, parentId: string): Promise<void> {
-  outcome.value = undefined;
-  refusal.value = undefined;
   try {
     await props.openItem.changeBeside(() => changeParent(subItem, parentId));
   } finally {
@@ -85,34 +84,36 @@ async function change(subItem: WorkItem, parentId: string): Promise<void> {
 }
 
 async function add(subItem: WorkItem): Promise<void> {
+  announce(undefined);
   await change(subItem, props.item.id);
-  outcome.value = { kind: "added", item: nameWorkItem(subItem) };
+  announce({ kind: "added", item: nameWorkItem(subItem) });
 }
 
 function canRemove(subItem: WorkItem): boolean {
   return canEdit.value && can("work_item.edit_sub_items", subItem);
 }
 
-async function remove(subItem: WorkItem): Promise<void> {
+async function takeOut(subItem: WorkItem): Promise<Outcome> {
   const item = nameWorkItem(subItem);
   try {
     await change(subItem, "");
-    outcome.value = { kind: "removed", item };
+    return { kind: "removed", item };
   } catch (error) {
-    const shown = subItems.value?.items.find(({ id }) => id === subItem.id);
-    if (isRefusal(error, "NOT_FOUND")) outcome.value = { kind: "gone", item };
-    else if (shown && canRemove(shown)) throw error;
-    else refusal.value = error;
+    if (isRefusal(error, "NOT_FOUND")) return { kind: "gone", item };
+    throw error;
   }
-  await nextTick();
-  // The button that had the focus is gone.
-  if (document.activeElement === document.body) frame.value?.focus();
+}
+
+function remove(subItem: WorkItem): Promise<void> {
+  return runForButton(
+    () => takeOut(subItem),
+    () => subItems.value?.items.some((each) => each.id === subItem.id && canRemove(each)) ?? false,
+  );
 }
 
 function handleCreated(created: WorkItem): void {
-  refusal.value = undefined;
   // Whoever may not view what they created gets nothing but its ID.
-  outcome.value = { kind: "created", item: "key" in created ? nameWorkItem(created) : undefined };
+  announce({ kind: "created", item: "key" in created ? nameWorkItem(created) : undefined });
 }
 
 props.openItem.registerSectionControls("sub_items", async () => {

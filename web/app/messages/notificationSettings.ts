@@ -50,7 +50,7 @@ export const notificationSettingsMessages = defineMessages({
       title: "Times",
       quiet: "Quiet hours",
       quietDetail:
-        "Immediate messages wait until these hours are over. The inbox fills as always, and the daily digest leaves at its hour.",
+        "Email and browser push wait until these hours are over, and so does the daily digest. The inbox fills as always.",
       from: "From",
       until: "Until",
       quietInvalid: "Enter two different times.",
@@ -157,7 +157,7 @@ export const notificationSettingsMessages = defineMessages({
       title: "Waktu",
       quiet: "Jam tenang",
       quietDetail:
-        "Pesan langsung menunggu sampai jam ini berakhir. Kotak masuk tetap terisi, dan ringkasan harian dikirim pada jamnya.",
+        "Email dan push peramban menunggu sampai jam ini berakhir, begitu juga ringkasan harian. Kotak masuk tetap terisi.",
       from: "Dari",
       until: "Sampai",
       quietInvalid: "Masukkan dua waktu yang berbeda.",

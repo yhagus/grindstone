@@ -161,9 +161,7 @@ func testRecoveredUpload(t *testing.T, a identityAdmin, store support.Storage, g
 	first := s.reserve(t, s.owner, item.ID, "bytes.txt", 100_000, 201, "")
 	first.begin(t, "100000", everyByte()[:50_000]).Close()
 	second := s.relink(t, s.owner, item.ID, first.ID, 200, "")
-	if status := second.put(t, everyByte()); status != 200 {
-		t.Fatalf("the second upload = %d, want 200", status)
-	}
+	second.send(t, everyByte())
 	// What is left of the reservation is one minute.
 	a.state.BackdateReservation(t, first.ID, -time.Minute)
 

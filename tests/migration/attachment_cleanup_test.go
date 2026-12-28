@@ -106,9 +106,7 @@ func testReclaimedFiles(t *testing.T, store support.Storage, gate *storageGate) 
 	send := func(name string, size int) upload {
 		t.Helper()
 		u := s.reserve(t, s.owner, item.ID, name, size, 201, "")
-		if status := u.put(t, strings.Repeat("x", size)); status != 200 {
-			t.Fatalf("the upload of %s = %d, want 200", name, status)
-		}
+		u.send(t, strings.Repeat("x", size))
 		return u
 	}
 	incomplete := send("incomplete.txt", 100)
@@ -123,9 +121,7 @@ func testReclaimedFiles(t *testing.T, store support.Storage, gate *storageGate) 
 	deletion := s.discard(t, s.owner, "work_item", trashed.ID)
 	s.purge(t, s.owner, s.discard(t, s.owner, "work_item", purged.ID), 204, "")
 	// The link of a confirmed file still works, and a crash can leave a copy without a record.
-	if status := again.put(t, strings.Repeat("z", 400)); status != 200 {
-		t.Fatalf("the second upload = %d, want 200", status)
-	}
+	again.send(t, strings.Repeat("z", 400))
 	putObject(t, store, "files/"+s.w.ID+"/lost", strings.Repeat("l", 700))
 	putObject(t, store, "elsewhere/kept", strings.Repeat("k", 800))
 	stop()
@@ -294,9 +290,7 @@ func testConfirmationDuringCleanup(t *testing.T, a identityAdmin, store support.
 	send := func(name string) upload {
 		t.Helper()
 		u := s.reserve(t, s.owner, item.ID, name, 5, 201, "")
-		if status := u.put(t, "hello"); status != 200 {
-			t.Fatalf("the upload = %d, want 200", status)
-		}
+		u.send(t, "hello")
 		return u
 	}
 	copying := func(r *http.Request) bool { return r.Header.Get("X-Amz-Copy-Source") != "" }
@@ -366,9 +360,7 @@ func testPurgeDuringCleanup(t *testing.T, a identityAdmin, store support.Storage
 		t.Run(name, func(t *testing.T) {
 			item := s.newItem(t, s.list.ID, "Ship", "")
 			u := s.reserve(t, s.owner, item.ID, "open.txt", 5, 201, "")
-			if status := u.put(t, "hello"); status != 200 {
-				t.Fatalf("the upload = %d, want 200", status)
-			}
+			u.send(t, "hello")
 			deletion := s.discard(t, s.owner, "work_item", item.ID)
 			purge := make(chan error, 1)
 			start := func() {

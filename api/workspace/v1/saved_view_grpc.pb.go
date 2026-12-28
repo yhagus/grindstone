@@ -33,7 +33,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // SavedViewService keeps the tabs over the work items of a workspace, a project, a folder or a
-// list. A tab holds how to find and show work items, and never the work items themselves.
+// list, and those of My Work. A tab holds how to find and show work items, and never the work items themselves.
 type SavedViewServiceClient interface {
 	ListSavedViews(ctx context.Context, in *ListSavedViewsRequest, opts ...grpc.CallOption) (*ListSavedViewsResponse, error)
 	CreateSavedView(ctx context.Context, in *CreateSavedViewRequest, opts ...grpc.CallOption) (*SavedView, error)
@@ -129,7 +129,7 @@ func (c *savedViewServiceClient) DeleteSavedView(ctx context.Context, in *Delete
 // for forward compatibility.
 //
 // SavedViewService keeps the tabs over the work items of a workspace, a project, a folder or a
-// list. A tab holds how to find and show work items, and never the work items themselves.
+// list, and those of My Work. A tab holds how to find and show work items, and never the work items themselves.
 type SavedViewServiceServer interface {
 	ListSavedViews(context.Context, *ListSavedViewsRequest) (*ListSavedViewsResponse, error)
 	CreateSavedView(context.Context, *CreateSavedViewRequest) (*SavedView, error)

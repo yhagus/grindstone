@@ -23,6 +23,7 @@ const (
 	WorkItemService_ListAssignableMembers_FullMethodName  = "/api.workspace.v1.WorkItemService/ListAssignableMembers"
 	WorkItemService_ListWorkItems_FullMethodName          = "/api.workspace.v1.WorkItemService/ListWorkItems"
 	WorkItemService_QueryWorkItems_FullMethodName         = "/api.workspace.v1.WorkItemService/QueryWorkItems"
+	WorkItemService_GetMyWorkCounts_FullMethodName        = "/api.workspace.v1.WorkItemService/GetMyWorkCounts"
 	WorkItemService_CreateWorkItem_FullMethodName         = "/api.workspace.v1.WorkItemService/CreateWorkItem"
 	WorkItemService_GetWorkItem_FullMethodName            = "/api.workspace.v1.WorkItemService/GetWorkItem"
 	WorkItemService_FindWorkItem_FullMethodName           = "/api.workspace.v1.WorkItemService/FindWorkItem"
@@ -48,6 +49,8 @@ type WorkItemServiceClient interface {
 	ListWorkItems(ctx context.Context, in *ListWorkItemsRequest, opts ...grpc.CallOption) (*ListWorkItemsResponse, error)
 	// QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
 	QueryWorkItems(ctx context.Context, in *QueryWorkItemsRequest, opts ...grpc.CallOption) (*QueryWorkItemsResponse, error)
+	// GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+	GetMyWorkCounts(ctx context.Context, in *GetMyWorkCountsRequest, opts ...grpc.CallOption) (*MyWorkCounts, error)
 	CreateWorkItem(ctx context.Context, in *CreateWorkItemRequest, opts ...grpc.CallOption) (*WorkItemView, error)
 	GetWorkItem(ctx context.Context, in *GetWorkItemRequest, opts ...grpc.CallOption) (*WorkItemView, error)
 	// FindWorkItem finds a work item by a current or former key.
@@ -110,6 +113,16 @@ func (c *workItemServiceClient) QueryWorkItems(ctx context.Context, in *QueryWor
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(QueryWorkItemsResponse)
 	err := c.cc.Invoke(ctx, WorkItemService_QueryWorkItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) GetMyWorkCounts(ctx context.Context, in *GetMyWorkCountsRequest, opts ...grpc.CallOption) (*MyWorkCounts, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MyWorkCounts)
+	err := c.cc.Invoke(ctx, WorkItemService_GetMyWorkCounts_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -247,6 +260,8 @@ type WorkItemServiceServer interface {
 	ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error)
 	// QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
 	QueryWorkItems(context.Context, *QueryWorkItemsRequest) (*QueryWorkItemsResponse, error)
+	// GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+	GetMyWorkCounts(context.Context, *GetMyWorkCountsRequest) (*MyWorkCounts, error)
 	CreateWorkItem(context.Context, *CreateWorkItemRequest) (*WorkItemView, error)
 	GetWorkItem(context.Context, *GetWorkItemRequest) (*WorkItemView, error)
 	// FindWorkItem finds a work item by a current or former key.
@@ -286,6 +301,9 @@ func (UnimplementedWorkItemServiceServer) ListWorkItems(context.Context, *ListWo
 }
 func (UnimplementedWorkItemServiceServer) QueryWorkItems(context.Context, *QueryWorkItemsRequest) (*QueryWorkItemsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method QueryWorkItems not implemented")
+}
+func (UnimplementedWorkItemServiceServer) GetMyWorkCounts(context.Context, *GetMyWorkCountsRequest) (*MyWorkCounts, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMyWorkCounts not implemented")
 }
 func (UnimplementedWorkItemServiceServer) CreateWorkItem(context.Context, *CreateWorkItemRequest) (*WorkItemView, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateWorkItem not implemented")
@@ -412,6 +430,24 @@ func _WorkItemService_QueryWorkItems_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkItemServiceServer).QueryWorkItems(ctx, req.(*QueryWorkItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_GetMyWorkCounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMyWorkCountsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).GetMyWorkCounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_GetMyWorkCounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).GetMyWorkCounts(ctx, req.(*GetMyWorkCountsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -654,6 +690,10 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "QueryWorkItems",
 			Handler:    _WorkItemService_QueryWorkItems_Handler,
+		},
+		{
+			MethodName: "GetMyWorkCounts",
+			Handler:    _WorkItemService_GetMyWorkCounts_Handler,
 		},
 		{
 			MethodName: "CreateWorkItem",

@@ -15,6 +15,7 @@ type itemTab struct {
 	ID, Name, Visibility        string
 	Owner                       *person
 	ProjectID, FolderID, ListID string
+	InMyWork                    bool
 	Layout                      string
 	// Definition is the JSON of the answer.
 	Definition json.RawMessage
@@ -140,7 +141,7 @@ func queryOf(t *testing.T, v itemTab) string {
 	t.Helper()
 	definition := decoded[map[string]json.RawMessage](t, v.Definition)
 	members := []string{}
-	for _, key := range []string{"query", "archived", "filter", "sorts", "groupBy"} {
+	for _, key := range []string{"query", "archived", "filter", "sorts", "groupBy", "myWork"} {
 		if value, found := definition[key]; found {
 			members = append(members, `"`+key+`":`+string(value))
 		}

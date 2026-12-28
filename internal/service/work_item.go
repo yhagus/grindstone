@@ -77,7 +77,7 @@ func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItem
 
 func (s *WorkItemService) QueryWorkItems(ctx context.Context, in *v1.QueryWorkItemsRequest) (*v1.QueryWorkItemsResponse, error) {
 	q := biz.WorkItemQuery{WorkItemFilter: biz.WorkItemFilter{ProjectID: in.GetProjectId(), FolderID: in.GetFolderId(), ListID: in.GetListId(), Query: in.GetQuery(), Archived: in.GetArchived()},
-		Sorts: workItemSorts(in.Sorts), GroupBy: in.GetGroupBy(), Group: in.Group, TimeZone: in.GetTimeZone(), Fields: in.Fields, GroupLimit: int(in.GetGroupLimit())}
+		Sorts: workItemSorts(in.Sorts), GroupBy: in.GetGroupBy(), Group: in.Group, TimeZone: in.GetTimeZone(), Fields: in.Fields, GroupLimit: int(in.GetGroupLimit()), MyWork: biz.MyWorkGroup(in.GetMyWork())}
 	if in.ItemIds != nil {
 		q.ItemIDs = in.ItemIds.Values
 	}
@@ -129,6 +129,16 @@ func (s *WorkItemService) QueryWorkItems(ctx context.Context, in *v1.QueryWorkIt
 		out.NextCursor = &found.Cursor
 	}
 	return out, nil
+}
+
+func (s *WorkItemService) GetMyWorkCounts(ctx context.Context, in *v1.GetMyWorkCountsRequest) (*v1.MyWorkCounts, error) {
+	counts, err := s.Items.MyWorkCounts(ctx, CurrentActor(ctx), in.WorkspaceId, in.GetTimeZone())
+	if err != nil {
+		return nil, err
+	}
+	of := func(g biz.MyWorkGroup) int32 { return int32(counts[g]) }
+	return &v1.MyWorkCounts{Today: of(biz.DueToday), Overdue: of(biz.Overdue), Upcoming: of(biz.Upcoming), NoDueDate: of(biz.WithoutDueDate),
+		Created: of(biz.CreatedByMe), Subscribed: of(biz.FollowedByMe), Delegated: of(biz.DelegatedByMe), Completed: of(biz.CompletedWork)}, nil
 }
 
 // listedWorkItems returns the replies for work items in a list.

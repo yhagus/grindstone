@@ -132,7 +132,7 @@ for (const text of COMMENT_LANGUAGES) {
       const ofAda = benView.comment("Words of Ada");
       await expect(ofAda.getByRole("button", { name: text.reply, exact: true })).toBeVisible();
       await ofAda.getByRole("button", { name: text.more(ada.name) }).click();
-      await expect(benPage.getByRole("menuitem")).toHaveText([text.assign]);
+      await expect(benPage.getByRole("menuitem")).toHaveText([text.assign, text.remind]);
       await benPage.keyboard.press("Escape");
       await expect(ofAda.getByRole("button", { name: text.resolve })).toHaveCount(0);
       const ofBen = benView.comment("Words of Ben");
@@ -141,6 +141,7 @@ for (const text of COMMENT_LANGUAGES) {
       await expect(benPage.getByRole("menuitem")).toHaveText([
         text.actions.edit,
         text.assign,
+        text.remind,
         text.actions.remove,
       ]);
       await benPage.keyboard.press("Escape");
@@ -156,6 +157,7 @@ for (const text of COMMENT_LANGUAGES) {
         text.actions.pin,
         text.assign,
         text.convert,
+        text.remind,
         text.actions.remove,
       ]);
 
@@ -166,11 +168,16 @@ for (const text of COMMENT_LANGUAGES) {
       await expect(
         ritaView.section.getByRole("img", { name: `${text.thumbsUp}: 1` }),
       ).toBeVisible();
-      await expect(ritaView.comments.getByRole("button")).toHaveCount(0);
+      // A reminder is her own, so she needs no right for it.
+      await expect(ritaView.comments.getByRole("button")).toHaveCount(2);
+      await ritaView.comments.first().getByRole("button").click();
+      await expect(ritaPage.getByRole("menuitem")).toHaveText([text.remind]);
 
       await archiveWorkItem(request, workplace, item);
       await expect(benView.section.getByText(text.archived)).toBeVisible();
-      await expect(benView.comments.getByRole("button")).toHaveCount(0);
+      await expect(benView.comments.getByRole("button")).toHaveCount(2);
+      await ofBen.getByRole("button", { name: text.more(ben.name) }).click();
+      await expect(benPage.getByRole("menuitem")).toHaveText([text.remind]);
     });
   });
 }

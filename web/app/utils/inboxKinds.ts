@@ -1,4 +1,5 @@
 import {
+  AlarmClock,
   AtSign,
   Bell,
   CalendarClock,
@@ -31,7 +32,7 @@ export const INBOX_KINDS: Record<InboxNotification["kind"], InboxKind> = {
   status: { icon: CircleDot },
   due: { icon: CalendarClock },
   subscribed: { icon: Bell },
-  reminder: { icon: CalendarClock },
+  reminder: { icon: AlarmClock },
 };
 
 /** The API can be newer than this build. */

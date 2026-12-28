@@ -385,7 +385,6 @@ The menu of a comment assigns it to somebody, with `<CommentAssignmentForm>`, an
 - `followInboxCounts()` runs once, in the frame, and keeps the counts for the navigation and the tabs. `useInboxCounts()` reads them. It also knows when the first unread snooze ends, because the API sends no message then, and raises `wakeUps`. A snooze of something already read is known only in the tab that chose it.
 - Opening the title of an entry marks the entry as read, and one of its other notifications marks that one. A comment opens through `?comment=`, as in [Discussions](#discussions).
 - `useKeptFocus()` keeps the focus while rows move, and gives it to the row in the place of one that goes. The browser keeps the scroll position. What the user chose stays chosen as long as it is in the view.
-- A notification about no work item has no link. Its excerpt is the title of the entry.
 
 To add a kind of notification, give it an icon in `INBOX_KINDS` in `app/utils/inboxKinds.ts` and a sentence in `useInboxTexts()`. If its entries offer something of their own, name a component as `actions` there, such as `<InboxConversion>`: it stands before the actions that all entries have, which `<InboxActions>` holds. It gets the latest notification of its kind, also when the entry has something newer. The page stays as it is.
 
@@ -407,6 +406,16 @@ To add a group of events, add it to `NOTIFICATION_EVENTS` and `mapEvents()` in `
 - `$push`, from `app/utils/browserPush.ts`, keeps the subscription in line with the session. It notes in local storage who turned push on here last, without any credential. A sign-in of the same user subscribes again. A sign-out ends the subscription and closes the notifications that still show, and so does the sign-in of somebody else. What fails is tried again on the next return to the tab.
 - `public/push-worker.js` is the service worker. It shows messages and opens their source: in the window that already shows it, or else in a new one, because another page can hold unsaved edits. It has no cache and handles no requests. No build step touches it, so it is plain JavaScript.
 - The browser needs a secure address: https, or localhost.
+
+#### Reminders
+
+The user sets private reminders, and nobody else sees one. The [README of the API](../README.md#reminders) says when they arrive. Say in the interface that they are private and that no due date changes.
+
+- `openReminder()` of `useReminderForm()` opens `<ReminderDialog>` over any page of a workspace. `source` is what a new reminder is about, and `reminder` is one to change. Without either, it stands alone and needs a note. A work item, the menu of a comment, the view "Reminders" of the inbox and a command call it.
+- `useReminderSession()` holds the input and sends it. The time counts in the time zone of the preferences, or else that of the device, and the form names it. Whether a time is yet to come is up to the API, whose clock counts. A refusal keeps the input.
+- `<ScheduledReminders>` lists those to come with `useReminders()`, which follows the live connection as `useInbox()` does. A reminder that arrived is an entry of the inbox, with its note as the title and a link to its source.
+- `useReminderTexts()` says what a reminder is about. When a work item goes out of reach, the list, the inbox and the open form forget its key and title before they ask the API. The note and the time stay, because they are the user's own.
+- A reminder has no seconds. In a browser test, `findNextMinute()` in `tests/support/reminders.ts` gives the next one to wait for.
 
 ### My Work
 

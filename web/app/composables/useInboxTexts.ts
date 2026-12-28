@@ -2,7 +2,7 @@ import { inboxMessages } from "~/messages/inbox";
 import { workItemMessages } from "~/messages/workItems";
 
 interface InboxTexts {
-  /** What to call an entry: its work item, or for a reminder that stands alone what that says. */
+  /** What to call an entry: its work item, or for a reminder what the user wrote. */
   nameSource(notification: InboxNotification): string;
   /** Says who did what. */
   describe(notification: InboxNotification): string;
@@ -14,6 +14,7 @@ export function useInboxTexts(): InboxTexts {
   const itemTexts = useMessages(workItemMessages);
   const { nameField } = useWorkItemFieldNames();
   const { formatCalendarDate } = useDates();
+  const { nameReminder, describeSource } = useReminderTexts();
 
   /** Any change of a work item that the user follows, as its history says it. */
   function describeChange(actor: string, change: InboxNotification["change"]): string {
@@ -28,11 +29,10 @@ export function useInboxTexts(): InboxTexts {
 
   return {
     nameSource(notification) {
-      const { item, excerpt } = notification;
-      if (item) return nameWorkItem(item);
-      return excerpt || messages.value.notifications.reminder;
+      const { item, reminder } = notification;
+      return item ? nameWorkItem(item) : nameReminder(reminder ?? { note: "" });
     },
-    describe({ kind, actor: person, comment, change, dueDate }) {
+    describe({ kind, actor: person, comment, change, dueDate, reminder }) {
       const { notifications } = messages.value;
       const actor = person?.name ?? itemTexts.value.details.deletedUser;
       switch (kind) {
@@ -53,7 +53,7 @@ export function useInboxTexts(): InboxTexts {
         case "due":
           return dueDate ? notifications.dueOn(formatCalendarDate(dueDate)) : notifications.due;
         case "reminder":
-          return notifications.reminder;
+          return describeSource(reminder?.source);
         default:
           return describeChange(actor, change);
       }

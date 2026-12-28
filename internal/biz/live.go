@@ -1,6 +1,9 @@
 package biz
 
-import "maps"
+import (
+	"maps"
+	"slices"
+)
 
 // Limits of what one LiveChange names. More than that becomes a wide change, which is
 // cheaper to follow than to describe.
@@ -10,6 +13,8 @@ const (
 	MaxLiveItems = 100
 	// maxMergedItems limits several changes that wait together.
 	maxMergedItems = 1000
+	// maxMergedSessions is the same for sessions, after which each one counts as changed.
+	maxMergedSessions = 1000
 )
 
 // LiveChange is what committed transactions did, as far as people with an open view have to
@@ -18,10 +23,27 @@ const (
 type LiveChange struct {
 	// Everything is a change that names no workspace, so it can concern each of them.
 	Everything bool `json:"everything,omitempty"`
-	// Sessions is a change that can end sessions or what they may act as.
-	Sessions bool `json:"sessions,omitempty"`
+	// Sessions are those that the change can have ended, or changed what they may act as.
+	Sessions SessionChange `json:"sessions,omitzero"`
 	// Workspaces holds the changes in each workspace by its ID.
 	Workspaces map[string]WorkspaceChange `json:"workspaces,omitempty"`
+}
+
+// SessionChange names sessions. The zero SessionChange names none.
+type SessionChange struct {
+	// All is a change that can concern each session.
+	All bool     `json:"all,omitempty"`
+	IDs []string `json:"ids,omitempty"`
+}
+
+// IsEmpty reports whether c names no session.
+func (c SessionChange) IsEmpty() bool { return !c.All && len(c.IDs) == 0 }
+
+func (c SessionChange) merge(next SessionChange) SessionChange {
+	if c.All || next.All || len(c.IDs)+len(next.IDs) > maxMergedSessions {
+		return SessionChange{All: true}
+	}
+	return SessionChange{IDs: slices.Concat(c.IDs, next.IDs)}
 }
 
 // WorkspaceChange is what a LiveChange did in one workspace. A new kind of event gets a
@@ -34,14 +56,11 @@ type WorkspaceChange struct {
 	Views []string `json:"views,omitempty"`
 }
 
-// ItemChange is a change of one work item.
+// ItemChange is a change of one work item. It does not say who may view the work item now:
+// that can change again before a viewer learns of it, so LiveRepo.LiveRights tells it then.
 type ItemChange struct {
 	ID string `json:"id"`
-	// Gone is set once the work item is in the Trash or purged.
-	Gone bool `json:"gone,omitempty"`
-	// Now decides who may view it after the change. It is nil after a purge.
-	Now *ItemAccess `json:"now,omitempty"`
-	// Before is the same for the time before the change, and nil when that did not differ.
+	// Before decides who could view it before the change, and is nil when that did not differ.
 	Before *ItemAccess `json:"before,omitempty"`
 }
 
@@ -52,14 +71,20 @@ type ItemAccess struct {
 	AssigneeIDs []string `json:"assigneeIds,omitempty"`
 }
 
+// PlacedItem is a stored work item, which can be in the Trash.
+type PlacedItem struct {
+	ItemAccess
+	Trashed bool
+}
+
 // IsEmpty reports whether c says nothing.
 func (c LiveChange) IsEmpty() bool {
-	return !c.Everything && !c.Sessions && len(c.Workspaces) == 0
+	return !c.Everything && c.Sessions.IsEmpty() && len(c.Workspaces) == 0
 }
 
 // Merge returns c followed by next. It changes neither.
 func (c LiveChange) Merge(next LiveChange) LiveChange {
-	merged := LiveChange{Everything: c.Everything || next.Everything, Sessions: c.Sessions || next.Sessions, Workspaces: maps.Clone(c.Workspaces)}
+	merged := LiveChange{Everything: c.Everything || next.Everything, Sessions: c.Sessions.merge(next.Sessions), Workspaces: maps.Clone(c.Workspaces)}
 	if merged.Workspaces == nil {
 		merged.Workspaces = map[string]WorkspaceChange{}
 	}
@@ -73,7 +98,7 @@ func (c WorkspaceChange) merge(next WorkspaceChange) WorkspaceChange {
 	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems {
 		return WorkspaceChange{Wide: true}
 	}
-	return WorkspaceChange{Items: append(c.Items[:len(c.Items):len(c.Items)], next.Items...), Views: append(c.Views[:len(c.Views):len(c.Views)], next.Views...)}
+	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views)}
 }
 
 // LiveEventKind says what a LiveEvent is about.
@@ -93,27 +118,29 @@ const (
 
 // LiveEvent tells one viewer about something in a workspace.
 type LiveEvent struct {
-	Kind        LiveEventKind
+	Kind LiveEventKind
+	// WorkspaceID is spelled as the viewer spelled it.
 	WorkspaceID string
 	// Changed and Removed are only for LiveWorkItems. The viewer may view the former and
 	// could view the latter before.
 	Changed, Removed []string
 }
 
-// liveEvents returns what the change means to the user, whose rights are in state.
-func liveEvents(state AccessState, userID string, c WorkspaceChange) []LiveEvent {
+// liveEvents returns what the change means to the user, whose rights are in state, still
+// without a workspace. items are those of the change that are stored.
+func liveEvents(state AccessState, items map[string]PlacedItem, userID string, c WorkspaceChange) []LiveEvent {
 	if c.Wide {
 		// It says the same as all others together.
-		return []LiveEvent{{Kind: LiveRefresh, WorkspaceID: state.WorkspaceID}}
+		return []LiveEvent{{Kind: LiveRefresh}}
 	}
 	var events []LiveEvent
-	if e := itemEvent(state, userID, c.Items); len(e.Changed)+len(e.Removed) > 0 {
+	if e := itemEvent(state, items, userID, c.Items); len(e.Changed)+len(e.Removed) > 0 {
 		events = append(events, e)
 	}
 	for _, scopeID := range c.Views {
 		// Every member reaches the workspace itself.
 		if scopeID == state.WorkspaceID || state.Decide(userID, scopeID).Reaches() {
-			events = append(events, LiveEvent{Kind: LiveViews, WorkspaceID: state.WorkspaceID})
+			events = append(events, LiveEvent{Kind: LiveViews})
 			break
 		}
 	}
@@ -121,30 +148,28 @@ func liveEvents(state AccessState, userID string, c WorkspaceChange) []LiveEvent
 }
 
 // itemEvent names the work items that the user may view now, and those that a change took
-// away from them. The latest change of a work item counts.
-func itemEvent(state AccessState, userID string, items []ItemChange) LiveEvent {
-	views := func(id string, a *ItemAccess) bool {
-		return a != nil && state.DecideOn(userID, Resource{Kind: WorkItemResource, ID: id, ScopeID: a.ScopeID, CreatorID: a.CreatorID, AssigneeIDs: a.AssigneeIDs}).Allows(ViewWorkItem)
+// away from them.
+func itemEvent(state AccessState, items map[string]PlacedItem, userID string, changes []ItemChange) LiveEvent {
+	views := func(id string, a ItemAccess) bool {
+		return state.DecideOn(userID, Resource{Kind: WorkItemResource, ID: id, ScopeID: a.ScopeID, CreatorID: a.CreatorID, AssigneeIDs: a.AssigneeIDs}).Allows(ViewWorkItem)
 	}
-	var order []string
-	visible := map[string]bool{}
-	for _, i := range items {
-		now := views(i.ID, i.Now)
-		if !now && !views(i.ID, i.Before) {
+	event := LiveEvent{Kind: LiveWorkItems}
+	named := map[string]bool{}
+	for _, c := range changes {
+		if named[c.ID] {
 			continue
 		}
-		if _, known := visible[i.ID]; !known {
-			order = append(order, i.ID)
+		item, stored := items[c.ID]
+		visible := stored && views(c.ID, item.ItemAccess)
+		switch {
+		case visible && !item.Trashed:
+			event.Changed = append(event.Changed, c.ID)
+		case visible || c.Before != nil && views(c.ID, *c.Before):
+			event.Removed = append(event.Removed, c.ID)
+		default:
+			continue // A later change of the same work item can still concern the user.
 		}
-		visible[i.ID] = now && !i.Gone
-	}
-	event := LiveEvent{Kind: LiveWorkItems, WorkspaceID: state.WorkspaceID}
-	for _, id := range order {
-		if visible[id] {
-			event.Changed = append(event.Changed, id)
-		} else {
-			event.Removed = append(event.Removed, id)
-		}
+		named[c.ID] = true
 	}
 	return event
 }

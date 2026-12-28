@@ -52,6 +52,18 @@ async function reloadAll(): Promise<void> {
   await Promise.all([reload(), reloadReport()]);
 }
 
+/** Whether a closure of the user's own is on its way. Its answer shows the cycle, and says what came of it. */
+let isClosureSent = false;
+useLiveWorkspace(props.workspace.id);
+// The numbers change with every work item in the cycle, also with one that somebody else adds.
+useLiveReload(
+  props.workspace.id,
+  async () => {
+    if (!isClosureSent) await reloadAll();
+  },
+  { requests: 2, alsoAfter: "work_items" },
+);
+
 useHead({
   title: () => (isUnavailable.value ? messages.value.page.unavailable.title : cycle.value?.name),
 });
@@ -121,10 +133,15 @@ const results = useTemplateRef("results");
 /** Whether this tab closes the cycle, and not another one. */
 let isClosingHere = false;
 
-function sendClosure(destinationId: string | undefined): Promise<CycleClosure> {
-  return destinationId !== undefined && closureTask.value === "transfer"
-    ? transfer(destinationId)
-    : close(destinationId);
+async function sendClosure(destinationId: string | undefined): Promise<CycleClosure> {
+  const isTransfer = destinationId !== undefined && closureTask.value === "transfer";
+  isClosureSent = true;
+  try {
+    return await (isTransfer ? transfer(destinationId) : close(destinationId));
+  } catch (refusal) {
+    isClosureSent = false;
+    throw refusal;
+  }
 }
 
 function describeClosure({ cycle: closed, transfer: moved }: CycleClosure): string {
@@ -148,6 +165,7 @@ async function handleClosure(closure: CycleClosure): Promise<void> {
   await show(closure.cycle);
   await nextTick();
   isClosingHere = false;
+  isClosureSent = false;
   notice.value = outcome;
   heading.value?.focus();
   await Promise.all([reloadReport(), results.value?.checkAgain()]);

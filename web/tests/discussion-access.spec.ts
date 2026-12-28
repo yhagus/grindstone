@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 
 import { asAdministrator, createUser, findUserId } from "./support/accounts";
 import { attachFile, saveFile, textFile } from "./support/attachments";
@@ -38,40 +38,57 @@ async function pasteLines(page: Page, lines: string[]): Promise<void> {
   }, lines.join("\n\n"));
 }
 
+/**
+ * Ada owns "WEB-1: Shared work", in the only folder that Gina can see, and
+ * "WEB-2: Private work" outside of it. Otto is a member without any access.
+ */
+async function createSharedFolder(request: APIRequestContext) {
+  const ada = await createUser(request, ["user"], "Ada Lovelace");
+  const guest = await createUser(request, ["user"], "Gina Guest");
+  const outsider = await createUser(request, ["user"], "Otto Outsider");
+  const workspace = await createWorkspace(request, ada, "Atlas");
+  await addMember(request, workspace, ada, guest);
+  await addMember(request, workspace, ada, outsider);
+  const { folder, website, shared } = await planWork(request, workspace, ada, async (work) => {
+    const project = await work.createProject("Website", "WEB");
+    const open = await work.createFolder(project, "Open", { isRestricted: true });
+    const item = await work.createItem(open.project, "Shared work");
+    await work.createItem(project, "Private work");
+    return { website: project, folder: open, shared: item };
+  });
+  const role = await createRole(request, workspace, ada, "Folder guest", [...PARTICIPANT]);
+  await assignRoles(request, workspace, ada, guest, [], workspace.id);
+  await assignRoles(request, workspace, ada, guest, [role], folder.id);
+  await assignRoles(request, workspace, ada, outsider, [], workspace.id);
+  const place = { owner: ada, workspace, listId: website.listId, item: shared };
+  return { ada, guest, outsider, workspace, folder, website, place };
+}
+
 for (const text of COMMENT_LANGUAGES) {
   test.describe(`with a browser in ${text.locale}`, () => {
-    test("a guest of one folder discusses only what is in it, also after a move", async ({
-      browser,
-      request,
-    }) => {
-      const ada = await createUser(request, ["user"], "Ada Lovelace");
-      const guest = await createUser(request, ["user"], "Gina Guest");
-      const outsider = await createUser(request, ["user"], "Otto Outsider");
-      const workspace = await createWorkspace(request, ada, "Atlas");
-      await addMember(request, workspace, ada, guest);
-      await addMember(request, workspace, ada, outsider);
-      const { folder, website, shared } = await planWork(request, workspace, ada, async (work) => {
-        const project = await work.createProject("Website", "WEB");
-        const open = await work.createFolder(project, "Open", { isRestricted: true });
-        const item = await work.createItem(open.project, "Shared work");
-        await work.createItem(project, "Private work");
-        return { website: project, folder: open, shared: item };
-      });
-      const role = await createRole(request, workspace, ada, "Folder guest", [...PARTICIPANT]);
-      await assignRoles(request, workspace, ada, guest, [], workspace.id);
-      await assignRoles(request, workspace, ada, guest, [role], folder.id);
-      await assignRoles(request, workspace, ada, outsider, [], workspace.id);
-      const place = { owner: ada, workspace, listId: website.listId, item: shared };
-      await attachFile(request, place, shared, textFile("plan.txt"));
-
+    test("a guest of one folder discusses only what is in it", async ({ browser, request }) => {
+      const { ada, guest, workspace } = await createSharedFolder(request);
       const root = `/${workspace.slug}/work-items`;
       const { page } = await openLive(browser, guest, `${root}/WEB-1`, text);
       const { page: adaPage } = await openLive(browser, ada, `${root}/WEB-1`, text);
-      const view = discussionOf(page, text);
       await writeComment(page, "Hello from outside", text);
       await expect(discussionOf(adaPage, text).comment("Hello from outside")).toBeVisible();
-      await expect(view.entries(text.entries.commented)).toHaveCount(1);
+      const { entries } = discussionOf(page, text);
+      await expect(entries(text.entries.commented)).toHaveCount(1);
 
+      await page.goto(`${root}/WEB-2`);
+      await expect(page.getByRole("heading", { name: text.unavailable })).toBeVisible();
+      await expect(discussionOf(page, text).section).toHaveCount(0);
+    });
+
+    test("nobody can refer to whom or what the work item does not have", async ({
+      browser,
+      request,
+    }) => {
+      const { guest, outsider, workspace } = await createSharedFolder(request);
+      const path = `/${workspace.slug}/work-items/WEB-1`;
+      const { page } = await openLive(browser, guest, path, text);
+      const view = discussionOf(page, text);
       // Nobody is on offer who cannot view the work item, and the API refuses them without a name.
       const outsiderId = await asAdministrator(request, (headers) =>
         findUserId(request, headers, outsider),
@@ -92,18 +109,27 @@ for (const text of COMMENT_LANGUAGES) {
       await view.send.click();
       await expect(view.newComment).toHaveAccessibleDescription(text.refusedReference);
       await view.section.getByRole("button", { name: text.discard }).click();
+    });
 
-      const { page: other } = await openLive(browser, guest, `${root}/WEB-2`, text);
-      await expect(other.getByRole("heading", { name: text.unavailable })).toBeVisible();
-      await expect(discussionOf(other, text).section).toHaveCount(0);
+    test("a discussion and its files follow the work item out of reach and back", async ({
+      browser,
+      request,
+    }) => {
+      const { ada, guest, workspace, folder, website, place } = await createSharedFolder(request);
+      await attachFile(request, place, place.item, textFile("plan.txt"));
+      await createComments(request, place, guest, ["Hello from outside"]);
+      const path = `/${workspace.slug}/work-items/WEB-1`;
+      const { page } = await openLive(browser, guest, path, text);
+      const { page: adaPage } = await openLive(browser, ada, path, text);
+      const view = discussionOf(page, text);
+      await expect(view.comment("Hello from outside")).toBeVisible();
 
-      // The discussion and the files follow the work item to where the guest has no access.
       await planWork(request, workspace, ada, (work) => work.moveItem("WEB-1", website));
       await expect(page.getByRole("heading", { name: text.unavailable })).toBeVisible();
       await expect(page.getByText("Hello from outside")).toHaveCount(0);
       await expect(discussionOf(adaPage, text).comment("Hello from outside")).toBeVisible();
       await planWork(request, workspace, ada, (work) => work.moveItem("WEB-1", folder.project));
-      await page.goto(`${root}/WEB-1`);
+      await page.goto(path);
       await expect(view.comment("Hello from outside")).toBeVisible();
       const file = page.getByRole("button", { name: /plan\.txt/ });
       expect((await saveFile(page, file)).bytes.toString()).toBe("Known bytes");

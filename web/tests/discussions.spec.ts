@@ -178,6 +178,37 @@ for (const text of COMMENT_LANGUAGES) {
   });
 }
 
+for (const text of COMMENT_LANGUAGES) {
+  test(`a thread on a later page is opened again and deleted, in ${text.locale}`, async ({
+    browser,
+    request,
+  }) => {
+    const { ada, ben, place, path } = await createDiscussion(request);
+    const topics = Array.from({ length: 23 }, (_, index) => `Topic ${index + 1};`);
+    const threads = await createComments(request, place, ada, topics);
+    await changeComment(request, place, ada, "PUT", `${threads[1]?.id}/resolution`);
+    const { page } = await openLive(browser, ada, path, text);
+    const { page: benPage } = await openLive(browser, ben, path, text);
+    const view = discussionOf(page, text);
+    const benView = discussionOf(benPage, text);
+    await expect(view.comment("Topic 2;")).toHaveCount(0);
+    await view.older.click();
+    await benView.older.click();
+    const old = view.comment("Topic 2;");
+    const seenByBen = benView.comment("Topic 2;");
+    await expect(seenByBen).toContainText(text.resolvedBy(ada.name));
+
+    await old.getByRole("button", { name: text.reopen }).click();
+    await expect(old.getByRole("button", { name: text.resolve })).toBeVisible();
+    await expect(seenByBen).not.toContainText(text.resolvedBy(ada.name));
+    await deleteComment(page, old, ada.name, text);
+    await expect(seenByBen).toHaveCount(0);
+    await expect(view.comments).toHaveCount(22);
+    await expect(benView.comments).toHaveCount(22);
+    await expect(view.comment("Topic 1;")).toBeVisible();
+  });
+}
+
 test("a new comment appears without taking the place or the focus of a reader", async ({
   browser,
   request,

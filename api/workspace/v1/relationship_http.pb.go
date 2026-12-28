@@ -209,16 +209,21 @@ func (c *RelationshipKindServiceHTTPClientImpl) UpdateRelationshipKind(ctx conte
 const OperationRelationshipServiceCreateRelationship = "/api.workspace.v1.RelationshipService/CreateRelationship"
 const OperationRelationshipServiceDeleteRelationship = "/api.workspace.v1.RelationshipService/DeleteRelationship"
 const OperationRelationshipServiceListRelationships = "/api.workspace.v1.RelationshipService/ListRelationships"
+const OperationRelationshipServiceQueryWorkItemLinks = "/api.workspace.v1.RelationshipService/QueryWorkItemLinks"
 
 type RelationshipServiceHTTPServer interface {
 	CreateRelationship(context.Context, *CreateRelationshipRequest) (*RelationshipView, error)
 	DeleteRelationship(context.Context, *DeleteRelationshipRequest) (*DeleteRelationshipResponse, error)
 	ListRelationships(context.Context, *ListRelationshipsRequest) (*Relationships, error)
+	// QueryWorkItemLinks QueryWorkItemLinks reads the links of many work items at once, and changes nothing. It is a
+	// POST because the IDs are too long for an address.
+	QueryWorkItemLinks(context.Context, *QueryWorkItemLinksRequest) (*QueryWorkItemLinksResponse, error)
 }
 
 func RegisterRelationshipServiceHTTPServer(s *http.Server, srv RelationshipServiceHTTPServer) {
 	r := s.Route("/")
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships", _RelationshipService_ListRelationships0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-item-link-query", _RelationshipService_QueryWorkItemLinks0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships", _RelationshipService_CreateRelationship0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships/{relationship_id}", _RelationshipService_DeleteRelationship0_HTTP_Handler(srv))
 }
@@ -241,6 +246,28 @@ func _RelationshipService_ListRelationships0_HTTP_Handler(srv RelationshipServic
 			return err
 		}
 		reply := out.(*Relationships)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _RelationshipService_QueryWorkItemLinks0_HTTP_Handler(srv RelationshipServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in QueryWorkItemLinksRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationRelationshipServiceQueryWorkItemLinks)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.QueryWorkItemLinks(ctx, req.(*QueryWorkItemLinksRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*QueryWorkItemLinksResponse)
 		return ctx.Result(200, reply)
 	}
 }
@@ -293,6 +320,9 @@ type RelationshipServiceHTTPClient interface {
 	CreateRelationship(ctx context.Context, req *CreateRelationshipRequest, opts ...http.CallOption) (rsp *RelationshipView, err error)
 	DeleteRelationship(ctx context.Context, req *DeleteRelationshipRequest, opts ...http.CallOption) (rsp *DeleteRelationshipResponse, err error)
 	ListRelationships(ctx context.Context, req *ListRelationshipsRequest, opts ...http.CallOption) (rsp *Relationships, err error)
+	// QueryWorkItemLinks QueryWorkItemLinks reads the links of many work items at once, and changes nothing. It is a
+	// POST because the IDs are too long for an address.
+	QueryWorkItemLinks(ctx context.Context, req *QueryWorkItemLinksRequest, opts ...http.CallOption) (rsp *QueryWorkItemLinksResponse, err error)
 }
 
 type RelationshipServiceHTTPClientImpl struct {
@@ -346,6 +376,25 @@ func (c *RelationshipServiceHTTPClientImpl) ListRelationships(ctx context.Contex
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// QueryWorkItemLinks QueryWorkItemLinks reads the links of many work items at once, and changes nothing. It is a
+// POST because the IDs are too long for an address.
+func (c *RelationshipServiceHTTPClientImpl) QueryWorkItemLinks(ctx context.Context, in *QueryWorkItemLinksRequest, opts ...http.CallOption) (*QueryWorkItemLinksResponse, error) {
+	var out QueryWorkItemLinksResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/work-item-link-query"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationRelationshipServiceQueryWorkItemLinks),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

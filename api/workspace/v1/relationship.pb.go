@@ -581,6 +581,86 @@ func (x *Relationships) GetGroups() []*Relationships_Group {
 	return nil
 }
 
+// WorkItemLinkView is a link of a directional kind, read from neither end.
+type WorkItemLinkView struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	KindId string                 `protobuf:"bytes,2,opt,name=kind_id,json=kindId,proto3" json:"kind_id,omitempty"`
+	// The work item that reads the name of the kind.
+	FromId string `protobuf:"bytes,3,opt,name=from_id,json=fromId,proto3" json:"from_id,omitempty"`
+	// The one that reads its inverse_name.
+	ToId string `protobuf:"bytes,4,opt,name=to_id,json=toId,proto3" json:"to_id,omitempty"`
+	// Whether the caller may edit the relationships of both work items.
+	CanDelete     bool `protobuf:"varint,5,opt,name=can_delete,json=canDelete,proto3" json:"can_delete,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkItemLinkView) Reset() {
+	*x = WorkItemLinkView{}
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkItemLinkView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkItemLinkView) ProtoMessage() {}
+
+func (x *WorkItemLinkView) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkItemLinkView.ProtoReflect.Descriptor instead.
+func (*WorkItemLinkView) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *WorkItemLinkView) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkItemLinkView) GetKindId() string {
+	if x != nil {
+		return x.KindId
+	}
+	return ""
+}
+
+func (x *WorkItemLinkView) GetFromId() string {
+	if x != nil {
+		return x.FromId
+	}
+	return ""
+}
+
+func (x *WorkItemLinkView) GetToId() string {
+	if x != nil {
+		return x.ToId
+	}
+	return ""
+}
+
+func (x *WorkItemLinkView) GetCanDelete() bool {
+	if x != nil {
+		return x.CanDelete
+	}
+	return false
+}
+
 type ListRelationshipsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -591,7 +671,7 @@ type ListRelationshipsRequest struct {
 
 func (x *ListRelationshipsRequest) Reset() {
 	*x = ListRelationshipsRequest{}
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -603,7 +683,7 @@ func (x *ListRelationshipsRequest) String() string {
 func (*ListRelationshipsRequest) ProtoMessage() {}
 
 func (x *ListRelationshipsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -616,7 +696,7 @@ func (x *ListRelationshipsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRelationshipsRequest.ProtoReflect.Descriptor instead.
 func (*ListRelationshipsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{9}
+	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListRelationshipsRequest) GetWorkspaceId() string {
@@ -631,6 +711,104 @@ func (x *ListRelationshipsRequest) GetWorkItemId() string {
 		return x.WorkItemId
 	}
 	return ""
+}
+
+type QueryWorkItemLinksRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ItemIds       []string               `protobuf:"bytes,2,rep,name=item_ids,json=itemIds,proto3" json:"item_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryWorkItemLinksRequest) Reset() {
+	*x = QueryWorkItemLinksRequest{}
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryWorkItemLinksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryWorkItemLinksRequest) ProtoMessage() {}
+
+func (x *QueryWorkItemLinksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryWorkItemLinksRequest.ProtoReflect.Descriptor instead.
+func (*QueryWorkItemLinksRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *QueryWorkItemLinksRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *QueryWorkItemLinksRequest) GetItemIds() []string {
+	if x != nil {
+		return x.ItemIds
+	}
+	return nil
+}
+
+type QueryWorkItemLinksResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Those with at least one of the work items at an end, each once, the oldest first. A link
+	// with a work item that the caller may not view is left out without a trace.
+	Items         []*WorkItemLinkView `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryWorkItemLinksResponse) Reset() {
+	*x = QueryWorkItemLinksResponse{}
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryWorkItemLinksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryWorkItemLinksResponse) ProtoMessage() {}
+
+func (x *QueryWorkItemLinksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryWorkItemLinksResponse.ProtoReflect.Descriptor instead.
+func (*QueryWorkItemLinksResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *QueryWorkItemLinksResponse) GetItems() []*WorkItemLinkView {
+	if x != nil {
+		return x.Items
+	}
+	return nil
 }
 
 type CreateRelationshipRequest struct {
@@ -649,7 +827,7 @@ type CreateRelationshipRequest struct {
 
 func (x *CreateRelationshipRequest) Reset() {
 	*x = CreateRelationshipRequest{}
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -661,7 +839,7 @@ func (x *CreateRelationshipRequest) String() string {
 func (*CreateRelationshipRequest) ProtoMessage() {}
 
 func (x *CreateRelationshipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -674,7 +852,7 @@ func (x *CreateRelationshipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRelationshipRequest.ProtoReflect.Descriptor instead.
 func (*CreateRelationshipRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{10}
+	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateRelationshipRequest) GetWorkspaceId() string {
@@ -723,7 +901,7 @@ type DeleteRelationshipRequest struct {
 
 func (x *DeleteRelationshipRequest) Reset() {
 	*x = DeleteRelationshipRequest{}
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[11]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -735,7 +913,7 @@ func (x *DeleteRelationshipRequest) String() string {
 func (*DeleteRelationshipRequest) ProtoMessage() {}
 
 func (x *DeleteRelationshipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[11]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -748,7 +926,7 @@ func (x *DeleteRelationshipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRelationshipRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRelationshipRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{11}
+	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeleteRelationshipRequest) GetWorkspaceId() string {
@@ -780,7 +958,7 @@ type DeleteRelationshipResponse struct {
 
 func (x *DeleteRelationshipResponse) Reset() {
 	*x = DeleteRelationshipResponse{}
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[12]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -792,7 +970,7 @@ func (x *DeleteRelationshipResponse) String() string {
 func (*DeleteRelationshipResponse) ProtoMessage() {}
 
 func (x *DeleteRelationshipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[12]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -805,7 +983,7 @@ func (x *DeleteRelationshipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRelationshipResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRelationshipResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{12}
+	return file_api_workspace_v1_relationship_proto_rawDescGZIP(), []int{15}
 }
 
 // Item is the work item at the other end.
@@ -822,7 +1000,7 @@ type RelationshipView_Item struct {
 
 func (x *RelationshipView_Item) Reset() {
 	*x = RelationshipView_Item{}
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[13]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -834,7 +1012,7 @@ func (x *RelationshipView_Item) String() string {
 func (*RelationshipView_Item) ProtoMessage() {}
 
 func (x *RelationshipView_Item) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[13]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -904,7 +1082,7 @@ type Relationships_Group struct {
 
 func (x *Relationships_Group) Reset() {
 	*x = Relationships_Group{}
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +1094,7 @@ func (x *Relationships_Group) String() string {
 func (*Relationships_Group) ProtoMessage() {}
 
 func (x *Relationships_Group) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_relationship_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_relationship_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1038,11 +1216,23 @@ const file_api_workspace_v1_relationship_proto_rawDesc = "" +
 	"\tdirection\x18\x03 \x01(\tR\tdirection\x12\x12\n" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12H\n" +
 	"\rrelationships\x18\x05 \x03(\v2\".api.workspace.v1.RelationshipViewR\rrelationships\x12!\n" +
-	"\fhidden_count\x18\x06 \x01(\x05R\vhiddenCount\"_\n" +
+	"\fhidden_count\x18\x06 \x01(\x05R\vhiddenCount\"\x88\x01\n" +
+	"\x10WorkItemLinkView\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\akind_id\x18\x02 \x01(\tR\x06kindId\x12\x17\n" +
+	"\afrom_id\x18\x03 \x01(\tR\x06fromId\x12\x13\n" +
+	"\x05to_id\x18\x04 \x01(\tR\x04toId\x12\x1d\n" +
+	"\n" +
+	"can_delete\x18\x05 \x01(\bR\tcanDelete\"_\n" +
 	"\x18ListRelationshipsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
-	"workItemId\"\xdc\x01\n" +
+	"workItemId\"m\n" +
+	"\x19QueryWorkItemLinksRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12-\n" +
+	"\bitem_ids\x18\x02 \x03(\tB\x12\xbaH\x0f\x92\x01\f\b\x01\x10\xf4\x03\"\x05r\x03\xb0\x01\x01R\aitemIds\"V\n" +
+	"\x1aQueryWorkItemLinksResponse\x128\n" +
+	"\x05items\x18\x01 \x03(\v2\".api.workspace.v1.WorkItemLinkViewR\x05items\"\xdc\x01\n" +
 	"\x19CreateRelationshipRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
@@ -1060,9 +1250,10 @@ const file_api_workspace_v1_relationship_proto_rawDesc = "" +
 	"\x15ListRelationshipKinds\x12..api.workspace.v1.ListRelationshipKindsRequest\x1a#.api.workspace.v1.RelationshipKinds\"B\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x026\x124/api/v1/workspaces/{workspace_id}/relationship-kinds\x12\xb8\x01\n" +
 	"\x16CreateRelationshipKind\x12/.api.workspace.v1.CreateRelationshipKindRequest\x1a&.api.workspace.v1.RelationshipKindView\"E\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x029:\x01*\"4/api/v1/workspaces/{workspace_id}/relationship-kinds\x12\xc2\x01\n" +
 	"\x16UpdateRelationshipKind\x12/.api.workspace.v1.UpdateRelationshipKindRequest\x1a&.api.workspace.v1.RelationshipKindView\"O\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02C:\x01*2>/api/v1/workspaces/{workspace_id}/relationship-kinds/{kind_id}\x12\xc9\x01\n" +
-	"\x16DeleteRelationshipKind\x12/.api.workspace.v1.DeleteRelationshipKindRequest\x1a0.api.workspace.v1.DeleteRelationshipKindResponse\"L\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02@*>/api/v1/workspaces/{workspace_id}/relationship-kinds/{kind_id}2\xf2\x04\n" +
+	"\x16DeleteRelationshipKind\x12/.api.workspace.v1.DeleteRelationshipKindRequest\x1a0.api.workspace.v1.DeleteRelationshipKindResponse\"L\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02@*>/api/v1/workspaces/{workspace_id}/relationship-kinds/{kind_id}2\xad\x06\n" +
 	"\x13RelationshipService\x12\xb9\x01\n" +
-	"\x11ListRelationships\x12*.api.workspace.v1.ListRelationshipsRequest\x1a\x1f.api.workspace.v1.Relationships\"W\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02K\x12I/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships\x12\xc1\x01\n" +
+	"\x11ListRelationships\x12*.api.workspace.v1.ListRelationshipsRequest\x1a\x1f.api.workspace.v1.Relationships\"W\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02K\x12I/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships\x12\xb8\x01\n" +
+	"\x12QueryWorkItemLinks\x12+.api.workspace.v1.QueryWorkItemLinksRequest\x1a,.api.workspace.v1.QueryWorkItemLinksResponse\"G\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02;:\x01*\"6/api/v1/workspaces/{workspace_id}/work-item-link-query\x12\xc1\x01\n" +
 	"\x12CreateRelationship\x12+.api.workspace.v1.CreateRelationshipRequest\x1a\".api.workspace.v1.RelationshipView\"Z\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02N:\x01*\"I/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships\x12\xda\x01\n" +
 	"\x12DeleteRelationship\x12+.api.workspace.v1.DeleteRelationshipRequest\x1a,.api.workspace.v1.DeleteRelationshipResponse\"i\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02]*[/api/v1/workspaces/{workspace_id}/work-items/{work_item_id}/relationships/{relationship_id}B\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
@@ -1078,7 +1269,7 @@ func file_api_workspace_v1_relationship_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_relationship_proto_rawDescData
 }
 
-var file_api_workspace_v1_relationship_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_api_workspace_v1_relationship_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_api_workspace_v1_relationship_proto_goTypes = []any{
 	(*RelationshipKindView)(nil),           // 0: api.workspace.v1.RelationshipKindView
 	(*RelationshipKinds)(nil),              // 1: api.workspace.v1.RelationshipKinds
@@ -1089,43 +1280,49 @@ var file_api_workspace_v1_relationship_proto_goTypes = []any{
 	(*DeleteRelationshipKindResponse)(nil), // 6: api.workspace.v1.DeleteRelationshipKindResponse
 	(*RelationshipView)(nil),               // 7: api.workspace.v1.RelationshipView
 	(*Relationships)(nil),                  // 8: api.workspace.v1.Relationships
-	(*ListRelationshipsRequest)(nil),       // 9: api.workspace.v1.ListRelationshipsRequest
-	(*CreateRelationshipRequest)(nil),      // 10: api.workspace.v1.CreateRelationshipRequest
-	(*DeleteRelationshipRequest)(nil),      // 11: api.workspace.v1.DeleteRelationshipRequest
-	(*DeleteRelationshipResponse)(nil),     // 12: api.workspace.v1.DeleteRelationshipResponse
-	(*RelationshipView_Item)(nil),          // 13: api.workspace.v1.RelationshipView.Item
-	(*Relationships_Group)(nil),            // 14: api.workspace.v1.Relationships.Group
-	(*timestamppb.Timestamp)(nil),          // 15: google.protobuf.Timestamp
-	(*WorkItemView_Status)(nil),            // 16: api.workspace.v1.WorkItemView.Status
+	(*WorkItemLinkView)(nil),               // 9: api.workspace.v1.WorkItemLinkView
+	(*ListRelationshipsRequest)(nil),       // 10: api.workspace.v1.ListRelationshipsRequest
+	(*QueryWorkItemLinksRequest)(nil),      // 11: api.workspace.v1.QueryWorkItemLinksRequest
+	(*QueryWorkItemLinksResponse)(nil),     // 12: api.workspace.v1.QueryWorkItemLinksResponse
+	(*CreateRelationshipRequest)(nil),      // 13: api.workspace.v1.CreateRelationshipRequest
+	(*DeleteRelationshipRequest)(nil),      // 14: api.workspace.v1.DeleteRelationshipRequest
+	(*DeleteRelationshipResponse)(nil),     // 15: api.workspace.v1.DeleteRelationshipResponse
+	(*RelationshipView_Item)(nil),          // 16: api.workspace.v1.RelationshipView.Item
+	(*Relationships_Group)(nil),            // 17: api.workspace.v1.Relationships.Group
+	(*timestamppb.Timestamp)(nil),          // 18: google.protobuf.Timestamp
+	(*WorkItemView_Status)(nil),            // 19: api.workspace.v1.WorkItemView.Status
 }
 var file_api_workspace_v1_relationship_proto_depIdxs = []int32{
-	15, // 0: api.workspace.v1.RelationshipKindView.created_at:type_name -> google.protobuf.Timestamp
-	15, // 1: api.workspace.v1.RelationshipKindView.updated_at:type_name -> google.protobuf.Timestamp
+	18, // 0: api.workspace.v1.RelationshipKindView.created_at:type_name -> google.protobuf.Timestamp
+	18, // 1: api.workspace.v1.RelationshipKindView.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: api.workspace.v1.RelationshipKinds.items:type_name -> api.workspace.v1.RelationshipKindView
-	15, // 3: api.workspace.v1.UpdateRelationshipKindRequest.updated_at:type_name -> google.protobuf.Timestamp
-	13, // 4: api.workspace.v1.RelationshipView.item:type_name -> api.workspace.v1.RelationshipView.Item
-	14, // 5: api.workspace.v1.Relationships.groups:type_name -> api.workspace.v1.Relationships.Group
-	16, // 6: api.workspace.v1.RelationshipView.Item.status:type_name -> api.workspace.v1.WorkItemView.Status
-	7,  // 7: api.workspace.v1.Relationships.Group.relationships:type_name -> api.workspace.v1.RelationshipView
-	2,  // 8: api.workspace.v1.RelationshipKindService.ListRelationshipKinds:input_type -> api.workspace.v1.ListRelationshipKindsRequest
-	3,  // 9: api.workspace.v1.RelationshipKindService.CreateRelationshipKind:input_type -> api.workspace.v1.CreateRelationshipKindRequest
-	4,  // 10: api.workspace.v1.RelationshipKindService.UpdateRelationshipKind:input_type -> api.workspace.v1.UpdateRelationshipKindRequest
-	5,  // 11: api.workspace.v1.RelationshipKindService.DeleteRelationshipKind:input_type -> api.workspace.v1.DeleteRelationshipKindRequest
-	9,  // 12: api.workspace.v1.RelationshipService.ListRelationships:input_type -> api.workspace.v1.ListRelationshipsRequest
-	10, // 13: api.workspace.v1.RelationshipService.CreateRelationship:input_type -> api.workspace.v1.CreateRelationshipRequest
-	11, // 14: api.workspace.v1.RelationshipService.DeleteRelationship:input_type -> api.workspace.v1.DeleteRelationshipRequest
-	1,  // 15: api.workspace.v1.RelationshipKindService.ListRelationshipKinds:output_type -> api.workspace.v1.RelationshipKinds
-	0,  // 16: api.workspace.v1.RelationshipKindService.CreateRelationshipKind:output_type -> api.workspace.v1.RelationshipKindView
-	0,  // 17: api.workspace.v1.RelationshipKindService.UpdateRelationshipKind:output_type -> api.workspace.v1.RelationshipKindView
-	6,  // 18: api.workspace.v1.RelationshipKindService.DeleteRelationshipKind:output_type -> api.workspace.v1.DeleteRelationshipKindResponse
-	8,  // 19: api.workspace.v1.RelationshipService.ListRelationships:output_type -> api.workspace.v1.Relationships
-	7,  // 20: api.workspace.v1.RelationshipService.CreateRelationship:output_type -> api.workspace.v1.RelationshipView
-	12, // 21: api.workspace.v1.RelationshipService.DeleteRelationship:output_type -> api.workspace.v1.DeleteRelationshipResponse
-	15, // [15:22] is the sub-list for method output_type
-	8,  // [8:15] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	18, // 3: api.workspace.v1.UpdateRelationshipKindRequest.updated_at:type_name -> google.protobuf.Timestamp
+	16, // 4: api.workspace.v1.RelationshipView.item:type_name -> api.workspace.v1.RelationshipView.Item
+	17, // 5: api.workspace.v1.Relationships.groups:type_name -> api.workspace.v1.Relationships.Group
+	9,  // 6: api.workspace.v1.QueryWorkItemLinksResponse.items:type_name -> api.workspace.v1.WorkItemLinkView
+	19, // 7: api.workspace.v1.RelationshipView.Item.status:type_name -> api.workspace.v1.WorkItemView.Status
+	7,  // 8: api.workspace.v1.Relationships.Group.relationships:type_name -> api.workspace.v1.RelationshipView
+	2,  // 9: api.workspace.v1.RelationshipKindService.ListRelationshipKinds:input_type -> api.workspace.v1.ListRelationshipKindsRequest
+	3,  // 10: api.workspace.v1.RelationshipKindService.CreateRelationshipKind:input_type -> api.workspace.v1.CreateRelationshipKindRequest
+	4,  // 11: api.workspace.v1.RelationshipKindService.UpdateRelationshipKind:input_type -> api.workspace.v1.UpdateRelationshipKindRequest
+	5,  // 12: api.workspace.v1.RelationshipKindService.DeleteRelationshipKind:input_type -> api.workspace.v1.DeleteRelationshipKindRequest
+	10, // 13: api.workspace.v1.RelationshipService.ListRelationships:input_type -> api.workspace.v1.ListRelationshipsRequest
+	11, // 14: api.workspace.v1.RelationshipService.QueryWorkItemLinks:input_type -> api.workspace.v1.QueryWorkItemLinksRequest
+	13, // 15: api.workspace.v1.RelationshipService.CreateRelationship:input_type -> api.workspace.v1.CreateRelationshipRequest
+	14, // 16: api.workspace.v1.RelationshipService.DeleteRelationship:input_type -> api.workspace.v1.DeleteRelationshipRequest
+	1,  // 17: api.workspace.v1.RelationshipKindService.ListRelationshipKinds:output_type -> api.workspace.v1.RelationshipKinds
+	0,  // 18: api.workspace.v1.RelationshipKindService.CreateRelationshipKind:output_type -> api.workspace.v1.RelationshipKindView
+	0,  // 19: api.workspace.v1.RelationshipKindService.UpdateRelationshipKind:output_type -> api.workspace.v1.RelationshipKindView
+	6,  // 20: api.workspace.v1.RelationshipKindService.DeleteRelationshipKind:output_type -> api.workspace.v1.DeleteRelationshipKindResponse
+	8,  // 21: api.workspace.v1.RelationshipService.ListRelationships:output_type -> api.workspace.v1.Relationships
+	12, // 22: api.workspace.v1.RelationshipService.QueryWorkItemLinks:output_type -> api.workspace.v1.QueryWorkItemLinksResponse
+	7,  // 23: api.workspace.v1.RelationshipService.CreateRelationship:output_type -> api.workspace.v1.RelationshipView
+	15, // 24: api.workspace.v1.RelationshipService.DeleteRelationship:output_type -> api.workspace.v1.DeleteRelationshipResponse
+	17, // [17:25] is the sub-list for method output_type
+	9,  // [9:17] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_relationship_proto_init() }
@@ -1142,7 +1339,7 @@ func file_api_workspace_v1_relationship_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_relationship_proto_rawDesc), len(file_api_workspace_v1_relationship_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

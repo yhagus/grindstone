@@ -5079,6 +5079,47 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-item-link-query": {
+      "post": {
+        "summary": "QueryWorkItemLinks reads the links of many work items at once, and changes nothing. It is a\nPOST because the IDs are too long for an address.",
+        "description": "Lists the links of directional kinds that up to 500 work items have, with each other or with any other work item of the workspace, each once and the oldest first. Changes nothing. A link is there only when the caller may view the work items at both ends and neither is in the Trash. Nothing tells of any other, and an ID that is unknown or hidden is ignored. Read the work items themselves with the itemIds of a query. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "RelationshipService_QueryWorkItemLinks",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QueryWorkItemLinksResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RelationshipServiceQueryWorkItemLinksBody"
+            }
+          }
+        ],
+        "tags": [
+          "RelationshipService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-item-moves": {
       "post": {
         "description": "Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 WORK_ITEM_ARCHIVED for a named one and for a parent that stays in another project, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds.",
@@ -5353,7 +5394,7 @@
     "/api/v1/workspaces/{workspaceId}/work-item-query": {
       "post": {
         "summary": "QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.",
-        "description": "Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. With fields, the work items have the values of these custom fields. With groupLimit, every group comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one place, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.",
+        "description": "Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.",
         "operationId": "WorkItemService_QueryWorkItems",
         "responses": {
           "200": {
@@ -5794,7 +5835,7 @@
         ]
       },
       "post": {
-        "description": "Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy and definition.properties.0. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.",
+        "description": "Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.",
         "operationId": "SavedViewService_CreateSavedView",
         "responses": {
           "201": {
@@ -8186,6 +8227,26 @@
         "updatedAt"
       ]
     },
+    "QueryWorkItemsRequestSchedule": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date",
+          "description": "The first of up to 400 days. Finds the work items on any of them: from the start to the due date, or on the day of the only date."
+        },
+        "to": {
+          "type": "string",
+          "format": "date",
+          "description": "The last day, included. Not before from."
+        },
+        "undated": {
+          "type": "boolean",
+          "description": "Whether to find the work items without a start and a due date instead."
+        }
+      },
+      "description": "Schedule is either from with to, or undated."
+    },
     "QueryWorkItemsRequestSort": {
       "type": "object",
       "properties": {
@@ -8317,6 +8378,22 @@
         "itemId"
       ]
     },
+    "RelationshipServiceQueryWorkItemLinksBody": {
+      "type": "object",
+      "properties": {
+        "itemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The work items whose links to find, up to 500."
+        }
+      },
+      "required": [
+        "itemIds"
+      ]
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -8328,6 +8405,93 @@
         },
         "permissions": {
           "$ref": "#/definitions/v1Permissions"
+        }
+      }
+    },
+    "SavedViewOptionsCalendar": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "string",
+          "enum": [
+            "month",
+            "week"
+          ],
+          "description": "What the calendar shows at once."
+        }
+      }
+    },
+    "SavedViewOptionsDrawnLink": {
+      "type": "object",
+      "properties": {
+        "kindId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A directional kind of the workspace."
+        },
+        "first": {
+          "type": "string",
+          "enum": [
+            "outward",
+            "inward"
+          ],
+          "description": "The end whose work item comes first in time: outward for the one that reads the name of the kind, inward for the one that reads its inverseName."
+        }
+      },
+      "required": [
+        "kindId",
+        "first"
+      ]
+    },
+    "SavedViewOptionsDrawnLinks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/SavedViewOptionsDrawnLink"
+      }
+    },
+    "SavedViewOptionsGantt": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month"
+          ],
+          "description": "What a column stands for."
+        },
+        "links": {
+          "$ref": "#/definitions/SavedViewOptionsDrawnLinks",
+          "description": "The kinds of relationships to draw, each once. Absent for those that the client chooses, and empty for none."
+        }
+      }
+    },
+    "SavedViewOptionsSpreadsheet": {
+      "type": "object",
+      "properties": {
+        "columnWidths": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": "Widths of 60 to 800 pixels by the key of the field, up to 250. The client chooses any other."
+        }
+      }
+    },
+    "SavedViewOptionsTimeline": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "string",
+          "enum": [
+            "week",
+            "month",
+            "quarter"
+          ],
+          "description": "The rows are the groups of groupBy."
         }
       }
     },
@@ -9658,6 +9822,14 @@
           "type": "integer",
           "format": "int32",
           "description": "How many work items to show at the start of each group, instead of items. Needs groupBy, and neither group nor cursor. limit counts for nothing then."
+        },
+        "itemIds": {
+          "$ref": "#/definitions/v1WorkItemIds",
+          "description": "The only work items to find, 1 to 100, as far as they match the rest of the query."
+        },
+        "schedule": {
+          "$ref": "#/definitions/QueryWorkItemsRequestSchedule",
+          "description": "Either from with to, or undated as true. The dates are those that the caller may view."
         }
       }
     },
@@ -12496,6 +12668,14 @@
         "type": "string"
       }
     },
+    "v1QueryWorkItemLinksResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemLinkView"
+      },
+      "description": "Those with at least one of the work items at an end, each once, the oldest first. A link\nwith a work item that the caller may not view is left out without a trace."
+    },
     "v1QueryWorkItemsResponse": {
       "type": "object",
       "properties": {
@@ -13014,9 +13194,31 @@
         "properties": {
           "$ref": "#/definitions/v1PropertyKeys",
           "description": "The keys of the fields to show, in this order, up to 250. Absent for those that the layout shows without a choice."
+        },
+        "options": {
+          "$ref": "#/definitions/v1SavedViewOptions",
+          "description": "The settings that only one layout has. They stay while the view has another one. Absent when there are none."
         }
       },
-      "description": "SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show\nthe result. Settings that only one layout has go into an optional message of their own, which\nolder views lack."
+      "description": "SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show\nthe result. Settings that only one layout has go into SavedViewOptions."
+    },
+    "v1SavedViewOptions": {
+      "type": "object",
+      "properties": {
+        "spreadsheet": {
+          "$ref": "#/definitions/SavedViewOptionsSpreadsheet"
+        },
+        "calendar": {
+          "$ref": "#/definitions/SavedViewOptionsCalendar"
+        },
+        "gantt": {
+          "$ref": "#/definitions/SavedViewOptionsGantt"
+        },
+        "timeline": {
+          "$ref": "#/definitions/SavedViewOptionsTimeline"
+        }
+      },
+      "description": "SavedViewOptions has a message for each layout with settings of its own. They stay while\nthe view has another layout, and one that nobody chose is absent."
     },
     "v1SavedWorkItemValues": {
       "type": "object",
@@ -14463,12 +14665,54 @@
         "effect"
       ]
     },
+    "v1WorkItemIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
     "v1WorkItemLabelIds": {
       "type": "array",
       "items": {
         "type": "string",
         "format": "uuid"
       }
+    },
+    "v1WorkItemLinkView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kindId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fromId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The work item that reads the name of the kind."
+        },
+        "toId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The work item that reads the inverseName of the kind."
+        },
+        "canDelete": {
+          "type": "boolean",
+          "description": "Whether the caller may edit the relationships of both work items."
+        }
+      },
+      "description": "WorkItemLinkView is a link of a directional kind, read from neither end.",
+      "required": [
+        "id",
+        "kindId",
+        "fromId",
+        "toId",
+        "canDelete"
+      ]
     },
     "v1WorkItemMoveImpact": {
       "type": "object",

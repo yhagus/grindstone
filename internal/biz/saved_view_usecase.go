@@ -31,7 +31,7 @@ type foundPlace struct {
 	project Project
 	// manages is set when the actor may update the place.
 	manages bool
-	viewer  queryViewer
+	viewer  viewReader
 }
 
 // findPlace returns NotFound unless the actor, a member, reaches the place.
@@ -71,8 +71,13 @@ func findPlace(ctx context.Context, r viewPlaceReader, actor Actor, workspaceID 
 	if err != nil {
 		return foundPlace{}, err
 	}
+	kinds, err := r.RelationshipKinds(ctx, workspaceID)
+	if err != nil {
+		return foundPlace{}, err
+	}
 	// Whether a definition is valid depends neither on the time zone nor on the week.
-	found.viewer = queryViewer{userID: actor.UserID, access: state, fields: usableFields(state, actor.UserID, custom), now: time.Now().UTC()}
+	viewer := queryViewer{userID: actor.UserID, access: state, fields: usableFields(state, actor.UserID, custom), now: time.Now().UTC()}
+	found.viewer = viewReader{queryViewer: viewer, kinds: kinds}
 	return found, nil
 }
 

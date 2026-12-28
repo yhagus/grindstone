@@ -165,8 +165,7 @@ func (x *SavedView) GetUpdatedAt() *timestamppb.Timestamp {
 }
 
 // SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
-// the result. Settings that only one layout has go into an optional message of their own, which
-// older views lack.
+// the result. Settings that only one layout has go into SavedViewOptions.
 type SavedViewDefinition struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A part of the title, or a whole key, in any case.
@@ -178,7 +177,9 @@ type SavedViewDefinition struct {
 	GroupBy string `protobuf:"bytes,5,opt,name=group_by,json=groupBy,proto3" json:"group_by,omitempty"`
 	// The keys of the fields to show, in this order. Absent for those that the layout shows
 	// without a choice.
-	Properties    *PropertyKeys `protobuf:"bytes,6,opt,name=properties,proto3,oneof" json:"properties,omitempty"`
+	Properties *PropertyKeys `protobuf:"bytes,6,opt,name=properties,proto3,oneof" json:"properties,omitempty"`
+	// Absent when no layout has a setting.
+	Options       *SavedViewOptions `protobuf:"bytes,7,opt,name=options,proto3,oneof" json:"options,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -255,6 +256,83 @@ func (x *SavedViewDefinition) GetProperties() *PropertyKeys {
 	return nil
 }
 
+func (x *SavedViewDefinition) GetOptions() *SavedViewOptions {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+// SavedViewOptions has a message for each layout with settings of its own. They stay while
+// the view has another layout, and one that nobody chose is absent.
+type SavedViewOptions struct {
+	state         protoimpl.MessageState        `protogen:"open.v1"`
+	Spreadsheet   *SavedViewOptions_Spreadsheet `protobuf:"bytes,1,opt,name=spreadsheet,proto3,oneof" json:"spreadsheet,omitempty"`
+	Calendar      *SavedViewOptions_Calendar    `protobuf:"bytes,2,opt,name=calendar,proto3,oneof" json:"calendar,omitempty"`
+	Gantt         *SavedViewOptions_Gantt       `protobuf:"bytes,3,opt,name=gantt,proto3,oneof" json:"gantt,omitempty"`
+	Timeline      *SavedViewOptions_Timeline    `protobuf:"bytes,4,opt,name=timeline,proto3,oneof" json:"timeline,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SavedViewOptions) Reset() {
+	*x = SavedViewOptions{}
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SavedViewOptions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SavedViewOptions) ProtoMessage() {}
+
+func (x *SavedViewOptions) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SavedViewOptions.ProtoReflect.Descriptor instead.
+func (*SavedViewOptions) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SavedViewOptions) GetSpreadsheet() *SavedViewOptions_Spreadsheet {
+	if x != nil {
+		return x.Spreadsheet
+	}
+	return nil
+}
+
+func (x *SavedViewOptions) GetCalendar() *SavedViewOptions_Calendar {
+	if x != nil {
+		return x.Calendar
+	}
+	return nil
+}
+
+func (x *SavedViewOptions) GetGantt() *SavedViewOptions_Gantt {
+	if x != nil {
+		return x.Gantt
+	}
+	return nil
+}
+
+func (x *SavedViewOptions) GetTimeline() *SavedViewOptions_Timeline {
+	if x != nil {
+		return x.Timeline
+	}
+	return nil
+}
+
 type ListSavedViewsRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -268,7 +346,7 @@ type ListSavedViewsRequest struct {
 
 func (x *ListSavedViewsRequest) Reset() {
 	*x = ListSavedViewsRequest{}
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[2]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -280,7 +358,7 @@ func (x *ListSavedViewsRequest) String() string {
 func (*ListSavedViewsRequest) ProtoMessage() {}
 
 func (x *ListSavedViewsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[2]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -293,7 +371,7 @@ func (x *ListSavedViewsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSavedViewsRequest.ProtoReflect.Descriptor instead.
 func (*ListSavedViewsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{2}
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListSavedViewsRequest) GetWorkspaceId() string {
@@ -334,7 +412,7 @@ type ListSavedViewsResponse struct {
 
 func (x *ListSavedViewsResponse) Reset() {
 	*x = ListSavedViewsResponse{}
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[3]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -346,7 +424,7 @@ func (x *ListSavedViewsResponse) String() string {
 func (*ListSavedViewsResponse) ProtoMessage() {}
 
 func (x *ListSavedViewsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[3]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -359,7 +437,7 @@ func (x *ListSavedViewsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSavedViewsResponse.ProtoReflect.Descriptor instead.
 func (*ListSavedViewsResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{3}
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListSavedViewsResponse) GetItems() []*SavedView {
@@ -387,7 +465,7 @@ type CreateSavedViewRequest struct {
 
 func (x *CreateSavedViewRequest) Reset() {
 	*x = CreateSavedViewRequest{}
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -399,7 +477,7 @@ func (x *CreateSavedViewRequest) String() string {
 func (*CreateSavedViewRequest) ProtoMessage() {}
 
 func (x *CreateSavedViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -412,7 +490,7 @@ func (x *CreateSavedViewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSavedViewRequest.ProtoReflect.Descriptor instead.
 func (*CreateSavedViewRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{4}
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateSavedViewRequest) GetWorkspaceId() string {
@@ -485,7 +563,7 @@ type ReplaceSavedViewOrderRequest struct {
 
 func (x *ReplaceSavedViewOrderRequest) Reset() {
 	*x = ReplaceSavedViewOrderRequest{}
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -497,7 +575,7 @@ func (x *ReplaceSavedViewOrderRequest) String() string {
 func (*ReplaceSavedViewOrderRequest) ProtoMessage() {}
 
 func (x *ReplaceSavedViewOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -510,7 +588,7 @@ func (x *ReplaceSavedViewOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplaceSavedViewOrderRequest.ProtoReflect.Descriptor instead.
 func (*ReplaceSavedViewOrderRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{5}
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ReplaceSavedViewOrderRequest) GetWorkspaceId() string {
@@ -558,7 +636,7 @@ type GetSavedViewRequest struct {
 
 func (x *GetSavedViewRequest) Reset() {
 	*x = GetSavedViewRequest{}
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -570,7 +648,7 @@ func (x *GetSavedViewRequest) String() string {
 func (*GetSavedViewRequest) ProtoMessage() {}
 
 func (x *GetSavedViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -583,7 +661,7 @@ func (x *GetSavedViewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSavedViewRequest.ProtoReflect.Descriptor instead.
 func (*GetSavedViewRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{6}
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetSavedViewRequest) GetWorkspaceId() string {
@@ -618,7 +696,7 @@ type UpdateSavedViewRequest struct {
 
 func (x *UpdateSavedViewRequest) Reset() {
 	*x = UpdateSavedViewRequest{}
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -630,7 +708,7 @@ func (x *UpdateSavedViewRequest) String() string {
 func (*UpdateSavedViewRequest) ProtoMessage() {}
 
 func (x *UpdateSavedViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -643,7 +721,7 @@ func (x *UpdateSavedViewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSavedViewRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSavedViewRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{7}
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateSavedViewRequest) GetWorkspaceId() string {
@@ -707,7 +785,7 @@ type DuplicateSavedViewRequest struct {
 
 func (x *DuplicateSavedViewRequest) Reset() {
 	*x = DuplicateSavedViewRequest{}
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[8]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -719,7 +797,7 @@ func (x *DuplicateSavedViewRequest) String() string {
 func (*DuplicateSavedViewRequest) ProtoMessage() {}
 
 func (x *DuplicateSavedViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[8]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -732,7 +810,7 @@ func (x *DuplicateSavedViewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DuplicateSavedViewRequest.ProtoReflect.Descriptor instead.
 func (*DuplicateSavedViewRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{8}
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DuplicateSavedViewRequest) GetWorkspaceId() string {
@@ -766,7 +844,7 @@ type DeleteSavedViewRequest struct {
 
 func (x *DeleteSavedViewRequest) Reset() {
 	*x = DeleteSavedViewRequest{}
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -778,7 +856,7 @@ func (x *DeleteSavedViewRequest) String() string {
 func (*DeleteSavedViewRequest) ProtoMessage() {}
 
 func (x *DeleteSavedViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -791,7 +869,7 @@ func (x *DeleteSavedViewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSavedViewRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSavedViewRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{9}
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteSavedViewRequest) GetWorkspaceId() string {
@@ -816,7 +894,7 @@ type DeleteSavedViewResponse struct {
 
 func (x *DeleteSavedViewResponse) Reset() {
 	*x = DeleteSavedViewResponse{}
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -828,7 +906,7 @@ func (x *DeleteSavedViewResponse) String() string {
 func (*DeleteSavedViewResponse) ProtoMessage() {}
 
 func (x *DeleteSavedViewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -841,7 +919,296 @@ func (x *DeleteSavedViewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSavedViewResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSavedViewResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{10}
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{11}
+}
+
+type SavedViewOptions_Spreadsheet struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The widths of columns in pixels, by the key of the field. The client chooses any other.
+	ColumnWidths  map[string]int32 `protobuf:"bytes,1,rep,name=column_widths,json=columnWidths,proto3" json:"column_widths,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SavedViewOptions_Spreadsheet) Reset() {
+	*x = SavedViewOptions_Spreadsheet{}
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SavedViewOptions_Spreadsheet) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SavedViewOptions_Spreadsheet) ProtoMessage() {}
+
+func (x *SavedViewOptions_Spreadsheet) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SavedViewOptions_Spreadsheet.ProtoReflect.Descriptor instead.
+func (*SavedViewOptions_Spreadsheet) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{2, 0}
+}
+
+func (x *SavedViewOptions_Spreadsheet) GetColumnWidths() map[string]int32 {
+	if x != nil {
+		return x.ColumnWidths
+	}
+	return nil
+}
+
+type SavedViewOptions_Calendar struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What the calendar shows at once.
+	Scale         *string `protobuf:"bytes,1,opt,name=scale,proto3,oneof" json:"scale,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SavedViewOptions_Calendar) Reset() {
+	*x = SavedViewOptions_Calendar{}
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SavedViewOptions_Calendar) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SavedViewOptions_Calendar) ProtoMessage() {}
+
+func (x *SavedViewOptions_Calendar) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SavedViewOptions_Calendar.ProtoReflect.Descriptor instead.
+func (*SavedViewOptions_Calendar) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{2, 1}
+}
+
+func (x *SavedViewOptions_Calendar) GetScale() string {
+	if x != nil && x.Scale != nil {
+		return *x.Scale
+	}
+	return ""
+}
+
+type SavedViewOptions_Gantt struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What a column stands for.
+	Scale *string `protobuf:"bytes,1,opt,name=scale,proto3,oneof" json:"scale,omitempty"`
+	// The kinds of relationships to draw. Absent for those that the client chooses, and empty
+	// for none.
+	Links         *SavedViewOptions_DrawnLinks `protobuf:"bytes,2,opt,name=links,proto3,oneof" json:"links,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SavedViewOptions_Gantt) Reset() {
+	*x = SavedViewOptions_Gantt{}
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SavedViewOptions_Gantt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SavedViewOptions_Gantt) ProtoMessage() {}
+
+func (x *SavedViewOptions_Gantt) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SavedViewOptions_Gantt.ProtoReflect.Descriptor instead.
+func (*SavedViewOptions_Gantt) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{2, 2}
+}
+
+func (x *SavedViewOptions_Gantt) GetScale() string {
+	if x != nil && x.Scale != nil {
+		return *x.Scale
+	}
+	return ""
+}
+
+func (x *SavedViewOptions_Gantt) GetLinks() *SavedViewOptions_DrawnLinks {
+	if x != nil {
+		return x.Links
+	}
+	return nil
+}
+
+type SavedViewOptions_Timeline struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What a column stands for. The rows are the groups of group_by.
+	Scale         *string `protobuf:"bytes,1,opt,name=scale,proto3,oneof" json:"scale,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SavedViewOptions_Timeline) Reset() {
+	*x = SavedViewOptions_Timeline{}
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SavedViewOptions_Timeline) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SavedViewOptions_Timeline) ProtoMessage() {}
+
+func (x *SavedViewOptions_Timeline) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SavedViewOptions_Timeline.ProtoReflect.Descriptor instead.
+func (*SavedViewOptions_Timeline) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{2, 3}
+}
+
+func (x *SavedViewOptions_Timeline) GetScale() string {
+	if x != nil && x.Scale != nil {
+		return *x.Scale
+	}
+	return ""
+}
+
+type SavedViewOptions_DrawnLinks struct {
+	state         protoimpl.MessageState        `protogen:"open.v1"`
+	Values        []*SavedViewOptions_DrawnLink `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SavedViewOptions_DrawnLinks) Reset() {
+	*x = SavedViewOptions_DrawnLinks{}
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SavedViewOptions_DrawnLinks) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SavedViewOptions_DrawnLinks) ProtoMessage() {}
+
+func (x *SavedViewOptions_DrawnLinks) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SavedViewOptions_DrawnLinks.ProtoReflect.Descriptor instead.
+func (*SavedViewOptions_DrawnLinks) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{2, 4}
+}
+
+func (x *SavedViewOptions_DrawnLinks) GetValues() []*SavedViewOptions_DrawnLink {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+type SavedViewOptions_DrawnLink struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A directional kind of the workspace.
+	KindId string `protobuf:"bytes,1,opt,name=kind_id,json=kindId,proto3" json:"kind_id,omitempty"`
+	// The end whose work item comes first in time: outward for the one that reads the name of
+	// the kind, and inward for the one that reads its inverse_name.
+	First         string `protobuf:"bytes,2,opt,name=first,proto3" json:"first,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SavedViewOptions_DrawnLink) Reset() {
+	*x = SavedViewOptions_DrawnLink{}
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SavedViewOptions_DrawnLink) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SavedViewOptions_DrawnLink) ProtoMessage() {}
+
+func (x *SavedViewOptions_DrawnLink) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_saved_view_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SavedViewOptions_DrawnLink.ProtoReflect.Descriptor instead.
+func (*SavedViewOptions_DrawnLink) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_saved_view_proto_rawDescGZIP(), []int{2, 5}
+}
+
+func (x *SavedViewOptions_DrawnLink) GetKindId() string {
+	if x != nil {
+		return x.KindId
+	}
+	return ""
+}
+
+func (x *SavedViewOptions_DrawnLink) GetFirst() string {
+	if x != nil {
+		return x.First
+	}
+	return ""
 }
 
 var File_api_workspace_v1_saved_view_proto protoreflect.FileDescriptor
@@ -869,7 +1236,7 @@ const file_api_workspace_v1_saved_view_proto_rawDesc = "" +
 	"\bcan_edit\x18\v \x01(\bR\acanEdit\x129\n" +
 	"\n" +
 	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\b\n" +
-	"\x06_owner\"\xdc\x02\n" +
+	"\x06_owner\"\xab\x03\n" +
 	"\x13SavedViewDefinition\x12\x1e\n" +
 	"\x05query\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x05query\x12\x1a\n" +
 	"\barchived\x18\x02 \x01(\bR\barchived\x12A\n" +
@@ -878,9 +1245,44 @@ const file_api_workspace_v1_saved_view_proto_rawDesc = "" +
 	"\bgroup_by\x18\x05 \x01(\tR\agroupBy\x12C\n" +
 	"\n" +
 	"properties\x18\x06 \x01(\v2\x1e.api.workspace.v1.PropertyKeysH\x01R\n" +
-	"properties\x88\x01\x01B\t\n" +
+	"properties\x88\x01\x01\x12A\n" +
+	"\aoptions\x18\a \x01(\v2\".api.workspace.v1.SavedViewOptionsH\x02R\aoptions\x88\x01\x01B\t\n" +
 	"\a_filterB\r\n" +
-	"\v_properties\"\xe5\x01\n" +
+	"\v_propertiesB\n" +
+	"\n" +
+	"\b_options\"\xb4\t\n" +
+	"\x10SavedViewOptions\x12U\n" +
+	"\vspreadsheet\x18\x01 \x01(\v2..api.workspace.v1.SavedViewOptions.SpreadsheetH\x00R\vspreadsheet\x88\x01\x01\x12L\n" +
+	"\bcalendar\x18\x02 \x01(\v2+.api.workspace.v1.SavedViewOptions.CalendarH\x01R\bcalendar\x88\x01\x01\x12C\n" +
+	"\x05gantt\x18\x03 \x01(\v2(.api.workspace.v1.SavedViewOptions.GanttH\x02R\x05gantt\x88\x01\x01\x12L\n" +
+	"\btimeline\x18\x04 \x01(\v2+.api.workspace.v1.SavedViewOptions.TimelineH\x03R\btimeline\x88\x01\x01\x1a\xe6\x01\n" +
+	"\vSpreadsheet\x12\x95\x01\n" +
+	"\rcolumn_widths\x18\x01 \x03(\v2@.api.workspace.v1.SavedViewOptions.Spreadsheet.ColumnWidthsEntryB.\xbaH+\x9a\x01(\x10\xfa\x01\"\x1ar\x182\x16^[a-z][a-z0-9_]{0,63}$*\a\x1a\x05\x18\xa0\x06(<R\fcolumnWidths\x1a?\n" +
+	"\x11ColumnWidthsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\x1aC\n" +
+	"\bCalendar\x12-\n" +
+	"\x05scale\x18\x01 \x01(\tB\x12\xbaH\x0fr\rR\x05monthR\x04weekH\x00R\x05scale\x88\x01\x01B\b\n" +
+	"\x06_scale\x1a\x99\x01\n" +
+	"\x05Gantt\x122\n" +
+	"\x05scale\x18\x01 \x01(\tB\x17\xbaH\x14r\x12R\x03dayR\x04weekR\x05monthH\x00R\x05scale\x88\x01\x01\x12H\n" +
+	"\x05links\x18\x02 \x01(\v2-.api.workspace.v1.SavedViewOptions.DrawnLinksH\x01R\x05links\x88\x01\x01B\b\n" +
+	"\x06_scaleB\b\n" +
+	"\x06_links\x1aL\n" +
+	"\bTimeline\x126\n" +
+	"\x05scale\x18\x01 \x01(\tB\x1b\xbaH\x18r\x16R\x04weekR\x05monthR\aquarterH\x00R\x05scale\x88\x01\x01B\b\n" +
+	"\x06_scale\x1a\xbd\x01\n" +
+	"\n" +
+	"DrawnLinks\x12\xae\x01\n" +
+	"\x06values\x18\x01 \x03(\v2,.api.workspace.v1.SavedViewOptions.DrawnLinkBh\xbaHe\xba\x01]\n" +
+	"\x12drawn_links.unique\x12\x13Name each kind once\x1a2this.map(link, link.kind_id.lowerAscii()).unique()\x92\x01\x02\x102R\x06values\x1a\\\n" +
+	"\tDrawnLink\x12!\n" +
+	"\akind_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06kindId\x12,\n" +
+	"\x05first\x18\x02 \x01(\tB\x16\xbaH\x13r\x11R\aoutwardR\x06inwardR\x05firstB\x0e\n" +
+	"\f_spreadsheetB\v\n" +
+	"\t_calendarB\b\n" +
+	"\x06_ganttB\v\n" +
+	"\t_timeline\"\xe5\x01\n" +
 	"\x15ListSavedViewsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12,\n" +
 	"\n" +
@@ -978,55 +1380,71 @@ func file_api_workspace_v1_saved_view_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_saved_view_proto_rawDescData
 }
 
-var file_api_workspace_v1_saved_view_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_api_workspace_v1_saved_view_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_api_workspace_v1_saved_view_proto_goTypes = []any{
 	(*SavedView)(nil),                    // 0: api.workspace.v1.SavedView
 	(*SavedViewDefinition)(nil),          // 1: api.workspace.v1.SavedViewDefinition
-	(*ListSavedViewsRequest)(nil),        // 2: api.workspace.v1.ListSavedViewsRequest
-	(*ListSavedViewsResponse)(nil),       // 3: api.workspace.v1.ListSavedViewsResponse
-	(*CreateSavedViewRequest)(nil),       // 4: api.workspace.v1.CreateSavedViewRequest
-	(*ReplaceSavedViewOrderRequest)(nil), // 5: api.workspace.v1.ReplaceSavedViewOrderRequest
-	(*GetSavedViewRequest)(nil),          // 6: api.workspace.v1.GetSavedViewRequest
-	(*UpdateSavedViewRequest)(nil),       // 7: api.workspace.v1.UpdateSavedViewRequest
-	(*DuplicateSavedViewRequest)(nil),    // 8: api.workspace.v1.DuplicateSavedViewRequest
-	(*DeleteSavedViewRequest)(nil),       // 9: api.workspace.v1.DeleteSavedViewRequest
-	(*DeleteSavedViewResponse)(nil),      // 10: api.workspace.v1.DeleteSavedViewResponse
-	(*WorkItemView_Person)(nil),          // 11: api.workspace.v1.WorkItemView.Person
-	(*timestamppb.Timestamp)(nil),        // 12: google.protobuf.Timestamp
-	(*WorkItemExpression)(nil),           // 13: api.workspace.v1.WorkItemExpression
-	(*QueryWorkItemsRequest_Sort)(nil),   // 14: api.workspace.v1.QueryWorkItemsRequest.Sort
-	(*PropertyKeys)(nil),                 // 15: api.workspace.v1.PropertyKeys
+	(*SavedViewOptions)(nil),             // 2: api.workspace.v1.SavedViewOptions
+	(*ListSavedViewsRequest)(nil),        // 3: api.workspace.v1.ListSavedViewsRequest
+	(*ListSavedViewsResponse)(nil),       // 4: api.workspace.v1.ListSavedViewsResponse
+	(*CreateSavedViewRequest)(nil),       // 5: api.workspace.v1.CreateSavedViewRequest
+	(*ReplaceSavedViewOrderRequest)(nil), // 6: api.workspace.v1.ReplaceSavedViewOrderRequest
+	(*GetSavedViewRequest)(nil),          // 7: api.workspace.v1.GetSavedViewRequest
+	(*UpdateSavedViewRequest)(nil),       // 8: api.workspace.v1.UpdateSavedViewRequest
+	(*DuplicateSavedViewRequest)(nil),    // 9: api.workspace.v1.DuplicateSavedViewRequest
+	(*DeleteSavedViewRequest)(nil),       // 10: api.workspace.v1.DeleteSavedViewRequest
+	(*DeleteSavedViewResponse)(nil),      // 11: api.workspace.v1.DeleteSavedViewResponse
+	(*SavedViewOptions_Spreadsheet)(nil), // 12: api.workspace.v1.SavedViewOptions.Spreadsheet
+	(*SavedViewOptions_Calendar)(nil),    // 13: api.workspace.v1.SavedViewOptions.Calendar
+	(*SavedViewOptions_Gantt)(nil),       // 14: api.workspace.v1.SavedViewOptions.Gantt
+	(*SavedViewOptions_Timeline)(nil),    // 15: api.workspace.v1.SavedViewOptions.Timeline
+	(*SavedViewOptions_DrawnLinks)(nil),  // 16: api.workspace.v1.SavedViewOptions.DrawnLinks
+	(*SavedViewOptions_DrawnLink)(nil),   // 17: api.workspace.v1.SavedViewOptions.DrawnLink
+	nil,                                  // 18: api.workspace.v1.SavedViewOptions.Spreadsheet.ColumnWidthsEntry
+	(*WorkItemView_Person)(nil),          // 19: api.workspace.v1.WorkItemView.Person
+	(*timestamppb.Timestamp)(nil),        // 20: google.protobuf.Timestamp
+	(*WorkItemExpression)(nil),           // 21: api.workspace.v1.WorkItemExpression
+	(*QueryWorkItemsRequest_Sort)(nil),   // 22: api.workspace.v1.QueryWorkItemsRequest.Sort
+	(*PropertyKeys)(nil),                 // 23: api.workspace.v1.PropertyKeys
 }
 var file_api_workspace_v1_saved_view_proto_depIdxs = []int32{
-	11, // 0: api.workspace.v1.SavedView.owner:type_name -> api.workspace.v1.WorkItemView.Person
+	19, // 0: api.workspace.v1.SavedView.owner:type_name -> api.workspace.v1.WorkItemView.Person
 	1,  // 1: api.workspace.v1.SavedView.definition:type_name -> api.workspace.v1.SavedViewDefinition
-	12, // 2: api.workspace.v1.SavedView.updated_at:type_name -> google.protobuf.Timestamp
-	13, // 3: api.workspace.v1.SavedViewDefinition.filter:type_name -> api.workspace.v1.WorkItemExpression
-	14, // 4: api.workspace.v1.SavedViewDefinition.sorts:type_name -> api.workspace.v1.QueryWorkItemsRequest.Sort
-	15, // 5: api.workspace.v1.SavedViewDefinition.properties:type_name -> api.workspace.v1.PropertyKeys
-	0,  // 6: api.workspace.v1.ListSavedViewsResponse.items:type_name -> api.workspace.v1.SavedView
-	1,  // 7: api.workspace.v1.CreateSavedViewRequest.definition:type_name -> api.workspace.v1.SavedViewDefinition
-	12, // 8: api.workspace.v1.UpdateSavedViewRequest.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 9: api.workspace.v1.UpdateSavedViewRequest.definition:type_name -> api.workspace.v1.SavedViewDefinition
-	2,  // 10: api.workspace.v1.SavedViewService.ListSavedViews:input_type -> api.workspace.v1.ListSavedViewsRequest
-	4,  // 11: api.workspace.v1.SavedViewService.CreateSavedView:input_type -> api.workspace.v1.CreateSavedViewRequest
-	5,  // 12: api.workspace.v1.SavedViewService.ReplaceSavedViewOrder:input_type -> api.workspace.v1.ReplaceSavedViewOrderRequest
-	6,  // 13: api.workspace.v1.SavedViewService.GetSavedView:input_type -> api.workspace.v1.GetSavedViewRequest
-	7,  // 14: api.workspace.v1.SavedViewService.UpdateSavedView:input_type -> api.workspace.v1.UpdateSavedViewRequest
-	8,  // 15: api.workspace.v1.SavedViewService.DuplicateSavedView:input_type -> api.workspace.v1.DuplicateSavedViewRequest
-	9,  // 16: api.workspace.v1.SavedViewService.DeleteSavedView:input_type -> api.workspace.v1.DeleteSavedViewRequest
-	3,  // 17: api.workspace.v1.SavedViewService.ListSavedViews:output_type -> api.workspace.v1.ListSavedViewsResponse
-	0,  // 18: api.workspace.v1.SavedViewService.CreateSavedView:output_type -> api.workspace.v1.SavedView
-	3,  // 19: api.workspace.v1.SavedViewService.ReplaceSavedViewOrder:output_type -> api.workspace.v1.ListSavedViewsResponse
-	0,  // 20: api.workspace.v1.SavedViewService.GetSavedView:output_type -> api.workspace.v1.SavedView
-	0,  // 21: api.workspace.v1.SavedViewService.UpdateSavedView:output_type -> api.workspace.v1.SavedView
-	0,  // 22: api.workspace.v1.SavedViewService.DuplicateSavedView:output_type -> api.workspace.v1.SavedView
-	10, // 23: api.workspace.v1.SavedViewService.DeleteSavedView:output_type -> api.workspace.v1.DeleteSavedViewResponse
-	17, // [17:24] is the sub-list for method output_type
-	10, // [10:17] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	20, // 2: api.workspace.v1.SavedView.updated_at:type_name -> google.protobuf.Timestamp
+	21, // 3: api.workspace.v1.SavedViewDefinition.filter:type_name -> api.workspace.v1.WorkItemExpression
+	22, // 4: api.workspace.v1.SavedViewDefinition.sorts:type_name -> api.workspace.v1.QueryWorkItemsRequest.Sort
+	23, // 5: api.workspace.v1.SavedViewDefinition.properties:type_name -> api.workspace.v1.PropertyKeys
+	2,  // 6: api.workspace.v1.SavedViewDefinition.options:type_name -> api.workspace.v1.SavedViewOptions
+	12, // 7: api.workspace.v1.SavedViewOptions.spreadsheet:type_name -> api.workspace.v1.SavedViewOptions.Spreadsheet
+	13, // 8: api.workspace.v1.SavedViewOptions.calendar:type_name -> api.workspace.v1.SavedViewOptions.Calendar
+	14, // 9: api.workspace.v1.SavedViewOptions.gantt:type_name -> api.workspace.v1.SavedViewOptions.Gantt
+	15, // 10: api.workspace.v1.SavedViewOptions.timeline:type_name -> api.workspace.v1.SavedViewOptions.Timeline
+	0,  // 11: api.workspace.v1.ListSavedViewsResponse.items:type_name -> api.workspace.v1.SavedView
+	1,  // 12: api.workspace.v1.CreateSavedViewRequest.definition:type_name -> api.workspace.v1.SavedViewDefinition
+	20, // 13: api.workspace.v1.UpdateSavedViewRequest.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 14: api.workspace.v1.UpdateSavedViewRequest.definition:type_name -> api.workspace.v1.SavedViewDefinition
+	18, // 15: api.workspace.v1.SavedViewOptions.Spreadsheet.column_widths:type_name -> api.workspace.v1.SavedViewOptions.Spreadsheet.ColumnWidthsEntry
+	16, // 16: api.workspace.v1.SavedViewOptions.Gantt.links:type_name -> api.workspace.v1.SavedViewOptions.DrawnLinks
+	17, // 17: api.workspace.v1.SavedViewOptions.DrawnLinks.values:type_name -> api.workspace.v1.SavedViewOptions.DrawnLink
+	3,  // 18: api.workspace.v1.SavedViewService.ListSavedViews:input_type -> api.workspace.v1.ListSavedViewsRequest
+	5,  // 19: api.workspace.v1.SavedViewService.CreateSavedView:input_type -> api.workspace.v1.CreateSavedViewRequest
+	6,  // 20: api.workspace.v1.SavedViewService.ReplaceSavedViewOrder:input_type -> api.workspace.v1.ReplaceSavedViewOrderRequest
+	7,  // 21: api.workspace.v1.SavedViewService.GetSavedView:input_type -> api.workspace.v1.GetSavedViewRequest
+	8,  // 22: api.workspace.v1.SavedViewService.UpdateSavedView:input_type -> api.workspace.v1.UpdateSavedViewRequest
+	9,  // 23: api.workspace.v1.SavedViewService.DuplicateSavedView:input_type -> api.workspace.v1.DuplicateSavedViewRequest
+	10, // 24: api.workspace.v1.SavedViewService.DeleteSavedView:input_type -> api.workspace.v1.DeleteSavedViewRequest
+	4,  // 25: api.workspace.v1.SavedViewService.ListSavedViews:output_type -> api.workspace.v1.ListSavedViewsResponse
+	0,  // 26: api.workspace.v1.SavedViewService.CreateSavedView:output_type -> api.workspace.v1.SavedView
+	4,  // 27: api.workspace.v1.SavedViewService.ReplaceSavedViewOrder:output_type -> api.workspace.v1.ListSavedViewsResponse
+	0,  // 28: api.workspace.v1.SavedViewService.GetSavedView:output_type -> api.workspace.v1.SavedView
+	0,  // 29: api.workspace.v1.SavedViewService.UpdateSavedView:output_type -> api.workspace.v1.SavedView
+	0,  // 30: api.workspace.v1.SavedViewService.DuplicateSavedView:output_type -> api.workspace.v1.SavedView
+	11, // 31: api.workspace.v1.SavedViewService.DeleteSavedView:output_type -> api.workspace.v1.DeleteSavedViewResponse
+	25, // [25:32] is the sub-list for method output_type
+	18, // [18:25] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_saved_view_proto_init() }
@@ -1040,17 +1458,21 @@ func file_api_workspace_v1_saved_view_proto_init() {
 	file_api_workspace_v1_saved_view_proto_msgTypes[0].OneofWrappers = []any{}
 	file_api_workspace_v1_saved_view_proto_msgTypes[1].OneofWrappers = []any{}
 	file_api_workspace_v1_saved_view_proto_msgTypes[2].OneofWrappers = []any{}
-	file_api_workspace_v1_saved_view_proto_msgTypes[4].OneofWrappers = []any{}
+	file_api_workspace_v1_saved_view_proto_msgTypes[3].OneofWrappers = []any{}
 	file_api_workspace_v1_saved_view_proto_msgTypes[5].OneofWrappers = []any{}
-	file_api_workspace_v1_saved_view_proto_msgTypes[7].OneofWrappers = []any{}
+	file_api_workspace_v1_saved_view_proto_msgTypes[6].OneofWrappers = []any{}
 	file_api_workspace_v1_saved_view_proto_msgTypes[8].OneofWrappers = []any{}
+	file_api_workspace_v1_saved_view_proto_msgTypes[9].OneofWrappers = []any{}
+	file_api_workspace_v1_saved_view_proto_msgTypes[13].OneofWrappers = []any{}
+	file_api_workspace_v1_saved_view_proto_msgTypes[14].OneofWrappers = []any{}
+	file_api_workspace_v1_saved_view_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_saved_view_proto_rawDesc), len(file_api_workspace_v1_saved_view_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -18,6 +18,7 @@ import (
 	invitationv1 "grindstone/api/invitation/v1"
 	rolev1 "grindstone/api/role/v1"
 	settingsv1 "grindstone/api/settings/v1"
+	storagev1 "grindstone/api/storage/v1"
 	workspacev1 "grindstone/api/workspace/v1"
 	"grindstone/internal/biz"
 	"grindstone/internal/service"
@@ -40,6 +41,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	authv1.RegisterUserServiceHTTPServer(srv, services.Users)
 	authv1.RegisterSessionServiceHTTPServer(srv, &service.SessionService{Auth: auth.Auth})
 	settingsv1.RegisterSettingsServiceHTTPServer(srv, services.Settings)
+	storagev1.RegisterStorageServiceHTTPServer(srv, services.Storage)
 	invitationv1.RegisterInvitationServiceHTTPServer(srv, services.Invitations)
 	workspacev1.RegisterWorkspaceServiceHTTPServer(srv, services.Workspaces)
 	workspacev1.RegisterMembershipServiceHTTPServer(srv, services.Memberships)

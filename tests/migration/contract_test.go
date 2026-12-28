@@ -56,7 +56,7 @@ var (
 		"roles:read", "roles:create", "roles:update", "roles:delete",
 		"sessions:read", "sessions:revoke", "settings:read", "settings:update",
 		"invitations:read", "invitations:create", "invitations:revoke",
-		"workspaces:read", "workspaces:create",
+		"workspaces:read", "workspaces:create", "storage:read",
 	))
 	identityType   = oneOf("administrator", "staff")
 	activeIdentity = oneOf("", "administrator", "staff") // empty before a choice
@@ -102,6 +102,13 @@ var (
 	admissionSettings = object(map[string]shape{
 		"registrationMode": oneOf("invitation_only", "open", "approved_domains"),
 		"approvedDomains":  arrayOf(text), "localSignInEnabled": boolean,
+	})
+	fileTotal          = *object(map[string]shape{"files": integer, "bytes": integer})
+	storageDiagnostics = object(map[string]shape{
+		"status": oneOf("ready", "unreachable", "misconfigured", "not_configured"), "checkedAt": instant,
+		"usage":      *object(map[string]shape{"complete": fileTotal, "pending": fileTotal, "reclaimable": fileTotal}),
+		"limits?":    *object(map[string]shape{"maxFileBytes": integer, "workspaceQuotaBytes": integer}),
+		"workspaces": arrayOf(*object(map[string]shape{"id": id, "name": text, "usedBytes": integer})),
 	})
 	invitationView = object(map[string]shape{
 		"id": id, "email": email, "status": oneOf("open", "expired", "accepted", "revoked"),
@@ -505,6 +512,8 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"name?": text, "description?": text, "permissions?": permissions})},
 	"RoleService_DeleteRole":            {method: "DELETE", path: "/api/v1/roles/{id}", status: 204},
 	"PermissionService_ListPermissions": {method: "GET", path: "/api/v1/permissions", status: 200, reply: &permissions},
+
+	"StorageService_GetDiagnostics": {method: "GET", path: "/api/v1/storage/diagnostics", status: 200, reply: storageDiagnostics},
 
 	"SettingsService_GetAdmissionSettings": {method: "GET", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings},
 	"SettingsService_UpdateAdmissionSettings": {method: "PUT", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings,
@@ -1073,8 +1082,8 @@ func testResponses(t *testing.T, base, inbox string) {
 
 	// Roles, users and their sessions, as the seeded administrator.
 	granted, _ := c.ok(t, "PermissionService_ListPermissions", request{token: admin})
-	if len(granted.([]any)) != 17 {
-		t.Errorf("permissions = %v, want all 17", granted)
+	if len(granted.([]any)) != 18 {
+		t.Errorf("permissions = %v, want all 18", granted)
 	}
 	role, _ := c.ok(t, "RoleService_CreateRole", request{token: admin, body: `{"name":"contract-reader","permissions":["users:read"]}`})
 	roleID := []string{field(t, role, "id")}
@@ -1629,6 +1638,13 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "MembershipService_ListWorkspaceInvitations", request{token: owner, params: workspaceID, query: "?page=1&limit=1"})
 	c.fail(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: inviterID}, 409, "ROLE_IN_USE")
 	c.ok(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: []string{workspaceID[0], field(t, duplicate, "id")}})
+
+	// The workspace has files by now.
+	stored, _ := c.ok(t, "StorageService_GetDiagnostics", request{token: admin})
+	if used := stored.(map[string]any)["workspaces"].([]any); len(used) == 0 {
+		t.Error("the diagnostics name no workspace, so the shape of one stays unchecked")
+	}
+	c.fail(t, "StorageService_GetDiagnostics", request{token: owner}, 403, "AUTH_FORBIDDEN")
 
 	c.ok(t, "WorkspaceService_TransferOwnership", succession)
 	c.fail(t, "WorkspaceService_TransferOwnership", succession, 403, "AUTH_FORBIDDEN")

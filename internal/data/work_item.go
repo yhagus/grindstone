@@ -28,6 +28,8 @@ type workItem struct {
 type workItemAssignee struct {
 	WorkspaceID, ItemID, UserID string
 	IsPrimary                   bool
+	// AssignedBy is nil when nobody knows, or once their account is deleted.
+	AssignedBy *string
 }
 
 type workItemLabel struct{ WorkspaceID, ProjectID, ItemID, LabelID string }
@@ -331,10 +333,10 @@ func (w workspaceWriter) InsertWorkItem(ctx context.Context, i biz.WorkItem) err
 			return err
 		}
 	}
-	return saveItemLists(tx, i)
+	return saveItemLists(tx, i, i.CreatedBy.ID)
 }
 
-func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem) error {
+func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem, editorID string) error {
 	tx := w.tx.WithContext(ctx)
 	if err := noteItemsBefore(ctx, tx, i.ID); err != nil {
 		return err
@@ -354,12 +356,13 @@ func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem) err
 	if err := tx.Model(&workItem{}).Where("workspace_id = ? AND id = ?", i.WorkspaceID, i.ID).UpdateColumns(changes).Error; err != nil {
 		return err
 	}
-	return saveItemLists(tx, i)
+	return saveItemLists(tx, i, editorID)
 }
 
 // saveItemLists makes the labels and assignees of i its only ones, and leaves alone those
-// that it has already. It stores the estimate too.
-func saveItemLists(tx *gorm.DB, i biz.WorkItem) error {
+// that it has already. The user with assignerID assigned the new assignees. It stores the
+// estimate too.
+func saveItemLists(tx *gorm.DB, i biz.WorkItem, assignerID string) error {
 	if err := saveEstimate(tx, i); err != nil {
 		return err
 	}
@@ -378,7 +381,7 @@ func saveItemLists(tx *gorm.DB, i biz.WorkItem) error {
 	assignees, userIDs := make([]workItemAssignee, len(i.Assignees)), make([]string, len(i.Assignees))
 	primary := ""
 	for n, a := range i.Assignees {
-		assignees[n], userIDs[n] = workItemAssignee{WorkspaceID: i.WorkspaceID, ItemID: i.ID, UserID: a.ID, IsPrimary: a.Primary}, a.ID
+		assignees[n], userIDs[n] = workItemAssignee{WorkspaceID: i.WorkspaceID, ItemID: i.ID, UserID: a.ID, IsPrimary: a.Primary, AssignedBy: nullable(assignerID)}, a.ID
 		if a.Primary {
 			primary = a.ID
 		}

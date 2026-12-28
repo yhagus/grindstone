@@ -71,6 +71,13 @@ server {
         access_log /var/log/nginx/access.log failed_api_request if=$is_server_error;
     }
 
+    # This file keeps running after the pages are closed. Without a cache in
+    # between, a browser that checks for a new version always finds it.
+    location = /push-worker.js {
+        add_header Cache-Control "no-cache";
+        try_files $uri =404;
+    }
+
     # The browser renders every page, so any path that is not a file gets the
     # shell, with status 200 and no redirect.
     location / {

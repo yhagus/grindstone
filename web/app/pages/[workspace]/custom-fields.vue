@@ -89,6 +89,7 @@ function explainRefusal(error: unknown): string | undefined {
         <CatalogCreation :catalog="catalog" :texts="messages" :explain="explainRefusal">
           <template #fields="{ content, errors, refusal, change }">
             <CustomFieldFields
+              :taken-keys="fields.map(({ key }) => key)"
               :content="content"
               :errors="errors"
               :refusal="refusal"

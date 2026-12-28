@@ -107,15 +107,44 @@ export function toFieldConfig(
   };
 }
 
-/** The keys of the fields that every work item has. No custom field can have one of them. */
-const STANDARD_KEYS: readonly string[] = [...STANDARD_FIELDS, "title", "review_link", "list"];
+/** The keys under which every work item shows something. The API gives none of them to a custom field. */
+const RESERVED_KEYS: readonly string[] = [
+  ...STANDARD_FIELDS,
+  "title",
+  "review_link",
+  "status",
+  "list",
+  "project",
+  "key",
+  "parent",
+  "sub_items",
+  "relationships",
+  "created_by",
+  "created_at",
+  "updated_at",
+  "archived_at",
+];
 
-export function isStandardFieldKey(key: string): boolean {
-  return STANDARD_KEYS.includes(key);
+export function isReservedFieldKey(key: string): boolean {
+  return RESERVED_KEYS.includes(key);
 }
 
-/** A key for a new field with this name, or an empty text when the name has no letter for one. */
-export function suggestFieldKey(name: string): string {
+/**
+ * A key for a new field with this name, which is neither reserved nor one of `takenKeys`. An empty text when
+ * the name has no letter for one.
+ */
+export function suggestFieldKey(name: string, takenKeys: readonly string[]): string {
+  const base = toFieldKey(name);
+  const isFree = (key: string): boolean => !isReservedFieldKey(key) && !takenKeys.includes(key);
+  let key = base;
+  for (let number = 2; key !== "" && !isFree(key); number += 1) {
+    const ending = `_${number}`;
+    key = base.slice(0, LONGEST_KEY - ending.length) + ending;
+  }
+  return key;
+}
+
+function toFieldKey(name: string): string {
   return name
     .normalize("NFKD")
     .replaceAll(/\p{Mark}/gu, "")

@@ -1292,7 +1292,9 @@ follow `/api/v1/workspaces/{workspaceId}`.
   `custom_field` in a [custom field](#custom-fields) of the workspace, which gives it the `name`. `relationship` needs
   one that the work item reads with that key of a [kind](#work-item-types-and-priorities) of the workspace, whoever may view
   the other work item, and `review_link` an absolute http or https URL, which nobody opens. `children_finished` needs every
-  sub-item completed or cancelled. Blank values do not count.
+  sub-item completed or cancelled. Blank values do not count. A workflow can serve projects that lack a required field: a custom field
+  that the list does not enable, or `estimate` while the project does not estimate. There the requirement stays, so it refuses the
+  transition, and the check and the refusal name the field.
 - `childrenPolicy` decides about unfinished sub-items when a work item enters a completed status from one that is not:
   `allow` proceeds, `warn` needs `"confirmed": true` and `block` refuses. A new workflow warns. The requirement
   `children_finished` refuses whatever the policy says and whatever was confirmed.

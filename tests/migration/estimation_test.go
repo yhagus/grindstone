@@ -633,6 +633,18 @@ func testRequiredEstimate(t *testing.T, a identityAdmin) {
 	if done, _ := s.submit(t, token, item, edge, "", 200, ""); done.Status.Name != "Ready to Test" {
 		t.Errorf("the status is %s, want Ready to Test", done.Status.Name)
 	}
+
+	// Without a scale nothing meets the requirement, not even an estimate from before. A field
+	// that the list does not enable is no different, and the answers name both.
+	s.field(t, "outcome", "Outcome", "text", "")
+	w = s.require(t, s.reread(t, w), edge, `{"kind":"field","key":"estimate"}`, `{"kind":"custom_field","key":"outcome"}`)
+	sized := s.newItem(t, place.list.ID, "Sized", estimate(points.value(t, "3")))
+	s.chooseScale(t, place.project.ID, "")
+	b = s.refuseSubmission(t, token, s.readItem(t, s.owner, sized.ID), edge, "", 409, "TRANSITION_REQUIREMENTS_UNMET")
+	if !strings.Contains(string(b), `"key":"estimate"`) || !strings.Contains(string(b), `"key":"outcome"`) {
+		t.Errorf("the refusal is %s, want the estimate and the custom field in it", b)
+	}
+	s.requireCheck(t, token, w, "Pending", "Ready to Test", `"listId":"`+place.list.ID+`"`, `{}`, "refused; -field estimate; -custom_field outcome Outcome")
 }
 
 // testHiddenEstimates keeps the estimate from readers in every place that could tell it.

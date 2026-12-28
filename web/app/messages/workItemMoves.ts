@@ -56,6 +56,7 @@ export const workItemMoveMessages = defineMessages({
       detail: "The new list cannot keep this. The history still shows it.",
       label: "Label",
       estimate: "Estimate",
+      cycle: "Cycle",
       assignee: "Assignee",
       field: "Field",
       hidden: (count: number) =>
@@ -189,6 +190,7 @@ export const workItemMoveMessages = defineMessages({
       detail: "Daftar baru tidak dapat menyimpan ini. Riwayat tetap menampilkannya.",
       label: "Label",
       estimate: "Estimasi",
+      cycle: "Siklus",
       assignee: "Penerima tugas",
       field: "Bidang",
       hidden: (count: number) => `Sesuatu di ${count} bidang lain yang tidak dapat Anda lihat`,

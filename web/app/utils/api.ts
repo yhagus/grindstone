@@ -34,6 +34,18 @@ export function isRefusal(error: unknown, errorCode: ApiErrorCode): error is Api
   return error instanceof ApiError && error.errorCode === errorCode;
 }
 
+/**
+ * Whether the API found nothing for this user at an address. It refuses an address that nothing can have
+ * as invalid.
+ */
+export function isUnavailableAddress(error: unknown): boolean {
+  return (
+    isRefusal(error, "NOT_FOUND") ||
+    isRefusal(error, "VALIDATION_FAILED") ||
+    isRefusal(error, "BAD_REQUEST")
+  );
+}
+
 /** Reads the refusal in an answer, for middleware. The body stays readable for the caller. */
 export async function readRefusal(response: Response): Promise<ApiError | undefined> {
   if (response.ok) return undefined;

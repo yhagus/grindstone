@@ -31,13 +31,7 @@ export function useModule(workspaceId: string, projectId: string, moduleId: stri
     `workspace:${workspaceId}:module:${moduleId}`,
     load,
   );
-  // The API refuses an address that no module can have as invalid.
-  const isUnavailable = computed(
-    () =>
-      isRefusal(failure.value, "NOT_FOUND") ||
-      isRefusal(failure.value, "VALIDATION_FAILED") ||
-      isRefusal(failure.value, "BAD_REQUEST"),
-  );
+  const isUnavailable = computed(() => isUnavailableAddress(failure.value));
 
   return {
     module: answer,

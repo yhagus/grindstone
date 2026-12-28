@@ -111,13 +111,7 @@ export function useOpenWorkItem(workspaceId: string, readKey: () => string): Ope
     return isAnswerFor(address.value, found) ? found.item : undefined;
   });
 
-  // The API refuses a key that no work item can have as invalid.
-  const isUnavailable = computed(
-    () =>
-      isRefusal(error.value?.cause, "NOT_FOUND") ||
-      isRefusal(error.value?.cause, "VALIDATION_FAILED") ||
-      isRefusal(error.value?.cause, "BAD_REQUEST"),
-  );
+  const isUnavailable = computed(() => isUnavailableAddress(error.value?.cause));
 
   async function reload(): Promise<void> {
     // An answer that is on its way may be from before the user lost access.

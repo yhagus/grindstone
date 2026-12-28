@@ -180,7 +180,9 @@ _Avoid_ Saved search
 
 **Subscription** — A person's choice to get the updates of a work item in their Inbox. Taking part in the work starts it, and unfollowing ends it.
 
-**My Work** — A personal view of work items across the projects a person can access in one workspace.
+**My Work** — A personal view of work items across the projects a person can access in one workspace. It groups those assigned to them by due date, and shows what they created, follow, delegated and completed.
+
+**Delegated Work Item** — An open work item to which a person assigned somebody else.
 
 **Personal Reminder** — A private prompt scheduled by a user for themselves, either on its own or linked to a work item, comment or page.
 

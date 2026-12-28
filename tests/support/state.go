@@ -60,13 +60,30 @@ func (s *State) HoldRow(t *testing.T, table, id string) (release func()) {
 // hold is HoldRow for the row that query locks.
 func (s *State) hold(t *testing.T, query string, args ...any) (release func()) {
 	t.Helper()
+	return s.holdLock(t, func(tx *sql.Tx) error {
+		var locked int
+		return tx.QueryRowContext(t.Context(), query, args...).Scan(&locked)
+	})
+}
+
+// HoldTable makes everybody wait who reads or writes the table. Call release to end it.
+func (s *State) HoldTable(t *testing.T, table string) (release func()) {
+	t.Helper()
+	return s.holdLock(t, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), "LOCK TABLE "+table+" IN ACCESS EXCLUSIVE MODE")
+		return err
+	})
+}
+
+// holdLock keeps what lock locks until release.
+func (s *State) holdLock(t *testing.T, lock func(tx *sql.Tx) error) (release func()) {
+	t.Helper()
 	tx, err := s.db.BeginTx(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback() }) // Does nothing after release.
-	var locked int
-	if err := tx.QueryRowContext(t.Context(), query, args...).Scan(&locked); err != nil {
+	if err := lock(tx); err != nil {
 		t.Fatal(err)
 	}
 	return func() {

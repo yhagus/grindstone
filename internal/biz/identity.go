@@ -3,6 +3,7 @@ package biz
 import (
 	"slices"
 	"strings"
+	"time"
 )
 
 // IdentityType names a dashboard identity a user can act under. The empty
@@ -41,6 +42,9 @@ type Identity struct {
 	Active IdentityType
 	// Available lists the identities the session can act under.
 	Available []IdentityType
+	// TokenExpiresAt is when the access token ends that identified the caller. It is zero
+	// for a caller whom a sign-in identified.
+	TokenExpiresAt time.Time
 }
 
 // Roles returns the roles assigned to the active identity.

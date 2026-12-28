@@ -51,6 +51,8 @@ type site struct {
 	// storageHost is where browsers transfer files. The server uses 127.0.0.1,
 	// so a link that it signed for its own address is noticed.
 	storageHost string
+	// secondAPIURL is a second replica of the API, for the group that has one.
+	secondAPIURL string
 }
 
 // app is the web application, served from a fresh static build and packaged as
@@ -221,6 +223,16 @@ func (a *app) serveStatic(t *testing.T, g group) site {
 	return a.static
 }
 
+// serveReplicas is serveStatic with a second API on the same database and Redis.
+func (a *app) serveReplicas(t *testing.T, g group) site {
+	t.Helper()
+	s := a.serveStatic(t, g)
+	second := reservePort(t)
+	a.serveAPI(t, g.name+"-second", second, g.settings...)
+	s.secondAPIURL = "http://localhost:" + second.number
+	return s
+}
+
 // serveResourceFixture is serveStatic with a server built with the tag
 // resourcefixture, where every permission is available. Its operations on work
 // items have no tables here.
@@ -269,6 +281,7 @@ func (a *app) runSpecs(t *testing.T, g group, s site) {
 		// Without a locale in UTF-8, Chromium on Linux saves no file under a
 		// name beyond ASCII.
 		"LC_ALL=C.UTF-8",
+		"E2E_SECOND_API_URL=" + s.secondAPIURL,
 	}, "pnpm", "--dir", "web", "test:e2e", "--output="+filepath.Base(results)+"/"+g.name, g.specs)
 	if err := specs.wait(a.ctx, t); err != nil {
 		t.Errorf("browser specs: %v. Traces of failed specs are in %s/%s", err, results, g.name)

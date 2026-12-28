@@ -24,6 +24,7 @@ export function useListWorkflow(
     { watch: [() => readList().updatedAt] },
   );
   onScopeDispose(onTabReturn(() => void refresh()));
+  useLiveReload(workspaceId, refresh);
 
   return {
     effective: data,

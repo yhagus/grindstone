@@ -122,7 +122,7 @@ export const workItemMoveMessages = defineMessages({
     selection: {
       title: "Chosen work items",
       choose: (item: string) => `Choose ${item}`,
-      choosePage: "Choose all on this page",
+      choosePage: "Choose all that are loaded",
       count: (count: number) =>
         count === 0
           ? "No work items chosen"
@@ -254,7 +254,7 @@ export const workItemMoveMessages = defineMessages({
     selection: {
       title: "Item kerja yang dipilih",
       choose: (item: string) => `Pilih ${item}`,
-      choosePage: "Pilih semua di halaman ini",
+      choosePage: "Pilih semua yang sudah dimuat",
       count: (count: number) =>
         count === 0 ? "Belum ada item kerja yang dipilih" : `${count} item kerja dipilih`,
       full: (most: number) => `Anda dapat memilih paling banyak ${most} sekaligus.`,

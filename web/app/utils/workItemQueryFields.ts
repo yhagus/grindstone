@@ -19,6 +19,7 @@ export interface QueryField {
   /** Whether a work item can be without a value. */
   canBeEmpty: boolean;
   canSort: boolean;
+  canGroup: boolean;
   /** Absent for a standard field. */
   custom?: CustomField;
 }
@@ -44,26 +45,29 @@ const KIND_OPERATORS: Record<QueryKind, readonly ConditionOperator[]> = {
 
 /** The standard fields, in the order in which the interface offers them. */
 export const STANDARD_QUERY_FIELDS = [
-  { key: "status", kind: "choice", canBeEmpty: false, canSort: true },
-  { key: "status.effect", kind: "choice", canBeEmpty: false, canSort: true },
-  { key: "assignees", kind: "person", canBeEmpty: true, canSort: true },
-  { key: "primary_assignee", kind: "person", canBeEmpty: true, canSort: true },
-  { key: "priority", kind: "choice", canBeEmpty: true, canSort: true },
-  { key: "type", kind: "choice", canBeEmpty: true, canSort: true },
-  { key: "labels", kind: "choice", canBeEmpty: true, canSort: true },
-  { key: "title", kind: "text", canBeEmpty: false, canSort: true },
-  { key: "description", kind: "text", canBeEmpty: true, canSort: false },
-  { key: "start_date", kind: "date", canBeEmpty: true, canSort: true },
-  { key: "due_date", kind: "date", canBeEmpty: true, canSort: true },
-  { key: "review_link", kind: "text", canBeEmpty: true, canSort: false },
-  { key: "project", kind: "choice", canBeEmpty: false, canSort: true },
-  { key: "list", kind: "choice", canBeEmpty: false, canSort: true },
-  { key: "parent", kind: "work_item", canBeEmpty: true, canSort: true },
-  { key: "created_by", kind: "person", canBeEmpty: true, canSort: true },
-  { key: "created_at", kind: "moment", canBeEmpty: false, canSort: true },
-  { key: "updated_at", kind: "moment", canBeEmpty: false, canSort: true },
+  { key: "status", kind: "choice", canBeEmpty: false, canSort: true, canGroup: true },
+  { key: "status.effect", kind: "choice", canBeEmpty: false, canSort: true, canGroup: true },
+  { key: "assignees", kind: "person", canBeEmpty: true, canSort: true, canGroup: true },
+  { key: "primary_assignee", kind: "person", canBeEmpty: true, canSort: true, canGroup: true },
+  { key: "priority", kind: "choice", canBeEmpty: true, canSort: true, canGroup: true },
+  { key: "type", kind: "choice", canBeEmpty: true, canSort: true, canGroup: true },
+  { key: "labels", kind: "choice", canBeEmpty: true, canSort: true, canGroup: true },
+  { key: "title", kind: "text", canBeEmpty: false, canSort: true, canGroup: false },
+  { key: "description", kind: "text", canBeEmpty: true, canSort: false, canGroup: false },
+  { key: "start_date", kind: "date", canBeEmpty: true, canSort: true, canGroup: true },
+  { key: "due_date", kind: "date", canBeEmpty: true, canSort: true, canGroup: true },
+  { key: "review_link", kind: "text", canBeEmpty: true, canSort: false, canGroup: false },
+  { key: "project", kind: "choice", canBeEmpty: false, canSort: true, canGroup: true },
+  { key: "list", kind: "choice", canBeEmpty: false, canSort: true, canGroup: true },
+  { key: "parent", kind: "work_item", canBeEmpty: true, canSort: true, canGroup: true },
+  { key: "created_by", kind: "person", canBeEmpty: true, canSort: true, canGroup: true },
+  { key: "created_at", kind: "moment", canBeEmpty: false, canSort: true, canGroup: false },
+  { key: "updated_at", kind: "moment", canBeEmpty: false, canSort: true, canGroup: false },
 ] as const satisfies readonly QueryField[];
 export type StandardQueryFieldKey = (typeof STANDARD_QUERY_FIELDS)[number]["key"];
+
+/** The kinds of custom fields by which work items can be grouped: those with few values. */
+const GROUPABLE_KINDS: readonly QueryKind[] = ["date", "flag", "choice", "person", "work_item"];
 
 const CUSTOM_KINDS: Record<CustomFieldType, QueryKind> = {
   text: "text",
@@ -89,6 +93,7 @@ export function toCustomQueryField(custom: CustomField): QueryField {
     kind: CUSTOM_KINDS[custom.type],
     canBeEmpty: true,
     canSort: custom.type !== "long_text" && custom.type !== "url",
+    canGroup: GROUPABLE_KINDS.includes(CUSTOM_KINDS[custom.type]),
     custom,
   };
 }

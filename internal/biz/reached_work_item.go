@@ -14,12 +14,13 @@ type ReachedWorkItem struct {
 	WorkItem
 	rights Decision
 	// fields are the custom fields that the work item has: those that count in its list,
-	// enabled or not. They are missing in a list of work items.
+	// enabled or not. In a list of work items they are missing, except those that a
+	// WorkItemQuery names.
 	fields []ConfiguredField
 	// transitions are those of the workflow that lead from the present status.
 	transitions []Transition
 	// hides reports whether the user may not view the work item with an ID, which has to be
-	// one to which this one refers. In a list of work items that is only the parent.
+	// one to which this one refers.
 	hides func(id string) bool
 }
 
@@ -147,13 +148,7 @@ func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor
 	if i.fields, err = placedFields(ctx, r, i.place(), fields); err != nil {
 		return ReachedWorkItem{}, err
 	}
-	referred := named(i.Parent.ID)
-	for _, v := range i.CustomFields {
-		for _, item := range v.Items {
-			referred = append(referred, item.ID)
-		}
-	}
-	if i.hides, err = hiddenItems(ctx, r, actor, i.WorkspaceID, referred); err != nil {
+	if i.hides, err = hiddenItems(ctx, r, actor, i.WorkspaceID, i.referredItems()); err != nil {
 		return ReachedWorkItem{}, err
 	}
 	i.transitions, err = r.TransitionsFrom(ctx, i.WorkspaceID, []string{i.Status.ID})

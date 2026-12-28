@@ -17,7 +17,7 @@ const (
 // WorkItemDisplay is how a member likes to see the work items of one workspace.
 type WorkItemDisplay struct {
 	Presentation Presentation
-	// PropertyOrder holds keys as readableProperties and custom fields have them. A stored
+	// PropertyOrder holds keys as standardQueryFields and custom fields have them. A stored
 	// one can name a property that is gone.
 	PropertyOrder []string
 	// CollapsedSections are names that belong to the web application.
@@ -36,7 +36,7 @@ var readableProperties = []string{StatusItemField, ListField, ProjectField, "cre
 // knowing returns d without the keys that name no standard property and none of fields.
 func (d WorkItemDisplay) knowing(fields []CustomField) WorkItemDisplay {
 	d.PropertyOrder = slices.DeleteFunc(slices.Clone(d.PropertyOrder), func(key string) bool {
-		return !slices.Contains(readableProperties, key) && !slices.Contains(editableItemFields, key) &&
+		return !slices.ContainsFunc(standardQueryFields, func(f QueryField) bool { return f.Key == key }) &&
 			!slices.ContainsFunc(fields, func(f CustomField) bool { return f.Key == key })
 	})
 	return d

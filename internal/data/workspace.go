@@ -147,12 +147,16 @@ func (w workspaceWriter) LockWorkspace(ctx context.Context, id, userID string) (
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Limit(1).Find(&locked).Error; err != nil {
 		return biz.Workspace{}, err
 	}
+	if locked.ID != "" {
+		recordOf(tx).noteWorkspace(locked.ID)
+	}
 	// A query of its own sees the members and the address the lock waited for.
 	return takeWorkspace(memberWorkspaces(tx, userID).Where("workspaces.id = ?", id))
 }
 
 func (w workspaceWriter) InsertWorkspace(ctx context.Context, created biz.Workspace, membershipID string) (biz.Workspace, error) {
 	tx := w.tx.WithContext(ctx)
+	recordOf(tx).noteWorkspace(created.ID)
 	if err := tx.Create(&workspace{ID: created.ID, Name: created.Name, OwnerID: created.OwnerID}).Error; err != nil {
 		return biz.Workspace{}, err
 	}

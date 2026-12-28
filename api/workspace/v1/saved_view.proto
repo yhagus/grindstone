@@ -1,0 +1,217 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "api/workspace/v1/work_item_display.proto";
+import "api/workspace/v1/work_item_expression.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// SavedViewService keeps the tabs over the work items of a workspace, a project, a folder or a
+// list. A tab holds how to find and show work items, and never the work items themselves.
+service SavedViewService {
+  rpc ListSavedViews(ListSavedViewsRequest) returns (ListSavedViewsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-views"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateSavedView(CreateSavedViewRequest) returns (SavedView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-views" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ReplaceSavedViewOrder arranges the tabs of one place for the caller alone.
+  rpc ReplaceSavedViewOrder(ReplaceSavedViewOrderRequest) returns (ListSavedViewsResponse) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-item-views/order" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetSavedView(GetSavedViewRequest) returns (SavedView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateSavedView(UpdateSavedViewRequest) returns (SavedView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // DuplicateSavedView makes a personal view of the caller that is independent of the first.
+  rpc DuplicateSavedView(DuplicateSavedViewRequest) returns (SavedView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}/duplicate" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteSavedView(DeleteSavedViewRequest) returns (DeleteSavedViewResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message SavedView {
+  string id = 1;
+  string name = 2;
+  // personal or shared.
+  string visibility = 3;
+  // Absent once the account is deleted.
+  optional WorkItemView.Person owner = 4;
+  // The place is at most one of project_id, folder_id and list_id, and the whole workspace
+  // when all are empty.
+  string project_id = 5;
+  string folder_id = 6;
+  string list_id = 7;
+  string layout = 8;
+  // As it was saved, also where the caller cannot use it now.
+  SavedViewDefinition definition = 9;
+  // The positions that the caller cannot use now, such as definition.filter.all.0.condition.field.
+  repeated string problems = 10;
+  // Whether the caller may change and delete the view.
+  bool can_edit = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
+// the result. Settings that only one layout has go into SavedViewOptions.
+message SavedViewDefinition {
+  // A part of the title, or a whole key, in any case.
+  string query = 1 [(buf.validate.field).string.max_len = 200];
+  bool archived = 2;
+  optional WorkItemExpression filter = 3;
+  repeated QueryWorkItemsRequest.Sort sorts = 4 [(buf.validate.field).repeated.max_items = 3];
+  // The key of a field. Empty for no groups.
+  string group_by = 5;
+  // The keys of the fields to show, in this order. Absent for those that the layout shows
+  // without a choice.
+  optional PropertyKeys properties = 6;
+  // Absent when no layout has a setting.
+  optional SavedViewOptions options = 7;
+}
+
+// SavedViewOptions has a message for each layout with settings of its own. They stay while
+// the view has another layout, and one that nobody chose is absent.
+message SavedViewOptions {
+  message Spreadsheet {
+    // The widths of columns in pixels, by the key of the field. The client chooses any other.
+    map<string, int32> column_widths = 1 [(buf.validate.field).map = {
+      max_pairs: 250
+      keys: {
+        string: {pattern: "^[a-z][a-z0-9_]{0,63}([.][a-z][a-z0-9_]{0,63})?$"}
+      }
+      values: {
+        int32: {gte: 60 lte: 800}
+      }
+    }];
+  }
+  message Calendar {
+    // What the calendar shows at once.
+    optional string scale = 1 [(buf.validate.field).string = {in: ["month", "week"]}];
+  }
+  message Gantt {
+    // What a column stands for.
+    optional string scale = 1 [(buf.validate.field).string = {in: ["day", "week", "month"]}];
+    // The kinds of relationships to draw. Absent for those that the client chooses, and empty
+    // for none.
+    optional DrawnLinks links = 2;
+  }
+  message Timeline {
+    // What a column stands for. The rows are the groups of group_by.
+    optional string scale = 1 [(buf.validate.field).string = {in: ["week", "month", "quarter"]}];
+  }
+  message DrawnLinks {
+    repeated DrawnLink values = 1 [
+      (buf.validate.field).repeated.max_items = 50,
+      (buf.validate.field).cel = {
+        id: "drawn_links.unique"
+        message: "Name each kind once"
+        expression: "this.map(link, link.kind_id.lowerAscii()).unique()"
+      }
+    ];
+  }
+  message DrawnLink {
+    // A directional kind of the workspace.
+    string kind_id = 1 [(buf.validate.field).string.uuid = true];
+    // The end whose work item comes first in time: outward for the one that reads the name of
+    // the kind, and inward for the one that reads its inverse_name.
+    string first = 2 [(buf.validate.field).string = {in: ["outward", "inward"]}];
+  }
+  optional Spreadsheet spreadsheet = 1;
+  optional Calendar calendar = 2;
+  optional Gantt gantt = 3;
+  optional Timeline timeline = 4;
+}
+
+message ListSavedViewsRequest {
+  string workspace_id = 1;
+  // At most one of project_id, folder_id and list_id.
+  optional string project_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string folder_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 4 [(buf.validate.field).string.uuid = true];
+}
+message ListSavedViewsResponse {
+  // In the order of the caller. Those that they did not arrange come last, the oldest first.
+  repeated SavedView items = 1;
+}
+message CreateSavedViewRequest {
+  string workspace_id = 1;
+  // At most one of project_id, folder_id and list_id. The place never changes.
+  optional string project_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string folder_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 4 [(buf.validate.field).string.uuid = true];
+  string name = 5 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "^[^\\x00]*$"
+  }];
+  // Personal without a choice.
+  optional string visibility = 6 [(buf.validate.field).string = {in: ["personal", "shared"]}];
+  string layout = 7 [(buf.validate.field).string = {in: ["list", "board", "calendar", "spreadsheet", "gantt", "timeline"]}];
+  SavedViewDefinition definition = 8;
+}
+message ReplaceSavedViewOrderRequest {
+  string workspace_id = 1;
+  // At most one of project_id, folder_id and list_id.
+  optional string project_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string folder_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 4 [(buf.validate.field).string.uuid = true];
+  repeated string ids = 5 [(buf.validate.field).repeated = {
+    max_items: 200
+    unique: true
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+message GetSavedViewRequest {
+  string workspace_id = 1;
+  string view_id = 2;
+}
+// UpdateSavedViewRequest changes the fields that are present.
+message UpdateSavedViewRequest {
+  string workspace_id = 1;
+  string view_id = 2;
+  // updated_at of the SavedView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "^[^\\x00]*$"
+  }];
+  optional string visibility = 5 [(buf.validate.field).string = {in: ["personal", "shared"]}];
+  optional string layout = 6 [(buf.validate.field).string = {in: ["list", "board", "calendar", "spreadsheet", "gantt", "timeline"]}];
+  // It replaces the whole former one. A part that is broken already may stay as it is.
+  SavedViewDefinition definition = 7;
+}
+message DuplicateSavedViewRequest {
+  string workspace_id = 1;
+  string view_id = 2;
+  // That of the first view without a choice.
+  optional string name = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "^[^\\x00]*$"
+  }];
+}
+message DeleteSavedViewRequest {
+  string workspace_id = 1;
+  string view_id = 2;
+}
+message DeleteSavedViewResponse {}

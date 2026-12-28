@@ -27,16 +27,16 @@ const (
 	liveSilence = 5 * time.Second
 )
 
-// placedItem is what decides who may view a work item, and whether it is in the Trash.
-type placedItem struct {
+// viewableItem is what decides who may view a work item, and whether it is in the Trash.
+type viewableItem struct {
 	biz.ItemAccess
 	trashed bool
 }
 
-// placedItems returns the work items with ids that are stored, those in the Trash included.
-func placedItems(ctx context.Context, from interface {
+// viewableItems returns the work items with ids that are stored, those in the Trash included.
+func viewableItems(ctx context.Context, from interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}, ids []string) (map[string]placedItem, error) {
+}, ids []string) (map[string]viewableItem, error) {
 	rows, err := from.QueryContext(ctx, `SELECT work_items.id::text, COALESCE(project_nodes.parent_id, project_nodes.project_id)::text, COALESCE(work_items.created_by::text, ''),
 			ARRAY_TO_STRING(ARRAY(SELECT user_id FROM work_item_assignees WHERE item_id = work_items.id), ','), work_items.deletion_id IS NOT NULL
 		FROM work_items JOIN project_nodes ON project_nodes.id = work_items.list_id WHERE work_items.id = ANY($1::uuid[])`, anyOf(ids))
@@ -44,10 +44,10 @@ func placedItems(ctx context.Context, from interface {
 		return nil, err
 	}
 	defer rows.Close()
-	placed := make(map[string]placedItem, len(ids))
+	placed := make(map[string]viewableItem, len(ids))
 	for rows.Next() {
 		var id, assignees string
-		var p placedItem
+		var p viewableItem
 		if err := rows.Scan(&id, &p.ScopeID, &p.CreatorID, &assignees, &p.trashed); err != nil {
 			return nil, err
 		}
@@ -174,7 +174,7 @@ func (p *Publisher) placed(ctx context.Context, c biz.LiveChange) (biz.LiveChang
 	if len(ids) == 0 {
 		return c, nil
 	}
-	now, err := placedItems(ctx, p.pool, ids)
+	now, err := viewableItems(ctx, p.pool, ids)
 	if err != nil {
 		return biz.LiveChange{}, err
 	}

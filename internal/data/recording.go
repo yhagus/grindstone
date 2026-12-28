@@ -260,7 +260,7 @@ func noteItemsBefore(ctx context.Context, tx *gorm.DB, ids ...string) error {
 	if len(r.items) > biz.MaxLiveItems {
 		return nil
 	}
-	placed, err := placedItems(ctx, tx.Statement.ConnPool, ids)
+	placed, err := viewableItems(ctx, tx.Statement.ConnPool, ids)
 	if err != nil {
 		return err
 	}

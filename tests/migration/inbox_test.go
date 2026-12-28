@@ -92,6 +92,7 @@ type notification struct {
 	IsRead, IsArchived bool
 	SnoozedUntil       *time.Time
 	CreatedAt          time.Time
+	Reminder           *reminder
 }
 
 // String describes the notification as its kind, its actor, its work item and what changed.
@@ -111,6 +112,9 @@ func (n notification) String() string {
 		if n.Change.StatusAfter != "" {
 			text += " " + n.Change.StatusBefore + " to " + n.Change.StatusAfter
 		}
+	}
+	if n.Reminder != nil {
+		text += " " + n.Reminder.String()
 	}
 	if n.Excerpt != "" {
 		text += ` "` + n.Excerpt + `"`

@@ -658,12 +658,35 @@ openapiOptions:
         description: >-
           Ends the updates and replies of a work item for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it
           changes nothing. Needs work_item.view.
+    - method: api.workspace.v1.ReminderService.ListReminders
+      option:
+        description: >-
+          Lists the reminders of the caller in the workspace that did not arrive yet, the next one first. nextCursor leads on. Nobody else can read them, administrators
+          included. A source that the caller cannot reach now shows only its kind, and the note stays.
+    - method: api.workspace.v1.ReminderService.CreateReminder
+      option:
+        description: >-
+          Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that
+          it repeats the first counts. source names a work item that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with
+          400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source.
+        responses:
+          "201": {description: The reminder was set., schema: {jsonSchema: {ref: .api.workspace.v1.Reminder}}}
+    - method: api.workspace.v1.ReminderService.UpdateReminder
+      option:
+        description: >-
+          Changes the given members, and the moment only with localTime or timeZone. An empty source ends the link. Fails with 409 REMINDER_DELIVERED once the reminder
+          arrived, and otherwise as the creation does.
+    - method: api.workspace.v1.ReminderService.CancelReminder
+      option:
+        description: Removes a reminder, which then never arrives. Fails with 409 REMINDER_DELIVERED once it arrived.
+        responses:
+          "204": {description: The reminder was cancelled.}
     - method: api.workspace.v1.InboxService.ListInboxEntries
       option:
         description: >-
           Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each
           holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the
-          caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count.
+          caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count. Only a reminder stays, without its source.
     - method: api.workspace.v1.InboxService.GetInboxCounts
       option:
         description: Counts the unread notifications of each view, without those whose source the caller may not view now.
@@ -1730,6 +1753,18 @@ openapiOptions:
       option: {jsonSchema: {required: [kind, fields]}}
     - message: api.workspace.v1.Notification.Change.ChangedField
       option: {jsonSchema: {required: [key]}}
+    - message: api.workspace.v1.Reminder
+      option: {jsonSchema: {required: [id, note, localTime, timeZone, remindAt, createdAt]}}
+    - message: api.workspace.v1.Reminder.Source
+      option: {jsonSchema: {required: [kind, isAvailable]}}
+    - message: api.workspace.v1.Reminder.Source.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.Reminder.Source.Comment
+      option: {jsonSchema: {required: [id, threadId, excerpt]}}
+    - message: api.workspace.v1.ListRemindersResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.CreateReminderRequest
+      option: {jsonSchema: {required: [localTime, timeZone]}}
     - message: api.workspace.v1.InboxEntry
       option: {jsonSchema: {required: [groupKey, count, unreadCount, notifications]}}
     - message: api.workspace.v1.MyWorkCounts
@@ -3457,6 +3492,30 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.UnfollowWorkItemRequest.item_id
       option: *uuid
+    - field: api.workspace.v1.ListRemindersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReminderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateReminderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateReminderRequest.reminder_id
+      option: *uuid
+    - field: api.workspace.v1.CancelReminderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CancelReminderRequest.reminder_id
+      option: *uuid
+    - field: api.workspace.v1.Reminder.id
+      option: *uuid
+    - field: api.workspace.v1.Reminder.Source.Item.id
+      option: *uuid
+    - field: api.workspace.v1.Reminder.Source.Comment.id
+      option: *uuid
+    - field: api.workspace.v1.Reminder.Source.Comment.thread_id
+      option: *uuid
+    - field: api.workspace.v1.ReminderTarget.item_id
+      option: *uuid
+    - field: api.workspace.v1.ReminderTarget.comment_id
+      option: *uuid
     - field: api.workspace.v1.ListInboxEntriesRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.GetInboxCountsRequest.workspace_id
@@ -3501,6 +3560,30 @@ openapiOptions:
       option: {description: The changed fields that the caller may view now. Empty for a kind that says enough by itself.}
     - field: api.workspace.v1.Notification.snoozed_until
       option: {description: Absent unless the notification is set aside until then.}
+    - field: api.workspace.v1.Notification.reminder
+      option: {description: The reminder of the caller that arrived. Absent for any other kind.}
+    - field: api.workspace.v1.Reminder.note
+      option: {description: "Plain text, not Markdown. Empty without a note."}
+    - field: api.workspace.v1.Reminder.local_time
+      option: {description: "The date and time as the caller chose them, such as 2027-03-14T09:30. With remindAt it tells when a clock change moved it."}
+    - field: api.workspace.v1.Reminder.time_zone
+      option: {description: The IANA name of the time zone in which the time was chosen.}
+    - field: api.workspace.v1.Reminder.remind_at
+      option: {description: The moment of the reminder. It stays when the caller prefers another time zone later.}
+    - field: api.workspace.v1.Reminder.source
+      option: {description: What the reminder is about. Absent when it stands alone.}
+    - field: api.workspace.v1.Reminder.Source.kind
+      option: {enum: [work_item, comment]}
+    - field: api.workspace.v1.Reminder.Source.is_available
+      option: {description: "False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent."}
+    - field: api.workspace.v1.ListRemindersRequest.limit
+      option: {description: Reminders per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.CreateReminderRequest.local_time
+      option: {description: "The date and time without an offset, such as 2027-03-14T09:30. The moment has to be yet to come."}
+    - field: api.workspace.v1.CreateReminderRequest.time_zone
+      option: {description: The IANA name of the time zone in which the time counts.}
+    - field: api.workspace.v1.UpdateReminderRequest.source
+      option: {description: "Replaces what the reminder is about. {} ends the link."}
     - field: api.workspace.v1.InboxEntry.group_key
       option: {description: "Names the entry for a change of all of it. It stays the same."}
     - field: api.workspace.v1.InboxEntry.count

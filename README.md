@@ -1244,7 +1244,7 @@ reads those through the operations above, which apply its rights. Every message 
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
 | `{"type":"comments","workspaceId":"…","changed":["<ID>"]}` | The [discussion](#comments) of these work items changed, and with it their history, but nothing else about them. The viewer may view each |
-| `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
+| `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
 | `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
@@ -1518,7 +1518,8 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `reply` | Those who wrote in the thread and follow the work item |
 | `status` | Those who follow a work item that got another status |
 | `subscribed` | Those who follow a work item, for any other change, comment or resolved thread |
-| `due`, `reminder` | Nobody yet |
+| `reminder` | Whoever set a [reminder](#reminders) for themselves |
+| `due` | Nobody yet |
 
 One event gives one person at most one notification, of the first kind in this table that concerns them. Nobody hears of what they did themselves.
 
@@ -1531,16 +1532,45 @@ One event gives one person at most one notification, of the first kind in this t
 
 - The views are `all`, `unread`, `mentions`, `replies`, `assigned_comments`, `assigned_work_items`, `reminders`, `snoozed` and `archived`. Only the last two hold what is
   set aside. A snooze ends by itself, and the notification comes back as the newest one.
-- An entry has the notifications of the view about one thread, or the others about one work item: `count` of them, `unreadCount` and the latest 5. `groupKeys`
+- An entry has the notifications of the view about one thread, or the others about one work item, or one reminder: `count` of them, `unreadCount` and the latest 5. `groupKeys`
   concern the ones in `view`, so name `archived` to bring an entry back.
 - `asOf` is the moment up to which a list and its further pages reach. Send it as `until`, and what arrived later stays as it is.
 - A change ignores what the caller does not find, and answers the new counts. Work items, assignments and discussions stay as they are, and so does everybody else's inbox.
 - A notification stores only what it is about. The key, title, names and `excerpt` are those of now, and the change names only fields that the caller may view.
-  Without access to the source the notification is in no list and no count. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
+  Without access to the source the notification is in no list and no count, except a [reminder](#reminders), which stays without its source. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
   work item or the membership.
 - The access counts at the delivery as well: whoever has none then gets nothing, also not later.
 - Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. `deliveryOf` there decides where it goes.
 - Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `comments` and `refresh`, which can change what an entry shows or whether it is there.
+
+#### Reminders
+
+A member can remind themselves of something in a workspace. Workers put the reminder into their [inbox](#inbox) at its time, without mail or any other service.
+
+| Operation | Does |
+| --- | --- |
+| `GET /api/v1/workspaces/{workspaceId}/reminders?limit=20&cursor=<nextCursor>` | Lists the caller's reminders that did not arrive yet, the next one first |
+| `POST …/reminders` with `{"note": "Ask again", "localTime": "2027-03-14T09:30", "timeZone": "Asia/Jakarta", "source": {"itemId": "<item ID>", "commentId": "<comment ID>"}}` | Sets one |
+| `PATCH …/reminders/{reminderId}` | Changes the given members. `"source": {}` ends the link |
+| `DELETE …/reminders/{reminderId}` | Cancels one |
+
+- `note` is plain text of up to 1,000 characters. It and `source` are optional. A source is a work item that the caller may view, or a comment of it with both IDs.
+  Any other one answers 400 `VALIDATION_FAILED` on `source`, whether it exists or not.
+- `localTime` counts in `timeZone`, and `remindAt` is the moment that the two mean. It has to be yet to come. Of a time that a clock change repeats the first one counts.
+  One that it skips counts as much later as the clock moves: when it goes from 02:00 to 03:00, 02:30 becomes 03:30, while `localTime` stays 02:30.
+- The moment is decided when the time is chosen. Another time zone in the [preferences](#preferences) and a new time zone database move no reminder.
+- Nobody else can reach a reminder, administrators and the owner of the workspace included. It is in no history, audit event or log, and only the connections of its
+  owner get an `inbox` [message](#live-updates) when it changes. The work item, its due date and the discussion stay as they are.
+- The access to the source counts at the creation and at every read, so also when the reminder arrives. While the caller has none, or it is in the [Trash](#trash) or deleted, `source`
+  has only its `kind` and `"isAvailable": false`, without an ID, key, title or excerpt. The reminder still arrives and counts, and its owner keeps the note and the time,
+  because these are their own words. The rest returns with the access.
+- In the inbox a notification of the kind `reminder` holds the `reminder`, and has no `item`, `comment` or `excerpt` of its own. Each one is an entry by itself.
+- Once a reminder arrived, a change or cancellation answers 409 `REMINDER_DELIVERED`. Snooze or archive its notification instead.
+- Reminders end with the membership. While the Staff identity of their owner is disabled they wait, and arrive once it is enabled.
+
+Every `REMINDER_DISPATCH_INTERVAL` each worker looks in PostgreSQL for reminders that are due. It locks the workspace, looks again, and stores the notification and the end of the
+reminder in one transaction. So a reminder arrives once with any number of workers and after a crash, one that was due during a downtime arrives late, and one that was changed or
+cancelled before never arrives at the former time. A page will be a third kind of source: `ReminderSourceKind` in `internal/biz/reminder.go` names the places to extend.
 
 #### Sub-items
 
@@ -1904,6 +1934,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `WORKER_CONCURRENCY` | `10` | Background jobs a worker process runs at once, 1–1000 |
 | `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending events are handed to Redis, 1s–1h |
 | `TRASH_CLEANUP_INTERVAL` | `1h` | How often expired deletions are looked for, 1s–24h |
+| `REMINDER_DISPATCH_INTERVAL` | `1s` | How often [reminders](#reminders) that are due are looked for, 1s–1h |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |

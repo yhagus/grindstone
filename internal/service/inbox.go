@@ -86,6 +86,9 @@ func notificationView(n biz.InboxNotification) *v1.Notification {
 	if n.CommentID != "" {
 		view.Comment = &v1.Notification_Comment{Id: n.CommentID, ThreadId: n.ThreadID}
 	}
+	if n.Reminder != nil {
+		view.Reminder = reminderView(*n.Reminder)
+	}
 	if n.Change != "" {
 		view.Change = &v1.Notification_Change{Kind: string(n.Change), StatusBefore: optional(n.StatusBefore), StatusAfter: optional(n.StatusAfter)}
 		for _, f := range n.ChangedFields() {

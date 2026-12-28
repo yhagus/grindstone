@@ -52,7 +52,13 @@ func transfer(t *testing.T, location string) {
 
 	upload := page.link(t, "PUT", "reports/known.bin", "60s")
 	requirePublic(t, upload)
-	if got := page.fetch(t, "PUT", upload, file); got.Status != 200 {
+	if got := page.upload(t, upload, "text/html", file); got.Status == 200 {
+		t.Error("the store took a type that the link does not name")
+	}
+	if got := page.upload(t, upload, "application/octet-stream", file[1:]); got.Status == 200 {
+		t.Error("the store took a size that the link does not name")
+	}
+	if got := page.upload(t, upload, "application/octet-stream", file); got.Status != 200 {
 		t.Fatalf("upload = %d %s %s, want 200", got.Status, got.Error, got.Body)
 	}
 	download := page.link(t, "GET", "reports/known.bin", "60s")

@@ -42,3 +42,9 @@ STORAGE_ENDPOINT: "http://127.0.0.1:9000"
 STORAGE_PUBLIC_ENDPOINT: "http://localhost:9000"
 STORAGE_REGION: us-east-1
 STORAGE_BUCKET: grindstone
+# What members can attach. 1 MB is 1048576 bytes.
+STORAGE_MAX_FILE_MB: 100
+STORAGE_WORKSPACE_QUOTA_MB: 10240
+STORAGE_ALLOWED_TYPES: "image/png,image/jpeg,image/gif,image/webp,image/avif,application/pdf,text/plain,text/csv,text/markdown,application/json,application/zip,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.presentation,video/mp4,video/webm"
+STORAGE_UPLOAD_EXPIRY: 1h
+STORAGE_CLEANUP_INTERVAL: 1h

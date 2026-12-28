@@ -462,6 +462,30 @@ openapiOptions:
           when the caller may neither view nor link the work item in the path or may not view the other one, like for an unknown
           relationship. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED for either.
         responses: *empty
+    - method: api.workspace.v1.AttachmentService.ListAttachments
+      option:
+        description: >-
+          Lists the completed files of a work item, the newest first. Needs work_item.view there. limits tell what the next upload
+          has to respect, and are absent unless canAdd is true and the installation has object storage. Answers 404 NOT_FOUND
+          for a work item that the caller may not view.
+    - method: api.workspace.v1.AttachmentService.CreateAttachment
+      option:
+        description: >-
+          Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and
+          then confirm the attachment. Nobody sees it before that. Needs work_item.view and attachment.create on the work item. Fails with 400
+          ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file that the limits rule out, with 409 ATTACHMENT_LIMIT when
+          the work item has 200 files, with 409 ATTACHMENT_QUOTA_EXCEEDED when the workspace has no room, with 409
+          PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.
+        responses:
+          "201": {description: The room was reserved., schema: {jsonSchema: {ref: .api.workspace.v1.AttachmentUpload}}}
+    - method: api.workspace.v1.AttachmentService.ConfirmAttachment
+      option:
+        description: >-
+          Completes an upload after checking what arrived, and tells the history of the work item. A second confirmation answers
+          with the same file and changes nothing. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of
+          somebody else or for another work item. Fails with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409
+          ATTACHMENT_MISMATCH for another size or type, which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end,
+          with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 503 SERVICE_UNAVAILABLE when the object storage does not answer.
     - method: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings
       option:
         description: >-
@@ -1139,6 +1163,18 @@ openapiOptions:
       option: {jsonSchema: {required: [canEdit, groups]}}
     - message: api.workspace.v1.Relationships.Group
       option: {jsonSchema: {required: [key, kindId, direction, name, relationships, hiddenCount]}}
+    - message: api.workspace.v1.Attachments
+      option: {jsonSchema: {required: [items, canAdd]}}
+    - message: api.workspace.v1.Attachments.Limits
+      option: {jsonSchema: {required: [maxFileBytes, allowedTypes, availableBytes]}}
+    - message: api.workspace.v1.AttachmentView
+      option: {jsonSchema: {required: [id, name, contentType, sizeBytes, createdAt]}}
+    - message: api.workspace.v1.AttachmentView.Person
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.AttachmentUpload
+      option: {jsonSchema: {required: [id, url, headers, linkExpiresAt, expiresAt]}}
+    - message: api.workspace.v1.CreateAttachmentRequest
+      option: {jsonSchema: {required: [name, contentType, sizeBytes]}}
     - message: api.workspace.v1.RelationshipView
       option: {jsonSchema: {required: [id, key, item, canDelete]}}
     - message: api.workspace.v1.RelationshipView.Item
@@ -1429,7 +1465,7 @@ openapiOptions:
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, page.view, page.create,
-          comment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          comment.create, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -1611,11 +1647,11 @@ openapiOptions:
       option:
         description: >-
           transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow.
-          linked and unlinked are about a relationship. moved is another list, with everything that changed on the way.
+          linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way.
           archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked, parent_changed, moved, archived, unarchived, deleted, restored]
+        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
-      option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved."}
+      option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
       option: &itemValue
         description: >-
@@ -1623,6 +1659,7 @@ openapiOptions:
           priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name}
           for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project.
           A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field.
+          A file is {id, name} with the ID of the attachment.
           The names are those of the time of the change.
         extensions: {x-nullable: true}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.after
@@ -2396,6 +2433,36 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteRelationshipKindRequest.kind_id
       option: *uuid
+    - field: api.workspace.v1.AttachmentView.id
+      option: *uuid
+    - field: api.workspace.v1.AttachmentView.Person.id
+      option: *uuid
+    - field: api.workspace.v1.AttachmentUpload.id
+      option: *uuid
+    - field: api.workspace.v1.ListAttachmentsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAttachmentsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAttachmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAttachmentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmAttachmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmAttachmentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmAttachmentRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.AttachmentView.size_bytes
+      option: &bytes {type: [INTEGER], format: int64}
+    - field: api.workspace.v1.Attachments.Limits.max_file_bytes
+      option: *bytes
+    - field: api.workspace.v1.Attachments.Limits.available_bytes
+      option: {type: [INTEGER], format: int64, description: What is left of the quota of the workspace.}
+    - field: api.workspace.v1.CreateAttachmentRequest.size_bytes
+      option: {type: [INTEGER], format: int64, description: The exact size. The upload has to send as many bytes.}
+    - field: api.workspace.v1.CreateAttachmentRequest.content_type
+      option: {description: One of the allowedTypes. The upload has to send it as its Content-Type.}
     - field: api.workspace.v1.RelationshipView.id
       option: *uuid
     - field: api.workspace.v1.RelationshipView.Item.id

@@ -18,27 +18,35 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationCycleServiceAddCycleItems = "/api.workspace.v1.CycleService/AddCycleItems"
+const OperationCycleServiceCloseCycle = "/api.workspace.v1.CycleService/CloseCycle"
 const OperationCycleServiceCreateCycle = "/api.workspace.v1.CycleService/CreateCycle"
 const OperationCycleServiceDeleteCycle = "/api.workspace.v1.CycleService/DeleteCycle"
 const OperationCycleServiceGetCycle = "/api.workspace.v1.CycleService/GetCycle"
+const OperationCycleServiceGetCycleReport = "/api.workspace.v1.CycleService/GetCycleReport"
 const OperationCycleServiceGetCycleSettings = "/api.workspace.v1.CycleService/GetCycleSettings"
 const OperationCycleServiceListCycleItems = "/api.workspace.v1.CycleService/ListCycleItems"
+const OperationCycleServiceListCycleResults = "/api.workspace.v1.CycleService/ListCycleResults"
 const OperationCycleServiceListCycles = "/api.workspace.v1.CycleService/ListCycles"
 const OperationCycleServiceRemoveCycleItem = "/api.workspace.v1.CycleService/RemoveCycleItem"
 const OperationCycleServiceStartCycle = "/api.workspace.v1.CycleService/StartCycle"
+const OperationCycleServiceTransferCycle = "/api.workspace.v1.CycleService/TransferCycle"
 const OperationCycleServiceUpdateCycle = "/api.workspace.v1.CycleService/UpdateCycle"
 const OperationCycleServiceUpdateCycleSettings = "/api.workspace.v1.CycleService/UpdateCycleSettings"
 
 type CycleServiceHTTPServer interface {
 	AddCycleItems(context.Context, *AddCycleItemsRequest) (*CycleView, error)
+	CloseCycle(context.Context, *CloseCycleRequest) (*CycleClosure, error)
 	CreateCycle(context.Context, *CreateCycleRequest) (*CycleView, error)
 	DeleteCycle(context.Context, *DeleteCycleRequest) (*DeleteCycleResponse, error)
 	GetCycle(context.Context, *GetCycleRequest) (*CycleView, error)
+	GetCycleReport(context.Context, *GetCycleReportRequest) (*CycleReport, error)
 	GetCycleSettings(context.Context, *GetCycleSettingsRequest) (*CycleSettings, error)
 	ListCycleItems(context.Context, *ListCycleItemsRequest) (*ListCycleItemsResponse, error)
+	ListCycleResults(context.Context, *ListCycleResultsRequest) (*ListCycleResultsResponse, error)
 	ListCycles(context.Context, *ListCyclesRequest) (*Cycles, error)
 	RemoveCycleItem(context.Context, *RemoveCycleItemRequest) (*RemoveCycleItemResponse, error)
 	StartCycle(context.Context, *StartCycleRequest) (*CycleView, error)
+	TransferCycle(context.Context, *TransferCycleRequest) (*CycleClosure, error)
 	UpdateCycle(context.Context, *UpdateCycleRequest) (*CycleView, error)
 	UpdateCycleSettings(context.Context, *UpdateCycleSettingsRequest) (*CycleSettings, error)
 }
@@ -51,6 +59,10 @@ func RegisterCycleServiceHTTPServer(s *http.Server, srv CycleServiceHTTPServer) 
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}", _CycleService_UpdateCycle0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}", _CycleService_DeleteCycle0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/start", _CycleService_StartCycle0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/close", _CycleService_CloseCycle0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/transfer", _CycleService_TransferCycle0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/report", _CycleService_GetCycleReport0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/results", _CycleService_ListCycleResults0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/items", _CycleService_ListCycleItems0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/items", _CycleService_AddCycleItems0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/items/{item_id}", _CycleService_RemoveCycleItem0_HTTP_Handler(srv))
@@ -190,6 +202,94 @@ func _CycleService_StartCycle0_HTTP_Handler(srv CycleServiceHTTPServer) func(ctx
 	}
 }
 
+func _CycleService_CloseCycle0_HTTP_Handler(srv CycleServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CloseCycleRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationCycleServiceCloseCycle)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CloseCycle(ctx, req.(*CloseCycleRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CycleClosure)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _CycleService_TransferCycle0_HTTP_Handler(srv CycleServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in TransferCycleRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationCycleServiceTransferCycle)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.TransferCycle(ctx, req.(*TransferCycleRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CycleClosure)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _CycleService_GetCycleReport0_HTTP_Handler(srv CycleServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetCycleReportRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationCycleServiceGetCycleReport)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetCycleReport(ctx, req.(*GetCycleReportRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CycleReport)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _CycleService_ListCycleResults0_HTTP_Handler(srv CycleServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListCycleResultsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationCycleServiceListCycleResults)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListCycleResults(ctx, req.(*ListCycleResultsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListCycleResultsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _CycleService_ListCycleItems0_HTTP_Handler(srv CycleServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ListCycleItemsRequest
@@ -302,14 +402,18 @@ func _CycleService_UpdateCycleSettings0_HTTP_Handler(srv CycleServiceHTTPServer)
 
 type CycleServiceHTTPClient interface {
 	AddCycleItems(ctx context.Context, req *AddCycleItemsRequest, opts ...http.CallOption) (rsp *CycleView, err error)
+	CloseCycle(ctx context.Context, req *CloseCycleRequest, opts ...http.CallOption) (rsp *CycleClosure, err error)
 	CreateCycle(ctx context.Context, req *CreateCycleRequest, opts ...http.CallOption) (rsp *CycleView, err error)
 	DeleteCycle(ctx context.Context, req *DeleteCycleRequest, opts ...http.CallOption) (rsp *DeleteCycleResponse, err error)
 	GetCycle(ctx context.Context, req *GetCycleRequest, opts ...http.CallOption) (rsp *CycleView, err error)
+	GetCycleReport(ctx context.Context, req *GetCycleReportRequest, opts ...http.CallOption) (rsp *CycleReport, err error)
 	GetCycleSettings(ctx context.Context, req *GetCycleSettingsRequest, opts ...http.CallOption) (rsp *CycleSettings, err error)
 	ListCycleItems(ctx context.Context, req *ListCycleItemsRequest, opts ...http.CallOption) (rsp *ListCycleItemsResponse, err error)
+	ListCycleResults(ctx context.Context, req *ListCycleResultsRequest, opts ...http.CallOption) (rsp *ListCycleResultsResponse, err error)
 	ListCycles(ctx context.Context, req *ListCyclesRequest, opts ...http.CallOption) (rsp *Cycles, err error)
 	RemoveCycleItem(ctx context.Context, req *RemoveCycleItemRequest, opts ...http.CallOption) (rsp *RemoveCycleItemResponse, err error)
 	StartCycle(ctx context.Context, req *StartCycleRequest, opts ...http.CallOption) (rsp *CycleView, err error)
+	TransferCycle(ctx context.Context, req *TransferCycleRequest, opts ...http.CallOption) (rsp *CycleClosure, err error)
 	UpdateCycle(ctx context.Context, req *UpdateCycleRequest, opts ...http.CallOption) (rsp *CycleView, err error)
 	UpdateCycleSettings(ctx context.Context, req *UpdateCycleSettingsRequest, opts ...http.CallOption) (rsp *CycleSettings, err error)
 }
@@ -330,6 +434,23 @@ func (c *CycleServiceHTTPClientImpl) AddCycleItems(ctx context.Context, in *AddC
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationCycleServiceAddCycleItems),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *CycleServiceHTTPClientImpl) CloseCycle(ctx context.Context, in *CloseCycleRequest, opts ...http.CallOption) (*CycleClosure, error) {
+	var out CycleClosure
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/close"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationCycleServiceCloseCycle),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
@@ -388,6 +509,22 @@ func (c *CycleServiceHTTPClientImpl) GetCycle(ctx context.Context, in *GetCycleR
 	return &out, nil
 }
 
+func (c *CycleServiceHTTPClientImpl) GetCycleReport(ctx context.Context, in *GetCycleReportRequest, opts ...http.CallOption) (*CycleReport, error) {
+	var out CycleReport
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/report"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationCycleServiceGetCycleReport),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *CycleServiceHTTPClientImpl) GetCycleSettings(ctx context.Context, in *GetCycleSettingsRequest, opts ...http.CallOption) (*CycleSettings, error) {
 	var out CycleSettings
 	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycle-settings"
@@ -411,6 +548,22 @@ func (c *CycleServiceHTTPClientImpl) ListCycleItems(ctx context.Context, in *Lis
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationCycleServiceListCycleItems),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *CycleServiceHTTPClientImpl) ListCycleResults(ctx context.Context, in *ListCycleResultsRequest, opts ...http.CallOption) (*ListCycleResultsResponse, error) {
+	var out ListCycleResultsResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/results"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationCycleServiceListCycleResults),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
@@ -460,6 +613,23 @@ func (c *CycleServiceHTTPClientImpl) StartCycle(ctx context.Context, in *StartCy
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationCycleServiceStartCycle),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *CycleServiceHTTPClientImpl) TransferCycle(ctx context.Context, in *TransferCycleRequest, opts ...http.CallOption) (*CycleClosure, error) {
+	var out CycleClosure
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/cycles/{cycle_id}/transfer"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationCycleServiceTransferCycle),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)

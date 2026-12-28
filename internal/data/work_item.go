@@ -62,11 +62,14 @@ func (row currentWorkItem) entity() biz.WorkItem {
 		ArchivedAt: i.ArchivedAt, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
+// placedWorkItems selects all work items with the scope that contains them.
+const placedWorkItems = `SELECT work_items.*, COALESCE(project_nodes.parent_id, project_nodes.project_id) AS scope_id
+	FROM work_items JOIN project_nodes ON project_nodes.id = work_items.list_id`
+
 // storedWorkItems selects the work items of a workspace, except those in the Trash, as
-// "record" with the scope that contains them. Everything that reads work items starts here.
-const storedWorkItems = `(SELECT work_items.*, COALESCE(project_nodes.parent_id, project_nodes.project_id) AS scope_id
-	FROM work_items JOIN project_nodes ON project_nodes.id = work_items.list_id
-	WHERE work_items.deletion_id IS NULL)`
+// "record" with the scope that contains them. Everything that reads work items starts here,
+// except the results of a closed cycle.
+const storedWorkItems = "(" + placedWorkItems + " WHERE work_items.deletion_id IS NULL)"
 
 // workItemAccess tells what decides who may view a work item.
 var workItemAccess = RecordAccess{

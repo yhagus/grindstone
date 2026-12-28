@@ -28,6 +28,9 @@ type RecordAccess struct {
 	ViewField string
 	// Fields holds the value of each field by key.
 	Fields map[string]string
+	// InTrash includes the records of scopes in the Trash, for facts that outlive a deletion.
+	// The rights are those that the scopes had there. Table has to include such records too.
+	InTrash bool
 }
 
 // VisibleRecords selects the records of the workspace that the actor may view:
@@ -63,11 +66,15 @@ func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAc
 	if a.Assignees != "" {
 		met += ", CASE WHEN @user IN (" + a.Assignees + ") THEN 'ASSIGNED_TO_ME' END"
 	}
-	// scopes leaves out what is in the Trash, and with it the records there.
+	scopes := "SELECT id, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace"
+	if !a.InTrash {
+		scopes += " AND NOT trashed"
+	}
+	// scopes leaves out what is in the Trash, and with it the records there, unless a includes it.
 	// decided leads from each scope to the nearest one with an assignment. It walks
 	// down from the assignments and stops where another one or a restriction does.
 	return tx.Raw(`WITH RECURSIVE scopes AS (
-			SELECT id, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace AND NOT trashed
+			`+scopes+`
 		), held AS (
 			SELECT scope_id, role_id FROM user_roles
 			JOIN scopes ON scopes.id = user_roles.scope_id

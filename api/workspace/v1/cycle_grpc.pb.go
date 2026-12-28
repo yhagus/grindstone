@@ -25,6 +25,10 @@ const (
 	CycleService_UpdateCycle_FullMethodName         = "/api.workspace.v1.CycleService/UpdateCycle"
 	CycleService_DeleteCycle_FullMethodName         = "/api.workspace.v1.CycleService/DeleteCycle"
 	CycleService_StartCycle_FullMethodName          = "/api.workspace.v1.CycleService/StartCycle"
+	CycleService_CloseCycle_FullMethodName          = "/api.workspace.v1.CycleService/CloseCycle"
+	CycleService_TransferCycle_FullMethodName       = "/api.workspace.v1.CycleService/TransferCycle"
+	CycleService_GetCycleReport_FullMethodName      = "/api.workspace.v1.CycleService/GetCycleReport"
+	CycleService_ListCycleResults_FullMethodName    = "/api.workspace.v1.CycleService/ListCycleResults"
 	CycleService_ListCycleItems_FullMethodName      = "/api.workspace.v1.CycleService/ListCycleItems"
 	CycleService_AddCycleItems_FullMethodName       = "/api.workspace.v1.CycleService/AddCycleItems"
 	CycleService_RemoveCycleItem_FullMethodName     = "/api.workspace.v1.CycleService/RemoveCycleItem"
@@ -44,6 +48,10 @@ type CycleServiceClient interface {
 	UpdateCycle(ctx context.Context, in *UpdateCycleRequest, opts ...grpc.CallOption) (*CycleView, error)
 	DeleteCycle(ctx context.Context, in *DeleteCycleRequest, opts ...grpc.CallOption) (*DeleteCycleResponse, error)
 	StartCycle(ctx context.Context, in *StartCycleRequest, opts ...grpc.CallOption) (*CycleView, error)
+	CloseCycle(ctx context.Context, in *CloseCycleRequest, opts ...grpc.CallOption) (*CycleClosure, error)
+	TransferCycle(ctx context.Context, in *TransferCycleRequest, opts ...grpc.CallOption) (*CycleClosure, error)
+	GetCycleReport(ctx context.Context, in *GetCycleReportRequest, opts ...grpc.CallOption) (*CycleReport, error)
+	ListCycleResults(ctx context.Context, in *ListCycleResultsRequest, opts ...grpc.CallOption) (*ListCycleResultsResponse, error)
 	ListCycleItems(ctx context.Context, in *ListCycleItemsRequest, opts ...grpc.CallOption) (*ListCycleItemsResponse, error)
 	AddCycleItems(ctx context.Context, in *AddCycleItemsRequest, opts ...grpc.CallOption) (*CycleView, error)
 	RemoveCycleItem(ctx context.Context, in *RemoveCycleItemRequest, opts ...grpc.CallOption) (*RemoveCycleItemResponse, error)
@@ -119,6 +127,46 @@ func (c *cycleServiceClient) StartCycle(ctx context.Context, in *StartCycleReque
 	return out, nil
 }
 
+func (c *cycleServiceClient) CloseCycle(ctx context.Context, in *CloseCycleRequest, opts ...grpc.CallOption) (*CycleClosure, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CycleClosure)
+	err := c.cc.Invoke(ctx, CycleService_CloseCycle_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *cycleServiceClient) TransferCycle(ctx context.Context, in *TransferCycleRequest, opts ...grpc.CallOption) (*CycleClosure, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CycleClosure)
+	err := c.cc.Invoke(ctx, CycleService_TransferCycle_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *cycleServiceClient) GetCycleReport(ctx context.Context, in *GetCycleReportRequest, opts ...grpc.CallOption) (*CycleReport, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CycleReport)
+	err := c.cc.Invoke(ctx, CycleService_GetCycleReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *cycleServiceClient) ListCycleResults(ctx context.Context, in *ListCycleResultsRequest, opts ...grpc.CallOption) (*ListCycleResultsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCycleResultsResponse)
+	err := c.cc.Invoke(ctx, CycleService_ListCycleResults_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *cycleServiceClient) ListCycleItems(ctx context.Context, in *ListCycleItemsRequest, opts ...grpc.CallOption) (*ListCycleItemsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListCycleItemsResponse)
@@ -181,6 +229,10 @@ type CycleServiceServer interface {
 	UpdateCycle(context.Context, *UpdateCycleRequest) (*CycleView, error)
 	DeleteCycle(context.Context, *DeleteCycleRequest) (*DeleteCycleResponse, error)
 	StartCycle(context.Context, *StartCycleRequest) (*CycleView, error)
+	CloseCycle(context.Context, *CloseCycleRequest) (*CycleClosure, error)
+	TransferCycle(context.Context, *TransferCycleRequest) (*CycleClosure, error)
+	GetCycleReport(context.Context, *GetCycleReportRequest) (*CycleReport, error)
+	ListCycleResults(context.Context, *ListCycleResultsRequest) (*ListCycleResultsResponse, error)
 	ListCycleItems(context.Context, *ListCycleItemsRequest) (*ListCycleItemsResponse, error)
 	AddCycleItems(context.Context, *AddCycleItemsRequest) (*CycleView, error)
 	RemoveCycleItem(context.Context, *RemoveCycleItemRequest) (*RemoveCycleItemResponse, error)
@@ -213,6 +265,18 @@ func (UnimplementedCycleServiceServer) DeleteCycle(context.Context, *DeleteCycle
 }
 func (UnimplementedCycleServiceServer) StartCycle(context.Context, *StartCycleRequest) (*CycleView, error) {
 	return nil, status.Error(codes.Unimplemented, "method StartCycle not implemented")
+}
+func (UnimplementedCycleServiceServer) CloseCycle(context.Context, *CloseCycleRequest) (*CycleClosure, error) {
+	return nil, status.Error(codes.Unimplemented, "method CloseCycle not implemented")
+}
+func (UnimplementedCycleServiceServer) TransferCycle(context.Context, *TransferCycleRequest) (*CycleClosure, error) {
+	return nil, status.Error(codes.Unimplemented, "method TransferCycle not implemented")
+}
+func (UnimplementedCycleServiceServer) GetCycleReport(context.Context, *GetCycleReportRequest) (*CycleReport, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCycleReport not implemented")
+}
+func (UnimplementedCycleServiceServer) ListCycleResults(context.Context, *ListCycleResultsRequest) (*ListCycleResultsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCycleResults not implemented")
 }
 func (UnimplementedCycleServiceServer) ListCycleItems(context.Context, *ListCycleItemsRequest) (*ListCycleItemsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListCycleItems not implemented")
@@ -358,6 +422,78 @@ func _CycleService_StartCycle_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CycleService_CloseCycle_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CloseCycleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CycleServiceServer).CloseCycle(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CycleService_CloseCycle_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CycleServiceServer).CloseCycle(ctx, req.(*CloseCycleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CycleService_TransferCycle_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransferCycleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CycleServiceServer).TransferCycle(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CycleService_TransferCycle_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CycleServiceServer).TransferCycle(ctx, req.(*TransferCycleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CycleService_GetCycleReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCycleReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CycleServiceServer).GetCycleReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CycleService_GetCycleReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CycleServiceServer).GetCycleReport(ctx, req.(*GetCycleReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CycleService_ListCycleResults_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCycleResultsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CycleServiceServer).ListCycleResults(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CycleService_ListCycleResults_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CycleServiceServer).ListCycleResults(ctx, req.(*ListCycleResultsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _CycleService_ListCycleItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListCycleItemsRequest)
 	if err := dec(in); err != nil {
@@ -478,6 +614,22 @@ var CycleService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "StartCycle",
 			Handler:    _CycleService_StartCycle_Handler,
+		},
+		{
+			MethodName: "CloseCycle",
+			Handler:    _CycleService_CloseCycle_Handler,
+		},
+		{
+			MethodName: "TransferCycle",
+			Handler:    _CycleService_TransferCycle_Handler,
+		},
+		{
+			MethodName: "GetCycleReport",
+			Handler:    _CycleService_GetCycleReport_Handler,
+		},
+		{
+			MethodName: "ListCycleResults",
+			Handler:    _CycleService_ListCycleResults_Handler,
 		},
 		{
 			MethodName: "ListCycleItems",

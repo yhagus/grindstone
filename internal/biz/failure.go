@@ -187,6 +187,17 @@ const (
 	CycleNotPlanned Failure = "CYCLE_NOT_PLANNED"
 	// CycleClosed stops every change of a closed cycle.
 	CycleClosed Failure = "CYCLE_CLOSED"
+	// CycleNotActive stops the closure of a cycle that nobody started.
+	CycleNotActive Failure = "CYCLE_NOT_ACTIVE"
+	// CycleNotClosed stops the transfer of work from a cycle that is not closed, and a look at
+	// its results.
+	CycleNotClosed Failure = "CYCLE_NOT_CLOSED"
+	// CycleAlreadyTransferred stops a second transfer of the unfinished work of a cycle to
+	// another one.
+	CycleAlreadyTransferred Failure = "CYCLE_ALREADY_TRANSFERRED"
+	// InvalidCycleDestination rejects a cycle for unfinished work that is not one of the project,
+	// is closed or does not start after the one that the work comes from.
+	InvalidCycleDestination Failure = "INVALID_CYCLE_DESTINATION"
 	// ParallelCyclesInUse stops the end of parallel cycles in a project while cycles overlap
 	// or several are active.
 	ParallelCyclesInUse Failure = "PARALLEL_CYCLES_IN_USE"

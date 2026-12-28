@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import type { components } from "../../app/generated/api";
@@ -37,6 +37,17 @@ interface Choices {
 interface Workplace extends Choices {
   projectId: string;
   listId: string;
+}
+
+/**
+ * Runs one step of the preparation, such as one request, without the clock of the test, whose limit is for what
+ * the page does. On a busy machine, hundreds of work items take the API longer than that.
+ */
+async function prepare<Result>(step: () => Promise<Result>): Promise<Result> {
+  const startedAt = Date.now();
+  const result = await step();
+  test.setTimeout(test.info().timeout + Date.now() - startedAt);
+  return result;
 }
 
 /**
@@ -104,7 +115,9 @@ export async function createWorkplace(
       options: byName(customFields.flatMap(({ config }) => config.options)),
       members: Object.fromEntries(members.items.map(({ user }) => [user.email, user.id])),
     };
-    for (const item of describeItems(choices)) await create("work-items", { listId, ...item });
+    for (const item of describeItems(choices)) {
+      await prepare(() => create("work-items", { listId, ...item }));
+    }
     return { ...choices, projectId: project.id, listId };
   });
 }
@@ -172,6 +185,23 @@ export async function createList(
     expect(answer.status()).toBe(201);
     const list: { id: string } = await answer.json();
     return list.id;
+  });
+}
+
+/** Creates a label in the project, and returns its ID. */
+export async function createLabel(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  owner: Account,
+  projectId: string,
+  name: string,
+): Promise<string> {
+  return asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${id}/projects/${projectId}/labels`;
+    const answer = await request.post(url, { headers, data: { name, color: "#30a46c" } });
+    expect(answer.status()).toBe(201);
+    const label: { id: string } = await answer.json();
+    return label.id;
   });
 }
 
@@ -256,7 +286,9 @@ export async function createManyWorkItems(
     const url = `${apiUrl}/api/v1/workspaces/${id}/work-items`;
     for (let start = 0; start < items.length; start += CREATED_AT_ONCE) {
       const batch = items.slice(start, start + CREATED_AT_ONCE);
-      const answers = await Promise.all(batch.map((data) => request.post(url, { headers, data })));
+      const answers = await prepare(() =>
+        Promise.all(batch.map((data) => request.post(url, { headers, data }))),
+      );
       expect(answers.map((answer) => answer.status())).toEqual(batch.map(() => 201));
     }
   });
@@ -309,19 +341,50 @@ export async function createWorkItem(
 }
 
 /**
+ * Turns the wheel once and waits until the page has moved and drawn what is there now. On a busy machine, several
+ * turns would otherwise add up to a jump over rows that nobody sees.
+ */
+async function scrollDown(page: Page): Promise<void> {
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, 300);
+  await page.waitForFunction((from) => {
+    const { scrollHeight } = document.documentElement;
+    return window.scrollY !== from || window.scrollY + window.innerHeight >= scrollHeight - 1;
+  }, before);
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }),
+  );
+}
+
+/**
  * Scrolls a List from the top until `last` is there, as somebody with a wheel does, and returns each text of
- * `shown` in the order in which it appeared. Only the rows near the screen are on the page, none of them twice.
+ * `shown` in the order in which it appeared. Only the rows near the screen are on the page. None of them is there
+ * twice, and none comes again at another position further down.
  */
 export async function scrollThrough(page: Page, shown: Locator, last: string): Promise<string[]> {
-  const seen: string[] = [];
+  const positions = new Map<string, string | undefined>();
+  const loading = page.getByRole("main").getByRole("table").getByRole("status");
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(async () => {
-    const texts = await shown.allInnerTexts();
-    expect(new Set(texts).size).toBe(texts.length);
-    expect(texts.length).toBeLessThan(80);
-    seen.push(...texts.filter((text) => !seen.includes(text)));
-    await page.mouse.wheel(0, 300);
-    expect(seen).toContain(last);
+    const rows = await shown.evaluateAll((elements: HTMLElement[]) =>
+      elements.map((element) => ({
+        text: element.innerText,
+        position: element.closest("[aria-rowindex]")?.getAttribute("aria-rowindex") ?? undefined,
+      })),
+    );
+    expect(new Set(rows.map(({ text }) => text)).size).toBe(rows.length);
+    expect(rows.length).toBeLessThan(80);
+    for (const { text, position } of rows) {
+      expect(positions.has(text) ? positions.get(text) : position).toBe(position);
+      positions.set(text, position);
+    }
+    // What loads below the last row comes in above the next group, where nobody would see it any more.
+    expect(await loading.count()).toBe(0);
+    await scrollDown(page);
+    expect([...positions.keys()]).toContain(last);
   }).toPass({ intervals: [30], timeout: 30_000 });
-  return seen;
+  return [...positions.keys()];
 }

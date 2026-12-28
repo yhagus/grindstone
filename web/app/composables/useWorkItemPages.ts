@@ -41,9 +41,11 @@ export interface WorkItemPages {
   /**
    * Loads again as much as is loaded, which can take several requests. What is there stays when the API cannot
    * say what is there now, and is asked again. When it refuses the query, `failure` takes the place of
-   * everything. Calls while this runs lead to one more check together.
+   * everything. Calls while this runs lead to one more check together. This is for a change of the user's own.
    */
   checkAgain(): Promise<void>;
+  /** The same after something that no message follows, such as a refused change. */
+  checkNow(): Promise<void>;
   /** Keeps the work item at this place while the user is at it, even if it belongs elsewhere now. */
   holdPlace(placeKey: string | undefined): void;
 }
@@ -308,6 +310,12 @@ export function useWorkItemPages(
     if (failure.value || !$live.isSubscribed(workspaceId)) return checkAgain();
     isAllChanged = true;
     reading.requestOwn();
+  }
+
+  async function checkNow(): Promise<void> {
+    if (failure.value) return checkAgain();
+    isAllChanged = true;
+    reading.requestNow();
   }
 
   async function check(
@@ -626,12 +634,11 @@ export function useWorkItemPages(
     },
     forgetItem: (itemId) => takeOut([itemId]),
     checkAgain: checkOwnChange,
+    checkNow,
     holdPlace(placeKey) {
       if (placeKey === heldPlace) return;
       heldPlace = placeKey;
-      if (!isOutdated) return;
-      isAllChanged = true;
-      reading.requestOwn();
+      if (isOutdated) void checkNow();
     },
   };
 }

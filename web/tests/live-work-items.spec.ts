@@ -185,11 +185,14 @@ test("catches up in the names of priorities that changed while nobody saw the ta
   const { page, line } = await openTeam(browser, team, "?properties=priority");
   const row = page.getByRole("main").getByRole("row").filter({ hasText: "Export is slow" });
   await expect(row).toContainText("Medium");
+  const { page: seen } = await openTeam(browser, team, "?properties=priority");
   await leaveTab(page);
   const before = line.received.length;
   await renamePriority(request, team, "Medium", "Soon");
   await expect.poll(() => line.received.length).toBeGreaterThan(before);
-  await page.waitForTimeout(500);
+  // By then, the tab that nobody sees would have the name too.
+  const seenRow = seen.getByRole("main").getByRole("row").filter({ hasText: "Export is slow" });
+  await expect(seenRow).toContainText("Soon");
   await expect(row).toContainText("Medium");
 
   await returnToTab(page);
@@ -205,15 +208,19 @@ test("catches up in the lines of the Gantt that changed while nobody saw the tab
   const { page, line } = await openTeam(browser, team, "?view=gantt&date=2026-03-10");
   const chart = page.getByRole("region", { name: "Gantt" });
   await expect(chart.getByRole("link", { name: /^ATL-\d+: Secret plan, / })).toBeVisible();
+  const { page: seen } = await openTeam(browser, team, "?view=gantt&date=2026-03-10");
   await leaveTab(page);
   const before = line.received.length;
   await linkWorkItems(request, team.workspace, team.owner, ["ATL-1", "Blocks", "ATL-2"]);
   await expect.poll(() => line.received.length).toBeGreaterThan(before);
-  await page.waitForTimeout(500);
+  // By then, the tab that nobody sees would have the line too.
+  const dependency = { name: /1 dependency of ATL-2/ };
+  await expect(seen.getByRole("button", dependency)).toBeVisible();
+  await expect(page.getByRole("button", dependency)).toHaveCount(0);
 
   await returnToTab(page);
 
-  await expect(page.getByRole("button", { name: /1 dependency of ATL-2/ })).toBeVisible();
+  await expect(page.getByRole("button", dependency)).toBeVisible();
 });
 
 for (const part of ["filter", "group"] as const) {

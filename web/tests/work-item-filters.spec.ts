@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
 import type { Account } from "./support/accounts";
+import { blockLiveLine, expectSubscribed, watchLiveLine } from "./support/liveUpdates";
 import { submitSignInForm } from "./support/signIn";
 import {
   createList,
@@ -156,6 +157,30 @@ async function chooseValue(
   await condition.getByRole("checkbox", { name: value, exact: true }).check();
 }
 
+/** 65 work items that differ only in their effort, which is 8 for every other one and 3 for the rest. */
+async function createEqualItems(request: APIRequestContext): Promise<{
+  owner: Account;
+  workspace: Awaited<ReturnType<typeof createWorkspace>>;
+  listId: string;
+}> {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const effort = { key: "effort", name: "Effort", type: "number" } as const;
+  const { listId } = await createWorkplace(request, workspace, owner, [effort], () =>
+    Array.from({ length: 65 }, (_, index) => ({
+      title: "Import the contacts",
+      customFields: { effort: index % 2 === 0 ? "8" : "3" },
+    })),
+  );
+  return { owner, workspace, listId };
+}
+
+/** Their keys with the highest effort first. Those with 8 are the odd ones, and equal ones come the newest first. */
+const EQUAL_KEYS = [
+  "65 63 61 59 57 55 53 51 49 47 45 43 41 39 37 35 33 31 29 27 25 23 21 19 17 15 13 11 9 7 5 3 1",
+  "64 62 60 58 56 54 52 50 48 46 44 42 40 38 36 34 32 30 28 26 24 22 20 18 16 14 12 10 8 6 4 2",
+].flatMap((numbers) => numbers.split(" ").map((number) => `ATL-${number}`));
+
 /** Presses Tab until `target` has the focus, as somebody without a mouse does. */
 async function tabTo(page: Page, target: Locator): Promise<void> {
   await expect(async () => {
@@ -231,15 +256,9 @@ for (const text of LANGUAGES) {
       page,
       request,
     }) => {
-      const owner = await createUser(request, ["user"]);
-      const workspace = await createWorkspace(request, owner);
-      const effort = { key: "effort", name: "Effort", type: "number" } as const;
-      const { listId } = await createWorkplace(request, workspace, owner, [effort], () =>
-        Array.from({ length: 65 }, (_, index) => ({
-          title: "Import the contacts",
-          customFields: { effort: index % 2 === 0 ? "8" : "3" },
-        })),
-      );
+      // Without live updates, only the next pages can say what the list does with an addition.
+      await blockLiveLine(page);
+      const { owner, workspace, listId } = await createEqualItems(request);
       await openWorkItems(page, owner, text, workspace.slug);
       await page.getByRole("button", { name: text.sort, exact: true }).click();
       await page.getByRole("button", { name: text.addSort }).click();
@@ -251,11 +270,6 @@ for (const text of LANGUAGES) {
       await second.getByLabel(text.field, { exact: true }).selectOption({ label: "Effort" });
       await second.getByLabel(text.direction).selectOption({ label: text.descending });
 
-      // Those with 8 are the odd ones. Equal ones come the newest first.
-      const [odd = [], even = []] = [
-        "65 63 61 59 57 55 53 51 49 47 45 43 41 39 37 35 33 31 29 27 25 23 21 19 17 15 13 11 9 7 5 3 1",
-        "64 62 60 58 56 54 52 50 48 46 44 42 40 38 36 34 32 30 28 26 24 22 20 18 16 14 12 10 8 6 4 2",
-      ].map((numbers) => numbers.split(" ").map((n) => `ATL-${n}`));
       await expect(shownKeys(page).first()).toHaveText("ATL-65");
       const table = page.getByRole("table");
       await expect(table).toHaveAttribute("aria-rowcount", "66");
@@ -264,7 +278,7 @@ for (const text of LANGUAGES) {
       // Somebody adds one that belongs at the start, which must not push another into what loads later.
       const added = { listId, title: "Export the contacts", customFields: { effort: "8" } };
       await createWorkItem(request, workspace, owner, added);
-      expect(await scrollThrough(page, shownKeys(page), "ATL-2")).toEqual([...odd, ...even]);
+      expect(await scrollThrough(page, shownKeys(page), "ATL-2")).toEqual(EQUAL_KEYS);
       await expect(page.getByLabel(text.chooseItem)).toBeChecked();
       await expect(page.getByText(text.oneChosen)).toBeVisible();
 
@@ -279,7 +293,29 @@ for (const text of LANGUAGES) {
       await page.reload();
       await expect(table).toHaveAttribute("aria-rowcount", "67");
       const all = await scrollThrough(page, shownKeys(page), "ATL-2");
-      expect(all).toEqual(["ATL-66", ...odd, ...even]);
+      expect(all).toEqual(["ATL-66", ...EQUAL_KEYS]);
+    });
+
+    test("shows a work item that somebody adds above what is loaded once, and every other one", async ({
+      page,
+      request,
+    }) => {
+      const { owner, workspace, listId } = await createEqualItems(request);
+      const line = await watchLiveLine(page);
+      await openWorkItems(page, owner, text, workspace.slug);
+      await expectSubscribed(line);
+      await page.goto(`/${workspace.slug}/work-items?sort=priority,-effort`);
+      await expectSubscribed(line, 2);
+      await expect(shownKeys(page).first()).toHaveText("ATL-65");
+      const table = page.getByRole("table");
+      await expect(table).toHaveAttribute("aria-rowcount", "66");
+
+      const added = { listId, title: "Export the contacts", customFields: { effort: "8" } };
+      await createWorkItem(request, workspace, owner, added);
+      await expect(table).toHaveAttribute("aria-rowcount", "67");
+
+      const all = await scrollThrough(page, shownKeys(page), "ATL-2");
+      expect(all).toEqual(["ATL-66", ...EQUAL_KEYS]);
     });
 
     test("finds with one link what is due today for each of two people in their own time zone", async ({

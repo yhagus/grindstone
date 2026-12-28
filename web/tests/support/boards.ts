@@ -53,18 +53,30 @@ export function cardOf(page: Page, title: string): Locator {
   return page.getByRole("main").getByRole("listitem").filter({ has: link });
 }
 
-/** Presses the card and brings it over the column, without letting it go. */
-export async function dragOver(page: Page, title: string, column: string): Promise<void> {
-  await cardOf(page, title).scrollIntoViewIfNeeded();
-  const start = await centerOf(cardOf(page, title));
+/**
+ * Presses the card and brings it over the column, without letting it go. `dragged` is its title, or the card
+ * itself where the title is in several columns.
+ */
+export async function dragOver(
+  page: Page,
+  dragged: string | Locator,
+  column: string,
+): Promise<void> {
+  const card = typeof dragged === "string" ? cardOf(page, dragged) : dragged;
+  await card.scrollIntoViewIfNeeded();
+  const start = await centerOf(card);
   const end = await centerOf(columnOf(page, column));
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(end.x, end.y, { steps: 5 });
 }
 
-export async function dragCard(page: Page, title: string, column: string): Promise<void> {
-  await dragOver(page, title, column);
+export async function dragCard(
+  page: Page,
+  dragged: string | Locator,
+  column: string,
+): Promise<void> {
+  await dragOver(page, dragged, column);
   await page.mouse.up();
 }
 
@@ -106,7 +118,7 @@ interface Point {
   y: number;
 }
 
-async function centerOf(shown: Locator): Promise<Point> {
+export async function centerOf(shown: Locator): Promise<Point> {
   const box = await shown.boundingBox();
   if (!box) throw new Error("It is not on the page.");
   return { x: box.x + box.width / 2, y: box.y + Math.min(box.height / 2, 60) };

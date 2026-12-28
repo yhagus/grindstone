@@ -439,8 +439,13 @@ test("swaps one assignee for another, and leaves the others", async ({ browser, 
 
   await expect(cardsIn(page, "Devi Developer")).toHaveCount(0);
   await expect(cardsIn(page, "Olivia Owner")).toHaveText(["Sign in fails"]);
-  const { assignees } = await readWorkItem(request, workspace, owner, "ATL-1");
-  expect(assignees?.map(({ name }) => name)).toEqual(["Olivia Owner"]);
+  // The card is in its new column before the API has answered.
+  await expect
+    .poll(async () => {
+      const { assignees } = await readWorkItem(request, workspace, owner, "ATL-1");
+      return assignees?.map(({ name }) => name);
+    })
+    .toEqual(["Olivia Owner"]);
 });
 
 test("has only the columns near the screen on the page when there are many", async ({

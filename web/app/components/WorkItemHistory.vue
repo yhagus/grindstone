@@ -10,6 +10,7 @@ const { entries, failure, isLoading, hasEarlier, loadEarlier, reload } = useWork
   props.workspaceId,
   () => props.item,
 );
+const references = computed(() => readDescriptionReferences(props.item));
 </script>
 
 <template>
@@ -27,6 +28,8 @@ const { entries, failure, isLoading, hasEarlier, loadEarlier, reload } = useWork
           :entry="entry"
           :workspace-id="workspaceId"
           :custom-fields="customFields ?? []"
+          :mentions="references.mentions"
+          :attachments="references.attachments"
         />
       </li>
     </ol>

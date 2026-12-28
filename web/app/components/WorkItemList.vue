@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
 import { liveUpdateMessages } from "~/messages/liveUpdates";
+import { myWorkMessages } from "~/messages/myWork";
 import { workItemFilterMessages } from "~/messages/workItemFilters";
 import { workItemMoveMessages } from "~/messages/workItemMoves";
 import { workItemMessages } from "~/messages/workItems";
@@ -8,19 +9,20 @@ import { workItemViewMessages } from "~/messages/workItemViews";
 import type { WorkItemLayoutControl, WorkItemPlace } from "~/utils/workItemLayouts";
 
 /**
- * The work items that the user may view: those of a list, of a folder with everything below it, of a project or
- * of the whole workspace, as the open one of its views shows them. Key it by the place. `useOpenView()` keeps the
- * view in the address, and a layout from `WORK_ITEM_LAYOUTS` loads and shows the work items. The open one
- * appears in `<WorkItemFrame>`. The user can choose several for `<WorkItemBulkActions>`.
+ * The work items that the user may view: those of a list, of a folder with everything below it, of a project, of
+ * the whole workspace or of their personal work there, as the open one of its views shows them. Key it by the
+ * place. `useOpenView()` keeps the view in the address, and a layout from `WORK_ITEM_LAYOUTS` loads and shows the
+ * work items. The open one appears in `<WorkItemFrame>`. The user can choose several for `<WorkItemBulkActions>`.
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
-  place?: { projectId: string } | { folderId: string } | { list: ReachedNode };
+  place?: { projectId: string } | { folderId: string } | { list: ReachedNode } | { inMyWork: true };
 }>();
 
 const messages = useMessages(workItemMessages);
 const viewTexts = useMessages(workItemViewMessages);
 const moveTexts = useMessages(workItemMoveMessages);
+const myWorkTexts = useMessages(myWorkMessages);
 const filterTexts = useMessages(workItemFilterMessages);
 const liveTexts = useMessages(liveUpdateMessages);
 const hasUnsavedEdits = collectUnsavedEdits();
@@ -46,8 +48,9 @@ const place: QueryPlace = {
   projectId: props.place && "projectId" in props.place ? props.place.projectId : undefined,
   folderId: props.place && "folderId" in props.place ? props.place.folderId : undefined,
   listId: currentList?.id,
+  inMyWork: props.place && "inMyWork" in props.place ? true : undefined,
 };
-const name = `workspace:${props.workspace.id}:work-items:${place.listId ?? place.folderId ?? place.projectId ?? ""}`;
+const name = `workspace:${props.workspace.id}:work-items:${namePlace(place)}`;
 const workflow = currentList
   ? useListWorkflow(props.workspace.id, () =>
       props.place && "list" in props.place ? props.place.list : currentList,
@@ -75,10 +78,14 @@ const show = computed<"active" | "archived">({
   set: (chosen) => edit({ archived: chosen === "archived" }),
 });
 
-const layout = computed(() => shown.layout);
-const offeredLayouts = listFields(WORK_ITEM_LAYOUTS);
+const offeredLayouts = place.inMyWork ? MY_WORK_LAYOUTS : listFields(WORK_ITEM_LAYOUTS);
+const layout = computed(() =>
+  offeredLayouts.includes(shown.layout) ? shown.layout : DEFAULT_VIEW.layout,
+);
+const { inMyWork, ...queriedPlace } = place;
 const query = computed<WorkItemQuery>(() => ({
-  ...place,
+  ...queriedPlace,
+  myWork: shown.myWork,
   query: shown.query || undefined,
   archived: shown.archived,
   filter: shown.filter,
@@ -88,7 +95,9 @@ const query = computed<WorkItemQuery>(() => ({
 
 const emptyText = computed(() => {
   const { noMatch, empty } = messages.value.list;
-  return (search.value || expression.value ? noMatch : empty)[show.value];
+  if (search.value || expression.value) return noMatch[show.value];
+  if (shown.myWork && !shown.archived) return myWorkTexts.value.empty[shown.myWork];
+  return empty[show.value];
 });
 
 const failure = shallowRef<unknown>();
@@ -134,6 +143,18 @@ function findPlaceName(id: string): string | undefined {
 const frame = useTemplateRef("frame");
 const layoutControl = useTemplateRef<WorkItemLayoutControl>("layoutControl");
 const tabs = useTemplateRef("tabs");
+const myWork = inMyWork
+  ? useMyWorkCounts(props.workspace.id, async () => layoutControl.value?.checkAgain())
+  : undefined;
+/** Shows what the user's own change made of a work item. */
+function showChanged(item: WorkItem): void {
+  layoutControl.value?.replaceItem(item);
+  myWork?.checkOwnChange();
+}
+function showBulkChange(): void {
+  void layoutControl.value?.checkAgain();
+  myWork?.checkOwnChange();
+}
 const openFrame = useTemplateRef("openFrame");
 const places = shallowRef<readonly WorkItemPlace[]>([]);
 /** Each work item once, also when it is in several groups. */
@@ -225,7 +246,7 @@ provideWorkItemContext({
   arrangeProperties(keys) {
     properties.value = keys;
   },
-  replaceItem: (item) => layoutControl.value?.replaceItem(item),
+  replaceItem: showChanged,
   noticeGone: (item) => void noticeGone(item),
   async leaveOutItem(itemId) {
     layoutControl.value?.forgetItem(itemId);
@@ -287,6 +308,7 @@ function askAboutView(task: ViewTask): void {
       {{ viewTexts.loading }}
     </p>
     <template v-if="isReady">
+      <MyWorkGroups v-if="myWork" :view="view" :counts="myWork.counts.value" />
       <div class="flex min-h-[41px] flex-wrap items-center justify-between gap-2 border-b pb-1">
         <div class="flex flex-wrap items-center gap-2">
           <div role="group" :aria-label="viewTexts.layout" class="flex flex-wrap gap-0.5">
@@ -346,7 +368,7 @@ function askAboutView(task: ViewTask): void {
         :rights="rights"
         :open-item="openFrame?.openItem"
         :has-unsaved-input="openFrame?.hasUnsavedEdits ?? false"
-        @changed="layoutControl?.checkAgain()"
+        @changed="showBulkChange"
       />
       <WorkItemLabelLoader
         v-if="properties?.includes('labels')"
@@ -403,7 +425,7 @@ function askAboutView(task: ViewTask): void {
       :item-key="openKey"
       :presentation="navigation.presentation"
       :navigation="navigation"
-      @changed="layoutControl?.replaceItem($event)"
+      @changed="showChanged"
       @gone="layoutControl?.forgetItem($event)"
     />
     <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="moveTexts.unsavedChoices" />

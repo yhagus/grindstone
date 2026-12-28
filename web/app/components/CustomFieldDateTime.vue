@@ -3,9 +3,10 @@ import { customFieldMessages } from "~/messages/customFields";
 
 /**
  * Enters a moment in the time zone of the user. The model is a timestamp of the API, and empty for none or
- * while the date or the time is incomplete.
+ * while the date or the time is incomplete. `problemId` is the ID of a text elsewhere that says what is wrong,
+ * instead of `error`.
  */
-defineProps<{ label: string; error?: string }>();
+defineProps<{ label: string; error?: string; problemId?: string }>();
 const model = defineModel<string>({ required: true });
 
 const messages = useMessages(customFieldMessages);
@@ -37,6 +38,7 @@ function handleInput(localDateTime: string): void {
     type="datetime-local"
     :hint="messages.value.timeZone(nameTimeZone(timeZone))"
     :error="error"
+    :problem-id="problemId"
     @update:model-value="handleInput"
   />
 </template>

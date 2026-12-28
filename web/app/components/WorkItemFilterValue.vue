@@ -48,6 +48,7 @@ function replaceOperand(index: number, operand: ConditionOperand): void {
     :project-id="place.projectId"
     :label="field.name"
     :most="MOST_REFERENCES"
+    :problem-id="problemId"
   />
   <div v-else class="flex min-w-0 flex-wrap gap-2">
     <template v-for="(operand, index) in operands" :key="index">

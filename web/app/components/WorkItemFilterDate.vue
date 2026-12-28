@@ -126,6 +126,7 @@ function change(changes: Partial<ShownDate>): void {
       v-else-if="shown.mode === 'moment'"
       :model-value="shown.text"
       :label="messages.moment"
+      :problem-id="problemId"
       @update:model-value="change({ text: $event })"
     />
   </div>

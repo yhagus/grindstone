@@ -4,12 +4,14 @@
  */
 const MOST_AT_ONCE = 30;
 const PER_SECOND = 0.7;
+/** What was sent beyond the budget delays later reads only up to here, which takes about 45 seconds to regain. */
+const LARGEST_DEBT = MOST_AT_ONCE;
 /** How long to wait after a refusal that does not say it: the API counts by the minute. */
 const DEFAULT_PAUSE_MS = 60_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
 
 interface Budget {
-  /** Less than zero while reads wait for what others took before them. */
+  /** Less than zero, down to `-LARGEST_DEBT`, while reads wait for what others took before them. */
   available: number;
   countedAt: number;
   /** Until then, the API refuses every request. */
@@ -22,7 +24,7 @@ const budget = createStoredValue("automatic-reads", readBudget);
 function readBudget(stored: unknown): Budget {
   const { available, countedAt, pausedUntil } = toRecord(stored);
   return {
-    available: typeof available === "number" ? available : MOST_AT_ONCE,
+    available: typeof available === "number" ? limitDebt(available) : MOST_AT_ONCE,
     countedAt: typeof countedAt === "number" ? countedAt : 0,
     // Somebody can have set the clock back since.
     pausedUntil:
@@ -32,17 +34,28 @@ function readBudget(stored: unknown): Budget {
   };
 }
 
-/** Takes `count` requests from the budget. Returns how many milliseconds to wait before they are sent. */
-export function takeRequests(count: number): number {
+function limitDebt(available: number): number {
+  return Math.max(-LARGEST_DEBT, available);
+}
+
+/**
+ * Takes `count` requests from the budget. `delay` is how many milliseconds to wait before they are sent, and
+ * `taken` what `returnRequests()` may give back, which is less than `count` at the largest debt.
+ */
+export function takeRequests(count: number): { delay: number; taken: number } {
+  let available = 0;
+  let taken = 0;
   budget.update((latest) => {
     const now = Date.now();
     const regained = (Math.max(0, now - latest.countedAt) / 1000) * PER_SECOND;
-    const available = Math.min(MOST_AT_ONCE, latest.available + regained) - count;
-    return { ...latest, available, countedAt: now };
+    available = Math.min(MOST_AT_ONCE, latest.available + regained) - count;
+    const left = limitDebt(available);
+    taken = Math.max(0, count - (left - available));
+    return { ...latest, available: left, countedAt: now };
   });
-  const { available, pausedUntil } = budget.current.value;
+  // These requests wait for all that is missing, also for what is beyond the largest debt.
   const missing = available >= 0 ? 0 : (-available / PER_SECOND) * 1000;
-  return Math.max(missing, pausedUntil - Date.now());
+  return { delay: Math.max(missing, budget.current.value.pausedUntil - Date.now()), taken };
 }
 
 /** Gives back what was taken for requests that nobody sends. */

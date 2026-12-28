@@ -149,6 +149,28 @@ function byName(entries: readonly { id: string; name: string }[]): Record<string
   return Object.fromEntries(entries.map(({ id, name }) => [name, id]));
 }
 
+/** Creates one more project with the workflow that the workspace has, and returns the ID of its list. */
+export async function createProject(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  owner: Account,
+  name: string,
+  identifier: string,
+): Promise<string> {
+  return asUser(request, owner, async (headers) => {
+    const root = `${apiUrl}/api/v1/workspaces/${id}`;
+    const workflows: Schemas["v1ListWorkflowsResponse"] = await (
+      await request.get(`${root}/workflows`, { headers })
+    ).json();
+    const listName = `${name} tasks`;
+    const data = { name, identifier, workflowId: workflows.items[0]?.id, listName };
+    const answer = await request.post(`${root}/projects`, { headers, data });
+    expect(answer.status()).toBe(201);
+    const tree: Schemas["v1Tree"] = await (await request.get(`${root}/tree`, { headers })).json();
+    return tree.nodes.find((node) => node.name === listName)?.id ?? `no list ${listName}`;
+  });
+}
+
 /** Creates one more list at the root of a project, and returns its ID. */
 export async function createList(
   request: APIRequestContext,

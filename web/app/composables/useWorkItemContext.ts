@@ -19,6 +19,10 @@ export interface WorkItemContext {
   describeProperty(item: WorkItem, key: string): string | undefined;
   /** Whether to offer a change of the property. The API checks every change itself. */
   canEditProperty(item: WorkItem, key: string): boolean;
+  /** The view that the page shows, for the settings of a layout. */
+  view: Readonly<ViewState>;
+  /** Changes the view for the user alone, until they save it. */
+  editView(changes: Partial<ViewState>): void;
   /** Shows these properties, in this order. */
   arrangeProperties(keys: readonly string[]): void;
   /** Shows a newer state of a work item everywhere on the page. */

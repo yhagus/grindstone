@@ -1250,14 +1250,14 @@ const file_api_workspace_v1_saved_view_proto_rawDesc = "" +
 	"\a_filterB\r\n" +
 	"\v_propertiesB\n" +
 	"\n" +
-	"\b_options\"\xb4\t\n" +
+	"\b_options\"\xce\t\n" +
 	"\x10SavedViewOptions\x12U\n" +
 	"\vspreadsheet\x18\x01 \x01(\v2..api.workspace.v1.SavedViewOptions.SpreadsheetH\x00R\vspreadsheet\x88\x01\x01\x12L\n" +
 	"\bcalendar\x18\x02 \x01(\v2+.api.workspace.v1.SavedViewOptions.CalendarH\x01R\bcalendar\x88\x01\x01\x12C\n" +
 	"\x05gantt\x18\x03 \x01(\v2(.api.workspace.v1.SavedViewOptions.GanttH\x02R\x05gantt\x88\x01\x01\x12L\n" +
-	"\btimeline\x18\x04 \x01(\v2+.api.workspace.v1.SavedViewOptions.TimelineH\x03R\btimeline\x88\x01\x01\x1a\xe6\x01\n" +
-	"\vSpreadsheet\x12\x95\x01\n" +
-	"\rcolumn_widths\x18\x01 \x03(\v2@.api.workspace.v1.SavedViewOptions.Spreadsheet.ColumnWidthsEntryB.\xbaH+\x9a\x01(\x10\xfa\x01\"\x1ar\x182\x16^[a-z][a-z0-9_]{0,63}$*\a\x1a\x05\x18\xa0\x06(<R\fcolumnWidths\x1a?\n" +
+	"\btimeline\x18\x04 \x01(\v2+.api.workspace.v1.SavedViewOptions.TimelineH\x03R\btimeline\x88\x01\x01\x1a\x80\x02\n" +
+	"\vSpreadsheet\x12\xaf\x01\n" +
+	"\rcolumn_widths\x18\x01 \x03(\v2@.api.workspace.v1.SavedViewOptions.Spreadsheet.ColumnWidthsEntryBH\xbaHE\x9a\x01B\x10\xfa\x01\"4r220^[a-z][a-z0-9_]{0,63}([.][a-z][a-z0-9_]{0,63})?$*\a\x1a\x05\x18\xa0\x06(<R\fcolumnWidths\x1a?\n" +
 	"\x11ColumnWidthsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\x1aC\n" +

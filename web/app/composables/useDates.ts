@@ -1,6 +1,14 @@
 interface Dates {
   /** A day without a time, such as "2026-12-31", which is the same in every time zone. */
   formatCalendarDate(day: string): string;
+  /** The same with the day of the week, such as "Thursday, 31 Dec 2026". */
+  formatWeekdayDate(day: string): string;
+  /** The day of the week, such as "Thu" or "Thursday". */
+  formatWeekday(day: string, style: "short" | "long"): string;
+  /** The month of a day, such as "December 2026". */
+  formatMonth(day: string): string;
+  /** The month without its year, such as "Dec". */
+  formatShortMonth(day: string): string;
   /** The day of a timestamp of the API, such as "31 Dec 2026". */
   formatDate(timestamp: string): string;
   /** The day and the time of a timestamp of the API, such as "31 Dec 2026, 18:05". */
@@ -17,9 +25,17 @@ export function useDates(): Dates {
     return formatDay(new Date(timestamp), locale.value, dateFormat, timeZone);
   }
 
+  const formatCalendarDate = (day: string): string =>
+    formatDay(new Date(day), locale.value, preferences.value.dateFormat, "UTC");
+  const formatWeekday = (day: string, style: "short" | "long"): string =>
+    formatCivilDay(day, locale.value, { weekday: style });
+
   return {
-    formatCalendarDate: (day) =>
-      formatDay(new Date(day), locale.value, preferences.value.dateFormat, "UTC"),
+    formatCalendarDate,
+    formatWeekdayDate: (day) => `${formatWeekday(day, "long")}, ${formatCalendarDate(day)}`,
+    formatWeekday,
+    formatMonth: (day) => formatCivilDay(day, locale.value, { month: "long", year: "numeric" }),
+    formatShortMonth: (day) => formatCivilDay(day, locale.value, { month: "short" }),
     formatDate,
     formatDateTime(timestamp) {
       const { timeFormat, timeZone } = preferences.value;

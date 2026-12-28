@@ -51,8 +51,8 @@ func (s *State) InsertSubItems(t *testing.T, parentID string, n int, archived bo
 			INSERT INTO work_item_assignees(workspace_id, item_id, user_id, is_primary)
 			SELECT workspace_id, copies.id, user_id, is_primary FROM work_item_assignees, copies WHERE item_id = $1
 		)
-		INSERT INTO work_item_field_values(workspace_id, item_id, field_id, text_value, number_value)
-		SELECT workspace_id, copies.id, field_id, text_value, number_value FROM work_item_field_values, copies WHERE item_id = $1`, parentID, n, archived, "{"+strings.Join(ids, ",")+"}")
+		INSERT INTO work_item_field_values(workspace_id, item_id, field_id, text_value, number_value, other_item_id)
+		SELECT workspace_id, copies.id, field_id, text_value, number_value, other_item_id FROM work_item_field_values, copies WHERE item_id = $1`, parentID, n, archived, "{"+strings.Join(ids, ",")+"}")
 	// Autovacuum does so soon after a table grew.
 	s.exec(t, "ANALYZE work_items, work_item_keys, work_item_assignees, work_item_field_values")
 }

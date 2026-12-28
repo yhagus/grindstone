@@ -71,15 +71,13 @@ const expression = usePart("filter");
 const sorts = usePart("sorts");
 const groupBy = usePart("groupBy");
 const properties = usePart("properties");
+const links = usePart("ganttLinks");
 const show = computed<"active" | "archived">({
   get: () => (shown.archived ? "archived" : "active"),
   set: (chosen) => edit({ archived: chosen === "archived" }),
 });
 
-/** A layout that is not there yet gives its place to the List. */
-const layout = computed<ViewLayout>(() =>
-  WORK_ITEM_LAYOUTS[shown.layout] ? shown.layout : "list",
-);
+const layout = computed(() => shown.layout);
 const offeredLayouts = listFields(WORK_ITEM_LAYOUTS);
 const query = computed<WorkItemQuery>(() => ({
   ...place,
@@ -114,6 +112,10 @@ const brokenProperties = computed(() => {
     shown.properties?.includes(key),
   );
 });
+const brokenLinks = computed(() => {
+  const broken = open.value && layout.value === "gantt" ? listBrokenLinks(open.value) : [];
+  return broken.filter((kindId) => shown.ganttLinks?.some((link) => link.kindId === kindId));
+});
 const brokenParts = computed(() => {
   const { filter = [], sorts: refusedSorts = [], groupBy: isGroupRefused } = problems.value ?? {};
   const parts = {
@@ -121,6 +123,7 @@ const brokenParts = computed(() => {
     sorts: refusedSorts.length > 0,
     groupBy: isGroupRefused ?? false,
     properties: brokenProperties.value.length > 0,
+    links: brokenLinks.value.length > 0,
   };
   return listFields(parts).filter((part) => parts[part]);
 });
@@ -218,6 +221,8 @@ provideWorkItemContext({
   nameProperty,
   describeProperty,
   canEditProperty,
+  view: shown,
+  editView: edit,
   arrangeProperties(keys) {
     properties.value = keys;
   },
@@ -283,7 +288,7 @@ function askAboutView(task: ViewTask): void {
     <template v-if="isReady">
       <div class="flex min-h-[41px] flex-wrap items-center justify-between gap-2 border-b pb-1">
         <div class="flex flex-wrap items-center gap-2">
-          <div role="group" :aria-label="viewTexts.layout" class="flex gap-0.5">
+          <div role="group" :aria-label="viewTexts.layout" class="flex flex-wrap gap-0.5">
             <button
               v-for="offered in offeredLayouts"
               :key="offered"
@@ -323,11 +328,13 @@ function askAboutView(task: ViewTask): void {
         v-model:sorts="sorts"
         v-model:group-by="groupBy"
         v-model:properties="properties"
+        v-model:links="links"
         :workspace-id="workspace.id"
         :place="place"
         :problems="problems"
         :layout="layout"
         :broken-properties="brokenProperties"
+        :broken-links="brokenLinks"
       />
       <Alert v-if="isFilterUnreadable">
         <CircleAlert aria-hidden="true" />

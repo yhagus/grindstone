@@ -85,7 +85,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	cache := data.OpenRedis(cfg.RedisAddr)
 	defer cache.Close()
 	health := &service.HealthService{Redis: cache.Ping, Database: pool.PingContext}
-	publisher := data.NewPublisher(pool, cache, logger)
+	publisher := data.NewPublisher(cache, logger)
 	defer publisher.Close()
 	store, err := data.NewStore(pool, publisher)
 	if err != nil {

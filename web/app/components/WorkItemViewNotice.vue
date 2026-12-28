@@ -1,24 +1,22 @@
 <script setup lang="ts">
-import { CircleAlert, Info, TriangleAlert } from "@lucide/vue";
+import { CircleAlert, TriangleAlert } from "@lucide/vue";
 
 import { workItemViewMessages } from "~/messages/workItemViews";
 
 /** A part of a view that the user cannot use now. */
-type BrokenPart = "filter" | "sorts" | "groupBy" | "properties";
+type BrokenPart = "filter" | "sorts" | "groupBy" | "properties" | "links";
 
 /**
- * Says what is special about the view on the page: that it is gone, that parts of it no longer work, that its
- * layout is not there yet, or that the user changed it without saving. `brokenParts` are those that are still
- * broken in what is shown.
+ * Says what is special about the view on the page: that it is gone, that parts of it no longer work, or that the
+ * user changed it without saving. `brokenParts` are those that are still broken in what is shown.
  */
 const props = defineProps<{ view: OpenView; brokenParts: readonly BrokenPart[] }>();
 const emit = defineEmits<{ ask: [task: ViewTask]; focusTab: [] }>();
 
 const messages = useMessages(workItemViewMessages);
 const { describeViewError } = useViewErrors();
-const { open, shown, isMissing, goneName, isChanged, isOutdated, linkTo } = props.view;
+const { open, isMissing, goneName, isChanged, isOutdated, linkTo } = props.view;
 
-const isLayoutMissing = computed(() => !WORK_ITEM_LAYOUTS[shown.layout]);
 const canEdit = computed(() => open.value?.canEdit ?? false);
 const brokenNames = computed(() =>
   props.brokenParts.map((part) => messages.value.broken.parts[part]).join(", "),
@@ -82,12 +80,6 @@ function discard(): void {
         >
           {{ messages.unsaved.saveAs }}
         </Button>
-      </AlertDescription>
-    </Alert>
-    <Alert v-if="isLayoutMissing">
-      <Info aria-hidden="true" />
-      <AlertDescription>
-        {{ messages.unavailableLayout(messages.layouts[shown.layout]) }}
       </AlertDescription>
     </Alert>
     <Alert v-if="open && brokenParts.length > 0" variant="warning">

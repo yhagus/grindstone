@@ -1,10 +1,14 @@
 package migration_test
 
 import (
+	"context"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -147,6 +151,7 @@ func testLiveUpdates(t *testing.T, redis tc.Container) {
 	other, _, _ := startServer(t, generousLimits...)
 	a, replica := newRoleAdmin(t, addr), "http://"+other
 	t.Run("every change of a work item", func(t *testing.T) { testLiveChanges(t, a, replica) })
+	t.Run("shown references", func(t *testing.T) { testLiveReferences(t, a, replica) })
 	t.Run("wide changes", func(t *testing.T) { testLiveRefreshes(t, a, replica) })
 	t.Run("viewers with narrow grants", func(t *testing.T) { testNarrowLiveViewers(t, a, replica) })
 	t.Run("lost access", func(t *testing.T) { testLostLiveAccess(t, a, replica) })
@@ -160,6 +165,10 @@ func testLiveUpdates(t *testing.T, redis tc.Container) {
 	t.Run("a change that nothing describes", func(t *testing.T) { testUndescribedLiveChange(t, a, replica) })
 	t.Run("a worker", func(t *testing.T) { testLiveWorker(t, a, replica) })
 	t.Run("a lost Redis connection", func(t *testing.T) { testLiveOutage(t, a, replica, redis) })
+	t.Run("a change that Redis refuses", func(t *testing.T) { testRefusedLiveChange(t, a, replica, redis) })
+	t.Run("a late replica", func(t *testing.T) { testLateLiveReplica(t, a) })
+	t.Run("a slow workspace", func(t *testing.T) { testSlowLiveWorkspace(t, a, replica) })
+	t.Run("a slow reader", func(t *testing.T) { testSlowLiveReader(t, a) })
 	t.Run("logs, metrics and shutdown", func(t *testing.T) { testLiveTraces(t, a) })
 }
 
@@ -231,6 +240,60 @@ func testLiveChanges(t *testing.T, a identityAdmin, replica string) {
 	both(t, func(w watcher) { w.expectRemoved(t, s.team, item) })
 	s.purge(t, s.owner, deletion, 204, "")
 	both(t, func(w watcher) { w.expectRemoved(t, s.team, item) })
+
+	child := s.newItem(t, s.list.ID, "Child", "")
+	both(t, func(w watcher) { w.expectChanged(t, s.team, child) })
+	child, _ = s.nest(t, s.owner, child, parent.ID, 200, "")
+	both(t, func(w watcher) { w.expectChanged(t, s.team, child, parent) })
+	trash := func(i workItem) string {
+		deletion := s.discard(t, s.owner, "work_item", i.ID)
+		both(t, func(w watcher) { w.expectRemoved(t, s.team, i) })
+		return deletion
+	}
+	// Alone the sub-item returns without its parent, which comes back later.
+	childDeletion, parentDeletion := trash(child), trash(parent)
+	s.restore(t, s.owner, childDeletion, "", 204, "")
+	both(t, func(w watcher) { w.expectChanged(t, s.team, child) })
+	s.restore(t, s.owner, parentDeletion, "", 204, "")
+	both(t, func(w watcher) { w.expectChanged(t, s.team, child, parent) })
+	// The next time it does not, and the sub-item gets free.
+	childDeletion, parentDeletion = trash(child), trash(parent)
+	s.restore(t, s.owner, childDeletion, "", 204, "")
+	both(t, func(w watcher) { w.expectChanged(t, s.team, child) })
+	s.purge(t, s.owner, parentDeletion, 204, "")
+	both(t, func(w watcher) { w.expectItems(t, s.w.ID, []string{child.ID}, []string{parent.ID}) })
+}
+
+// testLiveReferences changes a work item whose key and title another one shows in a custom field.
+func testLiveReferences(t *testing.T, a identityAdmin, replica string) {
+	s := a.newWorkplace(t, "live-references", "REFS")
+	elsewhere, _ := s.team.project(t, s.owner, "AWAY", selects(s.flow.ID), 201, "")
+	away := s.team.list(t, elsewhere, "Away", "")
+	related := s.field(t, "related", "Related", "work_items", "")
+	s.enable(t, "projects/"+s.project.ID, activation(related, true, false, ""))
+	shown := s.newItem(t, s.list.ID, "Shown", "")
+	showing := s.newItem(t, s.list.ID, "Showing", setting("related", `["`+shown.ID+`"]`))
+	w := watch(t, replica, s.owner, s.w.ID)
+
+	shown, _ = s.editItem(t, s.owner, shown, `"title":"Renamed"`, 200, "")
+	w.expectChanged(t, s.team, shown, showing)
+	shown, _ = s.editItem(t, s.owner, shown, `"description":"Not shown there"`, 200, "")
+	w.expectChanged(t, s.team, shown)
+	// It gets the key of the other project.
+	shown = s.moveOne(t, away.ID, shown)
+	w.expectChanged(t, s.team, shown, showing)
+	deletion := s.discard(t, s.owner, "work_item", shown.ID)
+	w.expectItems(t, s.w.ID, []string{showing.ID}, []string{shown.ID})
+	s.restore(t, s.owner, deletion, "", 204, "")
+	w.expectChanged(t, s.team, shown, showing)
+
+	a.state.InsertSubItems(t, showing.ID, 99, false)
+	shown, _ = s.editItem(t, s.owner, s.readItem(t, s.owner, shown.ID), `"title":"Shown by 100"`, 200, "")
+	w.expectRefresh(t, s.team)
+	deletion = s.discard(t, s.owner, "work_item", shown.ID)
+	w.expectRefresh(t, s.team)
+	s.purge(t, s.owner, deletion, 204, "")
+	w.expectRefresh(t, s.team)
 }
 
 func testLiveRefreshes(t *testing.T, a identityAdmin, replica string) {
@@ -457,7 +520,7 @@ func testEndedLiveSessions(t *testing.T, a identityAdmin, replica string) {
 
 func testLiveViews(t *testing.T, a identityAdmin, replica string) {
 	s := a.newWorkplace(t, "live-views", "TABS")
-	_, narrow := s.member(t, "live-views-narrow", s.role(t, "Assigned only", grant("view", "ASSIGNED_TO_ME", "")))
+	ada, narrow := s.member(t, "live-views-narrow", s.role(t, "Assigned only", grant("view", "ASSIGNED_TO_ME", "")))
 	owner, other := watch(t, replica, s.owner, s.w.ID), watch(t, replica, narrow, s.w.ID)
 	views := `{"type":"views","workspaceId":"` + s.w.ID + `"}`
 
@@ -469,7 +532,11 @@ func testLiveViews(t *testing.T, a identityAdmin, replica string) {
 	v, _ = s.editTab(t, s.owner, v, `"visibility":"personal"`, 200, "")
 	owner.expect(t, views)
 	s.dropTab(t, s.owner, v.ID, 204, "")
-	// Everybody finds those of the workspace, and only this one concerns the narrow viewer.
+	// Nothing so far concerned the narrow viewer.
+	mine := s.newItem(t, s.list.ID, "Mine", assignment("", ada))
+	owner.expectChanged(t, s.team, mine)
+	other.expectChanged(t, s.team, mine)
+	// Everybody finds those of the workspace.
 	w := s.newTab(t, s.owner, "Everywhere", `"visibility":"shared"`)
 	owner.expect(t, views)
 	other.expect(t, views)
@@ -564,6 +631,30 @@ func testLiveSubscriptions(t *testing.T, a identityAdmin) {
 	s.newItem(t, s.list.ID, "Not followed", "")
 	apiHTTP(t, a.base, "POST", "workspaces/"+ids[4]+"/projects", `{"name":"Marker","identifier":"MARK"}`, s.owner, 201, "")
 	w.expect(t, `{"type":"refresh","workspaceId":"`+ids[4]+`"}`)
+
+	t.Run("another spelling of the ID", func(t *testing.T) {
+		for _, spelled := range []string{strings.ToUpper(s.w.ID), "urn:uuid:" + s.w.ID, strings.ReplaceAll(s.w.ID, "-", "")} {
+			w := watch(t, a.base, s.owner, spelled)
+			item := s.newItem(t, s.list.ID, "Spelled", "")
+			w.expect(t, `{"type":"work_items","workspaceId":"`+spelled+`","changed":["`+item.ID+`"],"removed":[]}`)
+			w.send(t, `{"type":"unsubscribe","workspaceId":"`+s.w.ID+`"}`)
+			w.send(t, `{"type":"subscribe","workspaceId":"`+ids[0]+`"}`)
+			w.expect(t, `{"type":"subscribed","workspaceId":"`+ids[0]+`"}`)
+			// Whatever still came of the former workspace would be next.
+			s.newItem(t, s.list.ID, "Not followed", "")
+			s.liveMarker(t, watch(t, a.base, s.owner, s.w.ID))
+			w.send(t, `{"type":"subscribe","workspaceId":"none"}`)
+			w.expect(t, `{"type":"refused","workspaceId":"none"}`)
+		}
+	})
+	t.Run("one that is there already", func(t *testing.T) {
+		w := watch(t, a.base, s.owner, s.w.ID)
+		// The server cannot ask for the rights now, and does not have to.
+		release := a.state.HoldTable(t, "access_scopes")
+		defer release()
+		w.send(t, `{"type":"subscribe","workspaceId":"`+s.w.ID+`"}`)
+		w.expect(t, `{"type":"subscribed","workspaceId":"`+s.w.ID+`"}`)
+	})
 }
 
 func testLiveLimits(t *testing.T, a identityAdmin) {
@@ -584,6 +675,32 @@ func testLiveLimits(t *testing.T, a identityAdmin) {
 			w.expectEnd(t, tt.code)
 		})
 	}
+	t.Run("messages of one connection", func(t *testing.T) {
+		s := a.newWorkplace(t, "live-flood", "FLUD")
+		subscribe, subscribed := `{"type":"subscribe","workspaceId":"`+s.w.ID+`"}`, `{"type":"subscribed","workspaceId":"`+s.w.ID+`"}`
+		w := watch(t, a.base, s.owner, s.w.ID)
+		for range 50 {
+			w.send(t, subscribe)
+			w.expect(t, subscribed)
+		}
+		for range 100 {
+			// The server can have closed the connection already.
+			_ = w.socket.WriteMessage(websocket.TextMessage, []byte(subscribe))
+		}
+		_ = w.socket.SetReadDeadline(time.Now().Add(liveLimit))
+		for answers := 0; ; answers++ {
+			_, _, err := w.socket.ReadMessage()
+			if err != nil {
+				if !websocket.IsCloseError(err, 4429) {
+					t.Errorf("the connection ended with %v, want the close code 4429", err)
+				}
+				break
+			}
+			if answers == 100 {
+				t.Fatal("the server answered every message")
+			}
+		}
+	})
 	t.Run("connections of one user", func(t *testing.T) {
 		a.create(t, "live-crowd")
 		crowded := a.signIn(t, "live-crowd").AccessToken
@@ -686,6 +803,138 @@ func testLiveOutage(t *testing.T, a identityAdmin, replica string, redis tc.Cont
 	w.expectRefresh(t, s.team)
 	s.editItem(t, s.owner, item, `"title":"Heard"`, 200, "")
 	w.expectChanged(t, s.team, item)
+}
+
+// testRefusedLiveChange makes a change while Redis publishes nothing.
+func testRefusedLiveChange(t *testing.T, a identityAdmin, replica string, redis tc.Container) {
+	s := a.newWorkplace(t, "live-refused", "KEEP")
+	item := s.newItem(t, s.list.ID, "Item", "")
+	w := watch(t, replica, s.owner, s.w.ID)
+	command := func(t *testing.T, args ...string) string {
+		t.Helper()
+		code, out, err := redis.Exec(context.WithoutCancel(t.Context()), append([]string{"redis-cli"}, args...))
+		if err != nil || code != 0 {
+			t.Fatalf("redis-cli %v: exit code %d, %v", args, code, err)
+		}
+		b, _ := io.ReadAll(out)
+		return string(b)
+	}
+	command(t, "ACL", "LOG", "RESET")
+	command(t, "ACL", "SETUSER", "default", "-publish")
+	allow := func() { command(t, "ACL", "SETUSER", "default", "+publish") }
+	defer allow()
+	item, _ = s.editItem(t, s.owner, item, `"title":"Kept"`, 200, "")
+	support.Poll(t, liveLimit, "a refused message", func() bool { return strings.Contains(command(t, "ACL", "LOG"), "publish") })
+	allow()
+	w.expectChanged(t, s.team, item)
+}
+
+// testLateLiveReplica stops a replica for a while, so that it learns of a change when more
+// has happened already.
+func testLateLiveReplica(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "live-late", "LATE")
+	open, secret := s.folder(t, s.project, "Open", ""), s.folder(t, s.project, "Secret", "")
+	inside, hidden := s.team.list(t, s.project, "Inside", open.ID), s.team.list(t, s.project, "Hidden", secret.ID)
+	guest, guestToken := s.member(t, "live-late-guest")
+	s.assign(t, open.ID, guest, s.role(t, "Folder guest", all("folder.view", "work_item.view")...))
+	addr, _, server, _ := startProcess(t, "", generousLimits...)
+	pause := func(t *testing.T) (resume func()) {
+		t.Helper()
+		if err := server.Signal(syscall.SIGSTOP); err != nil {
+			t.Fatal(err)
+		}
+		resume = func() { _ = server.Signal(syscall.SIGCONT) } // Doing so twice is harmless.
+		t.Cleanup(resume)
+		return resume
+	}
+
+	t.Run("a move after an edit", func(t *testing.T) {
+		item := s.newItem(t, inside.ID, "Item", "")
+		near, late := watch(t, a.base, s.owner, s.w.ID), watch(t, "http://"+addr, guestToken, s.w.ID)
+		resume := pause(t)
+		s.editItem(t, s.owner, item, `"title":"Edited"`, 200, "")
+		near.expectChanged(t, s.team, item)
+		// The announcement of a move can come later still, so this one has none.
+		a.state.PlaceWorkItem(t, item.ID, hidden.ID, s.flow.status(t, "Pending"))
+		resume()
+		late.expectRemoved(t, s.team, item)
+	})
+	t.Run("a database that does not answer", func(t *testing.T) {
+		item := s.newItem(t, hidden.ID, "Private", "")
+		near, late := watch(t, a.base, s.owner, s.w.ID), watch(t, "http://"+addr, guestToken, s.w.ID)
+		resume := pause(t)
+		s.editItem(t, s.owner, item, `"title":"Edited"`, 200, "")
+		near.expectChanged(t, s.team, item)
+		release := a.state.HoldTable(t, "access_scopes")
+		resume()
+		a.state.AwaitBlocked(t, 1)
+		// The replica gives up, and tries again a moment later.
+		a.state.AwaitBlocked(t, 0)
+		release()
+		late.expectRefresh(t, s.team)
+	})
+}
+
+// testSlowLiveWorkspace ends a session while the rights in a workspace cannot be read.
+func testSlowLiveWorkspace(t *testing.T, a identityAdmin, replica string) {
+	s := a.newWorkplace(t, "live-slow", "SLOW")
+	member := s.roles(t)["Member"]
+	ada, _ := s.member(t, "live-slow-ada", member)
+	_, bob := s.member(t, "live-slow-bob", member)
+	ended, waiting := watch(t, replica, bob, s.w.ID), watch(t, replica, s.owner, s.w.ID)
+	release := a.state.HoldTable(t, "access_scopes")
+	apiHTTP(t, a.base, "PATCH", "users/"+ada, `{"name":"Ada"}`, a.token, 200, "")
+	a.state.AwaitBlocked(t, 1)
+	started := time.Now()
+	authHTTP(t, a.base, "POST", "logout", "", bob, 204, "")
+	ended.expectEnd(t, 4403)
+	// The read gives up after 5 seconds.
+	if took := time.Since(started); took > 3*time.Second {
+		t.Errorf("the session ended after %s, as if it had to wait for the workspace", took)
+	}
+	release()
+	waiting.expectRefresh(t, s.team)
+}
+
+// testSlowLiveReader has a client read nothing until the server has given up on it.
+func testSlowLiveReader(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "live-reader", "READ")
+	// The system keeps little of what the client does not read, so the server notices soon.
+	dialer := websocket.Dialer{NetDialContext: (&net.Dialer{Control: func(_, _ string, connection syscall.RawConn) error {
+		var failed error
+		err := connection.Control(func(fd uintptr) {
+			failed = errors.Join(syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_RCVBUF, 4<<10),
+				syscall.SetsockoptInt(int(fd), syscall.IPPROTO_TCP, syscall.TCP_MAXSEG, 1000))
+		})
+		return errors.Join(err, failed)
+	}}).DialContext}
+	socket, _, err := dialer.DialContext(t.Context(), "ws"+strings.TrimPrefix(a.base, "http")+"/api/v1/live", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer socket.Close()
+	slow, fast := watcher{socket}, watch(t, a.base, s.owner, s.w.ID)
+	slow.authenticate(t, s.owner)
+	slow.expect(t, `{"type":"ready"}`)
+	slow.send(t, `{"type":"subscribe","workspaceId":"`+s.w.ID+`"}`)
+	slow.expect(t, `{"type":"subscribed","workspaceId":"`+s.w.ID+`"}`)
+
+	// Each is answered with as much, which soon fills the connection.
+	long := strings.Repeat("a", 16000)
+	for range 55 {
+		slow.send(t, `{"type":"subscribe","workspaceId":"`+long+`"}`)
+	}
+	// The other connection tells when the server has had these for both.
+	for range 25 {
+		s.liveMarker(t, fast)
+	}
+	_ = socket.SetReadDeadline(time.Now().Add(liveLimit))
+	for err == nil {
+		_, _, err = socket.ReadMessage()
+	}
+	if !websocket.IsCloseError(err, 4408) {
+		t.Errorf("the connection ended with %v, want the close code 4408", err)
+	}
 }
 
 func testLiveTraces(t *testing.T, a identityAdmin) {

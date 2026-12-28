@@ -911,7 +911,7 @@ A work item belongs to one list and has a key that is unique in its project, suc
   parent. Every change of it answers 409 `WORK_ITEM_ARCHIVED`, except a deletion, a status that changes with the workflow
   and a move of its parent to another project.
 - A display is personal, for each workspace, and ends with the membership. `presentation` is `panel`, `modal` or `page`.
-  `propertyOrder` has up to 250 keys, and one that names no property is left out of the answer. `collapsedSections` has up to 50
+  `propertyOrder` has up to 250 keys of fields, `status.effect` included, and one that names no property is left out of the answer. `collapsedSections` has up to 50
   names of the web application.
 - Start a query for work items at `VisibleRecords` with `workItemAccess` in `internal/data/work_item.go`, so that counts and
   pages hold nothing that the caller may not view.
@@ -1036,7 +1036,7 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 - `visibility` is `personal` or `shared`, and `layout` is `list`, `board`, `calendar`, `spreadsheet`, `gantt` or `timeline`. Nobody but
   its owner can find a personal view, whatever they hold. `canEdit` says whether the caller may change the view.
 - `definition` has the members `query`, `archived`, `filter`, `sorts` and `groupBy` of a query, and `properties`, the keys of the fields to
-  show in their order. Without `properties` the layout decides. `me` and relative dates stay as they are, so a view means something
+  show in their order, which are those of a query. Without `properties` the layout decides. `me` and relative dates stay as they are, so a view means something
   else for each viewer. Send these members with the place to `work-item-query` to get its work items.
 - `options` in the definition has the settings of single layouts. Each member can be left out, and stays while the view has another layout:
 
@@ -1073,18 +1073,22 @@ reads those through the operations above, which apply its rights. Every message 
 | The client sends | The server answers |
 | --- | --- |
 | `{"type":"authenticate","accessToken":"<access token>"}`, within 5 seconds and before anything else | `{"type":"ready"}` |
-| `{"type":"subscribe","workspaceId":"<workspace ID>"}` | `{"type":"subscribed","workspaceId":"…"}`, or `{"type":"refused","workspaceId":"…"}` for a workspace where the caller is no member who acts as Staff, and for a sixth one |
+| `{"type":"subscribe","workspaceId":"<workspace ID>"}` | `{"type":"subscribed","workspaceId":"…"}`, or `{"type":"refused","workspaceId":"…"}` for a workspace where the caller is no member who acts as Staff, and for a sixth one. Both repeat the ID as the client wrote it, and so do later messages |
 | `{"type":"unsubscribe","workspaceId":"<workspace ID>"}` | Nothing |
 
 | The server sends | When |
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
-| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields or catalogs changed, more than 100 work items did at once, or messages were lost |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields or catalogs changed, more than 100 work items did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
   one, and one message can stand for several changes. After a reconnect, read everything again.
+- A work item is in `changed` as well when it shows another one that got a new title or key, went to the Trash or came back:
+  its parent, or one in a custom field.
+- A client may send 60 messages at once, and one more for each second that passes. One that sends more is closed with 4429.
+  Subscribing again to a workspace changes nothing and is answered with `subscribed`.
 - Send `authenticate` with a new access token before the former one expires. The answer is `ready` again and the subscriptions stay.
   The token has to belong to the same session and identity.
 - The access token belongs in that message only. The address, headers and logs never hold it. A browser page needs an origin that may
@@ -1098,14 +1102,16 @@ reads those through the operations above, which apply its rights. Every message 
 | 4400 | A message is no JSON or has an unknown type | Nothing: this is a mistake in the client |
 | 4401 | No valid access token in time, it expired, or it belongs to another session or identity | Refresh the token and connect again |
 | 4403 | The session ended, changed its identity, or lost the account | Connect again only with a token issued afterwards |
-| 4408 | The client reads too slowly | Connect again |
-| 4429 | The user has 20 connections to this replica | Close another one first |
+| 4408 | The client reads too slowly. One that reads nothing for 5 seconds loses the connection without a code | Connect again |
+| 4429 | The user has 20 connections to this replica, or this one sent too many messages | Close another connection or send less, and connect again after a minute |
 | 4503 | The server stops, or cannot reach Redis or the database | Connect again after a growing, random delay |
 | 1009 | A message is too long | Nothing, as for 4400 |
 
 Every API replica and worker announces its changes in the Redis channel `live:changes` once they are committed, and every API replica
-listens there. `recordingPool` in `internal/data/recording.go` sees each statement of the application. An operation that writes
-a table which `tableEffects` does not list there causes a `refresh`, so describe a change more precisely where that is too much. A
+listens there. Who may view a work item is read from the database when a replica delivers the change, not when it is announced.
+`recordingPool` in `internal/data/recording.go` sees each statement of the application. An operation that writes
+a table which `tableEffects` does not list there causes a `refresh`, so describe a change more precisely where that is too much. One that
+changes sessions names them with `noteSessions`, or else every replica checks all of its connections. A
 new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. Changes made with `psql` announce
 nothing.
 
@@ -1153,7 +1159,8 @@ Up to 100 work items of any lists and projects get the same changes together, al
 - `labelIds` and `assignees` name the only ones afterwards. `addLabelIds`, `removeLabelIds`, `addAssigneeIds` and `removeAssigneeIds` leave
   the others alone instead. A work item has up to 50 of each. The primary assignee cannot go unless `primaryAssigneeId` names another one or nobody.
 - Each work item is judged on its state before all of the changes. Only a sub-item that gets the status in the same request counts with
-  it, so a parent can be completed together with its sub-items.
+  it, so a parent can be completed together with its sub-items, in any order and at any depth. This needs `work_item.view` on both, and
+  a sub-item that cannot change itself does not count: its parent then names its unfinished sub-items as well.
 - The reply has the work items in `items` in the order of the request, and in `changedCount` how many are different now. Each of those has
   an entry of its own in its history.
 - A work item that cannot change stops all with 409 `WORK_ITEM_EDITS_REFUSED`. `details` names every one of them by its position from 0, such

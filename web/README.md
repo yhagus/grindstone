@@ -357,7 +357,7 @@ The first tab of a page of work items shows everything and is not saved. The oth
 Each layout is a component in `WORK_ITEM_LAYOUTS` of `app/utils/workItemLayouts.ts`. To add one:
 
 1. Write a component that takes `WorkItemLayoutProps`, sends `shown`, `failed` and `refused`, has the slots `failure` and `empty`, and exposes `WorkItemLayoutControl`. The element around each work item has its place as `data-place`. `<WorkItemListLayout>` is an example.
-2. Register it in `WORK_ITEM_LAYOUTS`. Its name and icon are there already, and the switch above the work items offers it from then on. Until then, a view with this layout shows a List and says why.
+2. Register it in `WORK_ITEM_LAYOUTS`. Its name and icon are there already, and the switch above the work items offers it from then on.
 
 A layout loads its work items with `useWorkItemPages()`, usually through `<WorkItemGroups>`, which also names the groups. The module holds each work item once and every group as a list of IDs:
 
@@ -383,6 +383,40 @@ The Board is `<WorkItemBoard>`, one column for each group, which scrolls by itse
 - `useCardDrag()` drags with a mouse or a finger and scrolls the Board and the column at their edges.
 - `<WorkItemBoardCards>` has all cards of a column on the page up to 50, and of a longer one those near the part in sight. `<WorkItemBoard>` does the same for more than 20 columns. The card with the focus and the dragged one always stay.
 - `<WorkItemBoardCreation>` creates in a column by title alone, with the defaults of the list, on the page of a list and where a new work item can start in that column. On a page with several lists, the button opens the form instead.
+
+The Calendar is `<WorkItemCalendarLayout>`: the days of a month or week, a list for the chosen day and one for the work items without dates. The view keeps the scale in `definition.options.calendar`, and `?date=` names the period while that is not the present one, so a saved view opens at today. Weeks begin as the user likes it, and today is that of their time zone.
+
+- `useShownPeriod()` reads the period from the address, for every layout over time. `useCalendarPeriod()` has the period and the day that the user is at. `<WorkItemCalendarGrid>` draws the days with one stop for Tab and the keys of the ARIA grid pattern, and `layOutWeek()` of `app/utils/workItemCalendar.ts` puts the bars into lanes. A narrow screen shows a number for each day in place of the bars.
+- `focusPlace()` of the layout finds a work item again wherever it is now: as a bar, in the list of its day or in that without dates. The focus follows a work item that gets other dates, also from somebody else.
+
+The Gantt is `<WorkItemGantt>`: a row for each work item, below its group if there are groups, and the relationships that say an order as lines between them. Without a chosen order, whatever starts first comes first. The view keeps the scale and the drawn kinds in `definition.options.gantt`. A month has a column for each day, a quarter for each week and a year for each month.
+
+- `useWorkItemDependencies()` asks for the links of the loaded work items and for the work items at the other ends that the view does not show. The API leaves out every link with a work item that the user may not view, and so does the page once it knows only one end. Nothing counts or hints at the others.
+- `listDependencies()` in `app/utils/workItemDependencies.ts` says which end comes first. Without a choice in the view, these are the kinds with the fixed keys `blocks` and `depends_on`. An order is contradicted when the second work item starts before the last day of the first one. That gets another line, a sign and a text, and nobody is kept from it.
+- `<WorkItemDependencies>` lists them for one work item, for fingers and screen readers too. The bar has the same as its description.
+
+The Timeline is `<WorkItemTimeline>`: a row for each value of the field that groups the work items, which are the assignees until somebody chooses another one, and a row for those without a value. The view keeps the scale in `definition.options.timeline`. A week has a column for each day, a month for each week and a quarter for each month.
+
+- `listTimelineRows()` in `app/utils/workItemTimeline.ts` puts bars on the same days into lanes and counts the work items of each row in each column. One with several assignees counts for each of them, and once in the first row, which is about all.
+- The numbers come only from what the API shows to the user. There are none while something loads, and `≥` or `?` stands where more work items exist than are loaded. The number of the whole period is that of the API.
+- A work item whose assignees the user may not view is in the row without a value. Somebody who may view them nowhere gets that row alone, because the API refuses to group by them.
+- Moving a bar changes dates and never the row. `<WorkItemTimelineItems>` lists a row with a button for the dates of each work item, for whoever does not drag.
+
+A chart over time has three parts, of which another layout writes only the outer one:
+
+- `<TimeChart>` draws `ChartRow`s from `app/utils/timeChart.ts` with bars over days. A row can have several bars, each in a lane. `useTimeChartWindow()` decides which rows and days are on the page. The slot `name` names a row, beside the days or above its bars on a narrow screen.
+- `<WorkItemScheduleChart>` puts the list of work items without dates beside it and changes dates: by dragging a bar or one of its ends, with `useKeyboardDates()` and with the editor. It exposes the whole `WorkItemLayoutControl`, which the layout hands on with `passLayoutControl()`.
+- The layout calls `useWorkItemSchedule()`, with `readGroupBy` for groups, makes the rows and names them. `useChartPeriod()` has the shown period, its title and the way to the next one. The scales are in `GANTT_SCALES` and `TIMELINE_SCALES`. A row with `hasColumnTexts` has a line above its bars for the slot `column`.
+
+On a bar, Shift with the left or right arrow moves both dates by a day, Alt and Shift only the due date, and Ctrl and Shift only the start date. Presses in quick succession are saved together after a pause, or at once when the user leaves, and Escape takes them back until then. The browser asks before it closes a tab in which a change still waits for the answer to the one before. F2 opens the editor, and Enter the work item.
+
+These parts are for every layout that shows work items over time:
+
+- `app/utils/civilDays.ts` counts with days, which are texts such as `2026-12-31` and never moments. Only `readToday()` in `app/utils/dates.ts` asks for a time zone. `app/utils/workItemSchedule.ts` says what happens to the dates of a work item: a shift moves every date that is set, so the length stays and one date stays one date.
+- `useWorkItemSchedule()` loads the work items in a range of days and those without dates, on top of `useWorkItemPages()` for each. It loads up to 500 of the range by itself. `hasMoreDated` says that there are more, and the layout has to say so. A work item has the same place key with and without dates.
+- `useWorkItemReschedule()` saves other dates. They show at once, and a refusal brings back the stored ones and puts the reason into `refusals`, for `<WorkItemRescheduleNotices>`, where the user tries again on the present state. A change of the dates that the user did not see is never replaced.
+- `useScheduleChanges()` holds the open editor, goes along with a work item that leaves the shown days and says where the focus goes.
+- `<WorkItemScheduleEditor>` changes dates without dragging, `<WorkItemScheduleList>` shows work items with a button for it, `<WorkItemUndatedList>` those without dates, and `usePointerDrag()` drags anything with a mouse or a finger. Both ways end in `reschedule()`.
 
 `<WorkItemCell>` shows one property of a work item, for a row as for a spreadsheet, and opens `<WorkItemCellEditor>` for whoever may change it. That holds the editor of the details in a popover, through `<WorkItemPropertyEditor>`. Closing it saves, and an edit that was refused keeps it open with the reason, the input and the present value.
 

@@ -19,6 +19,7 @@ import (
 	tc "github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 
+	"grindstone/internal/conf"
 	"grindstone/tests/support"
 )
 
@@ -402,6 +403,10 @@ var (
 	inboxView          = oneOf("all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived")
 	inboxCounted       = object(map[string]shape{"all": integer, "unread": integer, "mentions": integer, "replies": integer, "assignedComments": integer, "assignedWorkItems": integer,
 		"reminders": integer, "snoozed": integer, "archived": integer})
+	reminderView = object(map[string]shape{"id": id, "note": text, "localTime": text, "timeZone": text, "remindAt": instant, "createdAt": instant,
+		"source?": *object(map[string]shape{"kind": oneOf("work_item", "comment"), "isAvailable": boolean, "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
+			"comment?": *object(map[string]shape{"id": id, "threadId": id, "excerpt": text})})})
+	reminderTarget   = object(map[string]shape{"itemId?": id, "commentId?": id})
 	inboxEntriesView = object(map[string]shape{"nextCursor?": text, "asOf?": instant, "items": arrayOf(*object(map[string]shape{
 		"groupKey": text, "count": integer, "unreadCount": integer,
 		"notifications": arrayOf(*object(map[string]shape{
@@ -409,7 +414,7 @@ var (
 			"actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 			"comment?": *object(map[string]shape{"id": id, "threadId": id}),
 			"change?":  *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
-			"excerpt":  text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant,
+			"excerpt":  text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant, "reminder?": *reminderView,
 		})),
 	}))})
 	attachmentsView = object(map[string]shape{
@@ -534,7 +539,7 @@ var (
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
-			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED",
+			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
@@ -770,6 +775,13 @@ var operations = map[string]operation{
 			"snooze?": *object(map[string]shape{"until?": instant})})},
 	"InboxService_MarkInboxRead": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/inbox/read-all", status: 200, reply: inboxCounted,
 		request: object(map[string]shape{"view?": inboxView, "until": instant})},
+	"ReminderService_ListReminders": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reminders", status: 200, reply: object(map[string]shape{"items": arrayOf(*reminderView), "nextCursor?": text}),
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"ReminderService_CreateReminder": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/reminders", status: 201, reply: reminderView,
+		request: object(map[string]shape{"note?": text, "localTime": text, "timeZone": text, "source?": *reminderTarget})},
+	"ReminderService_UpdateReminder": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/reminders/{reminderId}", status: 200, reply: reminderView,
+		request: object(map[string]shape{"note?": text, "localTime?": text, "timeZone?": text, "source?": *reminderTarget})},
+	"ReminderService_CancelReminder":        {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/reminders/{reminderId}", status: 204},
 	"RelationshipService_ListRelationships": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 200, reply: relationshipsView},
 	"RelationshipService_QueryWorkItemLinks": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-link-query", status: 200,
 		reply:   new(arrayOf(*object(map[string]shape{"id": id, "kindId": id, "fromId": id, "toId": id, "canDelete": boolean}))),
@@ -2125,6 +2137,29 @@ func testResponses(t *testing.T, base, inbox string) {
 		`"],"groupKeys":["` + field(t, entry, "groupKey") + `"],"view":"all","until":"` + asOf + `","isRead":false,"isArchived":false,"snooze":{"until":"2999-01-01T00:00:00Z"}}`})
 	c.ok(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?view=snoozed"})
 	c.fail(t, "InboxService_UpdateInbox", request{token: owner, params: workspaceID, body: `{"notificationIds":["other"],"snooze":{}}`}, 400, "VALIDATION_FAILED", "notificationIds")
+	// Reminders about a comment, one of which arrives.
+	remarked, _ := c.ok(t, "CommentService_CreateComment", request{token: guestToken, params: toldID, body: `{"body":"Soon"}`})
+	reminding := request{token: guestToken, params: workspaceID, body: `{"note":"Ask","localTime":"2999-01-01T09:00","timeZone":"Asia/Jakarta","source":{"itemId":"` + toldID[1] +
+		`","commentId":"` + field(t, remarked, "id") + `"}}`}
+	due, _ := c.ok(t, "ReminderService_CreateReminder", reminding)
+	reminded, _ := c.ok(t, "ReminderService_CreateReminder", reminding)
+	c.fail(t, "ReminderService_CreateReminder", request{token: guestToken, params: workspaceID}, 400, "VALIDATION_FAILED", "localTime", "timeZone")
+	reminderID := []string{workspaceID[0], field(t, reminded, "id")}
+	c.ok(t, "ReminderService_ListReminders", request{token: guestToken, params: workspaceID, query: "?limit=1"})
+	c.fail(t, "ReminderService_ListReminders", request{token: guestToken, params: workspaceID, query: "?cursor=other"}, 400, "VALIDATION_FAILED", "cursor")
+	c.ok(t, "ReminderService_UpdateReminder", request{token: guestToken, params: reminderID, body: `{"note":"","localTime":"2999-01-02T09:00","timeZone":"UTC","source":{}}`})
+	c.fail(t, "ReminderService_UpdateReminder", request{token: owner, params: reminderID, body: `{"note":"Mine"}`}, 404, "NOT_FOUND")
+	c.ok(t, "ReminderService_CancelReminder", request{token: guestToken, params: reminderID})
+	cfg, err := conf.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	support.OpenState(t, cfg).MakeReminderDue(t, field(t, due, "id"))
+	support.Poll(t, 30*time.Second, "the reminder", func() bool {
+		arrived, _ := c.ok(t, "InboxService_ListInboxEntries", request{token: guestToken, params: workspaceID, query: "?view=reminders"})
+		return len(arrived.(map[string]any)["items"].([]any)) == 1
+	})
+	c.fail(t, "ReminderService_CancelReminder", request{token: guestToken, params: []string{workspaceID[0], field(t, due, "id")}}, 409, "REMINDER_DELIVERED")
 	c.fail(t, "UserService_DeleteUser", request{token: admin, params: []string{field(t, guest, "id")}}, 409, "WORKSPACE_OWNER_PROTECTED")
 	c.ok(t, "RoleService_DeleteRole", request{token: admin, params: roleID})
 

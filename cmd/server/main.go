@@ -141,6 +141,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	attachments := &service.AttachmentService{Attachments: newAttachments(cfg, logger, items.Items)}
 	comments := &service.CommentService{Comments: biz.CommentUsecase{Items: items.Items}}
 	inbox := &service.InboxService{Inbox: biz.InboxUsecase{Repo: store}}
+	reminders := &service.ReminderService{Reminders: biz.ReminderUsecase{Repo: store}}
 	workflows := &service.WorkflowService{Workflows: biz.WorkflowUsecase{Repo: store, Outbox: outbox, Audit: audit}, Roles: workspaceRoles.Roles, Tree: trees.Tree}
 	displays := &service.WorkItemDisplayService{Displays: biz.WorkItemDisplayUsecase{Repo: store}}
 	navigations := &service.NavigationService{Navigations: biz.NavigationUsecase{Repo: store}}
@@ -158,7 +159,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, Inbox: inbox, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, Inbox: inbox, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		live := server.NewLive(auth.Auth, biz.NewLiveHub(store, logger), data.LiveFeed{Redis: cache, Logger: logger}, logger)
@@ -199,7 +200,7 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox,
 	return biz.NewOutbox(key)
 }
 
-// newWorker wires the dispatchers of the outbox, the Trash and the object storage
+// newWorker wires the dispatchers of the outbox, the Trash, the reminders and the object storage
 // and the queue processor. The returned cleanup closes the queue client after the worker stops.
 func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, jobs biz.JobRecorder) (*server.Worker, func()) {
 	logger = logger.With("component", "worker")
@@ -222,7 +223,9 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	expiry := &biz.TrashExpiry{Trash: trash, Logger: logger, Jobs: jobs}
 	cleaner := &biz.TrashCleaner{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.TrashCleanupIntervalSeconds) * time.Second}
-	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge}, []server.Dispatcher{dispatcher, cleaner}
+	reminders := &biz.ReminderDispatcher{Repo: store, Logger: logger,
+		Interval: time.Duration(cfg.ReminderDispatchIntervalSeconds) * time.Second}
+	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge}, []server.Dispatcher{dispatcher, cleaner, reminders}
 	if cfg.ValidateStorage() == nil {
 		files := &biz.FileCleanup{Repo: store, Files: storage.New(cfg), Logger: logger, Jobs: jobs,
 			OrphanAge: orphanAge(cfg)}

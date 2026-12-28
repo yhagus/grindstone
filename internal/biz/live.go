@@ -148,7 +148,7 @@ const (
 	// LiveComments names work items whose discussion to read again. Nothing else about them
 	// changed.
 	LiveComments LiveEventKind = "comments"
-	// LiveInbox says that the notifications of the viewer changed. Nobody else gets it.
+	// LiveInbox says that the notifications or the reminders of the viewer changed. Nobody else gets it.
 	LiveInbox LiveEventKind = "inbox"
 	// LiveRefresh says that anything can have changed, the rights of the viewer included.
 	LiveRefresh LiveEventKind = "refresh"

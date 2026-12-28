@@ -102,6 +102,10 @@ const buttons = computed(() => {
     },
   ] as const;
 });
+/** A Calendar has its days in place of groups. */
+const offeredButtons = computed(() =>
+  buttons.value.filter(({ panel }) => panel !== "group" || props.layout !== "calendar"),
+);
 
 function toggle(panel: Panel): void {
   isPanelInUse.value = openPanel.value !== panel;
@@ -113,7 +117,7 @@ function toggle(panel: Panel): void {
   <div class="space-y-3" @focusin="isPanelInUse = openPanel !== undefined">
     <div class="flex flex-wrap gap-1">
       <button
-        v-for="{ panel, icon, isActive, text } in buttons"
+        v-for="{ panel, icon, isActive, text } in offeredButtons"
         :key="panel"
         type="button"
         class="inline-flex h-6 touch-target items-center gap-1 rounded-2xl border px-[6px] text-xs font-medium"

@@ -1,0 +1,302 @@
+package biz
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// NotificationKind says why a notification concerns its recipient.
+type NotificationKind string
+
+const (
+	AssignedItemNotification    NotificationKind = "assigned_item"
+	AssignedCommentNotification NotificationKind = "assigned_comment"
+	MentionNotification         NotificationKind = "mention"
+	ReplyNotification           NotificationKind = "reply"
+	DueNotification             NotificationKind = "due"
+	StatusNotification          NotificationKind = "status"
+	// SubscribedNotification is any other change of a work item that the recipient follows.
+	SubscribedNotification NotificationKind = "subscribed"
+	ReminderNotification   NotificationKind = "reminder"
+)
+
+// specificKinds has every kind, the most specific one first. An event that concerns somebody
+// in several ways becomes the first of these.
+var specificKinds = []NotificationKind{ReminderNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
+	DueNotification, StatusNotification, SubscribedNotification}
+
+// NotificationSource is what a notification is about. It names records and holds nothing that
+// they contain.
+type NotificationSource struct {
+	WorkspaceID string
+	// ItemID is empty only for a reminder that stands alone.
+	ItemID string
+	// CommentID is a comment of the work item in the thread with ThreadID. Both are empty for
+	// what is about none.
+	CommentID, ThreadID string
+	// ReminderID is empty for anything but a reminder.
+	ReminderID string
+	// ActivityID is an entry in the history of the work item, and Change its kind. An event of
+	// the discussion has the kind without the entry.
+	ActivityID string
+	Change     ActivityKind
+	// ActorID is empty for what nobody did. The actor gets no notification.
+	ActorID string
+}
+
+// groupKey names the entry of the inbox to which notifications about s belong.
+func (s NotificationSource) groupKey() string {
+	switch {
+	case s.ThreadID != "":
+		return "thread:" + s.ThreadID
+	case s.ItemID != "":
+		return "item:" + s.ItemID
+	default:
+		return "reminder:" + s.ReminderID
+	}
+}
+
+// NotificationClaim is a reason to notify somebody.
+type NotificationClaim struct {
+	UserID string
+	Kind   NotificationKind
+	// Fields are those of the work item that the notification tells about, as
+	// FieldChange.Identity returns them. It concerns only who may view one of them. Without
+	// any, everybody who may view the work item may know it.
+	Fields []string
+}
+
+// Notification is what one recipient is told about one event. Source and Fields decide at each
+// read whether they may still see it.
+type Notification struct {
+	ID string
+	NotificationClaim
+	Source NotificationSource
+	// EventKey tells the event from all others of the recipient.
+	EventKey string
+	GroupKey string
+}
+
+// NotificationReader reads what decides who gets a notification.
+type NotificationReader interface {
+	workItemReader
+	textReferenceReader
+	customFieldReader
+	// Comment returns the comment with id of the work item, or NotFound.
+	Comment(ctx context.Context, workspaceID, itemID, id string) (Comment, error)
+	// Activity returns the entry with id in the history of the work item, or NotFound.
+	Activity(ctx context.Context, workspaceID, itemID, id string) (WorkItemActivity, error)
+	// Followers returns the users who follow the work item.
+	Followers(ctx context.Context, itemID string) ([]string, error)
+	// ThreadAuthors returns the users who wrote a comment of the thread that is still there.
+	ThreadAuthors(ctx context.Context, threadID string) ([]string, error)
+}
+
+// NotificationRepo stores notifications.
+type NotificationRepo interface {
+	WithNotificationSnapshot(context.Context, func(NotificationReader) error) error
+	// InsertNotifications stores those that their recipients do not have yet, in one
+	// transaction. It leaves out whoever is no member any more.
+	InsertNotifications(ctx context.Context, workspaceID string, notifications []Notification) error
+	// FollowMentioned makes the members among the users follow the work item, except those who
+	// stopped.
+	FollowMentioned(ctx context.Context, workspaceID, itemID string, userIDs []string) error
+}
+
+// Notifier creates notifications. Everything that notifies somebody calls Notify, so one place
+// decides who gets what.
+type Notifier struct {
+	Repo NotificationRepo
+}
+
+// Notify stores one notification about source for each user whom claims name, of the most
+// specific kind that they may see. eventKey tells the event from any other: a repeated
+// call with it adds nothing. The actor of source, those who are no members with an enabled Staff
+// identity and those who may not view the source now get nothing. Neither does anybody once
+// the source is gone.
+func (n Notifier) Notify(ctx context.Context, source NotificationSource, eventKey string, claims []NotificationClaim) error {
+	claims = slices.DeleteFunc(slices.Clone(claims), func(c NotificationClaim) bool { return c.UserID == "" || c.UserID == source.ActorID })
+	if len(claims) == 0 {
+		return nil
+	}
+	slices.SortStableFunc(claims, func(a, b NotificationClaim) int {
+		return cmp.Compare(slices.Index(specificKinds, a.Kind), slices.Index(specificKinds, b.Kind))
+	})
+	var notifications []Notification
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) error {
+		permits, err := source.permits(ctx, r)
+		if err != nil {
+			return err
+		}
+		ids := make([]string, len(claims))
+		for i, c := range claims {
+			ids[i] = c.UserID
+		}
+		people, err := r.StaffNames(ctx, source.WorkspaceID, ids)
+		if err != nil {
+			return err
+		}
+		for _, p := range people {
+			i := slices.IndexFunc(claims, func(c NotificationClaim) bool { return c.UserID == p.ID && permits(c) })
+			if i < 0 {
+				continue
+			}
+			id, err := uuid.NewV7()
+			if err != nil {
+				return err
+			}
+			made := Notification{ID: id.String(), NotificationClaim: claims[i], Source: source, EventKey: eventKey, GroupKey: source.groupKey()}
+			if deliveryOf(made).inbox {
+				notifications = append(notifications, made)
+			}
+		}
+		return nil
+	})
+	if errors.Is(err, NotFound) {
+		return nil
+	}
+	if err != nil || len(notifications) == 0 {
+		return err
+	}
+	return n.Repo.InsertNotifications(ctx, source.WorkspaceID, notifications)
+}
+
+// notificationDelivery is where a notification goes.
+type notificationDelivery struct{ inbox bool }
+
+// deliveryOf decides where a notification goes that its recipient may see. It is the only place
+// that decides it: the preferences of the recipient for the kind and the project, quiet hours and
+// other channels belong here.
+func deliveryOf(Notification) notificationDelivery { return notificationDelivery{inbox: true} }
+
+// permits returns what tells whether somebody may see now what a claim is about. It returns
+// NotFound when the source is gone or in the Trash.
+func (s NotificationSource) permits(ctx context.Context, r NotificationReader) (func(NotificationClaim) bool, error) {
+	if s.ItemID == "" {
+		return func(NotificationClaim) bool { return true }, nil
+	}
+	i, err := r.WorkItem(ctx, s.WorkspaceID, s.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	if s.CommentID != "" {
+		c, err := r.Comment(ctx, s.WorkspaceID, s.ItemID, s.CommentID)
+		if err != nil {
+			return nil, err
+		}
+		if c.deleted() {
+			return nil, NotFound
+		}
+	}
+	state, err := r.WorkspaceAccess(ctx, s.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defined, err := r.CustomFields(ctx, s.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	return func(c NotificationClaim) bool {
+		rights := state.DecideOn(c.UserID, i.resource())
+		if !rights.Allows(ViewWorkItem) || len(c.Fields) == 0 {
+			return rights.Allows(ViewWorkItem)
+		}
+		view := rights.activityView(defined)
+		return view.AllFields || slices.ContainsFunc(c.Fields, func(f string) bool { return slices.Contains(view.Fields, f) })
+	}, nil
+}
+
+// InboxView chooses notifications of one recipient.
+type InboxView string
+
+const (
+	// AllInbox has everything that is neither snoozed nor archived. The views up to
+	// RemindersInbox have a part of it.
+	AllInbox              InboxView = "all"
+	UnreadInbox           InboxView = "unread"
+	MentionsInbox         InboxView = "mentions"
+	RepliesInbox          InboxView = "replies"
+	AssignedCommentsInbox InboxView = "assigned_comments"
+	AssignedItemsInbox    InboxView = "assigned_work_items"
+	RemindersInbox        InboxView = "reminders"
+	SnoozedInbox          InboxView = "snoozed"
+	ArchivedInbox         InboxView = "archived"
+)
+
+// InboxViews has every view.
+var InboxViews = []InboxView{AllInbox, UnreadInbox, MentionsInbox, RepliesInbox, AssignedCommentsInbox, AssignedItemsInbox, RemindersInbox, SnoozedInbox, ArchivedInbox}
+
+// Kind returns the only kind of notifications in v, or nothing when it has all of them.
+func (v InboxView) Kind() NotificationKind {
+	switch v {
+	case MentionsInbox:
+		return MentionNotification
+	case RepliesInbox:
+		return ReplyNotification
+	case AssignedCommentsInbox:
+		return AssignedCommentNotification
+	case AssignedItemsInbox:
+		return AssignedItemNotification
+	case RemindersInbox:
+		return ReminderNotification
+	default:
+		return ""
+	}
+}
+
+// InboxNotification is a stored notification as its recipient may see it now.
+type InboxNotification struct {
+	ID   string
+	Kind NotificationKind
+	// Actor is empty for what nobody did, and once the account is deleted.
+	Actor NamedReference
+	// Item is empty for a reminder that stands alone, and CommentID and ThreadID for what is
+	// about no comment.
+	Item                ItemReference
+	CommentID, ThreadID string
+	Change              ActivityKind
+	// Fields are the identities of the changed fields that the recipient may view, and names
+	// those of them that exist, in the same order.
+	Fields []string
+	names  []ChangedField
+	// StatusBefore and StatusAfter are for a StatusNotification.
+	StatusBefore, StatusAfter string
+	// Text is the Markdown of the comment, or of the description that mentions the recipient.
+	Text    string
+	excerpt string
+	// SnoozedUntil is the end of being set aside, and nil when it is over.
+	SnoozedUntil       *time.Time
+	IsRead, IsArchived bool
+	CreatedAt          time.Time
+}
+
+// ChangedField is a field of a work item by its key. Name is empty unless it is a custom one.
+type ChangedField struct{ Key, Name string }
+
+// ChangedFields returns the changed fields that the recipient may view and that exist.
+func (n InboxNotification) ChangedFields() []ChangedField { return n.names }
+
+// Excerpt returns the start of Text without formatting.
+func (n InboxNotification) Excerpt() string { return n.excerpt }
+
+// InboxEntry is the notifications of a view with the same key.
+type InboxEntry struct {
+	GroupKey      string
+	Count, Unread int
+	// Latest are the first of them, the newest first.
+	Latest []InboxNotification
+	// Position is that of the newest one.
+	Position InboxPosition
+}
+
+// InboxPosition is where a notification is in the inbox: at its creation, or at the end of
+// being set aside when that is later.
+type InboxPosition struct {
+	At time.Time
+	ID string
+}

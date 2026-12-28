@@ -79,6 +79,15 @@ service WorkItemService {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/activities"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // FollowWorkItem gives the caller the updates of a work item in their inbox.
+  rpc FollowWorkItem(FollowWorkItemRequest) returns (WorkItemSubscription) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/subscription"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnfollowWorkItem(UnfollowWorkItemRequest) returns (WorkItemSubscription) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/subscription"};
+    option (api.policy.v1.access) = {staff: true};
+  }
 }
 
 // WorkItemView leaves out every field that the caller may not view. Whoever changed a work
@@ -182,6 +191,18 @@ message WorkItemView {
   optional TextMentions description_mentions = 28;
   // The files of the work item to which the description refers. Absent as the description is.
   optional TextAttachments description_attachments = 29;
+  // Whether the caller follows the work item. Absent in a list of work items.
+  optional bool is_following = 30;
+}
+// WorkItemSubscription is whether the caller follows a work item.
+message WorkItemSubscription { bool is_following = 1; }
+message FollowWorkItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+}
+message UnfollowWorkItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
 }
 // TextMention is somebody whom a text mentions, as they are called now.
 message TextMention {

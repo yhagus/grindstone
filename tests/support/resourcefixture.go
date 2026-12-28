@@ -122,6 +122,18 @@ func (s *State) CountEvents(t *testing.T, kind string) int {
 	return n
 }
 
+// UnfinishedEvents counts the outbox events that a worker still has to handle, without those
+// that wait for a later moment.
+func (s *State) UnfinishedEvents(t *testing.T) int {
+	t.Helper()
+	var n int
+	err := s.db.QueryRowContext(t.Context(), "SELECT count(*) FROM outbox_events WHERE state IN ('pending', 'queued', 'processing') AND available_at <= now() + interval '1 minute'").Scan(&n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
 // DelayEvents makes new outbox events of the kind wait, each until MakeOutboxDue,
 // and stops when t ends.
 func (s *State) DelayEvents(t *testing.T, kind string) {

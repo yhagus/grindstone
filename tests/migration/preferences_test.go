@@ -244,7 +244,7 @@ func testSavedNavigation(t *testing.T, a identityAdmin) {
 	a.arrange(t, owner, first.ID, `{"collapsed":true}`, want)
 	const all = `{"sidebarWidth":320,"collapsed":false,"collapsedGroups":["work","folder:01930000-0000-7000-8000-00000000dead"],
 		"hiddenSections":["reports"],"sectionOrder":["work","people","reports"],
-		"favorites":[{"type":"destination","id":"settings"},{"type":"destination","id":"home"}],
+		"favorites":[{"type":"destination","id":"settings"},{"type":"destination","id":"inbox"},{"type":"destination","id":"home"}],
 		"expandedBranches":["01930000-0000-7000-8000-00000000dead"]}`
 	a.arrange(t, owner, first.ID, all, all)
 	// A list is replaced as a whole, and an empty one clears it.

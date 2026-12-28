@@ -545,7 +545,7 @@ navigation of their own in each workspace, which ends with the membership.
 | `expandedBranches` | `[]` | The IDs of up to 500 different projects and folders that are open in the sidebar |
 
 - A list replaces the former one, and `[]` clears it.
-- The destinations are `home`, `projects`, `members`, `access` and `trash` for every member, `roles` for
+- The destinations are `home`, `inbox`, `projects`, `members`, `access` and `trash` for every member, `roles` for
   whoever may [read the roles](#roles-of-a-workspace), `workflows` for whoever may
   [read the workflows](#workflows), `work-item-settings` for whoever holds `work_item.configure`,
   `custom-fields` for whoever holds `field.manage`,
@@ -1216,6 +1216,7 @@ reads those through the operations above, which apply its rights. Every message 
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
 | `{"type":"comments","workspaceId":"…","changed":["<ID>"]}` | The [discussion](#comments) of these work items changed, and with it their history, but nothing else about them. The viewer may view each |
+| `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
 | `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
@@ -1438,8 +1439,51 @@ The discussion of a work item consists of threads: a comment with its replies, o
 - The discussion follows the work item to another list or project, where the rights of that place count. It is read only while the work item or its project is
   archived: 409 `WORK_ITEM_ARCHIVED` or `PROJECT_ARCHIVED`. The [Trash](#trash) hides it and brings it back, and a purge ends it.
 - The history gets `commented`, `comment_deleted`, `thread_resolved` and `thread_reopened`, without any text. Outbox events of the kinds `comment.created`,
-  `comment.edited`, `comment.deleted` and `comment.resolved` hold IDs, and those of the people newly mentioned. Nothing follows them yet.
+  `comment.edited`, `comment.deleted` and `comment.resolved` hold IDs, and those of the people newly mentioned. They fill the [inbox](#inbox).
 - The presets Owner and Admin hold `comment.moderate`. The [audit trail](#audit-records) records refused changes, and the edit or deletion of a comment of somebody else.
+
+#### Following a work item
+
+`PUT …/work-items/{workItemId}/subscription` makes the caller follow a work item and `DELETE` ends that. Both answer `{"isFollowing": …}`, repeat without
+effect and need `work_item.view`. A single work item tells `isFollowing`, and a list leaves it out.
+
+Whoever creates a work item, is assigned to it, comments on it or is mentioned there follows it already. Whoever stopped stays out until they follow it
+again themselves. The subscription ends with the membership.
+
+#### Inbox
+
+Every member has an inbox in each workspace. Workers fill it from the committed changes of others, without mail or any other service:
+
+| `kind` | Who gets it |
+| --- | --- |
+| `assigned_item` | Whoever is newly assigned to a work item |
+| `mention` | Whoever a comment or description newly mentions |
+| `reply` | Those who wrote in the thread and follow the work item |
+| `status` | Those who follow a work item that got another status |
+| `subscribed` | Those who follow a work item, for any other change, comment or resolved thread |
+| `assigned_comment`, `due`, `reminder` | Nobody yet |
+
+One event gives one person at most one notification, of the first kind in this table that concerns them. Nobody hears of what they did themselves.
+
+| Operation | Does |
+| --- | --- |
+| `GET /api/v1/workspaces/{workspaceId}/inbox?view=all&limit=20&cursor=<nextCursor>` | Lists the entries of a view |
+| `GET …/inbox/counts` | Counts the unread notifications of each view |
+| `PATCH …/inbox` with `{"notificationIds": [], "groupKeys": [], "view": "all", "until": "<asOf>", "isRead": true}` | Changes single notifications and whole entries: `isRead`, `isArchived`, and `snooze` with `{"until": "<moment>"}`, or `{}` to end it |
+| `POST …/inbox/read-all` with `{"view": "all", "until": "<asOf>"}` | Marks everything in the view as read |
+
+- The views are `all`, `unread`, `mentions`, `replies`, `assigned_comments`, `assigned_work_items`, `reminders`, `snoozed` and `archived`. Only the last two hold what is
+  set aside. A snooze ends by itself, and the notification comes back as the newest one.
+- An entry has the notifications of the view about one thread, or the others about one work item: `count` of them, `unreadCount` and the latest 5. `groupKeys`
+  concern the ones in `view`, so name `archived` to bring an entry back.
+- `asOf` is the moment up to which a list and its further pages reach. Send it as `until`, and what arrived later stays as it is.
+- A change ignores what the caller does not find, and answers the new counts. Work items, assignments and discussions stay as they are, and so does everybody else's inbox.
+- A notification stores only what it is about. The key, title, names and `excerpt` are those of now, and the change names only fields that the caller may view.
+  Without access to the source the notification is in no list and no count. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
+  work item or the membership.
+- The access counts at the delivery as well: whoever has none then gets nothing, also not later.
+- Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. `deliveryOf` there decides where it goes.
+- Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `comments` and `refresh`, which can change what an entry shows or whether it is there.
 
 #### Sub-items
 

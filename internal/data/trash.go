@@ -205,12 +205,17 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				JOIN custom_fields ON custom_fields.id = field_activations.field_id AND custom_fields.type IN ('user', 'users')
 				CROSS JOIN jsonb_array_elements_text(CASE jsonb_typeof(default_value) WHEN 'array' THEN default_value ELSE jsonb_build_array(default_value) END) AS entry(id)
 				WHERE field_activations.project_id IN (SELECT id FROM project) AND default_value IS NOT NULL
-			-- Only a purge touches the history, the comments and the views that are there.
+			-- Only a purge touches the history, the comments, the subscriptions, the notifications and the views that are there.
 			UNION SELECT actor_id FROM work_item_activities WHERE item_id IN (SELECT id FROM items)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.user_id FROM (
 					SELECT unnest(ARRAY[author_id, resolved_by]) AS user_id, item_id FROM work_item_comments WHERE workspace_id = @workspace
 					UNION ALL SELECT comment_reactions.user_id, item_id FROM comment_reactions JOIN work_item_comments ON work_item_comments.id = comment_id WHERE workspace_id = @workspace
+				) AS concerned
+				WHERE concerned.item_id IN (SELECT id FROM items) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT concerned.user_id FROM (
+					SELECT user_id, item_id FROM work_item_subscriptions WHERE workspace_id = @workspace
+					UNION ALL SELECT unnest(ARRAY[user_id, actor_id]), item_id FROM notifications WHERE workspace_id = @workspace
 				) AS concerned
 				WHERE concerned.item_id IN (SELECT id FROM items) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.id FROM (

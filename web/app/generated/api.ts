@@ -718,6 +718,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count. */
+        get: operations["InboxService_ListInboxEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * UpdateInbox changes the state of chosen notifications and of whole entries.
+         * @description Marks notifications as read or unread, sets them aside until a moment, or archives them, and the opposite. Name single ones, or whole entries as far as they are in the view and arrived until the moment asOf of the list. Leaves out what the caller does not find. Changes neither work items nor discussions, and nobody else's inbox. Answers the new counts.
+         */
+        patch: operations["InboxService_UpdateInbox"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inbox/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Counts the unread notifications of each view, without those whose source the caller may not view now. */
+        get: operations["InboxService_GetInboxCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inbox/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MarkInboxRead marks everything in a view as read, up to a moment.
+         * @description Marks everything in the view as read that arrived until the moment asOf of the list, and answers the new counts. What came later stays unread.
+         */
+        post: operations["InboxService_MarkInboxRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/invitations": {
         parameters: {
             query?: never;
@@ -2542,6 +2600,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * FollowWorkItem gives the caller the updates of a work item in their inbox.
+         * @description Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it, comments on it or is mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs work_item.view, also for an archived work item.
+         */
+        put: operations["WorkItemService_FollowWorkItem"];
+        post?: never;
+        /** @description Ends the updates and replies of a work item for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it changes nothing. Needs work_item.view. */
+        delete: operations["WorkItemService_UnfollowWorkItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/unarchive": {
         parameters: {
             query?: never;
@@ -2891,6 +2970,11 @@ export interface components {
              */
             availableBytes: number;
         };
+        ChangeChangedField: {
+            key: string;
+            /** @description Absent for a field that is no custom one. */
+            name?: string;
+        };
         CheckTransitionRequestSubItem: {
             title: string;
             /**
@@ -3124,6 +3208,36 @@ export interface components {
              */
             usedBytes: number;
         };
+        InboxServiceMarkInboxReadBody: {
+            /**
+             * @description all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that. snoozed holds what is set aside until later, and archived what is put away. Defaults to all.
+             * @enum {string}
+             */
+            view?: "all" | "unread" | "mentions" | "replies" | "assigned_comments" | "assigned_work_items" | "reminders" | "snoozed" | "archived";
+            /**
+             * Format: date-time
+             * @description The asOf of the list that the caller saw, exactly as received.
+             */
+            until: string;
+        };
+        InboxServiceUpdateInboxBody: {
+            notificationIds?: string[];
+            /** @description Whole entries, as far as they are in the view. */
+            groupKeys?: string[];
+            /**
+             * @description all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that. snoozed holds what is set aside until later, and archived what is put away. Defaults to all.
+             * @enum {string}
+             */
+            view?: "all" | "unread" | "mentions" | "replies" | "assigned_comments" | "assigned_work_items" | "reminders" | "snoozed" | "archived";
+            /**
+             * Format: date-time
+             * @description The asOf of the list that showed the groups. Without it their later notifications change as well. It does not concern notificationIds.
+             */
+            until?: string;
+            isRead?: boolean;
+            isArchived?: boolean;
+            snooze?: components["schemas"]["UpdateInboxRequestSnooze"];
+        };
         InstallationWorkspaceViewOwner: {
             /** Format: uuid */
             id: string;
@@ -3285,6 +3399,15 @@ export interface components {
             name?: string;
             /** @description Absent for a path and for a folder. */
             identifier?: string;
+        };
+        NotificationComment: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The comment that started the thread, which is this one unless it is a reply.
+             */
+            threadId: string;
         };
         /** @description Proposed is an assignment as ReplaceScopeAssignment would make it. */
         PreviewAssignmentRequestProposed: {
@@ -3753,6 +3876,13 @@ export interface components {
             statusReplacements?: components["schemas"]["v1StatusReplacements"];
             /** @description That of the WorkflowImpact that the caller saw. */
             impactRevision?: string;
+        };
+        UpdateInboxRequestSnooze: {
+            /**
+             * Format: date-time
+             * @description Absent to end it.
+             */
+            until?: string;
         };
         UserServiceSetUserIdentityBody: {
             enabled: boolean;
@@ -4826,6 +4956,44 @@ export interface components {
             workspaces: components["schemas"]["GetDiagnosticsResponseWorkspaceUsage"][];
         };
         v1GrantConditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
+        /** @description InboxCounts is how many unread notifications each view has. */
+        v1InboxCounts: {
+            /** Format: int32 */
+            all: number;
+            /** Format: int32 */
+            unread: number;
+            /** Format: int32 */
+            mentions: number;
+            /** Format: int32 */
+            replies: number;
+            /** Format: int32 */
+            assignedComments: number;
+            /** Format: int32 */
+            assignedWorkItems: number;
+            /** Format: int32 */
+            reminders: number;
+            /** Format: int32 */
+            snoozed: number;
+            /** Format: int32 */
+            archived: number;
+        };
+        /**
+         * @description InboxEntry is the notifications of a view that belong together: those about one thread, or
+         *     the others about one work item.
+         */
+        v1InboxEntry: {
+            /** @description Names the entry for a change of all of it. It stays the same. */
+            groupKey: string;
+            /**
+             * Format: int32
+             * @description How many notifications of the view the entry holds.
+             */
+            count: number;
+            /** Format: int32 */
+            unreadCount: number;
+            /** @description The latest 5 of them, the newest first. */
+            notifications: components["schemas"]["v1Notification"][];
+        };
         /**
          * @description InstallationWorkspaceView is what an Administrator sees of a workspace,
          *     whose content and members stay private.
@@ -4935,6 +5103,17 @@ export interface components {
             page: number;
             /** Format: int32 */
             limit: number;
+        };
+        v1ListInboxEntriesResponse: {
+            /** @description By their latest notification, the newest first. */
+            items: components["schemas"]["v1InboxEntry"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
+            /**
+             * Format: date-time
+             * @description The moment up to which the pages of this list reach. Send it as until, exactly as received. Absent in an empty view.
+             */
+            asOf?: string;
         };
         v1ListInstallationWorkspacesResponse: {
             items: components["schemas"]["v1InstallationWorkspaceView"][];
@@ -5273,6 +5452,47 @@ export interface components {
             updatedAt: string;
             /** @description The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder. */
             workflowId?: string;
+        };
+        /** @description Notification tells one recipient about one event. */
+        v1Notification: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
+             * @enum {string}
+             */
+            kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder";
+            actor?: components["schemas"]["v1WorkItemViewPerson"];
+            item?: components["schemas"]["v1NotificationItem"];
+            comment?: components["schemas"]["NotificationComment"];
+            change?: components["schemas"]["v1NotificationChange"];
+            /** @description Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification. */
+            excerpt: string;
+            isRead: boolean;
+            isArchived: boolean;
+            /**
+             * Format: date-time
+             * @description Absent unless the notification is set aside until then.
+             */
+            snoozedUntil?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description Change is an entry in the history of the work item. */
+        v1NotificationChange: {
+            /** @description The kind of an entry in the history of a work item. */
+            kind: string;
+            /** @description The changed fields that the caller may view now. Empty for a kind that says enough by itself. */
+            fields: components["schemas"]["ChangeChangedField"][];
+            /** @description The names of the statuses at that time. Absent unless the notification is about them. */
+            statusBefore?: string;
+            statusAfter?: string;
+        };
+        v1NotificationItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
         };
         v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read")[];
         v1Preferences: {
@@ -6222,6 +6442,10 @@ export interface components {
             updatedAt: string;
             isAvailable: boolean;
         };
+        /** @description WorkItemSubscription is whether the caller follows a work item. */
+        v1WorkItemSubscription: {
+            isFollowing: boolean;
+        };
         v1WorkItemTemplateView: {
             /** Format: uuid */
             id: string;
@@ -6306,6 +6530,8 @@ export interface components {
             modules?: components["schemas"]["v1WorkItemViewModules"];
             descriptionMentions?: components["schemas"]["v1TextMentions"];
             descriptionAttachments?: components["schemas"]["v1TextAttachments"];
+            /** @description Whether the caller follows the work item. Absent in a list of work items. */
+            isFollowing?: boolean;
         };
         v1WorkItemViewCycles: components["schemas"]["WorkItemViewCycle"][];
         v1WorkItemViewModules: components["schemas"]["WorkItemViewModule"][];
@@ -8581,6 +8807,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1NodeView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InboxService_ListInboxEntries: {
+        parameters: {
+            query?: {
+                /** @description all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that. snoozed holds what is set aside until later, and archived what is put away. Defaults to all. */
+                view?: "all" | "unread" | "mentions" | "replies" | "assigned_comments" | "assigned_work_items" | "reminders" | "snoozed" | "archived";
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description Entries per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListInboxEntriesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InboxService_UpdateInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InboxServiceUpdateInboxBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1InboxCounts"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InboxService_GetInboxCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1InboxCounts"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InboxService_MarkInboxRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxServiceMarkInboxReadBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1InboxCounts"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -13773,6 +14138,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1ListSubItemsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_FollowWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemSubscription"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_UnfollowWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemSubscription"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

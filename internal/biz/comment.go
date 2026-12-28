@@ -84,7 +84,7 @@ type commentReader interface {
 	// them, in the order of CommentReactionKinds.
 	CommentReactions(ctx context.Context, userID string, commentIDs []string) (map[string][]CommentReaction, error)
 	// PeopleAroundComment returns the users in the records of the comment with id and its thread:
-	// authors, those who reacted and who resolved the thread. The deletion of one of them changes
+	// authors, those who reacted, who resolved the thread and whom a notification tells about it. The deletion of one of them changes
 	// the same records, so lock them as for PeopleAround before a comment goes.
 	PeopleAroundComment(ctx context.Context, workspaceID, id string) ([]string, error)
 }

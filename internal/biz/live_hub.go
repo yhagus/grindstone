@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"log/slog"
-	"slices"
 	"sync"
 	"time"
 
@@ -369,7 +368,7 @@ func (h *LiveHub) end(v *LiveViewer) {
 func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChange) error {
 	viewers := h.viewersWhere(func(v *LiveViewer) bool {
 		_, follows := v.workspaces[workspaceID]
-		return follows && (!c.onlyInboxes() || slices.Contains(c.Inboxes, v.session.UserID))
+		return follows && c.concerns(v.session.UserID)
 	})
 	if len(viewers) == 0 {
 		return nil
@@ -379,6 +378,9 @@ func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChang
 		itemIDs[i] = item.ID
 	}
 	itemIDs = append(itemIDs, c.Discussions...)
+	for _, s := range c.Subscriptions {
+		itemIDs = append(itemIDs, s.ItemID)
+	}
 	ctx, cancel := context.WithTimeout(ctx, liveReadTimeout)
 	defer cancel()
 	rights, err := h.repo.LiveRights(ctx, workspaceID, sessionsOf(viewers), itemIDs)

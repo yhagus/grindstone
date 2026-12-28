@@ -71,12 +71,13 @@ func viewPlace(in interface {
 	GetProjectId() string
 	GetFolderId() string
 	GetListId() string
+	GetInMyWork() bool
 }) biz.ViewPlace {
-	return biz.ViewPlace{ProjectID: in.GetProjectId(), FolderID: in.GetFolderId(), ListID: in.GetListId()}
+	return biz.ViewPlace{ProjectID: in.GetProjectId(), FolderID: in.GetFolderId(), ListID: in.GetListId(), MyWork: in.GetInMyWork()}
 }
 
 func savedViewDefinition(in *v1.SavedViewDefinition) biz.SavedViewDefinition {
-	out := biz.SavedViewDefinition{Query: in.Query, Archived: in.Archived, Sorts: workItemSorts(in.Sorts), GroupBy: in.GroupBy}
+	out := biz.SavedViewDefinition{Query: in.Query, Archived: in.Archived, Sorts: workItemSorts(in.Sorts), GroupBy: in.GroupBy, MyWork: biz.MyWorkGroup(in.GetMyWork())}
 	if in.Filter != nil {
 		out.Filter = new(workItemExpression(in.Filter))
 	}
@@ -91,7 +92,7 @@ func savedViewDefinition(in *v1.SavedViewDefinition) biz.SavedViewDefinition {
 }
 
 func savedViewDefinitionView(d biz.SavedViewDefinition) *v1.SavedViewDefinition {
-	out := &v1.SavedViewDefinition{Query: d.Query, Archived: d.Archived, GroupBy: d.GroupBy}
+	out := &v1.SavedViewDefinition{Query: d.Query, Archived: d.Archived, GroupBy: d.GroupBy, MyWork: optional(string(d.MyWork))}
 	if d.Filter != nil {
 		out.Filter = workItemExpressionView(*d.Filter)
 	}
@@ -179,7 +180,7 @@ func savedViewReplies(views []biz.ReachedView, err error) (*v1.ListSavedViewsRes
 }
 
 func savedViewView(v biz.ReachedView) *v1.SavedView {
-	out := &v1.SavedView{Id: v.ID, Name: v.Name, Visibility: personalView, ProjectId: v.Place.ProjectID, FolderId: v.Place.FolderID, ListId: v.Place.ListID,
+	out := &v1.SavedView{Id: v.ID, Name: v.Name, Visibility: personalView, ProjectId: v.Place.ProjectID, FolderId: v.Place.FolderID, ListId: v.Place.ListID, InMyWork: v.Place.MyWork,
 		Layout: string(v.Layout), Definition: savedViewDefinitionView(v.Definition), CanEdit: v.Editable, UpdatedAt: timestamppb.New(v.UpdatedAt)}
 	if v.Shared {
 		out.Visibility = sharedView

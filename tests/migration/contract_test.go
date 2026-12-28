@@ -436,16 +436,17 @@ var (
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
 	})
+	myWorkGroup         = oneOf("today", "overdue", "upcoming", "no_due_date", "created", "subscribed", "delegated", "completed")
 	savedViewLayout     = oneOf("list", "board", "calendar", "spreadsheet", "gantt", "timeline")
 	savedViewVisibility = oneOf("personal", "shared")
 	savedViewView       = object(map[string]shape{
 		"id": id, "name": text, "visibility": savedViewVisibility, "owner?": *object(map[string]shape{"id": id, "name": text}), "projectId": text, "folderId": text, "listId": text,
-		"layout": savedViewLayout, "problems": arrayOf(text), "canEdit": boolean, "updatedAt": instant,
+		"inMyWork": boolean, "layout": savedViewLayout, "problems": arrayOf(text), "canEdit": boolean, "updatedAt": instant,
 		"definition": *savedViewDefinition,
 	})
 	// Each member can be left out, in a request alone.
 	savedViewDefinition = object(map[string]shape{
-		"query?": text, "archived?": boolean, "filter?": *workItemExpression, "groupBy?": text, "properties?": arrayOf(text),
+		"query?": text, "archived?": boolean, "filter?": *workItemExpression, "groupBy?": text, "properties?": arrayOf(text), "myWork?": myWorkGroup,
 		"sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})),
 		"options?": *object(map[string]shape{
 			"spreadsheet?": *object(map[string]shape{"columnWidths?": mapOf(integer)}),
@@ -853,7 +854,9 @@ var operations = map[string]operation{
 			"references?": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text}))}),
 		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "query?": text, "archived?": boolean, "filter?": *workItemExpression,
 			"sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})), "groupBy?": text, "group?": text, "timeZone?": text, "cursor?": text, "limit?": integer,
-			"fields?": arrayOf(text), "groupLimit?": integer, "itemIds?": arrayOf(id), "schedule?": *object(map[string]shape{"from?": text, "to?": text, "undated?": boolean})})},
+			"fields?": arrayOf(text), "groupLimit?": integer, "itemIds?": arrayOf(id), "schedule?": *object(map[string]shape{"from?": text, "to?": text, "undated?": boolean}), "myWork?": myWorkGroup})},
+	"WorkItemService_GetMyWorkCounts": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/my-work/counts", status: 200, query: map[string]shape{"timeZone": text},
+		reply: object(map[string]shape{"today": integer, "overdue": integer, "upcoming": integer, "noDueDate": integer, "created": integer, "subscribed": integer, "delegated": integer, "completed": integer})},
 	"WorkItemService_CreateWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 201, reply: workItemView,
 		request: object(map[string]shape{"listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "estimateId?": text, "description?": text, "labelIds?": arrayOf(id),
 			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text, "draftId?": id})},
@@ -886,11 +889,11 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "listId?": text, "templateId?": text, "values?": *savedItemValues})},
 	"WorkItemDraftService_DeleteWorkItemDraft": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 204},
 	"SavedViewService_ListSavedViews": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-views", status: 200, reply: new(arrayOf(*savedViewView)),
-		query: map[string]shape{"projectId": id, "folderId": id, "listId": id}},
+		query: map[string]shape{"projectId": id, "folderId": id, "listId": id, "inMyWork": boolean}},
 	"SavedViewService_CreateSavedView": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-views", status: 201, reply: savedViewView,
-		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "name": text, "visibility?": savedViewVisibility, "layout": savedViewLayout, "definition?": *savedViewDefinition})},
+		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "name": text, "visibility?": savedViewVisibility, "layout": savedViewLayout, "inMyWork?": boolean, "definition?": *savedViewDefinition})},
 	"SavedViewService_ReplaceSavedViewOrder": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-item-views/order", status: 200, reply: new(arrayOf(*savedViewView)),
-		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "ids": arrayOf(id)})},
+		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "inMyWork?": boolean, "ids": arrayOf(id)})},
 	"SavedViewService_GetSavedView": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}", status: 200, reply: savedViewView},
 	"SavedViewService_UpdateSavedView": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}", status: 200, reply: savedViewView,
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "visibility?": savedViewVisibility, "layout?": savedViewLayout, "definition?": *savedViewDefinition})},
@@ -1650,6 +1653,11 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"schedule":{"from":"2026-01-01","to":"2026-01-31","undated":false}}`})
 	c.fail(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"filter":{"all":[{"condition":{"field":"nowhere","operator":"is_empty"}}]},"groupBy":"title"}`}, 400, "VALIDATION_FAILED",
 		"filter.all.0.condition.field", "groupBy")
+	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"myWork":"created"}`})
+	c.fail(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"myWork":"other"}`}, 400, "VALIDATION_FAILED", "myWork")
+	c.ok(t, "WorkItemService_GetMyWorkCounts", request{token: owner, params: workspaceID, query: "?timeZone=Asia/Jakarta"})
+	c.fail(t, "WorkItemService_GetMyWorkCounts", request{token: owner, params: workspaceID, query: "?timeZone=Asia/Nowhere"}, 400, "VALIDATION_FAILED", "timeZone")
+	c.fail(t, "WorkItemService_GetMyWorkCounts", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
 	entries, _ := c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?cursor=" + field(t, entries, "nextCursor")})
 	c.ok(t, "ProjectService_GetProject", request{token: owner, params: itemProjectID})
@@ -1787,6 +1795,11 @@ func testResponses(t *testing.T, base, inbox string) {
 	}
 	view, _ := c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `",`)})
 	c.fail(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `","projectId":"` + itemProjectID[1] + `",`)}, 400, "VALIDATION_FAILED", "folderId", "listId", "projectId")
+	const selection = `{"name":"Late","layout":"calendar","inMyWork":true,"definition":{"myWork":"overdue"}}`
+	c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: selection})
+	c.fail(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: strings.Replace(selection, `"inMyWork"`, `"visibility":"shared","inMyWork"`, 1)}, 400, "VALIDATION_FAILED", "visibility")
+	c.fail(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `","inMyWork":true,`)}, 400, "VALIDATION_FAILED", "inMyWork")
+	c.ok(t, "SavedViewService_ListSavedViews", request{token: owner, params: workspaceID, query: "?inMyWork=true"})
 	viewID := []string{workspaceID[0], field(t, view, "id")}
 	c.ok(t, "SavedViewService_ListSavedViews", request{token: owner, params: workspaceID, query: "?listId=" + itemListID[1]})
 	c.fail(t, "SavedViewService_ListSavedViews", request{token: owner, params: workspaceID, query: "?listId=" + unknown}, 404, "NOT_FOUND")

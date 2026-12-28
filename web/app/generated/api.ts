@@ -1006,6 +1006,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/my-work/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+         * @description Counts the work items in each group of the personal work of the caller. A query with the name of a group in myWork finds them. The day is the present one in the time zone of their preferences, or in timeZone while these leave it to the device. A work item with a due date that the caller may not view counts in noDueDate, and one with hidden assignees counts as assigned to nobody. Fails with 400 VALIDATION_FAILED on timeZone for an unknown one.
+         */
+        get: operations["WorkItemService_GetMyWorkCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/navigation": {
         parameters: {
             query?: never;
@@ -2080,7 +2100,7 @@ export interface paths {
         put?: never;
         /**
          * QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
-         * @description Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
+         * @description Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. myWork, itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
          */
         post: operations["WorkItemService_QueryWorkItems"];
         delete?: never;
@@ -2184,10 +2204,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the saved views of a project, folder or list, or of the workspace without any of them: the shared ones and the personal ones of the caller. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers 404 NOT_FOUND for a place that the caller does not reach. */
+        /** @description Lists the saved views of a project, folder or list, of My Work, or of the workspace without any of them: the shared ones and the personal ones of the caller. My Work has only personal ones. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers 404 NOT_FOUND for a place that the caller does not reach. */
         get: operations["SavedViewService_ListSavedViews"];
         put?: never;
-        /** @description Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED. */
+        /** @description Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on inMyWork together with any of these, on visibility for a shared view in My Work, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED. */
         post: operations["SavedViewService_CreateSavedView"];
         delete?: never;
         options?: never;
@@ -2230,7 +2250,7 @@ export interface paths {
         delete: operations["SavedViewService_DeleteSavedView"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace. */
+        /** @description Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace, or to share one in My Work. */
         patch: operations["SavedViewService_UpdateSavedView"];
         trace?: never;
     };
@@ -3771,6 +3791,8 @@ export interface components {
             /** @enum {string} */
             layout: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
             definition?: components["schemas"]["v1SavedViewDefinition"];
+            /** @description True for My Work, without the three above. Its views are personal. */
+            inMyWork?: boolean;
         };
         SavedViewServiceDuplicateSavedViewBody: {
             /** @description That of the first view without one. */
@@ -3787,6 +3809,8 @@ export interface components {
             /** Format: uuid */
             listId?: string;
             ids: string[];
+            /** @description True for My Work, without the three above. Its views are personal. */
+            inMyWork?: boolean;
         };
         /** @description UpdateSavedViewRequest changes the fields that are present. */
         SavedViewServiceUpdateSavedViewBody: {
@@ -4268,6 +4292,11 @@ export interface components {
             groupLimit?: number;
             itemIds?: components["schemas"]["v1WorkItemIds"];
             schedule?: components["schemas"]["QueryWorkItemsRequestSchedule"];
+            /**
+             * @description A group of the personal work of the caller: assigned to them, open and due today, before or after it, or without a due date. Or open and created by them, followed by them, or assigned by them to somebody else. Or assigned to them and completed or cancelled.
+             * @enum {string}
+             */
+            myWork?: "today" | "overdue" | "upcoming" | "no_due_date" | "created" | "subscribed" | "delegated" | "completed";
         };
         WorkItemServiceUnarchiveWorkItemBody: {
             /**
@@ -5552,6 +5581,41 @@ export interface components {
              */
             movedCount: number;
         };
+        /**
+         * @description MyWorkCounts has a number for each group of the personal work of the caller. All leave out
+         *     what is archived, and all but completed what is completed or cancelled. A field that the
+         *     caller may not view on a work item counts as having no value there.
+         */
+        v1MyWorkCounts: {
+            /**
+             * Format: int32
+             * @description Assigned to the caller and due on the present day, in their time zone.
+             */
+            today: number;
+            /** Format: int32 */
+            overdue: number;
+            /** Format: int32 */
+            upcoming: number;
+            /** Format: int32 */
+            noDueDate: number;
+            /** Format: int32 */
+            created: number;
+            /**
+             * Format: int32
+             * @description Those that the caller follows.
+             */
+            subscribed: number;
+            /**
+             * Format: int32
+             * @description Those to which the caller assigned somebody else who is still assigned.
+             */
+            delegated: number;
+            /**
+             * Format: int32
+             * @description Assigned to the caller, and completed or cancelled.
+             */
+            completed: number;
+        };
         v1Navigation: {
             /**
              * Format: int32
@@ -5897,6 +5961,8 @@ export interface components {
             canEdit: boolean;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Whether the place is My Work of the caller, instead of any above. */
+            inMyWork: boolean;
         };
         /**
          * @description SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
@@ -5912,6 +5978,11 @@ export interface components {
             groupBy?: string;
             properties?: components["schemas"]["v1PropertyKeys"];
             options?: components["schemas"]["v1SavedViewOptions"];
+            /**
+             * @description A group of the personal work of the caller: assigned to them, open and due today, before or after it, or without a due date. Or open and created by them, followed by them, or assigned by them to somebody else. Or assigned to them and completed or cancelled.
+             * @enum {string}
+             */
+            myWork?: "today" | "overdue" | "upcoming" | "no_due_date" | "created" | "subscribed" | "delegated" | "completed";
         };
         /**
          * @description SavedViewOptions has a message for each layout with settings of its own. They stay while
@@ -9714,6 +9785,40 @@ export interface operations {
             };
         };
     };
+    WorkItemService_GetMyWorkCounts: {
+        parameters: {
+            query?: {
+                /** @description As in QueryWorkItemsRequest. */
+                timeZone?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1MyWorkCounts"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     NavigationService_GetNavigation: {
         parameters: {
             query?: never;
@@ -13136,6 +13241,8 @@ export interface operations {
                 projectId?: string;
                 folderId?: string;
                 listId?: string;
+                /** @description True for My Work, without the three above. Its views are personal. */
+                inMyWork?: boolean;
             };
             header?: never;
             path: {

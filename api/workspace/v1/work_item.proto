@@ -34,6 +34,11 @@ service WorkItemService {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-query" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+  rpc GetMyWorkCounts(GetMyWorkCountsRequest) returns (MyWorkCounts) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/my-work/counts"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc CreateWorkItem(CreateWorkItemRequest) returns (WorkItemView) {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items" body: "*"};
     option (api.policy.v1.access) = {staff: true};
@@ -416,6 +421,8 @@ message QueryWorkItemsRequest {
   optional WorkItemIds item_ids = 16;
   // A date that the caller may not view on a work item counts as none there.
   optional Schedule schedule = 17;
+  // A group of the personal work of the caller, as MyWorkCounts describes it.
+  optional string my_work = 18 [(buf.validate.field).string = {in: ["today", "overdue", "upcoming", "no_due_date", "created", "subscribed", "delegated", "completed"]}];
 }
 // A list of its own, so that an empty one is refused and does not mean all work items.
 message WorkItemIds {
@@ -457,6 +464,33 @@ message QueryWorkItemsResponse {
   // The work items that the shown values of custom fields refer to, each once. Absent
   // without fields.
   optional References references = 5;
+}
+
+message GetMyWorkCountsRequest {
+  string workspace_id = 1;
+  // As in QueryWorkItemsRequest.
+  optional string time_zone = 2 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$"
+    not_in: ["Local", "Factory"]
+  }];
+}
+// MyWorkCounts has a number for each group of the personal work of the caller. All leave out
+// what is archived, and all but completed what is completed or cancelled. A field that the
+// caller may not view on a work item counts as having no value there.
+message MyWorkCounts {
+  // Assigned to the caller and due on the present day, in their time zone.
+  int32 today = 1;
+  int32 overdue = 2;
+  int32 upcoming = 3;
+  int32 no_due_date = 4;
+  int32 created = 5;
+  // Those that the caller follows.
+  int32 subscribed = 6;
+  // Those to which the caller assigned somebody else who is still assigned.
+  int32 delegated = 7;
+  // Assigned to the caller, and completed or cancelled.
+  int32 completed = 8;
 }
 
 message WorkItemLabelIds {

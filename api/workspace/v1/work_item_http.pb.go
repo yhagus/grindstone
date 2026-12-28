@@ -22,6 +22,7 @@ const OperationWorkItemServiceChangeWorkItemParent = "/api.workspace.v1.WorkItem
 const OperationWorkItemServiceCreateWorkItem = "/api.workspace.v1.WorkItemService/CreateWorkItem"
 const OperationWorkItemServiceFindWorkItem = "/api.workspace.v1.WorkItemService/FindWorkItem"
 const OperationWorkItemServiceFollowWorkItem = "/api.workspace.v1.WorkItemService/FollowWorkItem"
+const OperationWorkItemServiceGetMyWorkCounts = "/api.workspace.v1.WorkItemService/GetMyWorkCounts"
 const OperationWorkItemServiceGetWorkItem = "/api.workspace.v1.WorkItemService/GetWorkItem"
 const OperationWorkItemServiceGetWorkItemForm = "/api.workspace.v1.WorkItemService/GetWorkItemForm"
 const OperationWorkItemServiceListAssignableMembers = "/api.workspace.v1.WorkItemService/ListAssignableMembers"
@@ -44,6 +45,8 @@ type WorkItemServiceHTTPServer interface {
 	FindWorkItem(context.Context, *FindWorkItemRequest) (*WorkItemView, error)
 	// FollowWorkItem FollowWorkItem gives the caller the updates of a work item in their inbox.
 	FollowWorkItem(context.Context, *FollowWorkItemRequest) (*WorkItemSubscription, error)
+	// GetMyWorkCounts GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+	GetMyWorkCounts(context.Context, *GetMyWorkCountsRequest) (*MyWorkCounts, error)
 	GetWorkItem(context.Context, *GetWorkItemRequest) (*WorkItemView, error)
 	GetWorkItemForm(context.Context, *GetWorkItemFormRequest) (*WorkItemForm, error)
 	ListAssignableMembers(context.Context, *ListAssignableMembersRequest) (*ListAssignableMembersResponse, error)
@@ -66,6 +69,7 @@ func RegisterWorkItemServiceHTTPServer(s *http.Server, srv WorkItemServiceHTTPSe
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/lists/{list_id}/assignable-members", _WorkItemService_ListAssignableMembers0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items", _WorkItemService_ListWorkItems0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-item-query", _WorkItemService_QueryWorkItems0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/my-work/counts", _WorkItemService_GetMyWorkCounts0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items", _WorkItemService_CreateWorkItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}", _WorkItemService_GetWorkItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-item-addresses/{key}", _WorkItemService_FindWorkItem0_HTTP_Handler(srv))
@@ -164,6 +168,28 @@ func _WorkItemService_QueryWorkItems0_HTTP_Handler(srv WorkItemServiceHTTPServer
 			return err
 		}
 		reply := out.(*QueryWorkItemsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _WorkItemService_GetMyWorkCounts0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetMyWorkCountsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkItemServiceGetMyWorkCounts)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetMyWorkCounts(ctx, req.(*GetMyWorkCountsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*MyWorkCounts)
 		return ctx.Result(200, reply)
 	}
 }
@@ -442,6 +468,8 @@ type WorkItemServiceHTTPClient interface {
 	FindWorkItem(ctx context.Context, req *FindWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	// FollowWorkItem FollowWorkItem gives the caller the updates of a work item in their inbox.
 	FollowWorkItem(ctx context.Context, req *FollowWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemSubscription, err error)
+	// GetMyWorkCounts GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+	GetMyWorkCounts(ctx context.Context, req *GetMyWorkCountsRequest, opts ...http.CallOption) (rsp *MyWorkCounts, err error)
 	GetWorkItem(ctx context.Context, req *GetWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	GetWorkItemForm(ctx context.Context, req *GetWorkItemFormRequest, opts ...http.CallOption) (rsp *WorkItemForm, err error)
 	ListAssignableMembers(ctx context.Context, req *ListAssignableMembersRequest, opts ...http.CallOption) (rsp *ListAssignableMembersResponse, err error)
@@ -547,6 +575,23 @@ func (c *WorkItemServiceHTTPClientImpl) FollowWorkItem(ctx context.Context, in *
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "PUT", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetMyWorkCounts GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+func (c *WorkItemServiceHTTPClientImpl) GetMyWorkCounts(ctx context.Context, in *GetMyWorkCountsRequest, opts ...http.CallOption) (*MyWorkCounts, error) {
+	var out MyWorkCounts
+	pattern := "/api/v1/workspaces/{workspace_id}/my-work/counts"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationWorkItemServiceGetMyWorkCounts),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

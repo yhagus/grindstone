@@ -37,6 +37,14 @@
       "description": "SettingsService holds what Administrators decide for the installation."
     },
     {
+      "name": "StorageService",
+      "description": "StorageService tells Administrators how the object storage of the installation is doing."
+    },
+    {
+      "name": "AttachmentService",
+      "description": "AttachmentService attaches private files to the work items of a workspace. The browser\nsends the bytes to the object storage itself, through a link for one object."
+    },
+    {
       "name": "CustomFieldService",
       "description": "CustomFieldService shows and changes the custom fields that a workspace defines."
     },
@@ -1085,6 +1093,29 @@
         ],
         "tags": [
           "SettingsService"
+        ]
+      }
+    },
+    "/api/v1/storage/diagnostics": {
+      "get": {
+        "description": "Whether the server can use the object storage, what the files of the installation take and which workspaces use most. Names no file. A store that is not ready is a status in a 200 reply, and its cause is in the log. The status is about the address of the server, not the one for browsers.",
+        "operationId": "StorageService_GetDiagnostics",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetDiagnosticsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "StorageService"
         ]
       }
     },
@@ -6413,6 +6444,271 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments": {
+      "get": {
+        "description": "Lists the completed files of a work item, the newest first. Needs work_item.view there. limits tell what the next upload has to respect, and are absent unless canAdd is true and the installation has object storage. Answers 404 NOT_FOUND for a work item that the caller may not view.",
+        "operationId": "AttachmentService_ListAttachments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Attachments"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AttachmentService"
+        ]
+      },
+      "post": {
+        "description": "Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and then confirm the attachment. Nobody sees it before that. Needs work_item.view and attachment.create on the work item. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file that the limits rule out, with 409 ATTACHMENT_LIMIT when the work item has 200 files, with 409 ATTACHMENT_QUOTA_EXCEEDED when the workspace has no room, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "AttachmentService_CreateAttachment",
+        "responses": {
+          "201": {
+            "description": "The room was reserved.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentUpload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AttachmentServiceCreateAttachmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "AttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}": {
+      "delete": {
+        "description": "Ends an upload of the caller that is not complete, frees its room at once and removes what was sent. A repeated call changes nothing. Needs work_item.view alone, also for an archived work item. Answers 404 NOT_FOUND for the upload of somebody else or for another work item, and for one that ended and was cleaned up. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "AttachmentService_CancelUpload",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/confirmation": {
+      "post": {
+        "description": "Completes an upload after checking what arrived, and tells the history of the work item. A second confirmation answers with the same file and changes nothing. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another work item. Fails with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409 ATTACHMENT_MISMATCH for another size or type, which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 503 SERVICE_UNAVAILABLE when the object storage does not answer.",
+        "operationId": "AttachmentService_ConfirmAttachment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/download-link": {
+      "post": {
+        "description": "Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most, and a transfer that started by then may finish. Needs work_item.view on the work item now, also for an archived one. Answers 404 NOT_FOUND for a file that is not complete, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not answer and when it lacks the bytes.",
+        "operationId": "AttachmentService_CreateDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/upload-link": {
+      "post": {
+        "description": "Answers with another link for an upload of the caller that is not complete, to try a transfer again. The reservation still ends at expiresAt. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another work item. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the end of the reservation, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "AttachmentService_RenewUploadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentUpload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AttachmentService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent": {
       "put": {
         "summary": "ChangeWorkItemParent nests a work item below another one of its project, or below none.",
@@ -7483,6 +7779,57 @@
     }
   },
   "definitions": {
+    "AttachmentServiceCreateAttachmentBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Without control characters."
+        },
+        "contentType": {
+          "type": "string",
+          "description": "One of the allowedTypes. The upload has to send it as its Content-Type."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "The exact size. The upload has to send as many bytes."
+        }
+      },
+      "required": [
+        "name",
+        "contentType",
+        "sizeBytes"
+      ]
+    },
+    "AttachmentsLimits": {
+      "type": "object",
+      "properties": {
+        "maxFileBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Whole numbers, like AttachmentView.size_bytes."
+        },
+        "allowedTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Exact media types."
+        },
+        "availableBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "What is left of the quota of the workspace."
+        }
+      },
+      "description": "Limits are what the next upload has to respect.",
+      "required": [
+        "maxFileBytes",
+        "allowedTypes",
+        "availableBytes"
+      ]
+    },
     "CheckTransitionRequestSubItem": {
       "type": "object",
       "properties": {
@@ -7602,6 +7949,7 @@
             "page.view",
             "page.create",
             "comment.create",
+            "attachment.create",
             "work_item.view",
             "work_item.view_field",
             "work_item.edit_field",
@@ -7710,6 +8058,85 @@
         "isEnabled",
         "isRequired",
         "defaultValue"
+      ]
+    },
+    "GetDiagnosticsResponseFiles": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "bytes": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "files",
+        "bytes"
+      ]
+    },
+    "GetDiagnosticsResponseStorageLimits": {
+      "type": "object",
+      "properties": {
+        "maxFileBytes": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "workspaceQuotaBytes": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "maxFileBytes",
+        "workspaceQuotaBytes"
+      ]
+    },
+    "GetDiagnosticsResponseUsage": {
+      "type": "object",
+      "properties": {
+        "complete": {
+          "$ref": "#/definitions/GetDiagnosticsResponseFiles",
+          "description": "Confirmed files, whether or not a work item still has them."
+        },
+        "pending": {
+          "$ref": "#/definitions/GetDiagnosticsResponseFiles",
+          "description": "Uploads whose reservation still runs."
+        },
+        "reclaimable": {
+          "$ref": "#/definitions/GetDiagnosticsResponseFiles",
+          "description": "What the next cleanup removes: complete files without an owner, and expired uploads."
+        }
+      },
+      "description": "Usage follows from the records of the database.",
+      "required": [
+        "complete",
+        "pending",
+        "reclaimable"
+      ]
+    },
+    "GetDiagnosticsResponseWorkspaceUsage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "usedBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "What counts for the quota: complete files and pending uploads."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "usedBytes"
       ]
     },
     "InstallationWorkspaceViewOwner": {
@@ -8849,6 +9276,7 @@
               "page.view",
               "page.create",
               "comment.create",
+              "attachment.create",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -8935,6 +9363,7 @@
               "page.view",
               "page.create",
               "comment.create",
+              "attachment.create",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -9264,14 +9693,14 @@
       "properties": {
         "field": {
           "type": "string",
-          "description": "status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved."
+          "description": "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."
         },
         "before": {
-          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. A file is {id, name} with the ID of the attachment. The names are those of the time of the change.",
           "x-nullable": true
         },
         "after": {
-          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. A file is {id, name} with the ID of the attachment. The names are those of the time of the change.",
           "x-nullable": true
         }
       },
@@ -10127,22 +10556,6 @@
         "isHidden"
       ]
     },
-    "WorkItemViewPerson": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name"
-      ]
-    },
     "WorkItemViewTransitions": {
       "type": "array",
       "items": {
@@ -10651,6 +11064,143 @@
         "type": "string",
         "format": "uuid"
       }
+    },
+    "v1AttachmentDownload": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Answers a GET request with the bytes under the name of the file. Whoever has the link can use it."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the transfer has to have started."
+        }
+      },
+      "description": "AttachmentDownload says where to get the bytes of a completed file.",
+      "required": [
+        "url",
+        "expiresAt"
+      ]
+    },
+    "v1AttachmentUpload": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The attachment to confirm."
+        },
+        "url": {
+          "type": "string",
+          "description": "Takes the bytes in one PUT request. Whoever has the link can use it."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What the request has to send besides its Content-Length."
+        },
+        "linkExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the transfer has to have started."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the reservation ends."
+        }
+      },
+      "description": "AttachmentUpload reserves room for one file and says where to send its bytes.",
+      "required": [
+        "id",
+        "url",
+        "headers",
+        "linkExpiresAt",
+        "expiresAt"
+      ]
+    },
+    "v1AttachmentView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "A whole number. The JSON of Protobuf writes an int64 as a string, but a double as a number."
+        },
+        "createdBy": {
+          "$ref": "#/definitions/v1AttachmentViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the upload was confirmed."
+        }
+      },
+      "description": "AttachmentView is a completed file of a work item.",
+      "required": [
+        "id",
+        "name",
+        "contentType",
+        "sizeBytes",
+        "createdAt"
+      ]
+    },
+    "v1AttachmentViewPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1Attachments": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AttachmentView"
+          },
+          "description": "The newest first."
+        },
+        "canAdd": {
+          "type": "boolean",
+          "description": "Whether the caller may add a file now. Nobody can to an archived work item or project."
+        },
+        "limits": {
+          "$ref": "#/definitions/AttachmentsLimits",
+          "description": "Absent unless can_add is set and the installation has object storage."
+        }
+      },
+      "description": "Attachments are the completed files of a work item.",
+      "required": [
+        "items",
+        "canAdd"
+      ]
     },
     "v1BranchIds": {
       "type": "array",
@@ -11258,6 +11808,48 @@
         "localSignInEnabled"
       ]
     },
+    "v1GetDiagnosticsResponse": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "unreachable",
+            "misconfigured",
+            "not_configured"
+          ],
+          "description": "misconfigured is a store that answers, but refuses the keys or has no such bucket."
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the server asked the store."
+        },
+        "usage": {
+          "$ref": "#/definitions/GetDiagnosticsResponseUsage"
+        },
+        "limits": {
+          "$ref": "#/definitions/GetDiagnosticsResponseStorageLimits",
+          "description": "Absent in an installation without object storage."
+        },
+        "workspaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/GetDiagnosticsResponseWorkspaceUsage"
+          },
+          "description": "The ten that use most, the largest first."
+        }
+      },
+      "description": "GetDiagnosticsResponse counts files and names nothing in a workspace. All numbers are whole:\nthe JSON of Protobuf writes an int64 as a string, but a double as a number.",
+      "required": [
+        "status",
+        "checkedAt",
+        "usage",
+        "workspaces"
+      ]
+    },
     "v1GrantConditions": {
       "type": "array",
       "items": {
@@ -11575,7 +12167,8 @@
           "invitations:create",
           "invitations:revoke",
           "workspaces:read",
-          "workspaces:create"
+          "workspaces:create",
+          "storage:read"
         ]
       }
     },
@@ -12345,6 +12938,7 @@
               "page.view",
               "page.create",
               "comment.create",
+              "attachment.create",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -12414,7 +13008,8 @@
           "invitations:create",
           "invitations:revoke",
           "workspaces:read",
-          "workspaces:create"
+          "workspaces:create",
+          "storage:read"
         ]
       }
     },
@@ -12609,6 +13204,7 @@
               "page.view",
               "page.create",
               "comment.create",
+              "attachment.create",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -13064,7 +13660,8 @@
               "invitations:create",
               "invitations:revoke",
               "workspaces:read",
-              "workspaces:create"
+              "workspaces:create",
+              "storage:read"
             ]
           }
         },
@@ -13109,7 +13706,7 @@
           "description": "personal or shared."
         },
         "owner": {
-          "$ref": "#/definitions/WorkItemViewPerson",
+          "$ref": "#/definitions/v1WorkItemViewPerson",
           "description": "Whose view it is. They can have left the workspace. Absent once the account is deleted."
         },
         "projectId": {
@@ -14205,7 +14802,8 @@
               "invitations:create",
               "invitations:revoke",
               "workspaces:read",
-              "workspaces:create"
+              "workspaces:create",
+              "storage:read"
             ]
           }
         },
@@ -14302,6 +14900,7 @@
             "status_replaced",
             "linked",
             "unlinked",
+            "attached",
             "parent_changed",
             "moved",
             "archived",
@@ -14309,7 +14908,7 @@
             "deleted",
             "restored"
           ],
-          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -14562,7 +15161,7 @@
           "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields."
         },
         "defaultAssignee": {
-          "$ref": "#/definitions/WorkItemViewPerson",
+          "$ref": "#/definitions/v1WorkItemViewPerson",
           "description": "Who is assigned without a choice: the default assignee of the project, if they could view\nthe work item. Absent for nobody, and for a caller who may not view the assignees."
         },
         "values": {
@@ -14584,7 +15183,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/WorkItemViewPerson"
+            "$ref": "#/definitions/v1WorkItemViewPerson"
           },
           "description": "Those whom values name, by name."
         },
@@ -15118,7 +15717,7 @@
           "description": "Empty for none."
         },
         "createdBy": {
-          "$ref": "#/definitions/WorkItemViewPerson",
+          "$ref": "#/definitions/v1WorkItemViewPerson",
           "description": "Absent once the account is deleted."
         },
         "createdAt": {
@@ -15167,6 +15766,22 @@
         "updatedAt",
         "editableFields",
         "transitions"
+      ]
+    },
+    "v1WorkItemViewPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
       ]
     },
     "v1WorkItemViewStatus": {
@@ -15497,6 +16112,7 @@
             "page.view",
             "page.create",
             "comment.create",
+            "attachment.create",
             "work_item.view",
             "work_item.view_field",
             "work_item.edit_field",
@@ -15643,6 +16259,7 @@
             "page.view",
             "page.create",
             "comment.create",
+            "attachment.create",
             "work_item.view",
             "work_item.view_field",
             "work_item.edit_field",
@@ -15848,6 +16465,14 @@
             "WORK_ITEM_CYCLE",
             "WORK_ITEM_ARCHIVED",
             "WORK_ITEM_HIDDEN_SUB_ITEMS",
+            "ATTACHMENT_TYPE_NOT_ALLOWED",
+            "ATTACHMENT_TOO_LARGE",
+            "ATTACHMENT_QUOTA_EXCEEDED",
+            "ATTACHMENT_LIMIT",
+            "ATTACHMENT_NOT_UPLOADED",
+            "ATTACHMENT_MISMATCH",
+            "ATTACHMENT_EXPIRED",
+            "ATTACHMENT_COMPLETE",
             "CUSTOM_FIELD_CHANGED",
             "CUSTOM_FIELD_KEY_TAKEN",
             "CUSTOM_FIELD_IN_USE",

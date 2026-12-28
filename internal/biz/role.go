@@ -75,6 +75,7 @@ var permissionCatalog = []struct {
 	{"invitations:revoke", administratorOnly},
 	{"workspaces:read", administratorOnly},
 	{"workspaces:create", eitherIdentity},
+	{"storage:read", administratorOnly},
 }
 
 // Permissions returns the permission catalog roles grant from.

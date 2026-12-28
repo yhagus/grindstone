@@ -31,6 +31,9 @@ type shape struct {
 	items    *shape
 	fields   map[string]shape // a name ending in "?" may be absent
 	values   *shape           // of every other key, for an object with keys that clients choose
+	// again names the published definition of a shape that contains itself, which is checked
+	// where it begins.
+	again string
 }
 
 func object(fields map[string]shape) *shape { return &shape{kind: "object", fields: fields} }
@@ -284,7 +287,18 @@ var (
 	})
 	workItemDisplay = object(map[string]shape{"presentation": oneOf("panel", "modal", "page"), "propertyOrder": arrayOf(text), "collapsedSections": arrayOf(text)})
 	workItemPage    = object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "page": integer, "limit": integer})
-	workItemForm    = object(map[string]shape{
+	// A node contains nodes.
+	workItemExpression = object(map[string]shape{
+		"all?": arrayOf(shape{again: "v1WorkItemExpression"}), "any?": arrayOf(shape{again: "v1WorkItemExpression"}),
+		"condition?": *object(map[string]shape{
+			"field": text,
+			"operator": oneOf("is_any_of", "is_none_of", "contains", "does_not_contain", "equals", "does_not_equal", "less_than", "less_than_or_equal", "greater_than", "greater_than_or_equal",
+				"before", "after", "on_or_before", "on_or_after", "between", "is_empty", "is_not_empty"),
+			"operands?": arrayOf(*object(map[string]shape{"text?": text, "boolean?": boolean, "me?": boolean,
+				"relativeDate?": *object(map[string]shape{"unit": oneOf("day", "week", "month"), "offset?": integer})})),
+		}),
+	})
+	workItemForm = object(map[string]shape{
 		"statuses": arrayOf(*object(map[string]shape{"id": id, "name": text, "color": text, "effect": categoryEffect})), "statusId": text,
 		"types": arrayOf(*workItemTypeView), "typeId": text, "priorities": arrayOf(*priorityView), "priorityId": text, "labels": arrayOf(*labelView),
 		"fields": fieldConfigurationView.fields["fields"], "editableFields": arrayOf(text), "defaultAssignee?": *object(map[string]shape{"id": id, "name": text}),
@@ -611,6 +625,10 @@ var operations = map[string]operation{
 		query: map[string]shape{"query": text, "page": integer, "limit": integer}},
 	"WorkItemService_ListWorkItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 200, reply: workItemPage,
 		query: map[string]shape{"projectId": id, "listId": id, "query": text, "archived": boolean, "page": integer, "limit": integer}},
+	"WorkItemService_QueryWorkItems": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-query", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "groups": arrayOf(*object(map[string]shape{"value": text, "count": integer})), "nextCursor?": text}),
+		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "query?": text, "archived?": boolean, "filter?": *workItemExpression,
+			"sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})), "groupBy?": text, "group?": text, "timeZone?": text, "cursor?": text, "limit?": integer})},
 	"WorkItemService_CreateWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 201, reply: workItemView,
 		request: object(map[string]shape{"listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "description?": text, "labelIds?": arrayOf(id),
 			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text, "draftId?": id})},
@@ -1348,6 +1366,11 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkItemService_FindWorkItem", request{token: owner, params: []string{workspaceID[0], "item-1"}})
 	c.fail(t, "WorkItemService_FindWorkItem", request{token: owner, params: []string{workspaceID[0], "ITEM-2"}}, 404, "NOT_FOUND")
 	c.ok(t, "WorkItemService_ListWorkItems", request{token: owner, params: workspaceID, query: "?projectId=" + itemProjectID[1] + "&listId=" + itemListID[1] + "&query=ren&page=1&limit=1"})
+	querying := `{"projectId":"` + itemProjectID[1] + `","query":"ren","archived":false,"filter":{"any":[{"condition":{"field":"assignees","operator":"is_none_of","operands":[{"me":true}]}}]},"sorts":[{"field":"title","descending":true}],"groupBy":"status","group":"` +
+		field(t, item, "statusId") + `","timeZone":"Asia/Jakarta","limit":1}`
+	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: querying})
+	c.fail(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"filter":{"all":[{"condition":{"field":"nowhere","operator":"is_empty"}}]},"groupBy":"title"}`}, 400, "VALIDATION_FAILED",
+		"filter.all.0.condition.field", "groupBy")
 	entries, _ := c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?cursor=" + field(t, entries, "nextCursor")})
 	c.ok(t, "ProjectService_GetProject", request{token: owner, params: itemProjectID})
@@ -1836,6 +1859,12 @@ func checkParameters(t *testing.T, doc description, got []parameter, want operat
 
 // check reports how a published schema differs from want.
 func (d description) check(at string, got schema, want shape) error {
+	if want.again != "" {
+		if got.Ref != "#/definitions/"+want.again {
+			return fmt.Errorf("%s refers to %q, want %s", at, got.Ref, want.again)
+		}
+		return nil
+	}
 	for range 5 {
 		if got.Ref == "" {
 			break

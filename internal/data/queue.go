@@ -22,11 +22,15 @@ import (
 const (
 	deliverTask = "outbox:deliver"
 	purgeTask   = "trash:purge"
+	reclaimTask = "storage:reclaim"
+	sweepTask   = "storage:sweep"
 	// queueRetries covers transient database errors, for a delivery while claiming.
 	// Delivery retries are scheduled by the outbox itself.
 	queueRetries = 3
 	// queueTaskTimeout outlasts biz.DeliveryTimeout and stays below biz.ClaimLease.
 	queueTaskTimeout = 2 * time.Minute
+	// sweepTimeout lets a sweep go through a bucket with millions of objects.
+	sweepTimeout = time.Hour
 
 	// drainTimeout is how long running deliveries may finish after Shutdown
 	// starts. Then they are interrupted.
@@ -43,8 +47,8 @@ func queueRedis(addr string) asynq.RedisClientOpt {
 	return asynq.RedisClientOpt{Addr: addr, DialTimeout: time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 2 * time.Second}
 }
 
-// Queue hands the IDs of outbox events and expired deletions to workers through
-// Redis.
+// Queue hands the IDs of outbox events, expired deletions and unused files to
+// workers through Redis.
 type Queue struct{ client *asynq.Client }
 
 // NewQueue connects lazily to Redis at addr. Close releases the connection.
@@ -73,8 +77,27 @@ func (q *Queue) EnqueuePurge(ctx context.Context, deletionID string) error {
 	return nil
 }
 
-func (q *Queue) enqueue(ctx context.Context, kind, id string) error {
-	_, err := q.client.EnqueueContext(ctx, asynq.NewTask(kind, []byte(id), asynq.MaxRetry(queueRetries), asynq.Timeout(queueTaskTimeout)))
+// EnqueueReclaim queues the ID of an unused file. A duplicate task is harmless,
+// because the worker looks again whether the file is unused.
+func (q *Queue) EnqueueReclaim(ctx context.Context, fileID string) error {
+	if err := q.enqueue(ctx, reclaimTask, fileID); err != nil {
+		return fmt.Errorf("enqueue unused file: %w", err)
+	}
+	return nil
+}
+
+// EnqueueSweep queues one search for objects that no file names.
+func (q *Queue) EnqueueSweep(ctx context.Context) error {
+	if err := q.enqueue(ctx, sweepTask, "", asynq.Timeout(sweepTimeout)); err != nil {
+		return fmt.Errorf("enqueue storage sweep: %w", err)
+	}
+	return nil
+}
+
+// enqueue queues a task. opts come after the usual options and replace them.
+func (q *Queue) enqueue(ctx context.Context, kind, id string, opts ...asynq.Option) error {
+	opts = append([]asynq.Option{asynq.MaxRetry(queueRetries), asynq.Timeout(queueTaskTimeout)}, opts...)
+	_, err := q.client.EnqueueContext(ctx, asynq.NewTask(kind, []byte(id)), opts...)
 	return err
 }
 
@@ -105,6 +128,10 @@ type QueueTasks struct {
 	Deliver func(ctx context.Context, eventID string) error
 	// Purge takes the ID of an expired deletion.
 	Purge func(ctx context.Context, deletionID string) error
+	// Reclaim takes the ID of an unused file, and Sweep looks for objects that no
+	// file names. Both are nil without object storage.
+	Reclaim func(ctx context.Context, fileID string) error
+	Sweep   func(ctx context.Context) error
 }
 
 // QueueServer runs queued tasks with bounded concurrency.
@@ -147,11 +174,24 @@ func (s *QueueServer) Start() error {
 		case deliverTask:
 		case purgeTask:
 			run, name, attr = s.tasks.Purge, "trash.purge", "trash.deletion_id"
+		case reclaimTask:
+			run, name, attr = s.tasks.Reclaim, "storage.reclaim", "storage.file_id"
+		case sweepTask:
+			run, name, attr = nil, "storage.sweep", "" // It is about no single file.
+			if s.tasks.Sweep != nil {
+				run = func(ctx context.Context, _ string) error { return s.tasks.Sweep(ctx) }
+			}
 		default:
 			return fmt.Errorf("unknown task %q", t.Type())
 		}
-		ctx, span := telemetry.Tracer().Start(ctx, name, trace.WithSpanKind(trace.SpanKindConsumer),
-			trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String(attr, id)))
+		if run == nil {
+			return fmt.Errorf("no object storage for task %q: %w", t.Type(), asynq.SkipRetry)
+		}
+		attributes := []attribute.KeyValue{attribute.String("messaging.system", "asynq")}
+		if attr != "" {
+			attributes = append(attributes, attribute.String(attr, id))
+		}
+		ctx, span := telemetry.Tracer().Start(ctx, name, trace.WithSpanKind(trace.SpanKindConsumer), trace.WithAttributes(attributes...))
 		defer span.End()
 		// asynq drops a task whose own context ends without waiting for it, so
 		// interrupt only the work itself.

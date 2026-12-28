@@ -83,8 +83,17 @@ type Config struct {
 	StorageBucket         string `protobuf:"bytes,63,opt,name=storage_bucket,json=storageBucket,proto3" json:"storage_bucket,omitempty"`
 	StorageAccessKey      string `protobuf:"bytes,64,opt,name=storage_access_key,json=storageAccessKey,proto3" json:"storage_access_key,omitempty"`
 	StorageSecretKey      string `protobuf:"bytes,65,opt,name=storage_secret_key,json=storageSecretKey,proto3" json:"storage_secret_key,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// What one attached file can hold.
+	StorageMaxFileBytes int64 `protobuf:"varint,66,opt,name=storage_max_file_bytes,json=storageMaxFileBytes,proto3" json:"storage_max_file_bytes,omitempty"`
+	// What the files of one workspace can hold together, with those that are on their way.
+	StorageWorkspaceQuotaBytes int64    `protobuf:"varint,67,opt,name=storage_workspace_quota_bytes,json=storageWorkspaceQuotaBytes,proto3" json:"storage_workspace_quota_bytes,omitempty"`
+	StorageAllowedTypes        []string `protobuf:"bytes,68,rep,name=storage_allowed_types,json=storageAllowedTypes,proto3" json:"storage_allowed_types,omitempty"` // Exact media types in lower case.
+	// How long an upload keeps its room without a confirmation.
+	StorageUploadExpirySeconds int32 `protobuf:"varint,69,opt,name=storage_upload_expiry_seconds,json=storageUploadExpirySeconds,proto3" json:"storage_upload_expiry_seconds,omitempty"`
+	// Pause between two searches for files that nobody needs.
+	StorageCleanupIntervalSeconds int32 `protobuf:"varint,70,opt,name=storage_cleanup_interval_seconds,json=storageCleanupIntervalSeconds,proto3" json:"storage_cleanup_interval_seconds,omitempty"`
+	unknownFields                 protoimpl.UnknownFields
+	sizeCache                     protoimpl.SizeCache
 }
 
 func (x *Config) Reset() {
@@ -446,6 +455,41 @@ func (x *Config) GetStorageSecretKey() string {
 	return ""
 }
 
+func (x *Config) GetStorageMaxFileBytes() int64 {
+	if x != nil {
+		return x.StorageMaxFileBytes
+	}
+	return 0
+}
+
+func (x *Config) GetStorageWorkspaceQuotaBytes() int64 {
+	if x != nil {
+		return x.StorageWorkspaceQuotaBytes
+	}
+	return 0
+}
+
+func (x *Config) GetStorageAllowedTypes() []string {
+	if x != nil {
+		return x.StorageAllowedTypes
+	}
+	return nil
+}
+
+func (x *Config) GetStorageUploadExpirySeconds() int32 {
+	if x != nil {
+		return x.StorageUploadExpirySeconds
+	}
+	return 0
+}
+
+func (x *Config) GetStorageCleanupIntervalSeconds() int32 {
+	if x != nil {
+		return x.StorageCleanupIntervalSeconds
+	}
+	return 0
+}
+
 // Throttle holds per-client-IP request limits. Endpoint limits replace the
 // global limit for their operations.
 type Throttle struct {
@@ -581,7 +625,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\x95\x0f\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xcd\x11\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -636,7 +680,12 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x0estorage_region\x18> \x01(\tR\rstorageRegion\x12%\n" +
 	"\x0estorage_bucket\x18? \x01(\tR\rstorageBucket\x12,\n" +
 	"\x12storage_access_key\x18@ \x01(\tR\x10storageAccessKey\x12,\n" +
-	"\x12storage_secret_key\x18A \x01(\tR\x10storageSecretKey\"\xd0\x01\n" +
+	"\x12storage_secret_key\x18A \x01(\tR\x10storageSecretKey\x123\n" +
+	"\x16storage_max_file_bytes\x18B \x01(\x03R\x13storageMaxFileBytes\x12A\n" +
+	"\x1dstorage_workspace_quota_bytes\x18C \x01(\x03R\x1astorageWorkspaceQuotaBytes\x122\n" +
+	"\x15storage_allowed_types\x18D \x03(\tR\x13storageAllowedTypes\x12A\n" +
+	"\x1dstorage_upload_expiry_seconds\x18E \x01(\x05R\x1astorageUploadExpirySeconds\x12G\n" +
+	" storage_cleanup_interval_seconds\x18F \x01(\x05R\x1dstorageCleanupIntervalSeconds\"\xd0\x01\n" +
 	"\bThrottle\x12#\n" +
 	"\x06global\x18\x01 \x01(\v2\v.conf.LimitR\x06global\x12'\n" +
 	"\bregister\x18\x02 \x01(\v2\v.conf.LimitR\bregister\x12!\n" +

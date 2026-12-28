@@ -44,6 +44,7 @@ type WorkItemSnapshot interface {
 	hierarchyReader
 	movedItemReader
 	startReader
+	attachmentReader
 	workItemQueryReader
 	// WorkItemAt returns the work item with a current or former key, whose identifier is
 	// written in capitals, or NotFound.
@@ -78,6 +79,7 @@ type WorkItemWriter interface {
 	workItemMover
 	navigationReader
 	draftEnder
+	attachmentWriter
 	// InsertWorkItem stores i under the next key of its project, which nobody had before.
 	// It ignores the key of i and its custom fields.
 	InsertWorkItem(ctx context.Context, i WorkItem) error

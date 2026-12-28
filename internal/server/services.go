@@ -26,6 +26,8 @@ type Services struct {
 	Comments           *service.CommentService
 	Inbox              *service.InboxService
 	Reminders          *service.ReminderService
+	Notifications      *service.NotificationSettingsService
+	Push               *service.PushService
 	Storage            *service.StorageService
 	WorkItemMoves      *service.WorkItemMoveService
 	WorkItemDrafts     *service.WorkItemDraftService

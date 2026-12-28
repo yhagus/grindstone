@@ -3,6 +3,7 @@ package biz
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"time"
@@ -45,6 +46,9 @@ type NotificationSource struct {
 	// the discussion has the kind without the entry.
 	ActivityID string
 	Change     ActivityKind
+	// DueDate is the date as YYYY-MM-DD that a DueNotification is about. The notification
+	// shows only while the work item has it.
+	DueDate string
 	// ActorID is empty for what nobody did. The actor gets no notification.
 	ActorID string
 }
@@ -80,6 +84,10 @@ type Notification struct {
 	// EventKey tells the event from all others of the recipient.
 	EventKey string
 	GroupKey string
+	// Email is what the recipient chose for mail, and Deliveries are the events that carry the
+	// notification out of the application. They are recorded together with it.
+	Email      DeliveryPace
+	Deliveries []OutboxRecord
 }
 
 // NotificationReader reads what decides who gets a notification.
@@ -87,6 +95,7 @@ type NotificationReader interface {
 	workItemReader
 	textReferenceReader
 	customFieldReader
+	notificationSettingsReader
 	// Comment returns the comment with id of the work item, or NotFound.
 	Comment(ctx context.Context, workspaceID, itemID, id string) (Comment, error)
 	// Activity returns the entry with id in the history of the work item, or NotFound.
@@ -95,13 +104,16 @@ type NotificationReader interface {
 	Followers(ctx context.Context, itemID string) ([]string, error)
 	// ThreadAuthors returns the users who wrote a comment of the thread that is still there.
 	ThreadAuthors(ctx context.Context, threadID string) ([]string, error)
+	// PushSessions returns the live sessions of each of the users whose browser takes push
+	// messages, by user ID.
+	PushSessions(ctx context.Context, userIDs []string) (map[string][]string, error)
 }
 
 // NotificationRepo stores notifications.
 type NotificationRepo interface {
 	WithNotificationSnapshot(context.Context, func(NotificationReader) error) error
 	// InsertNotifications stores those that their recipients do not have yet, in one
-	// transaction. It leaves out whoever is no member any more.
+	// transaction with their Deliveries. It leaves out whoever is no member any more.
 	InsertNotifications(ctx context.Context, workspaceID string, notifications []Notification) error
 	// FollowMentioned makes the members among the users follow the work item, except those who
 	// stopped.
@@ -112,6 +124,10 @@ type NotificationRepo interface {
 // decides who gets what.
 type Notifier struct {
 	Repo NotificationRepo
+	// Outbox records what leaves the application through Channels. A Notifier without channels
+	// needs none.
+	Outbox   *Outbox
+	Channels NotificationChannels
 }
 
 // Notify stores one notification about source for each user whom claims name, of the most
@@ -129,7 +145,7 @@ func (n Notifier) Notify(ctx context.Context, source NotificationSource, eventKe
 	})
 	var notifications []Notification
 	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) error {
-		permits, err := source.permits(ctx, r)
+		projectID, permits, err := source.permits(ctx, r)
 		if err != nil {
 			return err
 		}
@@ -141,6 +157,16 @@ func (n Notifier) Notify(ctx context.Context, source NotificationSource, eventKe
 		if err != nil {
 			return err
 		}
+		settings, err := r.NotificationSettings(ctx, source.WorkspaceID, ids)
+		if err != nil {
+			return err
+		}
+		sessions := map[string][]string{}
+		if n.Channels.push() {
+			if sessions, err = r.PushSessions(ctx, ids); err != nil {
+				return err
+			}
+		}
 		for _, p := range people {
 			i := slices.IndexFunc(claims, func(c NotificationClaim) bool { return c.UserID == p.ID && permits(c) })
 			if i < 0 {
@@ -151,9 +177,14 @@ func (n Notifier) Notify(ctx context.Context, source NotificationSource, eventKe
 				return err
 			}
 			made := Notification{ID: id.String(), NotificationClaim: claims[i], Source: source, EventKey: eventKey, GroupKey: source.groupKey()}
-			if deliveryOf(made).inbox {
-				notifications = append(notifications, made)
+			to := settings[p.ID].delivery(made.Kind, projectID)
+			if !to.Inbox {
+				continue
 			}
+			if err := n.carry(&made, to, sessions[p.ID]); err != nil {
+				return err
+			}
+			notifications = append(notifications, made)
 		}
 		return nil
 	})
@@ -166,42 +197,77 @@ func (n Notifier) Notify(ctx context.Context, source NotificationSource, eventKe
 	return n.Repo.InsertNotifications(ctx, source.WorkspaceID, notifications)
 }
 
-// notificationDelivery is where a notification goes.
-type notificationDelivery struct{ inbox bool }
+// carry adds the events that take made out of the application to its recipient, who chose to.
+// Whether they still want that, and may know of it, counts again when each of them leaves.
+func (n Notifier) carry(made *Notification, to EventDelivery, sessions []string) error {
+	made.Email = NoDelivery
+	about := NotificationEventPayload{WorkspaceID: made.Source.WorkspaceID, UserID: made.UserID, NotificationID: made.ID}
+	if n.Channels.Email {
+		made.Email = to.Email
+	}
+	if made.Email == ImmediateDelivery {
+		if err := n.record(made, NotificationMailEvent, about); err != nil {
+			return err
+		}
+	}
+	if to.Push != ImmediateDelivery {
+		return nil
+	}
+	// One event for each browser, so one that is out of reach repeats nothing on the others.
+	for _, id := range sessions {
+		about.SessionID = id
+		if err := n.record(made, NotificationPushEvent, about); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
-// deliveryOf decides where a notification goes that its recipient may see. It is the only place
-// that decides it: the preferences of the recipient for the kind and the project, quiet hours and
-// other channels belong here.
-func deliveryOf(Notification) notificationDelivery { return notificationDelivery{inbox: true} }
+func (n Notifier) record(made *Notification, kind string, about NotificationEventPayload) error {
+	payload, err := json.Marshal(about)
+	if err != nil {
+		return err
+	}
+	event, err := n.Outbox.record(OutboxMessage{Kind: kind, Payload: payload})
+	if err != nil {
+		return err
+	}
+	made.Deliveries = append(made.Deliveries, event)
+	return nil
+}
 
-// permits returns what tells whether somebody may see now what a claim is about. It returns
-// NotFound when the source is gone or in the Trash.
-func (s NotificationSource) permits(ctx context.Context, r NotificationReader) (func(NotificationClaim) bool, error) {
+// permits returns what tells whether somebody may see now what a claim is about, and the project
+// of the source, which is empty for a reminder. It returns NotFound when the source is gone or
+// in the Trash.
+func (s NotificationSource) permits(ctx context.Context, r NotificationReader) (projectID string, permits func(NotificationClaim) bool, err error) {
 	if s.ItemID == "" {
-		return func(NotificationClaim) bool { return true }, nil
+		return "", func(NotificationClaim) bool { return true }, nil
 	}
 	i, err := r.WorkItem(ctx, s.WorkspaceID, s.ItemID)
 	if err != nil {
-		return nil, err
+		return "", nil, err
+	}
+	if s.DueDate != "" && s.DueDate != i.DueDate {
+		return "", nil, NotFound
 	}
 	if s.CommentID != "" {
 		c, err := r.Comment(ctx, s.WorkspaceID, s.ItemID, s.CommentID)
 		if err != nil {
-			return nil, err
+			return "", nil, err
 		}
 		if c.deleted() {
-			return nil, NotFound
+			return "", nil, NotFound
 		}
 	}
 	state, err := r.WorkspaceAccess(ctx, s.WorkspaceID)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	defined, err := r.CustomFields(ctx, s.WorkspaceID)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
-	return func(c NotificationClaim) bool {
+	return i.ProjectID, func(c NotificationClaim) bool {
 		rights := state.DecideOn(c.UserID, i.resource())
 		if !rights.Allows(ViewWorkItem) || len(c.Fields) == 0 {
 			return rights.Allows(ViewWorkItem)
@@ -260,7 +326,11 @@ type InboxNotification struct {
 	ReminderID string
 	Reminder   *ShownReminder
 	// CommentID and ThreadID are empty for what is about no comment.
-	Item                ItemReference
+	Item ItemReference
+	// ProjectID is that of the work item.
+	ProjectID string
+	// DueDate is the date as YYYY-MM-DD that a DueNotification is about.
+	DueDate             string
 	CommentID, ThreadID string
 	Change              ActivityKind
 	// Fields are the identities of the changed fields that the recipient may view, and names

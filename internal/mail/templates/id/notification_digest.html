@@ -1,0 +1,7 @@
+{{define "body"}}<p>Halo {{.Name}},</p>
+<p>Berikut yang belum dibaca di kotak masuk Anda di {{.Workspace}}:</p>
+{{range .Items}}<p style="margin-bottom: 0;"><a href="{{.Link}}">{{.Key}} {{.Title}}</a></p>
+<ul style="margin-top: 0;">{{range .Lines}}<li><a href="{{.Link}}">{{.Text}}</a></li>{{end}}{{if .More}}<li>dan {{.More}} lagi</li>{{end}}</ul>
+{{end}}{{if .More}}<p>Item kerja lainnya: {{.More}}</p>
+{{end}}<p><a href="{{.Inbox}}">Buka kotak masuk Anda</a></p>{{end}}
+{{define "footer"}}Anda memilih ringkasan ini dalam pengaturan notifikasi {{.Workspace}}.{{end}}

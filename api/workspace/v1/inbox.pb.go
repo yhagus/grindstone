@@ -44,7 +44,9 @@ type Notification struct {
 	SnoozedUntil *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=snoozed_until,json=snoozedUntil,proto3,oneof" json:"snoozed_until,omitempty"`
 	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Absent unless the kind is reminder.
-	Reminder      *Reminder `protobuf:"bytes,12,opt,name=reminder,proto3,oneof" json:"reminder,omitempty"`
+	Reminder *Reminder `protobuf:"bytes,12,opt,name=reminder,proto3,oneof" json:"reminder,omitempty"`
+	// The date as YYYY-MM-DD that a notification of the kind due is about. Absent for others.
+	DueDate       *string `protobuf:"bytes,13,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -161,6 +163,13 @@ func (x *Notification) GetReminder() *Reminder {
 		return x.Reminder
 	}
 	return nil
+}
+
+func (x *Notification) GetDueDate() string {
+	if x != nil && x.DueDate != nil {
+		return *x.DueDate
+	}
+	return ""
 }
 
 // InboxEntry is the notifications of a view that belong together: those about one thread, or
@@ -971,7 +980,7 @@ var File_api_workspace_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
-	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/reminder.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb4\b\n" +
+	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/reminder.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe1\b\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12@\n" +
@@ -987,7 +996,8 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampH\x04R\fsnoozedUntil\x88\x01\x01\x129\n" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
-	"\breminder\x18\f \x01(\v2\x1a.api.workspace.v1.ReminderH\x05R\breminder\x88\x01\x01\x1a>\n" +
+	"\breminder\x18\f \x01(\v2\x1a.api.workspace.v1.ReminderH\x05R\breminder\x88\x01\x01\x12\x1e\n" +
+	"\bdue_date\x18\r \x01(\tH\x06R\adueDate\x88\x01\x01\x1a>\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
@@ -1012,7 +1022,8 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\b_commentB\t\n" +
 	"\a_changeB\x10\n" +
 	"\x0e_snoozed_untilB\v\n" +
-	"\t_reminder\"\xa8\x01\n" +
+	"\t_reminderB\v\n" +
+	"\t_due_date\"\xa8\x01\n" +
 	"\n" +
 	"InboxEntry\x12\x1b\n" +
 	"\tgroup_key\x18\x01 \x01(\tR\bgroupKey\x12\x14\n" +

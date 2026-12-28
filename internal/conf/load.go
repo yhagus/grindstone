@@ -90,7 +90,7 @@ func readDefaults() (map[string]string, error) {
 	if yaml.Unmarshal(data, &defaults) != nil {
 		return nil, errors.New("invalid configs/config.yaml: expected scalar settings")
 	}
-	for _, key := range []string{"JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "DB_PASSWORD", "SEED_ADMIN_PASSWORD", "SMTP_PASSWORD", "METRICS_TOKEN", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY"} {
+	for _, key := range []string{"JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "DB_PASSWORD", "SEED_ADMIN_PASSWORD", "SMTP_PASSWORD", "METRICS_TOKEN", "VAPID_PRIVATE_KEY", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY"} {
 		if _, ok := defaults[key]; ok {
 			return nil, fmt.Errorf("remove %s from configs/config.yaml and supply it via the environment", key)
 		}
@@ -148,6 +148,9 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 		return nil, err
 	}
 	if err := loadMail(cfg, lookup); err != nil {
+		return nil, err
+	}
+	if err := loadPush(cfg, lookup); err != nil {
 		return nil, err
 	}
 	if err := loadTelemetry(cfg, lookup); err != nil {
@@ -259,5 +262,10 @@ func loadWorker(cfg *Config, lookup func(string) string) error {
 		return errors.New("REMINDER_DISPATCH_INTERVAL must be a whole-second duration from 1s to 1h")
 	}
 	cfg.ReminderDispatchIntervalSeconds = int32(d / time.Second)
+	d, err = time.ParseDuration(lookup("NOTIFICATION_INTERVAL"))
+	if err != nil || d < time.Second || d > time.Hour || d%time.Second != 0 {
+		return errors.New("NOTIFICATION_INTERVAL must be a whole-second duration from 1s to 1h")
+	}
+	cfg.NotificationIntervalSeconds = int32(d / time.Second)
 	return nil
 }

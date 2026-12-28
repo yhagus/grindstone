@@ -8,6 +8,7 @@ const VARIABLES = [
   "E2E_MAILPIT_URL",
   "E2E_ADMIN_EMAIL",
   "E2E_ADMIN_PASSWORD",
+  "E2E_STORAGE_URL",
 ] as const;
 
 const missing = VARIABLES.filter((name) => !process.env[name]);
@@ -22,6 +23,7 @@ function read(name: (typeof VARIABLES)[number]): string {
 export const webUrl = read("E2E_WEB_URL");
 export const apiUrl = read("E2E_API_URL");
 export const mailpitUrl = read("E2E_MAILPIT_URL");
+export const storageUrl = read("E2E_STORAGE_URL");
 
 export type Credentials = { email: string; password: string };
 

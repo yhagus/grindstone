@@ -1,6 +1,11 @@
 /** How long to wait for more messages, so that several changes at once lead to one read. */
 const MERGE_MS = 150;
 const RETRY_MS = 10_000;
+/**
+ * How long to wait for the message about a change of the user's own. It usually comes at once, but the API tells
+ * it apart from the answer, so on a busy server it can come much later.
+ */
+const OWN_MESSAGE_MS = 2000;
 
 /**
  * The API allows 100 requests a minute for one address, which the user needs too. What messages cause may
@@ -24,7 +29,10 @@ function takeRequests(count: number): number {
 export interface LiveReading {
   /** Reads soon, once for all calls until then. */
   request(): void;
-  /** The same after a change of the user's own, which waits only for the message about it. */
+  /**
+   * The same after a change of the user's own. The message about it asks for a read too, so this waits for that
+   * one, and reads without it only when it does not come.
+   */
   requestOwn(): void;
   /** Tells that a read has begun anyway, so that the one that was requested is not needed. */
   settle(): void;
@@ -41,11 +49,13 @@ export function createLiveReading(
 ): LiveReading {
   let timer: number | undefined;
   let dueAt = Infinity;
+  let isWaitingForOwn = false;
   let isDisposed = false;
 
   function settle(): void {
     window.clearTimeout(timer);
     dueAt = Infinity;
+    isWaitingForOwn = false;
   }
 
   function schedule(delay: number): void {
@@ -69,9 +79,15 @@ export function createLiveReading(
 
   return {
     request() {
-      if (dueAt === Infinity) schedule(Math.max(MERGE_MS, takeRequests(countRequests())));
+      if (isWaitingForOwn) {
+        isWaitingForOwn = false;
+        schedule(MERGE_MS);
+      } else if (dueAt === Infinity) schedule(Math.max(MERGE_MS, takeRequests(countRequests())));
     },
-    requestOwn: () => schedule(MERGE_MS),
+    requestOwn() {
+      isWaitingForOwn = true;
+      schedule(OWN_MESSAGE_MS);
+    },
     settle,
   };
 }

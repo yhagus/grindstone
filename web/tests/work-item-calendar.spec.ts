@@ -6,7 +6,13 @@ import type { Account } from "./support/accounts";
 import { savePreferences } from "./support/preferences";
 import { createView, readView } from "./support/savedViews";
 import { submitSignInForm } from "./support/signIn";
-import { changeWorkItem, createWorkplace, readWorkItem } from "./support/workItems";
+import { expectTouchTargets } from "./support/targets";
+import {
+  changeWorkItem,
+  createManyWorkItems,
+  createWorkplace,
+  readWorkItem,
+} from "./support/workItems";
 import { addMemberWith, changeRole } from "./support/workspaceRoles";
 import { createWorkspace } from "./support/workspaces";
 
@@ -35,6 +41,9 @@ const LANGUAGES = [
     due: "Due date",
     save: "Save dates",
     weekLater: "1 week later",
+    grid: "Calendar, March 2026",
+    showMore: "Show more work items",
+    fromTo: (first: string, last: string) => `${first} to ${last}`,
     clear: "Remove dates",
     refused: "The dates of ATL-1 are not changed.",
     changed: "Somebody changed the work item in the meantime. You see its present dates.",
@@ -69,6 +78,9 @@ const LANGUAGES = [
     due: "Tenggat",
     save: "Simpan tanggal",
     weekLater: "1 minggu lebih lambat",
+    grid: "Kalender, Maret 2026",
+    showMore: "Tampilkan lebih banyak item kerja",
+    fromTo: (first: string, last: string) => `${first} sampai ${last}`,
     clear: "Hapus tanggal",
     refused: "Tanggal ATL-1 tidak diubah.",
     changed: "Seseorang mengubah item kerja ini sementara itu. Anda melihat tanggal terbarunya.",
@@ -110,7 +122,7 @@ function dayCell(page: Page, day: string): Locator {
 
 /** The bar of a work item in a week that it begins or goes on in, by the first of its days there. */
 function barOn(page: Page, day: string, title: string): Locator {
-  return dayCell(page, day).getByRole("link", { name: title, exact: true });
+  return dayCell(page, day).getByRole("link", { name: new RegExp(`^ATL-\\d+: ${title}, `) });
 }
 
 /** One of the lists beside the days, by its heading. */
@@ -200,6 +212,15 @@ for (const text of LANGUAGES) {
       await editor.getByLabel(text.due).fill("2026-04-02");
       await editor.getByRole("button", { name: text.save }).click();
       await expect(barOn(west, "2026-03-31", "Book a room")).toBeVisible();
+
+      // The buttons say what the dates are now, before anything is saved.
+      await barOn(east, "2026-03-31", "Book a room").press("F2");
+      await editor.getByRole("button", { name: text.weekLater }).click();
+      await expect(
+        editor.getByRole("status").getByText(text.fromTo("7 Apr 2026", "9 Apr 2026")),
+      ).toBeAttached();
+      await east.keyboard.press("Escape");
+      await expect(editor).toHaveCount(0);
 
       // A drag of a bar moves both dates and keeps the length.
       await drag(west, barOn(west, "2026-03-31", "Book a room"), dayCell(west, "2026-03-25"));
@@ -292,6 +313,10 @@ for (const text of LANGUAGES) {
       const { keyboard } = page;
       const heading = periodOf(page);
       await expect(heading).toHaveText(text.march);
+      await expect(page.getByRole("grid", { name: text.grid, exact: true })).toBeVisible();
+      await expect(barOn(page, "2026-03-30", "Print flyers")).toHaveAccessibleName(
+        `ATL-1: Print flyers, Pending, ${text.fromTo("30 Mar 2026", "2 Apr 2026")}`,
+      );
 
       await dayCell(page, "2026-03-14").focus();
       await expect(page.getByRole("grid").locator("[tabindex='0']")).toHaveCount(1);
@@ -440,6 +465,49 @@ for (const text of LANGUAGES) {
       await page.getByRole("main").getByRole("searchbox").press("Enter");
       await expect(day.getByRole("link")).toHaveText(["Fold"]);
       await expect(day.getByText(text.more)).toHaveCount(0);
+    });
+
+    test("keeps the focus when the last work items without dates are shown", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const { listId } = await createWorkplace(request, workspace, owner, [], () => []);
+      const titles = Array.from({ length: 60 }, (_, index) => `Task ${index + 101}`);
+      await createManyWorkItems(
+        request,
+        workspace,
+        owner,
+        titles.map((title) => ({ listId, title })),
+      );
+      const path = `/${workspace.slug}/lists/${listId}?view=calendar&date=2026-03-14&sort=title`;
+      await signInAndOpen(page, owner, text, path);
+      const undated = listOf(page, text.undated);
+      await expect(undated.getByRole("link")).toHaveCount(50);
+      await undated.getByRole("button", { name: text.showMore }).press("Enter");
+      await expect(undated.getByRole("link", { name: "Task 151" })).toBeFocused();
+      await expect(undated.getByRole("link")).toHaveCount(60);
+    });
+
+    test.describe("by touch on a tablet", () => {
+      test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } });
+
+      test("has targets for a finger that keep apart", async ({ page, request }) => {
+        const owner = await createUser(request, ["user"]);
+        const workspace = await createWorkspace(request, owner);
+        const { listId } = await createWorkplace(request, workspace, owner, [], () =>
+          ["Draft", "Review", "Print", "Fold", "Send"].map((title) => ({
+            title,
+            dueDate: "2026-03-14",
+          })),
+        );
+        const path = `/${workspace.slug}/lists/${listId}?view=calendar&date=2026-03-02`;
+        await signInAndOpen(page, owner, text, path);
+        const day = dayCell(page, "2026-03-14");
+        await expect(day.getByRole("link")).toHaveCount(2);
+        await expectTouchTargets(day.locator("a, button"));
+      });
     });
 
     test.describe("by touch on a phone", () => {

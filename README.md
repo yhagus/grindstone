@@ -984,6 +984,8 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
   add a file, which `canAdd` tells, and in an installation without object storage. Adding answers 503 `SERVICE_UNAVAILABLE` there.
 - A file counts for the quota of its workspace from the reservation on, and as long as its bytes are stored. A
   reservation that expires or fails the check stops counting at once.
+- Files stay with their work item when it moves, is archived or lies in the [Trash](#trash). Who sees them follows from the
+  work item as it is now. After a purge the [cleanup](#cleanup-of-the-object-storage) removes them, and then their room is free.
 - A reservation fails with 400 `ATTACHMENT_TYPE_NOT_ALLOWED` or `ATTACHMENT_TOO_LARGE`, and with 409 `ATTACHMENT_QUOTA_EXCEEDED` or, for
   more than 200 files of a work item, `ATTACHMENT_LIMIT`. A confirmation fails with 409 `ATTACHMENT_NOT_UPLOADED` while the
   file is not there, `ATTACHMENT_MISMATCH` for another size or type, which ends the reservation, and `ATTACHMENT_EXPIRED`.
@@ -1365,8 +1367,8 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `STORAGE_MAX_FILE_MB` | `100` | Largest attached file, 1–5000. 1 MB is 1048576 bytes |
 | `STORAGE_WORKSPACE_QUOTA_MB` | `10240` | Room for the files of each workspace, 1–1000000000 |
 | `STORAGE_ALLOWED_TYPES` | common images, PDF, text, CSV, Markdown, JSON, ZIP, office documents, MP4 and WebM | Comma-separated media types that members can attach, without wildcards. The type is what the browser says, not what the bytes hold |
-| `STORAGE_UPLOAD_EXPIRY` | `1h` | How long an upload keeps its room without a confirmation, 1s–24h |
-| `STORAGE_CLEANUP_INTERVAL` | `1h` | How often files without a use are looked for, 1s–24h. Nothing looks for them yet |
+| `STORAGE_UPLOAD_EXPIRY` | `1h` | How long an upload keeps its room without a confirmation, and how old an object without a record has to be before the [cleanup](#cleanup-of-the-object-storage) removes it, 1s–24h |
+| `STORAGE_CLEANUP_INTERVAL` | `1h` | How often files without a use are [looked for](#cleanup-of-the-object-storage), 1s–24h |
 | `STORAGE_ACCESS_KEY` | required secret for storage | Object storage access key |
 | `STORAGE_SECRET_KEY` | required secret for storage | Object storage secret key |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty (off) | OTLP/HTTP collector for traces |
@@ -1808,6 +1810,30 @@ and hands their IDs to Redis. The task locks the workspace, checks again and pur
 repeated task therefore does nothing, and a lost one is replaced in the next round. An archived project is no
 deletion and never expires. `jobs_total` counts the tasks as `trash_purge`.
 
+### Cleanup of the object storage
+
+With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for what nobody needs in the
+[object storage](#object-storage):
+
+| What | Goes when | Its room in the quota |
+| --- | --- | --- |
+| An upload that nobody confirmed, with its reservation | A minute after the reservation ended | Free since the reservation ended |
+| A confirmed file that no work item has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
+| An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` | It took none |
+
+Each file is a task in Redis that locks its record, looks again, removes the bytes and then the record. When the store
+does not answer, the record and its room stay as they are and the next round tries again. Repeated tasks do nothing.
+`jobs_total` counts the tasks as `file_reclaim` and the searches for objects without a record as `storage_sweep`.
+
+- Keep `STORAGE_UPLOAD_EXPIRY` well above `REQUEST_TIMEOUT`, and the clocks of the workers and the store in step. A
+  confirmation copies the bytes before it records them. With an expiry of a few seconds the cleanup could take a slow copy
+  for a lost one and remove the bytes of a file that is just being confirmed.
+- Give each installation a bucket of its own. The cleanup removes the files of another one, because its own database
+  does not name them. Objects outside `uploads/` and `files/` are left alone.
+- Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you
+  restore a backup, and start them when the database and the bucket belong together again. The same holds after a rollback
+  of the migration that added attachments.
+
 ### Redis and queued work
 
 The Redis container writes every change to an append-only file, so queued jobs
@@ -1819,5 +1845,5 @@ policy `volatile-lru` evicts only keys with a lifetime, which jobs do not have.
 A Redis of your own needs persistence and the policy `volatile-lru` or
 `noeviction`. A worker logs `Redis can evict queued jobs` when it finds an
 `allkeys-` policy. An evicted job is not lost, because its event returns to the
-queue, but only after five minutes. A purge returns in the next round of the cleanup.
+queue, but only after five minutes. A purge or a cleanup of the storage returns in the next round.
 

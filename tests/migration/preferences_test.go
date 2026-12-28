@@ -12,7 +12,7 @@ import (
 )
 
 // defaultPreferences is what an account has that never chose anything.
-const defaultPreferences = `{"theme":"system","accent":"indigo","density":"standard","fontSize":"medium","motion":"system",
+const defaultPreferences = `{"theme":"light","accent":"black","density":"standard","fontSize":"medium","motion":"system",
 	"sidebarAppearance":"neutral","language":"","timeZone":"","dateFormat":"medium","timeFormat":"24h","firstWeekday":"monday",
 	"singleKeyShortcuts":true}`
 
@@ -210,7 +210,7 @@ func testSimultaneousPreferences(t *testing.T, a identityAdmin) {
 }
 
 // defaultNavigation is what a member has who never arranged the sidebar.
-const defaultNavigation = `{"sidebarWidth":240,"collapsed":false,"collapsedGroups":[],"hiddenSections":[],"sectionOrder":[],"favorites":[],"expandedBranches":[]}`
+const defaultNavigation = `{"sidebarWidth":316,"collapsed":false,"collapsedGroups":[],"hiddenSections":[],"sectionOrder":[],"favorites":[],"expandedBranches":[]}`
 
 func navigationPath(workspaceID string) string { return "workspaces/" + workspaceID + "/navigation" }
 

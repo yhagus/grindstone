@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Search } from "@lucide/vue";
+
 import { navigationMessages } from "~/messages/navigation";
 
 /**
@@ -90,18 +92,22 @@ watch(
 <template>
   <div class="space-y-4 text-sm">
     <!-- A single link needs no search. -->
-    <Input
-      v-if="links.length > 1"
-      :id="searchId"
-      v-model="query"
-      type="search"
-      autocomplete="off"
-      class="h-8 touch-target"
-      :aria-label="messages.search.label"
-      :placeholder="messages.search.label"
-      @keydown.enter="openFirstResult"
-      @keydown.esc="handleEscape"
-    />
+    <div v-if="links.length > 1" class="relative">
+      <Search
+        class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      /><Input
+        :id="searchId"
+        v-model="query"
+        type="search"
+        autocomplete="off"
+        class="h-7 touch-target rounded-full border-[color:var(--sidebar-input,var(--input))] bg-background pl-8 shadow-rest"
+        :aria-label="messages.search.label"
+        :placeholder="messages.search.placeholder"
+        @keydown.enter="openFirstResult"
+        @keydown.esc="handleEscape"
+      />
+    </div>
 
     <template v-if="search">
       <p role="status" :class="results.length > 0 ? 'sr-only' : 'px-2 text-muted-foreground'">

@@ -21,6 +21,14 @@ export const NAVIGATION_LANGUAGES = [
     overview: "Overview",
     createWorkspace: "Create a workspace",
     home: "Home",
+    work: "Work items",
+    project: "Project",
+    projects: "Projects",
+    workflows: "Workflows",
+    itemSettings: "Work item settings",
+    fields: "Custom fields",
+    trash: "Trash",
+
     members: "Members",
     roles: "Roles",
     access: "Access",
@@ -68,6 +76,14 @@ export const NAVIGATION_LANGUAGES = [
     overview: "Ikhtisar",
     createWorkspace: "Buat ruang kerja baru",
     home: "Beranda",
+    work: "Item kerja",
+    project: "Proyek",
+    projects: "Proyek",
+    workflows: "Alur kerja",
+    itemSettings: "Pengaturan item kerja",
+    fields: "Bidang khusus",
+    trash: "Sampah",
+
     members: "Anggota",
     roles: "Peran",
     access: "Akses",
@@ -109,7 +125,7 @@ interface Place {
   title: string;
   breadcrumbs: string[];
   /** The highlighted link of the navigation. */
-  current: string;
+  current: string | null;
 }
 
 /** Expects that the title, the breadcrumbs and the highlighted link name the same page. */
@@ -125,7 +141,7 @@ export async function expectPlace(page: Page, place: Place, text: Text): Promise
     .filter({ visible: true })
     .getByRole("link")
     .and(page.locator("[aria-current=page]"));
-  await expect(highlighted).toHaveText([place.current]);
+  await expect(highlighted).toHaveText(place.current ? [place.current] : []);
 }
 
 export function sidebarEdge(page: Page, text: Text = ENGLISH): Locator {
@@ -135,10 +151,10 @@ export function sidebarEdge(page: Page, text: Text = ENGLISH): Locator {
 /** Expects the sidebar and what it leaves for the page to be as wide as the user chose. */
 export async function expectSidebarWidth(page: Page, width: number): Promise<void> {
   await expect(sidebarEdge(page)).toHaveAttribute("aria-valuenow", String(width));
-  // The page keeps 32 pixels between the sidebar and its text.
+  // The page keeps 6 pixels at the window edge and 16 pixels inside the canvas.
   await expect
     .poll(async () => (await page.getByRole("main").boundingBox())?.x)
-    .toBeCloseTo(width + 32, 0);
+    .toBeCloseTo(width + 22, 0);
 }
 
 /** Lists the links, buttons and fields in `region` that are smaller than 44 by 44 pixels. */

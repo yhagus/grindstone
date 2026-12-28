@@ -11,7 +11,7 @@ export type SidebarScope = string;
  */
 export type SidebarState = components["schemas"]["v1Navigation"];
 
-export const SIDEBAR_WIDTH = { least: 200, most: 480, step: 20, initial: 240 } as const;
+export const SIDEBAR_WIDTH = { least: 200, most: 480, step: 20, initial: 316 } as const;
 
 /** The most that the API takes. */
 export const MOST_FAVORITES = 50;

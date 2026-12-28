@@ -128,7 +128,7 @@ watch(matches, keepHighlight);
               :value="command.id"
               :disabled="command.isCurrent"
               :aria-busy="command.id === checkingId"
-              class="flex touch-target cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 outline-none aria-disabled:cursor-default aria-disabled:opacity-60 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+              class="flex touch-target cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 outline-none aria-disabled:cursor-default aria-disabled:opacity-60 data-highlighted:bg-theme-subtle data-highlighted:text-theme-text"
               @select.prevent="emit('run', command)"
             >
               <LoaderCircle

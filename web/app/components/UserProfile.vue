@@ -31,7 +31,7 @@ const details = computed(() => {
 
 <template>
   <section :aria-labelledby="headingId" class="space-y-4">
-    <h2 :id="headingId" class="text-xl font-semibold">{{ messages.profile.title }}</h2>
+    <h2 :id="headingId" class="text-base font-semibold">{{ messages.profile.title }}</h2>
 
     <template v-if="error">
       <Alert variant="destructive">
@@ -41,11 +41,11 @@ const details = computed(() => {
       <Button @click="refresh()">{{ common.tryAgain }}</Button>
     </template>
 
-    <dl v-else-if="profile" class="divide-y border-y">
+    <dl v-else-if="profile" class="divide-y border-y text-sm">
       <div
         v-for="{ term, description } in details"
         :key="term"
-        class="grid gap-1 py-4 sm:grid-cols-[12rem_1fr] sm:gap-6"
+        class="grid gap-1 py-3 sm:grid-cols-[12rem_1fr] sm:gap-6"
       >
         <dt class="text-muted-foreground">{{ term }}</dt>
         <dd class="font-medium wrap-anywhere">{{ description }}</dd>

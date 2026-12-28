@@ -96,7 +96,7 @@ const { name: nameError, address: addressError, problem } = useWorkspaceFormErro
       >
         {{ isSubmitting ? messages.settings.submitting : messages.settings.submit }}
       </Button>
-      <p v-if="isSaved" role="status" class="text-sm">{{ messages.settings.saved }}</p>
+      <p v-if="isSaved" role="status" class="text-sm text-success">{{ messages.settings.saved }}</p>
     </form>
   </section>
 </template>

@@ -22,6 +22,7 @@ const isArchived = computed(() => findArchivedProject(props.tree, props.list) !=
   <Button
     v-else-if="canCreate"
     type="button"
+    variant="outline"
     class="touch-target"
     aria-haspopup="dialog"
     @click="openCreation({ listId: list.id })"

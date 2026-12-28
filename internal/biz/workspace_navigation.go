@@ -22,7 +22,7 @@ type WorkspaceNavigation struct {
 
 // DefaultNavigation returns the navigation of a member who never saved any.
 func DefaultNavigation() WorkspaceNavigation {
-	return WorkspaceNavigation{SidebarWidth: 240, CollapsedGroups: []string{}, HiddenSections: []string{}, SectionOrder: []string{}, Favorites: []Favorite{}, ExpandedBranches: []string{}}
+	return WorkspaceNavigation{SidebarWidth: 316, CollapsedGroups: []string{}, HiddenSections: []string{}, SectionOrder: []string{}, Favorites: []Favorite{}, ExpandedBranches: []string{}}
 }
 
 // FavoriteType says what a favorite points to.

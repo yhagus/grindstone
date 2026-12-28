@@ -14,7 +14,7 @@ const model = defineModel<Value>({ required: true });
     data-slot="native-select"
     :class="
       cn(
-        'h-9 touch-target min-w-0 rounded-md border border-input bg-background px-2 text-sm shadow-xs disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive',
+        'h-7 touch-target min-w-0 rounded-md border border-input bg-background px-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive',
         props.class,
       )
     "

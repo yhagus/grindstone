@@ -15,11 +15,11 @@ const messages = useMessages(navigationMessages);
     <li
       v-for="link in links"
       :key="link.id"
-      class="group/link flex items-center rounded-md hover:bg-accent has-aria-[current=page]:bg-accent"
+      class="group/link flex min-h-7 items-center rounded-md hover:bg-accent has-aria-[current=page]:bg-secondary"
     >
       <NuxtLink
         :to="link.path"
-        class="flex touch-target min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-1.5 font-medium aria-[current=page]:text-accent-foreground"
+        class="flex touch-target min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-muted-foreground aria-[current=page]:text-foreground"
       >
         <component
           :is="link.icon"
@@ -37,7 +37,7 @@ const messages = useMessages(navigationMessages);
       <button
         v-if="favoriteIds"
         type="button"
-        class="grid size-8 touch-target shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground data-[pinned=true]:text-primary md:pointer-fine:not-any-pointer-coarse:data-[pinned=false]:not-focus-visible:not-group-hover/link:opacity-0"
+        class="grid size-7 touch-target shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground data-[pinned=true]:text-primary md:pointer-fine:not-any-pointer-coarse:data-[pinned=false]:not-focus-visible:not-group-hover/link:opacity-0"
         :aria-label="
           favoriteIds.includes(link.id)
             ? messages.favorites.remove(link.label)

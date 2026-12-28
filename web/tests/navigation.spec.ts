@@ -58,15 +58,21 @@ for (const text of NAVIGATION_LANGUAGES) {
       await page.getByRole("main").getByRole("link", { name: "Atlas" }).click();
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
+        text.work,
+        text.projects,
         text.members,
         text.roles,
+        text.workflows,
+        text.itemSettings,
+        text.fields,
         text.access,
         text.settings,
+        text.trash,
       ]);
       await expectPlace(page, home, text);
       await navigation.getByRole("link", { name: text.members }).click();
       await expectPlace(page, members, text);
-      await navigation.getByRole("link", { name: text.settings }).click();
+      await navigation.getByRole("link", { name: text.settings, exact: true }).click();
       await expect(page).toHaveURL(`/${slug}/settings`);
       await expectPlace(page, settings, text);
 
@@ -78,7 +84,7 @@ for (const text of NAVIGATION_LANGUAGES) {
       await page.reload();
       await expect(page).toHaveURL(`/${slug}/settings`);
       await expectPlace(page, settings, text);
-      await expect(page.getByRole("heading", { name: text.settings })).toBeVisible();
+      await expect(page.getByRole("heading", { name: text.settings, exact: true })).toBeVisible();
 
       await page
         .getByRole("navigation", { name: text.breadcrumbs })
@@ -131,7 +137,7 @@ for (const text of NAVIGATION_LANGUAGES) {
       await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
       await expect(
         page.getByRole("navigation", { name: text.staffNavigation }).getByRole("link"),
-      ).toHaveText([text.home, text.members, text.access]);
+      ).toHaveText([text.home, text.work, text.projects, text.members, text.access, text.trash]);
 
       await page.goto("/admin/users");
       await expect(page).toHaveURL("/");
@@ -149,7 +155,7 @@ for (const text of NAVIGATION_LANGUAGES) {
       // Until the workspace has opened, another sidebar is in its place.
       await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
       const edge = sidebarEdge(page, text);
-      await expect(edge).toHaveAttribute("aria-valuenow", "240");
+      await expect(edge).toHaveAttribute("aria-valuenow", "316");
 
       const box = await edge.boundingBox();
       if (!box) throw new Error("The sidebar has no edge.");
@@ -160,14 +166,14 @@ for (const text of NAVIGATION_LANGUAGES) {
       await page.mouse.move(x + 60, y);
       await page.mouse.up();
       await page.mouse.move(x + 200, y);
-      await expect(edge).toHaveAttribute("aria-valuenow", "300");
+      await expect(edge).toHaveAttribute("aria-valuenow", "376");
 
       await edge.focus();
       await page.keyboard.press("ArrowRight");
-      await expect(edge).toHaveAttribute("aria-valuenow", "320");
+      await expect(edge).toHaveAttribute("aria-valuenow", "396");
       await page.keyboard.press("ArrowLeft");
       await page.keyboard.press("ArrowLeft");
-      await expect(edge).toHaveAttribute("aria-valuenow", "280");
+      await expect(edge).toHaveAttribute("aria-valuenow", "356");
       await page.keyboard.press("End");
       await expect(edge).toHaveAttribute("aria-valuenow", "480");
       await page.keyboard.press("ArrowRight");
@@ -186,7 +192,7 @@ for (const text of NAVIGATION_LANGUAGES) {
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await expect(navigation).toBeHidden();
-      expect((await page.getByRole("main").boundingBox())?.width).toBe(1280 - 64);
+      expect((await page.getByRole("main").boundingBox())?.width).toBe(1280 - 44);
       await page.reload();
       await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
       await expect(navigation).toBeHidden();
@@ -207,19 +213,27 @@ for (const text of NAVIGATION_LANGUAGES) {
         await submitSignInForm(page, owner, text);
         await expect(frequent.getByRole("link")).toHaveText([
           text.home,
+          text.work,
+          text.projects,
           text.members,
-          text.settings,
         ]);
 
         await page.getByRole("button", { name: text.menu }).tap();
         await expect(drawer.getByRole("navigation").getByRole("link")).toHaveText([
+          text.project,
           text.home,
+          text.work,
+          text.projects,
           text.members,
           text.roles,
+          text.workflows,
+          text.itemSettings,
+          text.fields,
           text.access,
           text.settings,
+          text.trash,
         ]);
-        await drawer.getByRole("link", { name: text.settings }).tap();
+        await drawer.getByRole("link", { name: text.settings, exact: true }).tap();
         await expect(drawer).toBeHidden();
         await expect(page).toHaveURL(`/${slug}/settings`);
         await expectPlace(
@@ -227,7 +241,7 @@ for (const text of NAVIGATION_LANGUAGES) {
           {
             title: text.settings,
             breadcrumbs: ["Atlas", text.management, text.settings],
-            current: text.settings,
+            current: null,
           },
           text,
         );
@@ -300,18 +314,18 @@ test("keeps a width for each of two workspaces and for administration", async ({
   await sidebarEdge(page).press("End");
   await expectSidebarWidth(page, 480);
   await sidebarEdge(other).press("ArrowRight");
-  await expectSidebarWidth(other, 260);
+  await expectSidebarWidth(other, 336);
 
   await page.reload();
   await expectSidebarWidth(page, 480);
   await switchTo(page, "Borealis");
   await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
-  await expectSidebarWidth(page, 260);
+  await expectSidebarWidth(page, 336);
   await switchTo(page, "Atlas");
   await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
   await expectSidebarWidth(page, 480);
   await page.goto("/");
-  await expectSidebarWidth(page, 240);
+  await expectSidebarWidth(page, 316);
 });
 
 test("resizes the sidebar by touch", async ({ browser, request }) => {
@@ -334,7 +348,7 @@ test("resizes the sidebar by touch", async ({ browser, request }) => {
   await touch("touchMove", [{ x: x + 50, y }]);
   await touch("touchEnd", []);
 
-  await expectSidebarWidth(page, 290);
+  await expectSidebarWidth(page, 366);
   await context.close();
 });
 
@@ -403,7 +417,7 @@ test("takes the settings from a former owner who returns to the tab", async ({ p
   const save = page.getByRole("button", { name: "Save changes" });
   const settings = page
     .getByRole("navigation", { name: "Staff navigation" })
-    .getByRole("link", { name: "Settings" });
+    .getByRole("link", { name: "Settings", exact: true });
   await expect(save).toBeVisible();
   await expect(settings).toBeVisible();
 

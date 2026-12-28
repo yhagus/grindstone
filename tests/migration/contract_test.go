@@ -149,7 +149,7 @@ var (
 		"total": integer, "page": integer, "limit": integer,
 	})
 	preferencesView = object(map[string]shape{
-		"theme": oneOf("system", "light", "dark"), "accent": oneOf("indigo", "violet", "blue", "teal", "green", "orange", "rose"),
+		"theme": oneOf("system", "light", "dark"), "accent": oneOf("black", "indigo", "violet", "blue", "teal", "green", "orange", "rose"),
 		"density": oneOf("compact", "standard", "comfortable"), "fontSize": oneOf("small", "medium", "large"),
 		"motion": oneOf("system", "reduced"), "sidebarAppearance": oneOf("neutral", "accent"),
 		"language": oneOf("", "en", "id"), "timeZone": text, "dateFormat": oneOf("medium", "dmy", "mdy", "iso"),
@@ -460,7 +460,7 @@ var operations = map[string]operation{
 	"PreferencesService_GetPreferences": {method: "GET", path: "/api/v1/auth/me/preferences", status: 200, reply: preferencesView},
 	"PreferencesService_UpdatePreferences": {method: "PATCH", path: "/api/v1/auth/me/preferences", status: 200, reply: preferencesView,
 		request: object(map[string]shape{
-			"theme?": oneOf("system", "light", "dark"), "accent?": oneOf("indigo", "violet", "blue", "teal", "green", "orange", "rose"),
+			"theme?": oneOf("system", "light", "dark"), "accent?": oneOf("black", "indigo", "violet", "blue", "teal", "green", "orange", "rose"),
 			"density?": oneOf("compact", "standard", "comfortable"), "fontSize?": oneOf("small", "medium", "large"),
 			"motion?": oneOf("system", "reduced"), "sidebarAppearance?": oneOf("neutral", "accent"),
 			"language?": oneOf("", "en", "id"), "timeZone?": text, "dateFormat?": oneOf("medium", "dmy", "mdy", "iso"),

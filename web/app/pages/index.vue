@@ -11,9 +11,9 @@ const profile = useLoadedProfile();
 </script>
 
 <template>
-  <div class="space-y-8">
+  <div class="max-w-5xl space-y-7">
     <div class="flex flex-wrap items-center justify-between gap-4">
-      <h1 class="text-3xl font-semibold tracking-tight">{{ messages.staff.title }}</h1>
+      <h1 class="text-2xl font-semibold tracking-tight">{{ messages.staff.title }}</h1>
       <SignOutButton />
     </div>
     <template v-if="profile">

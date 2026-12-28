@@ -41,7 +41,7 @@ message Preferences {
 message GetPreferencesRequest {}
 message UpdatePreferencesRequest {
   optional string theme = 1 [(buf.validate.field).string = {in: ["system", "light", "dark"]}];
-  optional string accent = 2 [(buf.validate.field).string = {in: ["indigo", "violet", "blue", "teal", "green", "orange", "rose"]}];
+  optional string accent = 2 [(buf.validate.field).string = {in: ["black", "indigo", "violet", "blue", "teal", "green", "orange", "rose"]}];
   optional string density = 3 [(buf.validate.field).string = {in: ["compact", "standard", "comfortable"]}];
   optional string font_size = 4 [(buf.validate.field).string = {in: ["small", "medium", "large"]}];
   optional string motion = 5 [(buf.validate.field).string = {in: ["system", "reduced"]}];

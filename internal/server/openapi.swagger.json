@@ -11555,6 +11555,7 @@
         "accent": {
           "type": "string",
           "enum": [
+            "black",
             "indigo",
             "violet",
             "blue",
@@ -12802,6 +12803,7 @@
         "accent": {
           "type": "string",
           "enum": [
+            "black",
             "indigo",
             "violet",
             "blue",

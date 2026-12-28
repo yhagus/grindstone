@@ -1696,7 +1696,7 @@ openapiOptions:
     - field: api.auth.v1.UpdatePreferencesRequest.theme
       option: *theme
     - field: api.auth.v1.Preferences.accent
-      option: &accent {description: "The color of primary controls.", enum: [indigo, violet, blue, teal, green, orange, rose]}
+      option: &accent {description: "The color of primary controls.", enum: [black, indigo, violet, blue, teal, green, orange, rose]}
     - field: api.auth.v1.UpdatePreferencesRequest.accent
       option: *accent
     - field: api.auth.v1.Preferences.density

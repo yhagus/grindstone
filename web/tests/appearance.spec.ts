@@ -8,7 +8,7 @@ import { readHiddenWidth } from "./support/preferences";
 import { submitSignInForm } from "./support/signIn";
 
 const LIGHT = "rgb(255, 255, 255)";
-const DARK = "rgb(10, 10, 10)";
+const DARK = "rgb(17, 17, 17)";
 
 /** The color behind the page, as the browser paints it. */
 function readBackground(page: Page): Promise<string> {
@@ -63,7 +63,11 @@ test.describe("on a form with validation errors", () => {
 
     await test.step("theme", async () => {
       expect(await readBackground(page)).toBe(LIGHT);
+      await expect(submit).toHaveCSS("background-color", "rgb(32, 32, 32)");
+      await expect(email).toHaveCSS("border-color", "rgb(198, 42, 47)");
       await page.emulateMedia({ colorScheme: "dark" });
+      expect(await readBackground(page)).toBe(LIGHT);
+      await choose(page, "Theme", "System");
       expect(await readBackground(page)).toBe(DARK);
       await choose(page, "Theme", "Light");
       expect(await readBackground(page)).toBe(LIGHT);
@@ -75,28 +79,28 @@ test.describe("on a form with validation errors", () => {
     });
 
     await test.step("density", async () => {
-      await expect(email).toHaveCSS("height", "36px");
+      await expect(email).toHaveCSS("height", "28px");
       await choose(page, "Density", "Compact");
-      await expect(email).toHaveCSS("height", "31.5px");
+      await expect(email).toHaveCSS("height", "24.5px");
       await choose(page, "Density", "Comfortable");
-      await expect(email).toHaveCSS("height", "40.5px");
+      await expect(email).toHaveCSS("height", "31.5px");
       await choose(page, "Density", "Standard");
-      await expect(email).toHaveCSS("height", "36px");
+      await expect(email).toHaveCSS("height", "28px");
     });
 
     await test.step("font size", async () => {
-      expect(await readStyle(label, "font-family")).toMatch(/^"Inter Variable"/);
-      await expect(label).toHaveCSS("font-size", "14px");
+      expect(await readStyle(label, "font-family")).toMatch(/system-ui/);
+      await expect(label).toHaveCSS("font-size", "12px");
       await choose(page, "Font size", "Small");
-      await expect(label).toHaveCSS("font-size", "13.125px");
+      await expect(label).toHaveCSS("font-size", "11.25px");
       await choose(page, "Font size", "Large");
-      await expect(label).toHaveCSS("font-size", "15.75px");
+      await expect(label).toHaveCSS("font-size", "13.5px");
       await choose(page, "Font size", "Medium");
-      await expect(label).toHaveCSS("font-size", "14px");
+      await expect(label).toHaveCSS("font-size", "12px");
     });
 
     await test.step("motion", async () => {
-      await expect(submit).toHaveCSS("transition-duration", "0.15s");
+      await expect(submit).toHaveCSS("transition-duration", "0.2s");
       await page.emulateMedia({ reducedMotion: "reduce" });
       await expect(submit).toHaveCSS("transition-duration", "0s");
       await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -150,7 +154,7 @@ for (const theme of ["Light", "Dark"]) {
 
     await pressInDialog("Enter", choices.getByRole("button", { name: "Close" }));
     await pressInDialog("Tab", option("Theme", theme));
-    await pressInDialog("Tab", option("Accent color", "Indigo"));
+    await pressInDialog("Tab", option("Accent color", "Black"));
     await pressInDialog("Tab", option("Density", "Standard"));
     await pressInDialog("ArrowRight", option("Density", "Comfortable"));
     await expect(option("Density", "Comfortable")).toBeChecked();
@@ -240,6 +244,6 @@ test("falls back to the defaults for stored choices that it does not know", asyn
 
   expect(await readBackground(page)).toBe(LIGHT);
   await page.getByRole("button", { name: "Preferences" }).click();
-  await expect(page.getByRole("radio", { name: "System", exact: true })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Light", exact: true })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Compact" })).toBeChecked();
 });

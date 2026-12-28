@@ -488,7 +488,7 @@ setPreferences({ theme: "dark" });
 - Colors come from the tokens in `main.css`, each as `light-dark(<light>, <dark>)`. `--primary` is the accent color, with a value for each `data-accent`. `--sidebar` is behind the sidebar. Text needs a contrast of 4.5:1. Borders of controls, which use `--input`, and the outline of the focus need 3:1. `findFaintParts` in `tests/support/contrast.ts` measures a page.
 - The outline of the focus is set once for all elements. Do not replace it in a component.
 - `dark:` and `motion-reduce:` follow the choice as well as the system setting.
-- Inter is part of the build. No font comes from another server.
+- The interface uses system fonts.
 
 ## Browser tests
 

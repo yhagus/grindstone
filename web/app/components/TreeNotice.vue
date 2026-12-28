@@ -58,36 +58,35 @@ const texts = computed(() => {
 
 <template>
   <p role="status" class="sr-only">{{ announcement }}</p>
-  <Alert
-    v-if="texts"
-    variant="destructive"
-    class="pr-14"
-    :class="
-      isInline ? 'relative' : 'fixed top-16 right-4 z-40 w-[calc(100%-2rem)] max-w-sm shadow-md'
-    "
-  >
-    <CircleAlert aria-hidden="true" />
-    <AlertTitle class="line-clamp-none wrap-anywhere">{{ texts.title }}</AlertTitle>
-    <AlertDescription class="space-y-2">
-      <p>{{ texts.detail }}</p>
-      <Button
-        v-if="problem?.kind === 'not-refreshed'"
-        variant="outline"
-        size="sm"
-        class="touch-target text-foreground"
-        @click="reload"
-      >
-        {{ common.tryAgain }}
-      </Button>
-    </AlertDescription>
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      class="absolute top-2 right-2 touch-target text-foreground"
-      :aria-label="common.close"
-      @click="clearNotice"
+  <Teleport v-if="texts" to="#notices" :disabled="isInline">
+    <Alert
+      variant="destructive"
+      class="pr-14"
+      :class="isInline ? 'relative' : 'border-0 shadow-menu'"
     >
-      <X aria-hidden="true" />
-    </Button>
-  </Alert>
+      <CircleAlert aria-hidden="true" />
+      <AlertTitle class="line-clamp-none wrap-anywhere">{{ texts.title }}</AlertTitle>
+      <AlertDescription class="space-y-2">
+        <p>{{ texts.detail }}</p>
+        <Button
+          v-if="problem?.kind === 'not-refreshed'"
+          variant="outline"
+          size="sm"
+          class="touch-target text-foreground"
+          @click="reload"
+        >
+          {{ common.tryAgain }}
+        </Button>
+      </AlertDescription>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        class="absolute top-2 right-2 touch-target text-foreground"
+        :aria-label="common.close"
+        @click="clearNotice"
+      >
+        <X aria-hidden="true" />
+      </Button>
+    </Alert>
+  </Teleport>
 </template>

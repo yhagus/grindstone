@@ -9,6 +9,7 @@ export const preferenceMessages = defineMessages({
     accent: {
       name: "Accent color",
       options: {
+        black: "Black",
         indigo: "Indigo",
         violet: "Violet",
         blue: "Blue",
@@ -59,6 +60,7 @@ export const preferenceMessages = defineMessages({
     accent: {
       name: "Warna aksen",
       options: {
+        black: "Hitam",
         indigo: "Nila",
         violet: "Ungu",
         blue: "Biru",

@@ -408,8 +408,8 @@ session but no choice of an identity. Without a saved choice a field has its def
 
 | Field | Values, the default first |
 | --- | --- |
-| `theme` | `system`, `light`, `dark` |
-| `accent` | `indigo`, `violet`, `blue`, `teal`, `green`, `orange`, `rose` |
+| `theme` | `light`, `system`, `dark` |
+| `accent` | `black`, `indigo`, `violet`, `blue`, `teal`, `green`, `orange`, `rose` |
 | `density` | `standard`, `compact`, `comfortable` |
 | `fontSize` | `medium`, `small`, `large` |
 | `motion` | `system`, `reduced` |
@@ -538,7 +538,7 @@ navigation of their own in each workspace, which ends with the membership.
 
 | Field | Default | Rules |
 | --- | --- | --- |
-| `sidebarWidth` | `240` | 200 to 480 CSS pixels |
+| `sidebarWidth` | `316` | 200 to 480 CSS pixels |
 | `collapsed` | `false` | |
 | `collapsedGroups`, `hiddenSections`, `sectionOrder` | `[]` | Up to 100 different names each, which the web application chooses: up to 64 letters, digits, `.`, `_`, `:` and `-` |
 | `favorites` | `[]` | Up to 50 different `{"type": "destination", "id": "home"}`, in the order of the member. The other types are `project`, `folder` and `list`, with a UUID as the ID |

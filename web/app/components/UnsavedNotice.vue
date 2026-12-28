@@ -41,11 +41,8 @@ function handleRevert(): void {
 <template>
   <Alert
     v-if="hasProblem && !isDismissed"
-    :class="
-      isInline
-        ? undefined
-        : 'fixed right-4 bottom-20 z-40 w-[calc(100%-2rem)] max-w-sm border-input pr-14 shadow-md md:bottom-4'
-    "
+    variant="warning"
+    :class="isInline ? undefined : 'border-0 pr-14 shadow-menu'"
   >
     <CircleAlert aria-hidden="true" />
     <AlertDescription class="text-foreground">

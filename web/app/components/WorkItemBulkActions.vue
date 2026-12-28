@@ -96,7 +96,7 @@ function finishTask(result: TaskOutcome): void {
     role="group"
     :aria-label="messages.selection.title"
     class="flex flex-wrap items-center gap-x-4 gap-y-2 bg-background py-2 text-sm"
-    :class="{ 'sticky top-14 z-5 border-b': chosen.length > 0 }"
+    :class="{ 'sticky top-(--bar-height) z-5 border-b': chosen.length > 0 }"
   >
     <div v-if="selectable.length > 0" class="flex items-center gap-2">
       <Checkbox :id="pageId" v-model="isPageChosen" />

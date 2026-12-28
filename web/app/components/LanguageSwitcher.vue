@@ -9,7 +9,7 @@ const id = useId();
 <template>
   <div>
     <label :for="id" class="sr-only">{{ messages.language }}</label>
-    <NativeSelect :id="id" :model-value="locale" class="h-8" @update:model-value="setLocale">
+    <NativeSelect :id="id" :model-value="locale" @update:model-value="setLocale">
       <option v-for="(name, code) in LOCALE_NAMES" :key="code" :value="code" :lang="code">
         {{ name }}
       </option>

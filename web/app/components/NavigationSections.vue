@@ -23,7 +23,7 @@ const idPrefix = useId();
     <button
       v-if="title"
       type="button"
-      class="flex touch-target w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+      class="flex touch-target min-h-7 w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground"
       :aria-expanded="!collapsedGroups.includes(id)"
       :aria-controls="`${idPrefix}-${id}`"
       @click="emit('toggle', id)"
@@ -31,7 +31,7 @@ const idPrefix = useId();
       {{ title }}
       <ChevronDown
         aria-hidden="true"
-        class="size-3.5 shrink-0 transition-transform"
+        class="size-4 shrink-0 transition-transform"
         :class="{ '-rotate-90': collapsedGroups.includes(id) }"
       />
     </button>

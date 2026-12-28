@@ -175,7 +175,7 @@ for (const text of LANGUAGES) {
       await closePreferences(page);
       const notice = page.getByRole("alert");
       await expect(notice).toContainText(text.unsaved);
-      expect((await readPreferences(request, account)).theme).toBe("system");
+      expect((await readPreferences(request, account)).theme).toBe("light");
       await notice.getByRole("button", { name: text.tryAgain }).click();
       await expect(notice).toBeVisible();
 
@@ -311,17 +311,17 @@ test("shows and saves nothing of the previous user of the device", async ({ page
   await openUserMenu(page);
   await page.getByRole("banner").getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await page.evaluate(() => Object.keys(localStorage).join())).not.toContain("account:");
 
   await page.unroute(PREFERENCES_URL);
   await submitSignInForm(page, second);
   await expect(page.getByRole("heading", { name: "Staff dashboard" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
-  await expect(page.locator("html")).toHaveAttribute("data-accent", "indigo");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("html")).toHaveAttribute("data-accent", "black");
   await expect(page.getByRole("alert")).toHaveCount(0);
   const { theme, accent } = await readPreferences(request, second);
-  expect({ theme, accent }).toEqual({ theme: "system", accent: "indigo" });
+  expect({ theme, accent }).toEqual({ theme: "light", accent: "black" });
 });
 
 test("paints the choices of the account first after a reload", async ({ page, request }) => {
@@ -414,10 +414,11 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/login");
     await submitSignInForm(page, account);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.getByRole("heading", { name: "Staff dashboard" })).toBeVisible();
     // A primary button of the page, beside links, borders and the sidebar.
     await page.evaluate(() => window.useNuxtApp().$router.push("/forgot-password"));
     const submit = page.getByRole("button", { name: "Send reset link" });
-    const accents = ["Indigo", "Violet", "Blue", "Teal", "Green", "Orange", "Rose"];
+    const accents = ["Black", "Indigo", "Violet", "Blue", "Teal", "Green", "Orange", "Rose"];
 
     for (const accent of accents) {
       await page.getByRole("button", { name: "Preferences" }).click();
@@ -430,7 +431,7 @@ for (const theme of ["light", "dark"] as const) {
       await submit.focus();
       expect(await findFaintParts(page), accent).toEqual([]);
       await submit.hover();
-      await expect(submit).toHaveCSS("transition-duration", "0.15s");
+      await expect(submit).toHaveCSS("transition-duration", "0.2s");
       await expect.poll(() => findFaintParts(page), accent).toEqual([]);
       await page.mouse.move(0, 0);
 

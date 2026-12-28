@@ -42,7 +42,7 @@ const { isExpanded, close, handleEscape, handleFocusOut } = useDropdown(menu, to
 
     <div
       :id="contentId"
-      class="absolute right-0 z-10 mt-2 w-56 rounded-md border bg-popover p-2 text-sm text-popover-foreground shadow-md"
+      class="menu-surface absolute right-0 z-10 mt-2 w-56 rounded-2xl bg-popover p-2 text-sm text-popover-foreground shadow-menu"
       :class="{ hidden: !isExpanded }"
     >
       <CreateWorkItemButton v-if="canCreate" @open="close" />

@@ -28,6 +28,13 @@ const LANGUAGES = [
     navigation: "Staff navigation",
     menu: "Menu",
     home: "Home",
+    work: "Work items",
+    projects: "Projects",
+    workflows: "Workflows",
+    itemSettings: "Work item settings",
+    fields: "Custom fields",
+    trash: "Trash",
+
     members: "Members",
     roles: "Roles",
     access: "Access",
@@ -41,7 +48,8 @@ const LANGUAGES = [
     addSettings: "Add Settings to favorites",
     removeMembers: "Remove Members from favorites",
     removeSettings: "Remove Settings from favorites",
-    noFavorites: "No favorites yet. Press the star beside a screen in the sidebar to add it.",
+    noFavorites:
+      "No favorites yet. Press the star beside a screen in the sidebar to add it, or use the menu beside a project, folder or list.",
     search: "Search navigation",
     results: "Search results",
     nothing: "Nothing matches “xyz”.",
@@ -63,6 +71,13 @@ const LANGUAGES = [
     navigation: "Navigasi Staf",
     menu: "Menu",
     home: "Beranda",
+    work: "Item kerja",
+    projects: "Proyek",
+    workflows: "Alur kerja",
+    itemSettings: "Pengaturan item kerja",
+    fields: "Bidang khusus",
+    trash: "Sampah",
+
     members: "Anggota",
     roles: "Peran",
     access: "Akses",
@@ -77,7 +92,7 @@ const LANGUAGES = [
     removeMembers: "Hapus Anggota dari favorit",
     removeSettings: "Hapus Pengaturan dari favorit",
     noFavorites:
-      "Belum ada favorit. Tekan bintang di samping sebuah layar di bilah sisi untuk menambahkannya.",
+      "Belum ada favorit. Tekan bintang di samping sebuah layar di bilah sisi untuk menambahkannya, atau gunakan menu di samping proyek, folder, atau daftar.",
     search: "Cari navigasi",
     results: "Hasil pencarian",
     nothing: "Tidak ada yang cocok dengan “xyz”.",
@@ -163,6 +178,7 @@ for (const text of LANGUAGES) {
         .toEqual({
           sidebarWidth: 480,
           collapsed: false,
+          expandedBranches: [],
           collapsedGroups: ["management"],
           hiddenSections: ["team"],
           sectionOrder: ["management", "team"],
@@ -192,9 +208,15 @@ for (const text of LANGUAGES) {
       const navigation = page.getByRole("navigation", { name: text.navigation });
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
+        text.work,
+        text.projects,
         text.roles,
+        text.workflows,
+        text.itemSettings,
+        text.fields,
         text.access,
         text.settings,
+        text.trash,
       ]);
 
       const search = navigation.getByRole("searchbox", { name: text.search });
@@ -203,9 +225,15 @@ for (const text of LANGUAGES) {
       await search.press("Escape");
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
+        text.work,
+        text.projects,
         text.roles,
+        text.workflows,
+        text.itemSettings,
+        text.fields,
         text.access,
         text.settings,
+        text.trash,
       ]);
       await search.fill(text.members.toUpperCase().slice(0, 4));
       await expect(linksOf(navigation, text.results)).toHaveText([text.members]);
@@ -219,10 +247,16 @@ for (const text of LANGUAGES) {
       await page.keyboard.press("Escape");
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
+        text.work,
+        text.projects,
         text.members,
         text.roles,
+        text.workflows,
+        text.itemSettings,
+        text.fields,
         text.access,
         text.settings,
+        text.trash,
       ]);
     });
 
@@ -253,7 +287,7 @@ for (const text of LANGUAGES) {
       await changeRole(request, workspace, owner, role.name, { permissions: [] });
       await returnToTab(page);
       await expect(favorites).toHaveText([text.access]);
-      await expect(linksOf(navigation, text.management)).toHaveText([text.access]);
+      await expect(linksOf(navigation, text.management)).toHaveText([text.access, text.trash]);
       await page.reload();
       await expect(favorites).toHaveText([text.access]);
 
@@ -348,13 +382,13 @@ test("keeps the sidebars of two workspaces apart on every device", async ({
   await navigation.getByRole("button", { name: "Add Members to favorites" }).click();
   await switchTo(page, "Borealis");
   await expect(page.getByRole("heading", { name: "Borealis" })).toBeVisible();
-  await expectSidebarWidth(page, 240);
+  await expectSidebarWidth(page, 316);
   await expect(navigation.getByRole("list", { name: "Favorites" })).toHaveCount(0);
   await sidebarEdge(page).press("ArrowRight");
   await page.getByRole("button", { name: "Team", exact: true }).click();
   await expect
     .poll(() => readNavigation(request, owner, borealis.id))
-    .toMatchObject({ sidebarWidth: 260, collapsedGroups: ["team"], favorites: [] });
+    .toMatchObject({ sidebarWidth: 336, collapsedGroups: ["team"], favorites: [] });
 
   const other = await browser.newContext();
   const device = await other.newPage();
@@ -363,9 +397,22 @@ test("keeps the sidebars of two workspaces apart on every device", async ({
   await expectSidebarWidth(device, 480);
   await expect(
     device.getByRole("navigation", { name: "Staff navigation" }).getByRole("link"),
-  ).toHaveText(["Home", "Members", "Members", "Roles", "Access", "Settings"]);
+  ).toHaveText([
+    "Home",
+    "Work items",
+    "Projects",
+    "Members",
+    "Members",
+    "Roles",
+    "Workflows",
+    "Work item settings",
+    "Custom fields",
+    "Access",
+    "Settings",
+    "Trash",
+  ]);
   await switchTo(device, "Borealis");
-  await expectSidebarWidth(device, 260);
+  await expectSidebarWidth(device, 336);
   await expect(device.getByRole("button", { name: "Team", exact: true })).toHaveAttribute(
     "aria-expanded",
     "false",
@@ -404,7 +451,7 @@ test("keeps the sidebar of a dashboard from the next user of the device", async 
   expect(await page.evaluate(() => Object.keys(localStorage).join())).not.toContain("sidebar:");
 
   await submitSignInForm(page, await createUser(request, ["user"]));
-  await expectSidebarWidth(page, 240);
+  await expectSidebarWidth(page, 316);
   await openUserMenu(page);
   await page.getByRole("banner").getByRole("button", { name: "Sign out" }).click();
 
@@ -414,7 +461,7 @@ test("keeps the sidebar of a dashboard from the next user of the device", async 
   await openUserMenu(page);
   await page.getByRole("banner").getByRole("button", { name: "Sign out" }).click();
   await submitSignInForm(page, await createUser(request, ["admin"]));
-  await expectSidebarWidth(page, 240);
+  await expectSidebarWidth(page, 316);
 });
 
 test("saves a drag once and keeps its end when the user leaves at once", async ({
@@ -425,7 +472,7 @@ test("saves a drag once and keeps its end when the user leaves at once", async (
   const workspace = await createWorkspace(request, owner);
   await page.goto(`/${workspace.slug}`);
   await submitSignInForm(page, owner);
-  await expectSidebarWidth(page, 240);
+  await expectSidebarWidth(page, 316);
   const saves: string[] = [];
   page.on("request", (sent) => {
     if (sent.method() === "PATCH") saves.push(sent.url());
@@ -440,14 +487,14 @@ test("saves a drag once and keeps its end when the user leaves at once", async (
   await page.mouse.up();
   await expect
     .poll(async () => (await readNavigation(request, owner, workspace.id)).sidebarWidth)
-    .toBe(340);
+    .toBe(416);
   expect(saves).toEqual([navigationUrl(workspace.id)]);
 
   await page.getByRole("button", { name: "Narrower sidebar" }).click();
   await page.goto("about:blank");
   await expect
     .poll(async () => (await readNavigation(request, owner, workspace.id)).sidebarWidth)
-    .toBe(320);
+    .toBe(396);
 });
 
 test("takes a favorite away with the ownership", async ({ page, request }) => {
@@ -526,7 +573,12 @@ test("drops a favorite that a role edit closed when the API refuses the list", a
   await navigation.getByRole("button", { name: "Add Members to favorites" }).click();
 
   await expect(linksOf(navigation, "Favorites")).toHaveText(["Roles", "Access", "Members"]);
-  await expect(linksOf(navigation, "Management")).toHaveText(["Roles", "Access"]);
+  await expect(linksOf(navigation, "Management")).toHaveText([
+    "Roles",
+    "Workflows",
+    "Access",
+    "Trash",
+  ]);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect
     .poll(async () => (await readNavigation(request, member, workspace.id)).favorites)
@@ -545,7 +597,12 @@ test("leaves an owner without roles the roles, but not the settings", async ({ p
 
   const navigation = page.getByRole("navigation", { name: "Staff navigation" });
   await expect(linksOf(navigation, "Favorites")).toHaveText(["Roles"]);
-  await expect(linksOf(navigation, "Management")).toHaveText(["Roles", "Access"]);
+  await expect(linksOf(navigation, "Management")).toHaveText([
+    "Roles",
+    "Workflows",
+    "Access",
+    "Trash",
+  ]);
   await navigation.getByRole("button", { name: "Add Home to favorites" }).click();
   await expect
     .poll(async () => (await readNavigation(request, owner, workspace.id)).favorites)
@@ -557,10 +614,10 @@ test("follows another tab in the same workspace", async ({ page, context, reques
   const workspace = await createWorkspace(request, owner);
   await page.goto(`/${workspace.slug}`);
   await submitSignInForm(page, owner);
-  await expectSidebarWidth(page, 240);
+  await expectSidebarWidth(page, 316);
   const other = await context.newPage();
   await other.goto(`/${workspace.slug}`);
-  await expectSidebarWidth(other, 240);
+  await expectSidebarWidth(other, 316);
 
   await sidebarEdge(page).press("End");
   await expectSidebarWidth(other, 480);
@@ -591,7 +648,7 @@ test("keeps the whole arrangement while the permissions are on their way", async
   await answer.answered;
   const navigation = page.getByRole("navigation", { name: "Staff navigation" });
   await expect(linksOf(navigation, "Favorites")).toHaveText(["Home", "Members"]);
-  await expect(linksOf(navigation, "Management")).toHaveText(["Access"]);
+  await expect(linksOf(navigation, "Management")).toHaveText(["Access", "Trash"]);
 
   await navigation.getByRole("button", { name: "Customize sidebar" }).click();
   const dialog = page.getByRole("dialog", { name: "Customize sidebar" });
@@ -610,7 +667,15 @@ test("keeps the whole arrangement while the permissions are on their way", async
   answer.release();
 
   await expect(linksOf(navigation, "Favorites")).toHaveText(["Members", "Settings"]);
-  await expect(linksOf(navigation, "Management")).toHaveText(["Roles", "Access", "Settings"]);
+  await expect(linksOf(navigation, "Management")).toHaveText([
+    "Roles",
+    "Workflows",
+    "Work item settings",
+    "Custom fields",
+    "Access",
+    "Settings",
+    "Trash",
+  ]);
 });
 
 test("hides a section without a change of permission", async ({ page, request }) => {
@@ -703,7 +768,7 @@ test("a change while a workspace opens leaves the sidebar of the previous one al
   await page.goto(`/login?redirect=/${atlas.slug}`);
   await submitSignInForm(page, owner);
   await expect(page.getByRole("heading", { name: "Atlas", level: 1 })).toBeVisible();
-  await expectSidebarWidth(page, 240);
+  await expectSidebarWidth(page, 316);
 
   const answer = await holdAnswer(page, `${apiUrl}/api/v1/workspace-addresses/${zephyr.slug}`);
   await switchTo(page, "Zephyr");
@@ -711,12 +776,12 @@ test("a change while a workspace opens leaves the sidebar of the previous one al
   await page.getByRole("button", { name: "Wider sidebar" }).click();
   answer.release();
   await expect(page.getByRole("heading", { name: "Zephyr", level: 1 })).toBeVisible();
-  await expectSidebarWidth(page, 240);
+  await expectSidebarWidth(page, 316);
 
   // A change that is saved later shows that an earlier one would have arrived by now.
   await page.getByRole("button", { name: "Wider sidebar" }).click();
   await expect
     .poll(async () => (await readNavigation(request, owner, zephyr.id)).sidebarWidth)
-    .toBe(260);
-  expect((await readNavigation(request, owner, atlas.id)).sidebarWidth).toBe(240);
+    .toBe(336);
+  expect((await readNavigation(request, owner, atlas.id)).sidebarWidth).toBe(316);
 });

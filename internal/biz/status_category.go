@@ -99,11 +99,11 @@ func seedCategories(ctx context.Context, w categorySeeder, workspaceID string) e
 		taken[c.Name] = true
 	}
 	for _, c := range []StatusCategory{
-		{Name: "Backlog", Color: "#8b8d98"},
-		{Name: "Unstarted", Color: "#3e63dd"},
-		{Name: "Started", Color: "#f5a524", IsStarted: true},
-		{Name: "Completed", Color: "#30a46c", IsCompleted: true},
-		{Name: "Cancelled", Color: "#e5484d", IsCancelled: true},
+		{Name: "Backlog", Color: "#646464"},
+		{Name: "Unstarted", Color: "#3451b2"},
+		{Name: "Started", Color: "#ffc53d", IsStarted: true},
+		{Name: "Completed", Color: "#299764", IsCompleted: true},
+		{Name: "Cancelled", Color: "#c62a2f", IsCancelled: true},
 	} {
 		if taken[c.Name] {
 			continue

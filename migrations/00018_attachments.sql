@@ -43,9 +43,13 @@ JOIN role_permissions AS held ON held.role_id = roles.id AND held.permission = '
 WHERE roles.workspace_id IS NOT NULL AND roles.preset IN ('owner', 'admin', 'member')
 ON CONFLICT DO NOTHING;
 
+-- Administrators can read the diagnostics of the storage before the seed runs again.
+INSERT INTO role_permissions (role_id, permission)
+SELECT id, 'storage:read' FROM roles WHERE is_system AND name = 'admin';
+
 -- +goose Down
--- The former code knows neither the permission, in whatever role it is, nor the entries.
-DELETE FROM role_permissions WHERE permission = 'attachment.create';
+-- The former code knows neither the permissions, in whatever role they are, nor the entries.
+DELETE FROM role_permissions WHERE permission IN ('attachment.create', 'storage:read');
 DELETE FROM work_item_activities WHERE kind = 'attached';
 -- The objects stay in the storage, where nothing names them any more.
 DROP TABLE work_item_attachments;

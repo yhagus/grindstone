@@ -41,6 +41,8 @@ export const workItemMessages = defineMessages({
       reviewLink: "Review link",
     },
     reviewLinkHint: "The address of a review, such as a pull request.",
+    /** For a date that does not fit the other one, which the user may not change. */
+    dateOrder: "The start date cannot be after the due date.",
     none: "None",
     nobody: "Nobody",
     /** For something that the user may not read the name of. */
@@ -203,6 +205,7 @@ export const workItemMessages = defineMessages({
       reviewLink: "Tautan tinjauan",
     },
     reviewLinkHint: "Alamat sebuah tinjauan, misalnya pull request.",
+    dateOrder: "Tanggal mulai tidak boleh setelah tenggat.",
     none: "Tidak ada",
     nobody: "Tidak ada",
     unnamed: "Nama tidak tersedia",

@@ -24,6 +24,11 @@ const { people, failure, reload, nameOptions } = useAssignablePeople(
 );
 
 const options = computed(() => nameOptions(assignees.value, props.known));
+/** The API names the assignees when the primary one is none of them. */
+const primaryError = computed(
+  () =>
+    props.errors.primaryAssigneeId ?? (props.canEditAssignees ? undefined : props.errors.assignees),
+);
 const primaryOptions = computed<Record<string, string>>(() => ({
   "": messages.value.nobody,
   ...Object.fromEntries(assignees.value.map((id) => [id, options.value[id] ?? id])),
@@ -56,7 +61,7 @@ watch(
       v-model="primaryId"
       :name="messages.fields.primaryAssigneeId"
       :options="primaryOptions"
-      :error="errors.primaryAssigneeId"
+      :error="primaryError"
     />
   </div>
 </template>

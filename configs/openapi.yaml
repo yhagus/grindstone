@@ -924,7 +924,7 @@ openapiOptions:
           Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing.
           Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item
           counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item
-          that they may not view. itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that
+          that they may not view. myWork, itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that
           does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group
           comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400
           VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist,
@@ -932,6 +932,13 @@ openapiOptions:
           value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one
           place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends
           before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
+    - method: api.workspace.v1.WorkItemService.GetMyWorkCounts
+      option:
+        description: >-
+          Counts the work items in each group of the personal work of the caller. A query with the name of a group in myWork finds them. The day is
+          the present one in the time zone of their preferences, or in timeZone while these leave it to the device. A work item with a due date that the
+          caller may not view counts in noDueDate, and one with hidden assignees counts as assigned to nobody. Fails with 400 VALIDATION_FAILED on
+          timeZone for an unknown one.
     - method: api.workspace.v1.WorkItemService.CreateWorkItem
       option:
         description: >-
@@ -1044,8 +1051,8 @@ openapiOptions:
     - method: api.workspace.v1.SavedViewService.ListSavedViews
       option:
         description: >-
-          Lists the saved views of a project, folder or list, or of the workspace without any of them: the shared ones and the personal ones of
-          the caller. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over
+          Lists the saved views of a project, folder or list, of My Work, or of the workspace without any of them: the shared ones and the personal ones of
+          the caller. My Work has only personal ones. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over
           work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers
           404 NOT_FOUND for a place that the caller does not reach.
     - method: api.workspace.v1.SavedViewService.CreateSavedView
@@ -1055,7 +1062,7 @@ openapiOptions:
           reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400
           VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field,
           definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more
-          than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.
+          than one place, on inMyWork together with any of these, on visibility for a shared view in My Work, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.
         responses:
           "201": {description: The view was created., schema: {jsonSchema: {ref: .api.workspace.v1.SavedView}}}
     - method: api.workspace.v1.SavedViewService.ReplaceSavedViewOrder
@@ -1076,7 +1083,7 @@ openapiOptions:
           list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds
           it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation.
           Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED
-          on visibility to make a view personal whose owner left the workspace.
+          on visibility to make a view personal whose owner left the workspace, or to share one in My Work.
     - method: api.workspace.v1.SavedViewService.DuplicateSavedView
       option:
         description: >-
@@ -1684,6 +1691,8 @@ openapiOptions:
       option: {jsonSchema: {required: [key]}}
     - message: api.workspace.v1.InboxEntry
       option: {jsonSchema: {required: [groupKey, count, unreadCount, notifications]}}
+    - message: api.workspace.v1.MyWorkCounts
+      option: {jsonSchema: {required: [today, overdue, upcoming, noDueDate, created, subscribed, delegated, completed]}}
     - message: api.workspace.v1.InboxCounts
       option: {jsonSchema: {required: [all, unread, mentions, replies, assignedComments, assignedWorkItems, reminders, snoozed, archived]}}
     - message: api.workspace.v1.ListInboxEntriesResponse
@@ -1779,7 +1788,7 @@ openapiOptions:
     - message: api.workspace.v1.UpdateWorkItemDraftRequest
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.SavedView
-      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, layout, definition, problems, canEdit, updatedAt]}}
+      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, inMyWork, layout, definition, problems, canEdit, updatedAt]}}
     - message: api.workspace.v1.CreateSavedViewRequest
       option: {jsonSchema: {required: [name, layout]}}
     - message: api.workspace.v1.SavedViewOptions.DrawnLink
@@ -3743,6 +3752,10 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteWorkItemRequest.item_id
       option: *uuid
+    - field: api.workspace.v1.GetMyWorkCountsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.QueryWorkItemsRequest.my_work
+      option: &myWorkGroup {description: "A group of the personal work of the caller: assigned to them, open and due today, before or after it, or without a due date. Or open and created by them, followed by them, or assigned by them to somebody else. Or assigned to them and completed or cancelled.", enum: [today, overdue, upcoming, no_due_date, created, subscribed, delegated, completed]}
     - field: api.workspace.v1.QueryWorkItemsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.QueryWorkItemsRequest.project_id
@@ -3903,6 +3916,8 @@ openapiOptions:
       option: {description: "The positions that the caller cannot use now, such as definition.filter.all.0.condition.field."}
     - field: api.workspace.v1.SavedViewDefinition.group_by
       option: {description: "The key of a field of choices, people, dates or a checkbox. Empty for no groups."}
+    - field: api.workspace.v1.SavedViewDefinition.my_work
+      option: *myWorkGroup
     - field: api.workspace.v1.SavedViewDefinition.properties
       option: {description: "The keys of the fields to show, in this order, up to 250. Absent for those that the layout shows without a choice."}
     - field: api.workspace.v1.SavedViewDefinition.options

@@ -397,8 +397,8 @@ func testFavoritePermissions(t *testing.T, a identityAdmin) {
 	t.Run("the pages of every member", func(t *testing.T) {
 		s := a.newTeam(t, "nav-open")
 		_, token := s.member(t, "nav-open-member")
-		a.arrange(t, token, s.w.ID, destinations("trash", "projects", "members", "access", "home"), pinned("trash", "projects", "members", "access", "home"))
-		a.requireNavigation(t, token, s.w.ID, pinned("trash", "projects", "members", "access", "home"))
+		a.arrange(t, token, s.w.ID, destinations("trash", "my-work", "projects", "members", "access", "home"), pinned("trash", "my-work", "projects", "members", "access", "home"))
+		a.requireNavigation(t, token, s.w.ID, pinned("trash", "my-work", "projects", "members", "access", "home"))
 	})
 	t.Run("a role edit", func(t *testing.T) {
 		s := a.newTeam(t, "nav-edited")

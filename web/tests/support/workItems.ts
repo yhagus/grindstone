@@ -347,6 +347,7 @@ export async function createWorkItem(
  */
 export async function scrollThrough(page: Page, shown: Locator, last: string): Promise<string[]> {
   const positions = new Map<string, string | undefined>();
+  const loading = page.getByRole("main").getByRole("table").getByRole("status");
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(async () => {
     const rows = await shown.evaluateAll((elements: HTMLElement[]) =>
@@ -361,6 +362,8 @@ export async function scrollThrough(page: Page, shown: Locator, last: string): P
       expect(positions.has(text) ? positions.get(text) : position).toBe(position);
       positions.set(text, position);
     }
+    // What loads below the last row comes in above the next group, where nobody would see it any more.
+    expect(await loading.count()).toBe(0);
     await page.mouse.wheel(0, 300);
     expect([...positions.keys()]).toContain(last);
   }).toPass({ intervals: [30], timeout: 30_000 });

@@ -9,7 +9,7 @@ import {
   openUserMenu,
   selectIdentity,
 } from "./support/dashboards";
-import { expectSubscribed, watchLiveLine } from "./support/liveUpdates";
+import { blockLiveLine, expectSubscribed, watchLiveLine } from "./support/liveUpdates";
 import type { LiveLine } from "./support/liveUpdates";
 import { changeView, createView, viewTabs } from "./support/savedViews";
 import { expectSignedOut, readCache } from "./support/session";
@@ -104,6 +104,7 @@ async function createSharedList(
   listId: string;
   role: string;
   statuses: Record<string, string>;
+  memberId: string;
 }> {
   const owner = await createUser(request, ["user"]);
   const member = await createUser(request, ["user"]);
@@ -113,10 +114,11 @@ async function createSharedList(
     "work_item.view_field",
     "work_item.edit_field",
   ]);
-  const { listId, statuses } = await createWorkplace(request, workspace, owner, [], () =>
+  const { listId, statuses, members } = await createWorkplace(request, workspace, owner, [], () =>
     titles.map((title) => ({ title })),
   );
-  return { owner, member, workspace, listId, role: role.name, statuses };
+  const memberId = members[member.email] ?? "no member";
+  return { owner, member, workspace, listId, role: role.name, statuses, memberId };
 }
 
 /** The ID of the work item with that title, as the page has it. */
@@ -235,7 +237,7 @@ for (const text of LANGUAGES) {
     browser,
     request,
   }) => {
-    const { owner, member, workspace, role } = await createSharedList(request, [
+    const { owner, member, workspace, role, memberId } = await createSharedList(request, [
       "Secret plan",
       "Export is slow",
     ]);
@@ -253,7 +255,12 @@ for (const text of LANGUAGES) {
 
     await changeWorkItem(request, workspace, owner, "ATL-1", { title: "Secret date" });
     line.deliver({ type: "work_items", workspaceId: workspace.id, changed: [id], removed: [] });
-    await page.waitForTimeout(1000);
+    // What arrives after it is for the member, so the page has dealt with it by then.
+    await changeRole(request, workspace, owner, role, {
+      permissions: [{ permission: "work_item.view", condition: "ASSIGNED_TO_ME", target: "" }],
+    });
+    await changeWorkItem(request, workspace, owner, "ATL-2", { assignees: [memberId] });
+    await expect(shownTitles(page)).toHaveText(["Export is slow"]);
     await expect(page.getByText(/Secret/)).toHaveCount(0);
     expect(await readCache(page)).not.toContain("Secret");
   });
@@ -286,8 +293,9 @@ test("takes away the row that the user is at when an assignment ends", async ({
 
   await changeWorkItem(request, workspace, owner, "ATL-1", { title: "Secret date" });
   line.deliver({ type: "work_items", workspaceId: workspace.id, changed: [id], removed: [] });
-  await page.waitForTimeout(1000);
-  await expect(shownTitles(page)).toHaveText(["Export is slow"]);
+  await changeWorkItem(request, workspace, owner, "ATL-2", { title: "Export is fast" });
+  await expect(shownTitles(page)).toHaveText(["Export is fast"]);
+  await expect(page.getByText(/Secret/)).toHaveCount(0);
   expect(await readCache(page)).not.toContain("Secret");
 });
 
@@ -333,9 +341,10 @@ test("shows one row with the present value however often and late messages arriv
 
   await expect(shownTitles(page)).toHaveText(["Export is slow", "Sign in is slow"]);
   await expect(page.getByText("2 work items", { exact: true })).toBeVisible();
-  await page.waitForTimeout(1000);
-  expect(queries()).toBeLessThanOrEqual(3);
-  await expect(shownTitles(page)).toHaveText(["Export is slow", "Sign in is slow"]);
+  await changeWorkItem(request, workspace, owner, "ATL-2", { title: "Export is fast" });
+  await expect(shownTitles(page)).toHaveText(["Export is fast", "Sign in is slow"]);
+  // One for each of the two changes, and up to two for all of the messages between them.
+  expect(queries()).toBeLessThanOrEqual(4);
 });
 
 test("takes everything away when the membership ends, until the user is invited again", async ({
@@ -354,13 +363,12 @@ test("takes everything away when the membership ends, until the user is invited 
   ).toBeVisible();
   await expect(page.getByText("Secret plan")).toHaveCount(0);
 
-  await changeWorkItem(request, workspace, owner, "ATL-1", { title: "Secret date" });
+  // The page closes the connection some seconds after it stopped listening, so these arrive before that.
   line.deliver({ type: "work_items", workspaceId: workspace.id, changed: [id], removed: [] });
   line.deliver({ type: "refresh", workspaceId: workspace.id });
-  await page.waitForTimeout(1000);
+  await expect.poll(line.countOpen).toBe(0);
   await expect(page.getByText(/Secret/)).toHaveCount(0);
   expect(await readCache(page)).not.toContain("Secret");
-  await expect.poll(line.countOpen).toBe(0);
 
   await addMember(request, workspace, owner, member);
   await page.goto(`/${workspace.slug}/work-items`);
@@ -386,6 +394,11 @@ test("ends with the identity, and brings nothing of it into the other one", asyn
   await expect(shownTitles(page)).toHaveText(["Secret plan"]);
   await expectSubscribed(line);
   const id = await readItemId(page, "Secret plan");
+  const change = { type: "work_items", workspaceId: workspace.id, changed: [id], removed: [] };
+  // Before the switch, a message that comes this way makes the page read.
+  const reading = page.waitForRequest("**/work-item-query");
+  await line.deliverLate(change);
+  await reading;
 
   await openUserMenu(page);
   await page.getByRole("button", { name: ENGLISH.switchToAdministrator }).click();
@@ -393,12 +406,21 @@ test("ends with the identity, and brings nothing of it into the other one", asyn
   await expect.poll(line.countOpen).toBe(0);
 
   await changeWorkItem(request, workspace, owner, "ATL-1", { title: "Secret date" });
-  const received = line.received.length;
-  line.deliver({ type: "work_items", workspaceId: workspace.id, changed: [id], removed: [] });
-  await page.waitForTimeout(1000);
+  const asked: string[] = [];
+  page.on("request", (sent) => {
+    if (sent.url().includes(workspace.id)) asked.push(sent.url());
+  });
+  await line.deliverLate({ type: "subscribed", workspaceId: workspace.id });
+  await line.deliverLate(change);
+  await line.deliverLate({ type: "refresh", workspaceId: workspace.id });
+  // Timers of the page end in their order, so one that waits to read, for 150 ms, has ended by then.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+  await page.getByRole("link", { name: "Invitations" }).first().click();
+  await expect(page.getByRole("heading", { name: "Invitations", level: 1 })).toBeVisible();
   await expect(page.getByText(/Secret/)).toHaveCount(0);
   expect(await readCache(page)).not.toContain("Secret");
-  expect(line.received).toHaveLength(received);
+  expect(asked).toEqual([]);
+  expect(line.countOpen()).toBe(0);
 });
 
 test("signs out at once when the session is revoked elsewhere", async ({ browser, request }) => {
@@ -482,7 +504,7 @@ async function searchFor(page: Page, text: Text, words: string, total: number): 
 
 for (const text of LANGUAGES) {
   test(`reads a change of the user's own once, in ${text.locale}`, async ({ browser, request }) => {
-    const { member, workspace, listId } = await createSharedList(request, [
+    const { owner, member, workspace, listId } = await createSharedList(request, [
       "Sign in is slow",
       "Export is slow",
       "Help is empty",
@@ -502,8 +524,11 @@ for (const text of LANGUAGES) {
 
     await title.blur();
     await expect(shownTitles(page)).toHaveText(["Export is slow", "Sign in is too slow"]);
-    await page.waitForTimeout(1500);
-    expect(queries()).toBe(1);
+    await expect.poll(queries).toBe(1);
+    // A second request for it would come before the one for a later change.
+    await changeWorkItem(request, workspace, owner, "ATL-2", { title: "Export is too slow" });
+    await expect(shownTitles(page)).toHaveText(["Export is too slow", "Sign in is too slow"]);
+    expect(queries()).toBe(2);
   });
 
   test(`reads a creation of the user's own once when its message comes late, in ${text.locale}`, async ({
@@ -525,9 +550,10 @@ for (const text of LANGUAGES) {
     await page.keyboard.press("Enter");
 
     await expect(shownTitles(page)).toHaveText(["Export is slow", "Sign in is slow"]);
-    // Longer than the page waits for a message that does not come.
-    await page.waitForTimeout(3000);
-    expect(queries()).toBe(1);
+    // A second request for it would come before the one for a later change.
+    await changeWorkItem(request, workspace, owner, "ATL-1", { title: "Sign in is too slow" });
+    await expect(shownTitles(page)).toHaveText(["Export is slow", "Sign in is too slow"]);
+    expect(queries()).toBe(2);
   });
 
   test(`follows changes in a long list with few requests, and leaves the scroll position, in ${text.locale}`, async ({
@@ -565,8 +591,6 @@ for (const text of LANGUAGES) {
     // ATL-1 stays the first one.
     await changeWorkItem(request, workspace, owner, "ATL-1", { dueDate: "2027-03-05" });
     await expect.poll(queries).toBe(1);
-    await page.waitForTimeout(500);
-    expect(queries()).toBe(1);
 
     await createWorkItem(request, workspace, owner, { listId, title: "Import 000 again" });
     await expect(page.getByText(text.total(252), { exact: true })).toHaveCount(1);
@@ -609,7 +633,7 @@ test("returns the focus to where the user was when they close the notice", async
   const { listId } = await createWorkplace(request, workspace, owner, [], () => [
     { title: "Pay by card" },
   ]);
-  await page.routeWebSocket(/\/api\/v1\/live/, (route) => route.close());
+  await blockLiveLine(page);
   await page.goto(`/${workspace.slug}/lists/${listId}`);
   await submitSignInForm(page, owner, TEXT);
   const link = shownTitles(page).filter({ hasText: "Pay by card" });

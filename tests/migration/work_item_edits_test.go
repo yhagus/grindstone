@@ -7,6 +7,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+
+	"grindstone/tests/support"
 )
 
 // testWorkItemBulkEdits changes several work items at once on a server of its own.
@@ -20,6 +24,8 @@ func testWorkItemBulkEdits(t *testing.T) {
 	t.Run("every reason at its position", func(t *testing.T) { testRefusedPositions(t, a) })
 	t.Run("transitions", func(t *testing.T) { testSeveralTransitions(t, a) })
 	t.Run("sub-items that finish too", func(t *testing.T) { testFinishedTogether(t, a) })
+	t.Run("sub-items that do not count", func(t *testing.T) { testUncountedSubItems(t, a) })
+	t.Run("sub-items of sub-items", func(t *testing.T) { testFinishedLineage(t, a) })
 	t.Run("malformed requests", func(t *testing.T) { testMalformedEdits(t, a) })
 	t.Run("races", func(t *testing.T) { testEditsRace(t, a) })
 	t.Run("a failure midway", func(t *testing.T) { testFailedEdits(t, a) })
@@ -196,6 +202,22 @@ func testAddedReferences(t *testing.T, a identityAdmin) {
 	s.refuseItems(t, s.owner, `"addLabelIds":`+jsonList(ids), done.Items[:1], "items.0.labelIds VALIDATION_FAILED: A work item has up to 50 labels")
 	full := s.editItems(t, s.owner, `"labelIds":`+jsonList(ids), done.Items[:1]...)
 	s.editItems(t, s.owner, `"addLabelIds":["`+labels["Web"]+`"],"removeLabelIds":["`+ids[0]+`"]`, full.Items...)
+	crowd := make([]string, 49)
+	for n := range crowd {
+		id, err := uuid.NewV7()
+		if err != nil {
+			t.Fatal(err)
+		}
+		crowd[n] = id.String()
+		a.state.InsertUser(t, support.User{ID: crowd[n], Email: fmt.Sprintf("adding-crowd-%d@example.com", n), Name: fmt.Sprintf("Crowd %d", n)})
+		a.state.AddMember(t, s.w.ID, crowd[n])
+		a.state.AssignRole(t, s.w.ID, s.w.ID, crowd[n], s.roles(t)["Member"].ID)
+	}
+	s.refuseItems(t, s.owner, `"addAssigneeIds":`+jsonList(crowd), done.Items[2:], "items.0.assignees VALIDATION_FAILED: A work item has up to 50 assignees")
+	crowded := s.editItems(t, s.owner, `"addAssigneeIds":`+jsonList(crowd)+`,"removeAssigneeIds":["`+bob+`"]`, done.Items[2:]...)
+	if n := len(crowded.Items[0].Assignees); n != 50 {
+		t.Errorf("%d people are assigned, want 50", n)
+	}
 	// A label of one project does not fit another one.
 	next, _ := s.team.project(t, s.owner, "NEXT", selects(s.flow.ID), 201, "")
 	foreign := s.newItem(t, s.team.list(t, next, "List", "").ID, "Foreign", "")
@@ -356,6 +378,91 @@ func testFinishedTogether(t *testing.T, a identityAdmin) {
 	}
 }
 
+const unacceptedSubItems = ".confirmed TRANSITION_CONFIRMATION_REQUIRED: Accept the unfinished sub-items"
+
+// requireOpen requires that the refusal of the work item at a position counts these unfinished
+// sub-items.
+func requireOpen(t *testing.T, body []byte, position, total, hidden int) {
+	t.Helper()
+	for _, d := range decoded[struct{ Details []unfinishedDetail }](t, body).Details {
+		if d.Field == fmt.Sprintf("items.%d.confirmed", position) {
+			if got := d.UnfinishedSubItems; got.Total != total || got.HiddenCount != hidden {
+				t.Errorf("place %d has %d visible and %d hidden unfinished sub-items, want %d and %d", position, got.Total, got.HiddenCount, total, hidden)
+			}
+			return
+		}
+	}
+	t.Errorf("the refusal is %s, want unfinished sub-items at place %d", body, position)
+}
+
+// testUncountedSubItems names sub-items beside their parent that the caller may not view or not
+// change. The answer about the parent is the one that it has without them.
+func testUncountedSubItems(t *testing.T, a identityAdmin) {
+	h := a.newHousehold(t, "edits-uncounted", "LEAK")
+	finish := `"statusId":"` + h.edge.ToStatusID + `"`
+	stranger := h.newItem(t, h.inside.ID, "Stranger", "")
+	for _, i := range []workItem{h.visible, h.hidden, stranger} {
+		h.put(t, i, "Ready to Test")
+	}
+	parent, visible := h.readItem(t, h.owner, h.parent.ID), h.readItem(t, h.owner, h.visible.ID)
+	hidden, stranger := h.readItem(t, h.owner, h.hidden.ID), h.readItem(t, h.owner, stranger.ID)
+	b := h.refuseItems(t, h.worker, finish, []workItem{parent, hidden, visible}, "items.0"+unacceptedSubItems, "items.1"+unseenItem)
+	requireOpen(t, b, 0, 0, 1)
+	if other := h.refuseItems(t, h.worker, finish, []workItem{parent, stranger, visible}, "items.0"+unacceptedSubItems, "items.1"+unseenItem); string(b) != string(other) {
+		t.Errorf("a hidden sub-item answers %s, want %s as for any hidden work item", b, other)
+	}
+	stale := visible
+	stale.UpdatedAt = visible.UpdatedAt.Add(-time.Second)
+	b = h.refuseItems(t, h.worker, finish, []workItem{stale, parent}, "items.0"+staleItem, "items.1"+unacceptedSubItems)
+	requireOpen(t, b, 1, 1, 1)
+
+	// These may move all of them, but view none, only the sub-item, or only the parent.
+	h.put(t, h.hidden, "Done")
+	mover, helper := h.role(t, "Mover", all("folder.view")...), h.role(t, "Helper", append(all("folder.view"), grant("view", "ASSIGNED_TO_ME", ""))...)
+	h.permit(t, h.owner, h.w, []matrixChange{allow(mover, h.edge), allow(helper, h.edge)}, 200, "")
+	_, blind := h.member(t, "uncounted-mover", mover)
+	helperID, helping := h.member(t, "uncounted-helper", helper)
+	minderID, minding := h.member(t, "uncounted-minder", helper)
+	visible, _ = h.editItem(t, h.owner, visible, `"assignees":["`+helperID+`"]`, 200, "")
+	parent, _ = h.editItem(t, h.owner, parent, `"assignees":["`+minderID+`"]`, 200, "")
+	for _, token := range []string{blind, helping, minding} {
+		b = h.refuseItems(t, token, finish, []workItem{visible, parent}, "items.1"+unacceptedSubItems)
+		requireOpen(t, b, 1, 0, 1)
+	}
+}
+
+// testFinishedLineage changes three generations, in which each parent needs the one below.
+func testFinishedLineage(t *testing.T, a identityAdmin) {
+	h := a.newHousehold(t, "edits-lineage", "LINE")
+	finish := `"statusId":"` + h.edge.ToStatusID + `"`
+	below := h.newItem(t, h.list.ID, "Below", childOf(h.visible.ID))
+	h.put(t, h.hidden, "Done")
+	for _, order := range [][]int{{0, 1, 2}, {2, 1, 0}, {1, 2, 0}, {2, 0, 1}} {
+		// The parent, its sub-item and the one below that.
+		family := make([]workItem, 3)
+		for n, i := range []workItem{h.parent, h.visible, below} {
+			h.put(t, i, "Ready to Test")
+			family[n] = h.readItem(t, h.owner, i.ID)
+		}
+		stale := family[2]
+		stale.UpdatedAt = stale.UpdatedAt.Add(-time.Second)
+		refused, sent, want := []workItem{family[0], family[1], stale}, make([]workItem, 3), make([]string, 3)
+		reasons := []string{unacceptedSubItems, unacceptedSubItems, staleItem}
+		for place, n := range order {
+			sent[place], want[place] = refused[n], fmt.Sprintf("items.%d%s", place, reasons[n])
+		}
+		h.refuseItems(t, h.worker, finish, sent, want...)
+		for place, n := range order {
+			sent[place] = family[n]
+		}
+		for _, i := range h.editItems(t, h.worker, finish, sent...).Items {
+			if i.Status.Name != "Done" {
+				t.Errorf("in the order %v %s is in %s, want Done", order, i.Title, i.Status.Name)
+			}
+		}
+	}
+}
+
 func testMalformedEdits(t *testing.T, a identityAdmin) {
 	s := a.newWorkplace(t, "edits-malformed", "BAD")
 	first, second := s.newItem(t, s.list.ID, "First", ""), s.newItem(t, s.list.ID, "Second", "")
@@ -424,16 +531,37 @@ func testFailedEdits(t *testing.T, a identityAdmin) {
 	}
 }
 
+// testLargeEdit has as many work items as one request can name take a transition, which needs
+// the two custom fields that they get with it.
 func testLargeEdit(t *testing.T, a identityAdmin) {
-	s := a.newWorkplace(t, "edits-many", "MANY")
+	h := a.newTeam(t, "edits-many").newHandoff(t, "MANY")
+	h.permit(t, h.owner, h.w, []matrixChange{allow(h.roles(t)["Owner"], h.forward)}, 200, "")
 	items := make([]workItem, 100)
 	for n := range items {
-		items[n] = s.newItem(t, s.list.ID, fmt.Sprintf("Item %d", n+1), "")
+		members := ""
+		if n > 0 {
+			members = childOf(items[0].ID)
+		}
+		items[n] = h.newItem(t, h.list.ID, fmt.Sprintf("Item %d", n+1), members)
 	}
+	items[0] = h.readItem(t, h.owner, items[0].ID)
+	values := map[string]string{"qa_engineer": `"` + h.team.w.OwnerID + `"`, "acceptance_criteria": `"It works"`}
+	changes := `"statusId":"` + h.forward.ToStatusID + `","reviewLink":"https://example.test/many","customFields":{"qa_engineer":` + values["qa_engineer"] + `,"acceptance_criteria":` + values["acceptance_criteria"] + `}`
 	started := time.Now()
-	done := s.editItems(t, s.owner, `"description":"Together"`, items...)
+	done := h.editItems(t, h.owner, changes, items...)
 	t.Logf("changed 100 work items in %s", time.Since(started))
-	if done.ChangedCount != 100 || *done.Items[0].Description != "Together" || *done.Items[99].Description != "Together" {
+	if done.ChangedCount != 100 {
 		t.Errorf("changed %d, want 100", done.ChangedCount)
+	}
+	for n, i := range done.Items {
+		if i.Status.Name != "Ready to Test" || *i.ReviewLink != "https://example.test/many" || i.Title != fmt.Sprintf("Item %d", n+1) {
+			t.Errorf("place %d has %+v, want it in Ready to Test with the link", n, i)
+		}
+	}
+	for _, i := range []workItem{items[0], items[99]} {
+		h.requireValues(t, h.owner, i.ID, values)
+		if entries, _ := h.history(t, h.owner, i.ID, "limit=1"); !strings.HasPrefix(entries[0].describe(), "transitioned by edits-many: ") {
+			t.Errorf("the history says %s, want the transition", entries[0].describe())
+		}
 	}
 }

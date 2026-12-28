@@ -23,6 +23,8 @@ export interface WorkItemPages {
   total: Readonly<Ref<number>>;
   /** Why nothing is loaded, for `<LoadFailure>`. */
   failure: Readonly<ShallowRef<unknown>>;
+  /** Whether the work items of the present query are still on their way. `parts` has those of the one before. */
+  isStarting: Readonly<Ref<boolean>>;
   /** Starts again after `failure`. */
   retry(): Promise<void>;
   /** The keys of custom fields that the API does not show to the user. Everything else is loaded without them. */
@@ -107,6 +109,7 @@ export function useWorkItemPages(
 
   /** Counts the starts, so that no answer to an earlier query arrives in a later one. */
   let currentStart = 0;
+  const isStarting = ref(false);
   let heldPlace: string | undefined;
   /** The work item that only has its place because that is held. The counts are without it. */
   let uncountedId: string | undefined;
@@ -215,6 +218,7 @@ export function useWorkItemPages(
 
   function start(): Promise<void> {
     const ownStart = ++currentStart;
+    isStarting.value = true;
     settleReading();
     displacedIds.clear();
     waitingCheck = undefined;
@@ -238,6 +242,8 @@ export function useWorkItemPages(
       failure.value = undefined;
     } catch (refusal) {
       if (ownStart === currentStart) failure.value = refusal;
+    } finally {
+      if (ownStart === currentStart) isStarting.value = false;
     }
   }
 
@@ -535,6 +541,7 @@ export function useWorkItemPages(
       case "refused":
         // Nothing of it may appear again, whatever is still on its way.
         currentStart += 1;
+        isStarting.value = false;
         settleReading();
         stored.value = undefined;
         return itemsById.clear();
@@ -566,6 +573,7 @@ export function useWorkItemPages(
     ),
     total: computed(() => stored.value?.total ?? 0),
     failure,
+    isStarting: readonly(isStarting),
     retry: start,
     refusedFields,
     loadMore,

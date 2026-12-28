@@ -47,6 +47,14 @@ onMounted(() => {
   if (props.startsAtTitle) formElement.value?.querySelector<HTMLElement>("[name=title]")?.focus();
 });
 
+// The inputs then need not ask for the names of what the draft or template refers to.
+const { remember } = useWorkItemReferences(props.workspaceId, () => []);
+watch(
+  () => props.form.items,
+  (items) => items.forEach(remember),
+  { immediate: true },
+);
+
 /** A draft can have a parent too, from another client. */
 const parentId = computed(() => props.parentId ?? (props.form.values?.parentId || undefined));
 const draftParent = computed(() =>

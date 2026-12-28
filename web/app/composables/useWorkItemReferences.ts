@@ -12,19 +12,28 @@ interface WorkItemReferences {
   remember(item: ReferredWorkItem): void;
 }
 
-/** The keys and titles of the work items with the IDs that `readIds` gives, for values that hold only IDs. */
+/**
+ * The keys and titles of the work items with the IDs that `readIds` gives, for values that hold only IDs.
+ * Everyone who shows work items of the workspace at the same time shares what is known of them.
+ */
 export function useWorkItemReferences(
   workspaceId: string,
   readIds: () => readonly string[],
 ): WorkItemReferences {
   const { $api } = useNuxtApp();
   const messages = useMessages(workItemPickerMessages);
-  const items = shallowReactive(new Map<string, ReferredWorkItem>());
-  const failedIds = shallowReactive(new Set<string>());
-  const requestedIds = new Set<string>();
+  const { items, failedIds, requestedIds } = useSharedState(
+    `workspace:${workspaceId}:work-item-references`,
+    () => ({
+      items: shallowReactive(new Map<string, ReferredWorkItem>()),
+      failedIds: shallowReactive(new Set<string>()),
+      requestedIds: new Set<string>(),
+    }),
+  );
 
   function remember({ id, key, title }: ReferredWorkItem): void {
     items.set(id, { id, key, title });
+    failedIds.delete(id);
   }
 
   async function load(id: string): Promise<void> {

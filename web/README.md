@@ -233,6 +233,10 @@ On an installation [without a mail server](../README.md#invitations), Administra
 
 The clipboard is missing on plain HTTP under any name but `localhost`. The copy button then selects the link instead.
 
+## Storage
+
+Administrators with the permission `storage:read` see at `/admin/storage` whether the storage of files works, what to do when it does not, and how much it holds. The API explains the numbers in [Storage diagnostics](../README.md#storage-diagnostics). Write sizes with `formatBytes(bytes, locale)`, which counts a megabyte as the settings of the server do.
+
 ## Workspaces
 
 Administrators create workspaces at `/admin/workspaces`, for a Staff user who then owns them. Staff with the permission `workspaces:create` do so at `/workspaces/new`. Creating a workspace for somebody else gives the creator no access to it.

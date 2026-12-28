@@ -14,9 +14,10 @@ import (
 
 // changeDocument is a biz.FieldChange as the database stores it.
 type changeDocument struct {
-	Field  string `json:"field"`
-	Before any    `json:"before"`
-	After  any    `json:"after"`
+	Field   string `json:"field"`
+	FieldID string `json:"fieldId,omitempty"`
+	Before  any    `json:"before"`
+	After   any    `json:"after"`
 }
 
 // referenceDocument is a biz.NamedReference within a changeDocument.
@@ -67,7 +68,7 @@ func changeValue(value any) any {
 func (w workspaceWriter) InsertActivity(ctx context.Context, a biz.WorkItemActivity) error {
 	fields, documents := make([]string, len(a.Changes)), make([]changeDocument, len(a.Changes))
 	for i, c := range a.Changes {
-		fields[i], documents[i] = c.Field, changeDocument{Field: c.Field, Before: changeValue(c.Before), After: changeValue(c.After)}
+		fields[i], documents[i] = c.Identity(), changeDocument{Field: c.Field, FieldID: c.FieldID, Before: changeValue(c.Before), After: changeValue(c.After)}
 	}
 	changes, err := json.Marshal(documents)
 	if err != nil {

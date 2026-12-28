@@ -1,6 +1,7 @@
 package biz
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -62,11 +63,18 @@ type FieldChange struct {
 	// Field is the key that ViewWorkItemField names, one of shownItemFields, or
 	// RelationshipField.
 	Field string
+	// FieldID is that of a custom field, and empty for any other one. A later field can have
+	// the same key.
+	FieldID string
 	// Before and After are nil for no value, a string, a bool, a NamedReference, a
 	// []NamedReference, an ItemReference, a []ItemReference or a LinkReference. A stored one is
 	// what encoding/json reads of these. They hold the names of the time of the change.
 	Before, After any
 }
+
+// Identity returns what tells the field from every other one, also from those that are gone:
+// the ID of a custom field, and otherwise the key.
+func (c FieldChange) Identity() string { return cmp.Or(c.FieldID, c.Field) }
 
 // newItemActivity returns the entry about changes for the item, with a new UUIDv7.
 func newItemActivity(kind ActivityKind, i WorkItem, actor Actor, changes []FieldChange) (WorkItemActivity, error) {
@@ -143,10 +151,14 @@ type activityWriter interface {
 // ActivityView says which entries of a history a reader may see. An entry about nothing
 // but hidden fields is not there for them.
 type ActivityView struct {
-	// AllFields is set when no field is hidden, and Fields are the keys of the visible ones
-	// otherwise.
+	// AllFields is set when no field is hidden, also none that is deleted. Otherwise Fields
+	// are the visible ones, as FieldChange.Identity returns them.
 	AllFields bool
 	Fields    []string
+}
+
+func (v ActivityView) shows(c FieldChange) bool {
+	return v.AllFields || slices.Contains(v.Fields, c.Identity())
 }
 
 // activityReader reads the history of work items.
@@ -157,15 +169,22 @@ type activityReader interface {
 	Activities(ctx context.Context, workspaceID, itemID string, view ActivityView, after string, limit int) ([]WorkItemActivity, error)
 }
 
-// activityView returns what d lets a reader see of the history.
-func (d Decision) activityView() ActivityView {
+// activityView returns what d lets a reader see of the history. defined are the custom fields
+// of the workspace. A grant for a key is about the one that has it now, and not about a
+// deleted one that had it before.
+func (d Decision) activityView(defined []CustomField) ActivityView {
 	if d.Permits(Action{Permission: ViewWorkItemField}) {
 		return ActivityView{AllFields: true}
 	}
 	visible := slices.Clone(shownItemFields)
-	for g := range d.grants {
-		if g.Permission == ViewWorkItemField && g.Target != "" && d.viewsItemField(g.Target) {
-			visible = append(visible, g.Target)
+	for _, key := range editableItemFields {
+		if d.viewsItemField(key) {
+			visible = append(visible, key)
+		}
+	}
+	for _, f := range defined {
+		if d.viewsItemField(f.Key) {
+			visible = append(visible, f.ID)
 		}
 	}
 	return ActivityView{Fields: visible}
@@ -189,7 +208,12 @@ func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspace
 		if err != nil {
 			return err
 		}
-		page, err = r.Activities(ctx, workspace.ID, i.ID, reached.rights.activityView(), after, limit+1)
+		defined, err := r.CustomFields(ctx, workspace.ID)
+		if err != nil {
+			return err
+		}
+		view := reached.rights.activityView(defined)
+		page, err = r.Activities(ctx, workspace.ID, i.ID, view, after, limit+1)
 		if err != nil {
 			return err
 		}
@@ -201,7 +225,7 @@ func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspace
 			if e.Kind == ItemLinked || e.Kind == ItemUnlinked {
 				continue
 			}
-			page[n].Changes = slices.DeleteFunc(page[n].Changes, func(c FieldChange) bool { return !reached.Views(c.Field) })
+			page[n].Changes = slices.DeleteFunc(page[n].Changes, func(c FieldChange) bool { return !view.shows(c) })
 		}
 		if err := hideActivityItems(ctx, r, actor, workspace.ID, page); err != nil {
 			return err

@@ -103,19 +103,19 @@ func (i WorkItem) withCustomValue(v ItemFieldValue) WorkItem {
 // customChanges returns the custom fields in which after differs from before, by key.
 func customChanges(before, after WorkItem) []FieldChange {
 	was, is := map[string]any{}, map[string]any{}
-	keys := map[string]bool{}
+	ids := map[string]string{}
 	for _, side := range []struct {
 		item   WorkItem
 		values map[string]any
 	}{{before, was}, {after, is}} {
 		for _, v := range side.item.CustomFields {
-			side.values[v.Field.Key], keys[v.Field.Key] = v.historic(), true
+			side.values[v.Field.Key], ids[v.Field.Key] = v.historic(), v.Field.ID
 		}
 	}
 	var changes []FieldChange
-	for _, key := range slices.Sorted(maps.Keys(keys)) {
+	for _, key := range slices.Sorted(maps.Keys(ids)) {
 		if !reflect.DeepEqual(was[key], is[key]) {
-			changes = append(changes, FieldChange{Field: key, Before: was[key], After: is[key]})
+			changes = append(changes, FieldChange{Field: key, FieldID: ids[key], Before: was[key], After: is[key]})
 		}
 	}
 	return changes

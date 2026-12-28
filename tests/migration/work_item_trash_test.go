@@ -26,6 +26,8 @@ func testDeletedWorkItems(t *testing.T) {
 	t.Run("races", func(t *testing.T) { testDeletionRaces(t, a) })
 	t.Run("failures midway", func(t *testing.T) { testFailedDeletions(t, a) })
 	t.Run("a whole history", func(t *testing.T) { testWholeHistory(t, a) })
+	t.Run("the history of a deleted field", func(t *testing.T) { testDeletedFieldHistory(t, a) })
+	t.Run("a hierarchy around the Trash", func(t *testing.T) { testHierarchyAroundTrash(t, a) })
 }
 
 // requireAbsent requires that the work items answer like unknown ones.
@@ -507,4 +509,22 @@ func testFailedDeletions(t *testing.T, a identityAdmin) {
 	s.requireAbsent(t, parent, child)
 	s.restore(t, s.owner, deletion, "", 204, "")
 	s.requireSubItems(t, s.owner, parent.ID, 0, 0, "Child")
+}
+
+// testHierarchyAroundTrash archives and deletes a work item with a sub-item in the Trash. What
+// is below that one stays, because it shows no parent meanwhile.
+func testHierarchyAroundTrash(t *testing.T, a identityAdmin) {
+	l := a.newLineage(t, "bin-gap", "GAP")
+	place := l.discard(t, l.owner, "list", l.bin.ID)
+	top, _ := l.shelve(t, l.owner, l.readItem(t, l.owner, l.top.ID), true, 200, "")
+	l.requireArchived(t, "Top")
+	l.shelve(t, l.owner, top, false, 200, "")
+	alone := l.discard(t, l.owner, "work_item", l.top.ID)
+	l.requireAbsent(t, l.top)
+	if got := l.readItem(t, l.owner, l.kept.ID); got.Parent != nil || got.ArchivedAt != nil || !got.UpdatedAt.Equal(l.kept.UpdatedAt) {
+		t.Errorf("below the gap it is %+v, want it as it was without a parent", got)
+	}
+	l.restore(t, l.owner, alone, "", 204, "")
+	l.restore(t, l.owner, place, "", 204, "")
+	l.requireWhole(t)
 }

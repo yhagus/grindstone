@@ -141,6 +141,7 @@ const selectable = computed(() =>
   items.value.filter(
     (item) =>
       canMoveItem(tree.value, item) ||
+      isBulkEditable(item, canEditProperty) ||
       Object.values(TASK_PERMISSIONS).some((permission) => rights.can(permission, item)),
   ),
 );
@@ -314,6 +315,7 @@ function askAboutView(task: ViewTask): void {
       </Alert>
       <WorkItemBulkActions
         :workspace="workspace"
+        :place="place"
         :selection="selection"
         :selectable="selectable"
         :rights="rights"

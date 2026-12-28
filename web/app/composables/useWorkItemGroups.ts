@@ -82,6 +82,9 @@ function findLook(key: string, value: string, items: readonly WorkItem[]): Group
       const name = nameParent(item);
       return name ? { name } : undefined;
     }
+    if (key === "estimate" && item.estimateId === value) return { name: item.estimateLabel ?? "" };
+    const plan = [...(item.cycles ?? []), ...(item.modules ?? [])].find(({ id }) => id === value);
+    if (plan) return { name: plan.name };
     const people = [...(item.assignees ?? []), ...(item.createdBy ? [item.createdBy] : [])];
     const person = people.find(({ id }) => id === value);
     if (person) return { name: person.name };

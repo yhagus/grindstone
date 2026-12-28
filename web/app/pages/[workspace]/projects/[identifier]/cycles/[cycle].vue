@@ -185,11 +185,14 @@ const lostChoice = ref("");
 
 watch(
   () => cycle.value?.state,
-  (state, previous) => {
+  async (state, previous) => {
     if (state !== "CLOSED" || previous === undefined) return;
     lostChoice.value = plannedItems.value?.readChosenNames() ?? "";
     if (isClosingHere) return;
     notice.value = messages.value.page.closedMeanwhile(cycle.value?.name ?? "");
+    await nextTick();
+    // What had the focus can be gone, such as the dialog that asks about the closure.
+    if (document.activeElement === document.body) heading.value?.focus();
   },
 );
 

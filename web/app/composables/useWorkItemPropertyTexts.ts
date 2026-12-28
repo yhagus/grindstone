@@ -55,6 +55,12 @@ export function useWorkItemPropertyTexts(
         return item.assignees?.find(({ isPrimary }) => isPrimary)?.name;
       case "labels":
         return item.labelIds?.flatMap((id) => labels.value.get(id)?.name ?? []).join(", ");
+      case "estimate":
+        return item.estimateLabel;
+      case "cycles":
+        return item.cycles?.map(({ name }) => name).join(", ");
+      case "modules":
+        return item.modules?.map(({ name }) => name).join(", ");
       case "start_date":
         return item.startDate && formatCalendarDate(item.startDate);
       case "due_date":

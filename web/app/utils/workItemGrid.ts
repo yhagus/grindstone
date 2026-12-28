@@ -80,10 +80,13 @@ const WIDE = 192;
 const STANDARD_WIDTHS: Record<string, number> = {
   "status.effect": NARROW,
   priority: NARROW,
+  estimate: NARROW,
   start_date: NARROW,
   due_date: NARROW,
   created_at: NARROW,
   labels: WIDE,
+  cycles: WIDE,
+  modules: WIDE,
   review_link: WIDE,
   parent: WIDE,
 };

@@ -315,6 +315,7 @@ var (
 	attachmentUpload = object(map[string]shape{
 		"id": id, "url": text, "headers": mapOf(text), "linkExpiresAt": instant, "expiresAt": instant,
 	})
+	attachmentDownload    = object(map[string]shape{"url": text, "expiresAt": instant})
 	relationshipDirection = oneOf("outward", "inward")
 	relationshipsView     = object(map[string]shape{
 		"canEdit": boolean,
@@ -408,7 +409,7 @@ var (
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
-			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED",
+			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
@@ -592,6 +593,9 @@ var operations = map[string]operation{
 	"AttachmentService_CreateAttachment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments", status: 201, reply: attachmentUpload,
 		request: object(map[string]shape{"name": text, "contentType": text, "sizeBytes": integer})},
 	"AttachmentService_ConfirmAttachment":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/confirmation", status: 200, reply: attachmentView},
+	"AttachmentService_RenewUploadLink":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/upload-link", status: 200, reply: attachmentUpload},
+	"AttachmentService_CancelUpload":        {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}", status: 204},
+	"AttachmentService_CreateDownloadLink":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload},
 	"RelationshipService_ListRelationships": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 200, reply: relationshipsView},
 	"RelationshipService_CreateRelationship": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 201, reply: relationshipView,
 		request: object(map[string]shape{"kindId": id, "direction": relationshipDirection, "itemId": id})},
@@ -1424,11 +1428,20 @@ func testResponses(t *testing.T, base, inbox string) {
 	reserved, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
 	fileID := append(slices.Clone(itemID), field(t, reserved, "id"))
 	c.fail(t, "AttachmentService_ConfirmAttachment", request{token: owner, params: fileID}, 409, "ATTACHMENT_NOT_UPLOADED")
+	c.fail(t, "AttachmentService_CreateDownloadLink", request{token: owner, params: fileID}, 404, "NOT_FOUND")
+	c.ok(t, "AttachmentService_RenewUploadLink", request{token: owner, params: fileID})
 	if status := (upload{URL: field(t, reserved, "url"), Headers: map[string]string{"Content-Type": "text/plain"}}).put(t, "hello"); status != 200 {
 		t.Fatalf("the upload = %d, want 200", status)
 	}
 	c.ok(t, "AttachmentService_ConfirmAttachment", request{token: owner, params: fileID})
 	c.ok(t, "AttachmentService_ListAttachments", request{token: owner, params: itemID})
+	c.ok(t, "AttachmentService_CreateDownloadLink", request{token: owner, params: fileID})
+	c.fail(t, "AttachmentService_RenewUploadLink", request{token: owner, params: fileID}, 409, "ATTACHMENT_COMPLETE")
+	c.fail(t, "AttachmentService_CancelUpload", request{token: owner, params: fileID}, 409, "ATTACHMENT_COMPLETE")
+	abandoned, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
+	abandonedID := append(slices.Clone(itemID), field(t, abandoned, "id"))
+	c.ok(t, "AttachmentService_CancelUpload", request{token: owner, params: abandonedID})
+	c.fail(t, "AttachmentService_RenewUploadLink", request{token: owner, params: abandonedID}, 409, "ATTACHMENT_EXPIRED")
 	c.ok(t, "RelationshipService_DeleteRelationship", request{token: owner, params: linkID})
 	c.fail(t, "RelationshipService_DeleteRelationship", request{token: owner, params: linkID}, 404, "NOT_FOUND")
 	c.ok(t, "RelationshipKindService_DeleteRelationshipKind", request{token: owner, params: kindID})

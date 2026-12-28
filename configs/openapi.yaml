@@ -486,6 +486,28 @@ openapiOptions:
           somebody else or for another work item. Fails with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409
           ATTACHMENT_MISMATCH for another size or type, which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end,
           with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 503 SERVICE_UNAVAILABLE when the object storage does not answer.
+    - method: api.workspace.v1.AttachmentService.RenewUploadLink
+      option:
+        description: >-
+          Answers with another link for an upload of the caller that is not complete, to try a transfer again. The reservation
+          still ends at expiresAt. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or
+          for another work item. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the
+          end of the reservation, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without
+          object storage.
+    - method: api.workspace.v1.AttachmentService.CancelUpload
+      option:
+        description: >-
+          Ends an upload of the caller that is not complete, and frees its room at once. A repeated call changes nothing. Needs
+          work_item.view alone, also for an archived work item. Answers 404 NOT_FOUND for the upload of somebody else or for another
+          work item, and for one that ended and was cleaned up. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with
+          503 SERVICE_UNAVAILABLE without object storage.
+        responses: *empty
+    - method: api.workspace.v1.AttachmentService.CreateDownloadLink
+      option:
+        description: >-
+          Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most,
+          and a transfer that started by then may finish. Needs work_item.view on the work item now, also for an archived one. Answers
+          404 NOT_FOUND for a file that is not complete, and fails with 503 SERVICE_UNAVAILABLE without object storage.
     - method: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings
       option:
         description: >-
@@ -1173,6 +1195,8 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.AttachmentUpload
       option: {jsonSchema: {required: [id, url, headers, linkExpiresAt, expiresAt]}}
+    - message: api.workspace.v1.AttachmentDownload
+      option: {jsonSchema: {required: [url, expiresAt]}}
     - message: api.workspace.v1.CreateAttachmentRequest
       option: {jsonSchema: {required: [name, contentType, sizeBytes]}}
     - message: api.workspace.v1.RelationshipView
@@ -2452,6 +2476,24 @@ openapiOptions:
     - field: api.workspace.v1.ConfirmAttachmentRequest.item_id
       option: *uuid
     - field: api.workspace.v1.ConfirmAttachmentRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.RenewUploadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RenewUploadLinkRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.RenewUploadLinkRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CancelUploadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CancelUploadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.CancelUploadRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CreateDownloadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateDownloadLinkRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.CreateDownloadLinkRequest.attachment_id
       option: *uuid
     - field: api.workspace.v1.AttachmentView.size_bytes
       option: &bytes {type: [INTEGER], format: int64}

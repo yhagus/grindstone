@@ -84,6 +84,9 @@ func savedViewDefinition(in *v1.SavedViewDefinition) biz.SavedViewDefinition {
 		// An empty choice is one too.
 		out.Properties = append([]string{}, in.Properties.Values...)
 	}
+	if in.Options != nil {
+		out.Options = new(viewOptions(in.Options))
+	}
 	return out
 }
 
@@ -97,6 +100,62 @@ func savedViewDefinitionView(d biz.SavedViewDefinition) *v1.SavedViewDefinition 
 	}
 	if d.Properties != nil {
 		out.Properties = &v1.PropertyKeys{Values: d.Properties}
+	}
+	if d.Options != nil {
+		out.Options = viewOptionsView(*d.Options)
+	}
+	return out
+}
+
+func viewOptions(in *v1.SavedViewOptions) biz.ViewOptions {
+	var out biz.ViewOptions
+	if in.Spreadsheet != nil {
+		out.Spreadsheet = &biz.SpreadsheetOptions{ColumnWidths: map[string]int{}}
+		for key, width := range in.Spreadsheet.ColumnWidths {
+			out.Spreadsheet.ColumnWidths[key] = int(width)
+		}
+	}
+	if in.Calendar != nil {
+		out.Calendar = &biz.CalendarOptions{Scale: biz.ViewScale(in.Calendar.GetScale())}
+	}
+	if in.Gantt != nil {
+		out.Gantt = &biz.GanttOptions{Scale: biz.ViewScale(in.Gantt.GetScale())}
+		if in.Gantt.Links != nil {
+			// An empty choice is one too.
+			out.Gantt.Links = []biz.DrawnKind{}
+			for _, drawn := range in.Gantt.Links.Values {
+				out.Gantt.Links = append(out.Gantt.Links, biz.DrawnKind{KindID: drawn.KindId, First: biz.RelationshipDirection(drawn.First)})
+			}
+		}
+	}
+	if in.Timeline != nil {
+		out.Timeline = &biz.TimelineOptions{Scale: biz.ViewScale(in.Timeline.GetScale())}
+	}
+	return out
+}
+
+func viewOptionsView(o biz.ViewOptions) *v1.SavedViewOptions {
+	out := &v1.SavedViewOptions{}
+	if o.Spreadsheet != nil {
+		out.Spreadsheet = &v1.SavedViewOptions_Spreadsheet{ColumnWidths: map[string]int32{}}
+		for key, width := range o.Spreadsheet.ColumnWidths {
+			out.Spreadsheet.ColumnWidths[key] = int32(width)
+		}
+	}
+	if o.Calendar != nil {
+		out.Calendar = &v1.SavedViewOptions_Calendar{Scale: optional(string(o.Calendar.Scale))}
+	}
+	if o.Gantt != nil {
+		out.Gantt = &v1.SavedViewOptions_Gantt{Scale: optional(string(o.Gantt.Scale))}
+		if o.Gantt.Links != nil {
+			out.Gantt.Links = &v1.SavedViewOptions_DrawnLinks{}
+			for _, drawn := range o.Gantt.Links {
+				out.Gantt.Links.Values = append(out.Gantt.Links.Values, &v1.SavedViewOptions_DrawnLink{KindId: drawn.KindID, First: string(drawn.First)})
+			}
+		}
+	}
+	if o.Timeline != nil {
+		out.Timeline = &v1.SavedViewOptions_Timeline{Scale: optional(string(o.Timeline.Scale))}
 	}
 	return out
 }

@@ -78,6 +78,12 @@ func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItem
 func (s *WorkItemService) QueryWorkItems(ctx context.Context, in *v1.QueryWorkItemsRequest) (*v1.QueryWorkItemsResponse, error) {
 	q := biz.WorkItemQuery{WorkItemFilter: biz.WorkItemFilter{ProjectID: in.GetProjectId(), FolderID: in.GetFolderId(), ListID: in.GetListId(), Query: in.GetQuery(), Archived: in.GetArchived()},
 		Sorts: workItemSorts(in.Sorts), GroupBy: in.GetGroupBy(), Group: in.Group, TimeZone: in.GetTimeZone(), Fields: in.Fields, GroupLimit: int(in.GetGroupLimit())}
+	if in.ItemIds != nil {
+		q.ItemIDs = in.ItemIds.Values
+	}
+	if in.Schedule != nil {
+		q.Schedule = &biz.WorkItemSchedule{From: in.Schedule.GetFrom(), To: in.Schedule.GetTo(), Undated: in.Schedule.GetUndated()}
+	}
 	if in.Filter != nil {
 		q.Expression = new(workItemExpression(in.Filter))
 	}

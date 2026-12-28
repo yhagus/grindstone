@@ -35,6 +35,9 @@ func testQueriedWorkItems(t *testing.T) {
 	t.Run("custom fields of every type", func(t *testing.T) { testFilledFieldTypes(t, a) })
 	t.Run("the start of every group", func(t *testing.T) { testFilledGroups(t, a) })
 	t.Run("the start of many groups", func(t *testing.T) { testManyFilledGroups(t, a) })
+	t.Run("a place in the calendar", func(t *testing.T) { testScheduledQueries(t, a) })
+	t.Run("a wrong range of days", func(t *testing.T) { testRefusedSchedules(t, a) })
+	t.Run("some work items", func(t *testing.T) { testQueriedIDs(t, a) })
 	t.Run("places", func(t *testing.T) { testQueryPlaces(t, a) })
 	t.Run("refusals", func(t *testing.T) { testRefusedQueries(t, a) })
 }

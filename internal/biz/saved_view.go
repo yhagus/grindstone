@@ -43,8 +43,8 @@ type SavedView struct {
 // named by their keys. Whoever saved one could use it then, but it can be gone, or hidden from
 // another viewer.
 //
-// It is stored as encoding/json writes it. Add the settings of one layout as a pointer to a
-// struct of their own, which older views lack.
+// It is stored as encoding/json writes it. The settings of one layout belong to ViewOptions,
+// where older views lack them.
 type SavedViewDefinition struct {
 	// Query and Archived are those of WorkItemFilter.
 	Query    string              `json:"query,omitempty"`
@@ -56,6 +56,8 @@ type SavedViewDefinition struct {
 	// Properties are the fields to show in this order, nil for those that the layout shows
 	// without a choice.
 	Properties []string `json:"properties,omitzero"`
+	// Options is nil when no layout has a setting.
+	Options *ViewOptions `json:"options,omitempty"`
 }
 
 // ViewPlace is where a view is a tab. At most one ID is set, and none for the whole
@@ -109,6 +111,7 @@ type viewPlaceReader interface {
 	ProjectReader
 	nodeReader
 	customFieldReader
+	relationshipKindReader
 }
 
 // SavedViewSnapshot reads views and what decides access to them at one moment.
@@ -166,13 +169,23 @@ func arrange(views []SavedView, ids []string) {
 	})
 }
 
+// viewReader is for whom the definition of a saved view is.
+type viewReader struct {
+	queryViewer
+	// kinds are all relationship kinds of the workspace.
+	kinds []RelationshipKind
+}
+
 // problems returns everything in d that the viewer cannot use now.
-func (v queryViewer) problems(d SavedViewDefinition) RefusedQuery {
+func (v viewReader) problems(d SavedViewDefinition) RefusedQuery {
 	_, problems := v.resolveFields(WorkItemQuery{Expression: d.Filter, Sorts: d.Sorts, GroupBy: d.GroupBy})
 	for i, key := range d.Properties {
 		if _, known := v.fields[key]; !known {
 			problems = append(problems, QueryProblem{PropertiesPart, strconv.Itoa(i), UnknownQueryField})
 		}
+	}
+	if d.Options != nil {
+		problems = append(problems, v.optionProblems(*d.Options)...)
 	}
 	return problems
 }
@@ -186,7 +199,7 @@ func (e RefusedDefinition) Unwrap() error { return e.Problems }
 // requireUsable returns UnstorableDefinition, or RefusedDefinition for everything that the
 // viewer cannot use in d, except what is in former already and cannot be used there either.
 // That may stay, also at another position, so that somebody can repair one part at a time.
-func (v queryViewer) requireUsable(d, former SavedViewDefinition) error {
+func (v viewReader) requireUsable(d, former SavedViewDefinition) error {
 	if fits, err := storableDocument(d, maxViewDefinition); err != nil {
 		return err
 	} else if !fits {
@@ -238,6 +251,8 @@ func (d SavedViewDefinition) brokenPart(p QueryProblem) (string, error) {
 		broken = append(broken, d.GroupBy)
 	case PropertiesPart:
 		broken = append(broken, d.Properties[position(steps[0])])
+	case OptionsPart:
+		broken = append(broken, d.Options.brokenOption(p.Path)...)
 	}
 	text, err := json.Marshal(broken)
 	return string(text), err

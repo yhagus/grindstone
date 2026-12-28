@@ -64,10 +64,15 @@ export function useWorkItemDependencies(
     return found;
   });
 
-  async function askForLinks(itemIds: readonly string[]): Promise<WorkItemLink[]> {
+  async function askForLinks(
+    itemIds: readonly string[],
+    noteRequests?: NoteRequests,
+  ): Promise<WorkItemLink[]> {
     const params = { path: { workspaceId } };
+    const parts = splitInto(itemIds, MOST_LINKED);
+    noteRequests?.(parts.length);
     const answers = await Promise.all(
-      splitInto(itemIds, MOST_LINKED).map((ids) =>
+      parts.map((ids) =>
         unwrap(
           $api.POST("/api/v1/workspaces/{workspaceId}/work-item-link-query", {
             params,
@@ -80,18 +85,18 @@ export function useWorkItemDependencies(
     return [...new Map(answers.flat().map((link) => [link.id, link])).values()];
   }
 
-  async function read(): Promise<boolean> {
+  async function read(noteRequests?: NoteRequests): Promise<boolean> {
     const ownRead = ++currentRead;
     const itemIds = [...itemsById.value.keys()];
     try {
-      const found = drawn.value.length > 0 ? await askForLinks(itemIds) : [];
+      const found = drawn.value.length > 0 ? await askForLinks(itemIds, noteRequests) : [];
       if (ownRead !== currentRead) return true;
       const drawnKinds = new Set(drawn.value.map(({ kindId }) => kindId));
       const missing = found
         .filter(({ kindId }) => drawnKinds.has(kindId))
         .flatMap(({ fromId, toId }) => [fromId, toId])
         .filter((id) => !itemsById.value.has(id));
-      const named = await findItems([...new Set(missing)]);
+      const named = await findItems([...new Set(missing)], noteRequests);
       if (ownRead !== currentRead) return true;
       links.value = found;
       others.value = named;
@@ -104,7 +109,7 @@ export function useWorkItemDependencies(
     }
   }
 
-  const reading = createLiveReading(read, () => 2);
+  const reading = createLiveReading(read, () => 1);
   useLiveUpdates(workspaceId, (message) => {
     switch (message.type) {
       case "work_items": {

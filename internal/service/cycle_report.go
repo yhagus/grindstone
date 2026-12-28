@@ -53,7 +53,7 @@ func cycleClosureReply(closed biz.CycleClosure, err error) (*v1.CycleClosure, er
 func scopeChangeView(share biz.ScopeShare) *v1.CycleReport_Scope_Change {
 	view := &v1.CycleReport_Scope_Change{Count: int32(share.Count), Estimate: optional(share.Estimate)}
 	for _, i := range share.Items {
-		view.Items = append(view.Items, &v1.CycleReport_Scope_Item{Id: i.ID, Key: i.Key, Title: i.Title})
+		view.Items = append(view.Items, &v1.CycleReport_Scope_Item{Id: i.ID, Key: i.Key, Title: i.Title, IsTrashed: i.Trashed})
 	}
 	return view
 }

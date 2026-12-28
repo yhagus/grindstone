@@ -106,14 +106,21 @@ type cycleReport struct {
 type scopeChange struct {
 	Count    int
 	Estimate *string
-	Items    []struct{ ID, Key, Title string }
+	Items    []struct {
+		ID, Key, Title string
+		IsTrashed      bool
+	}
 }
 
-// String writes the change as "2 (5): One, Two".
+// String writes the change as "2 (5): One, Two trashed".
 func (c scopeChange) String() string {
 	names := []string{}
 	for _, i := range c.Items {
-		names = append(names, i.Title)
+		name := i.Title
+		if i.IsTrashed {
+			name += " trashed"
+		}
+		names = append(names, name)
 	}
 	return strings.TrimSuffix(sumOf(c.Count, c.Estimate)+": "+strings.Join(names, ", "), ": ")
 }
@@ -459,6 +466,9 @@ func testCycleReports(t *testing.T, a identityAdmin) {
 	s.editItem(t, s.owner, late, estimate(points.value(t, "21")), 200, "")
 	s.withdraw(t, s.owner, p, next, returning.ID, 204, "")
 	require()
+	// What went to the Trash since the closure stays in both parts, marked.
+	s.discard(t, s.owner, "work_item", brief.ID)
+	s.requireScope(t, s.owner, p, c, "3 (14); 2 (15): Late, Brief trashed; 2 (10): Leaving, Brief trashed")
 
 	// An archived work item is no part of the live report, but one of the results.
 	e := s.newItem(t, s.list.ID, "Aside", estimate(points.value(t, "2")))

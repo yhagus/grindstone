@@ -231,6 +231,13 @@ func startServer(t *testing.T, env ...string) (addr, rpcAddr string, stop func()
 // startTaggedServer is startServer for a build with the given tags.
 func startTaggedServer(t *testing.T, tags string, env ...string) (addr, rpcAddr string, stop func() string) {
 	t.Helper()
+	addr, rpcAddr, _, stop = startProcess(t, tags, env...)
+	return addr, rpcAddr, stop
+}
+
+// startProcess is startTaggedServer for a test that sends signals to the server.
+func startProcess(t *testing.T, tags string, env ...string) (addr, rpcAddr string, server *os.Process, stop func() string) {
+	t.Helper()
 	binary := filepath.Join(t.TempDir(), "server.exe")
 	if out, err := exec.CommandContext(t.Context(), "go", "build", "-tags", tags, "-o", binary, "./cmd/server").CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
@@ -264,7 +271,7 @@ func startTaggedServer(t *testing.T, tags string, env ...string) (addr, rpcAddr 
 		if err == nil {
 			res.Body.Close()
 			if res.StatusCode == http.StatusOK {
-				return addr, rpcAddr, stop
+				return addr, rpcAddr, cmd.Process, stop
 			}
 		}
 		if time.Now().After(deadline) {

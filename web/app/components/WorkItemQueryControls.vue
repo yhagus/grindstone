@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ArrowDownUp, CircleAlert, Eye, Group, ListFilter } from "@lucide/vue";
+import { ArrowDownUp, CircleAlert, Eye, Group, ListFilter, Waypoints } from "@lucide/vue";
 
 import { workItemFilterMessages } from "~/messages/workItemFilters";
+import { workItemGanttMessages } from "~/messages/workItemGantt";
 import { workItemViewMessages } from "~/messages/workItemViews";
 
 /**
@@ -16,6 +17,8 @@ const props = defineProps<{
   layout: ViewLayout;
   /** The keys of visible properties that the user cannot use. */
   brokenProperties: readonly string[];
+  /** The IDs of the kinds that a Gantt should draw and that are gone. */
+  brokenLinks: readonly string[];
 }>();
 const expression = defineModel<WorkItemExpression | undefined>("expression", { required: true });
 const sorts = defineModel<readonly WorkItemSort[]>("sorts", { required: true });
@@ -23,10 +26,14 @@ const sorts = defineModel<readonly WorkItemSort[]>("sorts", { required: true });
 const groupBy = defineModel<string>("groupBy", { required: true });
 const properties = defineModel<readonly string[] | undefined>("properties", { required: true });
 
-type Panel = "filter" | "sort" | "group" | "properties";
+/** Which relationships a Gantt draws. */
+const links = defineModel<readonly DrawnLink[] | undefined>("links", { required: true });
+
+type Panel = "filter" | "sort" | "group" | "properties" | "links";
 
 const messages = useMessages(workItemFilterMessages);
 const viewTexts = useMessages(workItemViewMessages);
+const ganttTexts = useMessages(workItemGanttMessages);
 const { fields } = useWorkItemQueryFields(props.workspaceId);
 const id = useId();
 
@@ -40,6 +47,7 @@ const brokenPanels = computed(() => {
   if (brokenSorts.length > 0) panels.push("sort");
   if (isGroupBroken) panels.push("group");
   if (props.brokenProperties.length > 0) panels.push("properties");
+  if (props.brokenLinks.length > 0) panels.push("links");
   return panels;
 });
 /** Nothing is loaded for controls that nobody opened. */
@@ -49,7 +57,11 @@ watch(openPanel, (panel) => {
   if (panel === "filter") wasFilterOpened.value = true;
 });
 watch(
-  [() => props.problems, () => props.brokenProperties.length > 0],
+  [
+    () => props.problems,
+    () => props.brokenProperties.length > 0,
+    () => props.brokenLinks.length > 0,
+  ],
   () => {
     const [first] = brokenPanels.value;
     if (first && !isPanelInUse.value) openPanel.value = first;
@@ -57,9 +69,9 @@ watch(
   { immediate: true },
 );
 
-/** On a Board, the statuses are the columns until somebody chooses another field. */
+/** A Board and a Timeline have groups of their own until somebody chooses a field. */
 const group = computed({
-  get: () => groupBy.value || (props.layout === "board" ? DEFAULT_BOARD_GROUP : ""),
+  get: () => groupBy.value || readDefaultGroup(props.layout),
   set: (key) => {
     groupBy.value = key;
   },
@@ -100,8 +112,23 @@ const buttons = computed(() => {
         ? texts.properties.summary(properties.value.length)
         : texts.properties.title,
     },
+    {
+      panel: "links",
+      icon: Waypoints,
+      isActive: links.value !== undefined,
+      text: links.value
+        ? ganttTexts.value.links.summary(links.value.length)
+        : ganttTexts.value.links.title,
+    },
   ] as const;
 });
+const offeredButtons = computed(() =>
+  buttons.value.filter(({ panel }) => {
+    // A Calendar has its days in place of groups.
+    if (panel === "group") return props.layout !== "calendar";
+    return panel !== "links" || props.layout === "gantt";
+  }),
+);
 
 function toggle(panel: Panel): void {
   isPanelInUse.value = openPanel.value !== panel;
@@ -113,7 +140,7 @@ function toggle(panel: Panel): void {
   <div class="space-y-3" @focusin="isPanelInUse = openPanel !== undefined">
     <div class="flex flex-wrap gap-1">
       <button
-        v-for="{ panel, icon, isActive, text } in buttons"
+        v-for="{ panel, icon, isActive, text } in offeredButtons"
         :key="panel"
         type="button"
         class="inline-flex h-6 touch-target items-center gap-1 rounded-2xl border px-[6px] text-xs font-medium"
@@ -156,7 +183,7 @@ function toggle(panel: Panel): void {
         v-if="openPanel === 'group'"
         v-model="group"
         :workspace-id="workspaceId"
-        :can-be-none="layout !== 'board'"
+        :can-be-none="readDefaultGroup(layout) === ''"
         :has-problem="problems?.groupBy ?? false"
       />
     </div>
@@ -167,6 +194,18 @@ function toggle(panel: Panel): void {
         :workspace-id="workspaceId"
         :standard="standardProperties"
         :broken-keys="brokenProperties"
+      />
+    </div>
+    <div
+      v-if="layout === 'gantt'"
+      v-show="openPanel === 'links'"
+      :id="`${id}-links`"
+      class="rounded-lg border p-3"
+    >
+      <WorkItemDrawnLinks
+        v-if="openPanel === 'links'"
+        v-model="links"
+        :workspace-id="workspaceId"
       />
     </div>
   </div>

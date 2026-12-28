@@ -2,10 +2,7 @@ package biz
 
 import (
 	"context"
-	"errors"
 	"log/slog"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -39,10 +36,20 @@ type LiveRepo interface {
 	// LiveSessions returns those of sessions that have not ended and can still act under
 	// the same identity.
 	LiveSessions(ctx context.Context, sessions []LiveSession) ([]LiveSession, error)
-	// LiveAccess returns the state of AccessState for the whole workspace, and those
-	// of sessions that LiveSessions would return and that belong to a member who acts as Staff.
-	// All of it comes from one moment. It returns NotFound when there is no such workspace.
-	LiveAccess(ctx context.Context, workspaceID string, sessions []LiveSession) (AccessState, []LiveSession, error)
+	// LiveRights returns what sessions may learn about the workspace and its work items with
+	// itemIDs. All of it comes from one moment.
+	LiveRights(ctx context.Context, workspaceID string, sessions []LiveSession, itemIDs []string) (LiveRights, error)
+}
+
+// LiveRights decides what some sessions learn about a workspace.
+type LiveRights struct {
+	// Live are the sessions that LiveSessions would return, and Members those of them that
+	// belong to a member who acts as Staff.
+	Live, Members []LiveSession
+	// State is that of the whole workspace. It and Items are empty without Members.
+	State AccessState
+	// Items are the work items that are stored, by their ID.
+	Items map[string]PlacedItem
 }
 
 // LiveListener is the connection of a viewer. The hub calls it while it holds a lock, so no
@@ -57,8 +64,9 @@ type LiveListener interface {
 type LiveViewer struct {
 	session  LiveSession
 	listener LiveListener
-	// workspaces are those that it follows. LiveHub.mu guards it.
-	workspaces map[string]bool
+	// workspaces are those that it follows, each by its ID with the spelling that the client
+	// uses. LiveHub.mu guards it.
+	workspaces map[string]string
 }
 
 // LiveHub tells the connections of one API replica about changes, wherever they were made.
@@ -69,21 +77,29 @@ type LiveHub struct {
 
 	mu      sync.Mutex
 	viewers map[*LiveViewer]bool
-	pending LiveChange
-	// wake holds a signal while pending may have something to do.
+	// pending holds what waits for those who follow a workspace, and delivering the workspaces
+	// of which a goroutine delivers a change. There is one for each, so its events keep
+	// their order and wait for no other workspace.
+	pending    map[string]WorkspaceChange
+	delivering map[string]bool
+	// ended are the sessions to check, and checking is set while a goroutine does so.
+	ended    SessionChange
+	checking bool
+	// wake holds a signal while there may be something to do.
 	wake chan struct{}
 }
 
 // NewLiveHub returns a hub without connections. Call Run to deliver changes.
 func NewLiveHub(repo LiveRepo, logger *slog.Logger) *LiveHub {
-	return &LiveHub{repo: repo, logger: logger, viewers: map[*LiveViewer]bool{}, wake: make(chan struct{}, 1)}
+	return &LiveHub{repo: repo, logger: logger, viewers: map[*LiveViewer]bool{}, pending: map[string]WorkspaceChange{}, delivering: map[string]bool{},
+		wake: make(chan struct{}, 1)}
 }
 
 // Join adds the connection of a caller, whom AuthUsecase.Authenticate returned. It returns
 // RateLimited when the user has too many, and Unauthenticated when the session ended
 // meanwhile. Call Leave at the end unless Join fails.
 func (h *LiveHub) Join(ctx context.Context, caller Identity, listener LiveListener) (*LiveViewer, error) {
-	v := &LiveViewer{session: LiveSession{ID: caller.SessionID, UserID: caller.Profile.ID, Generation: caller.Generation}, listener: listener, workspaces: map[string]bool{}}
+	v := &LiveViewer{session: LiveSession{ID: caller.SessionID, UserID: caller.Profile.ID, Generation: caller.Generation}, listener: listener, workspaces: map[string]string{}}
 	h.mu.Lock()
 	held := 0
 	for other := range h.viewers {
@@ -123,66 +139,98 @@ func (v *LiveViewer) Continues(caller Identity) bool {
 	return v.session == LiveSession{ID: caller.SessionID, UserID: caller.Profile.ID, Generation: caller.Generation}
 }
 
-// Subscribe lets v follow the workspace and answers with LiveSubscribed or LiveRefused. It
-// returns an error only when nobody can tell whether v may.
-func (h *LiveHub) Subscribe(ctx context.Context, v *LiveViewer, workspaceID string) error {
-	refused := LiveEvent{Kind: LiveRefused, WorkspaceID: workspaceID}
-	if uuid.Validate(workspaceID) != nil {
+// Subscribe lets v follow the workspace and answers with LiveSubscribed or LiveRefused, or ends
+// the connection when its session ended. spelled is the ID in any valid form, which the events
+// repeat. It returns an error only when nobody can tell whether v may.
+func (h *LiveHub) Subscribe(ctx context.Context, v *LiveViewer, spelled string) error {
+	refused := LiveEvent{Kind: LiveRefused, WorkspaceID: spelled}
+	subscribed := LiveEvent{Kind: LiveSubscribed, WorkspaceID: spelled}
+	id, err := uuid.Parse(spelled)
+	if err != nil {
 		v.listener.Notify(refused)
 		return nil
 	}
-	workspaceID = strings.ToLower(workspaceID)
-	refused.WorkspaceID = workspaceID
-	h.mu.Lock()
-	following := v.workspaces[workspaceID]
-	full := !following && len(v.workspaces) >= maxLiveWorkspaces
-	if !full {
-		// Before the check, so that a change after it finds the subscription.
-		v.workspaces[workspaceID] = true
-	}
-	h.mu.Unlock()
-	if full {
-		v.listener.Notify(refused)
+	workspaceID := id.String()
+	if !h.follow(v, workspaceID, spelled) {
 		return nil
 	}
-	_, members, err := h.repo.LiveAccess(ctx, workspaceID, []LiveSession{v.session})
-	if err != nil && !errors.Is(err, NotFound) {
+	rights, err := h.repo.LiveRights(ctx, workspaceID, []LiveSession{v.session}, nil)
+	if err != nil {
 		h.Unsubscribe(v, workspaceID)
 		return err
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if !v.workspaces[workspaceID] {
-		return nil // A change ended it meanwhile and told so.
-	}
-	if len(members) == 0 {
+	switch _, follows := v.workspaces[workspaceID]; {
+	case !follows: // A change ended it meanwhile and told so.
+	case len(rights.Live) == 0:
+		h.end(v)
+	case len(rights.Members) == 0:
 		delete(v.workspaces, workspaceID)
 		v.listener.Notify(refused)
-		return nil
+	default:
+		v.listener.Notify(subscribed)
 	}
-	v.listener.Notify(LiveEvent{Kind: LiveSubscribed, WorkspaceID: workspaceID})
 	return nil
 }
 
-// Unsubscribe ends what Subscribe began.
-func (h *LiveHub) Unsubscribe(v *LiveViewer, workspaceID string) {
+// follow adds the workspace to those of v and reports whether the right to it is still to be
+// checked. If not, it has answered.
+func (h *LiveHub) follow(v *LiveViewer, workspaceID, spelled string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	delete(v.workspaces, strings.ToLower(workspaceID))
+	_, follows := v.workspaces[workspaceID]
+	if !follows && len(v.workspaces) >= maxLiveWorkspaces {
+		v.listener.Notify(LiveEvent{Kind: LiveRefused, WorkspaceID: spelled})
+		return false
+	}
+	// Before the check, so that a change after it finds the subscription.
+	v.workspaces[workspaceID] = spelled
+	if follows {
+		// Every change since then was checked, so there is nothing to ask.
+		v.listener.Notify(LiveEvent{Kind: LiveSubscribed, WorkspaceID: spelled})
+	}
+	return !follows
+}
+
+// Unsubscribe ends what Subscribe began, whichever form the ID has.
+func (h *LiveHub) Unsubscribe(v *LiveViewer, spelled string) {
+	id, err := uuid.Parse(spelled)
+	if err != nil {
+		return // Nobody follows that.
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(v.workspaces, id.String())
 }
 
 // Announce hands over a change that was committed anywhere. It does not wait for the
 // delivery, and several changes can be delivered as one.
 func (h *LiveHub) Announce(c LiveChange) {
 	h.mu.Lock()
-	h.pending = h.pending.Merge(c)
+	h.ended = h.ended.merge(c.Sessions)
+	followed := map[string]bool{}
+	for v := range h.viewers {
+		for id := range v.workspaces {
+			followed[id] = true
+		}
+	}
+	for id := range followed {
+		if change, changed := c.Workspaces[id]; c.Everything {
+			h.pending[id] = WorkspaceChange{Wide: true}
+		} else if changed {
+			h.pending[id] = h.pending[id].merge(change)
+		}
+	}
 	h.mu.Unlock()
 	h.signal()
 }
 
 // Resync checks every connection and has every viewer read again. Call it once changes
 // arrive again after some can have been missed.
-func (h *LiveHub) Resync() { h.Announce(LiveChange{Everything: true, Sessions: true}) }
+func (h *LiveHub) Resync() {
+	h.Announce(LiveChange{Everything: true, Sessions: SessionChange{All: true}})
+}
 
 func (h *LiveHub) signal() {
 	select {
@@ -195,84 +243,111 @@ func (h *LiveHub) signal() {
 func (h *LiveHub) Run(ctx context.Context) {
 	sweep := time.NewTicker(liveSweepInterval)
 	defer sweep.Stop()
+	var running sync.WaitGroup
+	defer running.Wait()
+	readers := make(chan struct{}, liveReaders)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-sweep.C:
-			h.Announce(LiveChange{Sessions: true})
+			h.Announce(LiveChange{Sessions: SessionChange{All: true}})
 		case <-h.wake:
-			h.deliver(ctx)
+			h.begin(ctx, &running, readers)
 		}
 	}
 }
 
-// deliver tells the viewers about everything that waits. What it cannot decide, because the
-// database does not answer, it sends to nobody and tries again as a refresh.
-func (h *LiveHub) deliver(ctx context.Context) {
+// begin starts a goroutine for each workspace with a change, and one for the sessions, unless
+// there is one already. readers limits how many read a workspace. The sessions do not wait for it.
+func (h *LiveHub) begin(ctx context.Context, running *sync.WaitGroup, readers chan struct{}) {
 	h.mu.Lock()
-	change := h.pending
-	h.pending = LiveChange{}
-	followed := map[string]WorkspaceChange{}
-	for v := range h.viewers {
-		for id := range v.workspaces {
-			if c, changed := change.Workspaces[id]; change.Everything {
-				followed[id] = WorkspaceChange{Wide: true}
-			} else if changed {
-				followed[id] = c
-			}
-		}
+	defer h.mu.Unlock()
+	if !h.checking && !h.ended.IsEmpty() {
+		h.checking = true
+		running.Go(func() { h.checkSessions(ctx) })
 	}
-	h.mu.Unlock()
-
-	var failed LiveChange
-	if change.Sessions || change.Everything {
-		if err := h.checkSessions(ctx); err != nil {
-			h.logger.WarnContext(ctx, "live sessions not checked", "error", err)
-			failed.Sessions = true
+	for id := range h.pending {
+		if h.delivering[id] {
+			continue
 		}
-	}
-	var mu sync.Mutex
-	var running sync.WaitGroup
-	free := make(chan struct{}, liveReaders)
-	for id, c := range followed {
-		free <- struct{}{}
+		h.delivering[id] = true
 		running.Go(func() {
-			defer func() { <-free }()
-			if err := h.deliverIn(ctx, id, c); err != nil {
-				h.logger.WarnContext(ctx, "live change not delivered", "workspace_id", id, "error", err)
-				mu.Lock()
-				defer mu.Unlock()
-				failed = failed.Merge(LiveChange{Workspaces: map[string]WorkspaceChange{id: {Wide: true}}})
-			}
+			readers <- struct{}{}
+			defer func() { <-readers }()
+			h.deliver(ctx, id)
 		})
 	}
-	running.Wait()
-	if failed.IsEmpty() || ctx.Err() != nil {
-		return
-	}
-	h.mu.Lock()
-	h.pending = failed.Merge(h.pending)
-	h.mu.Unlock()
-	time.AfterFunc(liveRetryDelay, h.signal)
 }
 
-// checkSessions ends the connections whose session does not permit them any more.
-func (h *LiveHub) checkSessions(ctx context.Context) error {
-	viewers := h.viewersOf("")
-	if len(viewers) == 0 {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(ctx, liveReadTimeout)
-	defer cancel()
-	live, err := h.repo.LiveSessions(ctx, sessionsOf(viewers))
+// deliver tells those who follow the workspace about everything that waits there. What it cannot
+// decide, because the database does not answer, it sends to nobody and tries again as a
+// refresh.
+func (h *LiveHub) deliver(ctx context.Context, workspaceID string) {
+	h.mu.Lock()
+	change := h.pending[workspaceID]
+	delete(h.pending, workspaceID)
+	h.mu.Unlock()
+	err := h.tell(ctx, workspaceID, change)
 	if err != nil {
-		return err
+		h.logger.WarnContext(ctx, "live change not delivered", "workspace_id", workspaceID, "error", err)
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	delete(h.delivering, workspaceID)
+	if err != nil {
+		h.pending[workspaceID] = WorkspaceChange{Wide: true}
+	}
+	_, waits := h.pending[workspaceID]
+	h.continueAfter(err, waits)
+}
+
+// continueAfter has Run begin again when something waits, and only a moment later after err.
+func (h *LiveHub) continueAfter(err error, waits bool) {
+	switch {
+	case err != nil:
+		time.AfterFunc(liveRetryDelay, h.signal)
+	case waits:
+		h.signal()
+	}
+}
+
+// checkSessions ends the connections whose session does not permit them any more.
+func (h *LiveHub) checkSessions(ctx context.Context) {
+	h.mu.Lock()
+	change := h.ended
+	h.ended = SessionChange{}
+	h.mu.Unlock()
+	err := h.endSessions(ctx, change)
+	if err != nil {
+		h.logger.WarnContext(ctx, "live sessions not checked", "error", err)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.checking = false
+	if err != nil {
+		h.ended = change.merge(h.ended)
+	}
+	h.continueAfter(err, !h.ended.IsEmpty())
+}
+
+func (h *LiveHub) endSessions(ctx context.Context, change SessionChange) error {
+	named := setOf(change.IDs)
+	viewers := h.viewersWhere(func(v *LiveViewer) bool { return change.All || named[v.session.ID] })
+	if len(viewers) == 0 {
+		return nil // Mostly somebody else refreshed a token.
+	}
+	ctx, cancel := context.WithTimeout(ctx, liveReadTimeout)
+	defer cancel()
+	sessions, err := h.repo.LiveSessions(ctx, sessionsOf(viewers))
+	if err != nil {
+		return err
+	}
+	live := setOf(sessions)
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	for _, v := range viewers {
-		if !slices.Contains(live, v.session) {
+		if !live[v.session] {
 			h.end(v)
 		}
 	}
@@ -288,55 +363,61 @@ func (h *LiveHub) end(v *LiveViewer) {
 	}
 }
 
-// deliverIn tells those who follow the workspace about a change in it. The rights of all of
-// them come from one read after the change.
-func (h *LiveHub) deliverIn(ctx context.Context, workspaceID string, c WorkspaceChange) error {
-	viewers := h.viewersOf(workspaceID)
+// tell sends those who follow the workspace what a change in it means to them. The rights of
+// all of them, and who may view its work items, come from one read after the change.
+func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChange) error {
+	viewers := h.viewersWhere(func(v *LiveViewer) bool {
+		_, follows := v.workspaces[workspaceID]
+		return follows
+	})
 	if len(viewers) == 0 {
 		return nil
 	}
+	itemIDs := make([]string, len(c.Items))
+	for i, item := range c.Items {
+		itemIDs[i] = item.ID
+	}
 	ctx, cancel := context.WithTimeout(ctx, liveReadTimeout)
 	defer cancel()
-	state, members, err := h.repo.LiveAccess(ctx, workspaceID, sessionsOf(viewers))
-	if err != nil && !errors.Is(err, NotFound) {
+	rights, err := h.repo.LiveRights(ctx, workspaceID, sessionsOf(viewers), itemIDs)
+	if err != nil {
 		return err
 	}
-	allowed := make(map[LiveSession]bool, len(members))
-	for _, s := range members {
-		allowed[s] = true
-	}
+	live, members := setOf(rights.Live), setOf(rights.Members)
 	// Tabs of one user have the same answer.
 	events := map[string][]LiveEvent{}
-	for s := range allowed {
+	for s := range members {
 		if _, known := events[s.UserID]; !known {
-			events[s.UserID] = liveEvents(state, s.UserID, c)
+			events[s.UserID] = liveEvents(rights.State, rights.Items, s.UserID, c)
 		}
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, v := range viewers {
-		if !v.workspaces[workspaceID] {
-			continue // It ended meanwhile.
-		}
-		if !allowed[v.session] {
+		spelled, follows := v.workspaces[workspaceID]
+		switch {
+		case !live[v.session]:
+			h.end(v)
+		case !follows: // It ended meanwhile.
+		case !members[v.session]:
 			delete(v.workspaces, workspaceID)
-			v.listener.Notify(LiveEvent{Kind: LiveRefused, WorkspaceID: workspaceID})
-			continue
-		}
-		for _, e := range events[v.session.UserID] {
-			v.listener.Notify(e)
+			v.listener.Notify(LiveEvent{Kind: LiveRefused, WorkspaceID: spelled})
+		default:
+			for _, e := range events[v.session.UserID] {
+				e.WorkspaceID = spelled
+				v.listener.Notify(e)
+			}
 		}
 	}
 	return nil
 }
 
-// viewersOf returns those who follow the workspace, or all of them without one.
-func (h *LiveHub) viewersOf(workspaceID string) []*LiveViewer {
+func (h *LiveHub) viewersWhere(holds func(v *LiveViewer) bool) []*LiveViewer {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var viewers []*LiveViewer
 	for v := range h.viewers {
-		if workspaceID == "" || v.workspaces[workspaceID] {
+		if holds(v) {
 			viewers = append(viewers, v)
 		}
 	}
@@ -349,4 +430,12 @@ func sessionsOf(viewers []*LiveViewer) []LiveSession {
 		sessions[i] = v.session
 	}
 	return sessions
+}
+
+func setOf[T comparable](values []T) map[T]bool {
+	set := make(map[T]bool, len(values))
+	for _, v := range values {
+		set[v] = true
+	}
+	return set
 }

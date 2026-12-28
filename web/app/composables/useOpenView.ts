@@ -54,7 +54,20 @@ const TEXT_OF: Record<keyof ViewState, keyof ViewTexts> = {
   sorts: "sort",
   groupBy: "group",
   properties: "properties",
+  calendarScale: "calendar",
+  ganttScale: "gantt",
+  ganttLinks: "links",
+  timelineScale: "timeline",
 };
+/** The parts that change how the work items look, but not which ones there are. */
+const PARTS_OF_LOOK: readonly (keyof ViewState)[] = [
+  "layout",
+  "properties",
+  "calendarScale",
+  "ganttScale",
+  "ganttLinks",
+  "timelineScale",
+];
 const DEFAULT_TEXTS = writeView(DEFAULT_VIEW);
 
 /**
@@ -81,6 +94,7 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
   const filterText = computed(() => texts.value.filter);
   const sortText = computed(() => texts.value.sort);
   const propertiesText = computed(() => texts.value.properties);
+  const linksText = computed(() => texts.value.links);
   const shown: Readonly<ViewState> = reactive({
     layout: computed(() => readLayout(texts.value.view)),
     query: computed(() => texts.value.search),
@@ -89,6 +103,10 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
     sorts: computed(() => readSorts(sortText.value)),
     groupBy: computed(() => texts.value.group),
     properties: computed(() => readProperties(propertiesText.value)),
+    calendarScale: computed(() => readCalendarScale(texts.value.calendar)),
+    ganttScale: computed(() => readGanttScale(texts.value.gantt)),
+    ganttLinks: computed(() => readLinks(linksText.value)),
+    timelineScale: computed(() => readTimelineScale(texts.value.timeline)),
   });
 
   /** What the user changed in each view and did not save. */
@@ -144,9 +162,7 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
     const edited = writeView({ ...shown, ...edits });
     const next = { ...texts.value };
     for (const part of listFields(edits)) next[TEXT_OF[part]] = edited[TEXT_OF[part]];
-    const isSameWork = listFields(edits).every(
-      (part) => part === "layout" || part === "properties",
-    );
+    const isSameWork = listFields(edits).every((part) => PARTS_OF_LOOK.includes(part));
     const page = isSameWork ? route.query.page : undefined;
     const query = { ...route.query, ...findViewChanges(next, savedTexts.value), page };
     void router.replace({ query });

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -27,16 +28,10 @@ const (
 	liveSilence = 5 * time.Second
 )
 
-// viewableItem is what decides who may view a work item, and whether it is in the Trash.
-type viewableItem struct {
-	biz.ItemAccess
-	trashed bool
-}
-
-// viewableItems returns the work items with ids that are stored, those in the Trash included.
-func viewableItems(ctx context.Context, from interface {
+// placedItems returns the work items with ids that are stored, those in the Trash included.
+func placedItems(ctx context.Context, from interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}, ids []string) (map[string]viewableItem, error) {
+}, ids []string) (map[string]biz.PlacedItem, error) {
 	rows, err := from.QueryContext(ctx, `SELECT work_items.id::text, COALESCE(project_nodes.parent_id, project_nodes.project_id)::text, COALESCE(work_items.created_by::text, ''),
 			ARRAY_TO_STRING(ARRAY(SELECT user_id FROM work_item_assignees WHERE item_id = work_items.id), ','), work_items.deletion_id IS NOT NULL
 		FROM work_items JOIN project_nodes ON project_nodes.id = work_items.list_id WHERE work_items.id = ANY($1::uuid[])`, anyOf(ids))
@@ -44,11 +39,11 @@ func viewableItems(ctx context.Context, from interface {
 		return nil, err
 	}
 	defer rows.Close()
-	placed := make(map[string]viewableItem, len(ids))
+	placed := make(map[string]biz.PlacedItem, len(ids))
 	for rows.Next() {
 		var id, assignees string
-		var p viewableItem
-		if err := rows.Scan(&id, &p.ScopeID, &p.CreatorID, &assignees, &p.trashed); err != nil {
+		var p biz.PlacedItem
+		if err := rows.Scan(&id, &p.ScopeID, &p.CreatorID, &assignees, &p.Trashed); err != nil {
 			return nil, err
 		}
 		if assignees != "" {
@@ -63,7 +58,6 @@ func viewableItems(ctx context.Context, from interface {
 // works in the background, so a change neither waits for it nor fails with it. A nil
 // *Publisher announces nothing.
 type Publisher struct {
-	pool   *sql.DB
 	redis  *Redis
 	logger *slog.Logger
 	wake   chan struct{}
@@ -74,10 +68,10 @@ type Publisher struct {
 	pending biz.LiveChange
 }
 
-// NewPublisher starts a publisher. Close it before pool and cache.
-func NewPublisher(pool *sql.DB, cache *Redis, logger *slog.Logger) *Publisher {
+// NewPublisher starts a publisher. Close it before cache.
+func NewPublisher(cache *Redis, logger *slog.Logger) *Publisher {
 	ctx, stop := context.WithCancel(context.Background())
-	p := &Publisher{pool: pool, redis: cache, logger: logger, wake: make(chan struct{}, 1), stop: stop, done: make(chan struct{})}
+	p := &Publisher{redis: cache, logger: logger, wake: make(chan struct{}, 1), stop: stop, done: make(chan struct{})}
 	go func() {
 		defer close(p.done)
 		p.run(ctx)
@@ -151,48 +145,11 @@ func (p *Publisher) publish(ctx context.Context) (err error) {
 	}()
 	ctx, cancel := context.WithTimeout(ctx, publishTimeout)
 	defer cancel()
-	change, err := p.placed(ctx, waiting)
-	if err != nil {
-		return err
-	}
-	message, err := json.Marshal(change)
+	message, err := json.Marshal(waiting)
 	if err != nil {
 		return err
 	}
 	return p.redis.client.Publish(ctx, liveChannel, message).Err()
-}
-
-// placed returns the change with what decides about access to its work items now. That is as of
-// this moment, so it can include a later change, which has a message of its own.
-func (p *Publisher) placed(ctx context.Context, c biz.LiveChange) (biz.LiveChange, error) {
-	var ids []string
-	for _, w := range c.Workspaces {
-		for _, i := range w.Items {
-			ids = append(ids, i.ID)
-		}
-	}
-	if len(ids) == 0 {
-		return c, nil
-	}
-	now, err := viewableItems(ctx, p.pool, ids)
-	if err != nil {
-		return biz.LiveChange{}, err
-	}
-	filled := biz.LiveChange{Everything: c.Everything, Sessions: c.Sessions, Workspaces: make(map[string]biz.WorkspaceChange, len(c.Workspaces))}
-	for id, w := range c.Workspaces {
-		items := make([]biz.ItemChange, len(w.Items))
-		for n, i := range w.Items {
-			at, stored := now[i.ID]
-			if stored {
-				i.Now = &at.ItemAccess
-			}
-			i.Gone = !stored || at.trashed
-			items[n] = i
-		}
-		w.Items = items
-		filled.Workspaces[id] = w
-	}
-	return filled, nil
 }
 
 // LiveFeed receives what every Publisher announces.
@@ -245,58 +202,73 @@ func (f LiveFeed) listen(ctx context.Context, connected func(), receive func(biz
 			if err := json.Unmarshal([]byte(message.Payload), &change); err != nil {
 				// Another version can say something that this one does not understand.
 				f.Logger.WarnContext(ctx, "unreadable live change", "error", err)
-				change = biz.LiveChange{Everything: true, Sessions: true}
+				change = biz.LiveChange{Everything: true, Sessions: biz.SessionChange{All: true}}
 			}
 			receive(change)
 		}
 	}
 }
 
-// liveSessions returns those of sessions that Authenticate would still accept a token of, and
-// that also meet the condition on "sessions".
-func liveSessions(db *gorm.DB, sessions []biz.LiveSession, condition string, args ...any) ([]biz.LiveSession, error) {
+// liveSessions returns those of sessions that Authenticate would still accept a token of.
+func liveSessions(db *gorm.DB, sessions []biz.LiveSession) ([]session, error) {
 	ids, generations := make([]string, len(sessions)), make(map[string]int, len(sessions))
 	for i, s := range sessions {
 		ids[i], generations[s.ID] = s.ID, s.Generation
 	}
 	var rows []session
-	err := db.Select("id", "user_id", "identity_generation").
+	err := db.Select("id", "user_id", "identity_generation", "active_identity").
 		Where("id = ANY(?::uuid[]) AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP(6)", anyOf(ids)).
 		Where(`EXISTS (SELECT FROM user_identities JOIN user_provider_links USING (user_id) JOIN sign_in_providers USING (provider)
 			JOIN sign_in_provider_identities USING (provider, identity_type)
 			WHERE user_id = sessions.user_id AND provider = sessions.provider AND user_identities.enabled AND sign_in_providers.enabled
-			AND identity_type = COALESCE(sessions.active_identity, identity_type))`).
-		Where(condition, args...).Find(&rows).Error
-	var live []biz.LiveSession
-	for _, row := range rows {
-		if generations[row.ID] == row.IdentityGeneration {
-			live = append(live, biz.LiveSession{ID: row.ID, UserID: row.UserID, Generation: row.IdentityGeneration})
-		}
-	}
-	return live, err
+			AND identity_type = COALESCE(sessions.active_identity, identity_type))`).Find(&rows).Error
+	return slices.DeleteFunc(rows, func(row session) bool { return generations[row.ID] != row.IdentityGeneration }), err
+}
+
+func (s session) live() biz.LiveSession {
+	return biz.LiveSession{ID: s.ID, UserID: s.UserID, Generation: s.IdentityGeneration}
 }
 
 // LiveSessions implements biz.LiveRepo.
 func (s *Store) LiveSessions(ctx context.Context, sessions []biz.LiveSession) ([]biz.LiveSession, error) {
-	return liveSessions(s.db.WithContext(ctx), sessions, "true")
+	rows, err := liveSessions(s.db.WithContext(ctx), sessions)
+	live := make([]biz.LiveSession, len(rows))
+	for i, row := range rows {
+		live[i] = row.live()
+	}
+	return live, err
 }
 
-// LiveAccess implements biz.LiveRepo.
-func (s *Store) LiveAccess(ctx context.Context, workspaceID string, sessions []biz.LiveSession) (biz.AccessState, []biz.LiveSession, error) {
-	var state biz.AccessState
-	var members []biz.LiveSession
+// LiveRights implements biz.LiveRepo.
+func (s *Store) LiveRights(ctx context.Context, workspaceID string, sessions []biz.LiveSession, itemIDs []string) (biz.LiveRights, error) {
+	var rights biz.LiveRights
 	err := s.WithAccessSnapshot(ctx, func(tx *gorm.DB, _ *Store) error {
-		var err error
-		members, err = liveSessions(tx, sessions, `active_identity = ? AND EXISTS (SELECT FROM workspace_memberships
-			WHERE workspace_id = ? AND user_id = sessions.user_id)`, biz.StaffIdentity, workspaceID)
-		if err != nil || len(members) == 0 {
-			return err // The state would serve nobody.
+		rows, err := liveSessions(tx, sessions)
+		if err != nil {
+			return err
 		}
-		state, err = workspaceWriter{tx}.WorkspaceAccess(ctx, workspaceID)
+		userIDs := make([]string, len(rows))
+		for i, row := range rows {
+			userIDs[i] = row.UserID
+		}
+		var memberIDs []string
+		if err := tx.Model(&workspaceMembership{}).Where("workspace_id = ? AND user_id = ANY(?::uuid[])", workspaceID, anyOf(userIDs)).Pluck("user_id", &memberIDs).Error; err != nil {
+			return err
+		}
+		for _, row := range rows {
+			rights.Live = append(rights.Live, row.live())
+			if row.entity().ActiveIdentity == biz.StaffIdentity && slices.Contains(memberIDs, row.UserID) {
+				rights.Members = append(rights.Members, row.live())
+			}
+		}
+		if len(rights.Members) == 0 {
+			return nil // The rest would serve nobody.
+		}
+		if rights.State, err = (workspaceWriter{tx}).WorkspaceAccess(ctx, workspaceID); err != nil || len(itemIDs) == 0 {
+			return err
+		}
+		rights.Items, err = placedItems(ctx, tx.Statement.ConnPool, itemIDs)
 		return err
 	})
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		err = biz.NotFound
-	}
-	return state, members, err
+	return rights, err
 }

@@ -95,6 +95,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("modules", testModules)
 	t.Run("work items", testWorkItems)
 	t.Run("work item edits", testWorkItemEdits)
+	t.Run("edits of several work items", testWorkItemBulkEdits)
 	t.Run("work item fields", testWorkItemFields)
 	t.Run("submissions", testSubmissions)
 	t.Run("relationships", testRelationships)
@@ -104,6 +105,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("deleted work items", testDeletedWorkItems)
 	t.Run("work item drafts", testWorkItemDrafts)
 	t.Run("work item templates", testWorkItemTemplates)
+	t.Run("saved views", testSavedViews)
 	t.Run("found work items", testFoundWorkItems)
 	t.Run("queried work items", testQueriedWorkItems)
 	t.Run("field activations", testFieldActivations)
@@ -113,6 +115,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("effective permissions", testEffectivePermissions)
 	t.Run("access to resources", testResourceAccess)
 	t.Run("invited roles", testInvitedRoles)
+	t.Run("live updates", func(t *testing.T) { testLiveUpdates(t, redis) })
 	t.Run("lock order", testLockOrder)
 	t.Run("invitations", testInvitations)
 	t.Run("browser and abuse controls", func(t *testing.T) { testSecurity(t, redis) })
@@ -232,6 +235,13 @@ func startServer(t *testing.T, env ...string) (addr, rpcAddr string, stop func()
 // startTaggedServer is startServer for a build with the given tags.
 func startTaggedServer(t *testing.T, tags string, env ...string) (addr, rpcAddr string, stop func() string) {
 	t.Helper()
+	addr, rpcAddr, _, stop = startProcess(t, tags, env...)
+	return addr, rpcAddr, stop
+}
+
+// startProcess is startTaggedServer for a test that sends signals to the server.
+func startProcess(t *testing.T, tags string, env ...string) (addr, rpcAddr string, server *os.Process, stop func() string) {
+	t.Helper()
 	binary := filepath.Join(t.TempDir(), "server.exe")
 	if out, err := exec.CommandContext(t.Context(), "go", "build", "-tags", tags, "-o", binary, "./cmd/server").CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
@@ -265,7 +275,7 @@ func startTaggedServer(t *testing.T, tags string, env ...string) (addr, rpcAddr 
 		if err == nil {
 			res.Body.Close()
 			if res.StatusCode == http.StatusOK {
-				return addr, rpcAddr, stop
+				return addr, rpcAddr, cmd.Process, stop
 			}
 		}
 		if time.Now().After(deadline) {

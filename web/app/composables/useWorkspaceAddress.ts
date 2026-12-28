@@ -19,6 +19,8 @@ interface WorkspaceAddress {
   reload(): Promise<void>;
   /** Shows what the API answered to a change. A new address then replaces the one of the page. */
   replaceWorkspace(changed: Workspace): void;
+  /** Takes the workspace away at once, because the user lost it, and then asks the API whether that is so. */
+  loseAccess(): Promise<void>;
 }
 
 /**
@@ -27,9 +29,13 @@ interface WorkspaceAddress {
  * because its address can change.
  */
 export function useWorkspaceAddress(): WorkspaceAddress {
-  const { $api, payload } = useNuxtApp();
+  const nuxtApp = useNuxtApp();
+  const { $api, payload } = nuxtApp;
   const route = useRoute();
   const address = computed(() => String(route.params.workspace));
+
+  /** The address of the workspace that the user lost while it was open. */
+  const lostAddress = useState<string | undefined>("lost-workspace-address", () => undefined);
 
   async function ask(slug: string): Promise<AddressAnswer> {
     const params = { path: { slug } };
@@ -65,20 +71,38 @@ export function useWorkspaceAddress(): WorkspaceAddress {
   // The API refuses an address that no workspace can have as invalid.
   const isUnavailable = computed(
     () =>
+      lostAddress.value === address.value ||
       isRefusal(error.value?.cause, "NOT_FOUND") ||
       isRefusal(error.value?.cause, "VALIDATION_FAILED"),
   );
+
+  async function reload(): Promise<void> {
+    // An answer that is on its way may be from before the user lost access.
+    await refresh({ dedupe: "cancel" });
+  }
 
   return {
     workspace,
     isUnavailable,
     failure: computed(() => (isUnavailable.value ? undefined : error.value?.cause)),
-    async reload() {
-      // An answer that is on its way may be from before the user lost access.
-      await refresh({ dedupe: "cancel" });
-    },
+    reload,
     replaceWorkspace(changed) {
       data.value = { address: address.value, workspace: changed };
+    },
+    async loseAccess() {
+      const lost = workspace.value;
+      if (!lost) return;
+      lostAddress.value = address.value;
+      data.value = undefined;
+      delete payload.data[addressKey(address.value)];
+      // The pages are gone with the workspace. What they loaded goes too, with the answers on their way.
+      await nextTick();
+      nuxtApp.runWithContext(() => {
+        clearNuxtData((key) => key.startsWith(`workspace:${lost.id}:`));
+      });
+      await reload();
+      // From here on, the answer of the API says it.
+      lostAddress.value = undefined;
     },
   };
 }

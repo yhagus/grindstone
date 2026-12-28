@@ -1,63 +1,30 @@
-/** What a list of work items asks for. */
-interface AskedWorkItems {
-  place: QueryPlace;
-  /** A part of the title, or a key. */
-  search: string;
-  /** Whether to list the archived ones instead of the others. */
-  isArchived: boolean;
-  expression: WorkItemExpression | undefined;
-  sorts: readonly WorkItemSort[];
-}
+import type { components } from "~/generated/api";
 
-interface WorkItemQuery {
-  /** For `<PagedList>`. It is another function as soon as something else is asked. */
-  load: ComputedRef<ReturnType<typeof createCursorPages<WorkItem>>>;
-  /** Hand over what `<PagedList>` says in `failed`. */
-  failure: ShallowRef<unknown>;
-  /** What the API refused in the filter and the order, for `<WorkItemQueryControls>`. */
-  problems: ComputedRef<QueryProblems | undefined>;
-}
+export type WorkItemQueryBody = components["schemas"]["WorkItemServiceQueryWorkItemsBody"];
+type QueryAnswer = components["schemas"]["v1QueryWorkItemsResponse"];
 
 /**
- * Finds the work items that `readQuery` asks for, in pages. `fixed` is a condition of the page beside the filter
- * of the user. When the user may view its field nowhere, there is nothing to find.
+ * Returns what asks the API for work items. Every list of them loads through it. `fixed` is a condition of the
+ * page beside the filter of the user. When the user may view its field nowhere, there is nothing to find.
  */
 export function useWorkItemQuery(
   workspaceId: string,
-  readQuery: () => AskedWorkItems,
   fixed?: WorkItemCondition,
-): WorkItemQuery {
+): (body: WorkItemQueryBody) => Promise<QueryAnswer> {
   const { $api } = useNuxtApp();
   const params = { path: { workspaceId } };
-  const failure = shallowRef<unknown>();
 
-  const load = computed(() => {
-    const { place, search, isArchived, expression, sorts } = readQuery();
-    const query = {
-      ...place,
-      query: search || undefined,
-      archived: isArchived,
-      filter: fixed ? addFixedCondition(fixed, expression) : expression,
-      sorts: [...sorts],
-      timeZone: readDeviceTimeZone(),
-    };
-    return createCursorPages<WorkItem>(async (part) => {
-      const body = { ...query, ...part };
-      try {
-        return await unwrap(
-          $api.POST("/api/v1/workspaces/{workspaceId}/work-item-query", { params, body }),
-        );
-      } catch (error) {
-        if (fixed && isFixedConditionRefused(error)) return { items: [], total: 0 };
-        throw error;
-      }
-    });
-  });
+  function send(body: WorkItemQueryBody): Promise<QueryAnswer> {
+    return unwrap($api.POST("/api/v1/workspaces/{workspaceId}/work-item-query", { params, body }));
+  }
 
-  const problems = computed(() => {
-    const found = readQueryProblems(failure.value);
-    return found && fixed ? readProblemsBeside(found) : found;
-  });
-
-  return { load, failure, problems };
+  if (!fixed) return send;
+  return async (body) => {
+    try {
+      return await send({ ...body, filter: addFixedCondition(fixed, body.filter) });
+    } catch (refusal) {
+      if (isFixedConditionRefused(refusal)) return { items: [], total: 0, groups: [] };
+      throw refusal;
+    }
+  };
 }

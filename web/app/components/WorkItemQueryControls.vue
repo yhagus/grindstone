@@ -1,29 +1,50 @@
 <script setup lang="ts">
-import { ArrowDownUp, ListFilter } from "@lucide/vue";
+import { ArrowDownUp, CircleAlert, Eye, Group, ListFilter } from "@lucide/vue";
 
 import { workItemFilterMessages } from "~/messages/workItemFilters";
+import { workItemViewMessages } from "~/messages/workItemViews";
 
 /**
- * Two buttons that say how the work items of a list are filtered and sorted, and open the controls for that.
- * What the user did not apply yet stays while the controls are closed.
+ * Buttons that say how the work items of a list are filtered, sorted and grouped and what is visible of them,
+ * and open the controls for that. What the user did not apply yet stays while the controls are closed.
  */
 const props = defineProps<{
   workspaceId: string;
   place: QueryPlace;
-  /** What the API refused in the present filter and order. */
+  /** What the API refused in the present filter, order and groups. */
   problems?: QueryProblems;
   /** Whether the page puts the filter beside a condition of its own, which takes a condition and a group. */
   hasFixedCondition?: boolean;
+  /** Absent for a list that nobody can group and that always shows the same properties. */
+  layout?: ViewLayout;
+  /** The keys of visible properties that the user cannot use. */
+  brokenProperties?: readonly string[];
 }>();
 const expression = defineModel<WorkItemExpression | undefined>("expression", { required: true });
 const sorts = defineModel<readonly WorkItemSort[]>("sorts", { required: true });
+/** Empty when nobody chose a field. The layout then decides. */
+const groupBy = defineModel<string>("groupBy", { default: "" });
+const properties = defineModel<readonly string[] | undefined>("properties");
 
-type Panel = "filter" | "sort";
+type Panel = "filter" | "sort" | "group" | "properties";
 
 const messages = useMessages(workItemFilterMessages);
+const viewTexts = useMessages(workItemViewMessages);
+const { fields } = useWorkItemQueryFields(props.workspaceId);
 const id = useId();
 
 const openPanel = ref<Panel>();
+/** Whether the user opened it or is busy in it. Another one that needs a repair then stays closed. */
+const isPanelInUse = ref(false);
+const brokenPanels = computed(() => {
+  const { filter = [], sorts: brokenSorts = [], groupBy: isGroupBroken } = props.problems ?? {};
+  const panels: Panel[] = [];
+  if (filter.length > 0) panels.push("filter");
+  if (brokenSorts.length > 0) panels.push("sort");
+  if (isGroupBroken) panels.push("group");
+  if (props.brokenProperties?.length) panels.push("properties");
+  return panels;
+});
 /** Nothing is loaded for controls that nobody opened. */
 const wasFilterOpened = ref(false);
 
@@ -31,15 +52,32 @@ watch(openPanel, (panel) => {
   if (panel === "filter") wasFilterOpened.value = true;
 });
 watch(
-  () => props.problems,
-  (problems) => {
-    if (problems) openPanel.value = problems.filter.length > 0 ? "filter" : "sort";
+  [() => props.problems, () => Boolean(props.brokenProperties?.length)],
+  () => {
+    const [first] = brokenPanels.value;
+    if (first && !isPanelInUse.value) openPanel.value = first;
   },
+  { immediate: true },
+);
+
+/** On a Board, the statuses are the columns until somebody chooses another field. */
+const group = computed({
+  get: () => groupBy.value || (props.layout === "board" ? DEFAULT_BOARD_GROUP : ""),
+  set: (key) => {
+    groupBy.value = key;
+  },
+});
+const standardProperties = computed(() =>
+  props.layout
+    ? listStandardProperties(props.layout, groupBy.value, props.place.listId !== undefined)
+    : [],
 );
 
 const buttons = computed(() => {
   const conditions = countConditions(startFilter(expression.value));
   const { title, summary, sort } = messages.value;
+  const texts = viewTexts.value;
+  const field = fields.value?.find(({ key }) => key === group.value)?.name ?? group.value;
   return [
     {
       panel: "filter",
@@ -53,19 +91,41 @@ const buttons = computed(() => {
       isActive: sorts.value.length > 0,
       text: sorts.value.length > 0 ? sort.summary(sorts.value.length) : sort.title,
     },
+    {
+      panel: "group",
+      icon: Group,
+      isActive: groupBy.value !== "",
+      text: group.value ? texts.groupBy.summary(field) : texts.groupBy.title,
+    },
+    {
+      panel: "properties",
+      icon: Eye,
+      isActive: properties.value !== undefined,
+      text: properties.value
+        ? texts.properties.summary(properties.value.length)
+        : texts.properties.title,
+    },
   ] as const;
 });
+/** A Calendar has its days in place of groups. */
+const offeredButtons = computed(() =>
+  buttons.value.filter(({ panel }) => {
+    if (panel === "group") return props.layout && props.layout !== "calendar";
+    return panel !== "properties" || props.layout;
+  }),
+);
 
 function toggle(panel: Panel): void {
+  isPanelInUse.value = openPanel.value !== panel;
   openPanel.value = openPanel.value === panel ? undefined : panel;
 }
 </script>
 
 <template>
-  <div class="space-y-3">
+  <div class="space-y-3" @focusin="isPanelInUse = openPanel !== undefined">
     <div class="flex flex-wrap gap-1">
       <button
-        v-for="{ panel, icon, isActive, text } in buttons"
+        v-for="{ panel, icon, isActive, text } in offeredButtons"
         :key="panel"
         type="button"
         class="inline-flex h-6 touch-target items-center gap-1 rounded-2xl border px-[6px] text-xs font-medium"
@@ -79,6 +139,11 @@ function toggle(panel: Panel): void {
         @click="toggle(panel)"
       >
         <component :is="icon" class="size-4" aria-hidden="true" />{{ text }}
+        <CircleAlert
+          v-if="brokenPanels.includes(panel)"
+          class="size-4 text-destructive"
+          aria-hidden="true"
+        />
       </button>
     </div>
     <div v-show="openPanel === 'filter'" :id="`${id}-filter`" class="rounded-lg border p-3">
@@ -97,6 +162,24 @@ function toggle(panel: Panel): void {
         v-model="sorts"
         :workspace-id="workspaceId"
         :problems="problems?.sorts"
+      />
+    </div>
+    <div v-show="openPanel === 'group'" :id="`${id}-group`" class="rounded-lg border p-3">
+      <WorkItemGroupField
+        v-if="openPanel === 'group'"
+        v-model="group"
+        :workspace-id="workspaceId"
+        :can-be-none="layout !== 'board'"
+        :has-problem="problems?.groupBy ?? false"
+      />
+    </div>
+    <div v-show="openPanel === 'properties'" :id="`${id}-properties`" class="rounded-lg border p-3">
+      <WorkItemPropertyFields
+        v-if="openPanel === 'properties'"
+        v-model="properties"
+        :workspace-id="workspaceId"
+        :standard="standardProperties"
+        :broken-keys="brokenProperties ?? []"
       />
     </div>
   </div>

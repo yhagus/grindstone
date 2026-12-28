@@ -8,8 +8,8 @@ interface WorkItemQueryAddress {
 }
 
 /**
- * The filter and the order that the address of a list of work items keeps, so that a reload and a link show the
- * same. A change of either leads to the first page.
+ * The filter and the order that the address keeps for a page with work items but without views, so that a reload
+ * and a link show the same.
  */
 export function useWorkItemQueryAddress(): WorkItemQueryAddress {
   const route = useRoute();
@@ -30,7 +30,7 @@ export function useWorkItemQueryAddress(): WorkItemQueryAddress {
       get: () => readable.value,
       set: (expression) => {
         const filter = writeExpression(expression);
-        void router.replace({ query: { ...route.query, filter, page: undefined } });
+        void router.replace({ query: { ...route.query, filter } });
       },
     }),
     isUnreadable: computed(() => filterText.value !== "" && readable.value === undefined),
@@ -38,7 +38,7 @@ export function useWorkItemQueryAddress(): WorkItemQueryAddress {
       get: () => readSorts(sortText.value),
       set: (sorts) => {
         const sort = writeSorts(sorts);
-        void router.replace({ query: { ...route.query, sort, page: undefined } });
+        void router.replace({ query: { ...route.query, sort } });
       },
     }),
   };

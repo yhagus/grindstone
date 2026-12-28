@@ -18,6 +18,6 @@ useHead({ title: () => messages.value.project.titleOf(props.project.name) });
       :detail="messages.project.detail(project.name)"
       class="wrap-anywhere"
     />
-    <WorkItemList :workspace="workspace" :place="{ projectId: project.id }" />
+    <WorkItemList :key="project.id" :workspace="workspace" :place="{ projectId: project.id }" />
   </div>
 </template>

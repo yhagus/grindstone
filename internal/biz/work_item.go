@@ -242,15 +242,15 @@ func listWorkItems(ctx context.Context, r itemListReader, actor Actor, workspace
 	if err != nil {
 		return nil, err
 	}
-	var statuses, parents []string
+	var statuses, referred []string
 	for _, i := range items {
-		statuses, parents = append(statuses, i.Status.ID), append(parents, named(i.Parent.ID)...)
+		statuses, referred = append(statuses, i.Status.ID), append(referred, i.referredItems()...)
 	}
 	transitions, err := r.TransitionsFrom(ctx, workspaceID, statuses)
 	if err != nil {
 		return nil, err
 	}
-	hides, err := hiddenItems(ctx, r, actor, workspaceID, parents)
+	hides, err := hiddenItems(ctx, r, actor, workspaceID, referred)
 	if err != nil {
 		return nil, err
 	}

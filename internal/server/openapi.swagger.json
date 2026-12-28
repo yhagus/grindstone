@@ -2,6 +2,7 @@
   "swagger": "2.0",
   "info": {
     "title": "Service API",
+    "description": "GET /api/v1/live opens a WebSocket that announces changes. This format cannot describe its messages: see \"Live updates\" in README.md.",
     "version": "v1"
   },
   "tags": [
@@ -108,6 +109,14 @@
       "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     },
     {
+      "name": "WorkItemDisplayService",
+      "description": "WorkItemDisplayService keeps how each member likes to see the work items of a workspace."
+    },
+    {
+      "name": "SavedViewService",
+      "description": "SavedViewService keeps the tabs over the work items of a workspace, a project, a folder or a\nlist. A tab holds how to find and show work items, and never the work items themselves."
+    },
+    {
       "name": "StatusCategoryService",
       "description": "StatusCategoryService manages the categories that group the statuses of a\nworkspace for its reports."
     },
@@ -118,10 +127,6 @@
     {
       "name": "TreeService",
       "description": "TreeService arranges the projects of a workspace into folders and lists, and\nshows each to those who may see its content."
-    },
-    {
-      "name": "WorkItemDisplayService",
-      "description": "WorkItemDisplayService keeps how each member likes to see the work items of a workspace."
     },
     {
       "name": "WorkItemDraftService",
@@ -6521,6 +6526,88 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-item-edits": {
+      "post": {
+        "summary": "UpdateWorkItems makes the same changes to several work items, all or none.",
+        "description": "Makes the same changes to up to 100 work items of any lists and projects, all or none. Each work item needs what the change of it alone needs, judged before all of the changes, and gets its own entry in its history. A sub-item that gets statusId here counts with that status for its parent. addLabelIds, removeLabelIds, addAssigneeIds and removeAssigneeIds leave the other labels and assignees alone. The primary assignee cannot go unless primaryAssigneeId names another one or nobody. Returns the work items in the order of the request, and in changedCount how many are different now. One that the caller may not view has only its id and updatedAt. Fails with 400 VALIDATION_FAILED for a malformed request and with 409 WORK_ITEM_EDITS_REFUSED when a work item stops the change. The details name every such work item by its position, with the errorCode, and the errors, requirement or unfinishedSubItems that its change alone would get.",
+        "operationId": "WorkItemService_UpdateWorkItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateWorkItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkItemServiceUpdateWorkItemsBody"
+            }
+          }
+        ],
+        "tags": [
+          "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-link-query": {
+      "post": {
+        "summary": "QueryWorkItemLinks reads the links of many work items at once, and changes nothing. It is a\nPOST because the IDs are too long for an address.",
+        "description": "Lists the links of directional kinds that up to 500 work items have, with each other or with any other work item of the workspace, each once and the oldest first. Changes nothing. A link is there only when the caller may view the work items at both ends and neither is in the Trash. Nothing tells of any other, and an ID that is unknown or hidden is ignored. Read the work items themselves with the itemIds of a query. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "RelationshipService_QueryWorkItemLinks",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QueryWorkItemLinksResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RelationshipServiceQueryWorkItemLinksBody"
+            }
+          }
+        ],
+        "tags": [
+          "RelationshipService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-item-moves": {
       "post": {
         "description": "Moves the work items to another list, all or none. Needs work_item.view and work_item.edit_field for list on each of them, work_item.create at the destination, and work_item.edit_field there for each of fieldValues. A status that the destination has stays, and so does the key within a project. In another project a work item gets a key of that project, or its former one there, and every former key still leads to it. Its sub-items at any depth come along to the same list, and its own parent ends. Answers 404 NOT_FOUND for a work item or list that the caller may not view. Fails with 409 WORK_ITEM_CHANGED when a named work item changed, with 409 PROJECT_ARCHIVED for either project, with 409 WORK_ITEM_ARCHIVED for a named one and for a parent that stays in another project, with 409 LIST_WITHOUT_WORKFLOW, with 400 VALIDATION_FAILED on listId for the present list, with 409 MOVE_HIDDEN_SUB_ITEMS when the caller may not view a sub-item that would come along, with 409 IMPACT_CHANGED when anything of the preview changed, with 409 MOVE_MAPPING_REQUIRED and details about everything that the request leaves open, and with 409 STATUS_EFFECT_MISMATCH for a status that is none of replacementIds.",
@@ -6795,7 +6882,7 @@
     "/api/v1/workspaces/{workspaceId}/work-item-query": {
       "post": {
         "summary": "QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.",
-        "description": "Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy and group likewise, on projectId, folderId and listId for more than one place, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.",
+        "description": "Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.",
         "operationId": "WorkItemService_QueryWorkItems",
         "responses": {
           "200": {
@@ -7179,6 +7266,305 @@
         ],
         "tags": [
           "WorkItemTypeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views": {
+      "get": {
+        "description": "Lists the saved views of a project, folder or list, or of the workspace without any of them: the shared ones and the personal ones of the caller. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers 404 NOT_FOUND for a place that the caller does not reach.",
+        "operationId": "SavedViewService_ListSavedViews",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSavedViewsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "description": "At most one of projectId, folderId and listId.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      },
+      "post": {
+        "description": "Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "SavedViewService_CreateSavedView",
+        "responses": {
+          "201": {
+            "description": "The view was created.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SavedViewServiceCreateSavedViewBody"
+            }
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/order": {
+      "put": {
+        "summary": "ReplaceSavedViewOrder arranges the tabs of one place for the caller alone.",
+        "description": "Arranges the views of a place for the caller alone, and returns them as the list does. The last change counts. An ID that is no view that the caller finds there is left out, and a view that ids does not name comes last.",
+        "operationId": "SavedViewService_ReplaceSavedViewOrder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSavedViewsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SavedViewServiceReplaceSavedViewOrderBody"
+            }
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}": {
+      "get": {
+        "description": "Returns a view as it was saved. problems names the positions in it that the caller cannot use now, such as a field that was deleted or that they may view nowhere, which read the same. The query of the definition fails while there are any in its filter, sorts or groupBy. Answers 404 NOT_FOUND for a personal view of somebody else, like an unknown one.",
+        "operationId": "SavedViewService_GetSavedView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes a view for everybody. Needs what a change of the view does, and fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "SavedViewService_DeleteSavedView",
+        "responses": {
+          "204": {
+            "description": "The view was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace.",
+        "operationId": "SavedViewService_UpdateSavedView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SavedViewServiceUpdateSavedViewBody"
+            }
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/duplicate": {
+      "post": {
+        "summary": "DuplicateSavedView makes a personal view of the caller that is independent of the first.",
+        "description": "Adds a personal view of the caller to the same place, which is like the first one and independent of it. Whoever finds a view may duplicate it. Fails with 400 VALIDATION_FAILED on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "SavedViewService_DuplicateSavedView",
+        "responses": {
+          "201": {
+            "description": "The copy was created.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/SavedViewServiceDuplicateSavedViewBody"
+            }
+          }
+        ],
+        "tags": [
+          "SavedViewService"
         ]
       }
     },
@@ -9833,6 +10219,26 @@
         "updatedAt"
       ]
     },
+    "QueryWorkItemsRequestSchedule": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date",
+          "description": "The first of up to 400 days. Finds the work items on any of them: from the start to the due date, or on the day of the only date."
+        },
+        "to": {
+          "type": "string",
+          "format": "date",
+          "description": "The last day, included. Not before from."
+        },
+        "undated": {
+          "type": "boolean",
+          "description": "Whether to find the work items without a start and a due date instead."
+        }
+      },
+      "description": "Schedule is either from with to, or undated."
+    },
     "QueryWorkItemsRequestSort": {
       "type": "object",
       "properties": {
@@ -9848,6 +10254,40 @@
       "required": [
         "field"
       ]
+    },
+    "QueryWorkItemsResponseItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemView"
+      }
+    },
+    "QueryWorkItemsResponseReference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
+      ]
+    },
+    "QueryWorkItemsResponseReferences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/QueryWorkItemsResponseReference"
+      }
     },
     "ReceivedInvitationViewWorkspace": {
       "type": "object",
@@ -9930,6 +10370,22 @@
         "itemId"
       ]
     },
+    "RelationshipServiceQueryWorkItemLinksBody": {
+      "type": "object",
+      "properties": {
+        "itemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The work items whose links to find, up to 500."
+        }
+      },
+      "required": [
+        "itemIds"
+      ]
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -9943,6 +10399,216 @@
           "$ref": "#/definitions/v1Permissions"
         }
       }
+    },
+    "SavedViewOptionsCalendar": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "string",
+          "enum": [
+            "month",
+            "week"
+          ],
+          "description": "What the calendar shows at once."
+        }
+      }
+    },
+    "SavedViewOptionsDrawnLink": {
+      "type": "object",
+      "properties": {
+        "kindId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A directional kind of the workspace."
+        },
+        "first": {
+          "type": "string",
+          "enum": [
+            "outward",
+            "inward"
+          ],
+          "description": "The end whose work item comes first in time: outward for the one that reads the name of the kind, inward for the one that reads its inverseName."
+        }
+      },
+      "required": [
+        "kindId",
+        "first"
+      ]
+    },
+    "SavedViewOptionsDrawnLinks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/SavedViewOptionsDrawnLink"
+      }
+    },
+    "SavedViewOptionsGantt": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month"
+          ],
+          "description": "What a column stands for."
+        },
+        "links": {
+          "$ref": "#/definitions/SavedViewOptionsDrawnLinks",
+          "description": "The kinds of relationships to draw, each once. Absent for those that the client chooses, and empty for none."
+        }
+      }
+    },
+    "SavedViewOptionsSpreadsheet": {
+      "type": "object",
+      "properties": {
+        "columnWidths": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": "Widths of 60 to 800 pixels by the key of the field, up to 250. The client chooses any other."
+        }
+      }
+    },
+    "SavedViewOptionsTimeline": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "string",
+          "enum": [
+            "week",
+            "month",
+            "quarter"
+          ],
+          "description": "The rows are the groups of groupBy."
+        }
+      }
+    },
+    "SavedViewServiceCreateSavedViewBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "shared"
+          ],
+          "description": "Defaults to personal."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "list",
+            "board",
+            "calendar",
+            "spreadsheet",
+            "gantt",
+            "timeline"
+          ]
+        },
+        "definition": {
+          "$ref": "#/definitions/v1SavedViewDefinition"
+        }
+      },
+      "required": [
+        "name",
+        "layout"
+      ]
+    },
+    "SavedViewServiceDuplicateSavedViewBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "That of the first view without one."
+        }
+      }
+    },
+    "SavedViewServiceReplaceSavedViewOrderBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "required": [
+        "ids"
+      ]
+    },
+    "SavedViewServiceUpdateSavedViewBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the view that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "shared"
+          ]
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "list",
+            "board",
+            "calendar",
+            "spreadsheet",
+            "gantt",
+            "timeline"
+          ]
+        },
+        "definition": {
+          "$ref": "#/definitions/v1SavedViewDefinition",
+          "description": "It replaces the whole former one. A part that is broken already may stay as it is."
+        }
+      },
+      "description": "UpdateSavedViewRequest changes the fields that are present.",
+      "required": [
+        "updatedAt"
+      ]
     },
     "StatusCategoryServiceArrangeStatusCategoriesBody": {
       "type": "object",
@@ -11117,6 +11783,26 @@
         "limit": {
           "type": "integer",
           "format": "int32"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The keys of up to 50 custom fields whose values to show in the work items. They can differ from page to page."
+        },
+        "groupLimit": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many work items to show at the start of each group, instead of items. Needs groupBy, and neither group nor cursor. limit counts for nothing then."
+        },
+        "itemIds": {
+          "$ref": "#/definitions/v1WorkItemIds",
+          "description": "The only work items to find, 1 to 100, as far as they match the rest of the query."
+        },
+        "schedule": {
+          "$ref": "#/definitions/QueryWorkItemsRequestSchedule",
+          "description": "Either from with to, or undated as true. The dates are those that the caller may view."
         }
       }
     },
@@ -11210,6 +11896,28 @@
       "description": "UpdateWorkItemRequest changes the fields that are present, all of them or none.",
       "required": [
         "updatedAt"
+      ]
+    },
+    "WorkItemServiceUpdateWorkItemsBody": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1UpdateWorkItemsRequestItem"
+          },
+          "description": "Each work item once.",
+          "maxItems": 100,
+          "minItems": 1
+        },
+        "changes": {
+          "$ref": "#/definitions/v1WorkItemChanges"
+        }
+      },
+      "required": [
+        "items",
+        "changes"
       ]
     },
     "WorkItemTemplateServiceCreateWorkItemTemplateBody": {
@@ -13481,6 +14189,14 @@
         "$ref": "#/definitions/v1RoleView"
       }
     },
+    "v1ListSavedViewsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1SavedView"
+      },
+      "description": "In the order of the caller. Those that they did not arrange come last, the oldest first."
+    },
     "v1ListScopeAssignmentsResponse": {
       "type": "object",
       "properties": {
@@ -14583,6 +15299,14 @@
         "type": "string"
       }
     },
+    "v1QueryWorkItemLinksResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1WorkItemLinkView"
+      },
+      "description": "Those with at least one of the work items at an end, each once, the oldest first. A link\nwith a work item that the caller may not view is left out without a trace."
+    },
     "v1QueryWorkItemsResponse": {
       "type": "object",
       "properties": {
@@ -14592,7 +15316,7 @@
             "type": "object",
             "$ref": "#/definitions/v1WorkItemView"
           },
-          "description": "As a list of work items shows them."
+          "description": "As a list of work items shows them. Empty with groupLimit."
         },
         "total": {
           "type": "integer",
@@ -14610,6 +15334,10 @@
         "nextCursor": {
           "type": "string",
           "description": "Absent on the last page."
+        },
+        "references": {
+          "$ref": "#/definitions/QueryWorkItemsResponseReferences",
+          "description": "The work items to which the shown values of custom fields refer, each once. The caller may view all of them. Absent without fields."
         }
       },
       "required": [
@@ -14628,6 +15356,14 @@
         "count": {
           "type": "integer",
           "format": "int32"
+        },
+        "items": {
+          "$ref": "#/definitions/QueryWorkItemsResponseItems",
+          "description": "The first work items with groupLimit, in the first 50 groups. Absent in any other group."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "The cursor for the rest of the group, with the same query and the value as group. Absent when nothing follows."
         }
       },
       "required": [
@@ -14984,6 +15720,136 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "v1SavedView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "shared"
+          ],
+          "description": "personal or shared."
+        },
+        "owner": {
+          "$ref": "#/definitions/WorkItemViewPerson",
+          "description": "Whose view it is. They can have left the workspace. Absent once the account is deleted."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "The place is at most one of projectId, folderId and listId, and the workspace when all are empty."
+        },
+        "folderId": {
+          "type": "string"
+        },
+        "listId": {
+          "type": "string"
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "list",
+            "board",
+            "calendar",
+            "spreadsheet",
+            "gantt",
+            "timeline"
+          ]
+        },
+        "definition": {
+          "$ref": "#/definitions/v1SavedViewDefinition",
+          "description": "As it was saved, also where the caller cannot use it now."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The positions that the caller cannot use now, such as definition.filter.all.0.condition.field."
+        },
+        "canEdit": {
+          "type": "boolean",
+          "description": "Whether the caller may change and delete the view."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "visibility",
+        "projectId",
+        "folderId",
+        "listId",
+        "layout",
+        "definition",
+        "problems",
+        "canEdit",
+        "updatedAt"
+      ]
+    },
+    "v1SavedViewDefinition": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "A part of the title, or a whole key, in any case."
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression"
+        },
+        "sorts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/QueryWorkItemsRequestSort"
+          }
+        },
+        "groupBy": {
+          "type": "string",
+          "description": "The key of a field of choices, people, dates or a checkbox. Empty for no groups."
+        },
+        "properties": {
+          "$ref": "#/definitions/v1PropertyKeys",
+          "description": "The keys of the fields to show, in this order, up to 250. Absent for those that the layout shows without a choice."
+        },
+        "options": {
+          "$ref": "#/definitions/v1SavedViewOptions",
+          "description": "The settings that only one layout has. They stay while the view has another one. Absent when there are none."
+        }
+      },
+      "description": "SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show\nthe result. Settings that only one layout has go into SavedViewOptions."
+    },
+    "v1SavedViewOptions": {
+      "type": "object",
+      "properties": {
+        "spreadsheet": {
+          "$ref": "#/definitions/SavedViewOptionsSpreadsheet"
+        },
+        "calendar": {
+          "$ref": "#/definitions/SavedViewOptionsCalendar"
+        },
+        "gantt": {
+          "$ref": "#/definitions/SavedViewOptionsGantt"
+        },
+        "timeline": {
+          "$ref": "#/definitions/SavedViewOptionsTimeline"
+        }
+      },
+      "description": "SavedViewOptions has a message for each layout with settings of its own. They stay while\nthe view has another layout, and one that nobody chose is absent."
     },
     "v1SavedWorkItemValues": {
       "type": "object",
@@ -15827,6 +16693,52 @@
         "expectedConditions"
       ]
     },
+    "v1UpdateWorkItemsRequestItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the work item that the edit started from. Send it exactly as received."
+        },
+        "expectedStatusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The status that the caller saw. Needed with status_id."
+        }
+      },
+      "description": "Item is a work item as the caller saw it.",
+      "required": [
+        "id",
+        "updatedAt"
+      ]
+    },
+    "v1UpdateWorkItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemView"
+          },
+          "description": "As UpdateWorkItem returns each of them, in the order of the request."
+        },
+        "changedCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many work items are different now."
+        }
+      },
+      "required": [
+        "items",
+        "changedCount"
+      ]
+    },
     "v1UserSessionView": {
       "type": "object",
       "properties": {
@@ -16092,6 +17004,81 @@
         "format": "uuid"
       }
     },
+    "v1WorkItemChanges": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 500,
+          "minLength": 1
+        },
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "Empty for none."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "labelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds",
+          "description": "The only labels afterwards, up to 50. Leave it out with addLabelIds or removeLabelIds."
+        },
+        "assignees": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds",
+          "description": "The only assignees afterwards, up to 50 user IDs. Leave it out with addAssigneeIds or removeAssigneeIds."
+        },
+        "primaryAssigneeId": {
+          "type": "string",
+          "description": "One of the assignees after the change. Empty for none."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, not before the start. Empty for none."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "An http or https URL. Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Another status, by a transition that the caller holds a grant for."
+        },
+        "confirmed": {
+          "type": "boolean",
+          "description": "Whether the caller accepts unfinished sub-items."
+        },
+        "addLabelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "removeLabelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "addAssigneeIds": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds"
+        },
+        "removeAssigneeIds": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds"
+        }
+      },
+      "description": "WorkItemChanges are what several work items get. Only the fields that are present change."
+    },
     "v1WorkItemDisplay": {
       "type": "object",
       "properties": {
@@ -16344,12 +17331,54 @@
         "effect"
       ]
     },
+    "v1WorkItemIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
     "v1WorkItemLabelIds": {
       "type": "array",
       "items": {
         "type": "string",
         "format": "uuid"
       }
+    },
+    "v1WorkItemLinkView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kindId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fromId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The work item that reads the name of the kind."
+        },
+        "toId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The work item that reads the inverseName of the kind."
+        },
+        "canDelete": {
+          "type": "boolean",
+          "description": "Whether the caller may edit the relationships of both work items."
+        }
+      },
+      "description": "WorkItemLinkView is a link of a directional kind, read from neither end.",
+      "required": [
+        "id",
+        "kindId",
+        "fromId",
+        "toId",
+        "canDelete"
+      ]
     },
     "v1WorkItemMoveImpact": {
       "type": "object",
@@ -16781,7 +17810,7 @@
         },
         "customFields": {
           "type": "object",
-          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has each field that the list enables and each other one with a value, as far as the caller may view them. Work items that the caller may not view are left out of a value. Absent in a list of work items.",
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has each field that the list enables and each other one with a value, as far as the caller may view them. Work items that the caller may not view are left out of a value. In a list of work items only a query has them, those among its fields.",
           "additionalProperties": {
             "x-nullable": true
           }
@@ -17545,6 +18574,7 @@
             "WORK_ITEM_DRAFT_CHANGED",
             "WORK_ITEM_DRAFT_USED",
             "WORK_ITEM_TEMPLATE_CHANGED",
+            "SAVED_VIEW_CHANGED",
             "RELATIONSHIP_KIND_CHANGED",
             "RELATIONSHIP_KIND_NAME_TAKEN",
             "RELATIONSHIP_KIND_IN_USE",
@@ -17566,6 +18596,7 @@
             "STATUS_EFFECT_MISMATCH",
             "MOVE_MAPPING_REQUIRED",
             "MOVE_HIDDEN_SUB_ITEMS",
+            "WORK_ITEM_EDITS_REFUSED",
             "STATUS_CHANGED",
             "TRANSITION_REQUIREMENTS_UNMET",
             "TRANSITION_CONFIRMATION_REQUIRED",
@@ -17586,19 +18617,34 @@
         },
         "details": {
           "type": "array",
-          "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise.",
+          "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise.",
           "items": {
             "type": "object",
             "properties": {
               "field": {
                 "type": "string",
-                "description": "Dotted path of the property. Always statusId for an unmet requirement, confirmed for sub-items to accept, and cycleId for work items in another active cycle."
+                "description": "Dotted path of the property. Always statusId for an unmet requirement, confirmed for sub-items to accept, and cycleId for work items in another active cycle. For WORK_ITEM_EDITS_REFUSED it starts with the position of the work item, such as items.2 or items.2.typeId."
               },
               "errors": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
+              },
+              "errorCode": {
+                "type": "string",
+                "enum": [
+                  "VALIDATION_FAILED",
+                  "AUTH_FORBIDDEN",
+                  "NOT_FOUND",
+                  "STATUS_CHANGED",
+                  "WORK_ITEM_CHANGED",
+                  "PROJECT_ARCHIVED",
+                  "WORK_ITEM_ARCHIVED",
+                  "TRANSITION_REQUIREMENTS_UNMET",
+                  "TRANSITION_CONFIRMATION_REQUIRED"
+                ],
+                "description": "Why the work item stops the change. Present only for WORK_ITEM_EDITS_REFUSED."
               },
               "requirement": {
                 "type": "object",

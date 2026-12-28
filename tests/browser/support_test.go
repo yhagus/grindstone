@@ -47,6 +47,8 @@ const (
 type site struct {
 	webURL string
 	apiURL string
+	// secondAPIURL is a second replica of the API, for the group that has one.
+	secondAPIURL string
 }
 
 // app is the web application, served from a fresh static build and packaged as
@@ -181,6 +183,16 @@ func (a *app) serveStatic(t *testing.T, g group) site {
 	return a.static
 }
 
+// serveReplicas is serveStatic with a second API on the same database and Redis.
+func (a *app) serveReplicas(t *testing.T, g group) site {
+	t.Helper()
+	s := a.serveStatic(t, g)
+	second := reservePort(t)
+	a.serveAPI(t, g.name+"-second", second, g.settings...)
+	s.secondAPIURL = "http://localhost:" + second.number
+	return s
+}
+
 // serveResourceFixture is serveStatic with a server built with the tag
 // resourcefixture, where every permission is available. Its operations on work
 // items have no tables here.
@@ -225,6 +237,7 @@ func (a *app) runSpecs(t *testing.T, g group, s site) {
 	specs := start(t, t.Output(), []string{
 		"E2E_WEB_URL=" + s.webURL, "E2E_API_URL=" + s.apiURL, "E2E_MAILPIT_URL=" + a.mailpitURL,
 		"E2E_ADMIN_EMAIL=" + adminEmail, "E2E_ADMIN_PASSWORD=" + adminPassword,
+		"E2E_SECOND_API_URL=" + s.secondAPIURL,
 	}, "pnpm", "--dir", "web", "test:e2e", "--output="+filepath.Base(results)+"/"+g.name, g.specs)
 	if err := specs.wait(a.ctx, t); err != nil {
 		t.Errorf("browser specs: %v. Traces of failed specs are in %s/%s", err, results, g.name)

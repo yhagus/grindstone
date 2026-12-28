@@ -25,17 +25,24 @@ func (v SavedItemValues) canonical() SavedItemValues {
 // validate returns UnstorableValues for more than a draft or template can hold and for text
 // that PostgreSQL cannot keep. It asks for nothing else, so the values can be invalid.
 func (v SavedItemValues) validate() error {
+	fits, err := storableDocument(v, maxSavedValues)
+	if err == nil && !fits {
+		return UnstorableValues
+	}
+	return err
+}
+
+// storableDocument reports whether PostgreSQL can keep v as JSON that takes at most limit
+// bytes.
+func storableDocument(v any, limit int) (bool, error) {
 	var written strings.Builder
 	encoder := json.NewEncoder(&written)
 	encoder.SetEscapeHTML(false)
 	if err := encoder.Encode(v); err != nil {
-		return err
+		return false, err
 	}
 	// Without the escaped backslashes, what is left of this escape is a real one.
-	if written.Len() > maxSavedValues || strings.Contains(strings.ReplaceAll(written.String(), `\\`, ""), `\u0000`) {
-		return UnstorableValues
-	}
-	return nil
+	return written.Len() <= limit && !strings.Contains(strings.ReplaceAll(written.String(), `\\`, ""), `\u0000`), nil
 }
 
 // texts returns where v holds its texts, by the key of the field.

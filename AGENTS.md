@@ -59,6 +59,8 @@ changes. Run the database commands in `app`. Tests, checks and generators run on
   come from the environment or `.env`, and stay out of Git, logs and audit details.
 - Mail: record it in the outbox within the transaction of the change that causes it, as
   `biz.AccountUsecase` does. Workers send it.
+- Live updates: `internal/data/recording.go` announces each committed write to open views. A table that
+  `tableEffects` there does not list makes them read everything again. See `README.md`, "Live updates".
 - Tests: every change of behavior needs a feature test through a public entry point, with expected
   values written as literals. See `README.md`, "Reviewing tests".
 

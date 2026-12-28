@@ -35,7 +35,7 @@ func testSavedDisplay(t *testing.T, a identityAdmin) {
 	effort := s.field(t, "effort", "Effort", "number", "")
 	seen := a.audited(t)
 	a.requireDisplay(t, member, s.w.ID, defaultDisplay)
-	const page = `{"presentation":"page","propertyOrder":["effort","due_date","status","created_at"],"collapsedSections":["activity","sub-items"]}`
+	const page = `{"presentation":"page","propertyOrder":["effort","due_date","status.effect","status","created_at"],"collapsedSections":["activity","sub-items"]}`
 	a.display(t, member, s.w.ID, page, page)
 	const modal = `{"presentation":"modal","propertyOrder":[],"collapsedSections":["activity"]}`
 	a.display(t, s.owner, s.w.ID, modal, modal)
@@ -43,10 +43,10 @@ func testSavedDisplay(t *testing.T, a identityAdmin) {
 	a.requireDisplay(t, member, s.w.ID, page)
 	a.requireDisplay(t, other.owner, other.w.ID, defaultDisplay)
 	// What is no property, or no longer, is left out.
-	a.display(t, s.owner, s.w.ID, `{"presentation":"panel","propertyOrder":["nothing","type","effort"],"collapsedSections":["later"]}`,
+	a.display(t, s.owner, s.w.ID, `{"presentation":"panel","propertyOrder":["nothing","type","status.nothing","effort"],"collapsedSections":["later"]}`,
 		`{"presentation":"panel","propertyOrder":["type","effort"],"collapsedSections":["later"]}`)
 	s.undefine(t, s.owner, effort.ID, 204, "")
-	a.requireDisplay(t, member, s.w.ID, `{"presentation":"page","propertyOrder":["due_date","status","created_at"],"collapsedSections":["activity","sub-items"]}`)
+	a.requireDisplay(t, member, s.w.ID, `{"presentation":"page","propertyOrder":["due_date","status.effect","status","created_at"],"collapsedSections":["activity","sub-items"]}`)
 	if after := a.audited(t); after != seen+1 {
 		t.Errorf("personal settings left %d audit events, want none besides the deleted field", after-seen-1)
 	}
@@ -73,7 +73,8 @@ func testRefusedDisplay(t *testing.T, a identityAdmin) {
 	a.display(t, s.owner, s.w.ID, kept, kept)
 	for _, c := range []struct{ changes, field string }{
 		{`{"presentation":"drawer"}`, "presentation"}, {`{"propertyOrder":` + keys(251) + `}`, "propertyOrder"}, {`{"propertyOrder":["title","title"]}`, "propertyOrder"},
-		{`{"propertyOrder":["Due date"]}`, "propertyOrder"}, {`{"collapsedSections":` + jsonNames(51, 3) + `}`, "collapsedSections"},
+		{`{"propertyOrder":["Due date"]}`, "propertyOrder"}, {`{"propertyOrder":["status."]}`, "propertyOrder"}, {`{"propertyOrder":["status.effect.more"]}`, "propertyOrder"},
+		{`{"collapsedSections":` + jsonNames(51, 3) + `}`, "collapsedSections"},
 		{`{"collapsedSections":` + jsonNames(1, 65) + `}`, "collapsedSections"}, {`{"collapsedSections":["one","one"]}`, "collapsedSections"},
 	} {
 		b, _ := apiHTTP(t, a.base, "PUT", displayPath(s.w.ID), with(t, defaultDisplay, c.changes), s.owner, 400, "VALIDATION_FAILED")

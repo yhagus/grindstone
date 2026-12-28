@@ -14,5 +14,6 @@ useHead({
   </NuxtLayout>
   <div id="notices" class="fixed bottom-20 left-4 z-50 grid gap-1 md:bottom-4">
     <UnsavedNotice />
+    <LiveNotice />
   </div>
 </template>

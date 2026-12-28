@@ -198,6 +198,41 @@ func (uc WorkItemUsecase) Relationships(ctx context.Context, actor Actor, worksp
 	return read, nil
 }
 
+// ItemLink is a directional Relationship as somebody finds it who may view both work items.
+type ItemLink struct {
+	ID, KindID string
+	// FromID is the work item that reads the Name of the kind, and ToID the other one.
+	FromID, ToID string
+	// Removable reports whether the user may edit the relationships at both ends.
+	Removable bool
+}
+
+// itemLinkReader finds links for a viewer.
+type itemLinkReader interface {
+	// VisibleLinks returns the directional links with at least one of ids at an end, as far
+	// as the actor may view the work items at both, each once and the oldest first. It leaves
+	// out those with a work item in the Trash.
+	VisibleLinks(ctx context.Context, actor Actor, workspaceID string, ids []string) ([]ItemLink, error)
+}
+
+// Links returns the directional links that the work items with ids have with any other one of
+// the workspace, the oldest first. It says nothing about an ID that is not there or that the
+// actor may not view, nor about a link with such a work item.
+func (uc WorkItemUsecase) Links(ctx context.Context, actor Actor, workspaceID string, ids []string) (links []ItemLink, err error) {
+	err = uc.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		links, err = r.VisibleLinks(ctx, actor, workspace.ID, canonicalIDs(ids))
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return links, nil
+}
+
 // NewRelationship describes a link of a work item to create.
 type NewRelationship struct {
 	KindID string

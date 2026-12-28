@@ -11,9 +11,9 @@ import (
 // from before estimation through the migration, its rollback with everything in use and the
 // migration again, and then seeds it.
 func TestEstimationUpgrade(t *testing.T) {
-	const migration = "00018_estimation.sql"
+	const migration = "00019_estimation.sql"
 	state := startUpgrade(t, "admin@example.test", adminPassword)
-	before := olderMigrations(t, "00017_work_items.sql")
+	before := olderMigrations(t, "00018_saved_views.sql")
 	migrate := olderMigrations(t, migration)
 	rollBack := migrateAll(t, migration)
 	seed := func() {

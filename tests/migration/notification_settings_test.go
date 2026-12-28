@@ -285,21 +285,21 @@ func testSeveralReasons(t *testing.T, a identityAdmin) {
 
 // testUnreachedDueDates has an assignee who lost the access and gets it back before the date.
 func testUnreachedDueDates(t *testing.T, a identityAdmin) {
-	s := a.newWorkplace(t, "unreached", "UNR")
+	s := a.newWorkplace(t, "undated", "UND")
 	member := s.roles(t)["Member"]
-	ada, adaToken := s.member(t, "unreached-ada", member)
-	bob, bobToken := s.member(t, "unreached-bob", member)
+	ada, adaToken := s.member(t, "undated-ada", member)
+	bob, bobToken := s.member(t, "undated-bob", member)
 	muted := `{"events":[` + chosen("assignments", "false", "off", "off") + `,` + chosen("followed_items", "false", "off", "off") + `]}`
 	s.settings(t, adaToken, muted)
 	s.settings(t, bobToken, muted)
 	item := s.newItem(t, s.list.ID, "Ship", assignment("", ada, bob))
 	s.replace(t, s.owner, s.w.ID, ada, nil, []workspaceRole{member}, 200, "")
 	s.editItem(t, s.owner, item, `"dueDate":"`+inDays(1)+`"`, 200, "")
-	support.Poll(t, 30*time.Second, "the due date for the other assignee", func() bool { return slices.Contains(s.arrived(t, bobToken), "due UNR-1") })
+	support.Poll(t, 30*time.Second, "the due date for the other assignee", func() bool { return slices.Contains(s.arrived(t, bobToken), "due UND-1") })
 	s.requireArrived(t, adaToken)
 	s.assign(t, s.w.ID, ada, member)
-	support.Poll(t, 60*time.Second, "the due date after the access came back", func() bool { return slices.Contains(s.arrived(t, adaToken), "due UNR-1") })
-	s.requireArrived(t, bobToken, "due UNR-1")
+	support.Poll(t, 60*time.Second, "the due date after the access came back", func() bool { return slices.Contains(s.arrived(t, adaToken), "due UND-1") })
+	s.requireArrived(t, bobToken, "due UND-1")
 }
 
 func testDueNotifications(t *testing.T, a identityAdmin) {

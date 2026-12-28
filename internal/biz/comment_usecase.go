@@ -15,10 +15,11 @@ import (
 // returns Forbidden without the right for it, and ProjectArchived and WorkItemArchived while the
 // work item is set aside.
 //
-// CreateComment covers the comments, reactions and threads of the actor, and ModerateComments
-// those of everybody. No change here gives the work item another UpdatedAt.
+// CreateComment covers the comments, reactions and threads of the actor and the assignments of all
+// comments, and ModerateComments the comments and threads of everybody. No change here gives the work item another UpdatedAt.
 //
-// The history of the work item tells who wrote and deleted comments and who resolved threads.
+// The history of the work item tells who wrote, deleted, assigned and converted comments and who
+// resolved threads.
 // The audit trail records refused changes, and those of what somebody else wrote.
 type CommentUsecase struct {
 	Items WorkItemUsecase
@@ -287,7 +288,9 @@ func (uc CommentUsecase) Create(ctx context.Context, actor Actor, workspaceID, i
 		if err := w.InsertComment(ctx, c); err != nil {
 			return err
 		}
-		if err := uc.announce(ctx, w, CommentCreatedEvent, d, c, refs.mentions); err != nil {
+		event := d.event(c)
+		event.MentionedIDs = refs.mentions
+		if err := uc.announce(ctx, w, CommentCreatedEvent, event); err != nil {
 			return err
 		}
 		if err := uc.Items.recordItemActivity(ctx, w, ItemCommented, d.item, actor, nil); err != nil {
@@ -302,9 +305,14 @@ func (uc CommentUsecase) Create(ctx context.Context, actor Actor, workspaceID, i
 	return saved, nil
 }
 
-// announce records an outbox event about c.
-func (uc CommentUsecase) announce(ctx context.Context, w OutboxWriter, kind string, d discussion, c Comment, mentionedIDs []string) error {
-	payload, err := json.Marshal(CommentEvent{WorkspaceID: c.WorkspaceID, ItemID: c.ItemID, CommentID: c.ID, ThreadID: c.ThreadID, ActorID: d.actor.UserID, MentionedIDs: mentionedIDs})
+// event returns what an outbox event tells about c.
+func (d discussion) event(c Comment) CommentEvent {
+	return CommentEvent{WorkspaceID: c.WorkspaceID, ItemID: c.ItemID, CommentID: c.ID, ThreadID: c.ThreadID, ActorID: d.actor.UserID}
+}
+
+// announce records an outbox event of the kind.
+func (uc CommentUsecase) announce(ctx context.Context, w OutboxWriter, kind string, about CommentEvent) error {
+	payload, err := json.Marshal(about)
 	if err != nil {
 		return err
 	}
@@ -336,7 +344,9 @@ func (uc CommentUsecase) Edit(ctx context.Context, actor Actor, workspaceID, ite
 			if err := w.UpdateCommentBody(ctx, c); err != nil {
 				return err
 			}
-			if err := uc.announce(ctx, w, CommentEditedEvent, d, c, added.mentions); err != nil {
+			event := d.event(c)
+			event.MentionedIDs = added.mentions
+			if err := uc.announce(ctx, w, CommentEditedEvent, event); err != nil {
 				return err
 			}
 			attempt.moderated = c.Author.ID != actor.UserID
@@ -379,7 +389,7 @@ func (uc CommentUsecase) Delete(ctx context.Context, actor Actor, workspaceID, i
 		if err := d.remove(ctx, w, c); err != nil {
 			return err
 		}
-		if err := uc.announce(ctx, w, CommentDeletedEvent, d, c, nil); err != nil {
+		if err := uc.announce(ctx, w, CommentDeletedEvent, d.event(c)); err != nil {
 			return err
 		}
 		return uc.Items.recordItemActivity(ctx, w, CommentDeleted, d.item, actor, nil)
@@ -461,7 +471,7 @@ func (uc CommentUsecase) Resolve(ctx context.Context, actor Actor, workspaceID, 
 			return true, uc.Items.recordItemActivity(ctx, w, ThreadReopened, d.item, actor, nil)
 		}
 		c.ResolvedAt, c.ResolvedBy.ID = new(time.Now().UTC()), actor.UserID
-		if err := uc.announce(ctx, w, CommentResolvedEvent, d, *c, nil); err != nil {
+		if err := uc.announce(ctx, w, CommentResolvedEvent, d.event(*c)); err != nil {
 			return false, err
 		}
 		return true, uc.Items.recordItemActivity(ctx, w, ThreadResolved, d.item, actor, nil)

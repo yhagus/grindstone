@@ -30,6 +30,7 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
   const isOpeningWorkspace = useIsOpeningWorkspace();
   const { can } = useWorkspacePermissions(workspace);
   const { tree } = useWorkspaceTree();
+  const { counts: inboxCounts } = useInboxCounts();
 
   const registry = computed<DestinationSection[]>(() => {
     if (identity === "administrator") return ADMINISTRATION_SECTIONS;
@@ -60,6 +61,7 @@ export function useNavigation(identity: DashboardIdentity): Navigation {
       label: destination.label[locale.value],
       icon: destination.icon,
       isFrequent: destination.isFrequent,
+      unreadCount: destination.id === INBOX_DESTINATION ? inboxCounts.value?.unread : undefined,
     }));
   }
 

@@ -172,6 +172,8 @@
   --color-theme-border: var(--theme-border);
   --color-placeholder: light-dark(#8d8d8d, #b4b4b4);
   --color-link: light-dark(#0b68cb, #a89fff);
+  /* Only for counters of unread notifications, never for errors. */
+  --color-notification: #e93d82;
   --color-rail: #000;
   --color-pressed: rgb(var(--overlay) / 12%);
   --color-rest-hover: rgb(var(--overlay) / 9%);

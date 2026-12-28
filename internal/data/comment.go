@@ -29,6 +29,9 @@ type readComment struct {
 	Comment                  workItemComment `gorm:"embedded"`
 	AuthorName, ResolverName *string
 	ReplyCount               int
+	// The assignment has no AssigneeID without one.
+	AssigneeID, AssigneeName, AssignedBy, AssignerName *string
+	AssignedAt, CompletedAt                            *time.Time
 }
 
 func (row readComment) entity() biz.Comment {
@@ -37,8 +40,13 @@ func (row readComment) entity() biz.Comment {
 	if c.RootID != nil {
 		threadID = *c.RootID
 	}
+	var assignment *biz.CommentAssignment
+	if row.AssigneeID != nil {
+		assignment = &biz.CommentAssignment{Assignee: biz.NamedReference{ID: *row.AssigneeID, Name: valueOf(row.AssigneeName)},
+			AssignedBy: biz.NamedReference{ID: valueOf(row.AssignedBy), Name: valueOf(row.AssignerName)}, AssignedAt: *row.AssignedAt, CompletedAt: row.CompletedAt}
+	}
 	return biz.Comment{ID: c.ID, WorkspaceID: c.WorkspaceID, ItemID: c.ItemID, ThreadID: threadID, Author: biz.NamedReference{ID: valueOf(c.AuthorID), Name: valueOf(row.AuthorName)},
-		Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, DeletedAt: c.DeletedAt, ReplyCount: row.ReplyCount,
+		Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, DeletedAt: c.DeletedAt, ReplyCount: row.ReplyCount, Assignment: assignment,
 		CommentThreadState: biz.CommentThreadState{PinnedAt: c.PinnedAt, ResolvedAt: c.ResolvedAt, ResolvedBy: biz.NamedReference{ID: valueOf(c.ResolvedBy), Name: valueOf(row.ResolverName)}}}
 }
 
@@ -46,9 +54,13 @@ func (row readComment) entity() biz.Comment {
 func comments(db *gorm.DB) *gorm.DB {
 	return db.Table("work_item_comments AS comment").
 		Select(`comment.*, author.name AS author_name, resolver.name AS resolver_name,
+			assignment.assignee_id, assignee.name AS assignee_name, assignment.assigned_by, assigner.name AS assigner_name, assignment.assigned_at, assignment.completed_at,
 			(SELECT count(*) FROM work_item_comments AS reply WHERE reply.root_id = comment.id) AS reply_count`).
 		Joins("LEFT JOIN users AS author ON author.id = comment.author_id").
-		Joins("LEFT JOIN users AS resolver ON resolver.id = comment.resolved_by")
+		Joins("LEFT JOIN users AS resolver ON resolver.id = comment.resolved_by").
+		Joins("LEFT JOIN comment_assignments AS assignment ON assignment.comment_id = comment.id").
+		Joins("LEFT JOIN users AS assignee ON assignee.id = assignment.assignee_id").
+		Joins("LEFT JOIN users AS assigner ON assigner.id = assignment.assigned_by")
 }
 
 func findComments(query *gorm.DB) ([]biz.Comment, error) {
@@ -137,6 +149,8 @@ func (s *Store) PeopleAroundComment(ctx context.Context, workspaceID, id string)
 		UNION SELECT resolved_by FROM around WHERE resolved_by IS NOT NULL
 		UNION SELECT user_id FROM comment_reactions WHERE comment_id IN (SELECT id FROM around)
 		UNION SELECT user_id FROM reminders WHERE comment_id IN (SELECT id FROM around)
+		UNION SELECT assignee_id FROM comment_assignments WHERE comment_id IN (SELECT id FROM around)
+		UNION SELECT assigned_by FROM comment_assignments WHERE comment_id IN (SELECT id FROM around) AND assigned_by IS NOT NULL
 		UNION SELECT user_id FROM notifications WHERE comment_id IN (SELECT id FROM around)
 		UNION SELECT actor_id FROM notifications WHERE comment_id IN (SELECT id FROM around) AND actor_id IS NOT NULL`, workspaceID, id).Scan(&ids).Error
 	return ids, err
@@ -200,6 +214,9 @@ func (w workspaceWriter) UpdateCommentThread(ctx context.Context, c biz.Comment)
 
 func (w workspaceWriter) EmptyComment(ctx context.Context, c biz.Comment) error {
 	if err := w.tx.WithContext(ctx).Where("comment_id = ?", c.ID).Delete(&commentReaction{}).Error; err != nil {
+		return err
+	}
+	if err := w.DeleteCommentAssignment(ctx, c); err != nil {
 		return err
 	}
 	if err := w.dropNotifications(ctx, c); err != nil {

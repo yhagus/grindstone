@@ -24,6 +24,8 @@ type Comment struct {
 	// DeletedAt is only set while the replies of the thread keep the place of the comment.
 	DeletedAt *time.Time
 	CommentThreadState
+	// Assignment is nil unless somebody has to follow the comment up.
+	Assignment *CommentAssignment
 	// ReplyCount is 0 for a reply.
 	ReplyCount int
 }
@@ -67,6 +69,7 @@ type ThreadPosition struct {
 
 // commentReader reads the discussions of work items.
 type commentReader interface {
+	conversionReader
 	// Comment returns the comment with id of the work item, or NotFound.
 	Comment(ctx context.Context, workspaceID, itemID, id string) (Comment, error)
 	// CommentThreads returns limit of the comments that started a thread of the work item, after
@@ -84,7 +87,8 @@ type commentReader interface {
 	// them, in the order of CommentReactionKinds.
 	CommentReactions(ctx context.Context, userID string, commentIDs []string) (map[string][]CommentReaction, error)
 	// PeopleAroundComment returns the users in the records of the comment with id and its thread:
-	// authors, those who reacted, who resolved the thread and whom a notification tells about it. The deletion of one of them changes
+	// authors, those who reacted, who resolved the thread, the people of an assignment and whom a
+	// notification tells about it. The deletion of one of them changes
 	// the same records, so lock them as for PeopleAround before a comment goes.
 	PeopleAroundComment(ctx context.Context, workspaceID, id string) ([]string, error)
 }
@@ -92,13 +96,15 @@ type commentReader interface {
 // commentWriter changes the discussions of work items.
 type commentWriter interface {
 	commentReader
+	assignmentWriter
+	conversionWriter
 	InsertComment(ctx context.Context, c Comment) error
 	// UpdateCommentBody stores the body of c and makes UpdatedAt later.
 	UpdateCommentBody(ctx context.Context, c Comment) error
 	// UpdateCommentThread stores the CommentThreadState of c.
 	UpdateCommentThread(ctx context.Context, c Comment) error
-	// EmptyComment takes the body, the author, the reactions and the pin of c away, as of
-	// DeletedAt.
+	// EmptyComment takes the body, the author, the reactions, the pin and the assignment of c
+	// away, as of DeletedAt. The work items created from c still lead to its place.
 	EmptyComment(ctx context.Context, c Comment) error
 	// DeleteComment removes c with its replies.
 	DeleteComment(ctx context.Context, c Comment) error
@@ -113,9 +119,15 @@ type ReachedComment struct {
 	// Mentions are those whom the body mentions and who may view the work item now, by name.
 	Mentions []NamedReference
 	// Attachments are the files of the work item to which the body refers.
-	Attachments                    []NamedReference
-	Reactions                      []CommentReaction
+	Attachments []NamedReference
+	Reactions   []CommentReaction
+	// ConvertedItems are the work items that were created from the comment and that the user may
+	// view now, the oldest conversion first.
+	ConvertedItems                 []ItemReference
 	Editable, Deletable, Reactable bool
+	// Assignable is about a new assignment and the end of one, Completable about the present
+	// one, and Convertible about a work item wherever the user may create one.
+	Assignable, Completable, Convertible bool
 }
 
 // Edited reports whether the comment has another body than at first.
@@ -228,11 +240,16 @@ func (d discussion) reached(ctx context.Context, r discussionReader, comments []
 	if err != nil {
 		return nil, err
 	}
+	converted, err := d.convertedItems(ctx, r, ids)
+	if err != nil {
+		return nil, err
+	}
 	reached := make([]ReachedComment, len(comments))
 	for n, c := range comments {
 		own, open := resolved.among(refs[n]), d.changeable && !c.deleted()
-		reached[n] = ReachedComment{Comment: c, Mentions: own.mentions, Attachments: own.attachments, Reactions: reactions[c.ID],
-			Editable: open && d.changes(c), Deletable: open && d.changes(c), Reactable: open && d.creates()}
+		reached[n] = ReachedComment{Comment: c, Mentions: own.mentions, Attachments: own.attachments, Reactions: reactions[c.ID], ConvertedItems: converted[c.ID],
+			Editable: open && d.changes(c), Deletable: open && d.changes(c), Reactable: open && d.creates(),
+			Assignable: open && d.creates(), Completable: open && c.Assignment != nil && d.followsUp(c), Convertible: open && d.followsUp(c)}
 	}
 	return reached, nil
 }
@@ -326,6 +343,7 @@ func (d discussion) around(ctx context.Context, r discussionReader, start, reply
 type discussionReader interface {
 	commentReader
 	textReferenceReader
+	itemReferenceReader
 }
 
 // Kinds of outbox events about comments. The payload of each is a CommentEvent. None of them
@@ -336,6 +354,7 @@ const (
 	CommentEditedEvent   = "comment.edited"
 	CommentDeletedEvent  = "comment.deleted"
 	CommentResolvedEvent = "comment.resolved"
+	CommentAssignedEvent = "comment.assigned"
 )
 
 // CommentEvent is what the consumers of the outbox learn about a comment.
@@ -348,4 +367,6 @@ type CommentEvent struct {
 	ActorID  string `json:"actorId"`
 	// MentionedIDs are the users whom the new body mentions and the former one did not.
 	MentionedIDs []string `json:"mentionedIds,omitempty"`
+	// AssigneeID is the new assignee, for a CommentAssignedEvent.
+	AssigneeID string `json:"assigneeId,omitempty"`
 }

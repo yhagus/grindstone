@@ -89,7 +89,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 // with the same view and 200.
 var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, workspacev1.OperationProjectServiceCreateProject,
 	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList, workspacev1.OperationWorkflowServiceCreateWorkflow,
-	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCycleServiceCreateCycle, workspacev1.OperationModuleServiceCreateModule, workspacev1.OperationAttachmentServiceCreateAttachment}
+	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCommentServiceConvertComment, workspacev1.OperationCycleServiceCreateCycle, workspacev1.OperationModuleServiceCreateModule, workspacev1.OperationAttachmentServiceCreateAttachment}
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {

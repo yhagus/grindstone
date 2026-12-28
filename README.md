@@ -1434,7 +1434,7 @@ The description of a work item and the body of a comment are Markdown, and HTML 
 
 A new reference that leads nowhere answers 400 `VALIDATION_FAILED` on `description` or `body`, whether or not what it names exists elsewhere. One in
 code, between backticks or in a fence, is only text, and one that the text had already may stay. An indented line is no code. A draft or template keeps any text, and the creation of the work item
-checks it. A new work item has no files yet, so its description refers to none.
+checks it. A new work item has no files yet, so its description refers to none. The [conversion of a comment](#follow-up-of-a-comment) turns such references into words.
 
 The replies hold `mentions` with `{"userId", "name"}` and `attachments` with `{"attachmentId", "name"}`, and for the description
 `descriptionMentions` and `descriptionAttachments`. They name what the text refers to and what can be seen now, by its present name. Show no name for any
@@ -1467,16 +1467,43 @@ The discussion of a work item consists of threads: a comment with its replies, o
   and a resolution, and the work item keeps its own through all of this.
 - The discussion follows the work item to another list or project, where the rights of that place count. It is read only while the work item or its project is
   archived: 409 `WORK_ITEM_ARCHIVED` or `PROJECT_ARCHIVED`. The [Trash](#trash) hides it and brings it back, and a purge ends it.
-- The history gets `commented`, `comment_deleted`, `thread_resolved` and `thread_reopened`, without any text. Outbox events of the kinds `comment.created`,
-  `comment.edited`, `comment.deleted` and `comment.resolved` hold IDs, and those of the people newly mentioned. They fill the [inbox](#inbox).
+- The history gets `commented`, `comment_deleted`, `thread_resolved` and `thread_reopened`, and what a [follow-up](#follow-up-of-a-comment) adds, without any text. Outbox events of the kinds `comment.created`,
+  `comment.edited`, `comment.deleted`, `comment.resolved` and `comment.assigned` hold IDs, and those of the people newly mentioned. They fill the [inbox](#inbox).
 - The presets Owner and Admin hold `comment.moderate`. The [audit trail](#audit-records) records refused changes, and the edit or deletion of a comment of somebody else.
+
+#### Follow-up of a comment
+
+A comment, also a reply, can ask one person to follow up. A comment can become work items as well. The paths follow
+`/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/comments/{commentId}`, and everything needs `work_item.view` there.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `PUT …/assignment` with `{"userId": "<user ID>"}`, `DELETE …/assignment` | `comment.create` | Assigns the comment, instead of to whoever had it before, or ends that |
+| `PUT …/assignment/completion`, `DELETE …/assignment/completion` | `comment.create`, or to be the assignee | Marks the assignment as done, or as open again |
+| `POST …/work-items` with `{"conversionKey": "<UUID>", "listId": "<list ID>", "title": "Check"}` | The same, and that of a creation in the list | Creates a work item from the comment |
+
+- Only a member with an enabled Staff identity who may view the work item can be assigned. Anybody else answers 400 `VALIDATION_FAILED` on `userId`, whatever the reason.
+  The assignee gets an `assigned_comment` in the [inbox](#inbox) and follows the work item, unless they stopped.
+- The assignment is independent of the thread, the notification and the work items. Resolving, archiving or converting leaves it as it is. Another
+  assignee starts anew. It stays when the assignee loses the view, and ends with their membership and with the comment.
+- A comment tells its `assignment`, with `completedAt` once it is done, and what the caller may do: `canAssign`, `canComplete` and `canConvert`.
+- A conversion takes the values of `POST …/work-items` except a draft, and makes all its checks: the rights in the list, the workflow and the required fields. A
+  refusal changes nothing. Without a `description` the new work item gets the text of the comment, and an empty one needs no right for the description. A
+  reference that leads nowhere at the new work item becomes its label: a file always does, and so does somebody who may not view it.
+- The client makes a `conversionKey` for each conversion and repeats it with a retry, which answers the first work item with 201 whatever else it says, also when both arrive at once. It
+  answers 404 `NOT_FOUND` once the caller may not view that work item or its source. A refused conversion leaves its key free. A new key converts the comment again,
+  because one comment can hold several tasks.
+- The comment lists its `convertedItems`, and a single work item names its `sourceComment` with `id`, `threadId`, `itemId`, `itemKey` and `itemTitle`. Each shows only to whoever may view the
+  other side now. A deleted comment keeps the link while its place in the thread is there.
+- The history of the source gets `comment_assigned`, `comment_unassigned`, `comment_assignment_completed`, `comment_assignment_reopened` and
+  `comment_converted`. They name neither the comment, the assignee nor the new work item.
 
 #### Following a work item
 
 `PUT …/work-items/{workItemId}/subscription` makes the caller follow a work item and `DELETE` ends that. Both answer `{"isFollowing": …}`, repeat without
 effect and need `work_item.view`. A single work item tells `isFollowing`, and a list leaves it out.
 
-Whoever creates a work item, is assigned to it, comments on it or is mentioned there follows it already. Whoever stopped stays out until they follow it
+Whoever creates a work item, is assigned to it or to a comment, comments on it or is mentioned there follows it already. Whoever stopped stays out until they follow it
 again themselves. The subscription ends with the membership.
 
 #### Inbox
@@ -1486,12 +1513,13 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `kind` | Who gets it |
 | --- | --- |
 | `assigned_item` | Whoever is newly assigned to a work item |
+| `assigned_comment` | Whoever a comment is newly assigned to |
 | `mention` | Whoever a comment or description newly mentions |
 | `reply` | Those who wrote in the thread and follow the work item |
 | `status` | Those who follow a work item that got another status |
 | `subscribed` | Those who follow a work item, for any other change, comment or resolved thread |
 | `reminder` | Whoever set a [reminder](#reminders) for themselves |
-| `assigned_comment`, `due` | Nobody yet |
+| `due` | Nobody yet |
 
 One event gives one person at most one notification, of the first kind in this table that concerns them. Nobody hears of what they did themselves.
 
@@ -1957,7 +1985,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id`, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup

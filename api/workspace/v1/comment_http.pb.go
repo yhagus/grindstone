@@ -18,6 +18,9 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationCommentServiceAddCommentReaction = "/api.workspace.v1.CommentService/AddCommentReaction"
+const OperationCommentServiceAssignComment = "/api.workspace.v1.CommentService/AssignComment"
+const OperationCommentServiceCompleteCommentAssignment = "/api.workspace.v1.CommentService/CompleteCommentAssignment"
+const OperationCommentServiceConvertComment = "/api.workspace.v1.CommentService/ConvertComment"
 const OperationCommentServiceCreateComment = "/api.workspace.v1.CommentService/CreateComment"
 const OperationCommentServiceDeleteComment = "/api.workspace.v1.CommentService/DeleteComment"
 const OperationCommentServiceGetCommentThread = "/api.workspace.v1.CommentService/GetCommentThread"
@@ -25,13 +28,21 @@ const OperationCommentServiceListCommentReplies = "/api.workspace.v1.CommentServ
 const OperationCommentServiceListCommentThreads = "/api.workspace.v1.CommentService/ListCommentThreads"
 const OperationCommentServicePinCommentThread = "/api.workspace.v1.CommentService/PinCommentThread"
 const OperationCommentServiceRemoveCommentReaction = "/api.workspace.v1.CommentService/RemoveCommentReaction"
+const OperationCommentServiceReopenCommentAssignment = "/api.workspace.v1.CommentService/ReopenCommentAssignment"
 const OperationCommentServiceReopenCommentThread = "/api.workspace.v1.CommentService/ReopenCommentThread"
 const OperationCommentServiceResolveCommentThread = "/api.workspace.v1.CommentService/ResolveCommentThread"
+const OperationCommentServiceUnassignComment = "/api.workspace.v1.CommentService/UnassignComment"
 const OperationCommentServiceUnpinCommentThread = "/api.workspace.v1.CommentService/UnpinCommentThread"
 const OperationCommentServiceUpdateComment = "/api.workspace.v1.CommentService/UpdateComment"
 
 type CommentServiceHTTPServer interface {
 	AddCommentReaction(context.Context, *AddCommentReactionRequest) (*CommentView, error)
+	// AssignComment AssignComment asks one person to follow a comment up, instead of whoever was asked before.
+	AssignComment(context.Context, *AssignCommentRequest) (*CommentView, error)
+	// CompleteCommentAssignment CompleteCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+	CompleteCommentAssignment(context.Context, *CompleteCommentAssignmentRequest) (*CommentView, error)
+	// ConvertComment ConvertComment creates a work item from a comment, once for each conversion key.
+	ConvertComment(context.Context, *ConvertCommentRequest) (*WorkItemView, error)
 	// CreateComment CreateComment starts a thread or replies in one.
 	CreateComment(context.Context, *CreateCommentRequest) (*CommentView, error)
 	DeleteComment(context.Context, *DeleteCommentRequest) (*DeleteCommentResponse, error)
@@ -41,8 +52,10 @@ type CommentServiceHTTPServer interface {
 	ListCommentThreads(context.Context, *ListCommentThreadsRequest) (*ListCommentThreadsResponse, error)
 	PinCommentThread(context.Context, *PinCommentThreadRequest) (*CommentThread, error)
 	RemoveCommentReaction(context.Context, *RemoveCommentReactionRequest) (*CommentView, error)
+	ReopenCommentAssignment(context.Context, *ReopenCommentAssignmentRequest) (*CommentView, error)
 	ReopenCommentThread(context.Context, *ReopenCommentThreadRequest) (*CommentThread, error)
 	ResolveCommentThread(context.Context, *ResolveCommentThreadRequest) (*CommentThread, error)
+	UnassignComment(context.Context, *UnassignCommentRequest) (*CommentView, error)
 	UnpinCommentThread(context.Context, *UnpinCommentThreadRequest) (*CommentThread, error)
 	UpdateComment(context.Context, *UpdateCommentRequest) (*CommentView, error)
 }
@@ -61,6 +74,11 @@ func RegisterCommentServiceHTTPServer(s *http.Server, srv CommentServiceHTTPServ
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/pin", _CommentService_UnpinCommentThread0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/resolution", _CommentService_ResolveCommentThread0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/resolution", _CommentService_ReopenCommentThread0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment", _CommentService_AssignComment0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment", _CommentService_UnassignComment0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment/completion", _CommentService_CompleteCommentAssignment0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment/completion", _CommentService_ReopenCommentAssignment0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/work-items", _CommentService_ConvertComment0_HTTP_Handler(srv))
 }
 
 func _CommentService_ListCommentThreads0_HTTP_Handler(srv CommentServiceHTTPServer) func(ctx http.Context) error {
@@ -327,8 +345,124 @@ func _CommentService_ReopenCommentThread0_HTTP_Handler(srv CommentServiceHTTPSer
 	}
 }
 
+func _CommentService_AssignComment0_HTTP_Handler(srv CommentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in AssignCommentRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationCommentServiceAssignComment)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.AssignComment(ctx, req.(*AssignCommentRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CommentView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _CommentService_UnassignComment0_HTTP_Handler(srv CommentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in UnassignCommentRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationCommentServiceUnassignComment)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.UnassignComment(ctx, req.(*UnassignCommentRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CommentView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _CommentService_CompleteCommentAssignment0_HTTP_Handler(srv CommentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CompleteCommentAssignmentRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationCommentServiceCompleteCommentAssignment)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CompleteCommentAssignment(ctx, req.(*CompleteCommentAssignmentRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CommentView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _CommentService_ReopenCommentAssignment0_HTTP_Handler(srv CommentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ReopenCommentAssignmentRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationCommentServiceReopenCommentAssignment)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ReopenCommentAssignment(ctx, req.(*ReopenCommentAssignmentRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CommentView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _CommentService_ConvertComment0_HTTP_Handler(srv CommentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ConvertCommentRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationCommentServiceConvertComment)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ConvertComment(ctx, req.(*ConvertCommentRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkItemView)
+		return ctx.Result(200, reply)
+	}
+}
+
 type CommentServiceHTTPClient interface {
 	AddCommentReaction(ctx context.Context, req *AddCommentReactionRequest, opts ...http.CallOption) (rsp *CommentView, err error)
+	// AssignComment AssignComment asks one person to follow a comment up, instead of whoever was asked before.
+	AssignComment(ctx context.Context, req *AssignCommentRequest, opts ...http.CallOption) (rsp *CommentView, err error)
+	// CompleteCommentAssignment CompleteCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+	CompleteCommentAssignment(ctx context.Context, req *CompleteCommentAssignmentRequest, opts ...http.CallOption) (rsp *CommentView, err error)
+	// ConvertComment ConvertComment creates a work item from a comment, once for each conversion key.
+	ConvertComment(ctx context.Context, req *ConvertCommentRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	// CreateComment CreateComment starts a thread or replies in one.
 	CreateComment(ctx context.Context, req *CreateCommentRequest, opts ...http.CallOption) (rsp *CommentView, err error)
 	DeleteComment(ctx context.Context, req *DeleteCommentRequest, opts ...http.CallOption) (rsp *DeleteCommentResponse, err error)
@@ -338,8 +472,10 @@ type CommentServiceHTTPClient interface {
 	ListCommentThreads(ctx context.Context, req *ListCommentThreadsRequest, opts ...http.CallOption) (rsp *ListCommentThreadsResponse, err error)
 	PinCommentThread(ctx context.Context, req *PinCommentThreadRequest, opts ...http.CallOption) (rsp *CommentThread, err error)
 	RemoveCommentReaction(ctx context.Context, req *RemoveCommentReactionRequest, opts ...http.CallOption) (rsp *CommentView, err error)
+	ReopenCommentAssignment(ctx context.Context, req *ReopenCommentAssignmentRequest, opts ...http.CallOption) (rsp *CommentView, err error)
 	ReopenCommentThread(ctx context.Context, req *ReopenCommentThreadRequest, opts ...http.CallOption) (rsp *CommentThread, err error)
 	ResolveCommentThread(ctx context.Context, req *ResolveCommentThreadRequest, opts ...http.CallOption) (rsp *CommentThread, err error)
+	UnassignComment(ctx context.Context, req *UnassignCommentRequest, opts ...http.CallOption) (rsp *CommentView, err error)
 	UnpinCommentThread(ctx context.Context, req *UnpinCommentThreadRequest, opts ...http.CallOption) (rsp *CommentThread, err error)
 	UpdateComment(ctx context.Context, req *UpdateCommentRequest, opts ...http.CallOption) (rsp *CommentView, err error)
 }
@@ -362,6 +498,59 @@ func (c *CommentServiceHTTPClientImpl) AddCommentReaction(ctx context.Context, i
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "PUT", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AssignComment AssignComment asks one person to follow a comment up, instead of whoever was asked before.
+func (c *CommentServiceHTTPClientImpl) AssignComment(ctx context.Context, in *AssignCommentRequest, opts ...http.CallOption) (*CommentView, error) {
+	var out CommentView
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationCommentServiceAssignComment),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// CompleteCommentAssignment CompleteCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+func (c *CommentServiceHTTPClientImpl) CompleteCommentAssignment(ctx context.Context, in *CompleteCommentAssignmentRequest, opts ...http.CallOption) (*CommentView, error) {
+	var out CommentView
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment/completion"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationCommentServiceCompleteCommentAssignment),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ConvertComment ConvertComment creates a work item from a comment, once for each conversion key.
+func (c *CommentServiceHTTPClientImpl) ConvertComment(ctx context.Context, in *ConvertCommentRequest, opts ...http.CallOption) (*WorkItemView, error) {
+	var out WorkItemView
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/work-items"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationCommentServiceConvertComment),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -483,6 +672,22 @@ func (c *CommentServiceHTTPClientImpl) RemoveCommentReaction(ctx context.Context
 	return &out, nil
 }
 
+func (c *CommentServiceHTTPClientImpl) ReopenCommentAssignment(ctx context.Context, in *ReopenCommentAssignmentRequest, opts ...http.CallOption) (*CommentView, error) {
+	var out CommentView
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment/completion"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationCommentServiceReopenCommentAssignment),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *CommentServiceHTTPClientImpl) ReopenCommentThread(ctx context.Context, in *ReopenCommentThreadRequest, opts ...http.CallOption) (*CommentThread, error) {
 	var out CommentThread
 	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/resolution"
@@ -509,6 +714,22 @@ func (c *CommentServiceHTTPClientImpl) ResolveCommentThread(ctx context.Context,
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "PUT", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *CommentServiceHTTPClientImpl) UnassignComment(ctx context.Context, in *UnassignCommentRequest, opts ...http.CallOption) (*CommentView, error) {
+	var out CommentView
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationCommentServiceUnassignComment),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

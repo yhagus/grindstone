@@ -838,7 +838,9 @@ no migration. The paths follow `/api/v1/workspaces/{workspaceId}`.
   with its `id` stays the same option under another name, and one without is new.
 - A value is a string for `text` (up to 1,000 characters), `long_text` (50,000), `url` (http or https) and `email`, a
   decimal string such as `"12.5"` for numbers, `YYYY-MM-DD` for `date`, RFC 3339 for `date_time`, a boolean for `checkbox`
-  and an ID for `select` and `user`. `multi_select` and `users` hold up to 50 IDs and `work_items` 20. `null`, `[]` and a
+  and an ID for `select` and `user`. `multi_select` and `users` hold up to 50 IDs and `work_items` 20. The limit counts
+  what a request sends, not the references that its sender may not see. Those that are there can be sent back or taken away
+  above it, up to 50. More than 50 entries answer 400 for every type, before any right counts. `null`, `[]` and a
   blank text are no value. `CustomField.value` in `internal/biz/custom_field_value.go` is the only place that decides this.
 - A list uses the fields of its project. What it decides itself wins for that field, also with `"isEnabled": false`, and
   `source` says which of them counts. The fields of the project come first, in its order.

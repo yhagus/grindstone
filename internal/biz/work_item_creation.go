@@ -284,12 +284,16 @@ func (n NewWorkItem) editedFields(ctx context.Context, p newItemPlace, rights De
 // EditWorkItemField for any other value, with the actor as the creator.
 // It returns NotFound for a list that the actor does not reach, ProjectArchived, WorkItemArchived for the parent,
 // ListWithoutWorkflow, WorkItemDraftUsed and, joined, InvalidInitialStatus, UnavailableParent, what WorkItemValues.valued does,
-// and RefusedValues for the required custom fields that would stay without a value.
+// and RefusedValues for the required custom fields that would stay without a value. Before all
+// of these comes what requireBounded returns.
 func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID string, n NewWorkItem) (_ ReachedWorkItem, err error) {
 	n.ListID, n.ParentID = strings.ToLower(n.ListID), strings.ToLower(n.ParentID)
 	n.StatusID, n.WorkItemValues = lowered(n.StatusID), n.canonical()
 	event := AuditEvent{Action: AuditWorkItemCreate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"list_id": n.ListID}}
 	defer func() { uc.auditRefusal(ctx, event, err) }()
+	if err := requireBounded(n.CustomFields); err != nil {
+		return ReachedWorkItem{}, err
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return ReachedWorkItem{}, err

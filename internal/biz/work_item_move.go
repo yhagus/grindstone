@@ -208,12 +208,15 @@ func (uc WorkItemUsecase) PreviewMove(ctx context.Context, actor Actor, workspac
 // in their order with the number of all that moved. In another project their sub-items come
 // along, and what was above them stays. The actor needs what requireMovable asks for, and
 // CreateWorkItem at the destination. The history of each gets one entry, and an outbox event
-// announces it. Move returns what planMove and requireFillable do, ImpactChanged, and what
-// decided does.
+// announces it. Move returns what requireBounded does, as RefusedMoveValues, what planMove
+// and requireFillable do, ImpactChanged, and what decided does.
 func (uc WorkItemUsecase) Move(ctx context.Context, actor Actor, workspaceID string, m WorkItemMove) (saved []ReachedWorkItem, count int, err error) {
 	m = m.canonical()
 	event := AuditEvent{Action: AuditWorkItemMove, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"list_id": m.ListID, "item_ids": m.itemIDs()}}
 	defer func() { uc.auditRefusal(ctx, event, err) }()
+	if refused, oversized := errors.AsType[RefusedValues](requireBounded(m.FieldValues)); oversized {
+		return nil, 0, RefusedMoveValues(refused)
+	}
 	err = uc.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
 		workspace, err := lockForMove(ctx, w, actor, workspaceID, m)
 		if err != nil {

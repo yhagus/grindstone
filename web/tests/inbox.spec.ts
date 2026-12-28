@@ -42,10 +42,13 @@ async function changeEverything(
   const body = `Is **this** ready, [@Ben Carter](mention:${benId})?`;
   const [question] = await createComments(request, team, ada, [body]);
   await createComments(request, team, ada, ["Take your time"], question?.id);
+  // The workers deliver what happens at once in any order, and the entries stand in the order of delivery.
+  await expectDelivered(request, workspace, ben, 2);
   await changeWorkItem(request, workspace, ada, "ATL-1", {
     expectedStatusId: statuses.Pending,
     statusId: statuses.Done,
   });
+  await expectDelivered(request, workspace, ben, 3);
   await changeWorkItem(request, workspace, ada, "ATL-1", { assignees: [benId] });
   return question?.id ?? "";
 }

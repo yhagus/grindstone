@@ -15,7 +15,7 @@ export interface DiscussionContext {
   /** The comment that the address names. */
   linkedId: Readonly<Ref<string | undefined>>;
   /** Says what the user just did. */
-  announce(outcome: CommentOutcome): void;
+  announce(outcome: CommentOutcome): Promise<void>;
   /**
    * Runs a change and announces what it returns. Throws a refusal only while `place` is still there to explain
    * it. The focus goes to `place`, or to the section without it, when the change took its control away.

@@ -42,16 +42,14 @@ const {
   reload: reloadTemplates,
 } = useOfferedTemplates(props.workspace.id, () => list.value?.id);
 
+/** The comment can go before anybody sends the form, so this stands above it and says why it cannot be sent. */
+const isSourceGone = computed(() => session.value?.conversionRefusal === "gone");
 /** What the API says about the comment counts more than what the form can tell from its refusal. */
-const refusedConversion = computed(() => {
-  const { conversionRefusal } = session.value ?? {};
-  return conversionRefusal && messages.value.conversion.refused[conversionRefusal];
+const refusalText = computed(() => {
+  if (isSourceGone.value) return "";
+  return session.value?.conversionRefusal && messages.value.conversion.refused.forbidden;
 });
-const formerKeys = computed(() => {
-  // Somebody who lost the view of the comment gets nothing more about it.
-  if (session.value?.conversionRefusal === "gone") return "";
-  return session.value?.formerKeys?.join(", ") ?? "";
-});
+const formerKeys = computed(() => session.value?.formerKeys?.join(", ") ?? "");
 
 const anotherId = useId();
 const questionId = useId();
@@ -188,6 +186,10 @@ function isExplainedByNotice(refusal: unknown): boolean {
       <AlertDescription>{{ messages.notices[notice.kind] }}</AlertDescription>
     </Alert>
 
+    <Alert v-if="isSourceGone" variant="destructive">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription>{{ messages.conversion.refused.gone }}</AlertDescription>
+    </Alert>
     <p v-if="formerKeys" class="text-sm wrap-anywhere">
       {{ messages.conversion.former(formerKeys) }}
     </p>
@@ -254,9 +256,9 @@ function isExplainedByNotice(refusal: unknown): boolean {
       :given="session.given"
       :draft-id="session.draft?.id"
       :conversion="session.conversion"
-      :refusal-text="refusedConversion"
+      :refusal-text="refusalText"
       :send-in-turn="creation.send"
-      :is-locked="isBusy || pendingTemplate !== undefined"
+      :is-locked="isBusy || pendingTemplate !== undefined || isSourceGone"
       :starts-at-title="startsAtTitle"
       :finish="(item) => creation.finish(item, templates ?? [])"
       @update:entered="creation.enter"

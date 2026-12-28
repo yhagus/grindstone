@@ -21,8 +21,8 @@ const props = defineProps<{
 
 const messages = useMessages(richTextMessages);
 provideRichTextNames({
-  namePerson: (id) => findRichTextName(props.mentions, id),
-  nameAttachment: (id) => findRichTextName(props.attachments, id),
+  findName: (kind, id) =>
+    findRichTextName(kind === "mention" ? props.mentions : props.attachments, id),
   openAttachment: props.openAttachment && ((id) => props.openAttachment?.(id)),
 });
 

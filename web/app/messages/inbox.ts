@@ -60,6 +60,7 @@ export const inboxMessages = defineMessages({
       readAll: "Everything here is marked as read.",
     },
     lost: "Some entries are no longer available.",
+    noneLeft: "What you chose is no longer in this view, so nothing was snoozed.",
     arrived: "The inbox has new entries.",
     snooze: {
       hours: (time: string) => `In 3 hours (${time})`,
@@ -157,6 +158,7 @@ export const inboxMessages = defineMessages({
       readAll: "Semua di sini ditandai sudah dibaca.",
     },
     lost: "Beberapa entri tidak lagi tersedia.",
+    noneLeft: "Yang Anda pilih tidak ada lagi di tampilan ini, jadi tidak ada yang ditunda.",
     arrived: "Ada entri baru di kotak masuk.",
     snooze: {
       hours: (time: string) => `Dalam 3 jam (${time})`,

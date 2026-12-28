@@ -299,9 +299,10 @@ defineExpose({
       {{ order }} {{ isMovable ? messages.movable : messages.unmovable }}
     </p>
     <p role="status" class="sr-only">{{ announcement }}</p>
+    <!-- Without `relative`, text for screen readers in the columns would widen the page itself. -->
     <div
       ref="frame"
-      class="flex overflow-x-auto overscroll-x-contain pb-3"
+      class="relative flex overflow-x-auto overscroll-x-contain pb-3"
       :class="dragged ? 'items-stretch' : 'items-start'"
       @touchmove="handleTouchMove"
       @contextmenu="handleContextMenu"

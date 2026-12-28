@@ -4,7 +4,7 @@ import type { APIRequestContext } from "@playwright/test";
 import { createUser } from "./support/accounts";
 import { openLive } from "./support/boards";
 import { runCommand } from "./support/commands";
-import { createComments, discussionOf } from "./support/comments";
+import { createComments, discussionOf, readThreads } from "./support/comments";
 import { findFaintParts } from "./support/contrast";
 import { createTeam, inboxOf, readInbox } from "./support/inbox";
 import { PHONE } from "./support/navigation";
@@ -26,6 +26,13 @@ import { assignRoles, createRole } from "./support/workspaceRoles";
 import { addMember, createWorkspace } from "./support/workspaces";
 
 // Private reminders: how somebody sets, changes and cancels them, and what they are like once they arrive.
+
+/** How a phone shows it. Colors do not depend on the language, so one theme is enough for the second one. */
+const PHONES = [
+  { theme: "light", text: ENGLISH },
+  { theme: "dark", text: ENGLISH },
+  { theme: "light", text: REMINDER_LANGUAGES[1] },
+] as const;
 
 /** Ben, whose time zone is that of Tokyo, has the work item "ATL-1: Ship it", which is due in January 2099. */
 async function createDueWork(request: APIRequestContext) {
@@ -69,7 +76,10 @@ async function createSecretPlan(request: APIRequestContext) {
   ]);
   await assignRoles(request, workspace, ada, gina, [], workspace.id);
   await assignRoles(request, workspace, ada, gina, [role], folder.id);
+  await changeWorkItem(request, workspace, ada, "WEB-1", { dueDate: "2099-01-07" });
+  await createComments(request, { workspace, item }, ada, ["Secret words"]);
   return {
+    ada,
     gina,
     workspace,
     item,
@@ -286,7 +296,7 @@ for (const text of REMINDER_LANGUAGES) {
       request,
     }) => {
       allowForNextMinute();
-      const { gina, workspace, item, hide } = await createSecretPlan(request);
+      const { ada, gina, workspace, item, hide } = await createSecretPlan(request);
       const minute = findNextMinute();
       const plan = { localTime: minute, timeZone: "UTC", source: { itemId: item.id } };
       await createReminder(request, workspace, gina, { ...plan, note: "My own words" });
@@ -298,6 +308,7 @@ for (const text of REMINDER_LANGUAGES) {
       await expect(reminders.rows.filter({ hasText: "Secret plan" })).toHaveCount(2);
 
       await hide();
+      const hidden = await readWorkItem(request, workspace, ada, "WEB-1");
       await expect(reminders.rows.filter({ hasText: text.unavailableItem })).toHaveCount(2);
       await expect(page.getByText(/Secret/)).toHaveCount(0);
       await expect(inbox.rows).toHaveCount(2, { timeout: 90_000 });
@@ -306,6 +317,15 @@ for (const text of REMINDER_LANGUAGES) {
       await expect(inbox.rows.getByRole("link")).toHaveCount(0);
       await expect(page.getByText(/Secret/)).toHaveCount(0);
       expect(await readCache(page)).not.toContain("Secret");
+
+      // The work itself hears nothing of a reminder.
+      const after = await readWorkItem(request, workspace, ada, "WEB-1");
+      expect(after.dueDate).toBe("2099-01-07");
+      expect(after.updatedAt).toBe(hidden.updatedAt);
+      const threads = await readThreads(request, { workspace, item }, ada);
+      expect(threads.map(({ comment, replyCount }) => [comment.body, replyCount])).toEqual([
+        ["Secret words", 0],
+      ]);
     });
   });
 }
@@ -342,8 +362,11 @@ test("an open form and an entry that arrived forget a source that goes", async (
   await expect(reminders.note).toHaveValue("Ask Ada");
 });
 
-for (const theme of ["light", "dark"] as const) {
-  test(`reminders work by touch on a phone in the ${theme} theme`, async ({ browser, request }) => {
+for (const { theme, text } of PHONES) {
+  test(`reminders work by touch on a phone in the ${theme} theme, in ${text.locale}`, async ({
+    browser,
+    request,
+  }) => {
     const { ben, workspace, remindersPath, itemPath } = await createDueWork(request);
     await savePreferences(request, ben, { theme });
     const note = `A long word ${"x".repeat(80)}`;
@@ -353,10 +376,10 @@ for (const theme of ["light", "dark"] as const) {
       timeZone: "Asia/Tokyo",
     });
     const phone = { viewport: PHONE, hasTouch: true };
-    const { page } = await openLive(browser, ben, itemPath, ENGLISH, phone);
-    const reminders = remindersOf(page);
-    await page.getByRole("button", { name: ENGLISH.remindMe }).tap();
-    await reminders.preset(ENGLISH.tomorrow).tap();
+    const { page } = await openLive(browser, ben, itemPath, text, phone);
+    const reminders = remindersOf(page, text);
+    await page.getByRole("button", { name: text.remindMe }).tap();
+    await reminders.preset(text.tomorrow).tap();
     await expectTouchTargets(reminders.form.getByRole("button"));
     await reminders.moment.focus();
     await reminders.form.evaluate((form) => form.setAttribute("data-measured", ""));
@@ -370,7 +393,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(reminders.rows).toHaveCount(2);
     await reminders
       .row(note)
-      .getByRole("button", { name: `Cancel reminder: ${note}` })
+      .getByRole("button", { name: `${text.cancel}: ${note}` })
       .tap();
     await expectTouchTargets(reminders.scheduled.getByRole("button"));
     await reminders.scheduled.evaluate((section) => {

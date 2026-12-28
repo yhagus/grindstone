@@ -64,6 +64,7 @@ export const INBOX_LANGUAGES = [
     invalidMoment: "Enter a date and time in the future.",
     snoozedUntil: "Snoozed until 5 Jan 2099, 08:30",
     lost: "Some entries are no longer available.",
+    noneLeft: "What you chose is no longer in this view, so nothing was snoozed.",
     others: (count: number) =>
       count === 1 ? "1 more notification" : `${count} more notifications`,
     follow: "Follow",
@@ -129,6 +130,7 @@ export const INBOX_LANGUAGES = [
     invalidMoment: "Masukkan tanggal dan waktu yang akan datang.",
     snoozedUntil: "Ditunda sampai 5 Jan 2099, 08.30",
     lost: "Beberapa entri tidak lagi tersedia.",
+    noneLeft: "Yang Anda pilih tidak ada lagi di tampilan ini, jadi tidak ada yang ditunda.",
     others: (count: number) => `${count} notifikasi lainnya`,
     follow: "Ikuti",
     unfollow: "Berhenti mengikuti",

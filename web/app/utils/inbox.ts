@@ -1,8 +1,8 @@
 import type { LocationQueryValue } from "vue-router";
 
 import type { components } from "../generated/api";
-import { addDays } from "./civilDays";
 import { fromLocalDateTime, readToday } from "./dates";
+import { HOURS_UNTIL_LATER, toMorning } from "./dayPresets";
 import { hideReminderSource, toReminderSourceLink } from "./reminders";
 import { toWorkItemPath } from "./workItems";
 
@@ -170,9 +170,7 @@ export function readNotification(
   });
 }
 
-const SNOOZE_HOURS = 3;
 const HOUR_MS = 60 * 60 * 1000;
-const START_OF_DAY = "09:00";
 
 export type SnoozePreset = "hours" | "tomorrow" | "week";
 
@@ -182,12 +180,15 @@ export function listSnoozeEnds(
   timeZone: string,
 ): { preset: SnoozePreset; until: string }[] {
   const today = readToday(now, timeZone);
-  const morningAfter = (days: number): string | undefined =>
-    fromLocalDateTime(`${addDays(today, days)}T${START_OF_DAY}`, timeZone);
+  const readMorning = (day: Parameters<typeof toMorning>[1]): string | undefined =>
+    fromLocalDateTime(toMorning(today, day), timeZone);
   const ends: { preset: SnoozePreset; until?: string }[] = [
-    { preset: "hours", until: new Date(now.getTime() + SNOOZE_HOURS * HOUR_MS).toISOString() },
-    { preset: "tomorrow", until: morningAfter(1) },
-    { preset: "week", until: morningAfter(7) },
+    {
+      preset: "hours",
+      until: new Date(now.getTime() + HOURS_UNTIL_LATER * HOUR_MS).toISOString(),
+    },
+    { preset: "tomorrow", until: readMorning("tomorrow") },
+    { preset: "week", until: readMorning("nextWeek") },
   ];
   return ends.flatMap(({ preset, until }) => (until ? { preset, until } : []));
 }

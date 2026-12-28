@@ -48,8 +48,15 @@ const problem = computed(() => {
   return describeApiError(refusal.value);
 });
 
-function announce(result: CommentOutcome | undefined): void {
+/** Reads the outcome out, also when it is the same as before. */
+async function announce(result: CommentOutcome): Promise<void> {
+  clearOutcome();
+  await nextTick();
   outcome.value = result;
+}
+
+function clearOutcome(): void {
+  outcome.value = undefined;
   refusal.value = undefined;
 }
 
@@ -57,9 +64,10 @@ async function perform(
   change: () => Promise<CommentOutcome | undefined>,
   place: HTMLElement | null,
 ): Promise<void> {
-  announce(undefined);
+  clearOutcome();
   try {
-    announce(await change());
+    const result = await change();
+    if (result) await announce(result);
   } catch (error) {
     await nextTick();
     if (place?.isConnected) throw error;
@@ -87,13 +95,7 @@ provideDiscussionContext({
 });
 
 // A thread that gets another place, such as a pinned one, would lose the focus with it.
-watch([threads, linked], async () => {
-  const { activeElement } = document;
-  if (!(activeElement instanceof HTMLElement) || !frame.value?.contains(activeElement)) return;
-  await nextTick();
-  if (document.activeElement !== document.body) return;
-  (activeElement.isConnected ? activeElement : frame.value)?.focus({ preventScroll: true });
-});
+useKeptFocus(frame, () => [threads.value, linked.value]);
 
 /** The linked comment that the page already led to, so that no later answer does it again. */
 let shownLink: string | undefined;
@@ -111,7 +113,9 @@ watch(linkedId, (id) => {
 });
 
 async function closeLink(): Promise<void> {
-  await router.replace({ query: { ...route.query, comment: undefined } });
+  const refused = await router.replace({ query: { ...route.query, comment: undefined } });
+  // The user stays because of a file that is on its way.
+  if (refused) return;
   frame.value?.focus({ preventScroll: true });
 }
 
@@ -188,12 +192,7 @@ async function showMore(): Promise<void> {
       <LoadFailure v-if="failure" :error="failure" @retry="reload" />
       <p v-else-if="!threads" role="status" class="text-muted-foreground">{{ messages.loading }}</p>
       <template v-else>
-        <div v-if="linked" class="space-y-3 border-y py-4">
-          <DiscussionThread :key="linked.comment.id" :thread="linked" />
-          <Button type="button" variant="outline" size="sm" class="touch-target" @click="closeLink">
-            {{ messages.link.close }}
-          </Button>
-        </div>
+        <LinkedDiscussionThread v-if="linked" :thread="linked" @close="closeLink" />
         <p v-else-if="threads.length === 0" class="text-muted-foreground">{{ messages.none }}</p>
         <ul v-if="threads.length > 0" :aria-label="messages.title" class="divide-y border-y">
           <li v-for="thread in threads" :key="thread.comment.id" class="py-4">

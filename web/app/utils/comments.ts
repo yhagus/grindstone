@@ -49,6 +49,29 @@ export function toDeletedComment(comment: WorkItemComment): WorkItemComment {
   };
 }
 
+/** The work items that came from the comments of the thread. */
+export function listConvertedIds({ comment, replies }: CommentThread): string[] {
+  return [comment, ...replies.items].flatMap(({ convertedItems }) =>
+    convertedItems.map(({ id }) => id),
+  );
+}
+
+/** The thread once the user cannot see these work items any more. */
+export function hideConvertedItems(
+  { comment, replies, ...thread }: CommentThread,
+  itemIds: readonly string[],
+): CommentThread {
+  const hide = (entry: WorkItemComment): WorkItemComment => ({
+    ...entry,
+    convertedItems: entry.convertedItems.filter(({ id }) => !itemIds.includes(id)),
+  });
+  return {
+    ...thread,
+    comment: hide(comment),
+    replies: { ...replies, items: replies.items.map(hide) },
+  };
+}
+
 /** The thread with the present state of one of its comments. */
 export function replaceComment(thread: CommentThread, changed: WorkItemComment): CommentThread {
   const pick = (comment: WorkItemComment): WorkItemComment =>

@@ -680,6 +680,7 @@ func testWorkspacePermissions(t *testing.T, a identityAdmin) {
 		{"workflow.manage", "POST", "/workflows", `{"name":"Permitted"}`},
 		{"work_item.configure", "POST", "/work-item-types", `{"name":"Permitted","color":"#0091ff"}`},
 		{"work_item.configure", "POST", "/work-item-priorities", `{"name":"Permitted","color":"#0091ff"}`},
+		{"work_item.configure", "POST", "/estimation-scales", `{"name":"Permitted","kind":"T_SHIRT","values":[{"label":"S"}]}`},
 		{"field.manage", "POST", "/custom-fields", `{"key":"permitted","name":"Permitted","type":"text"}`},
 		{"nothing", "POST", "/transfer-ownership", successorBody(target)},
 	}

@@ -89,7 +89,7 @@ type itemPlace struct {
 
 // findItemPlace returns the list with id, or NotFound. It does not ask whether anybody may
 // see it.
-func findItemPlace(ctx context.Context, r itemPlaceReader, workspaceID, id string) (itemPlace, error) {
+func findItemPlace(ctx context.Context, r fieldPlaceReader, workspaceID, id string) (itemPlace, error) {
 	list, err := r.Node(ctx, workspaceID, ListNode, id)
 	if err != nil {
 		return itemPlace{}, err

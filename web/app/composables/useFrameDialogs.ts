@@ -5,6 +5,7 @@
  * that start with a `WorkItemTask`. Open "tree" with `openTreeDialog()` of `useTreeDialog()`, which says what it is about,
  * and "create-work-item" with `openCreation()` of `useWorkItemCreation()`. "saved-view" is what
  * `<WorkItemViewDialog>` asks about the tabs of a list. "snooze" asks until when to set notifications aside.
+ * Open "reminder" with `openReminder()` of `useReminderForm()`.
  */
 export type FrameDialog =
   | "commands"
@@ -20,6 +21,7 @@ export type FrameDialog =
   | "edit-items"
   | "cycle-closure"
   | "snooze"
+  | "reminder"
   | `${WorkItemTask}-${"item" | "items"}`;
 
 interface FrameDialogs {

@@ -3,6 +3,7 @@ import type { LocationQueryValue } from "vue-router";
 import type { components } from "../generated/api";
 import { addDays } from "./civilDays";
 import { fromLocalDateTime, readToday } from "./dates";
+import { hideReminderSource, toReminderSourceLink } from "./reminders";
 import { toWorkItemPath } from "./workItems";
 
 export type InboxCounts = components["schemas"]["v1InboxCounts"];
@@ -54,14 +55,37 @@ export function readInboxView(
   return INBOX_VIEWS.find((view) => view === name) ?? "all";
 }
 
-/** Where the notification leads. `undefined` for one that is about no work item. */
+/** Where the notification leads. `undefined` for one that is about nothing the user can open. */
 export function toNotificationSource(
   slug: string,
-  { item, comment }: InboxNotification,
+  { item, comment, reminder }: InboxNotification,
 ): { path: string; query?: { comment: string } } | undefined {
-  if (!item) return undefined;
+  if (!item) return toReminderSourceLink(slug, reminder?.source);
   const path = toWorkItemPath(slug, item.key);
   return comment ? { path, query: { comment: comment.id } } : { path };
+}
+
+/**
+ * The entries once the user cannot see these work items any more. What is about one of them goes. A reminder
+ * stays, because its note and time are the user's own, but it no longer says what it is about.
+ */
+export function hideWorkItems(
+  entries: readonly InboxEntry[],
+  itemIds: readonly string[],
+): InboxEntry[] {
+  return entries
+    .filter(
+      ({ notifications }) =>
+        !notifications.some(({ item }) => item !== undefined && itemIds.includes(item.id)),
+    )
+    .map((entry) => ({
+      ...entry,
+      notifications: entry.notifications.map((notification) =>
+        notification.reminder
+          ? { ...notification, reminder: hideReminderSource(notification.reminder, itemIds) }
+          : notification,
+      ),
+    }));
 }
 
 /** What the user can do with entries of the inbox. */

@@ -38,14 +38,9 @@ export function useInbox(workspaceId: string, readView: () => InboxView): Inbox 
   const { showCounts, wakeUps, noteSnooze } = useInboxCounts();
   const path = { workspaceId };
 
-  const list = shallowRef<EntryList>();
-  const failure = shallowRef<unknown>();
   const losses = ref(0);
   const arrivals = ref(0);
-  let lastRead = 0;
   let hasAsked = false;
-  /** Counts what the user changed and what went away, so that no answer from before that brings it back. */
-  let changes = 0;
 
   function readPage(view: InboxView, limit: number, cursor?: string) {
     return unwrap(
@@ -55,12 +50,16 @@ export function useInbox(workspaceId: string, readView: () => InboxView): Inbox 
     );
   }
 
-  /** The entries that came since, and as many as `shown` has below them. */
+  /** The entries that came since, and as many as were shown below them. */
   async function readAsMuch(
-    view: InboxView,
-    shown: readonly InboxEntry[],
+    before: EntryList | undefined,
     noteRequests: NoteRequests,
   ): Promise<EntryList> {
+    // Otherwise, nobody would learn of a change between the first answer and the first message.
+    if (!hasAsked) await $live.untilSubscribed(workspaceId);
+    hasAsked = true;
+    const view = readView();
+    const shown = before?.items ?? [];
     const known = new Set(shown.map(({ groupKey }) => groupKey));
     const limit = Math.min(MOST_ENTRIES, Math.max(ENTRIES_AT_ONCE, shown.length));
     noteRequests(1);
@@ -76,29 +75,19 @@ export function useInbox(workspaceId: string, readView: () => InboxView): Inbox 
     return { items, nextCursor, asOf: first.asOf };
   }
 
-  /** Loads everything that is shown. Only the last call counts. Returns whether the API gave a verdict. */
-  async function load(noteRequests: NoteRequests = () => undefined): Promise<boolean> {
-    lastRead += 1;
-    const request = lastRead;
-    // Otherwise, nobody would learn of a change between the first answer and the first message.
-    if (!hasAsked) await $live.untilSubscribed(workspaceId);
-    hasAsked = true;
-    const changesBefore = changes;
-    try {
-      const fresh = await readAsMuch(readView(), list.value?.items ?? [], noteRequests);
-      if (request !== lastRead) return true;
-      if (changes !== changesBefore) return await load(noteRequests);
-      if (list.value && hasNews(fresh.items, list.value.asOf)) arrivals.value += 1;
-      list.value = fresh;
-      failure.value = undefined;
-      return true;
-    } catch (error) {
-      if (request !== lastRead) return true;
-      if (isVerdict(error)) list.value = undefined;
-      if (!list.value) failure.value = error;
-      return isVerdict(error);
-    }
-  }
+  const {
+    state: list,
+    failure,
+    load,
+    change: changeList,
+    clear,
+    extend,
+  } = usePagedReading<EntryList>({
+    read: readAsMuch,
+    onRead(fresh, shown) {
+      if (shown && hasNews(fresh.items, shown.asOf)) arrivals.value += 1;
+    },
+  });
 
   const reading = createLiveReading(load, () =>
     Math.max(1, Math.ceil((list.value?.items.length ?? 0) / MOST_ENTRIES)),
@@ -107,8 +96,7 @@ export function useInbox(workspaceId: string, readView: () => InboxView): Inbox 
   watch(
     readView,
     () => {
-      list.value = undefined;
-      failure.value = undefined;
+      clear();
       void load();
     },
     { immediate: true },
@@ -116,11 +104,7 @@ export function useInbox(workspaceId: string, readView: () => InboxView): Inbox 
   watch(wakeUps, () => reading.request());
   onScopeDispose(onTabReturn(reading.request));
   useLiveUpdates(workspaceId, (message) => {
-    if (message.type === "refused") {
-      changes += 1;
-      list.value = undefined;
-      return;
-    }
+    if (message.type === "refused") return clear();
     if (message.type === "views" || !hasAsked) return;
     if (message.type === "work_items") dropItems(message.removed);
     reading.request();
@@ -129,12 +113,12 @@ export function useInbox(workspaceId: string, readView: () => InboxView): Inbox 
   /** Takes away what is about these work items before the API is asked, because the user may not see it any more. */
   function dropItems(itemIds: readonly string[]): void {
     if (itemIds.length === 0) return;
-    changes += 1;
-    if (!list.value) return;
-    const items = hideWorkItems(list.value.items, itemIds);
-    const hasLost = items.length < list.value.items.length;
-    list.value = { ...list.value, items };
-    if (hasLost) losses.value += 1;
+    const countBefore = list.value?.items.length ?? 0;
+    changeList((shown) => ({
+      ...shown,
+      items: hideWorkItems(shown.items, itemIds),
+    }));
+    if ((list.value?.items.length ?? 0) < countBefore) losses.value += 1;
   }
 
   /** Shows the state after a change of the user's own in `view`, and then asks for that of the API. */
@@ -144,30 +128,24 @@ export function useInbox(workspaceId: string, readView: () => InboxView): Inbox 
     counts: InboxCounts,
   ): void {
     showCounts(workspaceId, counts);
-    changes += 1;
-    if (list.value && view === readView()) {
-      list.value = { ...list.value, items: update(list.value.items) };
-    }
+    changeList((shown) => (view === readView() ? { ...shown, items: update(shown.items) } : shown));
     reading.requestOwn();
-  }
-
-  async function loadMore(): Promise<void> {
-    const { nextCursor: cursor } = list.value ?? {};
-    if (!cursor) return;
-    const changesBefore = changes;
-    const page = await readPage(readView(), ENTRIES_AT_ONCE, cursor);
-    // The list can end elsewhere since then, or have lost what this page still has.
-    if (cursor !== list.value?.nextCursor || changes !== changesBefore) return loadMore();
-    changes += 1;
-    const items = addEntries(list.value.items, page.items);
-    list.value = { ...list.value, items, nextCursor: page.nextCursor };
   }
 
   return {
     entries: computed(() => list.value?.items),
     failure,
     hasMore: computed(() => list.value?.nextCursor !== undefined),
-    loadMore,
+    loadMore: () =>
+      extend(
+        ({ nextCursor }) =>
+          nextCursor ? readPage(readView(), ENTRIES_AT_ONCE, nextCursor) : undefined,
+        (shown, { items, nextCursor }) => ({
+          ...shown,
+          items: addEntries(shown.items, items),
+          nextCursor,
+        }),
+      ),
     reload: () => load(),
     async change(entries, change) {
       const view = readView();

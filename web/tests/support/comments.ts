@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { expect } from "@playwright/test";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
@@ -57,6 +59,8 @@ export const COMMENT_LANGUAGES = [
     archived: "Nobody can write here while the work item is archived.",
     linked: "Linked comment",
     closeLink: "Show the whole discussion",
+    uploadsLost: "A file is still on its way. It is not attached if you leave this thread now.",
+    leaveThread: "Leave the thread",
     broken: "The linked comment is not available. The rest of the discussion is below.",
     unavailable: "This work item is not available",
     someone: "someone",
@@ -122,6 +126,9 @@ export const COMMENT_LANGUAGES = [
     archived: "Tidak ada yang dapat menulis di sini selama item kerja diarsipkan.",
     linked: "Komentar yang ditautkan",
     closeLink: "Tampilkan seluruh diskusi",
+    uploadsLost:
+      "Sebuah berkas masih dikirim. Berkas itu tidak terlampir jika Anda meninggalkan utas ini sekarang.",
+    leaveThread: "Tinggalkan utas",
     broken: "Komentar yang ditautkan tidak tersedia. Diskusi lainnya ada di bawah.",
     unavailable: "Item kerja ini tidak tersedia",
     someone: "seseorang",
@@ -253,6 +260,21 @@ export async function createComments(
   });
 }
 
+/** The newest threads that the API has for the user, each with its latest replies. */
+export async function readThreads(
+  request: APIRequestContext,
+  { workspace, item }: CommentPlace,
+  user: Account,
+): Promise<Schemas["v1CommentThread"][]> {
+  return asUser(request, user, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${workspace.id}/work-items/${item.id}/comment-threads`;
+    const answer = await request.get(url, { headers });
+    expect(answer.status()).toBe(200);
+    const { items }: Schemas["v1ListCommentThreadsResponse"] = await answer.json();
+    return items;
+  });
+}
+
 /** Sends a request about the comment as `actor`, such as `PUT` to `reactions/heart`. */
 export async function changeComment(
   request: APIRequestContext,
@@ -266,5 +288,28 @@ export async function changeComment(
     const url = `${commentsUrl(workspace.id, item.id)}/${path}`;
     const answer = await request.fetch(url, { method, headers, data });
     expect(answer.ok(), await answer.text()).toBe(true);
+  });
+}
+
+/** Makes a work item of the comment, as somebody else would while a page is open. */
+export async function convertComment(
+  request: APIRequestContext,
+  { workspace, item }: CommentPlace,
+  actor: Account,
+  comment: Comment | undefined,
+  listId: string,
+  title: string,
+): Promise<Schemas["v1WorkItemView"]> {
+  return asUser(request, actor, async (headers) => {
+    const url = `${commentsUrl(workspace.id, item.id)}/${comment?.id}/work-items`;
+    const data = {
+      conversionKey: randomUUID(),
+      listId,
+      title,
+      description: "",
+    };
+    const answer = await request.post(url, { headers, data });
+    expect(answer.status(), await answer.text()).toBe(201);
+    return answer.json();
   });
 }

@@ -475,7 +475,8 @@ for (const end of ["closed", "loaded again"] as const) {
     }
     const before = all();
     await page.waitForTimeout(500);
-    expect(all()).toBe(before);
+    // The budget regains less than one request in this time, and what was left can complete that one.
+    expect(all() - before).toBeLessThanOrEqual(1);
 
     const next = end === "closed" ? await page.context().newPage() : page;
     const nextLine = end === "closed" ? await watchLiveLine(next) : line;

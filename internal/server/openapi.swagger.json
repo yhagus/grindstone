@@ -8739,12 +8739,17 @@
         },
         "title": {
           "type": "string"
+        },
+        "isTrashed": {
+          "type": "boolean",
+          "description": "Whether the work item is in the Trash now, where nobody can open it."
         }
       },
       "required": [
         "id",
         "key",
-        "title"
+        "title",
+        "isTrashed"
       ]
     },
     "CycleReportWorkload": {
@@ -11095,7 +11100,7 @@
         },
         "groupBy": {
           "type": "string",
-          "description": "The key of a field of choices, people, dates or a checkbox."
+          "description": "The key of a field of choices, such as estimate, cycles or modules, of people, dates or a checkbox."
         },
         "group": {
           "type": "string",

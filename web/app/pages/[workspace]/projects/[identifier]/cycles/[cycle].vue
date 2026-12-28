@@ -35,7 +35,6 @@ const {
   close,
   transfer,
   remove,
-  loadItems,
   loadResults,
 } = useCycle(props.workspace.id, props.project.id, cycleId);
 const {
@@ -197,10 +196,6 @@ const {
   error: membersError,
   refresh: refreshMembers,
 } = useWorkspaceMembers(props.workspace.id);
-
-function isIncluded({ cycles }: WorkItem): boolean {
-  return Boolean(cycles?.some(({ id }) => id === cycleId));
-}
 </script>
 
 <template>
@@ -343,13 +338,12 @@ function isIncluded({ cycles }: WorkItem): boolean {
       v-else
       :workspace="workspace"
       :project-id="project.id"
+      :plan-id="cycle.id"
       :plan-name="cycle.name"
       :name="`workspace:${workspace.id}:cycle:${cycle.id}:items`"
-      :load="loadItems"
       :empty="messages.page.noItems"
       field-key="cycles"
       :is-open="isOpen"
-      :is-included="isIncluded"
       :add="(itemIds) => membership.add(cycleId, itemIds)"
       :remove="(itemId) => membership.remove(cycleId, itemId)"
       :explain="describeCycleRefusal"

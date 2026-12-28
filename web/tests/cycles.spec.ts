@@ -36,7 +36,6 @@ const LANGUAGES = [
     items: "Work items",
     addItems: "Add work items",
     search: "Search by title or key",
-    choose: (item: string) => `Choose ${item}`,
     addChosen: "Add chosen work items",
     itemsAdded: "2 work items are added.",
     remove: "Remove",
@@ -77,7 +76,6 @@ const LANGUAGES = [
     items: "Item kerja",
     addItems: "Tambahkan item kerja",
     search: "Cari menurut judul atau kunci",
-    choose: (item: string) => `Pilih ${item}`,
     addChosen: "Tambahkan yang dipilih",
     itemsAdded: "2 item kerja sudah ditambahkan.",
     remove: "Keluarkan",
@@ -166,10 +164,12 @@ for (const text of LANGUAGES) {
       await items.getByRole("button", { name: text.addItems }).click();
       const search = items.getByRole("searchbox", { name: text.search });
       await search.fill("write");
-      await items.getByRole("button", { name: text.choose("WEB-1: Write the copy") }).click();
-      await expect(items.getByRole("button", { name: /Write the prices/ })).toHaveCount(0);
+      await search.press("Enter");
+      await items.getByRole("checkbox", { name: "WEB-1: Write the copy" }).check();
+      await expect(items.getByRole("checkbox", { name: /Write the prices/ })).toHaveCount(0);
       await search.fill("photos");
-      await items.getByRole("button", { name: text.choose("WEB-2: Take the photos") }).click();
+      await search.press("Enter");
+      await items.getByRole("checkbox", { name: "WEB-2: Take the photos" }).check();
       await items.getByRole("button", { name: text.addChosen }).click();
       await expect(items.getByText(text.itemsAdded)).toBeVisible();
       await expect(items.getByRole("link")).toHaveText(["Take the photos", "Write the copy"]);
@@ -223,9 +223,11 @@ for (const text of LANGUAGES) {
       await items.getByRole("button", { name: text.addItems }).click();
       const search = items.getByRole("searchbox", { name: text.search });
       await search.fill("WEB-1");
-      await items.getByRole("button", { name: text.choose("WEB-1: Write the copy") }).click();
+      await search.press("Enter");
+      await items.getByRole("checkbox", { name: "WEB-1: Write the copy" }).check();
       await search.fill("photos");
-      await items.getByRole("button", { name: text.choose("WEB-2: Take the photos") }).click();
+      await search.press("Enter");
+      await items.getByRole("checkbox", { name: "WEB-2: Take the photos" }).check();
       await items.getByRole("button", { name: text.addChosen }).click();
       await expect(items.getByText(text.itemsAdded)).toBeVisible();
 
@@ -405,8 +407,10 @@ test("shows somebody who reaches only a folder their part of a cycle", async ({
 
   // They plan with what they can edit.
   await items.getByRole("button", { name: "Add work items" }).click();
-  await items.getByRole("searchbox", { name: "Search by title or key" }).fill("translate");
-  await items.getByRole("button", { name: "Choose WEB-4: Translate the copy" }).click();
+  const search = items.getByRole("searchbox", { name: "Search by title or key" });
+  await search.fill("translate");
+  await search.press("Enter");
+  await items.getByRole("checkbox", { name: "WEB-4: Translate the copy" }).check();
   await items.getByRole("button", { name: "Add chosen work items" }).click();
   await expect(items.getByText("1 work item is added.")).toBeVisible();
 
@@ -456,6 +460,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(itemsOf(page).getByRole("link", { name: "Write the copy" })).toBeVisible();
     expect(await readWidth()).toBe(320);
     expect(await smallTargets(page, "main form")).toEqual([]);
+    await expect(itemsOf(page).getByText("There are no other work items")).toBeVisible();
     await itemsOf(page).getByRole("searchbox").fill("photos");
     expect(await findFaintParts(page, "main")).toEqual([]);
 

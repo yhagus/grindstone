@@ -100,8 +100,19 @@ var standardColumns = map[string]queryColumn{
 	biz.StatusEffectField: {value: `(SELECT CASE WHEN is_started THEN 'in_progress' WHEN is_completed THEN 'completed' WHEN is_cancelled THEN 'cancelled' ELSE 'not_started' END
 		FROM workflow_statuses JOIN status_categories ON status_categories.id = workflow_statuses.category_id WHERE workflow_statuses.id = record.status_id)`,
 		of: sqlText, rank: "array_position(ARRAY['not_started', 'in_progress', 'completed', 'cancelled'], %s)", rankOf: sqlNumeric},
-	biz.TypeItemField:       {value: "record.type_id", of: sqlUUID, rank: "(SELECT position FROM work_item_types WHERE id = %s)", rankOf: sqlNumeric},
-	biz.PriorityItemField:   {value: "record.priority_id", of: sqlUUID, rank: "(SELECT position FROM work_item_priorities WHERE id = %s)", rankOf: sqlNumeric},
+	biz.TypeItemField:     {value: "record.type_id", of: sqlUUID, rank: "(SELECT position FROM work_item_types WHERE id = %s)", rankOf: sqlNumeric},
+	biz.PriorityItemField: {value: "record.priority_id", of: sqlUUID, rank: "(SELECT position FROM work_item_priorities WHERE id = %s)", rankOf: sqlNumeric},
+	// Only the present scale of the project counts. Every member can read the scales.
+	biz.EstimateField: {value: `(SELECT value_id FROM work_item_estimates JOIN projects ON projects.id = record.project_id AND projects.estimation_scale_id = work_item_estimates.scale_id
+		WHERE work_item_estimates.item_id = record.id)`,
+		of: sqlUUID, rank: `(SELECT to_char(scale.position, 'FM0000000000') || ' ' || to_char(estimated.position, 'FM0000000000')
+			FROM estimation_values AS estimated JOIN estimation_scales AS scale ON scale.id = estimated.scale_id WHERE estimated.id = %s)`, rankOf: sqlText},
+	// Whoever may view this field of a work item finds its cycles and modules in their project,
+	// as biz.reachItemSets decides, so the names tell nothing new. A closed cycle keeps work
+	// items that moved to another project, and nobody finds it while its own is in the Trash.
+	biz.CyclesField: named(`(SELECT array_agg(cycle_id) FROM cycle_memberships JOIN cycles ON cycles.id = cycle_id JOIN projects ON projects.id = cycles.project_id AND projects.deletion_id IS NULL
+		WHERE cycle_memberships.workspace_id = record.workspace_id AND item_id = record.id AND removed_at IS NULL)`, "cycles", "name"),
+	biz.ModulesField:        named("(SELECT array_agg(module_id) FROM module_items WHERE item_id = record.id)", "modules", "name"),
 	biz.LabelsField:         placed("(SELECT array_agg(label_id) FROM work_item_labels WHERE item_id = record.id)", "project_labels", "project_id"),
 	biz.AssigneesField:      named("(SELECT array_agg(user_id) FROM work_item_assignees WHERE item_id = record.id)", "users", "name"),
 	biz.PrimaryField:        named("(SELECT user_id FROM work_item_assignees WHERE item_id = record.id AND is_primary)", "users", "name"),

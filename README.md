@@ -898,6 +898,7 @@ A cycle is a period for which a project plans work. The paths follow
   well, and nothing that is in the Trash at that moment.
 - `scope` counts what came and went after the start. A work item that came and left again is in `added` and in `removed`.
   `initialCount` and `added` without `removed` are what the cycle has. A transfer after the closure removes nothing.
+  `isTrashed` marks one that is in the Trash now, as in the results.
 - In `workload` a work item with several assignees counts in full for each of them. Those whose assignees the caller may not view are in no
   share, and an estimate that the caller may not view is in no sum.
 - A transfer takes the work items that were neither completed nor cancelled at the closure and are not so now. It leaves behind and only counts
@@ -1080,7 +1081,7 @@ unless it is the last page. The next page is the same request with that as `curs
 | Fields | Operators |
 | --- | --- |
 | `title`, `description`, `review_link` and custom texts, in any case | `contains`, `does_not_contain`, `equals`, `does_not_equal` |
-| `status`, `status.effect`, `type`, `priority`, `labels`, `project`, `list`, `parent`, custom selects and work items | `is_any_of`, `is_none_of` |
+| `status`, `status.effect`, `type`, `priority`, `estimate`, `labels`, `cycles`, `modules`, `project`, `list`, `parent`, custom selects and work items | `is_any_of`, `is_none_of` |
 | `assignees`, `primary_assignee`, `created_by` and custom people, also with `me` | `is_any_of`, `is_none_of` |
 | `start_date`, `due_date`, `created_at`, `updated_at` and custom dates | `equals`, `does_not_equal`, `before`, `after`, `on_or_before`, `on_or_after`, `between` |
 | Custom numbers | `equals`, `does_not_equal`, `less_than`, `less_than_or_equal`, `greater_than`, `greater_than_or_equal`, `between` |
@@ -1093,11 +1094,15 @@ unless it is the last page. The next page is the same request with that as `curs
   midnight. The time zone and the first day of the week are those in the preferences of the caller. `timeZone` counts while
   they leave it to the device, and without both it is UTC.
 - Up to 3 `sorts` order the work items. What has no value comes last either way, and equal ones the newest first. Priorities,
-  types and options come in their order, statuses in that of their workflow, and people, labels and places by name.
+  types and options come in their order, statuses in that of their workflow, estimates in that of the scales and then of their
+  values, and people, labels, cycles, modules and places by name.
   A project, folder or list that the caller does not reach has no name for them, and neither have its labels. The order does not
   tell it: such values come last either way like missing ones, and their groups follow the named ones by ID.
-- `groupBy` counts the work items by any field but texts, numbers and moments. One with several labels or people is in each of their
-  groups, and `total` counts it once. `group` with the `value` of one shows only its items, and leaves `total` and `groups` as they are.
+- `groupBy` counts the work items by any field but texts, numbers and moments. One with several labels, cycles, modules or people is in each of
+  their groups, and `total` counts it once. `group` with the `value` of one shows only its items, and leaves `total` and `groups` as they are.
+- `estimate` takes the ID of a value of an estimation scale. Only an estimate in the present scale of the project counts, so there is none
+  while the project does not estimate. `cycles` and `modules` take the IDs of those that have the work item now, also of closed cycles and
+  archived modules. With several IDs `is_any_of` finds a work item once, whatever number of them has it.
 - A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and
   every count. So does a reference to a work item that they may not view.
 - 400 `VALIDATION_FAILED` names everything that is wrong at its position, such as `filter.all.1.any.0.condition.field`. A field that

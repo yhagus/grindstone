@@ -20,7 +20,6 @@ interface LoadedCycle {
   /** Moves the unfinished work of a closed cycle, which is possible once. */
   transfer(destinationId: string): Promise<CycleClosure>;
   remove(): Promise<void>;
-  loadItems(page: number): Promise<components["schemas"]["v1ListCycleItemsResponse"]>;
   /** The work items of a closed cycle as they were at the closure. */
   loadResults(page: number): Promise<components["schemas"]["v1ListCycleResultsResponse"]>;
 }
@@ -79,12 +78,6 @@ export function useCycle(workspaceId: string, projectId: string, cycleId: string
     async remove() {
       await unwrap($api.DELETE(path, { params }));
     },
-    loadItems: (page) =>
-      unwrap(
-        $api.GET("/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/items", {
-          params: { ...params, query: { page } },
-        }),
-      ),
     loadResults: (page) =>
       unwrap(
         $api.GET("/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/results", {

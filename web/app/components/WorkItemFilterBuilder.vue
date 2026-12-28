@@ -6,11 +6,13 @@ import { workItemFilterMessages } from "~/messages/workItemFilters";
  * when the user applies the edit. `problems` are the paths in the model that the API refused, see
  * `readQueryProblems()`. Each marks its condition until that is edited. `place` limits the lists, labels and
  * statuses on offer. A condition about a field that is gone stays, so that the user can repair it.
+ * `hasFixedCondition` leaves room for what `addFixedCondition()` adds.
  */
 const props = defineProps<{
   workspaceId: string;
   place?: QueryPlace;
   problems?: readonly string[];
+  hasFixedCondition?: boolean;
 }>();
 const expression = defineModel<WorkItemExpression | undefined>({ required: true });
 
@@ -22,7 +24,7 @@ const frame = useTemplateRef("frame");
 const applied = shallowRef(startFilter(expression.value));
 const edited = shallowRef(applied.value);
 const isEdited = computed(() => !isSame(toExpression(edited.value), toExpression(applied.value)));
-const isFull = computed(() => countConditions(edited.value) >= MOST_CONDITIONS);
+const mostConditions = computed(() => MOST_CONDITIONS - (props.hasFixedCondition ? 1 : 0));
 
 watch(expression, (current) => {
   if (isSame(current, toExpression(applied.value))) return;
@@ -85,8 +87,9 @@ async function clear(): Promise<void> {
       :place="place ?? {}"
       :fields="fields"
       :problems="openProblems"
-      :depth="1"
-      :is-full="isFull"
+      :depth="hasFixedCondition ? 2 : 1"
+      :most="mostConditions"
+      :is-full="countConditions(edited) >= mostConditions"
     />
     <div class="flex flex-wrap items-center gap-2">
       <Button type="submit" class="touch-target">{{ messages.apply }}</Button>

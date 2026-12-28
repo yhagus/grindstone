@@ -81,6 +81,8 @@ export const workItemFilterMessages = defineMessages({
     me: "Me",
     unknownValue: "Name not available",
     noValues: "There is nothing to choose.",
+    /** Stands with the name of a module. */
+    archived: "Archived",
     valueIn: (value: string, place: string) => `${value} (${place})`,
     from: "From",
     to: "To",
@@ -175,6 +177,8 @@ export const workItemFilterMessages = defineMessages({
     me: "Saya",
     unknownValue: "Nama tidak tersedia",
     noValues: "Tidak ada yang dapat dipilih.",
+    /** Stands with the name of a module. */
+    archived: "Diarsipkan",
     valueIn: (value: string, place: string) => `${value} (${place})`,
     from: "Dari",
     to: "Sampai",

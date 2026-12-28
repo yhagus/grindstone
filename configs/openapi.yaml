@@ -1376,7 +1376,7 @@ openapiOptions:
     - message: api.workspace.v1.CycleReport.Scope.Change
       option: {jsonSchema: {required: [count, items]}}
     - message: api.workspace.v1.CycleReport.Scope.Item
-      option: {jsonSchema: {required: [id, key, title]}}
+      option: {jsonSchema: {required: [id, key, title, isTrashed]}}
     - message: api.workspace.v1.CycleResult
       option: {jsonSchema: {required: [id, key, title, status, isAdded, isTransferred, isTrashed]}}
     - message: api.workspace.v1.CycleResult.Status
@@ -2347,6 +2347,8 @@ openapiOptions:
       option: {description: "Whether the work item came after the start of the cycle."}
     - field: api.workspace.v1.CycleResult.is_transferred
       option: {description: "Whether the unfinished work item went to transferredTo."}
+    - field: api.workspace.v1.CycleReport.Scope.Item.is_trashed
+      option: {description: "Whether the work item is in the Trash now, where nobody can open it."}
     - field: api.workspace.v1.CycleResult.is_trashed
       option: {description: "Whether the work item is in the Trash now, where nobody can open it."}
     - field: api.workspace.v1.ListCycleResultsRequest.page
@@ -3160,7 +3162,7 @@ openapiOptions:
     - field: api.workspace.v1.QueryWorkItemsRequest.archived
       option: {description: Whether to find the archived work items instead of the others. Defaults to false.}
     - field: api.workspace.v1.QueryWorkItemsRequest.group_by
-      option: {description: "The key of a field of choices, people, dates or a checkbox."}
+      option: {description: "The key of a field of choices, such as estimate, cycles or modules, of people, dates or a checkbox."}
     - field: api.workspace.v1.QueryWorkItemsRequest.cursor
       option: {description: "nextCursor of the page before, with the same query."}
     - field: api.workspace.v1.QueryWorkItemsResponse.groups

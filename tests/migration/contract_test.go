@@ -164,7 +164,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "page.view", "page.create", "comment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -264,7 +264,14 @@ var (
 		"startedAt?": instant, "isLimited": boolean, "progress": *itemProgress, "createdAt": instant, "updatedAt": instant,
 	})
 	cycleSettingsView = object(map[string]shape{"allowsParallelCycles": boolean, "updatedAt": instant})
-	workItemSettings  = object(map[string]shape{
+	moduleStatus      = oneOf("BACKLOG", "PLANNED", "IN_PROGRESS", "PAUSED", "COMPLETED", "CANCELLED")
+	moduleLinks       = arrayOf(*object(map[string]shape{"title": text, "url": text}))
+	moduleView        = object(map[string]shape{
+		"id": id, "name": text, "description?": text, "lead?": *object(map[string]shape{"id": id, "name": text}), "members?": arrayOf(*object(map[string]shape{"id": id, "name": text})),
+		"status": moduleStatus, "startDate": text, "dueDate": text, "links?": moduleLinks, "archivedAt?": instant,
+		"isLimited": boolean, "progress": *itemProgress, "createdAt": instant, "updatedAt": instant,
+	})
+	workItemSettings = object(map[string]shape{
 		"estimationScale?": *estimationScaleView,
 		"restricted":       boolean, "updatedAt": instant, "priorities": arrayOf(*priorityView), "labels": arrayOf(*labelView),
 		"types": arrayOf(*object(map[string]shape{
@@ -295,8 +302,9 @@ var (
 		"id": id, "key": text, "title": text, "listId": id, "projectId": id, "statusId": id, "createdAt": instant, "updatedAt": instant, "archivedAt?": instant,
 		"status":      *object(map[string]shape{"name": text, "color": text, "effect": categoryEffect}),
 		"estimateId?": text, "estimateLabel?": text,
-		"cycles?": arrayOf(*object(map[string]shape{"id": id, "name": text, "state": oneOf("PLANNED", "ACTIVE")})),
-		"typeId?": id, "priorityId?": text, "labelIds?": arrayOf(id), "description?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text,
+		"cycles?":  arrayOf(*object(map[string]shape{"id": id, "name": text, "state": oneOf("PLANNED", "ACTIVE")})),
+		"modules?": arrayOf(*object(map[string]shape{"id": id, "name": text})),
+		"typeId?":  id, "priorityId?": text, "labelIds?": arrayOf(id), "description?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text,
 		"assignees?":     arrayOf(*object(map[string]shape{"id": id, "name": text, "isPrimary?": boolean})),
 		"createdBy?":     *object(map[string]shape{"id": id, "name": text}),
 		"editableFields": arrayOf(text), "customFields?": mapOf(anyValue), "transitions": arrayOf(*object(map[string]shape{"id": id, "toStatusId": id})),
@@ -420,6 +428,7 @@ var (
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
+			"MODULE_CHANGED", "MODULE_ARCHIVED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
@@ -636,6 +645,21 @@ var operations = map[string]operation{
 	"CycleService_GetCycleSettings": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycle-settings", status: 200, reply: cycleSettingsView},
 	"CycleService_UpdateCycleSettings": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycle-settings", status: 200, reply: cycleSettingsView,
 		request: object(map[string]shape{"updatedAt": instant, "allowsParallelCycles": boolean})},
+	"ModuleService_ListModules": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules", status: 200, reply: new(arrayOf(*moduleView)),
+		query: map[string]shape{"archived": boolean}},
+	"ModuleService_CreateModule": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules", status: 201, reply: moduleView,
+		request: object(map[string]shape{"name": text, "description?": text, "leadId?": text, "memberIds?": arrayOf(id), "status?": moduleStatus, "startDate?": text, "dueDate?": text, "links?": moduleLinks})},
+	"ModuleService_GetModule": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}", status: 200, reply: moduleView},
+	"ModuleService_UpdateModule": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}", status: 200, reply: moduleView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "leadId?": text, "memberIds?": arrayOf(id), "status?": moduleStatus, "startDate?": text, "dueDate?": text, "links?": moduleLinks})},
+	"ModuleService_DeleteModule":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}", status: 204},
+	"ModuleService_ArchiveModule":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/archive", status: 200, reply: moduleView, request: revision},
+	"ModuleService_UnarchiveModule": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/unarchive", status: 200, reply: moduleView, request: revision},
+	"ModuleService_ListModuleItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/items", status: 200, reply: workItemPage,
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"ModuleService_AddModuleItems": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/items", status: 200, reply: moduleView,
+		request: object(map[string]shape{"itemIds": arrayOf(id)})},
+	"ModuleService_RemoveModuleItem": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/items/{itemId}", status: 204},
 	"ProjectWorkItemService_CreateLabel": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels", status: 201, reply: labelView,
 		request: object(map[string]shape{"name": text, "color": text})},
 	"ProjectWorkItemService_UpdateLabel": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels/{labelId}", status: 200, reply: labelView,
@@ -1466,6 +1490,34 @@ func testResponses(t *testing.T, base, inbox string) {
 	unwantedID := request{token: owner, params: append(slices.Clone(cycles), field(t, unwanted, "id"))}
 	c.ok(t, "CycleService_DeleteCycle", unwantedID)
 	c.fail(t, "CycleService_GetCycle", unwantedID, 404, "NOT_FOUND")
+
+	// A module with everything that it can have, and the work item in it.
+	described := `"description":"Ours","leadId":"` + assigneeID + `","memberIds":["` + assigneeID + `"],"status":"IN_PROGRESS","startDate":"2027-01-01","dueDate":"2027-01-31","links":[{"title":"Brief","url":"https://example.test"}]`
+	payments, _ := c.ok(t, "ModuleService_CreateModule", request{token: owner, params: cycles, body: `{"name":"Payments",` + described + `}`})
+	c.fail(t, "ModuleService_CreateModule", request{token: owner, params: cycles}, 400, "VALIDATION_FAILED", "name")
+	paymentsID := append(slices.Clone(cycles), field(t, payments, "id"))
+	revising := request{token: owner, params: paymentsID, body: changing(payments, `"name":"Billing",`+described)}
+	payments, _ = c.ok(t, "ModuleService_UpdateModule", revising)
+	c.fail(t, "ModuleService_UpdateModule", revising, 409, "MODULE_CHANGED")
+	c.fail(t, "ModuleService_AddModuleItems", request{token: owner, params: paymentsID}, 400, "VALIDATION_FAILED", "itemIds")
+	c.ok(t, "ModuleService_AddModuleItems", request{token: owner, params: paymentsID, body: `{"itemIds":["` + itemID[1] + `"]}`})
+	c.ok(t, "ModuleService_ListModules", request{token: owner, params: cycles})
+	c.ok(t, "ModuleService_ListModuleItems", request{token: owner, params: paymentsID, query: "?page=1&limit=1"})
+	c.ok(t, "WorkItemService_GetWorkItem", request{token: owner, params: itemID})
+	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
+	settingAside := request{token: owner, params: paymentsID, body: `{"updatedAt":"` + field(t, payments, "updatedAt") + `"}`}
+	c.ok(t, "ModuleService_ArchiveModule", settingAside)
+	c.fail(t, "ModuleService_ArchiveModule", settingAside, 409, "MODULE_ARCHIVED")
+	c.fail(t, "ModuleService_UnarchiveModule", settingAside, 409, "MODULE_CHANGED")
+	c.fail(t, "ModuleService_ArchiveModule", request{token: owner, params: paymentsID, body: "{}"}, 400, "VALIDATION_FAILED", "updatedAt")
+	c.ok(t, "ModuleService_ListModules", request{token: owner, params: cycles, query: "?archived=true"})
+	payments, _ = c.ok(t, "ModuleService_GetModule", request{token: owner, params: paymentsID})
+	c.ok(t, "ModuleService_UnarchiveModule", request{token: owner, params: paymentsID, body: `{"updatedAt":"` + field(t, payments, "updatedAt") + `"}`})
+	ungrouping := request{token: owner, params: append(slices.Clone(paymentsID), itemID[1])}
+	c.ok(t, "ModuleService_RemoveModuleItem", ungrouping)
+	c.fail(t, "ModuleService_RemoveModuleItem", ungrouping, 404, "NOT_FOUND")
+	c.ok(t, "ModuleService_DeleteModule", request{token: owner, params: paymentsID})
+	c.fail(t, "ModuleService_GetModule", request{token: owner, params: paymentsID}, 404, "NOT_FOUND")
 
 	// Drafts and templates, with every value that they can hold.
 	saved := `{"title":"Saved","statusId":"` + field(t, form, "statusId") + `","typeId":"` + field(t, form, "typeId") + `","priorityId":"` + field(t, form, "priorityId") + `","estimateId":"` + hour + `","description":"Long","labelIds":["` +

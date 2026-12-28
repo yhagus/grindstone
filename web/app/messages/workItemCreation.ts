@@ -18,8 +18,8 @@ export const workItemCreationMessages = defineMessages({
     template: {
       label: "Template",
       none: "No template",
-      question: (name: string) =>
-        `The template ${name} also has a value for something that you entered. Replace that part of your input?`,
+      question: (name: string, fields: string) =>
+        `The template ${name} has other values for something that you entered: ${fields}. Replace this part of your input? The template fills in the rest either way.`,
       keep: "Keep my input",
       replace: "Replace with the template",
     },
@@ -83,8 +83,8 @@ export const workItemCreationMessages = defineMessages({
     template: {
       label: "Templat",
       none: "Tanpa templat",
-      question: (name: string) =>
-        `Templat ${name} juga memiliki nilai untuk sesuatu yang sudah Anda isi. Ganti bagian isian Anda itu?`,
+      question: (name: string, fields: string) =>
+        `Templat ${name} memiliki nilai lain untuk sesuatu yang sudah Anda isi: ${fields}. Ganti bagian isian Anda ini? Selebihnya tetap diisi oleh templat.`,
       keep: "Pertahankan isian saya",
       replace: "Ganti dengan templat",
     },

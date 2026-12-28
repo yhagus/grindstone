@@ -55,10 +55,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   });
   wasSaved.value = true;
 });
-const problem = computed(() => {
-  if (error.value) return describeApiError(error.value);
-  return isContested.value ? messages.value.changedMeanwhile : undefined;
-});
+const problem = computed(() => (error.value ? describeApiError(error.value) : undefined));
 
 function handleDiscard(): void {
   edit.discard();
@@ -73,9 +70,13 @@ function handleDiscard(): void {
       <RowAction :label="messages.projects.remove" :subject="name" :run="remove" />
     </div>
     <form class="space-y-4" novalidate @submit.prevent="submit">
-      <Alert v-if="problem" :variant="error ? 'destructive' : 'warning'">
+      <Alert v-if="problem" variant="destructive">
         <CircleAlert aria-hidden="true" />
         <AlertDescription>{{ problem }}</AlertDescription>
+      </Alert>
+      <Alert v-if="isContested" variant="warning">
+        <CircleAlert aria-hidden="true" />
+        <AlertDescription class="text-foreground">{{ messages.changedMeanwhile }}</AlertDescription>
       </Alert>
       <div class="border-t">
         <NotificationEventRow v-for="event in NOTIFICATION_EVENTS" :key="event" :event="event">

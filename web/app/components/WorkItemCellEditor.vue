@@ -16,6 +16,8 @@ const props = defineProps<{
   /** What to call the property. */
   name: string;
   anchor: HTMLElement | null;
+  /** A refused move to go on with. This closes once the user made it or gave it up. */
+  attempt?: StatusAttempt;
 }>();
 const emit = defineEmits<{
   /** `isLeft` tells that the user pressed elsewhere. Otherwise, the focus needs a place. */
@@ -48,7 +50,9 @@ watch(openItem.item, (item) => {
   if (item) replaceItem(item);
 });
 watch(hasUnsavedEdits, (isAnyLeft) => {
-  if (!isAnyLeft) isHeldOpen.value = false;
+  if (isAnyLeft) return;
+  isHeldOpen.value = false;
+  if (props.attempt) emit("closed", false);
 });
 
 async function close(): Promise<void> {
@@ -57,7 +61,8 @@ async function close(): Promise<void> {
     await nextTick();
   }
   if (isUnavailable.value) emit("gone");
-  else if (hasUnsavedEdits.value) isHeldOpen.value = true;
+  // The work item is where it was, and nobody entered anything.
+  else if (hasUnsavedEdits.value && !props.attempt) isHeldOpen.value = true;
   else emit("closed", isPressedElsewhere);
 }
 
@@ -110,6 +115,7 @@ useMutationObserver(body, focusControl, { childList: true, subtree: true });
             :open-item="openItem"
             :item="current"
             :property="property"
+            :attempt="attempt"
           />
         </div>
         <p v-if="isHeldOpen" role="alert" class="text-destructive">{{ messages.rows.unsaved }}</p>

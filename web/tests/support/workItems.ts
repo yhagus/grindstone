@@ -12,6 +12,17 @@ type NewField = Pick<Schemas["v1CustomFieldView"], "key" | "name" | "type"> & {
   config?: { options: readonly { name: string; color: string }[] };
 };
 
+interface NewStatus {
+  name: string;
+  effect: Schemas["v1StatusCategoryView"]["effect"];
+}
+
+const DELIVERY_STATUSES: readonly NewStatus[] = [
+  { name: "Pending", effect: "not_started" },
+  { name: "Waiting", effect: "not_started" },
+  { name: "Done", effect: "completed" },
+];
+
 /** What the work items of a test can name, by the names of the choices. */
 interface Choices {
   /** Pending and Waiting, in which work can start, and Done. */
@@ -38,6 +49,7 @@ export async function createWorkplace(
   owner: Account,
   fields: readonly NewField[],
   describeItems: (choices: Choices) => NewItem[],
+  statuses: readonly NewStatus[] = DELIVERY_STATUSES,
 ): Promise<Workplace> {
   return asUser(request, owner, async (headers) => {
     const root = `${apiUrl}/api/v1/workspaces/${id}`;
@@ -53,18 +65,14 @@ export async function createWorkplace(
     }
 
     const categories = await read<Schemas["v1StatusCategoryView"][]>("status-categories");
-    const toStatus = (name: string, effect: Schemas["v1StatusCategoryView"]["effect"]) => ({
+    const toStatus = (name: string, effect: NewStatus["effect"]) => ({
       name,
       color: "#646464",
       categoryId: categories.find((category) => category.effect === effect)?.id,
     });
     const workflow = await create<Schemas["v1WorkflowView"]>("workflows", {
       name: "Delivery",
-      statuses: [
-        toStatus("Pending", "not_started"),
-        toStatus("Waiting", "not_started"),
-        toStatus("Done", "completed"),
-      ],
+      statuses: statuses.map(({ name, effect }) => toStatus(name, effect)),
     });
     const project = await create<Schemas["v1ProjectView"]>("projects", {
       name: "Atlas",
@@ -145,13 +153,20 @@ export async function createList(
   });
 }
 
-/** Lets everybody with the preset role Owner move work items of the list from one status to another. */
+/** Who may take a transition: the holders of a role, for all work items or only for those assigned to them. */
+interface TransitionGrant {
+  role: string;
+  condition: "ALL" | "ASSIGNED_TO_ME";
+}
+
+/** Lets a role, or else the preset one Owner, move work items of the list from one status to another. */
 export async function allowTransition(
   request: APIRequestContext,
   { id }: Schemas["v1WorkspaceView"],
   owner: Account,
   listId: string,
   [fromStatusId, toStatusId]: [string | undefined, string | undefined],
+  grant: TransitionGrant = { role: "Owner", condition: "ALL" },
 ): Promise<void> {
   await asUser(request, owner, async (headers) => {
     const root = `${apiUrl}/api/v1/workspaces/${id}`;
@@ -159,22 +174,49 @@ export async function allowTransition(
     const { workflow } = await list.json();
     const url = `${root}/workflows/${workflow.id}`;
     const data = { updatedAt: workflow.updatedAt, fromStatusId, toStatusId };
-    const creation = await request.post(`${url}/transitions`, { headers, data });
+    const isThere = workflow.transitions.some(
+      (step: Schemas["v1WorkflowView"]["transitions"][number]) =>
+        step.fromStatusId === fromStatusId && step.toStatusId === toStatusId,
+    );
+    const creation = isThere ? list : await request.post(`${url}/transitions`, { headers, data });
     expect(creation.status()).toBe(200);
-    const { transitions }: Schemas["v1WorkflowView"] = await creation.json();
+    const answer = await creation.json();
+    const { transitions }: Schemas["v1WorkflowView"] = isThere ? workflow : answer;
 
     const roles = await request.get(`${root}/roles?limit=100`, { headers });
     const { items }: Schemas["v1ListWorkspaceRolesResponse"] = await roles.json();
     const change = {
-      roleId: items.find(({ name }) => name === "Owner")?.id,
+      roleId: items.find(({ name }) => name === grant.role)?.id,
       transitionId: transitions.find(
         (step) => step.fromStatusId === fromStatusId && step.toStatusId === toStatusId,
       )?.id,
-      conditions: ["ALL"],
+      conditions: [grant.condition],
       expectedConditions: [],
     };
-    const grant = await request.put(`${url}/grants`, { headers, data: { changes: [change] } });
-    expect(grant.status()).toBe(200);
+    const granting = await request.put(`${url}/grants`, { headers, data: { changes: [change] } });
+    expect(granting.status()).toBe(200);
+  });
+}
+
+/** Makes the transition ask for the standard field, such as `due_date`, before a work item takes it. */
+export async function requireField(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  owner: Account,
+  listId: string,
+  [fromStatusId, toStatusId]: [string | undefined, string | undefined],
+  key: string,
+): Promise<void> {
+  await asUser(request, owner, async (headers) => {
+    const root = `${apiUrl}/api/v1/workspaces/${id}`;
+    const answer = await request.get(`${root}/lists/${listId}/workflow`, { headers });
+    const { workflow }: { workflow: Schemas["v1WorkflowView"] } = await answer.json();
+    const transitionId = workflow.transitions.find(
+      (step) => step.fromStatusId === fromStatusId && step.toStatusId === toStatusId,
+    )?.id;
+    const url = `${root}/workflows/${workflow.id}/transitions/${transitionId}/requirements`;
+    const data = { updatedAt: workflow.updatedAt, requirements: [{ kind: "field", key }] };
+    expect((await request.put(url, { headers, data })).status()).toBe(200);
   });
 }
 

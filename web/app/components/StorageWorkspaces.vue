@@ -9,7 +9,7 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(storageDiagnosticsMessages);
-const { locale } = useLocale();
+const { formatSize, formatShare } = useFileSizes();
 const titleId = useId();
 
 function describeShare(usedBytes: number, quotaBytes: number): string {
@@ -17,14 +17,14 @@ function describeShare(usedBytes: number, quotaBytes: number): string {
   // Rounded down, so that only a full workspace shows 100%.
   const percentage = Math.floor((usedBytes / quotaBytes) * 100);
   if (percentage === 0 && usedBytes > 0) return smallShare;
-  return share((percentage / 100).toLocaleString(locale.value, { style: "percent" }));
+  return share(formatShare(percentage / 100));
 }
 
 const rows = computed(() =>
   props.workspaces.map(({ id, name, usedBytes }) => ({
     id,
     name,
-    size: formatBytes(usedBytes, locale.value),
+    size: formatSize(usedBytes),
     share: props.quotaBytes ? describeShare(usedBytes, props.quotaBytes) : undefined,
   })),
 );

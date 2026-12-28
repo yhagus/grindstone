@@ -2556,6 +2556,8 @@ export interface components {
             id: string;
             key: string;
             title: string;
+            /** @description Whether the work item is in the Trash now, where nobody can open it. */
+            isTrashed: boolean;
         };
         /**
          * @description Workload divides the work items among their assignees. It leaves out those whose assignees
@@ -3437,7 +3439,7 @@ export interface components {
             filter?: components["schemas"]["v1WorkItemExpression"];
             /** @description Those that are equal in all of them come the newest first. */
             sorts?: components["schemas"]["QueryWorkItemsRequestSort"][];
-            /** @description The key of a field of choices, people, dates or a checkbox. */
+            /** @description The key of a field of choices, such as estimate, cycles or modules, of people, dates or a checkbox. */
             groupBy?: string;
             /** @description The value of one group, to get only its items. Empty for the group without a value. */
             group?: string;

@@ -107,7 +107,7 @@ for (const text of ACCESS_LANGUAGES) {
       await elsewhere.goto(`/${workspace.slug}/members`);
       await submitSignInForm(elsewhere, member, text);
       await expect(elsewhere.getByRole("button", { name: text.invite, exact: true })).toBeVisible();
-      await expect(elsewhere.getByRole("link", { name: text.settings })).toBeVisible();
+      await expect(elsewhere.getByRole("link", { name: text.settings, exact: true })).toBeVisible();
       await expect(elsewhere.getByRole("button", { name: text.remove })).toHaveCount(0);
       await expect(elsewhere.getByRole("button", { name: text.changeRoles })).toHaveCount(0);
       await elsewhere.context().close();
@@ -213,7 +213,7 @@ for (const text of ACCESS_LANGUAGES) {
       await expect(page.getByText(text.saved(owner.email))).toBeFocused();
       await expect(row).toContainText(text.held("Owner"));
       await expect(invite).toBeVisible();
-      await expect(page.getByRole("link", { name: text.settings })).toBeVisible();
+      await expect(page.getByRole("link", { name: text.settings, exact: true })).toBeVisible();
     });
 
     test("applies a reduction from elsewhere to the next action and on return", async ({

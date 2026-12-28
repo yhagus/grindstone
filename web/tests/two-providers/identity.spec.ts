@@ -52,7 +52,7 @@ test("offers a person only what each sign-in permits", async ({ page, context })
   });
   expect(refusal).toEqual({ status: 403, errorCode: "AUTH_IDENTITY_UNAVAILABLE" });
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Sign out" }).click();
   await submitSignInForm(page, { email, password });
   await page.getByRole("button", { name: "Administrator dashboard" }).click();
   await expect(page.getByRole("heading", { name: "Administrator dashboard" })).toBeVisible();

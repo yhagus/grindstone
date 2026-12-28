@@ -67,11 +67,16 @@ for (const text of ROLE_LANGUAGES) {
       await saveRole(page, text);
 
       expect(await readPermissions(request, atlas, owner, "Developer")).toEqual([
+        "attachment.create",
         "comment.create",
         "folder.create",
+        "folder.update",
         "folder.view",
+        "list.create",
+        "list.update",
         "membership.invite",
         "page.view",
+        "work_item.archive",
         "work_item.create",
         "work_item.edit_field",
         "work_item.edit_relationships",
@@ -179,29 +184,26 @@ for (const text of ROLE_LANGUAGES) {
         await catalogAnswer
       ).json();
 
-      await expect(page.getByRole("checkbox")).toHaveCount(18);
+      await expect(page.getByRole("checkbox")).toHaveCount(33);
       await expect(page.getByRole("main").getByRole("heading", { level: 3 })).toHaveText([
         ...text.groups,
       ]);
       const shown = await page.getByRole("main").innerText();
       expect(catalog.map(({ name }) => name).filter((name) => shown.includes(name))).toEqual([]);
 
-      const viewWorkItems = permissionBox(page, permissions.viewWorkItems);
-      await expect(viewWorkItems).toBeDisabled();
-      await expect(viewWorkItems).toHaveAccessibleDescription(text.unavailable);
-      await expect(permissionBox(page, permissions.transition)).toHaveAccessibleDescription(
-        text.withWorkflows,
-      );
+      const createPages = permissionBox(page, permissions.createPages);
+      await expect(createPages).toBeDisabled();
+      await expect(createPages).toHaveAccessibleDescription(text.unavailable);
       await expect(
-        page.getByRole("button", { name: `${text.selectAll}: ${text.workItems}`, exact: true }),
+        page.getByRole("button", { name: `${text.selectAll}: ${text.pages}`, exact: true }),
       ).toBeDisabled();
 
       // Every group and permission has this letter, in both languages.
       await page.getByLabel(text.search).fill("e");
-      await expect(page.getByRole("checkbox")).toHaveCount(18);
+      await expect(page.getByRole("checkbox")).toHaveCount(33);
       await page.getByRole("button", { name: text.selectResults }).click();
-      await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(5);
-      await expect(viewWorkItems).not.toBeChecked();
+      await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(30);
+      await expect(createPages).not.toBeChecked();
     });
 
     test("removes a permission that is not available yet, but never adds it", async ({
@@ -213,21 +215,21 @@ for (const text of ROLE_LANGUAGES) {
       await page.goto(`/${workspace.slug}/roles`);
       await submitSignInForm(page, owner, text);
       await openRole(page, "Guest", text);
-      const viewFolders = permissionBox(page, permissions.viewFolders);
+      const viewPages = permissionBox(page, permissions.viewPages);
 
-      await viewFolders.uncheck();
-      await expect(viewFolders).toBeEnabled();
+      await viewPages.uncheck();
+      await expect(viewPages).toBeEnabled();
       await saveRole(page, text);
       expect(await readPermissions(request, workspace, owner, "Guest")).toEqual([
         "comment.create",
-        "page.view",
+        "folder.view",
         "work_item.view",
         "work_item.view_field",
       ]);
-      await expect(viewFolders).toBeDisabled();
+      await expect(viewPages).toBeDisabled();
     });
 
-    // The API has no permission with a condition or a field yet, so it refuses what this sends.
+    // The API refuses this for the pages, which it does not have yet.
     test("limits a permission by condition and field, and keeps the edit when it is refused", async ({
       page,
       request,
@@ -251,6 +253,7 @@ for (const text of ROLE_LANGUAGES) {
       await fields.getByLabel(text.fields, { exact: true }).selectOption(text.oneField);
       await fields.getByLabel(text.fieldKey).fill("priority");
       await fields.getByLabel(text.appliesTo).selectOption(text.assignedToMe);
+      await permissionBox(page, permissions.viewPages).check();
       const change = page.waitForRequest((sent) => sent.method() === "PATCH");
       await page.getByRole("button", { name: text.save }).click();
 
@@ -260,6 +263,7 @@ for (const text of ROLE_LANGUAGES) {
           { permission: "work_item.view", condition: "CREATED_BY_ME", target: "" },
           { permission: "work_item.view", condition: "ASSIGNED_TO_ME", target: "" },
           { permission: "work_item.view_field", condition: "ASSIGNED_TO_ME", target: "priority" },
+          { permission: "page.view", condition: "ALL", target: "" },
         ],
       });
       await expect(page.getByRole("alert")).toHaveText(text.unavailableAdded);
@@ -466,7 +470,7 @@ test("drops the controls of a user who takes a permission from their own role", 
   const workspace = await createWorkspace(request, owner);
   await page.goto(`/${workspace.slug}/roles`);
   await submitSignInForm(page, owner);
-  const settings = page.getByRole("link", { name: "Settings" });
+  const settings = page.getByRole("link", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
 
   await openRole(page, "Owner", ENGLISH);
@@ -573,7 +577,7 @@ test("never turns an empty field key into a grant for every field", async ({ pag
   await fields.getByLabel("Fields", { exact: true }).selectOption("One field");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("alert")).toHaveText(
-    "Nothing was saved. Check the fields that you limited a permission to.",
+    "Nothing was saved. Check the fields and transitions that you limited a permission to. A transition may have been deleted in the meantime.",
   );
   expect(await readRole(request, workspace, owner, "Developer")).toEqual(role);
 

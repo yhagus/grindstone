@@ -14,8 +14,22 @@ export const COMMAND_LANGUAGES = [
     search: "Search commands",
     // Of the owner of the workspaces Atlas, which is open, and Borealis.
     groupsInWorkspace: {
-      "Go to": ["Home", "Members", "Roles", "Access", "Settings", "Overview"],
+      "Go to": [
+        "Home",
+        "Work items",
+        "Projects",
+        "Members",
+        "Roles",
+        "Workflows",
+        "Work item settings",
+        "Custom fields",
+        "Access",
+        "Settings",
+        "Trash",
+        "Overview",
+      ],
       Actions: [
+        "Show my drafts",
         "Show or hide the sidebar",
         "Customize sidebar",
         "Theme: Light",
@@ -77,8 +91,22 @@ export const COMMAND_LANGUAGES = [
     commands: "Perintah",
     search: "Cari perintah",
     groupsInWorkspace: {
-      Buka: ["Beranda", "Anggota", "Peran", "Akses", "Pengaturan", "Ikhtisar"],
+      Buka: [
+        "Beranda",
+        "Item kerja",
+        "Proyek",
+        "Anggota",
+        "Peran",
+        "Alur kerja",
+        "Pengaturan item kerja",
+        "Bidang khusus",
+        "Akses",
+        "Pengaturan",
+        "Sampah",
+        "Ikhtisar",
+      ],
       Tindakan: [
+        "Tampilkan draf saya",
         "Tampilkan atau sembunyikan bilah sisi",
         "Atur bilah sisi",
         "Tema: Terang",
@@ -165,11 +193,25 @@ export async function useSystem(page: Page, platform: "MacIntel" | "Win32"): Pro
   }, platform);
 }
 
+/** The command that is called exactly `name`, not one whose name contains it. */
+export function commandOption(commands: Locator, name: string): Locator {
+  const label = commands
+    .page()
+    .locator("[data-slot=command-label]")
+    .getByText(name, { exact: true });
+  return commands.getByRole("option").filter({ has: label });
+}
+
 /** Chooses the command `name` in the open list with the keyboard. */
 export async function chooseCommand(commands: Locator, name: string): Promise<void> {
   const field = commands.getByRole("combobox");
+  const option = commandOption(commands, name);
   await field.fill(name);
-  await expect(commands.getByRole("option")).toHaveCount(1);
+  await expect(option).toHaveCount(1);
+  const found = await commands.locator("[data-slot=command-label]").allInnerTexts();
+  const above = found.indexOf(name);
+  for (let row = 0; row < above; row++) await field.press("ArrowDown");
+  if (above > 0) await expect(option).toHaveAttribute("data-highlighted", /.*/);
   await field.press("Enter");
 }
 

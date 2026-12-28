@@ -7,6 +7,8 @@ defineProps<{
   placeKey: string;
   properties: readonly string[];
 }>();
+/** What else belongs to the card, such as a button. */
+defineSlots<{ default?(): unknown }>();
 
 const moveTexts = useMessages(workItemMoveMessages);
 const { isSelected, select, canChoose, isChosen, isFull, setChosen } = useWorkItemContext();
@@ -28,5 +30,6 @@ const { isSelected, select, canChoose, isChosen, isFull, setChosen } = useWorkIt
       :properties="properties"
       class="min-w-0 flex-1"
     />
+    <slot />
   </div>
 </template>
